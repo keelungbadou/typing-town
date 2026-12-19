@@ -1620,6 +1620,100 @@ body.zhuyin-on .tt-pop-logout {
 .tt-shop-card {
   position: relative;
 }
+.tt-bag-mode-tabs {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #f0e8d7;
+  margin-top: 10px;
+}
+.tt-bag-mode-tabs .tt-rpg-tab {
+  padding: 6px 18px;
+  font-size: 1rem;
+}
+.tt-field-card {
+  width: min(520px, calc(100vw - 24px));
+  background: rgba(255, 253, 247, 0.96);
+}
+.tt-field-body {
+  display: grid;
+  gap: 10px;
+}
+.tt-field-goal {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff4df;
+  border: 2px dashed #c88a3b;
+  font-size: 1.45rem;
+  text-align: center;
+  color: #5e3b12;
+  letter-spacing: 0.05em;
+}
+.tt-field-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #2e3440;
+}
+.tt-field-bar {
+  height: 14px;
+  border-radius: 999px;
+  background: #e6ddcb;
+  overflow: hidden;
+}
+.tt-field-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6bb358 0%, #3d8e52 100%);
+  transition: width 0.25s ease;
+}
+.tt-field-seeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tt-field-seed-chip {
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(124, 108, 92, 0.26);
+  background: #fffaf0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #3c342b;
+}
+.tt-farm-marker {
+  position: fixed;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -100%);
+  z-index: 42;
+  pointer-events: none;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(61, 122, 110, 0.96);
+  color: #fffdf8;
+  font-size: 0.98rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 2px solid #fffdf8;
+  box-shadow: 0 6px 18px rgba(34, 62, 54, 0.34);
+  animation: ttMarkerBob 1.3s ease-in-out infinite;
+}
+.tt-farm-marker.is-ready {
+  background: rgba(200, 138, 42, 0.96);
+}
+body.zhuyin-on .tt-field-goal,
+body.zhuyin-on .tt-field-status,
+body.zhuyin-on .tt-field-seed-chip,
+body.zhuyin-on .tt-farm-marker {
+  font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
+  font-weight: 400 !important;
+}
+
 .tt-gz-head-right {
   display: inline-flex;
   align-items: center;

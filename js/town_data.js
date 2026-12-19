@@ -9,6 +9,25 @@ export const DIFFICULTY_META = {
 
 export const FARM_PLOT_PRICES = [50, 90, 140, 200, 280];
 
+export const FARM_PLOT_COORDS = [
+  { idx: 0, label: "穀倉旁農地", x: -59, z: 13, w: 12.6, h: 12.6, r: 8.8 },
+  { idx: 1, label: "市政廳後農地", x: -52, z: -9.5, w: 13.6, h: 8.6, r: 8.4 },
+  { idx: 2, label: "麵包店東農地", x: -16, z: 26, w: 12.6, h: 8.6, r: 8.2 },
+  { idx: 3, label: "麵包店南農地", x: -16, z: 39, w: 12.6, h: 8.6, r: 8.2 },
+  { idx: 4, label: "教堂前農地", x: 48, z: 20, w: 13.6, h: 9.6, r: 8.6 },
+];
+
+export function resolveFarmPlotByPos(px, pz) {
+  let best = null;
+  for (const fp of FARM_PLOT_COORDS) {
+    const dist = Math.hypot(px - fp.x, pz - fp.z);
+    if (dist <= fp.r && (!best || dist < best.dist)) {
+      best = { plot: fp, dist };
+    }
+  }
+  return best ? best.plot : null;
+}
+
 export const TOWN_LANDMARKS = [
   {
     key: "townhall",
@@ -493,9 +512,9 @@ export const TOWN_LANDMARKS = [
     bonusType: "combo",
     isFarm: true,
     shopItems: [
-      { id: "wheat_seed", nameZh: "小麥種子", nameEn: "Wheat Seed", price: 20, emoji: "🌾", descZh: "20秒＋打字1句收成「金黃小麥」（+30⚡ / 賣35🪙）", isSeed: true, cropId: "wheat_crop", growSec: 20, needRounds: 1 },
-      { id: "corn_seed", nameZh: "玉米種子", nameEn: "Corn Seed", price: 32, emoji: "🌽", descZh: "30秒＋打字2句收成「甜玉米」（+55⚡ / 賣65🪙）", isSeed: true, cropId: "corn_crop", growSec: 30, needRounds: 2 },
-      { id: "berry_seed", nameZh: "草莓種子", nameEn: "Berry Seed", price: 45, emoji: "🍓", descZh: "45秒＋打字3句收成「紅草莓」（+85⚡ / 賣95🪙）", isSeed: true, cropId: "berry_crop", growSec: 45, needRounds: 3 },
+      { id: "wheat_seed", nameZh: "小麥種子", nameEn: "Wheat Seed", price: 20, emoji: "🌾", descZh: "進田打字每句+35%（自然60秒）· +30⚡/賣35🪙", isSeed: true, cropId: "wheat_crop", growSec: 60, typingBoostPct: 35 },
+      { id: "corn_seed", nameZh: "玉米種子", nameEn: "Corn Seed", price: 32, emoji: "🌽", descZh: "進田打字每句+25%（自然90秒）· +55⚡/賣65🪙", isSeed: true, cropId: "corn_crop", growSec: 90, typingBoostPct: 25 },
+      { id: "berry_seed", nameZh: "草莓種子", nameEn: "Berry Seed", price: 45, emoji: "🍓", descZh: "進田打字每句+20%（自然120秒）· +85⚡/賣95🪙", isSeed: true, cropId: "berry_crop", growSec: 120, typingBoostPct: 20 },
     ],
     greetings: {
       zh: {

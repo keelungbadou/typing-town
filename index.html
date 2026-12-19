@@ -341,7 +341,11 @@
         <span id="bagPageInfo" class="muted">第 1 / 1 頁</span>
         <button type="button" id="btnBagNext" class="tt-pill tt-btn tt-btn-sm">下一頁 ›</button>
       </div>
-      <div id="bagTypingWrap" class="tt-input-bar" style="margin-top:10px;">
+      <div class="tt-bag-mode-tabs">
+        <button type="button" id="tabBagUse" class="tt-rpg-tab active">🎁 使用</button>
+        <button type="button" id="tabBagSell" class="tt-rpg-tab">🪙 售出</button>
+      </div>
+      <div id="bagTypingWrap" class="tt-input-bar" style="margin-top:8px;">
         <input
           type="text"
           id="bagTypingInput"
@@ -349,7 +353,7 @@
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
-          placeholder="打「道具名稱」使用，或「賣出 道具名稱」"
+          placeholder="打出完整道具名稱即可使用…"
         />
       </div>
       <div id="bagFeedback" class="tt-feedback"></div>
@@ -378,10 +382,6 @@
         <input type="password" id="authPassword" required minlength="6" placeholder="密碼（至少 6 碼）" autocomplete="current-password" />
         <div id="guestBox" class="tt-guest-box hidden">
           <input type="text" id="guestNickname" maxlength="16" placeholder="輸入試玩暱稱（不同暱稱分開存檔）" />
-          <div id="guestSavedWrap" class="tt-guest-saved hidden">
-            <div class="tt-guest-saved-label">本機存檔：</div>
-            <div id="guestSavedList" class="tt-guest-chips"></div>
-          </div>
           <p class="tt-guest-note">本機儲存進度・不連 AI・可參觀線上玩家</p>
         </div>
         <div id="authError" class="tt-form-error hidden"></div>
@@ -430,6 +430,29 @@
           <button type="button" id="btnSaveAiKey" class="tt-btn-primary">儲存設定</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Direct In-Field Single-Plot Modal (walk into any of the 5 real 3D farmland beds!) -->
+  <div id="fieldPlotModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="農田照顧">
+    <div class="tt-modal-card tt-field-card">
+      <div class="tt-modal-head">
+        <h2 id="fieldPlotTitle" class="hand-title">🌾 第 1 塊農地</h2>
+        <button type="button" class="tt-icon-btn" id="btnCloseFieldPlot">✕</button>
+      </div>
+      <div id="fieldPlotBody" class="tt-field-body"></div>
+      <div id="fieldTypingWrap" class="tt-input-bar" style="margin-top:10px;">
+        <input
+          type="text"
+          id="fieldTypingInput"
+          class="tt-typing-input"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="打字照顧作物…"
+        />
+      </div>
+      <div id="fieldPlotFeedback" class="tt-feedback"></div>
     </div>
   </div>
 

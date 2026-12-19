@@ -4565,10 +4565,17 @@
     const originalFarmlands = [];
     const buildFarmland3D = (fw, fh, cropType = "wheat") => {
       const grp = new THREE.Group();
-      const soilMat = smMat("#a8834d", 0.3);
+      const baseBedMat = smMat("#8a6842", 0.34);
+      const soilMat = smMat("#a8834d", 0.32);
       const woodMat = smMat("#8c6d52", 0.24);
-      // Perimeter low wooden farm borders
-      const borderH = 0.22, borderT = 0.26;
+      const postMat = smMat("#6d523b", 0.28);
+      // Solid recessed soil bed base so plot always reads cleanly as farmland
+      const bedBase = new THREE.Mesh(new THREE.BoxGeometry(fw - 0.16, 0.08, fh - 0.16), baseBedMat.clone());
+      bedBase.position.y = 0.04;
+      bedBase.receiveShadow = true;
+      grp.add(bedBase);
+      // Perimeter low wooden farm borders + 4 corner fence posts
+      const borderH = 0.26, borderT = 0.28;
       [
         [0, -fh * 0.5, fw, borderT], [0, fh * 0.5, fw, borderT],
         [-fw * 0.5, 0, borderT, fh], [fw * 0.5, 0, borderT, fh],
@@ -4578,7 +4585,16 @@
         br.castShadow = true; br.receiveShadow = true;
         grp.add(br);
       });
-      // Soil ridges + 3D crops along rows
+      [
+        [-fw * 0.5, -fh * 0.5], [fw * 0.5, -fh * 0.5],
+        [-fw * 0.5, fh * 0.5], [fw * 0.5, fh * 0.5],
+      ].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.42), postMat);
+        post.position.set(px, 0.31, pz);
+        post.castShadow = true; post.receiveShadow = true;
+        grp.add(post);
+      });
+      // Rounded tilled soil ridges (bare soil ridges only in game mode!)
       const rowStep = 2.3;
       const colStep = 1.9;
       const wheatMatA = smMat("#e6be58", 0.2);
@@ -4590,9 +4606,13 @@
       const spots = [];
       const cropsGroup = new THREE.Group();
       grp.add(cropsGroup);
+      const ridgeCylGeo = new THREE.CylinderGeometry(0.44, 0.52, fw - 1.1, 7, 1, false);
+      ridgeCylGeo.rotateZ(Math.PI / 2);
       for (let rz = -fh * 0.5 + 1.5; rz <= fh * 0.5 - 1.4; rz += rowStep) {
-        const ridge = new THREE.Mesh(new THREE.BoxGeometry(fw - 1.2, 0.22, 0.72), soilMat.clone());
-        ridge.position.set(0, 0.11, rz);
+        const ridge = new THREE.Mesh(ridgeCylGeo, soilMat.clone());
+        ridge.scale.set(1, 0.52, 1.0);
+        ridge.position.set(0, 0.12, rz);
+        ridge.castShadow = true;
         ridge.receiveShadow = true;
         grp.add(ridge);
         ridgeMeshes.push(ridge);
@@ -4624,7 +4644,7 @@
           }
         }
       }
-      originalFarmlands.push({ grp, ridgeMeshes, spots, cropsGroup, lastKey: "" });
+      originalFarmlands.push({ grp, bedBase, ridgeMeshes, spots, cropsGroup, lastKey: "" });
       return grp;
     };
     [
@@ -8902,8 +8922,8 @@
               const step = gamePlayerSpeed * Math.min(dt, 0.05);
               const px = d.root.position.x;
               const pz = d.root.position.z;
-              let nx = Math.max(-57.5, Math.min(57.5, px + wx * step));
-              let nz = Math.max(-43.5, Math.min(37.5, pz + wz * step));
+              let nx = Math.max(-65.5, Math.min(60.5, px + wx * step));
+              let nz = Math.max(-44.5, Math.min(46.0, pz + wz * step));
               const safe = clampOutOfRiver(nx, nz, px, pz);
               nx = safe.x;
               nz = safe.z;
@@ -8938,9 +8958,9 @@
                 d.state = "player_walk";
               }
               if (gameCameraFollow && !tourMode) {
-                targetFocus.x = Math.max(-54, Math.min(54, d.root.position.x));
+                targetFocus.x = Math.max(-62, Math.min(58, d.root.position.x));
                 targetFocus.y = 3.2 + d.root.position.y * 0.5;
-                targetFocus.z = Math.max(-40, Math.min(34, d.root.position.z - 1.2));
+                targetFocus.z = Math.max(-42, Math.min(43, d.root.position.z - 1.2));
               }
             } else {
               // Smoothly turn back to face straight forward toward camera when idle
@@ -10607,24 +10627,37 @@
       return item;
     };
 
-    // Drive the 5 REAL original papercraft farmland beds (buildFarmland3D) with live 4-stage crops!
+    // Drive the 5 REAL original papercraft farmland beds (buildFarmland3D) with TRUE 3D 4-stage crops!
     if (isGameMode) {
-      const GROW_SEC_MAP = { wheat_seed: 20, corn_seed: 30, berry_seed: 45 };
-      const NEED_ROUNDS_MAP = { wheat_seed: 1, corn_seed: 2, berry_seed: 3 };
-      const seedMoundGeo = new THREE.SphereGeometry(0.16, 6, 5);
-      const sproutGeo = new THREE.ConeGeometry(0.18, 0.46, 5);
-      const stemGeo = new THREE.CylinderGeometry(0.12, 0.18, 0.56, 6);
-      const wheatHeadGeo = new THREE.ConeGeometry(0.18, 0.55, 5);
-      const cornEarGeo = new THREE.CylinderGeometry(0.16, 0.14, 0.58, 6);
-      const berryGeo = new THREE.DodecahedronGeometry(0.24, 0);
-      const seedMat = smMat("#d4b483", 0.2);
-      const sproutMat = smMat("#7ec06a", 0.2);
-      const stemMat = smMat("#5c9148", 0.2);
-      const wheatMatA = smMat("#e6be58", 0.2);
-      const wheatMatB = smMat("#c89e42", 0.2);
-      const cornMat = smMat("#f2c842", 0.2);
-      const berryMat = smMat("#dc4c64", 0.2);
-      const berryLeafMat = smMat("#589652", 0.24);
+      const GROW_SEC_MAP = { wheat_seed: 60, corn_seed: 90, berry_seed: 120 };
+      const seedGeo = new THREE.SphereGeometry(0.14, 7, 6);
+      const sproutStemGeo = new THREE.CylinderGeometry(0.04, 0.055, 0.34, 6);
+      const sproutLeafGeo = new THREE.SphereGeometry(0.14, 7, 5);
+      const stalkGeo = new THREE.CylinderGeometry(0.055, 0.09, 0.92, 6);
+      const bladeGeo = new THREE.BoxGeometry(0.12, 0.04, 0.56);
+      const wheatHeadGeo = new THREE.CapsuleGeometry(0.11, 0.34, 4, 7);
+      const wheatAwnsGeo = new THREE.ConeGeometry(0.07, 0.24, 5);
+      const cornCobGeo = new THREE.CapsuleGeometry(0.15, 0.34, 5, 8);
+      const cornHuskGeo = new THREE.ConeGeometry(0.16, 0.42, 6);
+      const cornTasselGeo = new THREE.ConeGeometry(0.09, 0.28, 5);
+      const berryBushGeo = new THREE.DodecahedronGeometry(0.38, 1);
+      const berryFruitGeo = new THREE.ConeGeometry(0.14, 0.26, 7);
+      const berryCapGeo = new THREE.CylinderGeometry(0.09, 0.12, 0.05, 6);
+      const blossomGeo = new THREE.SphereGeometry(0.075, 6, 5);
+
+      const seedMat = smMat("#d4b483", 0.22);
+      const sproutMat = smMat("#7bc75d", 0.18);
+      const greenStalkMat = smMat("#55913e", 0.2);
+      const cornLeafMat = smMat("#4a8a36", 0.2);
+      const cornHuskMat = smMat("#9bc970", 0.18);
+      const cornMat = smMat("#ffd13b", 0.14);
+      const cornTasselMat = smMat("#d49c3d", 0.22);
+      const wheatGreenMat = smMat("#7ca84c", 0.2);
+      const wheatMatA = smMat("#f0c64f", 0.16);
+      const wheatMatB = smMat("#d9a432", 0.16);
+      const berryLeafMat = smMat("#3e7d3c", 0.24);
+      const berryMat = smMat("#e3384c", 0.14);
+      const blossomMat = smMat("#fff8ee", 0.12);
 
       var setFarmPlotsVisual = (plots = [], unlocked = 0) => {
         const now = Date.now();
@@ -10633,69 +10666,133 @@
           const fm = originalFarmlands[i];
           const isUnlocked = i < uCnt;
           const slot = Array.isArray(plots) ? plots[i] : null;
-          let stage = -1; // -1 locked, 0 empty soil, 1 seed, 2 sprout, 3 grow, 4 ready
+          let stage = -1; // -1 locked, 0 empty soil, 1 seed, 2 sprout, 3 growing, 4 ripe
           let cropId = "";
           if (isUnlocked) {
             if (!slot) stage = 0;
             else {
               cropId = slot.cropId || "wheat_crop";
-              const totalMs = (GROW_SEC_MAP[slot.seedId] || 20) * 1000;
-              const needRounds = NEED_ROUNDS_MAP[slot.seedId] || 1;
-              const watered = Math.max(0, Number(slot.watered || 0));
-              const timePct = Math.min(1, Math.max(0, now - (slot.plantedAt || now)) / totalMs);
-              const typePct = Math.min(1, watered / needRounds);
-              const pct = Math.min(100, (timePct * 0.5 + typePct * 0.5) * 100);
-              stage = (timePct >= 1 && typePct >= 1) ? 4 : pct >= 60 ? 3 : pct >= 25 ? 2 : 1;
+              const totalMs = (GROW_SEC_MAP[slot.seedId] || 60) * 1000;
+              const timePct = Math.min(100, (Math.max(0, now - (slot.plantedAt || now)) / totalMs) * 100);
+              const bonusPct = Math.max(0, Number(slot.bonusPct || 0));
+              const pct = Math.min(100, Math.round(timePct + bonusPct));
+              stage = pct >= 100 ? 4 : pct >= 65 ? 3 : pct >= 30 ? 2 : 1;
             }
           }
           const key = `${stage}:${cropId}`;
           if (fm.lastKey === key) continue;
           fm.lastKey = key;
-          const ridgeHex = isUnlocked ? 0x7b5630 : 0xb4a47f;
+          const bedHex = isUnlocked ? 0x5c3f24 : 0x9c8b68;
+          const ridgeHex = isUnlocked ? 0x734e2a : 0xb8a885;
+          if (fm.bedBase?.material) fm.bedBase.material.color.setHex(bedHex);
           fm.ridgeMeshes.forEach((r) => { r.material.color.setHex(ridgeHex); });
           while (fm.cropsGroup.children.length) fm.cropsGroup.remove(fm.cropsGroup.children[0]);
-          fm.spots.forEach(([cx, rz]) => {
+          fm.spots.forEach(([cx, rz], sIdx) => {
+            const jitter = ((sIdx * 37) % 100) / 100 - 0.5;
             if (stage === 1) {
-              const m = new THREE.Mesh(seedMoundGeo, seedMat);
-              m.position.set(cx, 0.26, rz);
+              // True 3D planted seeds along the tilled ridge
+              const m = new THREE.Mesh(seedGeo, seedMat);
+              m.scale.set(1.15, 0.72, 0.9);
+              m.position.set(cx, 0.34, rz);
+              m.castShadow = true;
               fm.cropsGroup.add(m);
             } else if (stage === 2) {
-              const sp = new THREE.Mesh(sproutGeo, sproutMat);
-              sp.position.set(cx, 0.36, rz);
-              fm.cropsGroup.add(sp);
+              // True 3D curved two-leaf sprout
+              const g = new THREE.Group();
+              g.position.set(cx, 0.32, rz);
+              g.rotation.y = jitter * 1.4;
+              const stem = new THREE.Mesh(sproutStemGeo, sproutMat);
+              stem.position.y = 0.16;
+              const l1 = new THREE.Mesh(sproutLeafGeo, sproutMat);
+              l1.scale.set(1.3, 0.38, 0.75); l1.position.set(-0.14, 0.32, 0); l1.rotation.z = 0.48;
+              const l2 = new THREE.Mesh(sproutLeafGeo, sproutMat);
+              l2.scale.set(1.3, 0.38, 0.75); l2.position.set(0.14, 0.32, 0); l2.rotation.z = -0.48;
+              g.add(stem, l1, l2);
+              g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+              fm.cropsGroup.add(g);
             } else if (stage === 3) {
-              const st = new THREE.Mesh(stemGeo, stemMat);
-              st.position.set(cx, 0.44, rz);
-              fm.cropsGroup.add(st);
-            } else if (stage === 4) {
-              const tuft = new THREE.Group();
-              tuft.position.set(cx, 0.08, rz);
+              // True 3D crop-specific mid-growth stage!
+              const g = new THREE.Group();
+              g.position.set(cx, 0.28, rz);
+              g.rotation.y = jitter * 1.2;
               if (cropId === "corn_crop") {
-                const st = new THREE.Mesh(stemGeo, stemMat);
-                st.scale.set(1.1, 1.45, 1.1);
-                st.position.y = 0.52;
-                const ear = new THREE.Mesh(cornEarGeo, cornMat);
-                ear.position.set(0.14, 0.78, 0.04);
-                ear.rotation.z = -0.2;
-                tuft.add(st, ear);
+                const st = new THREE.Mesh(stalkGeo, greenStalkMat);
+                st.scale.set(1.0, 0.85, 1.0); st.position.y = 0.42;
+                const b1 = new THREE.Mesh(bladeGeo, cornLeafMat);
+                b1.position.set(-0.14, 0.48, 0.18); b1.rotation.set(0.35, -0.5, 0.25);
+                const b2 = new THREE.Mesh(bladeGeo, cornLeafMat);
+                b2.position.set(0.16, 0.62, -0.16); b2.rotation.set(-0.32, 0.6, -0.25);
+                g.add(st, b1, b2);
               } else if (cropId === "berry_crop") {
-                const bush = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.24, 0.24, 7), berryLeafMat);
-                bush.position.y = 0.26;
-                const b1 = new THREE.Mesh(berryGeo, berryMat);
-                b1.position.set(-0.1, 0.44, 0.08);
-                const b2 = new THREE.Mesh(berryGeo, berryMat);
-                b2.position.set(0.14, 0.42, -0.06);
-                b2.scale.setScalar(0.85);
-                tuft.add(bush, b1, b2);
+                const bush = new THREE.Mesh(berryBushGeo, berryLeafMat);
+                bush.scale.set(1.08, 0.68, 1.08); bush.position.y = 0.28;
+                const fl1 = new THREE.Mesh(blossomGeo, blossomMat);
+                fl1.position.set(-0.18, 0.5, 0.12);
+                const fl2 = new THREE.Mesh(blossomGeo, blossomMat);
+                fl2.position.set(0.2, 0.48, -0.1);
+                g.add(bush, fl1, fl2);
               } else {
-                const st = new THREE.Mesh(stemGeo, stemMat);
-                st.position.y = 0.42;
-                const h1 = new THREE.Mesh(wheatHeadGeo, wheatMatA);
-                h1.position.set(-0.1, 0.85, 0); h1.rotation.z = 0.22;
-                const h2 = new THREE.Mesh(wheatHeadGeo, wheatMatB);
-                h2.position.set(0.1, 0.82, 0.05); h2.rotation.z = -0.24;
-                tuft.add(st, h1, h2);
+                for (let k = -1; k <= 1; k++) {
+                  const st = new THREE.Mesh(stalkGeo, wheatGreenMat);
+                  st.scale.set(0.65, 0.78, 0.65);
+                  st.position.set(k * 0.12, 0.36, Math.abs(k) * 0.05);
+                  st.rotation.z = k * -0.18;
+                  g.add(st);
+                }
               }
+              g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+              fm.cropsGroup.add(g);
+            } else if (stage === 4) {
+              // True 3D RIPE harvestable crops!
+              const tuft = new THREE.Group();
+              tuft.position.set(cx, 0.28, rz);
+              tuft.rotation.y = jitter * 1.1;
+              if (cropId === "corn_crop") {
+                const st = new THREE.Mesh(stalkGeo, greenStalkMat);
+                st.scale.set(1.25, 1.48, 1.25); st.position.y = 0.68;
+                const b1 = new THREE.Mesh(bladeGeo, cornLeafMat);
+                b1.scale.set(1.2, 1, 1.3); b1.position.set(-0.22, 0.56, 0.2); b1.rotation.set(0.45, -0.6, 0.3);
+                const b2 = new THREE.Mesh(bladeGeo, cornLeafMat);
+                b2.scale.set(1.2, 1, 1.3); b2.position.set(0.24, 0.88, -0.18); b2.rotation.set(-0.4, 0.55, -0.25);
+                const cob = new THREE.Mesh(cornCobGeo, cornMat);
+                cob.position.set(0.18, 0.82, 0.1); cob.rotation.z = -0.28;
+                const husk = new THREE.Mesh(cornHuskGeo, cornHuskMat);
+                husk.position.set(0.14, 0.64, 0.1); husk.rotation.set(Math.PI, 0, 0.28);
+                const tassel = new THREE.Mesh(cornTasselGeo, cornTasselMat);
+                tassel.position.y = 1.46;
+                tuft.add(st, b1, b2, cob, husk, tassel);
+              } else if (cropId === "berry_crop") {
+                const bush = new THREE.Mesh(berryBushGeo, berryLeafMat);
+                bush.scale.set(1.22, 0.78, 1.22); bush.position.y = 0.32;
+                tuft.add(bush);
+                [[-0.22, 0.44, 0.2], [0.24, 0.42, 0.18], [0.0, 0.52, -0.24], [-0.08, 0.56, 0.04]].forEach(([bx, by, bz], bi) => {
+                  const fruit = new THREE.Mesh(berryFruitGeo, berryMat);
+                  fruit.position.set(bx, by, bz);
+                  fruit.rotation.set(Math.PI + (bi % 2 ? 0.25 : -0.2), 0, (bi - 1.5) * 0.18);
+                  const cap = new THREE.Mesh(berryCapGeo, berryLeafMat);
+                  cap.position.set(bx, by + 0.12, bz);
+                  tuft.add(fruit, cap);
+                });
+                const fl = new THREE.Mesh(blossomGeo, blossomMat);
+                fl.position.set(0.28, 0.56, -0.1);
+                tuft.add(fl);
+              } else {
+                // Golden Wheat sheaf (3 stalks + plump golden capsules + awns)
+                [[-0.18, -0.04, 0.2], [0.0, 0.04, -0.02], [0.18, -0.02, -0.22]].forEach(([wx, wz, rzAng], wi) => {
+                  const st = new THREE.Mesh(stalkGeo, wheatMatB);
+                  st.scale.set(0.68, 1.0, 0.68);
+                  st.position.set(wx * 0.5, 0.44, wz);
+                  st.rotation.z = rzAng;
+                  const hd = new THREE.Mesh(wheatHeadGeo, wi === 1 ? wheatMatA : wheatMatB);
+                  hd.position.set(wx * 1.15, 0.96, wz);
+                  hd.rotation.z = rzAng * 1.15;
+                  const tip = new THREE.Mesh(wheatAwnsGeo, wheatMatA);
+                  tip.position.set(wx * 1.35, 1.24, wz);
+                  tip.rotation.z = rzAng * 1.2;
+                  tuft.add(st, hd, tip);
+                });
+              }
+              tuft.traverse((o) => { if (o.isMesh) o.castShadow = true; });
               fm.cropsGroup.add(tuft);
             }
           });
