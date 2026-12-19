@@ -2268,7 +2268,7 @@
               <button type="button" class="plaza-ed-btn" id="plazaEdRotateBtn" style="display:none;">↻ 旋轉</button>
               <button type="button" class="plaza-ed-btn is-danger" id="plazaEdDeleteBtn" style="display:none;">🗑️ 刪除</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdCollapseBtn" title="收合或展開物件選單">▲ 收合</button>
-              <button type="button" class="plaza-ed-btn" id="plazaEdResetBtn" title="${opts.gameMode ? "預覽預設完整小鎮" : "還原為預設小鎮佈置"}">${opts.gameMode ? "👀 預覽" : "↺ 預設"}</button>
+              <button type="button" class="plaza-ed-btn" id="plazaEdResetBtn" style="${opts.gameMode ? "display:none;" : ""}" title="還原為預設小鎮佈置">↺ 預設</button>
               <button type="button" class="plaza-ed-btn is-danger" id="plazaEdClearBtn" title="清空目前廣場所有物件">🧹 清空</button>
               <button type="button" class="plaza-ed-btn plaza-ed-close-x" id="plazaEdCloseBtn" title="關閉佈置">✕</button>
             </div>

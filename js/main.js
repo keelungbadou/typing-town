@@ -2931,7 +2931,7 @@ function bindEvents() {
     closePlayerMenu();
     if (plaza?.setEditorDockVisible) {
       plaza.setEditorDockVisible(true);
-      showToast("🏠 佈置模式：直接點選物件擺放，雙擊可拖曳移動，按「預覽」看完整小鎮！");
+      showToast("🏠 佈置模式：直接點選物件擺放，雙擊可拖曳移動，按右上角 ✕ 結束！");
     } else {
       openDecorModal("");
     }
