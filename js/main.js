@@ -1310,12 +1310,11 @@ function bindEvents() {
 
 async function init() {
   bindEvents();
+  const existing = await getCurrentSessionProfile();
   const mode = getAuthMode();
   $("authModeNotice").textContent = mode === "firebase"
-    ? "✅ 已偵測 Firebase 設定：支援雲端帳號與即時排行榜"
-    : "🧪 本機試玩模式（填入 js/firebase_config.js 可啟用 Firebase 同步）";
-
-  const existing = await getCurrentSessionProfile();
+    ? "✅ 已連線雲端資料庫"
+    : "🧪 本機試玩模式";
   if (existing) await enterTownWithProfile(existing);
 }
 
