@@ -1919,7 +1919,7 @@ function openBagModal(typed = "") {
   const start = bagPage * PAGE_SIZE;
   const slice = ownedEntries.slice(start, start + PAGE_SIZE);
 
-  const norm = String(typed || "").trim().toLowerCase();
+  const norm = String(typed || "").trim().toLowerCase().replace(/^(?:使用|吃|賣出|賣)\s*/, "");
   const slotsHtml = [];
   for (let i = 0; i < PAGE_SIZE; i++) {
     const entry = slice[i];
@@ -1927,8 +1927,7 @@ function openBagModal(typed = "") {
       slotsHtml.push(`<div class="tt-bag-slot is-empty">空格</div>`);
     } else {
       const it = entry.item;
-      const num = i + 1;
-      const isMatch = norm && (it.nameZh.toLowerCase().startsWith(norm) || it.nameEn.toLowerCase().startsWith(norm) || norm === `使用 ${num}` || norm === `賣出 ${num}` || norm === String(num));
+      const isMatch = norm && (it.nameZh.toLowerCase().startsWith(norm) || it.nameEn.toLowerCase().startsWith(norm));
       const tagHtml = it.isSeed
         ? `<span class="tt-bag-tag is-seed">農田種植</span>`
         : it.sellPrice
@@ -1938,7 +1937,6 @@ function openBagModal(typed = "") {
             : `<span class="tt-bag-tag is-food">補充能量</span>`;
       slotsHtml.push(`
         <div class="tt-bag-slot${isMatch ? " is-match" : ""}">
-          <span class="tt-num-badge">${num}</span>
           <span class="tt-bag-qty">×${entry.qty}</span>
           <span class="tt-bag-emoji">${it.emoji}</span>
           <div class="tt-bag-name">${escapeHtml(it.nameZh)}</div>
@@ -1972,19 +1970,15 @@ async function handleBagTypingSubmit(rawValue) {
     .filter((x) => Boolean(x.item));
   const slice = ownedEntries.slice(bagPage * 9, bagPage * 9 + 9);
 
-  // Check sell command: 賣出 1 / 賣出 金黃小麥
+  // Check sell command: 賣出 金黃小麥 (full item name only)
   const sellMatch = val.match(/^(?:賣出|賣)\s*(.+)$/);
   if (sellMatch) {
     const target = sellMatch[1].trim();
-    let item = null;
-    if (/^\d+$/.test(target)) {
-      const idx = Number(target) - 1;
-      if (idx >= 0 && idx < slice.length) item = slice[idx].item;
-    } else {
-      item = ownedEntries.map((x) => x.item).find((it) => it.nameZh === target || it.nameEn.toLowerCase() === target.toLowerCase());
-    }
+    const item = ownedEntries
+      .map((x) => x.item)
+      .find((it) => it.nameZh === target || it.nameEn.toLowerCase() === target.toLowerCase());
     if (!item || !item.sellPrice) {
-      fb.textContent = "只有收成作物（金黃小麥／甜玉米／紅草莓）可以賣出換金幣喔！";
+      fb.textContent = "找不到可賣出的作物，請打「賣出 金黃小麥／甜玉米／紅草莓」！";
       fb.classList.add("is-err");
       fb.dataset.keep = "1";
       return;
@@ -2002,20 +1996,13 @@ async function handleBagTypingSubmit(rawValue) {
     return;
   }
 
-  // Use command: 使用 1 / 1 / item name
-  let item = null;
-  const useMatch = val.match(/^(?:使用|吃)?\s*(\d+)$/);
-  if (useMatch) {
-    const idx = Number(useMatch[1]) - 1;
-    if (idx >= 0 && idx < slice.length) item = slice[idx].item;
-  }
+  // Use command: full item name (optional leading 使用/吃)
+  const useName = val.replace(/^(?:使用|吃)\s*/, "").trim();
+  const item = ownedEntries
+    .map((x) => x.item)
+    .find((it) => it.nameZh === useName || it.nameEn.toLowerCase() === useName.toLowerCase());
   if (!item) {
-    item = ownedEntries
-      .map((x) => x.item)
-      .find((it) => it.nameZh === val || it.nameEn.toLowerCase() === val.toLowerCase());
-  }
-  if (!item) {
-    fb.textContent = "找不到這個道具喔，請打「使用 1」、「賣出 1」或道具名稱！";
+    fb.textContent = "找不到這個道具喔，請打出完整道具名稱（賣出請打「賣出 道具名稱」）！";
     fb.classList.add("is-err");
     fb.dataset.keep = "1";
     return;
