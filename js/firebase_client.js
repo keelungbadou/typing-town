@@ -4,6 +4,33 @@
 const LOCAL_PROFILE_KEY = "typing_town_profile_v1";
 const LOCAL_USERS_KEY = "typing_town_local_users_v1";
 const LOCAL_BOARD_KEY = "typing_town_local_board_v1";
+const LOCAL_GUEST_SAVES_KEY = "typing_town_guest_saves_v1";
+
+function guestSaveKey(nickname) {
+  return String(nickname || "小鎮旅人").trim().toLowerCase().slice(0, 16) || "小鎮旅人";
+}
+
+function makeGuestUid(key) {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return "guest_" + (h >>> 0).toString(36);
+}
+
+export function listGuestSaves() {
+  const saves = readLocal(LOCAL_GUEST_SAVES_KEY, {});
+  return Object.entries(saves || {})
+    .map(([key, prof]) => ({
+      key,
+      displayName: prof?.displayName || key,
+      xp: Number(prof?.xp || 0),
+      coins: Number(prof?.coins || 0),
+      updatedAt: Number(prof?.updatedAt || 0),
+    }))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+}
 
 let _backendConfigured = false;
 
@@ -74,7 +101,13 @@ export async function getCurrentSessionProfile() {
         writeLocal(LOCAL_PROFILE_KEY, json.user);
         return json.user;
       }
-      if (_backendConfigured) return null;
+      if (_backendConfigured) {
+        const localSaved = readLocal(LOCAL_PROFILE_KEY, null);
+        if (localSaved && (localSaved.role === "guest" || localSaved.isGuest)) {
+          return localSaved;
+        }
+        return null;
+      }
     }
   } catch {}
   return readLocal(LOCAL_PROFILE_KEY, null);
@@ -142,24 +175,21 @@ export async function registerWithEmail(email, password, displayName) {
 
 export async function loginAsGuest(nickname) {
   const cleanName = String(nickname || "小鎮旅人").trim().slice(0, 16) || "小鎮旅人";
-  try {
-    const resp = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ action: "guest", nickname: cleanName }),
-    });
-    const json = await resp.json();
-    if (json.ok && json.user) {
-      _backendConfigured = Boolean(json.configured);
-      writeLocal(LOCAL_PROFILE_KEY, json.user);
-      return json.user;
-    }
-  } catch {}
-
-  const existing = readLocal(LOCAL_PROFILE_KEY, null);
-  if (existing && existing.displayName === cleanName) return existing;
-  const p = defaultProfile("guest_" + Math.random().toString(36).slice(2, 8), cleanName, "");
+  const key = guestSaveKey(cleanName);
+  const saves = readLocal(LOCAL_GUEST_SAVES_KEY, {});
+  if (saves && saves[key]) {
+    const existing = { ...saves[key], role: "guest", isGuest: true, updatedAt: Date.now() };
+    saves[key] = existing;
+    writeLocal(LOCAL_GUEST_SAVES_KEY, saves);
+    writeLocal(LOCAL_PROFILE_KEY, existing);
+    return existing;
+  }
+  const p = {
+    ...defaultProfile(makeGuestUid(key), cleanName, "", "guest"),
+    isGuest: true,
+  };
+  saves[key] = p;
+  writeLocal(LOCAL_GUEST_SAVES_KEY, saves);
   writeLocal(LOCAL_PROFILE_KEY, p);
   return p;
 }
@@ -168,6 +198,15 @@ export async function saveProfile(profile) {
   if (!profile || !profile.uid) return;
   profile.updatedAt = Date.now();
   writeLocal(LOCAL_PROFILE_KEY, profile);
+
+  // Guest trial saves stay 100% in localStorage per nickname (never uploaded to Firebase!)
+  if (profile.role === "guest" || profile.isGuest) {
+    const key = guestSaveKey(profile.displayName);
+    const saves = readLocal(LOCAL_GUEST_SAVES_KEY, {});
+    saves[key] = profile;
+    writeLocal(LOCAL_GUEST_SAVES_KEY, saves);
+    return;
+  }
 
   const board = readLocal(LOCAL_BOARD_KEY, []);
   const idx = board.findIndex((b) => b.uid === profile.uid);

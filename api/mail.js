@@ -9,6 +9,21 @@ import {
 import { containsProfanity } from "../js/profanity_filter.js";
 
 const POSTAGE_COINS = 5;
+
+function formatPublicLabel(p) {
+  if (!p) return "小鎮同學";
+  if (p.role === "student") {
+    const acct = String(p.email || "").trim();
+    const cls = String(p.className || "").trim();
+    const seat = String(p.seatNo || "").trim();
+    const meta = [cls, seat ? `${seat}號` : ""].filter(Boolean).join(" ");
+    if (acct && meta) return `${meta} · ${acct}`;
+    if (acct) return acct;
+    if (meta) return meta;
+    return "學生帳號";
+  }
+  return String(p.displayName || "小鎮同學").trim();
+}
 const MAX_MESSAGE_LEN = 200;
 
 export default async function handler(req, res) {
@@ -107,9 +122,9 @@ export default async function handler(req, res) {
         const mailEntry = {
           id: mailId,
           fromUid: sess.uid,
-          fromName: String(sender.displayName || sess.displayName || "小鎮同學").slice(0, 20),
+          fromName: formatPublicLabel(sender).slice(0, 40),
           toUid: recipient.uid,
-          toName: String(recipient.displayName || "小鎮同學").slice(0, 20),
+          toName: formatPublicLabel(recipient).slice(0, 40),
           message,
           createdAt: Date.now(),
           read: false,

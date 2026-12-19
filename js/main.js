@@ -27,6 +27,7 @@ import {
   loginWithEmail,
   registerWithEmail,
   loginAsGuest,
+  listGuestSaves,
   saveProfile,
   fetchLeaderboard,
   fetchDirectory,
@@ -171,6 +172,25 @@ function getTopWeakChars(n = 3) {
     .map(([c]) => c);
 }
 
+function isGuestProfile(p = profile) {
+  return Boolean(p && (p.role === "guest" || p.isGuest));
+}
+
+function formatPublicName(p) {
+  if (!p) return "小鎮旅人";
+  if (p.role === "student") {
+    const acct = String(p.email || p.username || "").trim();
+    const cls = String(p.className || "").trim();
+    const seat = String(p.seatNo || "").trim();
+    const meta = [cls, seat ? `${seat}號` : ""].filter(Boolean).join(" ");
+    if (acct && meta) return `${meta} · ${acct}`;
+    if (acct) return acct;
+    if (meta) return meta;
+    return "學生帳號";
+  }
+  return String(p.displayName || "小鎮旅人").trim();
+}
+
 function escapeHtml(s) {
   return String(s || "").replace(/[&<>"']/g, (m) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -195,7 +215,8 @@ function renderHud() {
   const rank = getRankTitle(profile.xp);
   const { level } = calcLevelFromXp(profile.xp);
   $("hudRankIcon").textContent = rank.icon;
-  $("hudName").textContent = profile.displayName || "小鎮旅人";
+  const hudLabel = formatPublicName(profile);
+  $("hudName").textContent = isGuestProfile(profile) ? `${hudLabel} (試玩)` : hudLabel;
   $("hudLevel").textContent = `Lv.${level} ${rank.title}`;
   $("hudXp").textContent = `${profile.xp || 0} XP`;
   $("hudCoins").textContent = `🪙 ${profile.coins || 0}`;
@@ -245,6 +266,38 @@ function handleGodzillaTheaterState(state) {
   skipBtn.classList.toggle("hidden", state !== "playing");
 }
 
+function applyGodzillaFailurePenalty(isGiveUp = false) {
+  if (!profile) return;
+  const verb = isGiveUp ? "你放棄趕走吉古拉，牠" : "吉古拉沒趕走，";
+  const targets = [];
+  if (Array.isArray(profile.sceneEdits?.added) && profile.sceneEdits.added.length > 0) {
+    targets.push("prop");
+  }
+  const plantedIndices = (profile.farmPlots || []).map((s, i) => (s && i < (profile.unlockedFarmPlots || 0) ? i : -1)).filter((i) => i >= 0);
+  if (plantedIndices.length > 0) {
+    targets.push("crop");
+  }
+  if (targets.length === 0) {
+    showToast(isGiveUp ? "🦖 你放棄趕走吉古拉，牠吼了一聲跑掉了！下次快打字賺 +40 🪙、+30 XP！" : "🦖 吉古拉吼了一聲跑掉了！下次快打字趕跑牠賺 +40 🪙、+30 XP！", 4500);
+    return;
+  }
+  const pick = targets[Math.floor(Math.random() * targets.length)];
+  if (pick === "prop") {
+    const removed = plaza?.removeRandomUserProp?.();
+    const cat = plaza?.getPropCatalogList?.().find((x) => x.type === removed?.type);
+    const nm = (cat?.label || removed?.type || "裝飾物品").replace(/^[^\s]+\s+/, "");
+    showToast(`🦖 ${verb}撞壞了一個「${nm}」！下次記得快打字保護小鎮喔！`, 5000);
+  } else {
+    const targetIdx = plantedIndices[Math.floor(Math.random() * plantedIndices.length)];
+    const slot = profile.farmPlots[targetIdx];
+    const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot?.cropId);
+    profile.farmPlots[targetIdx] = null;
+    saveProfile(profile);
+    plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+    showToast(`🦖 ${verb}偷吃了一塊${crop?.nameZh || "作物"}！下次打快一點就能趕跑牠～`, 5000);
+  }
+}
+
 function startGodzillaMinigame() {
   if (!profile || visitingPlayer) return;
   handleGodzillaTheaterState("typing");
@@ -271,34 +324,7 @@ function startGodzillaMinigame() {
       modal.classList.add("hidden");
       plaza?.setPlayerMoveLock?.(false);
       plaza?.resolveGodzilla?.(false);
-      // Randomly destroy 1 non-NPC student prop OR 1 planted crop!
-      const targets = [];
-      if (Array.isArray(profile.sceneEdits?.added) && profile.sceneEdits.added.length > 0) {
-        targets.push("prop");
-      }
-      const plantedIndices = (profile.farmPlots || []).map((s, i) => (s && i < (profile.unlockedFarmPlots || 0) ? i : -1)).filter((i) => i >= 0);
-      if (plantedIndices.length > 0) {
-        targets.push("crop");
-      }
-      if (targets.length === 0) {
-        showToast("🦖 吉古拉吼了一聲跑掉了！下次快打字趕跑牠賺 +40 🪙、+30 XP！", 4500);
-        return;
-      }
-      const pick = targets[Math.floor(Math.random() * targets.length)];
-      if (pick === "prop") {
-        const removed = plaza?.removeRandomUserProp?.();
-        const cat = plaza?.getPropCatalogList?.().find((x) => x.type === removed?.type);
-        const nm = (cat?.label || removed?.type || "裝飾物品").replace(/^[^\s]+\s+/, "");
-        showToast(`🦖 吉古拉沒趕走，撞壞了一個「${nm}」！下次記得快打字保護小鎮喔！`, 5000);
-      } else {
-        const targetIdx = plantedIndices[Math.floor(Math.random() * plantedIndices.length)];
-        const slot = profile.farmPlots[targetIdx];
-        const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot?.cropId);
-        profile.farmPlots[targetIdx] = null;
-        saveProfile(profile);
-        plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
-        showToast(`🦖 吉古拉沒趕走，偷吃了一塊${crop?.nameZh || "作物"}！下次打快一點就能趕跑牠～`, 5000);
-      }
+      applyGodzillaFailurePenalty(false);
     }
   }, 1000);
 }
@@ -562,7 +588,7 @@ function updateUnreadMailBadges() {
 }
 
 async function refreshUnreadMailCount() {
-  if (!profile || visitingPlayer) return;
+  if (!profile || visitingPlayer || isGuestProfile(profile)) return;
   const res = await fetchInbox();
   unreadMailCount = Number(res.unreadCount || 0);
   updateUnreadMailBadges();
@@ -717,6 +743,12 @@ async function fetchNpcDialogue(landmark, userText = "") {
   const difficulty = getAutoDifficulty();
   const tod = TIME_MODES[timeIdx];
   const weakChars = getTopWeakChars(3);
+
+  // 試玩模式絕不連線 AI，一律使用內建豐富句庫！
+  if (isGuestProfile(profile)) {
+    return buildLocalFallbackReply({ landmark, lang, difficulty, userText, weakChars });
+  }
+
   const hist = npcHistory[landmark.key] || [];
   const customAi = getAiConfig();
 
@@ -960,10 +992,14 @@ async function handleStationTypingSubmit(rawValue) {
     if (idx >= 0 && idx < slice.length) hit = slice[idx];
   }
   if (!hit) {
-    hit = mailRecipientsCache.find((p) => String(p.displayName || "").trim().toLowerCase() === val.toLowerCase());
+    hit = mailRecipientsCache.find((p) => {
+      const q = val.toLowerCase();
+      return String(p.displayName || "").trim().toLowerCase() === q
+        || (p.username && String(p.username).trim().toLowerCase() === q);
+    });
   }
   if (!hit) {
-    fb.textContent = `找不到同學「${val}」，請打「搭車 1」或完整姓名！`;
+    fb.textContent = `找不到同學「${val}」，請打「搭車 1」或帳號！`;
     fb.classList.add("is-err");
     return;
   }
@@ -1008,8 +1044,13 @@ async function handleSendMail() {
   const btn = $("btnSendMail");
   if (!fb) return;
 
+  if (isGuestProfile(profile)) {
+    fb.textContent = "試玩模式無法寄送線上信件，請登入正式帳號喔！";
+    fb.classList.add("is-err");
+    return;
+  }
   if (!toName) {
-    fb.textContent = "請先選擇或輸入收件人姓名喔！";
+    fb.textContent = "請先選擇或輸入收件人帳號喔！";
     fb.classList.add("is-err");
     return;
   }
@@ -1032,7 +1073,11 @@ async function handleSendMail() {
   // Match typed name to cached uid if user typed exact name without clicking chip
   let targetUid = mailSelectedUid;
   const hit = mailRecipientsCache.find((p) => p.uid === targetUid && p.displayName === toName)
-    || mailRecipientsCache.find((p) => String(p.displayName || "").trim().toLowerCase() === toName.toLowerCase());
+    || mailRecipientsCache.find((p) => {
+      const q = toName.toLowerCase();
+      return String(p.displayName || "").trim().toLowerCase() === q
+        || (p.username && String(p.username).trim().toLowerCase() === q);
+    });
   targetUid = hit ? hit.uid : "";
 
   if (btn) btn.disabled = true;
@@ -1678,19 +1723,19 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
 
   pushHistory(activeLandmark.key, "user", val);
   let payload;
-  if (isFreeTyping) {
-    // 只有學生打出「非預設句子」時才呼叫 AI 回應！
+  if (isFreeTyping && !isGuestProfile(profile)) {
+    // 只有正式帳號且學生打出「非預設句子」時才呼叫 AI 回應！
     setFeedback("✨ 店長正在接話…");
     renderPortrait(activeLandmark, "think");
     payload = await fetchNpcDialogue(activeLandmark, val);
   } else {
-    // 打對預設練習句 → 使用內建稱讚＋下一組預設句，零延遲且不耗 AI 額度！
+    // 打對預設練習句或試玩模式 → 使用內建稱讚＋下一組預設句，零延遲且不耗 AI 額度！
     payload = buildLocalFallbackReply({
       landmark: activeLandmark,
       lang,
       difficulty: lv,
       weakChars: getTopWeakChars(3),
-      isExactMatch: true,
+      isExactMatch: !isFreeTyping,
     });
   }
   pushHistory(activeLandmark.key, "assistant", payload.npcReply);
@@ -2667,6 +2712,13 @@ function bindEvents() {
   $("btnSkipGodzilla")?.addEventListener("click", () => {
     plaza?.skipGodzillaToTyping?.();
   });
+  $("btnCloseGodzilla")?.addEventListener("click", () => {
+    if (godzillaTimer) { clearInterval(godzillaTimer); godzillaTimer = 0; }
+    $("godzillaModal")?.classList.add("hidden");
+    plaza?.setPlayerMoveLock?.(false);
+    plaza?.resolveGodzilla?.(false);
+    applyGodzillaFailurePenalty(true);
+  });
 
   $("btnRefreshCache")?.addEventListener("click", async () => {
     const btn = $("btnRefreshCache");
@@ -2746,22 +2798,51 @@ function bindEvents() {
   window.addEventListener("keyup", (e) => { keysDown.delete(e.code); syncMovementInput(); });
   window.addEventListener("blur", () => { keysDown.clear(); syncMovementInput(); });
 
-  $("tabLogin").addEventListener("click", () => {
-    authTab = "login";
-    $("tabLogin").classList.add("active");
-    $("tabRegister").classList.remove("active");
-    $("authDisplayName").classList.add("hidden");
-    $("btnAuthSubmit").textContent = "登入小鎮";
+  const renderGuestSavedChips = () => {
+    const wrap = $("guestSavedWrap");
+    const listEl = $("guestSavedList");
+    if (!wrap || !listEl) return;
+    const saves = listGuestSaves();
+    if (!saves.length) {
+      wrap.classList.add("hidden");
+      listEl.innerHTML = "";
+      return;
+    }
+    wrap.classList.remove("hidden");
+    listEl.innerHTML = saves.slice(0, 8).map((s) => (
+      `<button type="button" class="tt-guest-chip" data-guest-nick="${escapeHtml(s.displayName)}">${escapeHtml(s.displayName)} · ${s.xp}XP</button>`
+    )).join("");
+    listEl.querySelectorAll("[data-guest-nick]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if ($("guestNickname")) $("guestNickname").value = btn.getAttribute("data-guest-nick") || "";
+      });
+    });
+  };
+  const setAuthTabUi = (tab) => {
+    authTab = tab;
+    $("tabLogin").classList.toggle("active", tab === "login");
+    $("tabRegister").classList.toggle("active", tab === "register");
+    $("tabGuest")?.classList.toggle("active", tab === "guest");
+    const isGuest = tab === "guest";
+    $("authDisplayName").classList.toggle("hidden", tab !== "register");
+    $("authEmail").classList.toggle("hidden", isGuest);
+    $("authPassword").classList.toggle("hidden", isGuest);
+    $("authEmail").required = !isGuest;
+    $("authPassword").required = !isGuest;
+    $("guestBox")?.classList.toggle("hidden", !isGuest);
     $("authError").classList.add("hidden");
-  });
-  $("tabRegister").addEventListener("click", () => {
-    authTab = "register";
-    $("tabRegister").classList.add("active");
-    $("tabLogin").classList.remove("active");
-    $("authDisplayName").classList.remove("hidden");
-    $("btnAuthSubmit").textContent = "送出註冊申請";
-    $("authError").classList.add("hidden");
-  });
+    if (isGuest) {
+      renderGuestSavedChips();
+      $("btnAuthSubmit").textContent = "開始試玩（本機存檔）";
+    } else if (tab === "register") {
+      $("btnAuthSubmit").textContent = "送出註冊申請";
+    } else {
+      $("btnAuthSubmit").textContent = "登入小鎮";
+    }
+  };
+  $("tabLogin").addEventListener("click", () => setAuthTabUi("login"));
+  $("tabRegister").addEventListener("click", () => setAuthTabUi("register"));
+  $("tabGuest")?.addEventListener("click", () => setAuthTabUi("guest"));
   $("authForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errEl = $("authError");
@@ -2769,6 +2850,17 @@ function bindEvents() {
     errEl.style.background = "";
     errEl.style.color = "";
     try {
+      if (authTab === "guest") {
+        const nick = ($("guestNickname")?.value || "").trim() || "小鎮旅人";
+        if (containsProfanity(nick)) {
+          errEl.textContent = "暱稱含有不雅字眼，請換一個可愛的暱稱喔！";
+          errEl.classList.remove("hidden");
+          return;
+        }
+        const gp = await loginAsGuest(nick);
+        await enterTownWithProfile(gp);
+        return;
+      }
       const em = $("authEmail").value.trim();
       const pw = $("authPassword").value;
       const nm = $("authDisplayName").value.trim();

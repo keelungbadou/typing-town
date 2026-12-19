@@ -8955,14 +8955,6 @@
               d.leftArm.rotation.z = 0.12;
               d.rightArm.rotation.z = -0.12;
               d.state = "player_idle";
-              if (gameCameraFollow && !tourMode && Math.hypot(targetFocus.x - d.root.position.x, targetFocus.z - (d.root.position.z - 1.2)) > 0.2) {
-                // Keep subtle gentle lock without fighting manual pan
-                targetFocus.lerp(new THREE.Vector3(
-                  Math.max(-54, Math.min(54, d.root.position.x)),
-                  3.2 + d.root.position.y * 0.5,
-                  Math.max(-40, Math.min(34, d.root.position.z - 1.2))
-                ), 0.04);
-              }
             }
             continue;
           }

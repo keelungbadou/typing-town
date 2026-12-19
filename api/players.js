@@ -14,6 +14,21 @@ function usernameToUid(username) {
   return "u_" + crypto.createHash("sha256").update(String(username).toLowerCase().trim()).digest("hex").slice(0, 16);
 }
 
+function formatPublicLabel(p) {
+  if (!p) return "小鎮居民";
+  if (p.role === "student") {
+    const acct = String(p.email || "").trim();
+    const cls = String(p.className || "").trim();
+    const seat = String(p.seatNo || "").trim();
+    const meta = [cls, seat ? `${seat}號` : ""].filter(Boolean).join(" ");
+    if (acct && meta) return `${meta} · ${acct}`;
+    if (acct) return acct;
+    if (meta) return meta;
+    return "學生帳號";
+  }
+  return String(p.displayName || "小鎮居民").trim();
+}
+
 const ALLOWED_SELF_FIELDS = [
   "displayName", "xp", "coins", "energy", "maxEnergy",
   "xpBuffRounds", "xpBuffMult", "coinBuffRounds", "coinBuffMult",
@@ -35,16 +50,17 @@ export default async function handler(req, res) {
       const visitUid = url.searchParams.get("visit");
       if (visitUid) {
         const sess = getSession(req);
-        if (!sess) return res.status(401).json({ ok: false, error: "尚未登入" });
         const target = await rtdbGet(`players/${visitUid}`, null);
-        if (!target || (target.status === "pending" && sess.role !== "admin") || (target.status === "rejected" && sess.role !== "admin")) {
+        if (!target || (target.status === "pending" && sess?.role !== "admin") || (target.status === "rejected" && sess?.role !== "admin")) {
           return res.status(404).json({ ok: false, error: "找不到這位同學的小鎮" });
         }
         return res.status(200).json({
           ok: true,
           town: {
             uid: target.uid || visitUid,
-            displayName: target.displayName || "小鎮居民",
+            displayName: formatPublicLabel(target),
+            className: String(target.className || ""),
+            seatNo: String(target.seatNo || ""),
             role: target.role || "student",
             xp: Number(target.xp || 0),
             paperDoll: target.paperDoll || null,
@@ -62,11 +78,16 @@ export default async function handler(req, res) {
       list.sort((a, b) => Number(b.xp || 0) - Number(a.xp || 0));
 
       if (wantDir) {
-        const sess = getSession(req);
-        if (!sess) return res.status(401).json({ ok: false, error: "尚未登入" });
         const directory = list
           .filter((p) => p.status !== "pending" && p.status !== "rejected")
-          .map((p) => ({ uid: p.uid, displayName: p.displayName || "小鎮居民" }));
+          .map((p) => ({
+            uid: p.uid,
+            displayName: formatPublicLabel(p),
+            username: p.role === "student" ? String(p.email || "") : "",
+            className: String(p.className || ""),
+            seatNo: String(p.seatNo || ""),
+            role: p.role || "student",
+          }));
         return res.status(200).json({ ok: true, directory });
       }
 
@@ -83,7 +104,10 @@ export default async function handler(req, res) {
         .slice(0, 16)
         .map((p) => ({
         uid: p.uid,
-        displayName: p.displayName || "小鎮居民",
+        displayName: formatPublicLabel(p),
+        username: p.role === "student" ? String(p.email || "") : "",
+        className: String(p.className || ""),
+        seatNo: String(p.seatNo || ""),
         role: p.role || "student",
         xp: Number(p.xp || 0),
         bestCpm: Number(p.bestCpm || 0),
@@ -146,6 +170,7 @@ export default async function handler(req, res) {
             ...defaultPlayer(uid, fullName, uname, "student"),
             status: "approved",
             gender: String(row?.gender || "").slice(0, 4),
+            className: String(row?.className || "").slice(0, 16),
             seatNo: String(row?.seatNo || "").slice(0, 6),
             passwordHash: hashPassword(pwd),
           };

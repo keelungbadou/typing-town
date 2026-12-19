@@ -438,7 +438,10 @@ function bindEvents() {
     const iUser = Math.max(0, headers.findIndex((h) => h.includes("帳號")));
     const iName = Math.max(1, headers.findIndex((h) => h.includes("全名") || h.includes("姓名")));
     const iGender = headers.findIndex((h) => h.includes("性別"));
+    const iClass = headers.findIndex((h) => h.includes("班級"));
     const iSeat = headers.findIndex((h) => h.includes("座號"));
+    const fileClsMatch = String(file.name || "").match(/(\d+)\s*年[_\s-]*(\d+)\s*班/);
+    const fileClassName = fileClsMatch ? `${fileClsMatch[1]}年${fileClsMatch[2]}班` : "";
 
     parsedCsvUsers = [];
     for (let r = 1; r < lines.length; r++) {
@@ -450,6 +453,7 @@ function bindEvents() {
         username,
         displayName,
         gender: iGender >= 0 ? (cols[iGender] || "").trim() : "",
+        className: (iClass >= 0 ? (cols[iClass] || "").trim() : "") || fileClassName,
         seatNo: iSeat >= 0 ? (cols[iSeat] || "").trim() : "",
       });
     }
@@ -492,7 +496,7 @@ function bindEvents() {
           if (users[row.username]) { skipped++; continue; }
           users[row.username] = {
             password: passMode === "same_as_username" ? row.username : defaultPassword,
-            profile: { uid: "local_" + row.username, displayName: row.displayName, email: row.username, seatNo: row.seatNo, gender: row.gender, role: "student", status: "approved", xp: 0, coins: 120, energy: 100 },
+            profile: { uid: "local_" + row.username, displayName: row.displayName, email: row.username, className: row.className || "", seatNo: row.seatNo, gender: row.gender, role: "student", status: "approved", xp: 0, coins: 120, energy: 100 },
           };
           created++;
         }
