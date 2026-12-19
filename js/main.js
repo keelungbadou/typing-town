@@ -77,6 +77,10 @@ let imeBinding = null;
 let toastTimer = null;
 let lastRewardAt = 0;
 let lastSubmittedByZone = {};
+let recentGoalsByZone = {};
+let shopChatTurns = 0;
+let autoCloseTimer = 0;
+const MAX_SHOP_CHAT_TURNS = 3;
 let markerRaf = 0;
 let markerEls = {};
 let poseTimer = 0;
@@ -202,7 +206,9 @@ function renderHud() {
   if ($("btnFarm")) $("btnFarm").textContent = readyCropCount > 0 ? `🌱 農田 ●` : "🌱 農田";
   $("hudMenuBadge").textContent = (hasClaimable || readyCropCount > 0) ? "☰ ●" : "☰";
 
-  $("langToggleLabel").textContent = profile.lang === "en" ? "🌐 EN+中譯" : "🌐 中文";
+  $("langToggleLabel").textContent = "🌐 語言(中/英)";
+  $("btnLangToggle")?.classList.toggle("active", profile.lang === "en");
+  if ($("btnLangToggle")) $("btnLangToggle").title = profile.lang === "en" ? "目前：英文＋中譯" : "目前：中文";
   const zOn = profile.zhuyin !== false;
   document.body.classList.toggle("zhuyin-on", zOn);
   $("btnZhuyinToggle").classList.toggle("active", zOn);
@@ -709,6 +715,7 @@ async function fetchNpcDialogue(landmark, userText = "") {
         lessonTheme: landmark.lessonTheme || "生活小常識",
         userText,
         weakChars,
+        recentGoals: (recentGoalsByZone[landmark.key] || []).slice(-6),
         worldContext,
         history: hist.slice(-6),
         customAi,
@@ -756,7 +763,8 @@ function renderGoalSentence(typed = "") {
     $("metricAcc").textContent = `${cmp.accuracy}%`;
   }
 
-  if (currentGoal.zhSub) {
+  const showZhSub = lang === "en" && currentGoal.zhSub && currentGoal.zhSub.trim().toLowerCase() !== tgt.trim().toLowerCase();
+  if (showZhSub) {
     zhSubEl.textContent = currentGoal.zhSub;
     zhSubEl.classList.remove("hidden");
   } else {
@@ -765,9 +773,11 @@ function renderGoalSentence(typed = "") {
 }
 
 function applyDialoguePayload(data) {
-  $("npcReplyText").textContent = data.npcReply || "";
+  const mainReply = String(data.npcReply || "");
+  $("npcReplyText").textContent = mainReply;
   const zhEl = $("npcReplyZh");
-  if (data.npcReplyZh) {
+  const showReplyZh = profile?.lang === "en" && data.npcReplyZh && String(data.npcReplyZh).trim().toLowerCase() !== mainReply.trim().toLowerCase();
+  if (showReplyZh) {
     zhEl.textContent = data.npcReplyZh;
     zhEl.classList.remove("hidden");
   } else {
@@ -783,6 +793,15 @@ function applyDialoguePayload(data) {
   }
 
   currentGoal = data.typingGoal || null;
+  if (activeLandmark && currentGoal?.sentence) {
+    const gk = activeLandmark.key;
+    if (!recentGoalsByZone[gk]) recentGoalsByZone[gk] = [];
+    const sent = String(currentGoal.sentence).trim();
+    if (sent && !recentGoalsByZone[gk].includes(sent)) {
+      recentGoalsByZone[gk].push(sent);
+      if (recentGoalsByZone[gk].length > 6) recentGoalsByZone[gk].splice(0, recentGoalsByZone[gk].length - 6);
+    }
+  }
   $("typingInput").value = "";
   renderGoalSentence("");
   renderPortrait(activeLandmark, data.mood === "happy" ? "happy" : "idle");
@@ -809,6 +828,7 @@ function switchDlgTab(tab) {
   $("dlgMailSendView")?.classList.toggle("hidden", !isMailSend);
   $("dlgMailInboxView")?.classList.toggle("hidden", !isMailInbox);
   if (farmTickTimer) { clearInterval(farmTickTimer); farmTickTimer = 0; }
+  if (!isChat && autoCloseTimer) { clearTimeout(autoCloseTimer); autoCloseTimer = 0; }
 
   if (isShop) {
     $("shopTypingInput").value = "";
@@ -1380,6 +1400,10 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   }
   activeLandmark = landmark;
   panelOpen = true;
+  shopChatTurns = 0;
+  if (autoCloseTimer) { clearTimeout(autoCloseTimer); autoCloseTimer = 0; }
+  if ($("typingInput")) $("typingInput").disabled = false;
+  if ($("btnSubmitTyping")) $("btnSubmitTyping").disabled = false;
   keysDown.clear();
   plaza?.setPlayerMoveLock?.(true);
   $("coinRewardBar").classList.add("hidden");
@@ -1419,6 +1443,10 @@ function closeTypingPanel() {
   panelOpen = false;
   activeLandmark = null;
   if (farmTickTimer) { clearInterval(farmTickTimer); farmTickTimer = 0; }
+  if (autoCloseTimer) { clearTimeout(autoCloseTimer); autoCloseTimer = 0; }
+  shopChatTurns = 0;
+  if ($("typingInput")) $("typingInput").disabled = false;
+  if ($("btnSubmitTyping")) $("btnSubmitTyping").disabled = false;
   $("rpgDimBackdrop").classList.add("hidden");
   $("typingPanel").classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
@@ -1442,7 +1470,7 @@ function isSpamOrGibberish(raw) {
 
 async function handleTypingSubmit(rawValue, elapsedSec) {
   const val = String(rawValue || "").trim();
-  if (!val || !activeLandmark) return;
+  if (!val || !activeLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS) return;
 
   // 防刷經驗冷卻 (1.5s) 與重複洗版檢查（依建築分開記錄）
   const now = Date.now();
@@ -1571,7 +1599,21 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const payload = await fetchNpcDialogue(activeLandmark, val);
   pushHistory(activeLandmark.key, "assistant", payload.npcReply);
   applyDialoguePayload(payload);
-  setFeedback("");
+  shopChatTurns += 1;
+  if (shopChatTurns >= MAX_SHOP_CHAT_TURNS) {
+    if ($("typingInput")) $("typingInput").disabled = true;
+    if ($("btnSubmitTyping")) $("btnSubmitTyping").disabled = true;
+    setFeedback(`👋 已經聊完 ${MAX_SHOP_CHAT_TURNS} 句囉，即將自動關閉視窗～`);
+    showToast(`👋 聊完 ${MAX_SHOP_CHAT_TURNS} 句囉，去逛逛別間店吧！`, 2600);
+    const closingLm = activeLandmark;
+    if (autoCloseTimer) clearTimeout(autoCloseTimer);
+    autoCloseTimer = setTimeout(() => {
+      autoCloseTimer = 0;
+      if (panelOpen && activeLandmark === closingLm) closeTypingPanel();
+    }, 2600);
+  } else {
+    setFeedback("");
+  }
 }
 
 function openQuestsModal(typed = "") {

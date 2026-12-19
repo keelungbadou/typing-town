@@ -38,14 +38,14 @@ export const TOWN_LANDMARKS = [
     },
     typingGoals: {
       zh: {
-        1: ["早安熊博士", "我準備好了", "我要賺金幣"],
-        2: ["早安熊博士，我今天也要認真練習。", "我要完成小鎮的每日任務！"],
-        3: ["早安熊博士！我會好好練習打字，完成任務賺金幣買漂亮的新衣服！"],
+        1: ["排隊守規矩", "準時做功課", "一起去幫忙", "小鎮真熱鬧", "我要解任務", "過馬路看路"],
+        2: ["排隊的時候不插隊最有禮貌。", "我每天都會先把書包整理好。", "見到鄰居笑一笑，小鎮更溫暖。", "答應別人的事情一定要做到喔。"],
+        3: ["今天我要先認真完成市政廳的任務，再帶著金幣去小鎮四處探險！", "有禮貌的小朋友會先排隊、輕聲說話，大家都會喜歡跟他做朋友！"],
       },
       en: {
-        1: [{ en: "I am ready!", zh: "我準備好了！" }],
-        2: [{ en: "Good morning, I will try my best.", zh: "早安，我會盡力練習。" }],
-        3: [{ en: "I will finish my quests and earn shiny coins today!", zh: "我今天要完成任務並賺閃亮亮的金幣！" }],
+        1: [{ en: "Wait in line.", zh: "排隊等候。" }, { en: "Check my quests.", zh: "看看我的任務。" }, { en: "Follow the rules.", zh: "遵守規矩。" }],
+        2: [{ en: "I finish my homework first.", zh: "我先完成功課。" }, { en: "Let us help our friends.", zh: "我們一起幫朋友吧。" }],
+        3: [{ en: "I will finish my quests and earn shiny coins today!", zh: "我今天要完成任務並賺閃亮亮的金幣！" }, { en: "Being polite and kind makes our little town shine brightly!", zh: "有禮貌又友善能讓我們的小鎮閃閃發亮！" }],
       },
     },
   },
@@ -81,14 +81,14 @@ export const TOWN_LANDMARKS = [
     },
     typingGoals: {
       zh: {
-        1: ["麵包好香", "我要買可頌", "好好吃喔"],
-        2: ["剛出爐的奶油可頌看起來好好吃。", "謝謝老闆娘，麵包真的好香喔！"],
-        3: ["我買了一塊鬆軟的鮮奶吐司，吃完之後能量滿滿，可以繼續快樂打字！"],
+        1: ["剛烤好可頌", "吐司好鬆軟", "記得先洗手", "早餐真營養", "搭配溫牛奶", "飯後要刷牙"],
+        2: ["吃東西前要用肥皂洗手才衛生。", "全麥麵包配上牛奶營養最均衡。", "細嚼慢嚥對肚子真的很好喔。", "剛出爐的草莓泡芙聞起來真香！"],
+        3: ["我買了一塊鬆軟的鮮奶吐司，吃完之後能量滿滿，可以繼續快樂打字！", "每天吃營養的早餐再去上學，不只精神百倍，上課也會更加專心喔！"],
       },
       en: {
-        1: [{ en: "Yummy bread!", zh: "好好吃的麵包！" }],
-        2: [{ en: "This warm bread smells very good.", zh: "這塊熱麵包聞起來真香。" }],
-        3: [{ en: "Eating a sweet puff gives me energy to keep typing!", zh: "吃一顆甜甜泡芙讓我充滿繼續打字的能量！" }],
+        1: [{ en: "Warm toast!", zh: "熱騰騰的吐司！" }, { en: "Wash my hands.", zh: "先洗洗手。" }, { en: "Fresh milk.", zh: "新鮮牛奶。" }],
+        2: [{ en: "This warm bread smells very good.", zh: "這塊熱麵包聞起來真香。" }, { en: "I always eat a healthy breakfast.", zh: "我每天都吃健康早餐。" }],
+        3: [{ en: "Eating a sweet puff gives me energy to keep typing!", zh: "吃一顆甜甜泡芙讓我充滿繼續打字的能量！" }, { en: "Whole wheat bread and fruit help kids grow strong!", zh: "全麥麵包和水果能幫助小朋友健康長高！" }],
       },
     },
   },
@@ -124,14 +124,14 @@ export const TOWN_LANDMARKS = [
     },
     typingGoals: {
       zh: {
-        1: ["我愛看書", "魔法故事書", "謝謝店長"],
-        2: ["這本注音小字典對三年級的我好有幫助。", "我喜歡在安靜的書局裡面閱讀。"],
-        3: ["我用金幣買了一本魔法故事書，接下來打字就能獲得雙倍的經驗和金幣！"],
+        1: ["愛護故事書", "查注音字典", "句子加句號", "打開閱讀燈", "使用小書籤", "每天讀十分"],
+        2: ["寫完一句話記得要加上句號喔。", "遇到不會唸的字可以翻開字典。", "安靜的書局讓人很想慢慢讀書。", "用書籤夾好頁數才不會折到書。"],
+        3: ["我用金幣買了一本魔法故事書，接下來打字就能獲得雙倍的經驗和金幣！", "每天睡前閱讀十五分鐘的故事書，不但能認識新詞語，作文也會更棒！"],
       },
       en: {
-        1: [{ en: "I love books.", zh: "我愛書。" }],
-        2: [{ en: "This dictionary helps me learn fast.", zh: "這本字典幫我學得很快。" }],
-        3: [{ en: "With my new storybook, every round gives me bonus coins!", zh: "有了新故事書，每一輪都能拿到額外金幣！" }],
+        1: [{ en: "Read a story.", zh: "讀一個故事。" }, { en: "Turn the page.", zh: "輕輕翻頁。" }, { en: "Use a bookmark.", zh: "使用書籤。" }],
+        2: [{ en: "This dictionary helps me learn fast.", zh: "這本字典幫我學得很快。" }, { en: "Reading in bright light protects eyes.", zh: "在明亮燈光下看書能保護眼睛。" }],
+        3: [{ en: "With my new storybook, every round gives me bonus coins!", zh: "有了新故事書，每一輪都能拿到額外金幣！" }, { en: "Every good story teaches us new words and fun ideas!", zh: "每本好故事都能教我們新單字和有趣的想法！" }],
       },
     },
   },
@@ -166,14 +166,14 @@ export const TOWN_LANDMARKS = [
     },
     typingGoals: {
       zh: {
-        1: ["市集好熱鬧", "我要買帽子", "謝謝你"],
-        2: ["我要存金幣買一套帥氣的新衣服。", "市集裡的蘋果汁喝起來甜甜的。"],
-        3: ["今天在市集認識了好多朋友，我打算用自己賺來的金幣換上全新的裝扮！"],
+        1: ["帶環保提袋", "存錢買新衣", "先看清楚價", "分清楚需要", "數清楚找零", "蘋果汁真甜"],
+        2: ["買東西之前先看清楚標價喔。", "我把零用錢存起來想買新帽子。", "自己帶環保袋可以少用塑膠袋。", "市集裡的蜂蜜蘋果汁喝起來很甜。"],
+        3: ["今天在市集學會了分辨需要與想要，我打算把賺來的金幣好好存起來！", "拿到找零的時候當場數清楚，再收進小錢包裡，才是聰明的小小管家！"],
       },
       en: {
-        1: [{ en: "Nice hat!", zh: "好看的帽子！" }],
-        2: [{ en: "This apple juice tastes very sweet.", zh: "這杯蘋果汁喝起來好甜。" }],
-        3: [{ en: "I earned enough coins to buy a bright new outfit today!", zh: "我今天賺夠金幣可以買一套亮眼的新衣服了！" }],
+        1: [{ en: "Bring a tote bag.", zh: "帶環保袋。" }, { en: "Save my coins.", zh: "存起我的金幣。" }, { en: "Sweet apple juice.", zh: "甜甜的蘋果汁。" }],
+        2: [{ en: "This apple juice tastes very sweet.", zh: "這杯蘋果汁喝起來好甜。" }, { en: "I check the price before buying.", zh: "買東西前我會先看價錢。" }],
+        3: [{ en: "I earned enough coins to buy a bright new outfit today!", zh: "我今天賺夠金幣可以買一套亮眼的新衣服了！" }, { en: "Bringing my own cloth bag keeps our town clean and green!", zh: "自己帶布袋能讓小鎮保持乾淨又環保！" }],
       },
     },
   },
@@ -207,14 +207,14 @@ export const TOWN_LANDMARKS = [
     },
     typingGoals: {
       zh: {
-        1: ["寄明信片", "我來幫忙", "一路順風"],
-        2: ["這張明信片要寄給我在遠方的好朋友。", "謝謝郵差叔叔幫我們把信送出去！"],
-        3: ["我把寫滿祝福的明信片投進郵筒裡，希望收到信的朋友也能笑得非常開心！"],
+        1: ["貼上小郵票", "寫郵遞區號", "寄張明信片", "信封寫地址", "綠色普通筒", "紅色限時筒"],
+        2: ["寄信時要把收件人地址寫清楚。", "貼上可愛的郵票就可以寄出囉。", "這張明信片要寄給班上的好朋友。", "普通信件記得投進綠色的郵筒。"],
+        3: ["我把寫滿祝福的明信片投進郵筒裡，希望收到信的朋友也能笑得非常開心！", "在信封左下角寫上寄件人地址，萬一寄不到的時候才能順利退回來喔！"],
       },
       en: {
-        1: [{ en: "Send a card.", zh: "寄一張卡片。" }],
-        2: [{ en: "Please deliver this letter to my friend.", zh: "請把這封信送到我朋友那裡。" }],
-        3: [{ en: "My postcard carries a warm smile across the whole town!", zh: "我的明信片把溫暖的笑容送到整個小鎮！" }],
+        1: [{ en: "Stick a stamp.", zh: "貼上一張郵票。" }, { en: "Write the address.", zh: "寫清楚地址。" }, { en: "Send a postcard.", zh: "寄一張明信片。" }],
+        2: [{ en: "Please deliver this letter to my friend.", zh: "請把這封信送到我朋友那裡。" }, { en: "Do not forget the zip code.", zh: "別忘了寫上郵遞區號。" }],
+        3: [{ en: "My postcard carries a warm smile across the whole town!", zh: "我的明信片把溫暖的笑容送到整個小鎮！" }, { en: "Writing a clear address helps the fox deliver mail fast!", zh: "把地址寫清楚能幫狐狸郵差更快送信喔！" }],
       },
     },
   },
@@ -249,14 +249,14 @@ export const TOWN_LANDMARKS = [
     },
     typingGoals: {
       zh: {
-        1: ["櫻花好美", "喝杯熱茶", "休息一下"],
-        2: ["粉紅色的花瓣在微風中輕輕飛舞。", "喝完一杯熱呼呼的茶，感覺好放鬆。"],
-        3: ["春天的微風輕輕吹過涼亭，我和好朋友一起賞櫻花、喝熱茶，真幸福！"],
+        1: ["看看遠方綠樹", "深呼吸放輕鬆", "打字坐姿挺直", "櫻花輕輕飄落", "喝杯櫻花溫茶", "眼睛休息十分"],
+        2: ["粉紅色的花瓣在微風中輕輕飛舞。", "看螢幕半小時要起來看看遠方。", "緊張的時候慢慢深呼吸會舒服點。", "挺直腰桿打字肩膀才不會痠痛。"],
+        3: ["春天的微風輕輕吹過涼亭，我和好朋友一起賞櫻花、喝熱茶，真幸福！", "每天早睡早起不熬夜，隔天上學才會精神飽滿、眼睛也更明亮喔！"],
       },
       en: {
-        1: [{ en: "Warm tea.", zh: "溫暖的茶。" }],
-        2: [{ en: "Pink petals dance in the soft wind.", zh: "粉紅花瓣在微風中飛舞。" }],
-        3: [{ en: "Enjoying sweet tea under the cherry blossoms feels wonderful!", zh: "在櫻花樹下喝著甜茶感覺真是太棒了！" }],
+        1: [{ en: "Take a deep breath.", zh: "深呼吸一下。" }, { en: "Look far away.", zh: "看看遠方。" }, { en: "Sit up straight.", zh: "坐姿挺直。" }],
+        2: [{ en: "Pink petals dance in the soft wind.", zh: "粉紅花瓣在微風中飛舞。" }, { en: "Rest your eyes after thirty minutes.", zh: "看螢幕三十分鐘要休息一下。" }],
+        3: [{ en: "Enjoying sweet tea under the cherry blossoms feels wonderful!", zh: "在櫻花樹下喝著甜茶感覺真是太棒了！" }, { en: "A short break and warm tea help me stay calm and happy!", zh: "短暫休息加上溫熱的茶能讓我保持平靜快樂！" }],
       },
     },
   },
@@ -270,32 +270,32 @@ export const TOWN_LANDMARKS = [
     portrait: { type: "grid2x2", sheet: "assets/pets/pet_chinese_1.png" },
     coords: { x: -8.8, z: 11.94, r: 8.4, roofY: 4.6, dx: -3.2, dy: 0.2 },
     roleDescZh: "環保愛水・廣場",
-    lessonTheme: "水資源與環保教育（隨手關水、不亂丟垃圾、愛護大自然與小動物）",
-    persona: "墨寶，可愛簡短、會教三年級學生珍惜水資源的小狸貓。",
+    lessonTheme: "愛護環境與珍惜水資源（不亂丟垃圾進噴水池、喝水補充活力、愛護魚兒與大自然）",
+    persona: "墨寶狸，可愛簡短、站在戶外噴水池旁陪三年級學生學愛護環境與生態的小狸貓。",
     bonusType: "xp",
     shopItems: [],
     greetings: {
       zh: {
         1: "噴水池的水花好漂亮喔！",
-        2: "嗨！跟我聊一聊，可以拿超多經驗值喔！",
-        3: "水花在陽光底下閃閃發亮呢！來跟墨寶練習一段好聽的句子，升級速度會更快喔！",
+        2: "嗨！站在水池邊吹風超舒服，順便一起聊聊環保吧！",
+        3: "水花在陽光底下閃閃發亮呢！不要把垃圾丟進池子，小魚才會快樂喔！",
       },
       en: {
         1: { en: "Sparkling water!", zh: "閃閃發光的水花！" },
-        2: { en: "Chat with me to earn extra XP!", zh: "跟我聊天可以拿到額外經驗喔！" },
+        2: { en: "Keep the pond clean for the little fish!", zh: "保持水池乾淨，讓小魚住得舒服喔！" },
         3: { en: "The fountain sings a happy song under the sunny sky.", zh: "噴水池在晴朗天空下唱著快樂的歌。" },
       },
     },
     typingGoals: {
       zh: {
-        1: ["水花閃亮", "好涼快喔", "一起聊天"],
-        2: ["噴水池的水珠在陽光下閃閃發亮。", "我很喜歡和小狸貓墨寶一起練習。"],
-        3: ["清涼的微風帶著水花吹過來，在噴水池旁邊打字聊天覺得心情特別好！"],
+        1: ["水花閃亮亮", "不亂丟垃圾", "保護小池魚", "愛護大樹木", "收集雨水澆", "自備環保壺"],
+        2: ["噴水池的水珠在陽光下閃閃發亮。", "把垃圾撿起來丟進分類垃圾桶。", "不摘路邊小花，用眼睛欣賞最美。", "帶自己的水壺出門少喝瓶裝水。"],
+        3: ["清涼的微風帶著水花吹過來，我們要把廣場保持乾淨，小魚才會開心！", "如果把寶特瓶和紙類做好資源回收，就能讓地球一直像小鎮一樣漂亮！"],
       },
       en: {
-        1: [{ en: "Cool water!", zh: "涼涼的水！" }],
-        2: [{ en: "I like chatting by the fountain.", zh: "我喜歡在噴水池邊聊天。" }],
-        3: [{ en: "Bright water drops jump into the air and sparkle like gems!", zh: "明亮的水珠跳到空中像寶石一樣閃耀！" }],
+        1: [{ en: "Clean blue water.", zh: "乾淨清澈的水。" }, { en: "Save the trees.", zh: "愛護大樹。" }, { en: "Bring my bottle.", zh: "自備水壺。" }],
+        2: [{ en: "I like chatting by the fountain.", zh: "我喜歡在噴水池邊聊天。" }, { en: "Do not throw trash into the pond.", zh: "不要把垃圾丟進水池。" }],
+        3: [{ en: "Bright water drops jump into the air and sparkle like gems!", zh: "明亮的水珠跳到空中像寶石一樣閃耀！" }, { en: "Recycling paper and bottles keeps our whole planet healthy!", zh: "做好紙類和瓶子回收能讓地球保持健康！" }],
       },
     },
   },
@@ -332,14 +332,14 @@ export const TOWN_LANDMARKS = [
     },
     typingGoals: {
       zh: {
-        1: ["大風車轉轉", "金色稻田", "汪汪加油"],
-        2: ["風車轉啊轉，金色的稻穗好漂亮。", "只要保持專注，很快就會大豐收！"],
-        3: ["我幫柴柴農夫一起照顧風車農田，辛勤努力的結果一定會讓大家都笑開懷！"],
+        1: ["大風車轉轉", "金色稻穗晃", "小麥快長大", "把飯吃光光", "蔬菜先洗淨", "蚯蚓鬆泥土"],
+        2: ["風車轉啊轉，金色的稻穗好漂亮。", "農夫辛苦種的米飯要全部吃光光。", "蜜蜂會幫花朵傳粉結出香甜果子。", "自己種的草莓成熟後一定很甜美。"],
+        3: ["我幫柴柴農夫一起照顧風車農田，辛勤努力的結果一定會讓大家都笑開懷！", "春天播下種子、細心澆水等待陽光，到了收成的時候就能看到滿滿成果！"],
       },
       en: {
-        1: [{ en: "Big windmill.", zh: "大風車。" }],
-        2: [{ en: "The golden farm looks very bright.", zh: "金色農田看起來好明亮。" }],
-        3: [{ en: "Steady practice grows the happiest harvest in the whole valley!", zh: "穩定練習能種出山谷裡最快樂的豐收！" }],
+        1: [{ en: "Big windmill.", zh: "大風車。" }, { en: "Plant a seed.", zh: "種下一顆種子。" }, { en: "Eat every bite.", zh: "把飯菜吃光。" }],
+        2: [{ en: "The golden farm looks very bright.", zh: "金色農田看起來好明亮。" }, { en: "Bees help flowers grow sweet fruit.", zh: "蜜蜂能幫花朵長出甜果實。" }],
+        3: [{ en: "Steady practice grows the happiest harvest in the whole valley!", zh: "穩定練習能種出山谷裡最快樂的豐收！" }, { en: "Sunlight, water, and care turn tiny seeds into golden crops!", zh: "陽光、水和細心照顧能把小種子變成金黃作物！" }],
       },
     },
   },
@@ -377,14 +377,14 @@ export const TOWN_LANDMARKS = [
     },
     typingGoals: {
       zh: {
-        1: ["買一張車票", "排隊上車", "出發去旅行"],
-        2: ["搭火車要站在月台黃線後面等待。", "我想買高鐵車票去同學的小鎮參觀！"],
-        3: ["我買了一張閃亮亮的高鐵車票，今天要去四位好朋友的小鎮走走參觀！"],
+        1: ["站黃線後面", "先下再上車", "出發去旅行", "禮讓老奶奶", "車廂輕聲講", "檢查小水壺"],
+        2: ["搭火車要站在月台黃線後面等待。", "高鐵跑得最快，一次能去很多站。", "離開座位時要記得帶走隨身包包。", "過平交道聽到噹噹聲要馬上停下。"],
+        3: ["我買了一張閃亮亮的高鐵車票，今天要去四位好朋友的小鎮走走參觀！", "上車前先讓下車的人走出來再排隊上車，大家搭火車就會既安全又順暢！"],
       },
       en: {
-        1: [{ en: "Buy a ticket.", zh: "買一張車票。" }],
-        2: [{ en: "Please wait behind the yellow line.", zh: "請在黃線後面等待。" }],
-        3: [{ en: "I am ready to ride the train and visit my friends!", zh: "我準備好搭火車去拜訪朋友了！" }],
+        1: [{ en: "Buy a ticket.", zh: "買一張車票。" }, { en: "Wait in line.", zh: "排隊等候。" }, { en: "Check my bag.", zh: "檢查隨身包包。" }],
+        2: [{ en: "Please wait behind the yellow line.", zh: "請在黃線後面等待。" }, { en: "The fast train stops at four towns.", zh: "這班快車會停靠四個小鎮。" }],
+        3: [{ en: "I am ready to ride the train and visit my friends!", zh: "我準備好搭火車去拜訪朋友了！" }, { en: "Riding the train together saves energy and protects nature!", zh: "一起搭火車能省下能源又能愛護大自然！" }],
       },
     },
   },
@@ -544,7 +544,7 @@ const FALLBACK_EDU_POOL = {
     "睡前不滑平板，大腦才能好好休息睡得香。",
   ],
   fountain: [
-    "洗完手要把水龍頭關緊，珍惜水資源喔！",
+    "喝水慢慢喝才不會嗆到，水壺裝滿再出發喔！",
     "垃圾不亂丟進水池，小魚才會有乾淨的家。",
     "雨水收集起來可以澆花，既環保又省水。",
     "看到路邊的小花，用眼睛欣賞不要亂摘喔。",
@@ -582,27 +582,30 @@ const FALLBACK_EDU_POOL = {
 };
 
 const _fallbackBags = {};
+const _goalBags = {};
 
-function drawNextEduReply(key) {
-  const list = FALLBACK_EDU_POOL[key] || FALLBACK_EDU_POOL.townhall;
-  if (!_fallbackBags[key] || _fallbackBags[key].length === 0) {
+function drawFromBag(bags, key, list) {
+  if (!bags[key] || bags[key].length === 0) {
     const bag = list.map((_, i) => i);
     for (let i = bag.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [bag[i], bag[j]] = [bag[j], bag[i]];
     }
-    _fallbackBags[key] = bag;
+    bags[key] = bag;
   }
-  const idx = _fallbackBags[key].pop();
-  return list[idx];
+  return list[bags[key].pop()];
+}
+
+function drawNextEduReply(key) {
+  const list = FALLBACK_EDU_POOL[key] || FALLBACK_EDU_POOL.townhall;
+  return drawFromBag(_fallbackBags, key, list);
 }
 
 export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1, userText = "", weakChars = [] }) {
   const lv = [1, 2, 3].includes(Number(difficulty)) ? Number(difficulty) : 1;
   const isEn = lang === "en";
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const goalList = isEn ? (landmark.typingGoals.en[lv] || landmark.typingGoals.en[1]) : (landmark.typingGoals.zh[lv] || landmark.typingGoals.zh[1]);
-  const goal = pick(goalList);
+  const goal = drawFromBag(_goalBags, `${landmark.key}:${lang}:${lv}`, goalList);
   const eduReply = drawNextEduReply(landmark.key);
 
   if (isEn) {

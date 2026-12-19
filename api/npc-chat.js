@@ -98,9 +98,10 @@ export default async function handler(req, res) {
     const difficulty = [1, 2, 3].includes(Number(body.difficulty)) ? Number(body.difficulty) : 1;
     const worldContext = String(body.worldContext || "").trim().slice(0, 420);
     const lessonTheme = String(body.lessonTheme || "生活小常識").trim().slice(0, 120);
+    const recentGoals = Array.isArray(body.recentGoals) ? body.recentGoals.slice(-6).map((s) => String(s).trim()).filter(Boolean) : [];
 
     const diffDescZh = {
-      1: "L1 簡單（4～8字短詞或超簡單招呼句，國小三年級常用字）",
+      1: "L1 簡單（4～8字短詞或生活短句，國小三年級常用字）",
       2: "L2 普通（8～14字生活短句，國小三年級輕鬆讀懂）",
       3: "L3 挑戰（14～22字完整句子，避免生僻字與艱澀成語）",
     }[difficulty];
@@ -121,8 +122,11 @@ export default async function handler(req, res) {
           `Teaching theme to weave in naturally: ${lessonTheme}.`,
           worldContext ? `Live facts (only mention if asked!): ${worldContext}` : "",
           "RULES: Keep npcReply VERY SHORT (1 short sentence, max 14 words!). Do NOT recite coins or energy unless the student asks! Directly answer the student's question.",
+          "VARIETY RULE: Make typingGoal.sentence fresh and specific to this shop or topic! Do NOT keep repeating 'Hello', 'Hi', 'Thank you', or 'Goodbye'.",
+          recentGoals.length ? `Avoid repeating these recent practice sentences: ${recentGoals.join(" / ")}` : "",
+          "CHINESE TRANSLATION RULE: npcReplyZh and zhSub MUST be written in Traditional Chinese (繁體中文、臺灣用語). NEVER output Simplified Chinese!",
           "Respond ONLY with valid JSON:",
-          `{"npcReply":"short friendly English reply (<=14 words)","npcReplyZh":"簡短繁中翻譯","mood":"happy","typingGoal":{"sentence":"short optional English reply (${diffDescEn})","zhSub":"繁中翻譯"},"bonusTip":"一句簡短小知識（<=20字）"}`,
+          `{"npcReply":"short friendly English reply (<=14 words)","npcReplyZh":"簡短臺灣繁中翻譯","mood":"happy","typingGoal":{"sentence":"short fresh English reply (${diffDescEn})","zhSub":"臺灣繁中翻譯"},"bonusTip":"一句簡短繁中小知識（<=20字）"}`,
         ].filter(Boolean).join("\n"),
       });
     } else {
@@ -130,14 +134,17 @@ export default async function handler(req, res) {
         role: "system",
         content: [
           `你扮演 3D 紙雕小鎮「${landmarkName}」的老闆「${npcName}」。個性：${persona}。`,
-          `【教學主題】${lessonTheme}。請在每次對話中「自然融入一個適合國小三年級的小知識或引導」！`,
+          `【教學主題】${lessonTheme}。請在每次對話中「自然融入一個適合國小三年級、符合本店場景的小知識或引導」！`,
           worldContext ? `【小鎮資訊（只有學生問到時才回答，平時不要念出金幣與能量數字！）】${worldContext}` : "",
+          `【嚴格語言限制】一律使用「臺灣繁體中文」與臺灣日常用語，**絕對禁止出現任何簡體字**！不要在任何欄位重複翻譯同一句話。`,
           `【嚴格字數限制】npcReply 必須簡短俐落！最多 1～2 句、**不超過 35 個字**（像真正 RPG 對話框，不要長篇大論！）。`,
-          `學生發問時請直接回答重點；沒發問時就親切講一句短教學引導。`,
+          `【變化性限制】typingGoal.sentence 必須配合目前話題或本店特色，每次換不同動詞與主題，**禁止一直重複「你好」「早安」「謝謝」「再見」**等老套招呼句！`,
+          recentGoals.length ? `【避免重複以下近期練習句】${recentGoals.join("／")}` : "",
+          `學生發問時請直接回答重點；沒發問時就親切講一句短教學引導或趣味提問。`,
           `參考練習句難度：${diffDescZh}。`,
           weakChars.length ? `學生最近容易打錯的字：${weakChars.join("、")}，可偶爾自然融入 1 個在 typingGoal.sentence 裡。` : "",
-          "只能回傳單一合法 JSON 物件：",
-          `{"npcReply":"簡短回答+小教學（<=35字，適合三年級）","npcReplyZh":"","mood":"happy","typingGoal":{"sentence":"給學生參考的簡短回覆（嚴格符合難度字數）","zhSub":""},"bonusTip":"1句超短小提醒（<=16字）"}`,
+          "只能回傳單一合法 JSON 物件（不要多餘欄位，不要任何翻譯欄位）：",
+          `{"npcReply":"簡短回答+小教學（<=35字，繁體中文）","mood":"happy","typingGoal":{"sentence":"有變化的簡短回覆（嚴格符合難度字數，繁體中文）"},"bonusTip":"1句超短小提醒（<=16字，繁體中文）"}`,
         ].filter(Boolean).join("\n"),
       });
     }
@@ -175,11 +182,24 @@ export default async function handler(req, res) {
     for (const pool of pools) {
       try {
         const aiRes = await callPool(pool.name, pool.endpoint, pool.model, pool.keys, messages, {
-          temperature: 0.75,
+          temperature: 0.92,
           max_tokens: pool.max_tokens,
           timeoutMs: pool.timeoutMs,
         });
-        const parsed = parseJsonLoose(aiRes.content);
+        const parsed = parseJsonLoose(aiRes.content) || {};
+        if (lang === "zh") {
+          parsed.npcReplyZh = "";
+          if (parsed.typingGoal && typeof parsed.typingGoal === "object") {
+            parsed.typingGoal.zhSub = "";
+          }
+        } else {
+          const mainReply = String(parsed.npcReply || "").trim().toLowerCase();
+          if (String(parsed.npcReplyZh || "").trim().toLowerCase() === mainReply) parsed.npcReplyZh = "";
+          if (parsed.typingGoal && typeof parsed.typingGoal === "object") {
+            const mainGoal = String(parsed.typingGoal.sentence || "").trim().toLowerCase();
+            if (String(parsed.typingGoal.zhSub || "").trim().toLowerCase() === mainGoal) parsed.typingGoal.zhSub = "";
+          }
+        }
         return res.status(200).json({ ok: true, source: aiRes.source, model: aiRes.model, data: parsed });
       } catch (err) {
         lastErr = err?.message || `${pool.name} failed`;
