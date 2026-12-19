@@ -1310,6 +1310,13 @@ function bindEvents() {
 
 async function init() {
   bindEvents();
+  fetch("/api/version")
+    .then((r) => r.json())
+    .then((j) => {
+      const el = $("versionBadge");
+      if (el && j?.sha) el.textContent = `v ${j.sha}`;
+    })
+    .catch(() => {});
   const existing = await getCurrentSessionProfile();
   const mode = getAuthMode();
   $("authModeNotice").textContent = mode === "firebase"
