@@ -147,17 +147,14 @@ html, body.tt-body {
 .tt-bonus-tip { font-size: 0.9rem; }
 .tt-coin-reward { font-size: 0.98rem; }
 
-body.zhuyin-on .tt-npc-reply,
-body.zhuyin-on .tt-goal-chars,
-body.zhuyin-on .tt-choice-text,
-body.zhuyin-on .tt-prox-text strong,
-body.zhuyin-on .tt-prox-text span,
-body.zhuyin-on .tt-zh-sub,
-body.zhuyin-on .tt-bonus-tip,
-body.zhuyin-on .tt-npc-name-row strong,
-body.zhuyin-on .tt-npc-place {
+body.zhuyin-on,
+body.zhuyin-on *:not(#versionBadge):not(code):not(pre) {
   font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
   font-weight: 400 !important;
+}
+body.zhuyin-on input::placeholder,
+body.zhuyin-on textarea::placeholder {
+  font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
 }
 body.zhuyin-on .tt-npc-reply {
   font-size: 1.38rem;
@@ -785,16 +782,36 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   to   { transform: translate3d(-100%, var(--row-y, 0%), 0); }
 }
 
-/* 2x2 Sprite fallback for animal shopkeepers */
+/* 2x2 Sprite Sheet animation matching CAP-TW companion animals */
 .tt-grid-sprite {
   width: 100%;
   height: 100%;
   background-size: 200% 200%;
   background-repeat: no-repeat;
   background-position: 0% 0%;
+  will-change: transform;
 }
-.tt-grid-sprite.pose-happy { background-position: 100% 0%; }
-.tt-grid-sprite.pose-think { background-position: 0% 100%; }
+.tt-grid-sprite.pose-idle  { background-position: 0% 0%;     animation: ttPetIdleFloat 2.8s ease-in-out infinite; }
+.tt-grid-sprite.pose-happy { background-position: 100% 0%;   animation: ttPetHappyBounce 0.65s ease-in-out infinite; }
+.tt-grid-sprite.pose-think { background-position: 0% 100%;   animation: ttPetThinkTilt 2.4s ease-in-out infinite; }
+.tt-grid-sprite.pose-sleep { background-position: 100% 100%; animation: ttPetSleepBreathe 3.4s ease-in-out infinite; }
+@keyframes ttPetIdleFloat {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-3px) scaleY(1.02); }
+}
+@keyframes ttPetHappyBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-8px) scale(1.05, 0.96); }
+  75% { transform: translateY(1px) scale(0.97, 1.03); }
+}
+@keyframes ttPetThinkTilt {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(3deg) translateY(-2px); }
+}
+@keyframes ttPetSleepBreathe {
+  0%, 100% { transform: scale(1, 0.97); }
+  50% { transform: scale(1.03, 1.01); }
+}
 
 .tt-typing-panel.tt-rpg-box {
   position: static;
@@ -811,6 +828,13 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   padding: 3px;
   border-radius: 999px;
   gap: 2px;
+}
+.tt-rpg-tabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  margin: -2px 0 10px;
 }
 .tt-rpg-tab {
   border: none;
@@ -1074,24 +1098,72 @@ body.zhuyin-on .tt-decor-card {
 .tt-shop-desc { font-size: 1.02rem !important; line-height: 1.7 !important; }
 
 /* Farm 4-Plot Grid */
+.tt-farm-seeds-bar {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fbf6e6;
+  border: 1.5px solid rgba(160, 130, 72, 0.28);
+  font-size: 0.96rem;
+  color: #5c4b2c;
+}
 .tt-farm-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+.tt-farm-grid-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .tt-farm-grid-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .tt-farm-card {
-  padding: 12px;
+  padding: 10px 8px;
   border-radius: 14px;
-  background: #f6f2e2;
-  border: 2px solid rgba(160, 130, 72, 0.28);
+  background: linear-gradient(180deg, #f7eed6 0%, #ead6b0 100%);
+  border: 2px solid rgba(138, 102, 52, 0.3);
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 4px;
-  font-size: 1.02rem;
+  font-size: 0.92rem;
+}
+.tt-farm-card.is-locked {
+  background: #eeeae1;
+  border: 2px dashed rgba(124, 108, 92, 0.38);
+  color: #6c655d;
+}
+.tt-farm-card.is-soil {
+  background: linear-gradient(180deg, #d7be98 0%, #b99364 100%);
+  color: #3f2b14;
 }
 .tt-farm-card.is-ready {
-  background: #e6f6ec;
+  background: linear-gradient(180deg, #e6f6ec 0%, #c9ebd5 100%);
   border-color: #3d7a6e;
+  box-shadow: 0 0 0 2px rgba(61, 122, 110, 0.2);
+}
+.tt-farm-stage-art {
+  width: 56px;
+  height: 52px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(128,88,44,0.28) 100%);
+  display: grid;
+  place-items: center;
+  font-size: 1.9rem;
+  line-height: 1;
+}
+.tt-farm-stage-art.stage-1 { font-size: 1.45rem; }
+.tt-farm-stage-art.stage-2 { font-size: 1.75rem; animation: ttCropSway 2.4s ease-in-out infinite; }
+.tt-farm-stage-art.stage-3 { font-size: 2.1rem; animation: ttCropSway 1.9s ease-in-out infinite; }
+.tt-farm-stage-art.stage-4 { font-size: 2.35rem; animation: ttPetHappyBounce 0.9s ease-in-out infinite; }
+@keyframes ttCropSway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
 }
 .tt-farm-bar {
   width: 100%;
@@ -1246,10 +1318,12 @@ body.zhuyin-on .lb-pg-info {
 /* Fix EN dialogue header tabs & speed badge wrapping */
 .tt-panel-head {
   flex-wrap: nowrap;
+  gap: 12px;
 }
 .tt-npc-id {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 .tt-npc-name-row strong,
 .tt-npc-place {
@@ -1366,7 +1440,7 @@ body.zhuyin-on .tt-visit-banner {
   font-weight: 400 !important;
 }
 .tt-hud .lb-drawer-row.is-visitable::after {
-  content: "參觀 ›";
+  content: "搭車參觀 ›";
   font-size: 0.72rem;
   color: #3d7a6e;
   margin-left: 6px;

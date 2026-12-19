@@ -2261,7 +2261,7 @@
               <button type="button" class="plaza-ed-btn" id="plazaEdRotateBtn" style="display:none;">↻ 旋轉</button>
               <button type="button" class="plaza-ed-btn is-danger" id="plazaEdDeleteBtn" style="display:none;">🗑️ 刪除</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdCollapseBtn" title="收合或展開物件選單">▲ 收合</button>
-              <button type="button" class="plaza-ed-btn" id="plazaEdResetBtn" title="還原為預設小鎮佈置">↺ 預設</button>
+              <button type="button" class="plaza-ed-btn" id="plazaEdResetBtn" title="${opts.gameMode ? "預覽預設完整小鎮" : "還原為預設小鎮佈置"}">${opts.gameMode ? "👀 預覽" : "↺ 預設"}</button>
               <button type="button" class="plaza-ed-btn is-danger" id="plazaEdClearBtn" title="清空目前廣場所有物件">🧹 清空</button>
             </div>
           </div>
@@ -6460,6 +6460,11 @@
     let activeEdCat = "building";
 
     let previewFullDefault = false;
+    const syncPreviewBtn = () => {
+      if (!edResetBtn || !isGameMode) return;
+      edResetBtn.textContent = previewFullDefault ? "🙈 結束預覽" : "👀 預覽";
+      edResetBtn.classList.toggle("is-preview-on", previewFullDefault);
+    };
     const setPreviewFullDefault = (on) => {
       previewFullDefault = Boolean(on);
       editableProps.forEach((rec) => {
@@ -6467,6 +6472,7 @@
       });
       shadowForceDirty = true;
       wake();
+      syncPreviewBtn();
       renderEditorPalette();
     };
     const setEditorDockVisible = (on) => {
@@ -6490,20 +6496,17 @@
           const cnt = Object.values(PROP_CATALOG).filter((d) => d.cat === c.key && !d.hideInPalette).length;
           return `<button type="button" class="plaza-ed-tab${activeEdCat === c.key ? " is-active" : ""}" data-ed-cat="${c.key}">${c.label} <span>${cnt}</span></button>`;
         }).join("");
-        const previewBtnHtml = keepOnlyCore
-          ? `<button type="button" class="plaza-ed-btn${previewFullDefault ? " is-preview-on" : ""}" data-toggle-preview="1" title="預覽預設完整小鎮完成後的樣子">${previewFullDefault ? "🙈 結束預覽" : "👀 模擬預覽"}</button>`
-          : "";
         const closeBtnHtml = isGameMode
           ? `<button type="button" class="plaza-ed-btn plaza-ed-done-btn" data-close-editor="1">✓ 完成離開</button>`
           : "";
         const defaultBtnHtml = isPlazaAdmin && typeof opts.onSetDefaultScene === "function"
           ? `<button type="button" class="plaza-ed-btn plaza-ed-set-default-btn" data-set-default-scene="1" title="將目前編好的場景設為全站小鎮預設佈置">📌 設為預設場景</button>`
           : "";
-        edTabsEl.innerHTML = tabsHtml + previewBtnHtml + closeBtnHtml + defaultBtnHtml;
+        edTabsEl.innerHTML = tabsHtml + closeBtnHtml + defaultBtnHtml;
       }
       if (edPaletteEl) {
         const priceMap = opts.propPriceMap || {};
-        const isFree = !keepOnlyCore || Boolean(opts.isEditorFree);
+        const isFree = !isGameMode && Boolean(opts.isEditorFree);
         const entries = Object.entries(PROP_CATALOG).filter(([, def]) => def.cat === activeEdCat && !def.hideInPalette);
         edPaletteEl.innerHTML = entries.map(([type, def]) => {
           const parts = def.label.split(" ");
@@ -6698,6 +6701,10 @@
     if (edResetBtn) {
       edResetBtn.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (isGameMode) {
+          setPreviewFullDefault(!previewFullDefault);
+          return;
+        }
         if (!window.confirm("確定要還原小鎮為預設佈置嗎？自訂新增與移動的物件將會清除。")) return;
         try { localStorage.removeItem(SCENE_EDITS_KEY); } catch {}
         sceneEdits = { moved: {}, deleted: [], added: [] };
@@ -8712,6 +8719,8 @@
                 targetFocus.z = Math.max(-40, Math.min(34, d.root.position.z - 1.2));
               }
             } else {
+              // Smoothly turn back to face straight forward toward camera when idle
+              turnTowards(d, curYaw, 8, dt);
               d.bodyPivot.position.y = Math.sin(elapsed * 2.4) * 0.025;
               d.bodyPivot.rotation.z = 0;
               d.bodyPivot.rotation.x = 0;
@@ -10312,6 +10321,103 @@
       return item;
     };
 
+    // 3D 5-Plot Player Farm Beds (next to Windmill at x=28.14, z=-12.22) with live crop growth stages!
+    const farmBedGroup = new THREE.Group();
+    const farmBedSlots = [];
+    if (isGameMode) {
+      const GROW_SEC_MAP = { wheat_seed: 20, corn_seed: 30, berry_seed: 45 };
+      const CROP_COLOR_MAP = { wheat_crop: 0xe6b432, corn_crop: 0xf4c430, berry_crop: 0xd93f56 };
+      const bedFrameMat = new THREE.MeshLambertMaterial({ color: 0x8b643b });
+      const lockedSoilMat = new THREE.MeshLambertMaterial({ color: 0xb9ba90 });
+      const openSoilMat = new THREE.MeshLambertMaterial({ color: 0x6f4b2a });
+      const seedMat = new THREE.MeshLambertMaterial({ color: 0xd2b48c });
+      const leafMat = new THREE.MeshLambertMaterial({ color: 0x4e9b4a });
+      const darkLeafMat = new THREE.MeshLambertMaterial({ color: 0x2f7d3a });
+      const baseGeo = new THREE.BoxGeometry(2.15, 0.22, 2.35);
+      const soilGeo = new THREE.BoxGeometry(1.85, 0.28, 2.05);
+      const moundGeo = new THREE.SphereGeometry(0.16, 6, 5);
+      const sproutGeo = new THREE.ConeGeometry(0.18, 0.55, 5);
+      const stemGeo = new THREE.CylinderGeometry(0.14, 0.22, 0.95, 6);
+      const fruitGeo = new THREE.SphereGeometry(0.28, 7, 6);
+
+      for (let i = 0; i < 5; i++) {
+        const g = new THREE.Group();
+        g.position.set(22.6 + i * 2.75, 0.02, -7.2);
+        const frame = new THREE.Mesh(baseGeo, bedFrameMat);
+        frame.position.y = 0.11;
+        g.add(frame);
+        const soil = new THREE.Mesh(soilGeo, lockedSoilMat.clone());
+        soil.position.y = 0.14;
+        g.add(soil);
+        const cropGroup = new THREE.Group();
+        cropGroup.position.y = 0.28;
+        g.add(cropGroup);
+        farmBedGroup.add(g);
+        farmBedSlots.push({ group: g, soil, cropGroup, lastKey: "" });
+      }
+      world.add(farmBedGroup);
+
+      var setFarmPlotsVisual = (plots = [], unlocked = 0) => {
+        const now = Date.now();
+        const uCnt = Math.max(0, Math.min(5, Number(unlocked) || 0));
+        for (let i = 0; i < 5; i++) {
+          const s = farmBedSlots[i];
+          if (!s) continue;
+          const isUnlocked = i < uCnt;
+          const slot = Array.isArray(plots) ? plots[i] : null;
+          let stage = -1; // -1 locked, 0 empty soil, 1 seed, 2 sprout, 3 grow, 4 ready
+          let cropId = "";
+          if (isUnlocked) {
+            if (!slot) stage = 0;
+            else {
+              cropId = slot.cropId || "wheat_crop";
+              const totalMs = (GROW_SEC_MAP[slot.seedId] || 20) * 1000;
+              const pct = Math.min(100, ((now - (slot.plantedAt || now)) / totalMs) * 100);
+              stage = pct >= 100 ? 4 : pct >= 60 ? 3 : pct >= 25 ? 2 : 1;
+            }
+          }
+          const key = `${stage}:${cropId}`;
+          if (s.lastKey === key) continue;
+          s.lastKey = key;
+          s.soil.material.color.setHex(isUnlocked ? 0x6f4b2a : 0xb9ba90);
+          while (s.cropGroup.children.length) s.cropGroup.remove(s.cropGroup.children[0]);
+          const offsets = [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]];
+          if (stage === 1) {
+            offsets.forEach(([ox, oz]) => {
+              const m = new THREE.Mesh(moundGeo, seedMat);
+              m.position.set(ox, 0.08, oz);
+              s.cropGroup.add(m);
+            });
+          } else if (stage === 2) {
+            offsets.forEach(([ox, oz]) => {
+              const m = new THREE.Mesh(sproutGeo, leafMat);
+              m.position.set(ox, 0.25, oz);
+              s.cropGroup.add(m);
+            });
+          } else if (stage === 3) {
+            offsets.forEach(([ox, oz]) => {
+              const m = new THREE.Mesh(stemGeo, darkLeafMat);
+              m.position.set(ox, 0.46, oz);
+              s.cropGroup.add(m);
+            });
+          } else if (stage === 4) {
+            const cMat = new THREE.MeshLambertMaterial({ color: CROP_COLOR_MAP[cropId] || 0xe6b432 });
+            offsets.forEach(([ox, oz]) => {
+              const st = new THREE.Mesh(stemGeo, darkLeafMat);
+              st.position.set(ox, 0.44, oz);
+              s.cropGroup.add(st);
+              const fr = new THREE.Mesh(fruitGeo, cMat);
+              fr.position.set(ox, 0.96, oz);
+              s.cropGroup.add(fr);
+            });
+          }
+        }
+        wake();
+      };
+    } else {
+      var setFarmPlotsVisual = () => {};
+    }
+
     const setGameCameraFollow = (follow) => { gameCameraFollow = Boolean(follow); };
     const getPropCatalogList = () => Object.entries(PROP_CATALOG).map(([type, d]) => ({ type, cat: d.cat, label: d.label }));
     const buyAndPlacePropNearPlayer = (type) => {
@@ -10328,7 +10434,7 @@
       setPlayerMoveInput, setPlayerMoveLock, setGameCameraFollow,
       getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos,
       projectWorldToScreen, setPlayerSpeech, setNpcSpeechByZone, triggerPlayerEmote,
-      getPropCatalogList, buyAndPlacePropNearPlayer, removeRandomUserProp,
+      getPropCatalogList, buyAndPlacePropNearPlayer, removeRandomUserProp, setFarmPlotsVisual,
       setEditorDockVisible, setPreviewFullDefault,
     };
     return _activeInstance;

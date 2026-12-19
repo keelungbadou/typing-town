@@ -2,6 +2,7 @@
 // 特色：真實建築座標觸發 + 伴讀動態立繪 RPG 對話框（無選項純打字）+ 連續 AI 對話 + 能量/任務/背包系統
 import {
   DIFFICULTY_META,
+  FARM_PLOT_PRICES,
   TOWN_LANDMARKS,
   ALL_SHOP_ITEMS,
   DECOR_SHOP_ITEMS,
@@ -66,7 +67,7 @@ let markerRaf = 0;
 let markerEls = {};
 let poseTimer = 0;
 let farmTickTimer = 0;
-const POSES = ["idle", "happy", "think"];
+const POSES = ["idle", "happy", "think", "sleep"];
 
 const $ = (id) => document.getElementById(id);
 
@@ -107,7 +108,13 @@ function ensureProfileDefaults(p) {
     p.questStats = { rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 };
   }
   if (!Array.isArray(p.claimedQuests)) p.claimedQuests = [];
-  if (!Array.isArray(p.farmPlots) || p.farmPlots.length !== 4) p.farmPlots = [null, null, null, null];
+  if (!Array.isArray(p.farmPlots)) p.farmPlots = [null, null, null, null, null];
+  while (p.farmPlots.length < 5) p.farmPlots.push(null);
+  if (p.farmPlots.length > 5) p.farmPlots = p.farmPlots.slice(0, 5);
+  if (p.unlockedFarmPlots === undefined) p.unlockedFarmPlots = 0;
+  p.unlockedFarmPlots = Math.max(0, Math.min(5, Number(p.unlockedFarmPlots) || 0));
+  if (p.visitTickets === undefined) p.visitTickets = 0;
+  p.visitTickets = Math.max(0, Number(p.visitTickets) || 0);
   if (p.zhuyin === undefined) p.zhuyin = true;
   if (![1, 2, 3].includes(Number(p.difficulty))) p.difficulty = 1;
   if (!p.weakChars) p.weakChars = {};
@@ -173,10 +180,12 @@ function renderHud() {
     buffRow.classList.add("hidden");
   }
 
-  // Quest claimable dot indicator
+  // Quest claimable dot indicator & Farm ready dot indicator
   const hasClaimable = TOWN_QUESTS.some((q) => !profile.claimedQuests.includes(q.id) && (profile.questStats[q.metric] || 0) >= q.target);
+  const readyCropCount = countReadyCrops();
   $("btnQuests").textContent = hasClaimable ? "📜 任務 ●" : "📜 任務";
-  $("hudMenuBadge").textContent = hasClaimable ? "☰ ●" : "☰";
+  if ($("btnFarm")) $("btnFarm").textContent = readyCropCount > 0 ? `🌱 農田 ●` : "🌱 農田";
+  $("hudMenuBadge").textContent = (hasClaimable || readyCropCount > 0) ? "☰ ●" : "☰";
 
   $("langToggleLabel").textContent = profile.lang === "en" ? "🌐 EN+中譯" : "🌐 中文";
   const zOn = profile.zhuyin !== false;
@@ -252,7 +261,7 @@ async function mountTown(visitTown = null) {
   plaza = await window.mountPapercraftMiiPlaza($("plazaMount"), items, {
     gameMode: true,
     keepOnlyCoreBuildings: keepOnlyCore,
-    isEditorFree: isAdmin,
+    isEditorFree: false,
     isPlazaAdmin: isAdmin,
     propPriceMap,
     playerSpeed: 8.8,
@@ -266,7 +275,6 @@ async function mountTown(visitTown = null) {
     },
     onRequestBuyProp: (type, def) => {
       if (isVisiting) return false;
-      if (isAdmin) return true;
       const price = Number(propPriceMap[type] || 80);
       if ((profile.coins || 0) < price) {
         showToast(`🪙 金幣不夠喔！需要 ${price} 金幣（目前 ${profile.coins || 0}）`);
@@ -285,6 +293,8 @@ async function mountTown(visitTown = null) {
   if (plaza) {
     plaza.applyTimeOfDay?.(TIME_MODES[timeIdx]);
     plaza.teleportPlayerToZone?.("plaza");
+    if (!isVisiting) plaza.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+    else plaza.setFarmPlotsVisual?.(visitTown.farmPlots || [null, null, null, null, null], Number(visitTown.unlockedFarmPlots || 0));
     buildBuildingMarkers();
     startProximityLoop();
     startMarkerProjectionLoop();
@@ -297,8 +307,9 @@ function updateVisitUi() {
   $("visitBanner")?.classList.toggle("hidden", !isVisiting);
   if (isVisiting) {
     $("visitBannerText").textContent = `👀 正在參觀「${visitingPlayer.displayName || "同學"}」的小鎮（只能走動）`;
+    if ($("visitTicketsLeft")) $("visitTicketsLeft").textContent = `🎫 剩 ${profile?.visitTickets || 0} 次`;
   }
-  ["btnQuests", "btnBag", "btnDecor", "btnWardrobe"].forEach((id) => {
+  ["btnQuests", "btnBag", "btnFarm", "btnDecor", "btnWardrobe"].forEach((id) => {
     $(id)?.classList.toggle("hidden", isVisiting);
   });
   $("btnAdminPanelLink")?.classList.toggle("hidden", isVisiting || profile?.role !== "admin");
@@ -306,8 +317,14 @@ function updateVisitUi() {
   if (layer) layer.classList.toggle("hidden", isVisiting);
 }
 
-async function enterVisitMode(targetUid, fallbackName = "同學") {
+async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = false) {
   if (!targetUid || !profile || targetUid === profile.uid) return;
+  if (spendTicket) {
+    if ((profile.visitTickets || 0) <= 0) {
+      showToast("🚉 沒有車票喔！請先去「小鎮車站」買車票再搭車參訪！", 3000);
+      return;
+    }
+  }
   closePlayerMenu();
   if (panelOpen) closeTypingPanel();
   const drawer = $("leaderboardListDrawer");
@@ -315,18 +332,23 @@ async function enterVisitMode(targetUid, fallbackName = "同學") {
     drawer.classList.add("hidden");
     $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
   }
-  showToast(`🚶 正在前往「${fallbackName}」的小鎮…`, 2000);
+  showToast(`🚂 正在搭車前往「${fallbackName}」的小鎮…`, 2000);
   try {
     const town = await fetchPlayerTown(targetUid);
     if (!town) {
       showToast("目前無法讀取對方的小鎮資料喔", 2600);
       return;
     }
+    if (spendTicket) {
+      profile.visitTickets = Math.max(0, (profile.visitTickets || 0) - 1);
+      await saveProfile(profile);
+      renderHud();
+    }
     visitingPlayer = town;
     nearestZone = null;
     updateVisitUi();
     await mountTown(town);
-    showToast(`👀 已抵達「${town.displayName}」的小鎮（只能走動參觀）`, 3200);
+    showToast(`👀 已抵達「${town.displayName}」的小鎮（剩 ${profile.visitTickets || 0} 次參訪）`, 3200);
   } catch (err) {
     showToast(err?.message || "無法參觀對方小鎮", 2600);
   }
@@ -610,15 +632,18 @@ function switchDlgTab(tab) {
   const isFarm = tab === "farm";
   const isMailSend = tab === "mail_send";
   const isMailInbox = tab === "mail_inbox";
-  const isChat = !isShop && !isFarm && !isMailSend && !isMailInbox;
+  const isStation = tab === "station";
+  const isChat = !isShop && !isFarm && !isMailSend && !isMailInbox && !isStation;
   $("tabDlgChat").classList.toggle("active", isChat);
   $("tabDlgShop").classList.toggle("active", isShop);
   $("tabDlgFarm").classList.toggle("active", isFarm);
+  $("tabDlgStation")?.classList.toggle("active", isStation);
   $("tabDlgMailSend")?.classList.toggle("active", isMailSend);
   $("tabDlgMailInbox")?.classList.toggle("active", isMailInbox);
   $("dlgChatView").classList.toggle("hidden", !isChat);
   $("dlgShopView").classList.toggle("hidden", !isShop);
   $("dlgFarmView").classList.toggle("hidden", !isFarm);
+  $("dlgStationView")?.classList.toggle("hidden", !isStation);
   $("dlgMailSendView")?.classList.toggle("hidden", !isMailSend);
   $("dlgMailInboxView")?.classList.toggle("hidden", !isMailInbox);
   if (farmTickTimer) { clearInterval(farmTickTimer); farmTickTimer = 0; }
@@ -636,8 +661,11 @@ function switchDlgTab(tab) {
       if (panelOpen && !$("dlgFarmView").classList.contains("hidden")) {
         renderFarmPlots($("farmTypingInput")?.value || "");
       }
+      plaza?.setFarmPlotsVisual?.(profile?.farmPlots || [], profile?.unlockedFarmPlots || 0);
     }, 1000);
     setTimeout(() => $("farmTypingInput")?.focus(), 40);
+  } else if (isStation) {
+    prepareStationView("");
   } else if (isMailSend) {
     prepareMailSendView();
   } else if (isMailInbox) {
@@ -645,6 +673,63 @@ function switchDlgTab(tab) {
   } else {
     setTimeout(() => $("typingInput")?.focus(), 40);
   }
+}
+
+async function prepareStationView(filterText = "") {
+  const banner = $("stationTicketBanner");
+  const fb = $("stationFeedback");
+  const listEl = $("stationFriendsList");
+  if (banner) {
+    const tk = profile?.visitTickets || 0;
+    banner.textContent = tk > 0
+      ? `🎫 剩餘參訪次數：${tk} 次（打出同學姓名即可搭車出發！）`
+      : "🎫 剩餘參訪次數：0 次（請先到「🛍️ 商店」打字買車票：區間車／自強號／觀光列車／高鐵！）";
+  }
+  if (fb) { fb.textContent = ""; fb.classList.remove("is-err"); }
+  if (!mailRecipientsCache.length) {
+    const board = await fetchLeaderboard(profile);
+    mailRecipientsCache = board.filter((p) => p.uid && p.uid !== profile.uid);
+  }
+  renderStationFriends(filterText);
+  setTimeout(() => $("stationTypingInput")?.focus(), 40);
+}
+
+function renderStationFriends(filterText = "") {
+  const listEl = $("stationFriendsList");
+  if (!listEl) return;
+  const q = String(filterText || "").trim().toLowerCase();
+  const matches = mailRecipientsCache
+    .filter((p) => !q || String(p.displayName || "").toLowerCase().includes(q))
+    .slice(0, 18);
+  if (!matches.length) {
+    listEl.innerHTML = `<span class="muted">目前沒有其他同學的小鎮可參訪喔</span>`;
+    return;
+  }
+  listEl.innerHTML = matches.map((p) => `
+    <span class="tt-mail-chip is-hint${(q && String(p.displayName || "").toLowerCase().startsWith(q)) ? " active" : ""}">
+      ${escapeHtml(p.displayName || "小鎮同學")}
+    </span>
+  `).join("");
+}
+
+async function handleStationTypingSubmit(rawValue) {
+  const val = String(rawValue || "").trim();
+  const fb = $("stationFeedback");
+  if (!val || !fb) return;
+  if ((profile.visitTickets || 0) <= 0) {
+    fb.textContent = "🎫 還沒買車票喔！請切到「🛍️ 商店」買區間車／自強號／觀光列車／高鐵車票！";
+    fb.classList.add("is-err");
+    return;
+  }
+  const board = mailRecipientsCache.length ? mailRecipientsCache : (await fetchLeaderboard(profile)).filter((p) => p.uid !== profile.uid);
+  const hit = board.find((p) => String(p.displayName || "").trim().toLowerCase() === val.toLowerCase());
+  if (!hit) {
+    fb.textContent = `找不到同學「${val}」，請完整打出名單上的姓名！`;
+    fb.classList.add("is-err");
+    return;
+  }
+  $("stationTypingInput").value = "";
+  await enterVisitMode(hit.uid, hit.displayName, true);
 }
 
 async function prepareMailSendView() {
@@ -775,13 +860,60 @@ async function loadMailInboxView() {
   }
 }
 
+function countReadyCrops() {
+  if (!profile || !Array.isArray(profile.farmPlots)) return 0;
+  const now = Date.now();
+  let n = 0;
+  for (let i = 0; i < (profile.unlockedFarmPlots || 0); i++) {
+    const slot = profile.farmPlots[i];
+    if (!slot) continue;
+    const seed = ALL_SHOP_ITEMS.find((x) => x.id === slot.seedId);
+    if (now - slot.plantedAt >= (seed?.growSec || 20) * 1000) n++;
+  }
+  return n;
+}
+
 function renderFarmPlots(typed = "") {
   const grid = $("farmPlotsGrid");
+  const seedsBar = $("farmSeedsBar");
   if (!grid || !profile) return;
   const now = Date.now();
-  grid.innerHTML = profile.farmPlots.map((slot, i) => {
+  const unlocked = Math.max(0, Math.min(5, Number(profile.unlockedFarmPlots) || 0));
+  if (seedsBar) {
+    const seedsOwned = ALL_SHOP_ITEMS
+      .filter((it) => it.isSeed && (profile.inventory?.[it.id] || 0) > 0)
+      .map((it) => `${it.emoji} ${it.nameZh} ×${profile.inventory[it.id]}`);
+    const nextPrice = unlocked < 5 ? `｜下一塊農地：${FARM_PLOT_PRICES[unlocked]} 🪙（打「買農地」）` : "｜5 塊農地已全開墾！";
+    seedsBar.textContent = (seedsOwned.length
+      ? `你的種子：${seedsOwned.join(" · ")}`
+      : "還沒有種子，去「🛍️ 商店」買種子") + nextPrice;
+  }
+  const norm = String(typed || "").trim();
+  const cards = [];
+  for (let i = 0; i < 5; i++) {
+    if (i >= unlocked) {
+      const price = FARM_PLOT_PRICES[i] || 280;
+      const isNext = i === unlocked;
+      const hl = isNext && norm && "買農地".startsWith(norm);
+      cards.push(`
+        <div class="tt-farm-card is-locked${hl ? " is-match" : ""}">
+          <div class="tt-farm-stage-art">🔒</div>
+          <strong>第 ${i + 1} 塊農地</strong>
+          <span>${isNext ? `🪙 ${price}（打「買農地」）` : `需先買第 ${i} 塊`}</span>
+        </div>
+      `);
+      continue;
+    }
+    const slot = profile.farmPlots[i];
     if (!slot) {
-      return `<div class="tt-farm-card"><strong>🌱 第 ${i + 1} 塊田</strong><span class="muted">空著（打種子名稱種下）</span></div>`;
+      cards.push(`
+        <div class="tt-farm-card is-soil">
+          <div class="tt-farm-stage-art">🟫</div>
+          <strong>第 ${i + 1} 塊農地</strong>
+          <span>空地・打種子名</span>
+        </div>
+      `);
+      continue;
     }
     const seed = ALL_SHOP_ITEMS.find((x) => x.id === slot.seedId);
     const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot.cropId);
@@ -790,14 +922,20 @@ function renderFarmPlots(typed = "") {
     const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
     const remSec = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
     const ready = elapsed >= totalMs;
-    return `
-      <div class="tt-farm-card ${ready ? "is-ready" : ""}">
-        <strong>${crop?.emoji || "🌾"} ${escapeHtml(crop?.nameZh || "作物")}</strong>
-        <span>${ready ? "長好囉！打「收成」" : `還要 ${remSec} 秒長大`}</span>
+    const stageCls = ready ? "stage-4" : pct >= 60 ? "stage-3" : pct >= 25 ? "stage-2" : "stage-1";
+    const stageIco = ready ? (crop?.emoji || "🌾") : pct >= 60 ? "🌿" : pct >= 25 ? "🌱" : "🌰";
+    const stageLabel = ready ? "長好囉！打「收成」" : pct >= 60 ? `長高了 (${remSec}秒)` : pct >= 25 ? `發芽了 (${remSec}秒)` : `剛播種 (${remSec}秒)`;
+    const hl = ready && norm && "收成".startsWith(norm);
+    cards.push(`
+      <div class="tt-farm-card ${ready ? "is-ready" : ""}${hl ? " is-match" : ""}">
+        <div class="tt-farm-stage-art ${stageCls}">${stageIco}</div>
+        <strong>${escapeHtml(crop?.nameZh || "作物")}</strong>
+        <span>${stageLabel}</span>
         <div class="tt-farm-bar"><div class="tt-farm-fill" style="width:${pct}%"></div></div>
       </div>
-    `;
-  }).join("");
+    `);
+  }
+  grid.innerHTML = cards.join("");
 }
 
 async function handleFarmTypingSubmit(rawValue) {
@@ -805,12 +943,38 @@ async function handleFarmTypingSubmit(rawValue) {
   if (!val) return;
   const fb = $("farmFeedback");
   const now = Date.now();
+  const unlocked = Math.max(0, Math.min(5, Number(profile.unlockedFarmPlots) || 0));
+
+  if (val === "買農地" || val === "開墾" || val === "買地") {
+    if (unlocked >= 5) {
+      fb.textContent = "5 塊農地都已經買齊囉！";
+      fb.classList.add("is-err");
+      return;
+    }
+    const price = FARM_PLOT_PRICES[unlocked];
+    if ((profile.coins || 0) < price) {
+      fb.textContent = `金幣不夠買第 ${unlocked + 1} 塊農地喔！需要 ${price} 🪙（目前 ${profile.coins || 0}）。`;
+      fb.classList.add("is-err");
+      return;
+    }
+    profile.coins -= price;
+    profile.unlockedFarmPlots = unlocked + 1;
+    await saveProfile(profile);
+    renderHud();
+    plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+    $("farmTypingInput").value = "";
+    fb.textContent = `🎉 已買下第 ${profile.unlockedFarmPlots} 塊農地！（-${price} 🪙）快放種子種下去吧！`;
+    fb.classList.remove("is-err");
+    showToast(`🌾 已開墾第 ${profile.unlockedFarmPlots} 塊農地！`);
+    renderFarmPlots("");
+    return;
+  }
 
   if (val === "收成") {
     let harvested = 0;
     const gainedNames = [];
-    profile.farmPlots = profile.farmPlots.map((slot) => {
-      if (!slot) return null;
+    profile.farmPlots = profile.farmPlots.map((slot, idx) => {
+      if (!slot || idx >= unlocked) return slot;
       const seed = ALL_SHOP_ITEMS.find((x) => x.id === slot.seedId);
       const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot.cropId);
       const totalMs = (seed?.growSec || 20) * 1000;
@@ -828,6 +992,7 @@ async function handleFarmTypingSubmit(rawValue) {
     } else {
       await saveProfile(profile);
       renderHud();
+      plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
       fb.textContent = `🎉 收成了 ${gainedNames.join("、")}，已放進背包！`;
       fb.classList.remove("is-err");
       showToast(`🌾 收成了 ${gainedNames.join("、")}！`);
@@ -838,10 +1003,15 @@ async function handleFarmTypingSubmit(rawValue) {
     return;
   }
 
-  // Plant a seed from inventory
+  // Plant a seed from inventory into an unlocked empty plot
   const seed = ALL_SHOP_ITEMS.find((x) => x.isSeed && (x.nameZh === val || x.nameEn.toLowerCase() === val.toLowerCase()));
   if (!seed) {
-    fb.textContent = "請打種子名稱（例如：小麥種子），或打「收成」！";
+    fb.textContent = "請打「買農地」、種子名稱（例如：小麥種子），或打「收成」！";
+    fb.classList.add("is-err");
+    return;
+  }
+  if (unlocked === 0) {
+    fb.textContent = `還沒有農地喔！先打「買農地」（${FARM_PLOT_PRICES[0]} 🪙）開墾第 1 塊吧！`;
     fb.classList.add("is-err");
     return;
   }
@@ -850,17 +1020,23 @@ async function handleFarmTypingSubmit(rawValue) {
     fb.classList.add("is-err");
     return;
   }
-  const emptyIdx = profile.farmPlots.findIndex((s) => !s);
+  let emptyIdx = -1;
+  for (let i = 0; i < unlocked; i++) {
+    if (!profile.farmPlots[i]) { emptyIdx = i; break; }
+  }
   if (emptyIdx === -1) {
-    fb.textContent = "4 塊田都種滿囉，先打「收成」吧！";
+    fb.textContent = unlocked < 5
+      ? `已買的 ${unlocked} 塊田都種滿囉，可以打「買農地」或等長好打「收成」！`
+      : "5 塊田都種滿囉，先打「收成」吧！";
     fb.classList.add("is-err");
     return;
   }
   profile.inventory[seed.id] -= 1;
   profile.farmPlots[emptyIdx] = { seedId: seed.id, cropId: seed.cropId, plantedAt: now };
   await saveProfile(profile);
+  plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
   $("farmTypingInput").value = "";
-  fb.textContent = `🌱 已種下「${seed.nameZh}」，${seed.growSec} 秒後就能收成！`;
+  fb.textContent = `🌱 已在第 ${emptyIdx + 1} 塊田種下「${seed.nameZh}」，${seed.growSec} 秒後就能收成！`;
   fb.classList.remove("is-err");
   renderFarmPlots("");
 }
@@ -963,6 +1139,18 @@ async function handleShopTypingSubmit(rawValue) {
     return;
   }
   profile.coins -= item.price;
+  if (item.visits) {
+    profile.visitTickets = (profile.visitTickets || 0) + Number(item.visits || 1);
+    await saveProfile(profile);
+    renderHud();
+    renderPortrait(activeLandmark, "happy");
+    $("shopTypingInput").value = "";
+    renderShopItems("");
+    fb.textContent = `🎫 已買到「${item.nameZh}」！增加 ${item.visits} 次參訪機會（目前共 ${profile.visitTickets} 次），切到「🚉 搭車」出發吧！`;
+    fb.classList.remove("is-err");
+    showToast(`🎫 已買「${item.nameZh}」！（共 ${profile.visitTickets} 次參訪）`);
+    return;
+  }
   profile.inventory[item.id] = (profile.inventory[item.id] || 0) + 1;
   if (activeLandmark.key === "bakery") profile.questStats.bought_bakery = (profile.questStats.bought_bakery || 0) + 1;
   if (activeLandmark.key === "bookshop") profile.questStats.bought_bookshop = (profile.questStats.bought_bookshop || 0) + 1;
@@ -980,7 +1168,7 @@ async function handleShopTypingSubmit(rawValue) {
   }
 }
 
-async function openLandmarkInteraction(landmark) {
+async function openLandmarkInteraction(landmark, initialTab = "chat") {
   if (!landmark || !profile) return;
   if (visitingPlayer) {
     showToast("👀 參觀同學的小鎮只能走動喔！", 2000);
@@ -996,13 +1184,20 @@ async function openLandmarkInteraction(landmark) {
 
   const hasShop = Array.isArray(landmark.shopItems) && landmark.shopItems.length > 0;
   const isPost = landmark.key === "postoffice";
-  $("rpgModeTabs").classList.toggle("hidden", !hasShop && !landmark.isFarm && !isPost);
+  const isStation = Boolean(landmark.isStation);
+  $("rpgModeTabs").classList.toggle("hidden", !hasShop && !landmark.isFarm && !isPost && !isStation);
   $("tabDlgFarm").classList.toggle("hidden", !landmark.isFarm);
+  $("tabDlgStation")?.classList.toggle("hidden", !isStation);
   $("tabDlgShop").classList.toggle("hidden", !hasShop);
   $("tabDlgMailSend")?.classList.toggle("hidden", !isPost);
   $("tabDlgMailInbox")?.classList.toggle("hidden", !isPost);
   if (isPost) updateUnreadMailBadges();
-  switchDlgTab("chat");
+  const autoTab = (initialTab === "farm" && landmark.isFarm)
+    ? "farm"
+    : (landmark.isFarm && (countReadyCrops() > 0 || (profile.farmPlots || []).some(Boolean)))
+      ? "farm"
+      : initialTab;
+  switchDlgTab(autoTab);
 
   $("npcName").textContent = profile.lang === "en" ? `${landmark.npcNameEn} (${landmark.npcNameZh})` : landmark.npcNameZh;
   $("npcPlace").textContent = `${landmark.icon} ${landmark.nameZh}｜${landmark.roleDescZh}`;
@@ -1445,7 +1640,11 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
         if (visitingPlayer) exitVisitMode();
         return;
       }
-      enterVisitMode(targetUid, targetName);
+      if ((profile.visitTickets || 0) <= 0) {
+        showToast("🚉 想參觀同學小鎮嗎？請先去「小鎮車站」買車票（區間車／自強號／觀光列車／高鐵）喔！", 3200);
+        return;
+      }
+      enterVisitMode(targetUid, targetName, true);
     });
   });
 }
@@ -1515,6 +1714,12 @@ function bindEvents() {
     onCancel: () => switchDlgTab("chat"),
   });
 
+  attachImeSafeInput($("stationTypingInput"), {
+    onProgress: (val) => renderStationFriends(val),
+    onSubmit: (val) => handleStationTypingSubmit(val),
+    onCancel: () => switchDlgTab("chat"),
+  });
+
   attachImeSafeInput($("decorTypingInput"), {
     onProgress: (val) => openDecorModal(val),
     onSubmit: (val) => handleDecorTypingSubmit(val),
@@ -1527,6 +1732,7 @@ function bindEvents() {
   $("tabDlgChat").addEventListener("click", () => switchDlgTab("chat"));
   $("tabDlgShop").addEventListener("click", () => switchDlgTab("shop"));
   $("tabDlgFarm").addEventListener("click", () => switchDlgTab("farm"));
+  $("tabDlgStation")?.addEventListener("click", () => switchDlgTab("station"));
   $("tabDlgMailSend")?.addEventListener("click", () => switchDlgTab("mail_send"));
   $("tabDlgMailInbox")?.addEventListener("click", () => switchDlgTab("mail_inbox"));
   $("btnExitVisit")?.addEventListener("click", () => exitVisitMode());
@@ -1553,7 +1759,7 @@ function bindEvents() {
   });
 
   // 禁止複製貼上（防止學生直接貼上刷經驗與金幣）
-  ["typingInput", "shopTypingInput", "bagTypingInput", "questTypingInput", "farmTypingInput", "decorTypingInput", "mailBodyInput"].forEach((id) => {
+  ["typingInput", "shopTypingInput", "bagTypingInput", "questTypingInput", "farmTypingInput", "stationTypingInput", "decorTypingInput", "mailBodyInput"].forEach((id) => {
     $(id)?.addEventListener("paste", (e) => {
       e.preventDefault();
       showToast("🛡️ 請不要用貼上的喔！", 2200);
@@ -1570,6 +1776,11 @@ function bindEvents() {
 
   $("btnQuests").addEventListener("click", () => { closePlayerMenu(); openQuestsModal(""); });
   $("btnBag").addEventListener("click", () => { closePlayerMenu(); bagPage = 0; openBagModal(""); });
+  $("btnFarm")?.addEventListener("click", () => {
+    closePlayerMenu();
+    const farmLm = getLandmarkByKey("farm");
+    if (farmLm) openLandmarkInteraction(farmLm, "farm");
+  });
   $("btnDecor").addEventListener("click", () => {
     closePlayerMenu();
     if (plaza?.setEditorDockVisible) {

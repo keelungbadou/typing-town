@@ -548,7 +548,7 @@
 .admin-user-card {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(205px, 1.15fr) minmax(225px, 1.25fr) auto;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
   padding: 12px 16px;
@@ -613,8 +613,8 @@
 /* Responsive Tablet & Mobile */
 @media (max-width: 1080px) {
   .admin-user-card {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 10px 14px;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 10px 12px;
     padding: 13px 14px;
   }
 

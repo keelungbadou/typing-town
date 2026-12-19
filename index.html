@@ -36,6 +36,7 @@
     <!-- Visit Mode Banner (Read-Only Walk) -->
     <div id="visitBanner" class="tt-pill tt-visit-banner hidden" role="status">
       <span id="visitBannerText">👀 正在參觀同學的小鎮（只能走動）</span>
+      <span id="visitTicketsLeft" class="tt-badge" style="background:#fff6db;color:#7c4d0f;">🎫 剩 0 次</span>
       <button type="button" id="btnExitVisit" class="tt-btn-primary tt-btn-sm">↩ 回到我的小鎮</button>
     </div>
 
@@ -60,11 +61,12 @@
         <div class="tt-pop-grid">
           <button type="button" id="btnQuests" class="tt-pop-item">📜 任務</button>
           <button type="button" id="btnBag" class="tt-pop-item">🎒 背包</button>
+          <button type="button" id="btnFarm" class="tt-pop-item">🌱 農田</button>
           <button type="button" id="btnDecor" class="tt-pop-item">🏠 佈置</button>
           <button type="button" id="btnWardrobe" class="tt-pop-item">👔 衣櫥</button>
           <button type="button" id="btnTimeCycle" class="tt-pop-item">☀️ 正午</button>
           <button type="button" id="btnLangToggle" class="tt-pop-item"><span id="langToggleLabel">🌐 中文</span></button>
-          <button type="button" id="btnZhuyinToggle" class="tt-pop-item active" style="grid-column:1 / -1;"><span id="zhuyinToggleLabel">ㄅ 注音開</span></button>
+          <button type="button" id="btnZhuyinToggle" class="tt-pop-item active"><span id="zhuyinToggleLabel">ㄅ 注音開</span></button>
           <a href="admin.html" id="btnAdminPanelLink" class="tt-pop-item tt-pop-admin hidden" style="grid-column:1 / -1; text-decoration:none;">🛠️ 管理後台</a>
         </div>
         <div class="tt-pop-foot">
@@ -101,19 +103,22 @@
           </div>
         </div>
         <div class="tt-panel-head-right">
-          <div id="rpgModeTabs" class="tt-rpg-tabs hidden">
-            <button type="button" id="tabDlgChat" class="tt-rpg-tab active">💬 對話</button>
-            <button type="button" id="tabDlgMailSend" class="tt-rpg-tab hidden">✉️ 寄信</button>
-            <button type="button" id="tabDlgMailInbox" class="tt-rpg-tab hidden">📬 收件匣</button>
-            <button type="button" id="tabDlgShop" class="tt-rpg-tab">🛍️ 商店</button>
-            <button type="button" id="tabDlgFarm" class="tt-rpg-tab hidden">🌱 農田</button>
-          </div>
           <div class="tt-live-metrics">
             <span id="metricSpeed">0 字/分</span>
             <span id="metricAcc">100%</span>
           </div>
           <button type="button" id="btnCloseTyping" class="tt-icon-btn" title="離開">✕</button>
         </div>
+      </div>
+
+      <!-- Mode Tabs Row (own line so it NEVER overlaps NPC name/place in any language or tab count!) -->
+      <div id="rpgModeTabs" class="tt-rpg-tabs tt-rpg-tabs-row hidden">
+        <button type="button" id="tabDlgChat" class="tt-rpg-tab active">💬 對話</button>
+        <button type="button" id="tabDlgMailSend" class="tt-rpg-tab hidden">✉️ 寄信</button>
+        <button type="button" id="tabDlgMailInbox" class="tt-rpg-tab hidden">📬 收件匣</button>
+        <button type="button" id="tabDlgStation" class="tt-rpg-tab hidden">🚉 搭車</button>
+        <button type="button" id="tabDlgShop" class="tt-rpg-tab">🛍️ 商店</button>
+        <button type="button" id="tabDlgFarm" class="tt-rpg-tab hidden">🌱 農田</button>
       </div>
 
       <!-- Chat View -->
@@ -161,9 +166,10 @@
         <div id="shopFeedback" class="tt-feedback"></div>
       </div>
 
-      <!-- Farm View (only inside Windmill Farm: typing-to-plant & typing-to-harvest!) -->
+      <!-- Farm View (5 buyable plots, 4 visual growth stages, typing-only!) -->
       <div id="dlgFarmView" class="hidden">
-        <div id="farmPlotsGrid" class="tt-farm-grid"></div>
+        <div id="farmSeedsBar" class="tt-farm-seeds-bar"></div>
+        <div id="farmPlotsGrid" class="tt-farm-grid tt-farm-grid-5"></div>
         <div class="tt-input-bar" style="margin-top:8px;">
           <input
             type="text"
@@ -172,10 +178,28 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="打種子名稱種下，長好打「收成」……"
+            placeholder="打「買農地」開墾、種子名稱種下、長好打「收成」……"
           />
         </div>
         <div id="farmFeedback" class="tt-feedback"></div>
+      </div>
+
+      <!-- Train Station Boarding View (spend ticket to visit classmates!) -->
+      <div id="dlgStationView" class="hidden">
+        <div id="stationTicketBanner" class="tt-farm-seeds-bar">🎫 剩餘參訪次數：0 次</div>
+        <div id="stationFriendsList" class="tt-mail-suggest" style="max-height:110px; margin-bottom:10px;"></div>
+        <div class="tt-input-bar">
+          <input
+            type="text"
+            id="stationTypingInput"
+            class="tt-typing-input"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="打出要參訪的同學姓名，按 Enter 搭車出發……"
+          />
+        </div>
+        <div id="stationFeedback" class="tt-feedback"></div>
       </div>
 
       <!-- Post Office Mail Send View -->

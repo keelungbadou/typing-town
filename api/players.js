@@ -19,7 +19,7 @@ const ALLOWED_SELF_FIELDS = [
   "xpBuffRounds", "xpBuffMult", "coinBuffRounds", "coinBuffMult",
   "questStats", "claimedQuests", "bestCpm", "bestWpm",
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
-  "weakChars", "affinity", "inventory", "farmPlots",
+  "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "visitTickets",
   "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin",
 ];
 
@@ -48,6 +48,8 @@ export default async function handler(req, res) {
             xp: Number(target.xp || 0),
             paperDoll: target.paperDoll || null,
             ownedWardrobe: Array.isArray(target.ownedWardrobe) ? target.ownedWardrobe : [],
+            farmPlots: Array.isArray(target.farmPlots) ? target.farmPlots : [null, null, null, null, null],
+            unlockedFarmPlots: Number(target.unlockedFarmPlots || 0),
             sceneEdits: target.sceneEdits || null,
           },
         });

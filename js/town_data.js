@@ -7,6 +7,8 @@ export const DIFFICULTY_META = {
   3: { label: "L3 挑戰", desc: "完整敘述句", baseCoins: 52, baseXp: 60, energyCost: 10 },
 };
 
+export const FARM_PLOT_PRICES = [50, 90, 140, 200, 280];
+
 export const TOWN_LANDMARKS = [
   {
     key: "townhall",
@@ -15,7 +17,7 @@ export const TOWN_LANDMARKS = [
     nameEn: "Town Hall",
     npcNameZh: "蔡老師",
     npcNameEn: "Ms. Tsai",
-    portrait: { type: "live", sheet: "assets/pets/pet_teacher_tsai.webp?v=2" },
+    portrait: { type: "grid2x2", sheet: "assets/pets/npc_townhall_bear.png" },
     coords: { x: -38.64, z: -7.0, r: 9.2, roofY: 7.4 },
     roleDescZh: "生活禮儀・任務",
     lessonTheme: "生活禮儀與公民素養（排隊、有禮貌打招呼、準時守規矩）",
@@ -54,7 +56,7 @@ export const TOWN_LANDMARKS = [
     nameEn: "Cozy Bakery",
     npcNameZh: "佳穎",
     npcNameEn: "Jiaying",
-    portrait: { type: "live", sheet: "assets/pets/pet_mentor_rose.webp" },
+    portrait: { type: "grid2x2", sheet: "assets/pets/npc_bakery_bunny.png" },
     coords: { x: -28.78, z: 28.0, r: 9.2, roofY: 6.2 },
     roleDescZh: "營養教育・麵包",
     lessonTheme: "營養與飲食教育（六大類食物、全穀雜糧、少吃太甜的零食、飯前洗手）",
@@ -97,7 +99,7 @@ export const TOWN_LANDMARKS = [
     nameEn: "Paper Bookshop",
     npcNameZh: "子晴",
     npcNameEn: "Ziqing",
-    portrait: { type: "live", sheet: "assets/pets/pet_mentor_goddess.webp" },
+    portrait: { type: "grid2x2", sheet: "assets/pets/pet_english_1.png" },
     coords: { x: 45.48, z: -6.17, r: 9.5, roofY: 6.8 },
     roleDescZh: "國語閱讀・加成",
     lessonTheme: "國語閱讀與寫作常識（標點符號、查字典、愛護書本、造句技巧）",
@@ -140,7 +142,7 @@ export const TOWN_LANDMARKS = [
     nameEn: "Market Stall",
     npcNameZh: "宥廷",
     npcNameEn: "Youting",
-    portrait: { type: "live", sheet: "assets/pets/pet_mentor_prince.webp" },
+    portrait: { type: "grid2x2", sheet: "assets/pets/pet_social_1.png" },
     coords: { x: 17.51, z: 5.64, r: 8.8, roofY: 4.8 },
     roleDescZh: "金錢理財・換裝",
     lessonTheme: "金錢計算與理財觀念（分辨需要與想要、認識硬幣找零、儲蓄好習慣）",
@@ -182,7 +184,7 @@ export const TOWN_LANDMARKS = [
     nameEn: "Post Office",
     npcNameZh: "泰賢",
     npcNameEn: "Taehyun",
-    portrait: { type: "live", sheet: "assets/pets/pet_mentor_taehyun.webp" },
+    portrait: { type: "grid2x2", sheet: "assets/pets/npc_post_fox.png" },
     coords: { x: 7.84, z: 28.0, r: 9.2, roofY: 6.2 },
     roleDescZh: "寄信教學・郵局",
     lessonTheme: "郵局與寄信常識（信封要寫收件人姓名地址、寄件人、郵遞區號與貼郵票）",
@@ -223,7 +225,7 @@ export const TOWN_LANDMARKS = [
     nameEn: "Sakura Gazebo",
     npcNameZh: "柏翰",
     npcNameEn: "Bohan",
-    portrait: { type: "live", sheet: "assets/pets/pet_mentor_shenche.webp" },
+    portrait: { type: "grid2x2", sheet: "assets/pets/npc_gazebo_panda.png" },
     coords: { x: 25.53, z: 25.62, r: 9.2, roofY: 6.4 },
     roleDescZh: "健康護眼・茶屋",
     lessonTheme: "健康生活與情緒調節（深呼吸放鬆、用眼30分鐘休息10分鐘、多喝開水）",
@@ -341,6 +343,51 @@ export const TOWN_LANDMARKS = [
       },
     },
   },
+  {
+    key: "station",
+    icon: "🚉",
+    nameZh: "小鎮車站",
+    nameEn: "Train Station",
+    npcNameZh: "喵站長",
+    npcNameEn: "Conductor Meow",
+    portrait: { type: "grid2x2", sheet: "assets/pets/pet_science_1.png" },
+    coords: { x: 10.0, z: -31.0, r: 10.8, roofY: 8.8 },
+    roleDescZh: "買票搭車・參訪",
+    lessonTheme: "交通與搭車禮儀（排隊上車、禮讓座位、不跨越月台黃線、買票乘車）",
+    persona: "喵站長，元氣滿滿又簡短、喜歡教三年級學生搭車安全與禮儀的橘貓站長。",
+    bonusType: "travel",
+    isStation: true,
+    shopItems: [
+      { id: "local_ticket", nameZh: "區間車票", nameEn: "Local Ticket", price: 30, emoji: "🚃", descZh: "可參訪 1 位同學的小鎮", visits: 1 },
+      { id: "express_ticket", nameZh: "自強號車票", nameEn: "Express Ticket", price: 55, emoji: "🚄", descZh: "可參訪 2 位同學的小鎮", visits: 2 },
+      { id: "tour_ticket", nameZh: "觀光列車票", nameEn: "Tour Ticket", price: 75, emoji: "🚂", descZh: "可參訪 3 位同學的小鎮", visits: 3 },
+      { id: "hsr_ticket", nameZh: "高鐵車票", nameEn: "HSR Ticket", price: 95, emoji: "🚅", descZh: "可參訪 4 位同學的小鎮", visits: 4 },
+    ],
+    greetings: {
+      zh: {
+        1: "喵！歡迎來到小鎮車站！買車票就能去同學家玩囉！",
+        2: "喵～想去看同學的小鎮嗎？去商店買車票，再到搭車分頁輸入姓名吧！",
+        3: "歡迎來到小鎮車站！不同列車可以參訪的次數不同，高鐵一次可以去四個同學家喔！",
+      },
+      en: {
+        1: { en: "Meow! Buy a ticket to visit friends!", zh: "喵！買車票去拜訪同學吧！" },
+        2: { en: "Wait behind the yellow line while boarding!", zh: "上車時請站在黃線後面排隊喔！" },
+        3: { en: "The bullet train ticket lets you visit four towns in one trip!", zh: "高鐵車票一次可以參訪四個小鎮喔！" },
+      },
+    },
+    typingGoals: {
+      zh: {
+        1: ["買一張車票", "排隊上車", "出發去旅行"],
+        2: ["搭火車要站在月台黃線後面等待。", "我想買高鐵車票去同學的小鎮參觀！"],
+        3: ["我買了一張閃亮亮的高鐵車票，今天要去四位好朋友的小鎮走走參觀！"],
+      },
+      en: {
+        1: [{ en: "Buy a ticket.", zh: "買一張車票。" }],
+        2: [{ en: "Please wait behind the yellow line.", zh: "請在黃線後面等待。" }],
+        3: [{ en: "I am ready to ride the train and visit my friends!", zh: "我準備好搭火車去拜訪朋友了！" }],
+      },
+    },
+  },
 ];
 
 export const CROP_ITEMS = [
@@ -356,22 +403,40 @@ export const ALL_SHOP_ITEMS = [
 
 // 小鎮場景佈置商店（用打字購買，直接擺進 3D 紙雕小鎮！）
 export const DECOR_SHOP_ITEMS = [
+  // 非 NPC 裝飾建築
+  { type: "house", nameZh: "木屋", emoji: "🪵", price: 280 },
+  { type: "cafe", nameZh: "咖啡館", emoji: "☕", price: 320 },
+  { type: "teahouse", nameZh: "茶屋", emoji: "🍵", price: 300 },
+  { type: "church", nameZh: "教堂", emoji: "⛪", price: 420 },
+  { type: "observatory", nameZh: "觀星塔", emoji: "🔭", price: 380 },
+  { type: "cart", nameZh: "花車", emoji: "🛒", price: 150 },
+  // 植栽
   { type: "sunflower", nameZh: "向日葵", emoji: "🌻", price: 35 },
   { type: "mushroom", nameZh: "紅蘑菇", emoji: "🍄", price: 30 },
   { type: "flowerA", nameZh: "野花叢", emoji: "🌼", price: 40 },
   { type: "flowerB", nameZh: "粉花叢", emoji: "🌺", price: 45 },
-  { type: "bench", nameZh: "木長凳", emoji: "🪵", price: 65 },
-  { type: "lamp", nameZh: "暖街燈", emoji: "💡", price: 80 },
+  { type: "bushA", nameZh: "花叢", emoji: "🌿", price: 40 },
+  { type: "berry", nameZh: "漿果叢", emoji: "🍓", price: 50 },
   { type: "sakura", nameZh: "櫻花樹", emoji: "🌸", price: 95 },
-  { type: "pine", nameZh: "青松樹", emoji: "🌲", price: 85 },
+  { type: "pine", nameZh: "松樹", emoji: "🌲", price: 85 },
+  // 道具
+  { type: "bench", nameZh: "長凳", emoji: "🪵", price: 65 },
+  { type: "table", nameZh: "咖啡桌", emoji: "☕", price: 90 },
+  { type: "crate", nameZh: "木箱", emoji: "📦", price: 45 },
+  { type: "planter", nameZh: "花槽", emoji: "🪴", price: 55 },
+  { type: "rock", nameZh: "青苔石", emoji: "🪨", price: 30 },
+  { type: "signpost", nameZh: "路標", emoji: "🪧", price: 60 },
+  { type: "fence", nameZh: "木柵欄", emoji: "🚧", price: 35 },
+  { type: "hangLantern", nameZh: "吊燈架", emoji: "🏮", price: 75 },
+  { type: "lamp", nameZh: "街燈", emoji: "💡", price: 80 },
+  { type: "beehive", nameZh: "蜂窩", emoji: "🍯", price: 90 },
+  // 動物
   { type: "rabbit", nameZh: "小兔子", emoji: "🐰", price: 110 },
   { type: "cat", nameZh: "三花貓", emoji: "🐱", price: 120 },
   { type: "dog", nameZh: "小花狗", emoji: "🐶", price: 120 },
-  { type: "sheep", nameZh: "白綿羊", emoji: "🐑", price: 130 },
-  { type: "table", nameZh: "咖啡桌", emoji: "☕", price: 90 },
-  { type: "pond", nameZh: "小水池", emoji: "⛲", price: 180 },
-  { type: "gazebo", nameZh: "小涼亭", emoji: "⛩️", price: 240 },
-  { type: "cafe", nameZh: "咖啡館", emoji: "☕", price: 320 },
+  { type: "fox", nameZh: "小紅狐", emoji: "🦊", price: 140 },
+  { type: "sheep", nameZh: "綿羊", emoji: "🐑", price: 130 },
+  { type: "deer", nameZh: "小鹿", emoji: "🦌", price: 150 },
 ];
 
 export const TOWN_QUESTS = [
@@ -493,6 +558,18 @@ const FALLBACK_EDU_POOL = {
     "不同季節有不同的水果，當季的最好吃。",
     "吃不完的菜不要急著倒掉，可以裝小份一點。",
     "去農田認識植物，能知道食物是怎麼來的喔。",
+  ],
+  station: [
+    "在月台等火車要站在黃色安全線後面喔！",
+    "上車前先排隊，等車上的人下車再上車。",
+    "看到老爺爺老奶奶，可以主動把座位讓給他們。",
+    "火車要準時出發，先買好車票才不會錯過喔！",
+    "車廂裡講話輕聲細語，大家都會很舒服。",
+    "不同的列車速度不同，高鐵最快、區間車會停很多站。",
+    "高鐵是台灣跑很快的火車，可以一次去更多地方玩。",
+    "離開座位時記得檢查隨身包包和水壺有沒有帶走。",
+    "過平交道聽到噹噹聲，一定要停在柵欄外面等待。",
+    "搭火車旅行可以少開車，更環保又愛護地球喔！",
   ],
 };
 

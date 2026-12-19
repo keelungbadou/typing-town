@@ -76,8 +76,15 @@
     .adm-stat-val { font-size: 1.5rem; font-weight: 800; color: var(--primary); margin-top: 2px; }
 
     /* User Card tweaks for typing town fields */
+    .adm-row-chk {
+      width: 17px;
+      height: 17px;
+      justify-self: center;
+      accent-color: var(--primary, #3d7a6e);
+      cursor: pointer;
+    }
     .tt-uc-fields {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px;
       font-size: 0.84rem; color: var(--muted);
     }
     .tt-uc-field {
@@ -88,8 +95,8 @@
       width: 64px; border: none; background: transparent; font-weight: 700; color: var(--text);
       font-size: 0.86rem; outline: none;
     }
-    .tt-uc-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-left: auto; }
-    .tt-uc-main { display: flex; flex-direction: column; flex: 1; min-width: 240px; }
+    .tt-uc-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+    .tt-uc-main { display: flex; flex-direction: column; min-width: 0; }
     .tt-uc-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     /* Curriculum Table */

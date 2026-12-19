@@ -38,7 +38,9 @@ export function defaultProfile(uid, displayName, email = "", role = "student") {
     paperDoll: null,
     ownedWardrobe: [],
     inventory: {},
-    farmPlots: [null, null, null, null],
+    farmPlots: [null, null, null, null, null],
+    unlockedFarmPlots: 0,
+    visitTickets: 0,
     sceneEdits: null,
     updatedAt: Date.now(),
   };
