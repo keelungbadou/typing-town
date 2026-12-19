@@ -206,7 +206,7 @@ function renderHud() {
   if ($("btnFarm")) $("btnFarm").textContent = readyCropCount > 0 ? `🌱 農田 ●` : "🌱 農田";
   $("hudMenuBadge").textContent = (hasClaimable || readyCropCount > 0) ? "☰ ●" : "☰";
 
-  $("langToggleLabel").textContent = "🌐 語言(中/英)";
+  $("langToggleLabel").textContent = profile.lang === "en" ? "🌐 語言(英)" : "🌐 語言(中)";
   $("btnLangToggle")?.classList.toggle("active", profile.lang === "en");
   if ($("btnLangToggle")) $("btnLangToggle").title = profile.lang === "en" ? "目前：英文＋中譯" : "目前：中文";
   const zOn = profile.zhuyin !== false;
