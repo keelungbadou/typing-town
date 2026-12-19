@@ -46,7 +46,8 @@ html, body.tt-body {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   pointer-events: none;
 }
 .tt-hud-group {
@@ -57,11 +58,10 @@ html, body.tt-body {
   pointer-events: auto;
 }
 .tt-pill {
-  background: rgba(255, 253, 248, 0.92);
-  backdrop-filter: blur(8px);
+  background: rgba(255, 253, 248, 0.96);
   border: 1.5px solid rgba(124, 108, 92, 0.24);
   border-radius: 999px;
-  box-shadow: 0 6px 20px rgba(72, 58, 42, 0.12);
+  box-shadow: 0 4px 14px rgba(72, 58, 42, 0.12);
   color: var(--text, #2e3440);
 }
 .tt-player-pill {
@@ -77,11 +77,11 @@ html, body.tt-body {
 .tt-badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: #e6f0ec;
   color: #2f6258;
-  font-size: 0.72rem;
+  font-size: 0.84rem;
   font-weight: 700;
 }
 .tt-btn {
@@ -272,8 +272,7 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid rgba(124, 108, 92, 0.22);
-  background: rgba(255, 253, 248, 0.85);
-  backdrop-filter: blur(6px);
+  background: rgba(255, 253, 248, 0.94);
   font-size: 0.76rem;
   color: #3d3832;
   cursor: pointer;
@@ -295,7 +294,6 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   background: rgba(46, 52, 64, 0.72);
   color: #fdfaf3;
   font-size: 0.76rem;
-  backdrop-filter: blur(6px);
   pointer-events: none;
 }
 
@@ -338,8 +336,7 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   overflow-y: auto;
   padding: 14px 16px 12px;
   border-radius: 20px;
-  background: rgba(255, 253, 247, 0.97);
-  backdrop-filter: blur(12px);
+  background: rgba(255, 253, 247, 0.98);
   border: 2px solid rgba(124, 108, 92, 0.28);
   box-shadow: 0 18px 46px rgba(56, 44, 30, 0.26);
 }
@@ -588,8 +585,7 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   position: fixed;
   inset: 0;
   z-index: 90;
-  background: rgba(40, 34, 28, 0.42);
-  backdrop-filter: blur(5px);
+  background: rgba(40, 34, 28, 0.56);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -687,19 +683,23 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
 .tt-board-rank { width: 26px; font-weight: 800; color: #5b5248; }
 .tt-board-stats { font-size: 0.8rem; color: #5f5951; text-align: right; }
 
-/* Toast */
+/* Toast (bottom-above-edge so it never blocks dropdowns, leaderboard, or visit banner!) */
 .tt-toast {
   position: fixed;
-  top: 76px;
+  top: auto;
+  bottom: 52px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 120;
-  padding: 9px 16px;
-  border-radius: 999px;
-  background: rgba(46, 52, 64, 0.92);
+  max-width: calc(100vw - 24px);
+  text-align: center;
+  padding: 10px 18px;
+  border-radius: 16px;
+  background: rgba(46, 52, 64, 0.94);
   color: #fffdf8;
-  font-size: 0.86rem;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.2);
+  font-size: 0.94rem;
+  line-height: 1.5;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
 }
 
 @media (max-width: 680px) {
@@ -1047,8 +1047,7 @@ body.zhuyin-on .tt-bldg-label {
   position: fixed;
   inset: 0;
   z-index: 45;
-  background: rgba(18, 16, 14, 0.56);
-  backdrop-filter: blur(2px);
+  background: rgba(18, 16, 14, 0.58);
   pointer-events: auto;
 }
 .tt-rpg-overlay { z-index: 55; }
@@ -1306,6 +1305,17 @@ body.zhuyin-on .tt-decor-card {
   overflow-y: auto;
   z-index: 65;
 }
+@media (max-width: 640px) {
+  .tt-hud .tt-lb-top-left .lb-list-drawer {
+    position: fixed;
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    max-height: 68dvh;
+  }
+}
 body.zhuyin-on .tt-lb-trigger,
 body.zhuyin-on .lb-drawer-head,
 body.zhuyin-on .lb-drawer-row,
@@ -1373,14 +1383,26 @@ body.zhuyin-on .tt-pop-logout {
   user-select: none;
 }
 
-/* === Single-line Login Title === */
+/* === Responsive Login Title === */
 .tt-auth-card {
   width: min(560px, 100%) !important;
 }
 .tt-brand h1 {
-  white-space: nowrap !important;
-  font-size: clamp(1.22rem, 4.2vw, 1.56rem) !important;
+  white-space: nowrap;
+  font-size: clamp(1.12rem, 4.2vw, 1.54rem) !important;
   line-height: 1.45 !important;
+}
+@media (max-width: 460px) {
+  .tt-brand h1 {
+    white-space: normal !important;
+    text-wrap: balance;
+    font-size: 1.24rem !important;
+  }
+  .tt-brand-ico {
+    width: 42px;
+    height: 42px;
+    font-size: 1.35rem;
+  }
 }
 
 /* Admin Panel Link inside Player Menu */
@@ -1404,10 +1426,71 @@ body.zhuyin-on .tt-pop-logout {
 }
 .plaza-ed-price {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   font-weight: 700;
   color: #9c6216;
   margin-top: 1px;
+}
+/* Verb+Number index badge shown on shop / bag / quest / decor / wardrobe / station cards */
+.tt-num-badge {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #3d7a6e;
+  color: #fffdf8;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  z-index: 2;
+}
+.tt-num-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #3d7a6e;
+  color: #fffdf8;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+.plaza-ed-add-btn,
+.pdw-item,
+.tt-shop-card {
+  position: relative;
+}
+/* Godzilla Minigame */
+.tt-godzilla-card {
+  width: min(520px, calc(100vw - 24px));
+  border: 2.5px solid #d94a38;
+  background: #fff9f2;
+}
+.tt-gz-timer {
+  background: #d94a38;
+  color: #fffdf8;
+  font-size: 0.96rem;
+  padding: 4px 12px;
+}
+.tt-gz-target {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #fff1dc;
+  border: 2px dashed #c88a3b;
+  text-align: center;
+  font-size: 1.75rem;
+  letter-spacing: 0.1em;
+  color: #7c380f;
 }
 .plaza-ed-btn.is-preview-on {
   background: #3d7a6e !important;
@@ -1426,26 +1509,28 @@ body.zhuyin-on .tt-pop-logout {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 10px 8px 16px;
-  background: rgba(46, 52, 64, 0.9);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 10px;
+  max-width: 100%;
+  padding: 7px 10px 7px 14px;
+  background: rgba(46, 52, 64, 0.92);
   color: #fffdf8;
   border-color: rgba(255, 253, 248, 0.35);
-  font-size: 0.96rem;
+  font-size: 0.92rem;
   font-weight: 700;
-  white-space: nowrap;
 }
-body.zhuyin-on .tt-visit-banner {
-  font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
-  font-weight: 400 !important;
+@media (max-width: 900px) {
+  .tt-visit-banner {
+    order: 3;
+    width: 100%;
+    border-radius: 14px;
+  }
 }
-.tt-hud .lb-drawer-row.is-visitable::after {
-  content: "搭車參觀 ›";
-  font-size: 0.72rem;
-  color: #3d7a6e;
-  margin-left: 6px;
-  white-space: nowrap;
-  flex-shrink: 0;
+/* Do NOT use ::after inside 5-col CSS Grid .lb-drawer-row (causes 6th cell row-wrap bug!) */
+.tt-hud .lb-drawer-row.is-visitable:hover {
+  box-shadow: inset -4px 0 0 #3d7a6e;
+  background: #edf5f1;
 }
 
 /* === Post Office Real Mail UI === */
@@ -1467,8 +1552,8 @@ body.zhuyin-on .tt-visit-banner {
   font-size: 0.96rem;
   font-weight: 700;
   color: #4b433a;
-  padding-top: 8px;
-  white-space: nowrap;
+  padding-top: 6px;
+  line-height: 1.45;
 }
 .tt-mail-to-wrap {
   flex: 1;
@@ -1600,8 +1685,8 @@ body.zhuyin-on .tt-mail-card-body {
 }
 .tt-bag-slot {
   position: relative;
-  min-height: 92px;
-  padding: 10px 8px;
+  min-height: 108px;
+  padding: 28px 8px 10px;
   border-radius: 14px;
   border: 1.5px solid rgba(124, 108, 92, 0.25);
   background: #fffdf8;
@@ -1612,6 +1697,19 @@ body.zhuyin-on .tt-mail-card-body {
   text-align: center;
   gap: 3px;
 }
+.tt-bag-tag {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  background: #efeae0;
+  color: #5c5346;
+}
+.tt-bag-tag.is-food { background: #e6f5ec; color: #246346; }
+.tt-bag-tag.is-sell { background: #fff4d8; color: #8c5a12; }
+.tt-bag-tag.is-seed { background: #e8f0f9; color: #2c527a; }
+.tt-bag-tag.is-buff { background: #f3e8ff; color: #5b308e; }
 .tt-bag-slot.is-empty {
   background: rgba(244, 238, 226, 0.55);
   border: 1.5px dashed rgba(124, 108, 92, 0.3);
@@ -1713,4 +1811,62 @@ body.zhuyin-on .pdw-typing-fb {
 }
 .tt-mail-chip.is-hint {
   cursor: default;
+}
+.tt-mail-chip.is-hint:hover {
+  background: #fffdf8;
+  border-color: rgba(124, 108, 92, 0.25);
+  color: #3d3832;
+}
+.tt-mail-chip.is-hint.active,
+.tt-mail-chip.is-hint.active:hover {
+  background: #3d7a6e;
+  border-color: #3d7a6e;
+  color: #fffdf8;
+}
+
+/* Fix decor dock & wardrobe cards so corner badges NEVER cover icons/labels */
+.tt-plaza-fullscreen .plaza-editor-palette {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)) !important;
+  gap: 8px !important;
+}
+.plaza-ed-add-btn {
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  padding: 22px 6px 8px !important;
+  min-height: 78px !important;
+  text-align: center !important;
+}
+.pdw-item {
+  padding-top: 24px !important;
+}
+.pdw-sub { font-size: 0.86rem !important; line-height: 1.5 !important; }
+.pdw-tab { font-size: 0.88rem !important; }
+.pdw-item-label { font-size: 0.88rem !important; line-height: 1.45 !important; }
+.pdw-item-req { font-size: 0.8rem !important; line-height: 1.4 !important; }
+/* Keep numeric badges crisp and vertically centered */
+body.zhuyin-on .tt-num-badge,
+body.zhuyin-on .tt-num-inline {
+  font-family: 'Outfit', system-ui, sans-serif !important;
+  font-weight: 700 !important;
+}
+/* Quieter version badge so it never competes with buttons */
+.tt-version-badge {
+  opacity: 0.65;
+  font-size: 0.68rem;
+  bottom: 4px;
+  right: 6px;
+}
+/* Ensure RPG dialogue fits comfortably on short/mobile screens */
+@media (max-width: 780px) {
+  .tt-rpg-overlay {
+    max-height: 92dvh;
+    overflow-y: auto;
+    bottom: 8px;
+  }
+  .tt-typing-panel.tt-rpg-box {
+    max-height: 68dvh;
+    overflow-y: auto;
+  }
 }

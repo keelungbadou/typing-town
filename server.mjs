@@ -121,8 +121,10 @@ const server = http.createServer(async (req, res) => {
   }
   fs.stat(resolved, (err, stat) => {
     if (err || !stat.isFile()) { res.statusCode = 404; res.end("Not found"); return; }
-    res.setHeader("Content-Type", MIME[path.extname(resolved).toLowerCase()] || "application/octet-stream");
-    res.setHeader("Cache-Control", "no-store");
+    const ext = path.extname(resolved).toLowerCase();
+    res.setHeader("Content-Type", MIME[ext] || "application/octet-stream");
+    const isImmutable = [".webp", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".woff2", ".ttf"].includes(ext) || resolved.includes(`${path.sep}vendor${path.sep}`);
+    res.setHeader("Cache-Control", isImmutable ? "public, max-age=604800, immutable" : "no-cache");
     fs.createReadStream(resolved).pipe(res);
   });
 });

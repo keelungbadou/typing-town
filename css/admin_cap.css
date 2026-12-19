@@ -64,7 +64,7 @@
 }
 
 
-   ===================================================== */
+/* ===================================================== */
 .admin-users-panel {
   overflow: visible;
 }
@@ -618,7 +618,8 @@
     padding: 13px 14px;
   }
 
-  .admin-col-actions {
+  .admin-col-actions,
+  .tt-uc-actions {
     grid-column: 1 / -1;
     justify-content: flex-start;
     flex-wrap: wrap;
@@ -724,3 +725,4 @@
     height: 36px;
     min-height: 36px;
   }
+}

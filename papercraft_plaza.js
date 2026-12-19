@@ -2269,7 +2269,7 @@
           <div class="plaza-editor-palette" id="plazaEditorPalette"></div>
           ${opts.gameMode ? `
           <div class="plaza-ed-typing-bar">
-            <input type="text" id="plazaEdTypingInput" class="plaza-ed-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="打出物件名稱擺放（例如：木屋、松樹），或打「預覽」／「離開」…" />
+            <input type="text" id="plazaEdTypingInput" class="plaza-ed-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="購買 1／預覽／旋轉／刪除／離開" />
             <div id="plazaEdTypingFb" class="plaza-ed-typing-fb"></div>
           </div>` : ""}
         </div>
@@ -2390,7 +2390,7 @@
     }
 
     const isMobile = window.innerWidth <= 640;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5));
+    renderer.setPixelRatio(isGameMode ? Math.min(window.devicePixelRatio || 1, 1.0) : Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -2454,7 +2454,7 @@
       return h;
     };
 
-    const SCENE_EDITS_KEY = "cap_plaza_scene_edits_v1";
+    const SCENE_EDITS_KEY = isGameMode && opts.playerUid ? `tt_plaza_scene_${opts.playerUid}` : "cap_plaza_scene_edits_v1";
     const normalizeSceneEdits = (src) => ({
       moved: src && typeof src.moved === "object" && src.moved ? src.moved : {},
       deleted: Array.isArray(src?.deleted) ? src.deleted : [],
@@ -2464,10 +2464,13 @@
       if (opts.sceneEdits && typeof opts.sceneEdits === "object") {
         return normalizeSceneEdits(opts.sceneEdits);
       }
-      try {
-        const raw = localStorage.getItem(SCENE_EDITS_KEY);
-        if (raw) return normalizeSceneEdits(JSON.parse(raw));
-      } catch {}
+      // In gameMode never leak another account's localStorage edits into a fresh/visited town!
+      if (!isGameMode) {
+        try {
+          const raw = localStorage.getItem(SCENE_EDITS_KEY);
+          if (raw) return normalizeSceneEdits(JSON.parse(raw));
+        } catch {}
+      }
       if (opts.defaultSceneEdits && typeof opts.defaultSceneEdits === "object") {
         return normalizeSceneEdits(opts.defaultSceneEdits);
       }
@@ -2475,7 +2478,9 @@
     };
     let sceneEdits = loadSceneEdits();
     const saveSceneEdits = () => {
-      try { localStorage.setItem(SCENE_EDITS_KEY, JSON.stringify(sceneEdits)); } catch {}
+      if (!opts.readOnly) {
+        try { localStorage.setItem(SCENE_EDITS_KEY, JSON.stringify(sceneEdits)); } catch {}
+      }
       if (typeof opts.onSaveSceneEdits === "function") {
         opts.onSaveSceneEdits(sceneEdits);
       }
@@ -6113,17 +6118,18 @@
     camera.aspect = stageW / stageH;
     camera.updateProjectionMatrix();
 
+    const fastPost = isMobile || isGameMode;
     const post = new P3.PaperPost(renderer, scene, camera, {
-      samples: isMobile ? 0 : 2,
+      samples: fastPost ? 0 : 2,
       focusBand: 0.72,
       ramp: 0.32,
-      maxBlur: isMobile ? 1.4 : 2.0,
+      maxBlur: isGameMode ? 0 : (isMobile ? 1.4 : 2.0),
       nearGain: 0.85,
       farGain: 0.55,
       depthWeight: 0.65,
       falloff: 0.04,
       falloffTint: 0.02,
-      ao: isMobile ? 0 : 0.14,
+      ao: fastPost ? 0 : 0.14,
       aoRadius: 1.05,
       aoBias: 0.09,
       aoTint: "#7c6054",
@@ -6145,8 +6151,8 @@
       vignetteColor: "#3a302a",
       grain: 0,
       chroma: 0,
-      sharpen: isMobile ? 0.22 : 0.34,
-      taps: isMobile ? 5 : 7,
+      sharpen: isGameMode ? 0.18 : (isMobile ? 0.22 : 0.34),
+      taps: isGameMode ? 3 : (isMobile ? 5 : 7),
     });
     post.focus.copy(focusPoint);
     applyTimeOfDay(simHour);
@@ -6413,6 +6419,10 @@
       if (!selectedPropId) return;
       const rec = editableProps.get(selectedPropId);
       if (!rec) return;
+      if (isGameMode && !isPlazaAdmin && !rec.isUserAdded) {
+        if (edSelTextEl) edSelTextEl.textContent = "🛡️ 核心 NPC 建築與預設景觀不能刪除喔！";
+        return;
+      }
       world.remove(rec.group);
       for (let i = propPickables.length - 1; i >= 0; i--) {
         if (propPickables[i].userData.propId === selectedPropId) propPickables.splice(i, 1);
@@ -6508,13 +6518,14 @@
         const priceMap = opts.propPriceMap || {};
         const isFree = !isGameMode && Boolean(opts.isEditorFree);
         const entries = Object.entries(PROP_CATALOG).filter(([, def]) => def.cat === activeEdCat && !def.hideInPalette);
-        edPaletteEl.innerHTML = entries.map(([type, def]) => {
+        edPaletteEl.innerHTML = entries.map(([type, def], idx) => {
           const parts = def.label.split(" ");
           const ico = parts[0] || "";
           const name = parts.slice(1).join(" ") || def.label;
           const price = Number(priceMap[type] || 80);
           const priceTag = isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`;
-          return `<button type="button" class="plaza-ed-add-btn" data-add-prop="${type}" title="新增${name}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}</button>`;
+          const numBadge = isGameMode ? `<span class="tt-num-badge">${idx + 1}</span>` : "";
+          return `<button type="button" class="plaza-ed-add-btn" data-add-prop="${type}" data-ed-num="${idx + 1}" title="新增${name}">${numBadge}<span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}</button>`;
         }).join("");
       }
     };
@@ -6584,8 +6595,9 @@
         e.stopPropagation();
         const type = btn.dataset.addProp;
         if (isGameMode) {
+          const num = btn.dataset.edNum || "1";
           const nm = cleanDefName(PROP_CATALOG[type]);
-          setEdFb(`✍️ 請在下方打字「${nm}」並按 Enter 擺放！`);
+          setEdFb(`✍️ 打「購買 ${num}」或「${nm}」擺放！`);
           edTypeInput?.focus();
           return;
         }
@@ -6638,12 +6650,41 @@
             setEdFb("↻ 已旋轉選取的物件");
             return;
           }
-          const hit = Object.entries(PROP_CATALOG).find(([, def]) => !def.hideInPalette && cleanDefName(def) === val);
+          if (val === "放大" && selectedPropId) {
+            edScaleUpBtn?.click();
+            edTypeInput.value = "";
+            setEdFb("＋ 已放大選取的物件");
+            return;
+          }
+          if (val === "縮小" && selectedPropId) {
+            edScaleDownBtn?.click();
+            edTypeInput.value = "";
+            setEdFb("－ 已縮小選取的物件");
+            return;
+          }
+          if (val === "隱藏" || val === "顯示") {
+            edHideDollsBtn?.click();
+            edTypeInput.value = "";
+            setEdFb("👁️ 已切換顯示／隱藏角色");
+            return;
+          }
+          // Verb + number shortcode: 購買 1 / 擺放 1 / 1
+          let hit = null;
+          const numMatch = val.match(/^(?:購買|擺放|新增|買)?\s*(\d+)$/);
+          if (numMatch) {
+            const idx = Number(numMatch[1]) - 1;
+            const catEntries = Object.entries(PROP_CATALOG).filter(([, def]) => def.cat === activeEdCat && !def.hideInPalette);
+            if (idx >= 0 && idx < catEntries.length) hit = catEntries[idx];
+          }
           if (!hit) {
-            setEdFb(`找不到「${val}」，請打出上方物件名稱（或「預覽」／「離開」）`, true);
+            hit = Object.entries(PROP_CATALOG).find(([, def]) => !def.hideInPalette && cleanDefName(def) === val);
+          }
+          if (!hit) {
+            setEdFb(`找不到「${val}」，可打「購買 1」或名稱（也可打「預覽／旋轉／放大／縮小／刪除／離開」）`, true);
             return;
           }
           const [type, def] = hit;
+          const hitName = cleanDefName(def);
           if (activeEdCat !== def.cat) {
             activeEdCat = def.cat;
             renderEditorPalette();
@@ -6651,14 +6692,14 @@
           if (typeof opts.onRequestBuyProp === "function") {
             const ok = opts.onRequestBuyProp(type, def);
             if (!ok) {
-              setEdFb(`金幣不夠買「${val}」喔！`, true);
+              setEdFb(`金幣不夠買「${hitName}」喔！`, true);
               return;
             }
           }
           addPropFromCatalog(type);
           edTypeInput.value = "";
           highlightEdMatches("");
-          setEdFb(`✅ 已擺放「${val}」！雙擊可拖曳移動。`);
+          setEdFb(`✅ 已擺放「${hitName}」！雙擊可拖曳移動。`);
         });
       }
     }
@@ -6716,8 +6757,10 @@
       });
     }
     if (edClearBtn) {
+      if (isGameMode && !isPlazaAdmin) edClearBtn.style.display = "none";
       edClearBtn.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (isGameMode && !isPlazaAdmin) return;
         if (!window.confirm("確定要清空目前廣場的所有物件嗎？（之後可隨時點「預設」還原）")) return;
         for (const [id, rec] of editableProps.entries()) {
           world.remove(rec.group);
@@ -8403,8 +8446,16 @@
       if (activeRally && nowMs >= activeRally.endTime) dismissRally(false);
       if (activeWardRally && nowMs >= activeWardRally.endTime) dismissWardRally(false);
       if (!godzillaEvent && !theaterEvent && !alienVisit && !editMode && !hideDolls && nowMs * 0.001 >= nextGodzillaAt && elapsed > 45) {
-        if (isGameMode) triggerGodzilla();
-        else triggerTheater();
+        if (isGameMode && typeof opts.isPaused === "function" && opts.isPaused()) {
+          nextGodzillaAt = nowMs * 0.001 + 12;
+        } else if (isGameMode && typeof opts.onGodzillaStart === "function") {
+          nextGodzillaAt = nowMs * 0.001 + 110 + Math.random() * 110;
+          try { opts.onGodzillaStart(); } catch {}
+        } else if (isGameMode) {
+          triggerGodzilla();
+        } else {
+          triggerTheater();
+        }
       }
       const curSec = Math.floor(nowMs * 0.001);
       if (curSec !== lastCountdownSec) {
@@ -10524,7 +10575,7 @@
         <div class="pdw-head">
           <div>
             <h3 class="pdw-title">🎨 我的衣櫥商店</h3>
-            <p class="pdw-sub" data-pdw-sub="1">持有 <b class="pdw-coin-val">🪙 ${liveCoins.toLocaleString()} 星幣</b> · 榮譽 <b>${userXp.toLocaleString()} XP</b> · 已擁有 <b>${countOwned()}/${allItems.length}</b> 件（點擊可自由試穿）</p>
+            <p class="pdw-sub" data-pdw-sub="1">持有 <b class="pdw-coin-val">🪙 ${liveCoins.toLocaleString()} 金幣</b> · 榮譽 <b>${userXp.toLocaleString()} XP</b> · 已擁有 <b>${countOwned()}/${allItems.length}</b> 件${typingOnly ? "（打字試穿／購買）" : "（點擊可自由試穿）"}</p>
           </div>
           <div class="pdw-head-actions">
             <button type="button" class="pdw-tuner-toggle" data-pdw-toggle-tuner="1" aria-pressed="false">✏️ 編輯角色</button>
@@ -10573,7 +10624,7 @@
           <div class="pdw-picker-col">
             ${typingOnly ? `
             <div class="pdw-typing-bar">
-              <input type="text" class="pdw-typing-input" data-pdw-typing="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="打字試穿（例如：蘋果圓臉、日系水手服），打「套用」儲存／「取消」離開…" />
+              <input type="text" class="pdw-typing-input" data-pdw-typing="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="試穿 1／購買 1／套用／取消" />
               <div class="pdw-typing-fb" data-pdw-typing-fb="1"></div>
             </div>` : ""}
             <div class="pdw-grid" data-pdw-grid="1"></div>
@@ -11156,7 +11207,7 @@
 
     const renderGrid = () => {
       const list = PAPERCRAFT_WARDROBE[activeCat] || [];
-      gridEl.innerHTML = list.map((it) => {
+      gridEl.innerHTML = list.map((it, idx) => {
         const owned = isOwnedItem(it);
         const xpReady = isAdmin || userXp >= (Number(it.xp) || 0);
         const selected = draft[activeCat] === it.id;
@@ -11176,8 +11227,10 @@
           : xpReady
           ? `🪙 ${it.price.toLocaleString()}`
           : `🔒 ${it.xp.toLocaleString()} XP · 🪙${it.price}`;
+        const numBadge = typingOnly ? `<span class="tt-num-badge">${idx + 1}</span>` : "";
         return `
-          <button type="button" class="pdw-item${selected ? " is-selected" : ""}${statusCls}" data-pdw-id="${escHtml(it.id)}">
+          <button type="button" class="pdw-item${selected ? " is-selected" : ""}${statusCls}" data-pdw-id="${escHtml(it.id)}" data-pdw-num="${idx + 1}">
+            ${numBadge}
             <span class="pdw-item-vis">${visHtml}</span>
             <span class="pdw-item-label">${escHtml(it.label)}</span>
             <span class="pdw-item-req">${reqHtml}</span>
@@ -11187,8 +11240,9 @@
       gridEl.querySelectorAll("[data-pdw-id]").forEach((btn) => {
         btn.addEventListener("click", () => {
           if (typingOnly) {
+            const num = btn.dataset.pdwNum || "1";
             const lbl = btn.querySelector(".pdw-item-label")?.textContent?.trim() || "";
-            setPdwFb(`✍️ 請在上方打字「${lbl}」並按 Enter 試穿！`);
+            setPdwFb(`✍️ 打「試穿 ${num}」試穿「${lbl}」，或打「購買 ${num}」！`);
             pdwTypingInput?.focus();
             return;
           }
@@ -11701,9 +11755,22 @@
           setPdwFb("🎲 已隨機換上一套造型！");
           return;
         }
-        // Search current category first, then all categories
+        // Verb + number shortcode: 試穿 1 / 購買 1 / 1
         let hitCat = activeCat;
-        let hitItem = (PAPERCRAFT_WARDROBE[activeCat] || []).find((it) => it.label === val);
+        let hitItem = null;
+        let autoBuy = false;
+        const numMatch = val.match(/^(試穿|穿|購買|買)?\s*(\d+)$/);
+        if (numMatch) {
+          const idx = Number(numMatch[2]) - 1;
+          const list = PAPERCRAFT_WARDROBE[activeCat] || [];
+          if (idx >= 0 && idx < list.length) {
+            hitItem = list[idx];
+            if (numMatch[1] === "購買" || numMatch[1] === "買") autoBuy = true;
+          }
+        }
+        if (!hitItem) {
+          hitItem = (PAPERCRAFT_WARDROBE[activeCat] || []).find((it) => it.label === val);
+        }
         if (!hitItem) {
           for (const c of CATS) {
             const f = (PAPERCRAFT_WARDROBE[c.key] || []).find((it) => it.label === val);
@@ -11711,7 +11778,7 @@
           }
         }
         if (!hitItem) {
-          setPdwFb(`找不到「${val}」，請打出造型名稱（或「套用」／「隨機」／「取消」）`, true);
+          setPdwFb(`找不到「${val}」，請打「試穿 1」／「購買 1」或名稱（套用／隨機／取消）`, true);
           return;
         }
         if (hitCat !== activeCat) {
@@ -11724,6 +11791,10 @@
         drawPreview();
         pdwTypingInput.value = "";
         highlightPdwMatches("");
+        if (autoBuy) {
+          executeWardrobeSave();
+          return;
+        }
         const owned = isOwnedItem(hitItem);
         const costTxt = owned ? "（已擁有）" : `（套用需 ${hitItem.price} 🪙）`;
         setPdwFb(`✨ 已試穿「${hitItem.label}」${costTxt}，打「套用」儲存！`);

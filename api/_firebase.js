@@ -190,6 +190,8 @@ export function defaultPlayer(uid, displayName, email = "", role = "student") {
     coinBuffMult: 1,
     questStats: { rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 },
     claimedQuests: [],
+    streakDays: 0,
+    lastCheckInDate: "",
     bestCpm: 0,
     bestWpm: 0,
     avgAccuracy: 100,

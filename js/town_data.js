@@ -70,7 +70,7 @@ export const TOWN_LANDMARKS = [
     greetings: {
       zh: {
         1: "歡迎光臨麵包店！剛烤好的可頌好香喔～",
-        2: "嗨！打字累了嗎？可以點上方商店買個麵包補充能量喔！",
+        2: "嗨！打字累了嗎？可以到上方商店分頁打字買麵包補充能量喔！",
         3: "歡迎來到香香麵包店！練習打字會消耗能量，吃一個熱呼呼的麵包就能立刻恢復精神喔！",
       },
       en: {
@@ -106,9 +106,9 @@ export const TOWN_LANDMARKS = [
     persona: "子晴，溫柔簡短、會順便教三年級學生閱讀與標點符號的書店店長。",
     bonusType: "buff",
     shopItems: [
-      { id: "zhuyin_book", nameZh: "注音小字典", nameEn: "Zhuyin Dictionary", price: 55, emoji: "📘", descZh: "接下來 3 次對話 XP ×1.5", effect: { xpBuffRounds: 3, mult: 1.5 } },
-      { id: "coin_notebook", nameZh: "金幣筆記本", nameEn: "Coin Notebook", price: 65, emoji: "📒", descZh: "接下來 3 次對話 金幣 ×1.5", effect: { coinBuffRounds: 3, mult: 1.5 } },
-      { id: "magic_storybook", nameZh: "魔法故事書", nameEn: "Magic Storybook", price: 110, emoji: "📕", descZh: "接下來 3 次對話 XP 與金幣 ×2", effect: { xpBuffRounds: 3, coinBuffRounds: 3, mult: 2.0 } },
+      { id: "zhuyin_book", nameZh: "注音小字典", nameEn: "Zhuyin Dictionary", price: 35, emoji: "📘", descZh: "接下來 4 次對話 XP ×1.5", effect: { xpBuffRounds: 4, mult: 1.5 } },
+      { id: "coin_notebook", nameZh: "金幣筆記本", nameEn: "Coin Notebook", price: 35, emoji: "📒", descZh: "接下來 4 次對話 金幣 ×1.6", effect: { coinBuffRounds: 4, mult: 1.6 } },
+      { id: "magic_storybook", nameZh: "魔法故事書", nameEn: "Magic Storybook", price: 60, emoji: "📕", descZh: "接下來 4 次對話 XP 與金幣 ×2", effect: { xpBuffRounds: 4, coinBuffRounds: 4, mult: 2.0 } },
     ],
     greetings: {
       zh: {
@@ -191,7 +191,7 @@ export const TOWN_LANDMARKS = [
     persona: "泰賢，有精神又簡短、會順便教三年級學生怎麼寫信封寄信的郵局小哥。",
     bonusType: "coins",
     shopItems: [
-      { id: "lucky_stamp", nameZh: "幸運郵票", nameEn: "Lucky Stamp", price: 50, emoji: "📮", descZh: "接下來 3 次對話 金幣 ×1.6", effect: { coinBuffRounds: 3, mult: 1.6 } },
+      { id: "lucky_stamp", nameZh: "幸運郵票", nameEn: "Lucky Stamp", price: 25, emoji: "📮", descZh: "接下來 4 次對話 金幣 ×1.6", effect: { coinBuffRounds: 4, mult: 1.6 } },
     ],
     greetings: {
       zh: {
@@ -314,9 +314,9 @@ export const TOWN_LANDMARKS = [
     bonusType: "combo",
     isFarm: true,
     shopItems: [
-      { id: "wheat_seed", nameZh: "小麥種子", nameEn: "Wheat Seed", price: 20, emoji: "🌾", descZh: "種下 20 秒收成「金黃小麥」（+30 ⚡）", isSeed: true, cropId: "wheat_crop", growSec: 20 },
-      { id: "corn_seed", nameZh: "玉米種子", nameEn: "Corn Seed", price: 35, emoji: "🌽", descZh: "種下 30 秒收成「甜玉米」（+50 ⚡）", isSeed: true, cropId: "corn_crop", growSec: 30 },
-      { id: "berry_seed", nameZh: "草莓種子", nameEn: "Berry Seed", price: 50, emoji: "🍓", descZh: "種下 45 秒收成「紅草莓」（+80 ⚡）", isSeed: true, cropId: "berry_crop", growSec: 45 },
+      { id: "wheat_seed", nameZh: "小麥種子", nameEn: "Wheat Seed", price: 20, emoji: "🌾", descZh: "20 秒收成「金黃小麥」（+30⚡ / 賣 35🪙）", isSeed: true, cropId: "wheat_crop", growSec: 20 },
+      { id: "corn_seed", nameZh: "玉米種子", nameEn: "Corn Seed", price: 32, emoji: "🌽", descZh: "30 秒收成「甜玉米」（+55⚡ / 賣 65🪙）", isSeed: true, cropId: "corn_crop", growSec: 30 },
+      { id: "berry_seed", nameZh: "草莓種子", nameEn: "Berry Seed", price: 45, emoji: "🍓", descZh: "45 秒收成「紅草莓」（+85⚡ / 賣 95🪙）", isSeed: true, cropId: "berry_crop", growSec: 45 },
     ],
     greetings: {
       zh: {
@@ -391,9 +391,17 @@ export const TOWN_LANDMARKS = [
 ];
 
 export const CROP_ITEMS = [
-  { id: "wheat_crop", nameZh: "金黃小麥", nameEn: "Golden Wheat", price: 0, emoji: "🌾", descZh: "補充 +30 ⚡ 能量", effect: { energy: 30 } },
-  { id: "corn_crop", nameZh: "甜玉米", nameEn: "Sweet Corn", price: 0, emoji: "🌽", descZh: "補充 +50 ⚡ 能量", effect: { energy: 50 } },
-  { id: "berry_crop", nameZh: "紅草莓", nameEn: "Sweet Berry", price: 0, emoji: "🍓", descZh: "補充 +80 ⚡ 能量", effect: { energy: 80 } },
+  { id: "wheat_crop", nameZh: "金黃小麥", nameEn: "Golden Wheat", price: 0, sellPrice: 35, emoji: "🌾", descZh: "補充 +30 ⚡ / 可賣 35 🪙", effect: { energy: 30 } },
+  { id: "corn_crop", nameZh: "甜玉米", nameEn: "Sweet Corn", price: 0, sellPrice: 65, emoji: "🌽", descZh: "補充 +55 ⚡ / 可賣 65 🪙", effect: { energy: 55 } },
+  { id: "berry_crop", nameZh: "紅草莓", nameEn: "Sweet Berry", price: 0, sellPrice: 95, emoji: "🍓", descZh: "補充 +85 ⚡ / 可賣 95 🪙", effect: { energy: 85 } },
+];
+
+export const GODZILLA_CHANTS = [
+  "吉古拉快回家",
+  "守護紙雕小鎮",
+  "不要踩壞農田",
+  "大家一起打字",
+  "我們最勇敢",
 ];
 
 export const ALL_SHOP_ITEMS = [
@@ -412,7 +420,7 @@ export const DECOR_SHOP_ITEMS = [
   { type: "cart", nameZh: "花車", emoji: "🛒", price: 150 },
   // 植栽
   { type: "sunflower", nameZh: "向日葵", emoji: "🌻", price: 35 },
-  { type: "mushroom", nameZh: "紅蘑菇", emoji: "🍄", price: 30 },
+  { type: "mushroom", nameZh: "蘑菇", emoji: "🍄", price: 30 },
   { type: "flowerA", nameZh: "野花叢", emoji: "🌼", price: 40 },
   { type: "flowerB", nameZh: "粉花叢", emoji: "🌺", price: 45 },
   { type: "bushA", nameZh: "花叢", emoji: "🌿", price: 40 },

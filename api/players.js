@@ -17,7 +17,7 @@ function usernameToUid(username) {
 const ALLOWED_SELF_FIELDS = [
   "displayName", "xp", "coins", "energy", "maxEnergy",
   "xpBuffRounds", "xpBuffMult", "coinBuffRounds", "coinBuffMult",
-  "questStats", "claimedQuests", "bestCpm", "bestWpm",
+  "questStats", "claimedQuests", "streakDays", "lastCheckInDate", "bestCpm", "bestWpm",
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
   "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "visitTickets",
   "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin",
@@ -54,10 +54,20 @@ export default async function handler(req, res) {
           },
         });
       }
+      const wantDir = url.searchParams.get("directory") === "1";
       const wantAdmin = url.searchParams.get("admin") === "1";
       const allMap = (await rtdbGet("players", {})) || {};
       const list = Object.values(allMap).filter(Boolean).map(sanitizePublicPlayer);
       list.sort((a, b) => Number(b.xp || 0) - Number(a.xp || 0));
+
+      if (wantDir) {
+        const sess = getSession(req);
+        if (!sess) return res.status(401).json({ ok: false, error: "尚未登入" });
+        const directory = list
+          .filter((p) => p.status !== "pending" && p.status !== "rejected")
+          .map((p) => ({ uid: p.uid, displayName: p.displayName || "小鎮居民" }));
+        return res.status(200).json({ ok: true, directory });
+      }
 
       if (wantAdmin) {
         const sess = getSession(req);
@@ -69,7 +79,7 @@ export default async function handler(req, res) {
 
       const publicBoard = list
         .filter((p) => p.status !== "pending" && p.status !== "rejected")
-        .slice(0, 30)
+        .slice(0, 16)
         .map((p) => ({
         uid: p.uid,
         displayName: p.displayName || "小鎮居民",
@@ -183,12 +193,20 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
       }
 
-      // save_self
+      // save_self (never overwrite server-side coins arbitrarily when only non-coin fields change; clamp energy safely)
       const src = body.profile || {};
       const patch = { updatedAt: Date.now() };
       for (const k of ALLOWED_SELF_FIELDS) {
         if (src[k] !== undefined) patch[k] = src[k];
       }
+      if (patch.maxEnergy !== undefined) patch.maxEnergy = Math.max(50, Math.min(200, Number(patch.maxEnergy) || 100));
+      if (patch.energy !== undefined) {
+        const maxE = patch.maxEnergy || 100;
+        patch.energy = Math.max(0, Math.min(maxE, Number(patch.energy) || 0));
+      }
+      if (patch.coins !== undefined) patch.coins = Math.max(0, Math.floor(Number(patch.coins) || 0));
+      if (patch.visitTickets !== undefined) patch.visitTickets = Math.max(0, Math.floor(Number(patch.visitTickets) || 0));
+      if (patch.unlockedFarmPlots !== undefined) patch.unlockedFarmPlots = Math.max(0, Math.min(5, Math.floor(Number(patch.unlockedFarmPlots) || 0)));
       await rtdbSet(`players/${sess.uid}`, patch, "PATCH");
       return res.status(200).json({ ok: true });
     }

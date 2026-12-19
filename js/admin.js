@@ -319,7 +319,10 @@ function bindEvents() {
   document.querySelectorAll("[data-admin-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
       currentFilter = btn.getAttribute("data-admin-filter");
-      document.querySelectorAll("[data-admin-filter]").forEach((b) => b.classList.toggle("is-active", b === btn));
+      document.querySelectorAll("[data-admin-filter]").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+        b.setAttribute("aria-selected", String(b === btn));
+      });
       renderUsersList();
     });
   });

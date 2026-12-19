@@ -50,7 +50,7 @@
             <span id="hudLevel" class="tt-badge">Lv.1</span>
           </div>
           <div class="tt-player-sub">
-            <span id="hudXp">0 XP</span> · <span id="hudCoins">🪙 120</span> · <span id="hudEnergy">⚡ 100/100</span> · <span id="hudCombo">🔥 0</span>
+            <span id="hudXp">0 XP</span> · <span id="hudCoins">🪙 120</span> · <span id="hudEnergy">⚡ 100/100</span> · <span id="hudTickets">🎫 0</span> · <span id="hudCombo">🔥 0</span>
           </div>
           <div id="hudBuffRow" class="tt-buff-row hidden"></div>
         </div>
@@ -160,7 +160,7 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="打出商品名稱……"
+            placeholder="打「購買 1」或名稱"
           />
         </div>
         <div id="shopFeedback" class="tt-feedback"></div>
@@ -178,16 +178,31 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="打「買農地」開墾、種子名稱種下、長好打「收成」……"
+            placeholder="買農地／種 1／收成"
           />
         </div>
         <div id="farmFeedback" class="tt-feedback"></div>
       </div>
 
-      <!-- Train Station Boarding View (spend ticket to visit classmates!) -->
+      <!-- Train Station Boarding View (ALL classmates, paged + searchable, spend ticket to visit!) -->
       <div id="dlgStationView" class="hidden">
         <div id="stationTicketBanner" class="tt-farm-seeds-bar">🎫 剩餘參訪次數：0 次</div>
-        <div id="stationFriendsList" class="tt-mail-suggest" style="max-height:110px; margin-bottom:10px;"></div>
+        <div class="tt-input-bar" style="margin-bottom:8px;">
+          <input
+            type="search"
+            id="stationSearchInput"
+            class="tt-typing-input"
+            style="font-size:1rem; padding:7px 12px;"
+            autocomplete="off"
+            placeholder="🔍 搜尋同學姓名…"
+          />
+        </div>
+        <div id="stationFriendsList" class="tt-mail-suggest" style="max-height:112px; margin-bottom:6px;"></div>
+        <div id="stationPager" class="tt-bag-pager hidden" style="margin:4px 0 8px;">
+          <button type="button" id="btnStationPrev" class="tt-pill tt-btn tt-btn-sm">‹ 上一頁</button>
+          <span id="stationPageInfo" class="muted">第 1 / 1 頁</span>
+          <button type="button" id="btnStationNext" class="tt-pill tt-btn tt-btn-sm">下一頁 ›</button>
+        </div>
         <div class="tt-input-bar">
           <input
             type="text"
@@ -196,7 +211,7 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="打出要參訪的同學姓名，按 Enter 搭車出發……"
+            placeholder="打「搭車 1」或姓名"
           />
         </div>
         <div id="stationFeedback" class="tt-feedback"></div>
@@ -213,13 +228,13 @@
                 id="mailToInput"
                 class="tt-typing-input tt-mail-input"
                 autocomplete="off"
-                placeholder="點選或輸入同學姓名…"
+                placeholder="輸入同學姓名（看下方名單）…"
               />
               <div id="mailRecipientList" class="tt-mail-suggest"></div>
             </div>
           </div>
           <div class="tt-mail-row tt-mail-row-col">
-            <label for="mailBodyInput" class="tt-mail-label">信件內容（郵資 5 🪙，最多 200 字）</label>
+            <label for="mailBodyInput" class="tt-mail-label">信件內容（郵資 5 🪙，按 Enter 寄出，Shift+Enter 換行）</label>
             <textarea
               id="mailBodyInput"
               class="tt-typing-input tt-mail-textarea"
@@ -243,6 +258,10 @@
           <button type="button" id="btnRefreshInbox" class="tt-pill tt-btn tt-btn-sm">🔄 重新整理</button>
         </div>
         <div id="mailInboxList" class="tt-mail-inbox-list"></div>
+        <div class="tt-input-bar" style="margin-top:8px;">
+          <input type="text" id="mailInboxCmdInput" class="tt-typing-input" autocomplete="off" placeholder="刪除 1／整理" />
+        </div>
+        <div id="mailInboxFeedback" class="tt-feedback"></div>
       </div>
 
       <div id="typingFeedback" class="tt-feedback"></div>
@@ -293,7 +312,7 @@
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
-          placeholder="任務完成後，打「領取」或任務名稱領獎勵…"
+          placeholder="領取／領取 1"
         />
       </div>
       <div id="questFeedback" class="tt-feedback"></div>
@@ -322,7 +341,7 @@
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
-          placeholder="打出道具名稱使用（例如：奶油可頌），按 Enter 使用…"
+          placeholder="使用 1／賣出 1"
         />
       </div>
       <div id="bagFeedback" class="tt-feedback"></div>
@@ -394,6 +413,22 @@
           <button type="button" id="btnSaveAiKey" class="tt-btn-primary">儲存設定</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Godzilla 15s Typing Defense Minigame -->
+  <div id="godzillaModal" class="tt-modal-backdrop hidden">
+    <div class="tt-modal-card tt-godzilla-card">
+      <div class="tt-modal-head">
+        <h2 class="hand-title">🦖 吉古拉來亂入啦！</h2>
+        <span id="godzillaTimerBadge" class="tt-badge tt-gz-timer">15 秒</span>
+      </div>
+      <p class="muted" style="margin:6px 0 8px;">快打出下面這句話趕跑吉古拉（成功獎勵 +40 🪙、+30 XP）！</p>
+      <div id="godzillaTarget" class="tt-gz-target">吉古拉快回家</div>
+      <div class="tt-input-bar" style="margin-top:10px;">
+        <input type="text" id="godzillaInput" class="tt-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="快打字趕跑牠！" />
+      </div>
+      <div id="godzillaFeedback" class="tt-feedback"></div>
     </div>
   </div>
 

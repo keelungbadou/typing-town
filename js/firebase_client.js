@@ -23,7 +23,8 @@ export function defaultProfile(uid, displayName, email = "", role = "student") {
     coinBuffMult: 1,
     questStats: { rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 },
     claimedQuests: [],
-    streakDays: 1,
+    streakDays: 0,
+    lastCheckInDate: "",
     totalTypedChars: 0,
     totalRounds: 0,
     bestCpm: 0,
@@ -195,6 +196,17 @@ export async function saveProfile(profile) {
   } catch {}
 }
 
+export async function fetchDirectory(currentProfile) {
+  try {
+    const resp = await fetch("/api/players?directory=1", { credentials: "same-origin" });
+    if (resp.ok) {
+      const json = await resp.json();
+      if (json.ok && Array.isArray(json.directory)) return json.directory;
+    }
+  } catch {}
+  return fetchLeaderboard(currentProfile);
+}
+
 export async function fetchLeaderboard(currentProfile) {
   try {
     const resp = await fetch("/api/players", { credentials: "same-origin" });
@@ -220,7 +232,7 @@ export async function fetchLeaderboard(currentProfile) {
       paperDoll: currentProfile.paperDoll || null,
     });
   }
-  return [...map.values()].sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 30);
+  return [...map.values()].sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 16);
 }
 
 export async function signOutPlayer() {

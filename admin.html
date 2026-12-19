@@ -92,8 +92,8 @@
       background: #f8f4ec; border: 1px solid var(--border); border-radius: 8px; padding: 3px 7px;
     }
     .tt-uc-field input {
-      width: 64px; border: none; background: transparent; font-weight: 700; color: var(--text);
-      font-size: 0.86rem; outline: none;
+      width: 78px; border: none; background: transparent; font-weight: 700; color: var(--text);
+      font-size: 0.88rem; outline: none;
     }
     .tt-uc-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
     .tt-uc-main { display: flex; flex-direction: column; min-width: 0; }
@@ -146,7 +146,7 @@
       <form id="gateForm" class="adm-form">
         <input type="text" id="gateUser" class="adm-input" placeholder="管理員帳號" value="admin" required autocomplete="username" />
         <input type="password" id="gatePass" class="adm-input" placeholder="管理員密碼" required autocomplete="current-password" autofocus />
-        <div id="gateErr" class="badge badge-err hidden" style="padding:7px 10px; border-radius:9px;"></div>
+        <div id="gateErr" class="badge badge-err hidden" style="display:block; padding:8px 11px; border-radius:9px; text-align:center;"></div>
         <button type="submit" class="btn btn-primary" style="width:100%; padding:10px;">登入管理後台</button>
         <a href="index.html" class="btn btn-outline" style="width:100%;">← 回到紙雕小鎮</a>
       </form>
@@ -175,7 +175,7 @@
       <div class="card admin-users-panel">
         <div class="card-header admin-users-header">
           <h2 class="hand-title">註冊申請手動核准與學生進度</h2>
-          <div style="display:flex; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-outline btn-sm" id="btnRefillAllEnergy">⚡ 全部補滿能量</button>
             <button type="button" class="btn btn-outline btn-sm admin-refresh-btn" id="btnRefreshAdmin">↻ 重新整理</button>
           </div>
@@ -183,10 +183,10 @@
 
         <div id="adminFilterStrip" class="admin-filter-strip">
           <div id="adminFilterPills" class="admin-filter-pills" role="tablist">
-            <button type="button" class="admin-filter-pill is-active" data-admin-filter="all">全部 <span class="admin-filter-cnt" data-cnt="all">0</span></button>
-            <button type="button" class="admin-filter-pill" data-admin-filter="pending">待核准 <span class="admin-filter-cnt" data-cnt="pending">0</span></button>
-            <button type="button" class="admin-filter-pill" data-admin-filter="approved">已核准 <span class="admin-filter-cnt" data-cnt="approved">0</span></button>
-            <button type="button" class="admin-filter-pill" data-admin-filter="rejected">已拒絕 <span class="admin-filter-cnt" data-cnt="rejected">0</span></button>
+            <button type="button" role="tab" aria-selected="true" class="admin-filter-pill is-active" data-admin-filter="all">全部 <span class="admin-filter-cnt" data-cnt="all">0</span></button>
+            <button type="button" role="tab" aria-selected="false" class="admin-filter-pill" data-admin-filter="pending">待核准 <span class="admin-filter-cnt" data-cnt="pending">0</span></button>
+            <button type="button" role="tab" aria-selected="false" class="admin-filter-pill" data-admin-filter="approved">已核准 <span class="admin-filter-cnt" data-cnt="approved">0</span></button>
+            <button type="button" role="tab" aria-selected="false" class="admin-filter-pill" data-admin-filter="rejected">已拒絕 <span class="admin-filter-cnt" data-cnt="rejected">0</span></button>
           </div>
           <div class="admin-search-box">
             <svg class="admin-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -229,7 +229,7 @@
         <button type="button" class="btn btn-outline btn-sm" id="btnCloseCsvModal">✕</button>
       </div>
       <p class="muted" style="margin-bottom:12px;">
-        支援格式：<code>帳號,全名,性別,座號,身份,…</code>（UTF-8 BOM 自動處理，已存在的帳號會自動略過不覆蓋進度）
+        支援格式：<code>帳號,全名,性別,座號</code>（UTF-8 BOM 自動處理，已存在的帳號會自動略過不覆蓋進度）
       </p>
       <div class="adm-form" style="max-width:none;">
         <div>
