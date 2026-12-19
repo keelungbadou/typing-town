@@ -1510,7 +1510,7 @@ body.zhuyin-on .tt-pop-logout {
   color: #245349 !important;
 }
 
-/* Show Original CAP-TW Editor Dock at bottom-center when in Decor Mode (never blocked by top HUD) */
+/* Show Original CAP-TW Editor Dock at bottom-center when in Decor Mode (enlarged for 3rd-grade students!) */
 .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock {
   display: flex !important;
   z-index: 48 !important;
@@ -1519,15 +1519,63 @@ body.zhuyin-on .tt-pop-logout {
   left: 50% !important;
   right: auto !important;
   transform: translateX(-50%) !important;
-  width: min(760px, calc(100vw - 24px)) !important;
-  max-height: 44dvh !important;
+  width: min(940px, calc(100vw - 24px)) !important;
+  max-height: 54dvh !important;
+  padding: 16px 18px !important;
+  border-radius: 22px !important;
+  gap: 12px !important;
+}
+.tt-plaza-fullscreen .plaza-editor-sel {
+  gap: 12px !important;
+  align-items: center !important;
+}
+.tt-plaza-fullscreen #plazaEditorSelText {
+  font-size: 1.08rem !important;
+  line-height: 1.65 !important;
+}
+.tt-plaza-fullscreen .plaza-editor-sel-actions {
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+}
+.tt-plaza-fullscreen .plaza-ed-btn {
+  padding: 8px 14px !important;
+  font-size: 1rem !important;
+  border-radius: 12px !important;
+}
+.tt-plaza-fullscreen .plaza-ed-close-x {
+  width: 40px !important;
+  height: 40px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 1.25rem !important;
+  font-weight: 800 !important;
+  background: #fae8e8 !important;
+  border: 1.5px solid rgba(198, 93, 93, 0.42) !important;
+  color: #a93b3b !important;
+  flex-shrink: 0 !important;
+  cursor: pointer;
+}
+.tt-plaza-fullscreen .plaza-ed-close-x:hover {
+  background: #f5d3d3 !important;
+}
+.tt-plaza-fullscreen .plaza-ed-tabs {
+  gap: 8px !important;
+}
+.tt-plaza-fullscreen .plaza-ed-tab {
+  padding: 9px 16px !important;
+  font-size: 1.06rem !important;
+  border-radius: 999px !important;
 }
 .plaza-ed-price {
   display: block;
-  font-size: 0.86rem;
+  font-size: 1rem;
   font-weight: 700;
   color: #9c6216;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 /* Verb+Number index badge shown on shop / bag / quest / decor / wardrobe / station cards */
 .tt-num-badge {
@@ -1978,19 +2026,28 @@ body.zhuyin-on .pdw-typing-fb {
   color: #fffdf8;
 }
 
-/* Fix decor dock & wardrobe cards so corner badges NEVER cover icons/labels */
+/* Enlarge decor dock cards & fix wardrobe corner badges */
 .tt-plaza-fullscreen .plaza-editor-palette {
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)) !important;
-  gap: 8px !important;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)) !important;
+  gap: 10px !important;
 }
 .plaza-ed-add-btn {
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 2px !important;
-  padding: 22px 6px 8px !important;
-  min-height: 78px !important;
+  gap: 4px !important;
+  padding: 14px 8px 10px !important;
+  min-height: 98px !important;
+  border-radius: 14px !important;
   text-align: center !important;
+}
+.plaza-ed-ico {
+  font-size: 1.95rem !important;
+  line-height: 1.1 !important;
+}
+.plaza-ed-name {
+  font-size: 1.12rem !important;
+  line-height: 1.5 !important;
 }
 .pdw-item {
   padding-top: 24px !important;

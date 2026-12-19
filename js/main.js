@@ -1320,26 +1320,25 @@ function renderShopItems(typed = "") {
   if (!grid || !activeLandmark) return;
   const items = activeLandmark.shopItems || [];
   const norm = String(typed || "").trim().toLowerCase();
-  grid.innerHTML = items.map((it, idx) => {
+  grid.innerHTML = items.map((it) => {
     const nm = profile?.lang === "en" ? it.nameEn : it.nameZh;
-    const isMatch = norm && (nm.toLowerCase().startsWith(norm) || norm === `購買 ${idx + 1}` || norm === String(idx + 1));
+    const isMatch = norm && nm.toLowerCase().startsWith(norm);
     return `
       <div class="tt-shop-card ${isMatch ? "is-match" : ""}">
-        <span class="tt-num-badge">${idx + 1}</span>
-        <div class="tt-shop-head" style="padding-left:20px;">
+        <div class="tt-shop-head">
           <span class="tt-shop-emoji">${it.emoji}</span>
           <span>${escapeHtml(nm)}</span>
         </div>
         <div class="tt-shop-desc">${escapeHtml(it.descZh)}</div>
         <div class="tt-shop-foot">
           <span class="tt-shop-price">🪙 ${it.price}</span>
-          <span class="tt-shop-type-hint">購買 ${idx + 1}</span>
+          <span class="tt-shop-type-hint">打「${escapeHtml(nm)}」</span>
         </div>
       </div>
     `;
   }).join("");
   if (items.length > 0 && $("shopTypingInput")) {
-    $("shopTypingInput").placeholder = `打「購買 1」或商品名稱，按 Enter 結帳…`;
+    $("shopTypingInput").placeholder = `打出完整商品名稱，按 Enter 結帳…`;
   }
 }
 
@@ -1348,20 +1347,12 @@ async function handleShopTypingSubmit(rawValue) {
   const val = String(rawValue || "").trim();
   if (!val) return;
   const items = activeLandmark.shopItems || [];
-  let item = null;
-  const numM = val.match(/^(?:購買|買)?\s*(\d+)$/);
-  if (numM) {
-    const idx = Number(numM[1]) - 1;
-    if (idx >= 0 && idx < items.length) item = items[idx];
-  }
-  if (!item) {
-    item = items.find((x) =>
-      x.nameZh === val || x.nameEn.toLowerCase() === val.toLowerCase()
-    );
-  }
+  const item = items.find((x) =>
+    x.nameZh === val || x.nameEn.toLowerCase() === val.toLowerCase()
+  );
   const fb = $("shopFeedback");
   if (!item) {
-    fb.textContent = "找不到這個商品喔，請打「購買 1」或完整商品名稱！";
+    fb.textContent = "找不到這個商品喔，請打出完整的商品名稱！";
     fb.classList.add("is-err");
     return;
   }

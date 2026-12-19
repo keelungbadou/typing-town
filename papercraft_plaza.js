@@ -2270,6 +2270,7 @@
               <button type="button" class="plaza-ed-btn" id="plazaEdCollapseBtn" title="收合或展開物件選單">▲ 收合</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdResetBtn" title="${opts.gameMode ? "預覽預設完整小鎮" : "還原為預設小鎮佈置"}">${opts.gameMode ? "👀 預覽" : "↺ 預設"}</button>
               <button type="button" class="plaza-ed-btn is-danger" id="plazaEdClearBtn" title="清空目前廣場所有物件">🧹 清空</button>
+              <button type="button" class="plaza-ed-btn plaza-ed-close-x" id="plazaEdCloseBtn" title="關閉佈置">✕</button>
             </div>
           </div>
           <div class="plaza-ed-tabs" id="plazaEditorTabs"></div>
@@ -2302,6 +2303,7 @@
     const edCollapseBtn = containerEl.querySelector("#plazaEdCollapseBtn");
     const edResetBtn = containerEl.querySelector("#plazaEdResetBtn");
     const edClearBtn = containerEl.querySelector("#plazaEdClearBtn");
+    const edCloseBtn = containerEl.querySelector("#plazaEdCloseBtn");
     const edTabsEl = containerEl.querySelector("#plazaEditorTabs");
     const edPaletteEl = containerEl.querySelector("#plazaEditorPalette");
     const loadingEl = containerEl.querySelector(".plaza-loading-pill");
@@ -6570,13 +6572,10 @@
           const cnt = Object.values(PROP_CATALOG).filter((d) => d.cat === c.key && !d.hideInPalette).length;
           return `<button type="button" class="plaza-ed-tab${activeEdCat === c.key ? " is-active" : ""}" data-ed-cat="${c.key}">${c.label} <span>${cnt}</span></button>`;
         }).join("");
-        const closeBtnHtml = isGameMode
-          ? `<button type="button" class="plaza-ed-btn plaza-ed-done-btn" data-close-editor="1">✓ 完成離開</button>`
-          : "";
         const defaultBtnHtml = isPlazaAdmin && typeof opts.onSetDefaultScene === "function"
           ? `<button type="button" class="plaza-ed-btn plaza-ed-set-default-btn" data-set-default-scene="1" title="將目前編好的場景設為全站小鎮預設佈置">📌 設為預設場景</button>`
           : "";
-        edTabsEl.innerHTML = tabsHtml + closeBtnHtml + defaultBtnHtml;
+        edTabsEl.innerHTML = tabsHtml + defaultBtnHtml;
       }
       if (edPaletteEl) {
         const priceMap = opts.propPriceMap || {};
@@ -6815,6 +6814,12 @@
         editMode = false;
         updateEditorUI();
         mountPapercraftMiiPlaza(containerEl, items, { ...opts, sceneEdits: null });
+      });
+    }
+    if (edCloseBtn) {
+      edCloseBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setEditorDockVisible(false);
       });
     }
     if (edClearBtn) {
