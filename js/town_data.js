@@ -493,9 +493,9 @@ export const TOWN_LANDMARKS = [
     bonusType: "combo",
     isFarm: true,
     shopItems: [
-      { id: "wheat_seed", nameZh: "小麥種子", nameEn: "Wheat Seed", price: 20, emoji: "🌾", descZh: "20 秒收成「金黃小麥」（+30⚡ / 賣 35🪙）", isSeed: true, cropId: "wheat_crop", growSec: 20 },
-      { id: "corn_seed", nameZh: "玉米種子", nameEn: "Corn Seed", price: 32, emoji: "🌽", descZh: "30 秒收成「甜玉米」（+55⚡ / 賣 65🪙）", isSeed: true, cropId: "corn_crop", growSec: 30 },
-      { id: "berry_seed", nameZh: "草莓種子", nameEn: "Berry Seed", price: 45, emoji: "🍓", descZh: "45 秒收成「紅草莓」（+85⚡ / 賣 95🪙）", isSeed: true, cropId: "berry_crop", growSec: 45 },
+      { id: "wheat_seed", nameZh: "小麥種子", nameEn: "Wheat Seed", price: 20, emoji: "🌾", descZh: "20秒＋打字1句收成「金黃小麥」（+30⚡ / 賣35🪙）", isSeed: true, cropId: "wheat_crop", growSec: 20, needRounds: 1 },
+      { id: "corn_seed", nameZh: "玉米種子", nameEn: "Corn Seed", price: 32, emoji: "🌽", descZh: "30秒＋打字2句收成「甜玉米」（+55⚡ / 賣65🪙）", isSeed: true, cropId: "corn_crop", growSec: 30, needRounds: 2 },
+      { id: "berry_seed", nameZh: "草莓種子", nameEn: "Berry Seed", price: 45, emoji: "🍓", descZh: "45秒＋打字3句收成「紅草莓」（+85⚡ / 賣95🪙）", isSeed: true, cropId: "berry_crop", growSec: 45, needRounds: 3 },
     ],
     greetings: {
       zh: {

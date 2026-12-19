@@ -10610,6 +10610,7 @@
     // Drive the 5 REAL original papercraft farmland beds (buildFarmland3D) with live 4-stage crops!
     if (isGameMode) {
       const GROW_SEC_MAP = { wheat_seed: 20, corn_seed: 30, berry_seed: 45 };
+      const NEED_ROUNDS_MAP = { wheat_seed: 1, corn_seed: 2, berry_seed: 3 };
       const seedMoundGeo = new THREE.SphereGeometry(0.16, 6, 5);
       const sproutGeo = new THREE.ConeGeometry(0.18, 0.46, 5);
       const stemGeo = new THREE.CylinderGeometry(0.12, 0.18, 0.56, 6);
@@ -10639,8 +10640,12 @@
             else {
               cropId = slot.cropId || "wheat_crop";
               const totalMs = (GROW_SEC_MAP[slot.seedId] || 20) * 1000;
-              const pct = Math.min(100, ((now - (slot.plantedAt || now)) / totalMs) * 100);
-              stage = pct >= 100 ? 4 : pct >= 60 ? 3 : pct >= 25 ? 2 : 1;
+              const needRounds = NEED_ROUNDS_MAP[slot.seedId] || 1;
+              const watered = Math.max(0, Number(slot.watered || 0));
+              const timePct = Math.min(1, Math.max(0, now - (slot.plantedAt || now)) / totalMs);
+              const typePct = Math.min(1, watered / needRounds);
+              const pct = Math.min(100, (timePct * 0.5 + typePct * 0.5) * 100);
+              stage = (timePct >= 1 && typePct >= 1) ? 4 : pct >= 60 ? 3 : pct >= 25 ? 2 : 1;
             }
           }
           const key = `${stage}:${cropId}`;

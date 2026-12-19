@@ -1146,6 +1146,24 @@ async function loadMailInboxView() {
   }
 }
 
+function getCropGrowthInfo(slot, now = Date.now()) {
+  const seed = ALL_SHOP_ITEMS.find((x) => x.id === slot?.seedId);
+  const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot?.cropId);
+  const totalMs = (seed?.growSec || 20) * 1000;
+  const needRounds = Math.max(1, Number(seed?.needRounds || 1));
+  const watered = Math.max(0, Number(slot?.watered || 0));
+  const elapsed = Math.max(0, now - (slot?.plantedAt || now));
+  const timeDone = elapsed >= totalMs;
+  const typingDone = watered >= needRounds;
+  const timePct = Math.min(1, elapsed / totalMs);
+  const typePct = Math.min(1, watered / needRounds);
+  const pct = Math.min(100, Math.round((timePct * 0.5 + typePct * 0.5) * 100));
+  const remSec = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+  const remRounds = Math.max(0, needRounds - watered);
+  const ready = timeDone && typingDone;
+  return { seed, crop, totalMs, needRounds, watered, elapsed, timeDone, typingDone, pct, remSec, remRounds, ready };
+}
+
 function countReadyCrops() {
   if (!profile || !Array.isArray(profile.farmPlots)) return 0;
   const now = Date.now();
@@ -1153,8 +1171,7 @@ function countReadyCrops() {
   for (let i = 0; i < (profile.unlockedFarmPlots || 0); i++) {
     const slot = profile.farmPlots[i];
     if (!slot) continue;
-    const seed = ALL_SHOP_ITEMS.find((x) => x.id === slot.seedId);
-    if (now - slot.plantedAt >= (seed?.growSec || 20) * 1000) n++;
+    if (getCropGrowthInfo(slot, now).ready) n++;
   }
   return n;
 }
@@ -1201,16 +1218,20 @@ function renderFarmPlots(typed = "") {
       `);
       continue;
     }
-    const seed = ALL_SHOP_ITEMS.find((x) => x.id === slot.seedId);
-    const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot.cropId);
-    const totalMs = (seed?.growSec || 20) * 1000;
-    const elapsed = Math.max(0, now - slot.plantedAt);
-    const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
-    const remSec = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
-    const ready = elapsed >= totalMs;
+    const info = getCropGrowthInfo(slot, now);
+    const { crop, pct, remSec, remRounds, timeDone, typingDone, needRounds, watered, ready } = info;
     const stageCls = ready ? "stage-4" : pct >= 60 ? "stage-3" : pct >= 25 ? "stage-2" : "stage-1";
     const stageIco = ready ? (crop?.emoji || "🌾") : pct >= 60 ? "🌿" : pct >= 25 ? "🌱" : "🌰";
-    const stageLabel = ready ? `<span class="tt-cmd-chip">收成</span>` : `<span>${pct >= 60 ? "長高了" : pct >= 25 ? "發芽了" : "剛播種"} <em class="nowrap" style="font-style:normal;">(${remSec}秒)</em></span>`;
+    let stageLabel;
+    if (ready) {
+      stageLabel = `<span class="tt-cmd-chip">收成</span>`;
+    } else if (timeDone && !typingDone) {
+      stageLabel = `<span class="nowrap" style="color:#b56b12;font-weight:700;">再打字 ${remRounds} 句就熟囉！</span>`;
+    } else if (!timeDone && typingDone) {
+      stageLabel = `<span>澆好水啦！<em class="nowrap" style="font-style:normal;">(${remSec}秒)</em></span>`;
+    } else {
+      stageLabel = `<span>${remSec}秒 · 練 ${watered}/${needRounds} 句</span>`;
+    }
     const hl = ready && norm && "收成".startsWith(norm);
     cards.push(`
       <div class="tt-farm-card ${ready ? "is-ready" : ""}${hl ? " is-match" : ""}">
@@ -1258,22 +1279,24 @@ async function handleFarmTypingSubmit(rawValue) {
 
   if (val === "收成") {
     let harvested = 0;
+    let waitingTyping = 0;
     const gainedNames = [];
     profile.farmPlots = profile.farmPlots.map((slot, idx) => {
       if (!slot || idx >= unlocked) return slot;
-      const seed = ALL_SHOP_ITEMS.find((x) => x.id === slot.seedId);
-      const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot.cropId);
-      const totalMs = (seed?.growSec || 20) * 1000;
-      if (now - slot.plantedAt >= totalMs && crop) {
-        profile.inventory[crop.id] = (profile.inventory[crop.id] || 0) + 1;
+      const info = getCropGrowthInfo(slot, now);
+      if (info.ready && info.crop) {
+        profile.inventory[info.crop.id] = (profile.inventory[info.crop.id] || 0) + 1;
         harvested++;
-        gainedNames.push(crop.nameZh);
+        gainedNames.push(info.crop.nameZh);
         return null;
       }
+      if (info.timeDone && !info.typingDone) waitingTyping++;
       return slot;
     });
     if (harvested === 0) {
-      fb.textContent = "還沒長好喔，再等一下下！";
+      fb.textContent = waitingTyping > 0
+        ? "時間到了，但還要去「💬 對話」練習打字幫作物澆水才會成熟喔！"
+        : "還沒長好喔！需要等待時間並去練習打字幫作物澆水～";
       fb.classList.add("is-err");
     } else {
       await saveProfile(profile);
@@ -1327,11 +1350,12 @@ async function handleFarmTypingSubmit(rawValue) {
     return;
   }
   profile.inventory[seed.id] -= 1;
-  profile.farmPlots[emptyIdx] = { seedId: seed.id, cropId: seed.cropId, plantedAt: now };
+  profile.farmPlots[emptyIdx] = { seedId: seed.id, cropId: seed.cropId, plantedAt: now, watered: 0 };
   await saveProfile(profile);
   plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
   $("farmTypingInput").value = "";
-  fb.textContent = `🌱 已在第 ${emptyIdx + 1} 塊田種下「${seed.nameZh}」，${seed.growSec} 秒後就能收成！`;
+  const nr = Math.max(1, Number(seed.needRounds || 1));
+  fb.textContent = `🌱 已在第 ${emptyIdx + 1} 塊田種下「${seed.nameZh}」，需等待 ${seed.growSec} 秒＋打字練習 ${nr} 句就會成熟喔！`;
   fb.classList.remove("is-err");
   renderFarmPlots("");
 }
@@ -1700,13 +1724,40 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       profile.questStats.chars = (profile.questStats.chars || 0) + charCount;
       profile.questStats.combo = Math.max(profile.questStats.combo || 0, profile.combo);
 
+      // 每完成一句打字練習，幫農田裡所有已種作物自動澆水 +1！
+      let newlyWatered = 0;
+      let newlyReadyName = "";
+      if (Array.isArray(profile.farmPlots)) {
+        const unlockedN = Math.max(0, Math.min(5, Number(profile.unlockedFarmPlots) || 0));
+        const nowW = Date.now();
+        for (let fi = 0; fi < unlockedN; fi++) {
+          const sl = profile.farmPlots[fi];
+          if (!sl) continue;
+          const prevInfo = getCropGrowthInfo(sl, nowW);
+          if (prevInfo.watered < prevInfo.needRounds) {
+            sl.watered = prevInfo.watered + 1;
+            newlyWatered += 1;
+            const afterInfo = getCropGrowthInfo(sl, nowW);
+            if (!prevInfo.ready && afterInfo.ready && !newlyReadyName) {
+              newlyReadyName = afterInfo.crop?.nameZh || "作物";
+            }
+          }
+        }
+        if (newlyWatered > 0) {
+          plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+        }
+      }
+
       await saveProfile(profile);
       renderHud();
 
       const buffNote = (xpMult > 1 || coinMult > 1) ? "（道具加成！）" : "";
-      $("coinRewardText").textContent = `🎉 +${coinGain} 🪙、+${xpGain} XP${buffNote}｜目前 ${profile.coins} 🪙`;
+      const waterNote = newlyReadyName
+        ? `｜🌾「${newlyReadyName}」成熟可收成！`
+        : (newlyWatered > 0 ? `｜💧 已幫農田澆水 +1` : "");
+      $("coinRewardText").textContent = `🎉 +${coinGain} 🪙、+${xpGain} XP${buffNote}｜目前 ${profile.coins} 🪙${waterNote}`;
       $("coinRewardBar")?.classList.remove("hidden");
-      showToast(`🎉 +${coinGain} 🪙 · +${xpGain} XP（${speed.value} ${speed.unit}${isFreeTyping ? "" : ` / ${acc}%`}）`);
+      showToast(`🎉 +${coinGain} 🪙 · +${xpGain} XP（${speed.value} ${speed.unit}${isFreeTyping ? "" : ` / ${acc}%`}）${waterNote}`);
     }
   } else {
     const why = isGibberish
