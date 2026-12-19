@@ -14,6 +14,8 @@ import {
 } from "./town_data.js";
 import {
   compareTypingProgress,
+  classifyTypingIntent,
+  normalizeText,
   attachImeSafeInput,
   calcSpeedMetric,
   calcLevelFromXp,
@@ -753,10 +755,18 @@ function renderGoalSentence(typed = "") {
   const tgt = currentGoal.sentence;
   const trimmed = String(typed || "").trim();
 
-  // 如果學生正在自由輸入「完全不同」的句子（第一個字就不一樣），就不要把上方建議句刷紅抖動！
-  const firstTgt = tgt.replace(/[\s，。！？、]/g, "")[0] || "";
-  const firstTyped = trimmed.replace(/[\s，。！？、]/g, "")[0] || "";
-  const isFreeTyping = trimmed.length > 0 && firstTgt && (lang === "en" ? firstTgt.toLowerCase() !== firstTyped.toLowerCase() : firstTgt !== firstTyped);
+  // 如果學生正在自由輸入「完全不同」的句子（第一個字不同且重疊度低），就不把上方建議句刷紅！
+  const normTgt = normalizeText(tgt, { loose: true, lang });
+  const normCur = normalizeText(trimmed, { loose: true, lang });
+  const firstTgt = normTgt[0] || "";
+  const firstTyped = normCur[0] || "";
+  let shared = 0;
+  if (normTgt && normCur) {
+    const tgtSet = new Set([...normTgt]);
+    for (const ch of normCur) if (tgtSet.has(ch)) shared++;
+  }
+  const overlapRatio = normCur.length > 0 ? shared / normCur.length : 0;
+  const isFreeTyping = normCur.length > 0 && firstTgt && firstTgt !== firstTyped && !(normCur.length >= 2 && overlapRatio >= 0.45);
 
   if (isFreeTyping || !trimmed) {
     charsEl.innerHTML = [...tgt].map((ch) => `<span class="tt-ch-pending">${escapeHtml(ch)}</span>`).join("");
@@ -1427,14 +1437,19 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   switchDlgTab(autoTab);
 
   $("npcPlace").textContent = `${landmark.icon} ${landmark.nameZh}`;
-  $("npcReplyText").textContent = profile.lang === "en" ? "Thinking..." : "店長正在思考要跟你說什麼…";
   $("npcReplyZh").classList.add("hidden");
   $("npcBonusTip").classList.add("hidden");
   setFeedback("");
-  renderPortrait(landmark, "think");
 
-  const payload = await fetchNpcDialogue(landmark, "");
+  // 開店一開始直接使用內建句庫與預設練習句，不消耗 AI 額度且零延遲！
+  const payload = buildLocalFallbackReply({
+    landmark,
+    lang: profile.lang || "zh",
+    difficulty: getAutoDifficulty(),
+    weakChars: getTopWeakChars(3),
+  });
   applyDialoguePayload(payload);
+  renderPortrait(landmark, "happy");
   setTimeout(() => $("typingInput")?.focus(), 40);
 }
 
@@ -1500,22 +1515,57 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
 
   const lang = profile.lang || "zh";
   const hasGoal = Boolean(currentGoal && currentGoal.sentence);
+
+  // 若學生卡關想跳過目前預設句，可打「換一句」或「跳過」直接換新的內建句子（不叫 AI、不扣能量）
+  if (val === "換一句" || val === "跳過") {
+    const nextPayload = buildLocalFallbackReply({
+      landmark: activeLandmark,
+      lang,
+      difficulty: lv,
+      weakChars: getTopWeakChars(3),
+    });
+    applyDialoguePayload(nextPayload);
+    setFeedback("已幫你換一句新的練習句囉！");
+    return;
+  }
+
   let acc = 100;
   const charCount = val.length;
   let isGoalExact = false;
   let isFreeTyping = false;
 
   if (hasGoal) {
-    const firstTgt = currentGoal.sentence.replace(/[\s，。！？、]/g, "")[0] || "";
-    const firstTyped = val.replace(/[\s，。！？、]/g, "")[0] || "";
-    isFreeTyping = Boolean(firstTgt && firstTyped && (lang === "en" ? firstTgt.toLowerCase() !== firstTyped.toLowerCase() : firstTgt !== firstTyped));
-    if (!isFreeTyping) {
-      const cmp = compareTypingProgress(currentGoal.sentence, val, { loose: true, lang });
-      acc = cmp.accuracy;
-      isGoalExact = cmp.isComplete;
+    const intent = classifyTypingIntent(currentGoal.sentence, val, { lang });
+    if (intent.mode === "typo") {
+      // 判定為打預設練習句但有錯字/漏字/多字 → 不叫 AI，標出錯字讓學生修正，也不算一回合！
+      const cmp = intent.cmp || compareTypingProgress(currentGoal.sentence, val, { loose: true, lang });
       cmp.wrongChars.forEach((ch) => {
         profile.weakChars[ch] = (profile.weakChars[ch] || 0) + 1;
       });
+      $("metricAcc").textContent = `${cmp.accuracy}%`;
+      renderGoalSentence(val);
+      renderPortrait(activeLandmark, "think");
+      let hint = "";
+      if (intent.diffChars.length > 0) {
+        const pairs = intent.diffChars.slice(0, 3).map((p) => `「${p.got}→${p.exp}」`).join("、");
+        hint = `差一點點喔！再檢查一下 ${pairs}，改好再送出看看（想跳過可打「換一句」）～`;
+      } else if (intent.lengthDiff < 0) {
+        hint = `好像少了 ${Math.abs(intent.lengthDiff)} 個字喔！對照上面的句子再檢查一次（想跳過可打「換一句」）～`;
+      } else if (intent.lengthDiff > 0) {
+        hint = `好像多了 ${intent.lengthDiff} 個字喔！對照上面的句子再檢查一次（想跳過可打「換一句」）～`;
+      } else {
+        hint = "有幾個字跟上面的句子不太一樣喔，再檢查修正一下（想跳過可打「換一句」）～";
+      }
+      setFeedback(hint, true);
+      showToast("✏️ 有幾個錯字喔，檢查修正後再送出～", 2400);
+      return;
+    }
+    if (intent.mode === "exact") {
+      acc = 100;
+      isGoalExact = true;
+      isFreeTyping = false;
+    } else {
+      isFreeTyping = true;
     }
   }
 
@@ -1593,9 +1643,22 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   renderPortrait(activeLandmark, "happy");
 
   pushHistory(activeLandmark.key, "user", val);
-  setFeedback("✨ 店長正在接話…");
-  renderPortrait(activeLandmark, "think");
-  const payload = await fetchNpcDialogue(activeLandmark, val);
+  let payload;
+  if (isFreeTyping) {
+    // 只有學生打出「非預設句子」時才呼叫 AI 回應！
+    setFeedback("✨ 店長正在接話…");
+    renderPortrait(activeLandmark, "think");
+    payload = await fetchNpcDialogue(activeLandmark, val);
+  } else {
+    // 打對預設練習句 → 使用內建稱讚＋下一組預設句，零延遲且不耗 AI 額度！
+    payload = buildLocalFallbackReply({
+      landmark: activeLandmark,
+      lang,
+      difficulty: lv,
+      weakChars: getTopWeakChars(3),
+      isExactMatch: true,
+    });
+  }
   pushHistory(activeLandmark.key, "assistant", payload.npcReply);
   applyDialoguePayload(payload);
   shopChatTurns += 1;
@@ -2480,7 +2543,14 @@ function bindEvents() {
     await saveProfile(profile);
     renderHud();
     updateProximity();
-    if (panelOpen && activeLandmark) applyDialoguePayload(await fetchNpcDialogue(activeLandmark, ""));
+    if (panelOpen && activeLandmark) {
+      applyDialoguePayload(buildLocalFallbackReply({
+        landmark: activeLandmark,
+        lang: profile.lang || "zh",
+        difficulty: getAutoDifficulty(),
+        weakChars: getTopWeakChars(3),
+      }));
+    }
   });
 
   $("btnZhuyinToggle").addEventListener("click", async () => {

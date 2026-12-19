@@ -70,6 +70,96 @@ export function compareTypingProgress(target, typed, { loose = true, lang = "zh"
 }
 
 /**
+ * 編輯距離（用來分辨「打預設句時打錯字」vs「真的想自由聊天叫 AI」）
+ */
+export function levenshteinDist(a, b) {
+  const s = String(a || "");
+  const t = String(b || "");
+  const m = s.length;
+  const n = t.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const curr = [i];
+    for (let j = 1; j <= n; j++) {
+      const cost = s[i - 1] === t[j - 1] ? 0 : 1;
+      curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+    }
+    prev = curr;
+  }
+  return prev[n];
+}
+
+/**
+ * 判斷學生送出的內容是：
+ * - "exact": 完全符合預設練習句（不叫 AI，直接換下一組內建句子）
+ * - "typo":  明顯在打預設練習句但有錯字/漏字/多字（不叫 AI，提示錯字讓學生修正）
+ * - "free":  非預設句子的自由對話或提問（才呼叫 AI 回應）
+ */
+export function classifyTypingIntent(target, typed, { lang = "zh" } = {}) {
+  const normTgt = normalizeText(target, { loose: true, lang });
+  const normCur = normalizeText(typed, { loose: true, lang });
+  if (!normTgt || !normCur) {
+    return { mode: "free", similarity: 0, cmp: null, diffChars: [], lengthDiff: 0 };
+  }
+  if (normCur === normTgt) {
+    return { mode: "exact", similarity: 1, cmp: null, diffChars: [], lengthDiff: 0 };
+  }
+
+  const trimmed = String(typed || "").trim();
+  const hasQuestionCue = lang === "zh"
+    ? /[嗎呢？?]|^(請問|什麼|怎麼|哪裡|為什麼|有沒有|可以|我想問|幫我)/.test(trimmed)
+    : /\?|^(what|where|when|who|why|how|can|do|does|is|are)\b/i.test(trimmed);
+  const tgtHasQuestion = lang === "zh"
+    ? /[嗎呢？?]/.test(String(target || ""))
+    : /\?/.test(String(target || ""));
+
+  const dist = levenshteinDist(normTgt, normCur);
+  const maxLen = Math.max(normTgt.length, normCur.length);
+  const similarity = maxLen > 0 ? 1 - dist / maxLen : 0;
+
+  const tgtSet = new Set([...normTgt]);
+  let shared = 0;
+  for (const ch of normCur) {
+    if (tgtSet.has(ch)) shared++;
+  }
+  const overlapRatio = normCur.length > 0 ? shared / normCur.length : 0;
+
+  const isCloseLen = normCur.length >= Math.max(1, Math.floor(normTgt.length * 0.5))
+    && normCur.length <= Math.ceil(normTgt.length * 1.45);
+
+  const looksLikeTypo = (!hasQuestionCue || tgtHasQuestion || similarity >= 0.72)
+    && isCloseLen
+    && (
+      (normTgt.length <= 4 && similarity >= 0.5)
+      || (normTgt.length >= 5 && (
+        similarity >= 0.45
+        || (overlapRatio >= 0.55 && normCur.length >= Math.floor(normTgt.length * 0.65))
+      ))
+    );
+
+  if (looksLikeTypo) {
+    const cmp = compareTypingProgress(target, typed, { loose: true, lang });
+    const diffChars = [];
+    if (normTgt.length === normCur.length) {
+      for (let i = 0; i < normTgt.length; i++) {
+        if (normTgt[i] !== normCur[i]) diffChars.push({ got: normCur[i], exp: normTgt[i] });
+      }
+    }
+    return {
+      mode: "typo",
+      similarity,
+      cmp,
+      diffChars,
+      lengthDiff: normCur.length - normTgt.length,
+    };
+  }
+
+  return { mode: "free", similarity, cmp: null, diffChars: [], lengthDiff: 0 };
+}
+
+/**
  * 打字選選項（Typing-to-Select Menu）：
  * 依學生已輸入的前綴，找出最匹配的選項並回傳各選項匹配狀態
  */
