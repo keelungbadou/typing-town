@@ -2092,11 +2092,16 @@ function syncAiBaseUrlField() {
   $("aiBaseUrlLabel").classList.toggle("hidden", !isCustom);
 }
 
-function setLoadingProgress(pct, label) {
-  const fill = $("loadingBarFill");
-  const txt = $("loadingStepText");
-  if (fill) fill.style.width = `${Math.max(8, Math.min(100, pct))}%`;
-  if (txt && label) txt.textContent = label;
+function setLoadingProgress(pct) {
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+  const ring = $("loadingRingProg");
+  const pctEl = $("loadingPctText");
+  const circumference = 2 * Math.PI * 50; // 314.16
+  if (ring) {
+    ring.style.strokeDasharray = String(circumference);
+    ring.style.strokeDashoffset = String(circumference * (1 - clamped / 100));
+  }
+  if (pctEl) pctEl.textContent = `${clamped}%`;
 }
 
 function preloadNpcImages() {

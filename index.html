@@ -442,13 +442,14 @@
     </div>
   </div>
 
-  <!-- Full-Screen Warm Loading Curtain (waits for ALL town data + 3D first frame before fading in!) -->
-  <div id="loadingOverlay" class="tt-loading-overlay hidden" role="status" aria-live="polite">
-    <div class="tt-loading-card">
-      <div class="tt-loading-ico">🏘️</div>
-      <div class="tt-loading-title">正在準備你的紙雕小鎮…</div>
-      <div class="tt-loading-bar"><div id="loadingBarFill" class="tt-loading-fill"></div></div>
-      <div id="loadingStepText" class="tt-loading-step">讀取小鎮資料與角色中…</div>
+  <!-- Full-Screen Minimal Circular Loading Curtain over Admin Default Town Screenshot -->
+  <div id="loadingOverlay" class="tt-loading-overlay hidden" role="status" aria-live="polite" aria-label="載入中">
+    <div class="tt-loading-ring-wrap">
+      <svg class="tt-loading-ring" viewBox="0 0 120 120" width="136" height="136" aria-hidden="true">
+        <circle class="tt-ring-track" cx="60" cy="60" r="50" />
+        <circle id="loadingRingProg" class="tt-ring-prog" cx="60" cy="60" r="50" />
+      </svg>
+      <div id="loadingPctText" class="tt-loading-pct">0%</div>
     </div>
   </div>
 
