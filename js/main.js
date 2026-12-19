@@ -48,7 +48,7 @@ const TIME_LABELS = { morning: "🌅 早晨", day: "☀️ 正午", sunset: "�
 let profile = null;
 let plaza = null;
 let timeIdx = 1;
-let authTab = "login";
+let authTab = "guest";
 let visitingPlayer = null; // { uid, displayName, role, sceneEdits, ... }
 let unreadMailCount = 0;
 let mailSelectedUid = "";
@@ -75,6 +75,7 @@ let fieldGoalSentence = "";
 let fieldTickTimer = 0;
 let farmMarkerEl = null;
 let bagActionMode = "use";
+let previewFullTownOn = false;
 let proxTimer = null;
 
 // RPG Dialogue state
@@ -243,12 +244,13 @@ function renderHud() {
     buffRow.classList.add("hidden");
   }
 
-  // Quest claimable dot indicator & Farm ready dot indicator
+  // Quest claimable dot indicator & Farm ready dot indicator (crisp coral-red dot!)
   const hasClaimable = TOWN_QUESTS.some((q) => !profile.claimedQuests.includes(q.id) && (profile.questStats[q.metric] || 0) >= q.target);
   const readyCropCount = countReadyCrops();
-  $("btnQuests").textContent = hasClaimable ? "📜 任務 ●" : "📜 任務";
-  if ($("btnFarm")) $("btnFarm").textContent = readyCropCount > 0 ? `🌱 農田 ●` : "🌱 農田";
-  $("hudMenuBadge").textContent = (hasClaimable || readyCropCount > 0) ? "☰ ●" : "☰";
+  const redDot = `<span class="tt-notif-dot" aria-hidden="true"></span>`;
+  $("btnQuests").innerHTML = hasClaimable ? `📜 任務 ${redDot}` : "📜 任務";
+  if ($("btnFarm")) $("btnFarm").innerHTML = readyCropCount > 0 ? `🌱 農田 ${redDot}` : "🌱 農田";
+  $("hudMenuBadge").innerHTML = (hasClaimable || readyCropCount > 0) ? `☰ ${redDot}` : "☰";
 
   $("langToggleLabel").textContent = profile.lang === "en" ? "🌐 語言(英)" : "🌐 語言(中)";
   $("btnLangToggle")?.classList.toggle("active", profile.lang === "en");
@@ -720,7 +722,7 @@ function startMarkerProjectionLoop() {
             }
           }
         }
-        farmMarkerEl.textContent = txt;
+        farmMarkerEl.innerHTML = `<span class="tt-farm-marker-pill">${escapeHtml(txt)}</span>`;
         farmMarkerEl.classList.toggle("is-ready", isReady);
         farmMarkerEl.classList.remove("hidden");
         farmMarkerEl.style.transform = `translate(${Math.round(p3.x)}px, ${Math.round(p3.y)}px) translate(-50%, -100%)`;
@@ -1735,18 +1737,15 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   const hasShop = Array.isArray(landmark.shopItems) && landmark.shopItems.length > 0;
   const isPost = landmark.key === "postoffice";
   const isStation = Boolean(landmark.isStation);
-  $("rpgModeTabs").classList.toggle("hidden", !hasShop && !landmark.isFarm && !isPost && !isStation);
-  $("tabDlgFarm").classList.toggle("hidden", !landmark.isFarm);
+  const showFarmTab = false; // Farming happens directly inside the 5 real 3D farmland beds!
+  $("rpgModeTabs").classList.toggle("hidden", !hasShop && !showFarmTab && !isPost && !isStation);
+  $("tabDlgFarm").classList.toggle("hidden", !showFarmTab);
   $("tabDlgStation")?.classList.toggle("hidden", !isStation);
   $("tabDlgShop").classList.toggle("hidden", !hasShop);
   $("tabDlgMailSend")?.classList.toggle("hidden", !isPost);
   $("tabDlgMailInbox")?.classList.toggle("hidden", !isPost);
   if (isPost) updateUnreadMailBadges();
-  const autoTab = (initialTab === "farm" && landmark.isFarm)
-    ? "farm"
-    : (landmark.isFarm && (countReadyCrops() > 0 || (profile.farmPlots || []).some(Boolean)))
-      ? "farm"
-      : initialTab;
+  const autoTab = (initialTab === "farm") ? "shop" : initialTab;
   switchDlgTab(autoTab);
 
   $("npcPlace").textContent = `${landmark.icon} ${landmark.nameZh}`;
@@ -2514,7 +2513,7 @@ const GUIDE_STOPS = [
   stopGuideLandmark("gazebo", "🌸 涼亭", "櫻花涼亭｜花茶團子", "累了就來找花茶團子喝熱茶，或直接打「休息」免費補能量！", 36),
   stopGuideLandmark("market", "🛒 市集", "市集攤位｜小龜吉", "小龜吉會教你聰明理財，還能買果汁或換裝優惠券喔！", 34),
   stopGuideLandmark("bookshop", "📚 書局", "紙雕書局｜咕咕博士", "來書局買注音字典和魔法書，打字賺到的 XP 和金幣會變更多！", 38),
-  stopGuideLandmark("farm", "🌾 農田", "風車農田｜柴柴農夫", "這裡有 5 塊真正的農地！買種子種作物，收成後能吃回能或賣錢。", 42),
+  stopGuideLandmark("farm", "🌾 農田", "種子商店｜柴柴農夫", "來這裡買種子，再到小鎮四周的 5 塊真 3D 農田裡直接種植與打字催熟！", 42),
   stopGuideLandmark("station", "🚉 車站", "小鎮車站｜喵喵站長", "買區間車～高鐵車票，就能搭火車去參觀其他同學佈置的小鎮！", 44),
   {
     title: "📋 左上角榜單（前 16 名）",
@@ -2897,8 +2896,36 @@ function bindEvents() {
   $("btnBag").addEventListener("click", () => { closePlayerMenu(); bagPage = 0; openBagModal(""); });
   $("btnFarm")?.addEventListener("click", () => {
     closePlayerMenu();
+    const unlockedN = Math.max(0, Math.min(5, Number(profile?.unlockedFarmPlots) || 0));
+    const readyIdx = (profile?.farmPlots || []).findIndex((sl, i) => i < unlockedN && sl && getCropGrowthInfo(sl).ready);
+    if (readyIdx >= 0 && FARM_PLOT_COORDS[readyIdx]) {
+      const fp = FARM_PLOT_COORDS[readyIdx];
+      plaza?.teleportPlayerToPos?.(fp.x, fp.z + 4.5);
+      showToast(`🌾 已來到第 ${readyIdx + 1} 塊成熟農地！按 Enter 收成～`);
+      return;
+    }
     const farmLm = getLandmarkByKey("farm");
-    if (farmLm) openLandmarkInteraction(farmLm, "farm");
+    if (farmLm) openLandmarkInteraction(farmLm, "shop");
+  });
+  $("btnPreviewFullTown")?.addEventListener("click", () => {
+    previewFullTownOn = !previewFullTownOn;
+    const btn = $("btnPreviewFullTown");
+    plaza?.setPreviewFullDefault?.(previewFullTownOn);
+    if (previewFullTownOn) {
+      plaza?.setTourCamera?.(0, 4, -4, 92);
+      if (btn) {
+        btn.classList.add("is-active");
+        btn.setAttribute("aria-pressed", "true");
+        btn.textContent = "↩ 結束欣賞";
+      }
+      showToast("🌄 正在欣賞完整小鎮風光！可用滑鼠中鍵平移或滾輪縮放～", 3200);
+    } else {
+      if (btn) {
+        btn.classList.remove("is-active");
+        btn.setAttribute("aria-pressed", "false");
+        btn.textContent = "🌄 欣賞完整小鎮風光";
+      }
+    }
   });
   $("btnDecor").addEventListener("click", () => {
     closePlayerMenu();

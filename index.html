@@ -34,10 +34,13 @@
 
   <!-- Top Floating HUD: Standalone Leaderboard (Left) + Player Menu (Right) -->
   <header id="topHud" class="tt-hud hidden">
-    <!-- Standalone Leaderboard Button & CAP-style Drawer (Top-Left) -->
-    <div class="lb-drawer-anchor tt-lb-top-left" id="lbDrawerAnchor">
-      <button type="button" id="btnLeaderboard" class="tt-pill tt-btn tt-lb-trigger" aria-expanded="false" aria-controls="leaderboardListDrawer">📋 榜單</button>
-      <div id="leaderboardListDrawer" class="lb-list-drawer hidden" role="region" aria-label="努力值完整排行榜列表" tabindex="-1"></div>
+    <!-- Standalone Leaderboard Button & Scenic Full-Town Preview Button (Top-Left) -->
+    <div class="tt-hud-left-group">
+      <div class="lb-drawer-anchor tt-lb-top-left" id="lbDrawerAnchor">
+        <button type="button" id="btnLeaderboard" class="tt-pill tt-btn tt-lb-trigger" aria-expanded="false" aria-controls="leaderboardListDrawer">📋 榜單</button>
+        <div id="leaderboardListDrawer" class="lb-list-drawer hidden" role="region" aria-label="努力值完整排行榜列表" tabindex="-1"></div>
+      </div>
+      <button type="button" id="btnPreviewFullTown" class="tt-pill tt-btn tt-scenic-btn" aria-pressed="false">🌄 欣賞完整小鎮風光</button>
     </div>
 
     <!-- Visit Mode Banner (Read-Only Walk) -->
@@ -371,21 +374,21 @@
       </div>
 
       <div class="tt-auth-tabs">
-        <button type="button" id="tabLogin" class="tt-tab active">登入</button>
+        <button type="button" id="tabGuest" class="tt-tab active">試玩</button>
+        <button type="button" id="tabLogin" class="tt-tab">登入</button>
         <button type="button" id="tabRegister" class="tt-tab">申請註冊</button>
-        <button type="button" id="tabGuest" class="tt-tab">試玩</button>
       </div>
 
       <form id="authForm" class="tt-form">
         <input type="text" id="authDisplayName" class="hidden" placeholder="學生姓名／暱稱" />
-        <input type="text" id="authEmail" required placeholder="帳號" autocomplete="username" />
-        <input type="password" id="authPassword" required minlength="6" placeholder="密碼（至少 6 碼）" autocomplete="current-password" />
-        <div id="guestBox" class="tt-guest-box hidden">
+        <input type="text" id="authEmail" class="hidden" placeholder="帳號" autocomplete="username" />
+        <input type="password" id="authPassword" class="hidden" minlength="6" placeholder="密碼（至少 6 碼）" autocomplete="current-password" />
+        <div id="guestBox" class="tt-guest-box">
           <input type="text" id="guestNickname" maxlength="16" placeholder="輸入試玩暱稱（不同暱稱分開存檔）" />
           <p class="tt-guest-note">本機儲存進度・不連 AI・可參觀線上玩家</p>
         </div>
         <div id="authError" class="tt-form-error hidden"></div>
-        <button type="submit" id="btnAuthSubmit" class="tt-btn-primary tt-btn-full">登入小鎮</button>
+        <button type="submit" id="btnAuthSubmit" class="tt-btn-primary tt-btn-full">開始試玩（本機存檔）</button>
       </form>
     </div>
   </div>

@@ -8626,6 +8626,8 @@
       syncTimeCountdownTitle();
     };
 
+    let lastFramePacedMs = 0;
+    const TARGET_FRAME_MS = 1000 / 30;
     const tick = (nowMs) => {
       if (!canRunLoop()) {
         rafId = 0;
@@ -8633,8 +8635,12 @@
         return;
       }
       rafId = requestAnimationFrame(tick);
+      if (isGameMode && lastFramePacedMs > 0 && (nowMs - lastFramePacedMs) < (TARGET_FRAME_MS - 1.5)) {
+        return;
+      }
+      lastFramePacedMs = nowMs;
 
-      const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevMs) / 1000));
+      const dt = Math.min(0.06, Math.max(0.001, (nowMs - prevMs) / 1000));
       prevMs = nowMs;
       const elapsed = (nowMs - startMs) / 1000;
 

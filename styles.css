@@ -1305,6 +1305,28 @@ body.zhuyin-on .tt-decor-card {
 }
 .tt-pop-logout:hover { background: #f5d3d3; }
 
+.tt-hud-left-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+}
+.tt-scenic-btn {
+  font-size: 0.98rem !important;
+  padding: 10px 14px !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tt-scenic-btn.is-active {
+  background: #3d7a6e !important;
+  color: #fffdf8 !important;
+  border-color: #3d7a6e !important;
+}
+body.zhuyin-on .tt-scenic-btn {
+  font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
+  font-weight: 400 !important;
+}
 .tt-lb-top-left {
   position: relative;
   pointer-events: auto;
@@ -1692,6 +1714,12 @@ body.zhuyin-on .tt-pop-logout {
   transform: translate(-50%, -100%);
   z-index: 42;
   pointer-events: none;
+  will-change: transform;
+}
+.tt-farm-marker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 14px;
   border-radius: 999px;
   background: rgba(61, 122, 110, 0.96);
@@ -1703,8 +1731,27 @@ body.zhuyin-on .tt-pop-logout {
   box-shadow: 0 6px 18px rgba(34, 62, 54, 0.34);
   animation: ttMarkerBob 1.3s ease-in-out infinite;
 }
-.tt-farm-marker.is-ready {
+.tt-farm-marker.is-ready .tt-farm-marker-pill {
   background: rgba(200, 138, 42, 0.96);
+}
+.tt-notif-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e04f3e;
+  box-shadow: 0 0 0 2px #fffdf8;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.tt-shop-card .tt-shop-desc {
+  text-wrap: balance;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+.tt-bonus-tip {
+  text-wrap: balance;
+  line-height: 1.55;
 }
 body.zhuyin-on .tt-field-goal,
 body.zhuyin-on .tt-field-status,
@@ -1768,18 +1815,18 @@ body.zhuyin-on .tt-guest-note {
 
 /* === Personal Typing Stats Modal === */
 .tt-stats-card {
-  width: min(620px, calc(100vw - 24px));
+  width: min(820px, calc(100vw - 24px));
 }
 .tt-stats-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 .tt-stat-panel {
   border-radius: 16px;
   border: 1.5px solid rgba(124, 108, 92, 0.22);
   background: #fffaf0;
-  padding: 14px;
+  padding: 16px;
 }
 .tt-stat-panel.is-en {
   background: #f3f8f6;
@@ -1790,6 +1837,7 @@ body.zhuyin-on .tt-guest-note {
   font-weight: 700;
   color: #2e3440;
   margin-bottom: 10px;
+  white-space: nowrap;
 }
 .tt-stat-rows {
   display: grid;
@@ -1799,12 +1847,15 @@ body.zhuyin-on .tt-guest-note {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   font-size: 1.02rem;
   color: #4b433a;
-  padding: 6px 10px;
+  padding: 7px 12px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.8);
+}
+.tt-stat-row > span:first-child {
+  white-space: nowrap;
 }
 .tt-stat-val {
   font-weight: 800;

@@ -177,9 +177,9 @@ export const TOWN_LANDMARKS = [
     persona: "咕咕博士，溫柔簡短、會順便教三年級學生閱讀與標點符號的貓頭鷹店長。",
     bonusType: "buff",
     shopItems: [
-      { id: "zhuyin_book", nameZh: "注音小字典", nameEn: "Zhuyin Dictionary", price: 35, emoji: "📘", descZh: "接下來 4 次對話 XP ×1.5", effect: { xpBuffRounds: 4, mult: 1.5 } },
-      { id: "coin_notebook", nameZh: "金幣筆記本", nameEn: "Coin Notebook", price: 35, emoji: "📒", descZh: "接下來 4 次對話 金幣 ×1.6", effect: { coinBuffRounds: 4, mult: 1.6 } },
-      { id: "magic_storybook", nameZh: "魔法故事書", nameEn: "Magic Storybook", price: 60, emoji: "📕", descZh: "接下來 4 次對話 XP 與金幣 ×2", effect: { xpBuffRounds: 4, coinBuffRounds: 4, mult: 2.0 } },
+      { id: "zhuyin_book", nameZh: "注音小字典", nameEn: "Zhuyin Dictionary", price: 35, emoji: "📘", descZh: "4 次對話 · XP ×1.5", effect: { xpBuffRounds: 4, mult: 1.5 } },
+      { id: "coin_notebook", nameZh: "金幣筆記本", nameEn: "Coin Notebook", price: 35, emoji: "📒", descZh: "4 次對話 · 金幣 ×1.6", effect: { coinBuffRounds: 4, mult: 1.6 } },
+      { id: "magic_storybook", nameZh: "魔法故事書", nameEn: "Magic Storybook", price: 60, emoji: "📕", descZh: "4 次對話 · 雙倍 ×2", effect: { xpBuffRounds: 4, coinBuffRounds: 4, mult: 2.0 } },
     ],
     greetings: {
       zh: {
@@ -313,7 +313,7 @@ export const TOWN_LANDMARKS = [
     persona: "赤尾郵差，有精神又簡短、會順便教三年級學生怎麼寫信封寄信的小狐狸郵差。",
     bonusType: "coins",
     shopItems: [
-      { id: "lucky_stamp", nameZh: "幸運郵票", nameEn: "Lucky Stamp", price: 25, emoji: "📮", descZh: "接下來 4 次對話 金幣 ×1.6", effect: { coinBuffRounds: 4, mult: 1.6 } },
+      { id: "lucky_stamp", nameZh: "幸運郵票", nameEn: "Lucky Stamp", price: 25, emoji: "📮", descZh: "4 次對話 · 金幣 ×1.6", effect: { coinBuffRounds: 4, mult: 1.6 } },
     ],
     greetings: {
       zh: {
@@ -500,8 +500,8 @@ export const TOWN_LANDMARKS = [
   {
     key: "farm",
     icon: "🌾",
-    nameZh: "風車農田",
-    nameEn: "Windmill Farm",
+    nameZh: "種子商店",
+    nameEn: "Seed Shop",
     npcNameZh: "柴柴農夫",
     npcNameEn: "Shiba Farmer",
     portrait: { type: "grid2x2", sheet: "assets/pets/pet_math_1.png" },
