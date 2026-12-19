@@ -651,9 +651,10 @@ function startMarkerProjectionLoop() {
     for (const lm of TOWN_LANDMARKS) {
       const el = markerEls[lm.key];
       if (!el) continue;
+      const isNearNow = Boolean(nearestZone && nearestZone.key === lm.key);
       const isActiveShop = Boolean(panelOpen && activeLandmark && activeLandmark.key === lm.key);
       el.classList.toggle("is-active-shop", isActiveShop);
-      if (hideAll || (panelOpen && !isActiveShop)) {
+      if (hideAll || (!isNearNow && !isActiveShop)) {
         if (el._vis !== 0) { el.style.opacity = "0"; el._vis = 0; }
         continue;
       }
