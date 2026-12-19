@@ -29,6 +29,7 @@ import {
   loginWithEmail,
   registerWithEmail,
   loginAsGuest,
+  clearGuestSaves,
   saveProfile,
   fetchLeaderboard,
   fetchDirectory,
@@ -3127,6 +3128,12 @@ function bindEvents() {
   $("tabLogin").addEventListener("click", () => setAuthTabUi("login"));
   $("tabRegister").addEventListener("click", () => setAuthTabUi("register"));
   $("tabGuest")?.addEventListener("click", () => setAuthTabUi("guest"));
+  $("btnClearGuestSaves")?.addEventListener("click", () => {
+    if (!window.confirm("確定要清除這台電腦上的所有試玩存檔嗎？（不影響正式學生帳號）")) return;
+    clearGuestSaves();
+    if ($("guestNickname")) $("guestNickname").value = "";
+    showToast("已清除本機試玩存檔！");
+  });
   $("authForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errEl = $("authError");
@@ -3148,6 +3155,11 @@ function bindEvents() {
       const em = $("authEmail").value.trim();
       const pw = $("authPassword").value;
       const nm = $("authDisplayName").value.trim();
+      if (authTab === "register" && pw.length < 6) {
+        errEl.textContent = "註冊密碼至少需要 6 碼喔！";
+        errEl.classList.remove("hidden");
+        return;
+      }
       if (authTab === "register" && (containsProfanity(nm) || containsProfanity(em))) {
         errEl.textContent = "帳號或姓名含有不雅字眼，請重新輸入！";
         errEl.classList.remove("hidden");

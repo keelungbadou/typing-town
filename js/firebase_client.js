@@ -32,6 +32,16 @@ export function listGuestSaves() {
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+export function clearGuestSaves() {
+  try {
+    localStorage.removeItem(LOCAL_GUEST_SAVES_KEY);
+    const cur = readLocal(LOCAL_PROFILE_KEY, null);
+    if (cur && (cur.role === "guest" || cur.isGuest)) {
+      localStorage.removeItem(LOCAL_PROFILE_KEY);
+    }
+  } catch {}
+}
+
 let _backendConfigured = false;
 
 export function defaultProfile(uid, displayName, email = "", role = "student") {

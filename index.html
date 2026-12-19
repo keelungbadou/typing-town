@@ -78,7 +78,7 @@
           <button type="button" id="btnLangToggle" class="tt-pop-item"><span id="langToggleLabel">🌐 語言(中)</span></button>
           <button type="button" id="btnZhuyinToggle" class="tt-pop-item active"><span id="zhuyinToggleLabel">ㄅ 注音開</span></button>
           <button type="button" id="btnGuide" class="tt-pop-item">❓ 遊戲介紹</button>
-          <button type="button" id="btnRefreshCache" class="tt-pop-item" title="清除快取並重新載入最新版本">🔄 刷新快取</button>
+          <button type="button" id="btnRefreshCache" class="tt-pop-item" title="清除快取並重新載入最新版本">↻ 刷新快取</button>
           <button type="button" id="btnStats" class="tt-pop-item" style="grid-column:1 / -1;">📊 個人紀錄統計</button>
           <a href="admin.html" id="btnAdminPanelLink" class="tt-pop-item tt-pop-admin hidden" style="grid-column:1 / -1; text-decoration:none;">🛠️ 管理後台</a>
         </div>
@@ -382,10 +382,13 @@
       <form id="authForm" class="tt-form">
         <input type="text" id="authDisplayName" class="hidden" placeholder="學生姓名／暱稱" />
         <input type="text" id="authEmail" class="hidden" placeholder="帳號" autocomplete="username" />
-        <input type="password" id="authPassword" class="hidden" minlength="6" placeholder="密碼（至少 6 碼）" autocomplete="current-password" />
+        <input type="password" id="authPassword" class="hidden" placeholder="密碼（註冊至少 6 碼）" autocomplete="current-password" />
         <div id="guestBox" class="tt-guest-box">
           <input type="text" id="guestNickname" maxlength="16" placeholder="輸入試玩暱稱（不同暱稱分開存檔）" />
-          <p class="tt-guest-note">本機儲存進度・不連 AI・可參觀線上玩家</p>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <p class="tt-guest-note" style="text-align:left;">本機儲存進度・不連 AI・可參觀線上玩家</p>
+            <button type="button" id="btnClearGuestSaves" class="tt-guest-clear-btn" title="清除這台電腦上的試玩存檔">清除本機紀錄</button>
+          </div>
         </div>
         <div id="authError" class="tt-form-error hidden"></div>
         <button type="submit" id="btnAuthSubmit" class="tt-btn-primary tt-btn-full">開始試玩（本機存檔）</button>

@@ -1831,6 +1831,18 @@ body.zhuyin-on .tt-farm-marker {
   color: #6c655d;
   text-align: center;
 }
+.tt-guest-clear-btn {
+  border: none;
+  background: transparent;
+  color: #a93b3b;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+.tt-guest-clear-btn:hover { color: #7e2222; }
 body.zhuyin-on .tt-guest-chip,
 body.zhuyin-on .tt-guest-saved-label,
 body.zhuyin-on .tt-guest-note {

@@ -139,6 +139,7 @@ function renderUsersList() {
         <div class="tt-uc-main">
           <div class="tt-uc-top">
             <strong style="font-size:0.98rem;">${esc(u.displayName || "未命名")}</strong>
+            ${u.className ? `<span class="badge">${esc(u.className)}</span>` : ""}
             ${u.seatNo ? `<span class="badge">${esc(u.seatNo)}號</span>` : ""}
             ${u.email ? `<span class="muted" style="font-size:0.8rem;">(${esc(u.email)})</span>` : ""}
             ${isAdmin ? '<span class="badge badge-warn">管理員</span>' : stPill}
@@ -160,6 +161,7 @@ function renderUsersList() {
           ${!isAdmin && st === "approved" ? `<button type="button" class="btn btn-outline btn-sm" data-status="${esc(u.uid)}" data-next="rejected">拒絕</button>` : ""}
           <button type="button" class="btn btn-outline btn-sm" data-save="${esc(u.uid)}">儲存</button>
           <button type="button" class="btn btn-outline btn-sm" data-bonus="${esc(u.uid)}">+100🪙</button>
+          ${!isAdmin ? `<button type="button" class="btn btn-outline btn-sm" data-reset-pw="${esc(u.uid)}" title="重設學生密碼（保留進度）">🔑 重設密碼</button>` : ""}
           ${!isAdmin ? `<button type="button" class="btn btn-danger btn-sm" data-del="${esc(u.uid)}">刪除</button>` : ""}
         </div>
       </div>
@@ -203,6 +205,34 @@ function renderUsersList() {
       await saveStudentStats(st);
       renderUsersList();
       toast(`已發放 +100🪙 給 ${st.displayName}`);
+    });
+  });
+
+  box.querySelectorAll("[data-reset-pw]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const uid = btn.getAttribute("data-reset-pw");
+      const st = allStudents.find((x) => x.uid === uid);
+      if (!st) return;
+      const defPw = String(st.email || "123456").trim();
+      const nextPw = window.prompt(`請輸入「${st.displayName}」的新密碼（至少 4 碼，預設為帳號或 123456）：`, defPw);
+      if (nextPw === null) return;
+      const cleanPw = nextPw.trim();
+      if (cleanPw.length < 4) { toast("新密碼至少需要 4 碼"); return; }
+      if (backendOnline) {
+        const resp = await fetch("/api/players", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ action: "admin_reset_password", uid, newPassword: cleanPw }),
+        });
+        const json = await resp.json();
+        if (!json.ok) { toast(json.error || "重設密碼失敗"); return; }
+      } else {
+        const users = readJson(LOCAL_USERS_KEY, {});
+        Object.values(users).forEach((u) => { if (u?.profile?.uid === uid) u.password = cleanPw; });
+        writeJson(LOCAL_USERS_KEY, users);
+      }
+      toast(`🔑 已重設「${st.displayName}」的密碼`);
     });
   });
 
@@ -477,6 +507,7 @@ function bindEvents() {
     $("csvPreviewMeta").textContent = `已解析 ${parsedCsvUsers.length} 位學生`;
     $("csvPreviewTbody").innerHTML = parsedCsvUsers.map((u) => `
       <tr>
+        <td>${esc(u.className || "—")}</td>
         <td>${esc(u.seatNo || "—")}</td>
         <td><code>${esc(u.username)}</code></td>
         <td><strong>${esc(u.displayName)}</strong></td>

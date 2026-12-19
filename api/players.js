@@ -89,6 +89,7 @@ export default async function handler(req, res) {
             seatNo: String(p.seatNo || ""),
             role: p.role || "student",
           }));
+        res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
         return res.status(200).json({ ok: true, directory });
       }
 
@@ -116,6 +117,7 @@ export default async function handler(req, res) {
         avgAccuracy: Number(p.avgAccuracy ?? 100),
         paperDoll: p.paperDoll || null,
       }));
+      res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
       return res.status(200).json({ ok: true, leaderboard: publicBoard });
     }
 
@@ -194,6 +196,20 @@ export default async function handler(req, res) {
           if (uid.startsWith("admin_")) continue;
           await rtdbSet(`players/${uid}`, null, "DELETE");
         }
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === "admin_reset_password") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const targetUid = String(body.uid || "").trim();
+        const newPass = String(body.newPassword || "").trim();
+        if (!targetUid || targetUid.startsWith("admin_")) {
+          return res.status(400).json({ ok: false, error: "無法重設此帳號密碼" });
+        }
+        if (newPass.length < 4) {
+          return res.status(400).json({ ok: false, error: "新密碼至少需要 4 碼" });
+        }
+        await rtdbSet(`players/${targetUid}`, { passwordHash: hashPassword(newPass), updatedAt: Date.now() }, "PATCH");
         return res.status(200).json({ ok: true });
       }
 
