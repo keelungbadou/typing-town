@@ -173,6 +173,7 @@ function renderHud() {
   $("btnZhuyinToggle").classList.toggle("active", zOn);
   $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音開" : "ㄅ 注音關";
   $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
+  $("btnAdminPanelLink")?.classList.toggle("hidden", profile.role !== "admin");
 }
 
 function closePlayerMenu() {
@@ -231,9 +232,15 @@ async function mountTown() {
     if (sResp.ok) defaultSceneEdits = await sResp.json();
   } catch {}
 
+  const isAdmin = profile.role === "admin";
+  const propPriceMap = Object.fromEntries(DECOR_SHOP_ITEMS.map((d) => [d.type, d.price]));
+
   plaza = await window.mountPapercraftMiiPlaza($("plazaMount"), items, {
     gameMode: true,
-    keepOnlyCoreBuildings: true,
+    keepOnlyCoreBuildings: !isAdmin,
+    isEditorFree: isAdmin,
+    isPlazaAdmin: isAdmin,
+    propPriceMap,
     playerSpeed: 8.8,
     timeOfDay: TIME_MODES[timeIdx],
     defaultSceneEdits,
@@ -241,6 +248,19 @@ async function mountTown() {
     onSaveSceneEdits: (edits) => {
       profile.sceneEdits = edits;
       saveProfile(profile);
+    },
+    onRequestBuyProp: (type, def) => {
+      if (isAdmin) return true;
+      const price = Number(propPriceMap[type] || 80);
+      if ((profile.coins || 0) < price) {
+        showToast(`🪙 金幣不夠喔！需要 ${price} 金幣（目前 ${profile.coins || 0}）`);
+        return false;
+      }
+      profile.coins -= price;
+      saveProfile(profile);
+      renderHud();
+      showToast(`🏠 已購買 ${def?.label || type}（-${price} 🪙）！可拖曳擺放，按「完成離開」返回`);
+      return true;
     },
     onOpenWardrobe: openWardrobeModal,
     onGodzillaAttack: handleGodzillaAttack,
@@ -1196,7 +1216,17 @@ function bindEvents() {
 
   $("btnQuests").addEventListener("click", () => { closePlayerMenu(); openQuestsModal(); });
   $("btnBag").addEventListener("click", () => { closePlayerMenu(); openBagModal(""); });
-  $("btnDecor").addEventListener("click", () => { closePlayerMenu(); openDecorModal(""); });
+  $("btnDecor").addEventListener("click", () => {
+    closePlayerMenu();
+    if (plaza?.setEditorDockVisible) {
+      plaza.setEditorDockVisible(true);
+      showToast(profile.role === "admin"
+        ? "🏠 管理員佈置模式：可自由擺放，按「完成離開」返回"
+        : "🏠 佈置模式：點「👀 模擬預覽」可看完整小鎮，離開後自動復原！");
+    } else {
+      openDecorModal("");
+    }
+  });
   $("btnWardrobe").addEventListener("click", () => { closePlayerMenu(); openWardrobeModal(); });
   $("btnRewardWardrobe").addEventListener("click", () => { closeTypingPanel(); openWardrobeModal(); });
   $("btnLeaderboard").addEventListener("click", () => { closePlayerMenu(); toggleLeaderboardDrawer(); });

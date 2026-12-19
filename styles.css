@@ -1298,3 +1298,44 @@ body.zhuyin-on .tt-pop-logout {
   pointer-events: none;
   user-select: none;
 }
+
+/* === Single-line Login Title === */
+.tt-auth-card {
+  width: min(560px, 100%) !important;
+}
+.tt-brand h1 {
+  white-space: nowrap !important;
+  font-size: clamp(1.22rem, 4.2vw, 1.56rem) !important;
+  line-height: 1.45 !important;
+}
+
+/* Admin Panel Link inside Player Menu */
+.tt-pop-admin {
+  background: #e6f0ec !important;
+  border-color: rgba(61, 122, 110, 0.45) !important;
+  color: #245349 !important;
+}
+
+/* Show Original CAP-TW Editor Dock when in Decor Mode */
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock {
+  display: flex !important;
+  z-index: 48;
+}
+.plaza-ed-price {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #9c6216;
+  margin-top: 1px;
+}
+.plaza-ed-btn.is-preview-on {
+  background: #3d7a6e !important;
+  color: #fffdf8 !important;
+  border-color: #3d7a6e !important;
+}
+.plaza-ed-done-btn {
+  background: #c88a3b !important;
+  color: #fffdf8 !important;
+  border-color: #c88a3b !important;
+  font-weight: 700;
+}

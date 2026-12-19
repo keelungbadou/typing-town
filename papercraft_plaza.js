@@ -2487,10 +2487,8 @@
       "def_windmill", "def_gazebo", "def_stall_1", "def_fountain",
     ]);
     const addEditableProp = (id, type, label, node, x, z, yaw = 0, delay = 0.06, rest = 0, size = 0.18, obsRadius = 0, isUserAdded = false, initScale = 1) => {
-      if (keepOnlyCore && !isUserAdded && !CORE_NPC_IDS.has(id)) {
-        return null;
-      }
       if (!isUserAdded && sceneEdits.deleted.includes(id)) return null;
+      const isCoreHidden = Boolean(keepOnlyCore && !isUserAdded && !CORE_NPC_IDS.has(id));
       const mv = sceneEdits.moved[id];
       const mx = mv && Number.isFinite(mv.x) ? mv.x : x;
       const mz = mv && Number.isFinite(mv.z) ? mv.z : z;
@@ -2500,18 +2498,19 @@
       if (mscale !== 1) node.scale.setScalar(baseScale * mscale);
       const h = addHinged(node, mx, mz, myaw, delay, rest, size);
       let obs = null;
-      if (obsRadius > 0) {
+      if (obsRadius > 0 && !isCoreHidden) {
         obs = { x: mx, z: mz, r: obsRadius * mscale };
         if (obstaclesReady) OBSTACLES.push(obs);
         else extraPropObstacles.push(obs);
       }
+      if (isCoreHidden) h.group.visible = false;
       h.group.traverse((o) => {
         if (o.isMesh) {
           o.userData.propId = id;
           propPickables.push(o);
         }
       });
-      const rec = { id, type, label, group: h.group, node, baseScale, scale: mscale, x: mx, z: mz, yaw: myaw, obsRadius, obstacle: obs, isUserAdded };
+      const rec = { id, type, label, group: h.group, node, baseScale, scale: mscale, x: mx, z: mz, yaw: myaw, obsRadius, obstacle: obs, isUserAdded, isCoreHidden };
       editableProps.set(id, rec);
       return rec;
     };
@@ -6455,30 +6454,77 @@
     ];
     let activeEdCat = "building";
 
+    let previewFullDefault = false;
+    const setPreviewFullDefault = (on) => {
+      previewFullDefault = Boolean(on);
+      editableProps.forEach((rec) => {
+        if (rec.isCoreHidden) rec.group.visible = previewFullDefault;
+      });
+      shadowForceDirty = true;
+      wake();
+      renderEditorPalette();
+    };
+    const setEditorDockVisible = (on) => {
+      const next = Boolean(on);
+      editMode = next;
+      stageEl.classList.toggle("is-editing", next);
+      if (editorDockEl) editorDockEl.classList.toggle("is-open", next);
+      if (!next) {
+        selectProp("");
+        if (previewFullDefault) setPreviewFullDefault(false);
+        if (typeof opts.onExitEditor === "function") opts.onExitEditor();
+      } else {
+        renderEditorPalette();
+      }
+      wake();
+    };
+
     const renderEditorPalette = () => {
       if (edTabsEl) {
         const tabsHtml = ED_CATS.map((c) => {
           const cnt = Object.values(PROP_CATALOG).filter((d) => d.cat === c.key).length;
           return `<button type="button" class="plaza-ed-tab${activeEdCat === c.key ? " is-active" : ""}" data-ed-cat="${c.key}">${c.label} <span>${cnt}</span></button>`;
         }).join("");
+        const previewBtnHtml = keepOnlyCore
+          ? `<button type="button" class="plaza-ed-btn${previewFullDefault ? " is-preview-on" : ""}" data-toggle-preview="1" title="預覽預設完整小鎮完成後的樣子">${previewFullDefault ? "🙈 結束預覽" : "👀 模擬預覽"}</button>`
+          : "";
+        const closeBtnHtml = isGameMode
+          ? `<button type="button" class="plaza-ed-btn plaza-ed-done-btn" data-close-editor="1">✓ 完成離開</button>`
+          : "";
         const defaultBtnHtml = isPlazaAdmin && typeof opts.onSetDefaultScene === "function"
           ? `<button type="button" class="plaza-ed-btn plaza-ed-set-default-btn" data-set-default-scene="1" title="將目前編好的場景設為全站小鎮預設佈置">📌 設為預設場景</button>`
           : "";
-        edTabsEl.innerHTML = tabsHtml + defaultBtnHtml;
+        edTabsEl.innerHTML = tabsHtml + previewBtnHtml + closeBtnHtml + defaultBtnHtml;
       }
       if (edPaletteEl) {
+        const priceMap = opts.propPriceMap || {};
+        const isFree = !keepOnlyCore || Boolean(opts.isEditorFree);
         const entries = Object.entries(PROP_CATALOG).filter(([, def]) => def.cat === activeEdCat);
         edPaletteEl.innerHTML = entries.map(([type, def]) => {
           const parts = def.label.split(" ");
           const ico = parts[0] || "";
           const name = parts.slice(1).join(" ") || def.label;
-          return `<button type="button" class="plaza-ed-add-btn" data-add-prop="${type}" title="新增${name}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span></button>`;
+          const price = Number(priceMap[type] || 80);
+          const priceTag = isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`;
+          return `<button type="button" class="plaza-ed-add-btn" data-add-prop="${type}" title="新增${name}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}</button>`;
         }).join("");
       }
     };
 
     if (edTabsEl) {
       edTabsEl.addEventListener("click", async (e) => {
+        const pvBtn = e.target.closest("[data-toggle-preview]");
+        if (pvBtn) {
+          e.stopPropagation();
+          setPreviewFullDefault(!previewFullDefault);
+          return;
+        }
+        const clBtn = e.target.closest("[data-close-editor]");
+        if (clBtn) {
+          e.stopPropagation();
+          setEditorDockVisible(false);
+          return;
+        }
         const defBtn = e.target.closest("[data-set-default-scene]");
         if (defBtn) {
           e.stopPropagation();
@@ -6509,7 +6555,12 @@
         const btn = e.target.closest("[data-add-prop]");
         if (!btn) return;
         e.stopPropagation();
-        addPropFromCatalog(btn.dataset.addProp);
+        const type = btn.dataset.addProp;
+        if (typeof opts.onRequestBuyProp === "function") {
+          const ok = opts.onRequestBuyProp(type, PROP_CATALOG[type]);
+          if (!ok) return;
+        }
+        addPropFromCatalog(type);
       });
     }
     if (edCollapseBtn && editorDockEl) {
@@ -10182,6 +10233,7 @@
       getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos,
       projectWorldToScreen, setPlayerSpeech, setNpcSpeechByZone, triggerPlayerEmote,
       getPropCatalogList, buyAndPlacePropNearPlayer, removeRandomUserProp,
+      setEditorDockVisible, setPreviewFullDefault,
     };
     return _activeInstance;
   }
