@@ -636,6 +636,7 @@ function isAnyModalClosed() {
     $("bagModal").classList.contains("hidden") &&
     $("decorModal").classList.contains("hidden") &&
     $("godzillaModal").classList.contains("hidden") &&
+    $("guideModal").classList.contains("hidden") &&
     $("aiSettingsModal").classList.contains("hidden") &&
     !document.getElementById("paperDollWardrobeOverlay")
   );
@@ -673,7 +674,7 @@ async function fetchNpcDialogue(landmark, userText = "") {
     .filter((q) => !profile?.claimedQuests?.includes(q.id))
     .map((q) => `${q.titleZh}(${Math.min(q.target, profile?.questStats?.[q.metric] || 0)}/${q.target},獎勵${q.rewardCoins}金幣)`)
     .join("、");
-  const worldContext = `玩家目前金幣:${profile?.coins || 0}、能量:${profile?.energy || 0}/${profile?.maxEnergy || 100}。未完成任務:${activeQuestsSummary || "全部完成"}。商店特色:麵包店(佳穎)賣麵包補能量、書局(子晴)賣魔法書加成XP與金幣、市政廳(蔡老師)看任務、市集(宥廷)換裝。`;
+  const worldContext = `玩家目前金幣:${profile?.coins || 0}、能量:${profile?.energy || 0}/${profile?.maxEnergy || 100}。未完成任務:${activeQuestsSummary || "全部完成"}。商店特色:麵包店(奶霜兔)賣麵包補能量、書局(咕咕博士)賣魔法書加成XP與金幣、市政廳(熊博士)看任務、市集(小龜吉)換裝、郵局(赤尾郵差)寄信、車站(喵喵站長)買車票參訪同學。`;
 
   try {
     const resp = await fetch("/api/npc-chat", {
@@ -1823,7 +1824,7 @@ function openWardrobeModal() {
     return;
   }
   window.openPaperDollWardrobe({
-    typingOnly: true,
+    typingOnly: false,
     xp: profile.xp || 0,
     coins: profile.coins || 0,
     ownedIds: profile.ownedWardrobe || [],
@@ -2023,7 +2024,152 @@ async function enterTownWithProfile(p) {
     loader.classList.add("is-fadeout");
     setTimeout(() => loader.classList.add("hidden"), 600);
   }
-  setTimeout(() => handleDailyCheckIn(), 650);
+  setTimeout(() => {
+    if (!profile.seenGuide) openGuideModal(0);
+    else handleDailyCheckIn();
+  }, 650);
+}
+
+let guideIdx = 0;
+const GUIDE_SLIDES = [
+  {
+    title: "🏘️ 歡迎來到紙雕小鎮！",
+    html: `
+      <div class="tt-guide-grid">
+        <div class="tt-guide-item"><strong>🎮 怎麼移動</strong>用鍵盤 <code>WASD</code> 或 <code>↑↓←→</code> 方向鍵在小鎮散步。</div>
+        <div class="tt-guide-item"><strong>🚪 怎麼進店</strong>走到建築旁看到「Enter 互動」，按 <code>Enter</code> 就進店！</div>
+        <div class="tt-guide-item"><strong>⌨️ 打字完成事情</strong>對話、買東西、領任務、種田、寄信與搭車都用打字！商店可打 <code>購買 1</code>、任務打 <code>領取 1</code> 更輕鬆。</div>
+        <div class="tt-guide-item"><strong>👔 衣櫥與佈置</strong>換衣服和擺放裝飾直接用點選的，方便又快速！</div>
+      </div>`,
+  },
+  {
+    title: "🗺️ 認識小鎮 9 間店（上）",
+    html: `
+      <div class="tt-guide-grid">
+        <div class="tt-guide-item"><strong>🏛️ 小鎮市政廳（熊博士）</strong>聊天學禮儀、看任務賺金幣。</div>
+        <div class="tt-guide-item"><strong>🥐 香香麵包店（奶霜兔）</strong>買麵包回能量，學營養小知識。</div>
+        <div class="tt-guide-item"><strong>📚 紙雕書局（咕咕博士）</strong>買字典／魔法書加成 XP 與金幣。</div>
+        <div class="tt-guide-item"><strong>🛒 市集攤位（小龜吉）</strong>學理財、買果汁或換裝優惠券。</div>
+        <div class="tt-guide-item"><strong>📮 小鎮郵局（赤尾郵差）</strong>真的能寄信給同學！（含不雅字眼過濾）</div>
+      </div>`,
+  },
+  {
+    title: "🗺️ 認識小鎮 9 間店（下）",
+    html: `
+      <div class="tt-guide-grid">
+        <div class="tt-guide-item"><strong>🌸 櫻花涼亭（花茶團子）</strong>買花茶糰子，或打「休息」免費回能量。</div>
+        <div class="tt-guide-item"><strong>⛲ 噴水池廣場（墨寶狸）</strong>學愛護水資源，打「喝水」免費回能量！</div>
+        <div class="tt-guide-item"><strong>🌾 風車農田（柴柴農夫）</strong>買 5 塊真農地種作物，收成可吃回能或賣錢！</div>
+        <div class="tt-guide-item"><strong>🚉 小鎮車站（喵喵站長）</strong>買區間車～高鐵車票，搭車參觀同學小鎮。</div>
+      </div>`,
+  },
+  {
+    title: "📋 左上角榜單（前 16 名）",
+    spotlight: "#btnLeaderboard",
+    html: `<p style="margin:0;">點開左上角的 <b>「📋 榜單」</b> 可以看到前 16 名努力的同學！如果已經在小鎮車站買好車票，就能直接搭車去參觀他們的小鎮喔。</p>`,
+  },
+  {
+    title: "🧭 右上角個人選單",
+    spotlight: "#playerMenuAnchor",
+    openMenu: true,
+    html: `
+      <div class="tt-guide-grid">
+        <div class="tt-guide-item"><strong>📜 任務 / 🎒 背包</strong>任務打「領取」拿獎；背包 9 格可打「使用 1」或「賣出 1」。</div>
+        <div class="tt-guide-item"><strong>🌱 農田 / 🏠 佈置 / 👔 衣櫥</strong>快捷種田、點選擺放裝飾（可按「預覽」）、點選換裝。</div>
+        <div class="tt-guide-item"><strong>☀️ 晝夜 / 🌐 中英 / ㄅ 注音</strong>隨時切換天氣、雙語練習與注音顯示。</div>
+      </div>`,
+  },
+  {
+    title: "✨ 每日小秘訣與防護",
+    html: `
+      <div class="tt-guide-grid">
+        <div class="tt-guide-item"><strong>⚡ 不會卡住</strong>能量每分鐘會自動回 +2，噴水池與涼亭也能免費喝水休息。</div>
+        <div class="tt-guide-item"><strong>🎁 每日簽到</strong>每天登入連續簽到領金幣（最高 +80 🪙）。</div>
+        <div class="tt-guide-item"><strong>🦖 吉古拉亂入</strong>限時 15 秒打字趕跑牠賺 <b>+40 🪙、+30 XP</b>，不會拆你的建築！</div>
+        <div class="tt-guide-item"><strong>❓ 隨時再看</strong>右上角選單的「遊戲介紹／教學」可以隨時重看喔！</div>
+      </div>`,
+  },
+];
+
+function openGuideModal(idx = 0) {
+  guideIdx = Math.max(0, Math.min(GUIDE_SLIDES.length - 1, idx));
+  renderGuideSlide();
+  $("guideModal")?.classList.remove("hidden");
+  plaza?.setPlayerMoveLock?.(true);
+}
+
+function positionGuideSpotlight() {
+  const slide = GUIDE_SLIDES[guideIdx];
+  const layer = $("guideModal");
+  const spot = $("guideSpotlight");
+  if (!layer || !spot || layer.classList.contains("hidden")) return;
+  if (!slide?.spotlight) {
+    spot.classList.add("hidden");
+    layer.classList.remove("has-spot");
+    return;
+  }
+  const target = document.querySelector(slide.spotlight);
+  const r1 = target?.getBoundingClientRect?.();
+  if (!r1 || r1.width <= 0 || r1.height <= 0) {
+    spot.classList.add("hidden");
+    layer.classList.remove("has-spot");
+    return;
+  }
+  let left = r1.left;
+  let top = r1.top;
+  let right = r1.right;
+  let bottom = r1.bottom;
+  if (slide.openMenu) {
+    const pop = $("playerMenuPopover");
+    const r2 = pop && !pop.classList.contains("hidden") ? pop.getBoundingClientRect() : null;
+    if (r2 && r2.width > 0 && r2.height > 0) {
+      left = Math.min(left, r2.left);
+      top = Math.min(top, r2.top);
+      right = Math.max(right, r2.right);
+      bottom = Math.max(bottom, r2.bottom);
+    }
+  }
+  const pad = 8;
+  spot.style.top = `${Math.max(4, Math.round(top - pad))}px`;
+  spot.style.left = `${Math.max(4, Math.round(left - pad))}px`;
+  spot.style.width = `${Math.min(window.innerWidth - 8, Math.round(right - left + pad * 2))}px`;
+  spot.style.height = `${Math.min(window.innerHeight - 8, Math.round(bottom - top + pad * 2))}px`;
+  spot.classList.remove("hidden");
+  layer.classList.add("has-spot");
+}
+
+function renderGuideSlide() {
+  const slide = GUIDE_SLIDES[guideIdx];
+  if (!slide) return;
+  $("guideTitle").textContent = slide.title;
+  $("guideBody").innerHTML = slide.html;
+  $("btnGuidePrev").disabled = guideIdx <= 0;
+  $("btnGuideNext").textContent = guideIdx >= GUIDE_SLIDES.length - 1 ? "開始冒險！" : "下一步 ›";
+  $("guideDots").innerHTML = GUIDE_SLIDES.map((_, i) => `<span class="tt-guide-dot${i === guideIdx ? " is-active" : ""}"></span>`).join("");
+
+  // Toggle player popover only when highlighting the top-right menu
+  const pop = $("playerMenuPopover");
+  if (pop) pop.classList.toggle("hidden", !slide.openMenu);
+  $("btnPlayerMenu")?.setAttribute("aria-expanded", String(Boolean(slide.openMenu)));
+
+  requestAnimationFrame(positionGuideSpotlight);
+}
+
+window.addEventListener("resize", () => {
+  if (!$("guideModal")?.classList.contains("hidden")) positionGuideSpotlight();
+});
+
+function closeGuideModal() {
+  $("guideModal")?.classList.add("hidden");
+  $("guideModal")?.classList.remove("has-spot");
+  $("guideSpotlight")?.classList.add("hidden");
+  closePlayerMenu();
+  plaza?.setPlayerMoveLock?.(false);
+  if (profile && !profile.seenGuide) {
+    profile.seenGuide = true;
+    saveProfile(profile);
+    handleDailyCheckIn();
+  }
 }
 
 function bindEvents() {
@@ -2181,12 +2327,17 @@ function bindEvents() {
     closePlayerMenu();
     if (plaza?.setEditorDockVisible) {
       plaza.setEditorDockVisible(true);
-      showToast(profile.role === "admin"
-        ? "🏠 管理員佈置模式：可打「購買 1」或名稱擺放，按「完成離開」返回"
-        : "🏠 佈置模式：打「購買 1」或名稱擺放，打「預覽」看完整小鎮！");
+      showToast("🏠 佈置模式：直接點選物件擺放，雙擊可拖曳移動，按「預覽」看完整小鎮！");
     } else {
       openDecorModal("");
     }
+  });
+  $("btnGuide")?.addEventListener("click", () => { closePlayerMenu(); openGuideModal(0); });
+  $("btnCloseGuide")?.addEventListener("click", closeGuideModal);
+  $("btnGuidePrev")?.addEventListener("click", () => { guideIdx = Math.max(0, guideIdx - 1); renderGuideSlide(); });
+  $("btnGuideNext")?.addEventListener("click", () => {
+    if (guideIdx >= GUIDE_SLIDES.length - 1) closeGuideModal();
+    else { guideIdx += 1; renderGuideSlide(); }
   });
   $("btnWardrobe").addEventListener("click", () => { closePlayerMenu(); openWardrobeModal(); });
   $("btnRewardWardrobe").addEventListener("click", () => { closeTypingPanel(); openWardrobeModal(); });
@@ -2256,6 +2407,7 @@ function bindEvents() {
     if (e.key === "Escape") {
       // Close topmost open overlay/panel cleanly
       if (!$("godzillaModal").classList.contains("hidden")) return;
+      if (!$("guideModal").classList.contains("hidden")) { closeGuideModal(); return; }
       if (!$("bagModal").classList.contains("hidden")) { $("bagModal").classList.add("hidden"); return; }
       if (!$("questsModal").classList.contains("hidden")) { $("questsModal").classList.add("hidden"); return; }
       if (!$("decorModal").classList.contains("hidden")) { $("decorModal").classList.add("hidden"); return; }

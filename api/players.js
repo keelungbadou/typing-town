@@ -20,7 +20,7 @@ const ALLOWED_SELF_FIELDS = [
   "questStats", "claimedQuests", "streakDays", "lastCheckInDate", "bestCpm", "bestWpm",
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
   "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "visitTickets",
-  "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin",
+  "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin", "seenGuide",
 ];
 
 export default async function handler(req, res) {

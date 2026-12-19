@@ -306,7 +306,6 @@
       const byUrl = new Map();
       const loadOne = (url) => new Promise((resolve) => {
         const img = new Image();
-        img.crossOrigin = "anonymous";
         const finish = (val) => {
           done++;
           if (typeof onProgress === "function") onProgress(done, total);
@@ -324,7 +323,12 @@
       });
       _wcAtlasPromise = Promise.all(
         uniqueUrls.map((url) => loadOne(url).then((img) => { byUrl.set(url, img); }))
-      ).then(() => Object.fromEntries(entries.map(([key, url]) => [key, byUrl.get(url) || null])));
+      ).then(() => {
+        const out = Object.fromEntries(entries.map(([key, url]) => [key, byUrl.get(url) || null]));
+        // Never permanently cache a failed atlas load
+        if (Object.values(out).some((v) => !v)) _wcAtlasPromise = null;
+        return out;
+      });
     }
     return _wcAtlasPromise;
   }
@@ -2036,32 +2040,35 @@
       tex.needsUpdate = true;
       const mat = new THREE.MeshBasicMaterial({
         map: tex,
-        alphaTest: 0.58,
+        alphaTest: 0.48,
         transparent: false,
         side: THREE.DoubleSide,
       });
-      // Boost character watercolor pigment richness (unlit = time-of-day invariant!), use sharp mip bias (-0.65) so tilted planes stay crisp, & tag alpha=0.25 so PaperPost omits white border & DOF blur on dolls!
-      mat.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader
-          .replace(
-            "#include <map_fragment>",
-            `#ifdef USE_MAP
-              vec4 sampledDiffuseColor = texture2D( map, vMapUv, -0.65 );
-              diffuseColor *= sampledDiffuseColor;
-            #endif
-            vec3 _wc = diffuseColor.rgb;
-            float _wl = dot(_wc, vec3(0.2126, 0.7152, 0.0722));
-            _wc = mix(vec3(_wl), _wc, 1.48);
-            _wc = pow(max(_wc, vec3(0.0)), vec3(1.38)) * 0.60;
-            diffuseColor.rgb = clamp(_wc, 0.0, 1.0);`
-          )
-          .replace(
-            "#include <dithering_fragment>",
-            `#include <dithering_fragment>
-            gl_FragColor.a = 0.25;`
-          );
-      };
-      mat.customProgramCacheKey = () => "papercraft-doll-unlit-sharp-v3";
+      // Only use the custom PaperPost alpha=0.25 tag when PaperPost is actually active!
+      // Otherwise writing a=0.25 directly to the WebGL canvas causes white washout on some GPUs/drivers.
+      if (!sharedCache.skipPostAlphaTag) {
+        mat.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader
+            .replace(
+              "#include <map_fragment>",
+              `#ifdef USE_MAP
+                vec4 sampledDiffuseColor = texture2D( map, vMapUv, -0.5 );
+                diffuseColor *= sampledDiffuseColor;
+              #endif
+              vec3 _wc = diffuseColor.rgb;
+              float _wl = dot(_wc, vec3(0.2126, 0.7152, 0.0722));
+              _wc = mix(vec3(_wl), _wc, 1.35);
+              _wc = pow(max(_wc, vec3(0.0001)), vec3(1.25)) * 0.68;
+              diffuseColor.rgb = clamp(_wc, 0.0, 1.0);`
+            )
+            .replace(
+              "#include <dithering_fragment>",
+              `#include <dithering_fragment>
+              gl_FragColor.a = 0.25;`
+            );
+        };
+        mat.customProgramCacheKey = () => "papercraft-doll-unlit-sharp-v5";
+      }
       sharedCache.mats[atlasKey] = mat;
       return mat;
     };
@@ -2267,11 +2274,7 @@
           </div>
           <div class="plaza-ed-tabs" id="plazaEditorTabs"></div>
           <div class="plaza-editor-palette" id="plazaEditorPalette"></div>
-          ${opts.gameMode ? `
-          <div class="plaza-ed-typing-bar">
-            <input type="text" id="plazaEdTypingInput" class="plaza-ed-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="購買 1／預覽／旋轉／刪除／離開" />
-            <div id="plazaEdTypingFb" class="plaza-ed-typing-fb"></div>
-          </div>` : ""}
+          <div id="plazaEdTypingFb" class="plaza-ed-typing-fb" style="min-height:0;"></div>
         </div>
         <div class="plaza-hud-bar">
           <div class="plaza-hud-left">
@@ -2382,7 +2385,7 @@
 
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
     } catch (err) {
       console.warn("WebGL init failed, falling back:", err);
       if (typeof opts.onFallback === "function") opts.onFallback();
@@ -5590,7 +5593,10 @@
       return findClearNear(zb.cx, zb.cz, 14) || new THREE.Vector3(doll.root.position.x, 0, doll.root.position.z);
     };
 
-    const sharedCache = { maxAniso: Math.min(16, renderer.capabilities.getMaxAnisotropy() || 8) };
+    const sharedCache = {
+      maxAniso: Math.min(16, renderer.capabilities.getMaxAnisotropy() || 8),
+      skipPostAlphaTag: Boolean(autoSmoothMode),
+    };
     const maxDolls = Math.min(items.length, 28);
     const dolls = [];
     const pickables = [];
@@ -6571,14 +6577,13 @@
         const priceMap = opts.propPriceMap || {};
         const isFree = !isGameMode && Boolean(opts.isEditorFree);
         const entries = Object.entries(PROP_CATALOG).filter(([, def]) => def.cat === activeEdCat && !def.hideInPalette);
-        edPaletteEl.innerHTML = entries.map(([type, def], idx) => {
+        edPaletteEl.innerHTML = entries.map(([type, def]) => {
           const parts = def.label.split(" ");
           const ico = parts[0] || "";
           const name = parts.slice(1).join(" ") || def.label;
           const price = Number(priceMap[type] || 80);
           const priceTag = isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`;
-          const numBadge = isGameMode ? `<span class="tt-num-badge">${idx + 1}</span>` : "";
-          return `<button type="button" class="plaza-ed-add-btn" data-add-prop="${type}" data-ed-num="${idx + 1}" title="新增${name}">${numBadge}<span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}</button>`;
+          return `<button type="button" class="plaza-ed-add-btn" data-add-prop="${type}" title="新增${name}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}</button>`;
         }).join("");
       }
     };
@@ -6647,18 +6652,16 @@
         if (!btn) return;
         e.stopPropagation();
         const type = btn.dataset.addProp;
-        if (isGameMode) {
-          const num = btn.dataset.edNum || "1";
-          const nm = cleanDefName(PROP_CATALOG[type]);
-          setEdFb(`✍️ 打「購買 ${num}」或「${nm}」擺放！`);
-          edTypeInput?.focus();
-          return;
-        }
+        const nm = cleanDefName(PROP_CATALOG[type]);
         if (typeof opts.onRequestBuyProp === "function") {
           const ok = opts.onRequestBuyProp(type, PROP_CATALOG[type]);
-          if (!ok) return;
+          if (!ok) {
+            setEdFb(`金幣不夠買「${nm}」喔！`, true);
+            return;
+          }
         }
         addPropFromCatalog(type);
+        setEdFb(`✅ 已擺放「${nm}」！雙擊可拖曳移動。`);
       });
       if (edTypeInput) {
         let edComposing = false;
@@ -9191,6 +9194,12 @@
                   } else {
                     perfTier = "smooth";
                     autoSmoothMode = true;
+                    sharedCache.skipPostAlphaTag = true;
+                    Object.values(sharedCache.mats || {}).forEach((m) => {
+                      m.onBeforeCompile = () => {};
+                      m.customProgramCacheKey = () => "papercraft-doll-smooth-v1";
+                      m.needsUpdate = true;
+                    });
                     renderer.shadowMap.type = THREE.BasicShadowMap;
                     applySmoothLook();
                   }
