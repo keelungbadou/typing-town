@@ -310,7 +310,8 @@ function syncAdminFpsMeter() {
     const diff = now - last;
     if (diff >= 500) {
       const fps = Math.round((frames * 1000) / diff);
-      const modeTag = plaza?.getPerfMode?.() === "smooth" ? " · 流暢" : (plaza?.getPerfMode?.() === "standard" ? " · 標準" : "");
+      const pm = plaza?.getPerfMode?.();
+      const modeTag = pm === "high" ? " · 高畫質" : pm === "smooth" ? " · 流暢" : pm === "standard" ? " · 標準" : "";
       el.textContent = `${fps} FPS${modeTag}`;
       el.style.background = fps >= 50
         ? "rgba(36, 99, 70, 0.88)"
@@ -502,7 +503,7 @@ function updateUnreadMailBadges() {
       if (!badge) {
         badge = document.createElement("span");
         badge.className = "tt-bldg-mail-badge";
-        poMarker.querySelector(".tt-bldg-avatar")?.appendChild(badge);
+        poMarker.querySelector(".tt-bldg-avatar-wrap")?.appendChild(badge);
       }
       badge.textContent = unreadMailCount > 9 ? "9+" : String(unreadMailCount);
     } else if (badge) {
@@ -531,7 +532,10 @@ function buildBuildingMarkers() {
       : `<div class="tt-grid-sprite pose-idle" style="background-image:url('${lm.portrait.sheet}');"></div>`;
     el.innerHTML = `
       <div class="tt-bldg-prompt hidden">${escapeHtml(lm.nameZh)} · Enter 互動</div>
-      <div class="tt-bldg-avatar">${avatarHtml}</div>
+      <div class="tt-bldg-avatar-wrap">
+        <div class="tt-bldg-avatar">${avatarHtml}</div>
+        <span class="tt-bldg-ico-tag" aria-hidden="true">${lm.icon}</span>
+      </div>
     `;
     layer.appendChild(el);
     markerEls[lm.key] = el;
@@ -578,8 +582,10 @@ function startMarkerProjectionLoop() {
         if (el._vis !== 0) { el.style.opacity = "0"; el._vis = 0; }
         continue;
       }
-      // 將頭像偏移到建築右側旁邊，不擋住屋頂、煙囪與建築本身
-      const p = plaza.projectWorldToScreen(lm.coords.x + 5.2, Math.max(3.6, (lm.coords.roofY || 6.2) - 1.2), lm.coords.z);
+      // 依各棟建築個別偏移，讓每個店主都精準貼在自己的店旁邊不跑位
+      const ox = lm.coords.dx ?? 3.8;
+      const oy = lm.coords.dy ?? 0;
+      const p = plaza.projectWorldToScreen(lm.coords.x + ox, Math.max(3.6, (lm.coords.roofY || 6.2) - 1.2 + oy), lm.coords.z);
       if (!p.visible || p.x < -80 || p.x > window.innerWidth + 80 || p.y < -80 || p.y > window.innerHeight + 80) {
         if (el._vis !== 0) { el.style.opacity = "0"; el._vis = 0; }
         continue;

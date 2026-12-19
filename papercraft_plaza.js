@@ -2390,31 +2390,37 @@
     }
 
     const isMobile = window.innerWidth <= 640;
-    const detectSmoothMode = () => {
-      if (!isGameMode) return false;
+    const detectPerfTier = () => {
+      if (!isGameMode) return "standard";
       try {
-        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return true;
-        if (navigator.deviceMemory && navigator.deviceMemory <= 4) return true;
-        if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return true;
-        if (window.innerWidth <= 768) return true;
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return "smooth";
+        if (navigator.deviceMemory && navigator.deviceMemory <= 4) return "smooth";
+        if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return "smooth";
+        if (window.innerWidth <= 768) return "smooth";
         const gl = renderer.getContext();
         const ext = gl?.getExtension?.("WEBGL_debug_renderer_info");
-        if (ext) {
-          const gpu = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "").toLowerCase();
-          if (/swiftshader|llvmpipe|software|intel\(r\)\s*hd|intel\s+hd|intel\(r\)\s*uhd\s*6\d\d|mali-[4t]|adreno\s*[345]/.test(gpu)) {
-            return true;
-          }
+        let gpu = "";
+        if (ext) gpu = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "").toLowerCase();
+        if (/swiftshader|llvmpipe|software|intel\(r\)\s*hd|intel\s+hd|intel\(r\)\s*uhd\s*6\d\d|mali-[4t]|adreno\s*[345]/.test(gpu)) {
+          return "smooth";
         }
+        const isStrongGpu = /nvidia|geforce|\brtx\b|\bgtx\b|radeon\s*rx|apple\s*m[1-9]|arc\s*a\d/i.test(gpu);
+        const hasGoodSpecs = (!navigator.deviceMemory || navigator.deviceMemory >= 8)
+          && (!navigator.hardwareConcurrency || navigator.hardwareConcurrency >= 8)
+          && window.innerWidth >= 1024;
+        if (isStrongGpu && hasGoodSpecs) return "high";
       } catch {}
-      return false;
+      return "standard";
     };
-    let autoSmoothMode = detectSmoothMode();
+    let perfTier = detectPerfTier(); // "smooth" | "standard" | "high"
+    let autoSmoothMode = perfTier === "smooth";
     let smoothProbeFrames = 0;
     let smoothProbeStartMs = performance.now();
     let smoothLowWindows = 0;
     const rawDpr = window.devicePixelRatio || 1;
-    const maxW = autoSmoothMode ? 1360 : 1600;
-    const gameDprCap = window.innerWidth > maxW ? (maxW / window.innerWidth) : 1.0;
+    const maxW = perfTier === "high" ? 2200 : (perfTier === "smooth" ? 1360 : 1600);
+    const maxDpr = perfTier === "high" ? 1.5 : 1.0;
+    const gameDprCap = window.innerWidth > maxW ? (maxW / window.innerWidth) : maxDpr;
     renderer.setPixelRatio(isGameMode ? Math.min(rawDpr, gameDprCap) : Math.min(rawDpr, isMobile ? 1.25 : 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = autoSmoothMode ? THREE.BasicShadowMap : THREE.PCFShadowMap;
@@ -6165,27 +6171,27 @@
     camera.aspect = stageW / stageH;
     camera.updateProjectionMatrix();
 
-    const fastPost = isMobile || isGameMode;
+    const isHighTier = !isGameMode || perfTier === "high";
     const post = autoSmoothMode ? null : new P3.PaperPost(renderer, scene, camera, {
-      samples: fastPost ? 0 : 2,
+      samples: isHighTier && !isMobile ? 2 : 0,
       focusBand: 0.72,
       ramp: 0.32,
-      maxBlur: isGameMode ? 0 : (isMobile ? 1.4 : 2.0),
+      maxBlur: isHighTier ? (isMobile ? 1.2 : 1.6) : 0,
       nearGain: 0.85,
       farGain: 0.55,
       depthWeight: 0.65,
       falloff: 0.04,
       falloffTint: 0.02,
-      ao: fastPost ? 0 : 0.14,
+      ao: isHighTier && !isMobile ? 0.14 : 0,
       aoRadius: 1.05,
       aoBias: 0.09,
       aoTint: "#7c6054",
-      edgeLine: 0.42,
+      edgeLine: isHighTier ? 0.45 : 0.42,
       edgeLineColor: "#f3e7d2",
       edgeLinePx: 1.5,
       exposure: 0.98,
       tint: [1.02, 0.995, 0.975],
-      saturation: 1.06,
+      saturation: isHighTier ? 1.08 : 1.06,
       contrast: 1.08,
       greenDesat: 0.06,
       shadowTint: "#523a32",
@@ -6198,8 +6204,8 @@
       vignetteColor: "#3a302a",
       grain: 0,
       chroma: 0,
-      sharpen: isGameMode ? 0.18 : (isMobile ? 0.22 : 0.34),
-      taps: isGameMode ? 3 : (isMobile ? 5 : 7),
+      sharpen: isHighTier ? 0.28 : (isGameMode ? 0.18 : 0.22),
+      taps: isHighTier ? 5 : (isGameMode ? 3 : 5),
     });
     if (post) post.focus.copy(focusPoint);
     applyTimeOfDay(simHour);
@@ -9151,7 +9157,8 @@
       updateCamera();
       shadowFrameCounter++;
       const pausedGame = isGameMode && typeof opts.isPaused === "function" && opts.isPaused();
-      if (shadowForceDirty || (!isGameMode && shadowFrameCounter % 3 === 0) || (isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % 20 === 0)) {
+      const shadowStep = perfTier === "high" ? 10 : 20;
+      if (shadowForceDirty || (!isGameMode && shadowFrameCounter % 3 === 0) || (isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % shadowStep === 0)) {
         renderer.shadowMap.needsUpdate = true;
         shadowForceDirty = false;
       }
@@ -9169,12 +9176,24 @@
               const probeFps = (smoothProbeFrames * 1000) / span;
               smoothProbeFrames = 0;
               smoothProbeStartMs = nowMs;
-              if (probeFps < 28) {
+              const minFps = perfTier === "high" ? 36 : 28;
+              if (probeFps < minFps) {
                 smoothLowWindows++;
                 if (smoothLowWindows >= 2) {
-                  autoSmoothMode = true;
-                  renderer.shadowMap.type = THREE.BasicShadowMap;
-                  applySmoothLook();
+                  smoothLowWindows = 0;
+                  if (perfTier === "high" && post) {
+                    perfTier = "standard";
+                    post.o.ao = 0;
+                    post.o.maxBlur = 0;
+                    post.o.taps = 3;
+                    post.o.sharpen = 0.18;
+                    post.apply();
+                  } else {
+                    perfTier = "smooth";
+                    autoSmoothMode = true;
+                    renderer.shadowMap.type = THREE.BasicShadowMap;
+                    applySmoothLook();
+                  }
                 }
               } else {
                 smoothLowWindows = 0;
@@ -10555,7 +10574,7 @@
       return Boolean(addPropFromCatalog(type, pos));
     };
 
-    const getPerfMode = () => (autoSmoothMode ? "smooth" : "standard");
+    const getPerfMode = () => perfTier;
 
     _activeInstance = {
       dispose, wake, triggerSummonRally, dismissRally, triggerWardCuddle, dismissWardRally,
