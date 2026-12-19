@@ -1086,7 +1086,7 @@ body.zhuyin-on .tt-bldg-label {
 
 /* Zhuyin + Larger Size on ALL Descriptions, Names, Labels, Feedback */
 body.zhuyin-on #rpgPortraitName,
-body.zhuyin-on #npcName,
+body.zhuyin-on #npcPlace,
 body.zhuyin-on .tt-goal-label,
 body.zhuyin-on .tt-feedback,
 body.zhuyin-on .tt-coin-reward,
@@ -1103,7 +1103,7 @@ body.zhuyin-on .tt-decor-card {
 }
 .tt-rpg-portrait-name { font-size: 1.18rem !important; padding: 5px 16px !important; }
 .tt-npc-name-row strong { font-size: 1.24rem !important; }
-.tt-npc-place { font-size: 0.96rem !important; }
+.tt-npc-place { font-size: 1.24rem !important; color: var(--ink, #2f2a24) !important; font-weight: 700; }
 .tt-goal-label { font-size: 1.08rem !important; }
 .tt-feedback { font-size: 1.06rem !important; line-height: 1.7 !important; }
 .tt-shop-type-hint { font-size: 0.96rem !important; }
