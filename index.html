@@ -96,6 +96,7 @@
   <!-- Simplified RPG Dialogue Overlay with Animated Shopkeeper Portrait (NO choice cards, NO system badges!) -->
   <section id="typingPanel" class="tt-rpg-overlay hidden" aria-label="對話視窗">
     <div id="rpgPortraitWrap" class="tt-rpg-portrait-wrap">
+      <p id="npcBonusTip" class="tt-bonus-tip hidden"></p>
       <div id="rpgPortraitStage" class="tt-rpg-portrait-stage"></div>
       <div id="rpgPortraitName" class="tt-rpg-portrait-name">熊博士</div>
     </div>
@@ -134,11 +135,9 @@
         <div class="tt-npc-reply-box">
           <p id="npcReplyText" class="tt-npc-reply">……</p>
           <p id="npcReplyZh" class="tt-zh-sub hidden"></p>
-          <p id="npcBonusTip" class="tt-bonus-tip hidden"></p>
         </div>
 
         <div id="goalBox" class="tt-goal-box">
-          <div class="tt-goal-label">練習句子</div>
           <div id="goalChars" class="tt-goal-chars"></div>
           <div id="goalZhSub" class="tt-zh-sub hidden"></div>
         </div>
@@ -151,7 +150,7 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="打字回覆……"
+            placeholder="請打出上面的練習句子，或打任何你想跟店長講的話！"
           />
           <button type="button" id="btnSubmitTyping" class="tt-btn-primary">送出</button>
         </div>

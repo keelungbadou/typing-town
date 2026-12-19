@@ -399,10 +399,19 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   line-height: 1.4;
 }
 .tt-bonus-tip {
-  margin: 6px 0 0;
-  font-size: 0.76rem;
-  color: #3d7a6e;
-  font-weight: 500;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(255, 250, 232, 0.96);
+  border: 2px solid rgba(217, 164, 65, 0.55);
+  box-shadow: 0 6px 16px rgba(46, 52, 64, 0.16);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #2c6257;
+  font-weight: 700;
+  text-align: center;
+  max-width: 215px;
+  text-wrap: balance;
 }
 
 /* Goal Typing Box */
@@ -413,7 +422,10 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   padding: 10px 13px;
   margin-bottom: 10px;
 }
-.tt-goal-label { font-size: 0.75rem; color: #5b6d67; margin-bottom: 4px; }
+#typingInput::placeholder {
+  font-size: 0.98rem;
+  color: #8c8378;
+}
 .tt-goal-chars {
   font-size: 1.18rem;
   font-weight: 700;
@@ -965,7 +977,14 @@ body.zhuyin-on .tt-item-sub {
   .tt-rpg-portrait-wrap {
     flex: none;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
+  }
+  .tt-rpg-portrait-wrap .tt-bonus-tip {
+    order: 3;
+    flex: 1 1 140px;
+    max-width: none;
+    text-align: left;
   }
   .tt-rpg-portrait-stage {
     width: 84px;

@@ -1404,7 +1404,7 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   switchDlgTab(autoTab);
 
   $("npcName").textContent = profile.lang === "en" ? `${landmark.npcNameEn} (${landmark.npcNameZh})` : landmark.npcNameZh;
-  $("npcPlace").textContent = `${landmark.icon} ${landmark.nameZh}｜${landmark.roleDescZh}`;
+  $("npcPlace").textContent = `${landmark.icon} ${landmark.nameZh}`;
   $("npcReplyText").textContent = profile.lang === "en" ? "Thinking..." : "店長正在思考要跟你說什麼…";
   $("npcReplyZh").classList.add("hidden");
   $("npcBonusTip").classList.add("hidden");
