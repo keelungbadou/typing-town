@@ -394,7 +394,7 @@ async function mountTown(visitTown = null) {
     timeOfDay: TIME_MODES[timeIdx],
     defaultSceneEdits,
     sceneEdits: isVisiting ? (visitTown.sceneEdits || null) : (profile.sceneEdits || null),
-    isPaused: () => panelOpen || !isAnyModalClosed() || isVisiting,
+    isPaused: () => panelOpen || (!isAnyModalClosed() && !guideActive) || isVisiting,
     onSaveSceneEdits: (edits) => {
       if (isVisiting) return;
       profile.sceneEdits = edits;
@@ -2031,88 +2031,133 @@ async function enterTownWithProfile(p) {
 }
 
 let guideIdx = 0;
-const GUIDE_SLIDES = [
+let guideActive = false;
+let guideRafId = 0;
+let guideAutoTimer = 0;
+let guideAutoPlay = false;
+
+function stopGuideLandmark(key, tag, title, desc, camDist = 38) {
+  const lm = TOWN_LANDMARKS.find((l) => l.key === key);
+  if (!lm) return { title, tag, desc, cam: [0, 3.6, -4, 90] };
+  const c = lm.coords || { x: 0, z: 0, roofY: 6, r: 9 };
+  return {
+    title,
+    tag,
+    desc,
+    avatar: lm.portrait?.sheet || "",
+    cam: [c.x, Math.max(2.0, (c.roofY || 6) * 0.42), c.z, camDist],
+    worldTarget: { x: c.x, y: (c.roofY || 6) * 0.46, z: c.z, r: Math.min(8.5, Math.max(5.2, (c.r || 9) * 0.72)) },
+  };
+}
+
+const GUIDE_STOPS = [
   {
     title: "🏘️ 歡迎來到紙雕小鎮！",
-    html: `
-      <div class="tt-guide-grid">
-        <div class="tt-guide-item"><strong>🎮 怎麼移動</strong>用鍵盤 <code>WASD</code> 或 <code>↑↓←→</code> 方向鍵在小鎮散步。</div>
-        <div class="tt-guide-item"><strong>🚪 怎麼進店</strong>走到建築旁看到「Enter 互動」，按 <code>Enter</code> 就進店！</div>
-        <div class="tt-guide-item"><strong>⌨️ 打字完成事情</strong>對話、買東西、領任務、種田、寄信與搭車都用打字！商店可打 <code>購買 1</code>、任務打 <code>領取 1</code> 更輕鬆。</div>
-        <div class="tt-guide-item"><strong>👔 衣櫥與佈置</strong>換衣服和擺放裝飾直接用點選的，方便又快速！</div>
-      </div>`,
+    tag: "預設場景導覽",
+    desc: "這是完整的小鎮風景喔！平常按 WASD 或方向鍵散步，走到店門口按 Enter 就能進店打字練習。按「下一站」跟著鏡頭逛一圈吧！",
+    cam: [0, 4.0, -4.0, 92],
   },
-  {
-    title: "🗺️ 認識小鎮 9 間店（上）",
-    html: `
-      <div class="tt-guide-grid">
-        <div class="tt-guide-item"><strong>🏛️ 小鎮市政廳（熊博士）</strong>聊天學禮儀、看任務賺金幣。</div>
-        <div class="tt-guide-item"><strong>🥐 香香麵包店（奶霜兔）</strong>買麵包回能量，學營養小知識。</div>
-        <div class="tt-guide-item"><strong>📚 紙雕書局（咕咕博士）</strong>買字典／魔法書加成 XP 與金幣。</div>
-        <div class="tt-guide-item"><strong>🛒 市集攤位（小龜吉）</strong>學理財、買果汁或換裝優惠券。</div>
-        <div class="tt-guide-item"><strong>📮 小鎮郵局（赤尾郵差）</strong>真的能寄信給同學！（含不雅字眼過濾）</div>
-      </div>`,
-  },
-  {
-    title: "🗺️ 認識小鎮 9 間店（下）",
-    html: `
-      <div class="tt-guide-grid">
-        <div class="tt-guide-item"><strong>🌸 櫻花涼亭（花茶團子）</strong>買花茶糰子，或打「休息」免費回能量。</div>
-        <div class="tt-guide-item"><strong>⛲ 噴水池廣場（墨寶狸）</strong>學愛護水資源，打「喝水」免費回能量！</div>
-        <div class="tt-guide-item"><strong>🌾 風車農田（柴柴農夫）</strong>買 5 塊真農地種作物，收成可吃回能或賣錢！</div>
-        <div class="tt-guide-item"><strong>🚉 小鎮車站（喵喵站長）</strong>買區間車～高鐵車票，搭車參觀同學小鎮。</div>
-      </div>`,
-  },
+  stopGuideLandmark("townhall", "🏛️ 市政廳", "小鎮市政廳｜熊博士", "在這裡跟熊博士聊天學生活禮儀，也能看每日任務領金幣喔！", 38),
+  stopGuideLandmark("bakery", "🥐 麵包店", "香香麵包店｜奶霜兔", "想回能量就來找奶霜兔買麵包（打「購買 1」），還會學營養小知識！", 36),
+  stopGuideLandmark("fountain", "⛲ 廣場", "噴水池廣場｜墨寶狸", "沒能量也不用擔心！來噴水池打「喝水」，就能免費恢復能量喔。", 34),
+  stopGuideLandmark("postoffice", "📮 郵局", "小鎮郵局｜赤尾郵差", "赤尾郵差會教你寫信，而且真的可以把信寄給班上的同學喔！", 36),
+  stopGuideLandmark("gazebo", "🌸 涼亭", "櫻花涼亭｜花茶團子", "累了就來找花茶團子喝熱茶，或直接打「休息」免費補能量！", 36),
+  stopGuideLandmark("market", "🛒 市集", "市集攤位｜小龜吉", "小龜吉會教你聰明理財，還能買果汁或換裝優惠券喔！", 34),
+  stopGuideLandmark("bookshop", "📚 書局", "紙雕書局｜咕咕博士", "來書局買注音字典和魔法書，打字賺到的 XP 和金幣會變更多！", 38),
+  stopGuideLandmark("farm", "🌾 農田", "風車農田｜柴柴農夫", "這裡有 5 塊真正的農地！買種子種作物，收成後能吃回能或賣錢。", 42),
+  stopGuideLandmark("station", "🚉 車站", "小鎮車站｜喵喵站長", "買區間車～高鐵車票，就能搭火車去參觀其他同學佈置的小鎮！", 44),
   {
     title: "📋 左上角榜單（前 16 名）",
+    tag: "介面亮點",
+    desc: "點開這裡可以看前 16 名最努力的同學，手上有車票的話也能直接從榜單去參觀喔！",
+    cam: [0, 4.0, -4.0, 92],
     spotlight: "#btnLeaderboard",
-    html: `<p style="margin:0;">點開左上角的 <b>「📋 榜單」</b> 可以看到前 16 名努力的同學！如果已經在小鎮車站買好車票，就能直接搭車去參觀他們的小鎮喔。</p>`,
   },
   {
     title: "🧭 右上角個人選單",
+    tag: "功能都在這",
+    desc: "任務、背包、農田、直接點選的佈置與衣櫥，還有晝夜／中英／注音切換都在這！每天登入記得簽到，遇見吉古拉打字趕跑牠賺大錢喔。",
+    cam: [0, 4.0, -4.0, 92],
     spotlight: "#playerMenuAnchor",
     openMenu: true,
-    html: `
-      <div class="tt-guide-grid">
-        <div class="tt-guide-item"><strong>📜 任務 / 🎒 背包</strong>任務打「領取」拿獎；背包 9 格可打「使用 1」或「賣出 1」。</div>
-        <div class="tt-guide-item"><strong>🌱 農田 / 🏠 佈置 / 👔 衣櫥</strong>快捷種田、點選擺放裝飾（可按「預覽」）、點選換裝。</div>
-        <div class="tt-guide-item"><strong>☀️ 晝夜 / 🌐 中英 / ㄅ 注音</strong>隨時切換天氣、雙語練習與注音顯示。</div>
-      </div>`,
-  },
-  {
-    title: "✨ 每日小秘訣與防護",
-    html: `
-      <div class="tt-guide-grid">
-        <div class="tt-guide-item"><strong>⚡ 不會卡住</strong>能量每分鐘會自動回 +2，噴水池與涼亭也能免費喝水休息。</div>
-        <div class="tt-guide-item"><strong>🎁 每日簽到</strong>每天登入連續簽到領金幣（最高 +80 🪙）。</div>
-        <div class="tt-guide-item"><strong>🦖 吉古拉亂入</strong>限時 15 秒打字趕跑牠賺 <b>+40 🪙、+30 XP</b>，不會拆你的建築！</div>
-        <div class="tt-guide-item"><strong>❓ 隨時再看</strong>右上角選單的「遊戲介紹／教學」可以隨時重看喔！</div>
-      </div>`,
   },
 ];
 
+function setGuideAutoPlay(on) {
+  guideAutoPlay = Boolean(on);
+  if (guideAutoTimer) {
+    clearTimeout(guideAutoTimer);
+    guideAutoTimer = 0;
+  }
+  const btn = $("btnGuideAuto");
+  if (btn) {
+    btn.classList.toggle("is-playing", guideAutoPlay);
+    btn.textContent = guideAutoPlay ? "⏸ 暫停導覽" : "▶ 自動導覽";
+  }
+  if (guideAutoPlay && guideActive) {
+    guideAutoTimer = setTimeout(() => {
+      if (!guideActive || !guideAutoPlay) return;
+      if (guideIdx >= GUIDE_STOPS.length - 1) closeGuideModal();
+      else {
+        guideIdx += 1;
+        renderGuideSlide();
+        setGuideAutoPlay(true);
+      }
+    }, 4500);
+  }
+}
+
 function openGuideModal(idx = 0) {
-  guideIdx = Math.max(0, Math.min(GUIDE_SLIDES.length - 1, idx));
-  renderGuideSlide();
+  guideIdx = Math.max(0, Math.min(GUIDE_STOPS.length - 1, idx));
+  guideActive = true;
+  $("moveHintPill")?.classList.add("hidden");
   $("guideModal")?.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
+  plaza?.setPreviewFullDefault?.(true);
+  plaza?.setTourMode?.(true);
+  renderGuideSlide();
+  setGuideAutoPlay(true);
+  if (guideRafId) cancelAnimationFrame(guideRafId);
+  const tickSpot = () => {
+    if (!guideActive) { guideRafId = 0; return; }
+    positionGuideSpotlight();
+    guideRafId = requestAnimationFrame(tickSpot);
+  };
+  guideRafId = requestAnimationFrame(tickSpot);
 }
 
 function positionGuideSpotlight() {
-  const slide = GUIDE_SLIDES[guideIdx];
+  const slide = GUIDE_STOPS[guideIdx];
   const layer = $("guideModal");
   const spot = $("guideSpotlight");
-  if (!layer || !spot || layer.classList.contains("hidden")) return;
+  if (!layer || !spot || !guideActive || layer.classList.contains("hidden")) return;
+
+  if (slide?.worldTarget && plaza?.projectWorldToScreen) {
+    const wt = slide.worldTarget;
+    const center = plaza.projectWorldToScreen(wt.x, wt.y, wt.z);
+    if (center?.visible) {
+      const edge = plaza.projectWorldToScreen(wt.x + wt.r, wt.y, wt.z);
+      const rawR = edge?.visible ? Math.abs(edge.x - center.x) : 110;
+      const rad = Math.max(76, Math.min(165, Math.round(rawR)));
+      spot.style.top = `${Math.round(center.y - rad)}px`;
+      spot.style.left = `${Math.round(center.x - rad)}px`;
+      spot.style.width = `${rad * 2}px`;
+      spot.style.height = `${rad * 2}px`;
+      spot.classList.add("is-world-spot");
+      spot.classList.remove("hidden");
+      return;
+    }
+  }
+
+  spot.classList.remove("is-world-spot");
   if (!slide?.spotlight) {
     spot.classList.add("hidden");
-    layer.classList.remove("has-spot");
     return;
   }
   const target = document.querySelector(slide.spotlight);
   const r1 = target?.getBoundingClientRect?.();
   if (!r1 || r1.width <= 0 || r1.height <= 0) {
     spot.classList.add("hidden");
-    layer.classList.remove("has-spot");
     return;
   }
   let left = r1.left;
@@ -2135,35 +2180,56 @@ function positionGuideSpotlight() {
   spot.style.width = `${Math.min(window.innerWidth - 8, Math.round(right - left + pad * 2))}px`;
   spot.style.height = `${Math.min(window.innerHeight - 8, Math.round(bottom - top + pad * 2))}px`;
   spot.classList.remove("hidden");
-  layer.classList.add("has-spot");
 }
 
 function renderGuideSlide() {
-  const slide = GUIDE_SLIDES[guideIdx];
+  const slide = GUIDE_STOPS[guideIdx];
   if (!slide) return;
+  $("guideStep").textContent = `${guideIdx + 1} / ${GUIDE_STOPS.length}`;
+  $("guideTag").textContent = slide.tag || "小鎮導覽";
   $("guideTitle").textContent = slide.title;
-  $("guideBody").innerHTML = slide.html;
+  $("guideDesc").textContent = slide.desc;
+
+  const avEl = $("guideAvatar");
+  if (avEl) {
+    if (slide.avatar) {
+      avEl.innerHTML = `<div class="tt-grid-sprite pose-happy" style="background-image:url('${slide.avatar}')"></div>`;
+      avEl.classList.remove("hidden");
+    } else {
+      avEl.innerHTML = "";
+      avEl.classList.add("hidden");
+    }
+  }
+
   $("btnGuidePrev").disabled = guideIdx <= 0;
-  $("btnGuideNext").textContent = guideIdx >= GUIDE_SLIDES.length - 1 ? "開始冒險！" : "下一步 ›";
-  $("guideDots").innerHTML = GUIDE_SLIDES.map((_, i) => `<span class="tt-guide-dot${i === guideIdx ? " is-active" : ""}"></span>`).join("");
+  $("btnGuideNext").textContent = guideIdx >= GUIDE_STOPS.length - 1 ? "開始冒險！" : "下一站 ›";
+  $("guideDots").innerHTML = GUIDE_STOPS.map((_, i) => `<span class="tt-guide-dot${i === guideIdx ? " is-active" : ""}"></span>`).join("");
 
   // Toggle player popover only when highlighting the top-right menu
   const pop = $("playerMenuPopover");
   if (pop) pop.classList.toggle("hidden", !slide.openMenu);
   $("btnPlayerMenu")?.setAttribute("aria-expanded", String(Boolean(slide.openMenu)));
 
+  if (slide.cam && plaza?.setTourCamera) {
+    plaza.setTourCamera(slide.cam[0], slide.cam[1], slide.cam[2], slide.cam[3]);
+  }
   requestAnimationFrame(positionGuideSpotlight);
 }
 
 window.addEventListener("resize", () => {
-  if (!$("guideModal")?.classList.contains("hidden")) positionGuideSpotlight();
+  if (guideActive) positionGuideSpotlight();
 });
 
 function closeGuideModal() {
+  guideActive = false;
+  setGuideAutoPlay(false);
+  if (guideRafId) { cancelAnimationFrame(guideRafId); guideRafId = 0; }
   $("guideModal")?.classList.add("hidden");
-  $("guideModal")?.classList.remove("has-spot");
   $("guideSpotlight")?.classList.add("hidden");
+  $("moveHintPill")?.classList.remove("hidden");
   closePlayerMenu();
+  plaza?.setTourMode?.(false);
+  plaza?.setPreviewFullDefault?.(false);
   plaza?.setPlayerMoveLock?.(false);
   if (profile && !profile.seenGuide) {
     profile.seenGuide = true;
@@ -2334,9 +2400,15 @@ function bindEvents() {
   });
   $("btnGuide")?.addEventListener("click", () => { closePlayerMenu(); openGuideModal(0); });
   $("btnCloseGuide")?.addEventListener("click", closeGuideModal);
-  $("btnGuidePrev")?.addEventListener("click", () => { guideIdx = Math.max(0, guideIdx - 1); renderGuideSlide(); });
+  $("btnGuideAuto")?.addEventListener("click", () => setGuideAutoPlay(!guideAutoPlay));
+  $("btnGuidePrev")?.addEventListener("click", () => {
+    setGuideAutoPlay(false);
+    guideIdx = Math.max(0, guideIdx - 1);
+    renderGuideSlide();
+  });
   $("btnGuideNext")?.addEventListener("click", () => {
-    if (guideIdx >= GUIDE_SLIDES.length - 1) closeGuideModal();
+    setGuideAutoPlay(false);
+    if (guideIdx >= GUIDE_STOPS.length - 1) closeGuideModal();
     else { guideIdx += 1; renderGuideSlide(); }
   });
   $("btnWardrobe").addEventListener("click", () => { closePlayerMenu(); openWardrobeModal(); });

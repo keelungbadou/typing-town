@@ -2154,22 +2154,16 @@ body.zhuyin-on .tt-player-popover {
   }
 }
 
-/* === Onboarding Guide with Spotlight + Dark Scrim === */
+/* === 3D Cinematic Town Tour + Spotlight === */
 .tt-guide-layer {
   position: fixed;
   inset: 0;
   z-index: 98;
-  display: grid;
-  place-items: center;
-  padding: 16px;
+  pointer-events: auto;
 }
 .tt-guide-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(14, 12, 10, 0.72);
-  transition: opacity 0.3s ease;
-}
-.tt-guide-layer.has-spot .tt-guide-scrim {
   background: transparent;
   pointer-events: auto;
 }
@@ -2179,71 +2173,147 @@ body.zhuyin-on .tt-player-popover {
   border-radius: 16px;
   border: 3px solid #f7cf72;
   box-shadow:
-    0 0 0 9999px rgba(14, 12, 10, 0.74),
-    0 0 26px rgba(247, 207, 114, 0.75);
+    0 0 0 9999px rgba(14, 12, 10, 0.72),
+    0 0 28px rgba(247, 207, 114, 0.8);
   pointer-events: none;
-  transition: top 0.32s ease, left 0.32s ease, width 0.32s ease, height 0.32s ease;
+  transition: border-radius 0.25s ease, box-shadow 0.25s ease;
 }
-.tt-guide-card {
-  position: relative;
-  z-index: 100;
-  width: min(600px, calc(100vw - 24px));
-  max-height: 82dvh;
-  overflow-y: auto;
+.tt-guide-spotlight.is-world-spot {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 9999px rgba(14, 12, 10, 0.42),
+    0 0 32px rgba(247, 207, 114, 0.88),
+    inset 0 0 24px rgba(255, 240, 190, 0.16);
 }
-.tt-guide-layer.has-spot .tt-guide-card {
+.tt-guide-dock {
   position: fixed;
-  bottom: 18px;
+  z-index: 100;
   left: 50%;
+  bottom: 18px;
   transform: translateX(-50%);
-  max-height: 44dvh;
+  width: min(720px, calc(100vw - 24px));
+  background: rgba(255, 252, 244, 0.96);
+  border: 2px solid rgba(124, 108, 92, 0.28);
+  border-radius: 22px;
+  padding: 14px 18px 12px;
+  box-shadow: 0 18px 46px rgba(28, 22, 16, 0.28);
+  pointer-events: auto;
 }
-.tt-guide-body {
-  margin: 12px 0 16px;
+.tt-guide-dock-top {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 1.02rem;
-  line-height: 1.75;
+  align-items: flex-start;
+  gap: 14px;
+}
+.tt-guide-avatar {
+  flex: 0 0 auto;
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  border: 2.5px solid #f7cf72;
+  background: #fffdf7;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(46, 52, 64, 0.14);
+}
+.tt-guide-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tt-guide-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.tt-guide-step {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: #3d7a6e;
+  color: #fffdf8;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.tt-guide-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f5ebd4;
+  color: #7c5618;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tt-guide-title {
+  margin: 0 0 3px;
+  font-size: clamp(1.08rem, 2.4vw, 1.3rem);
+  font-weight: 800;
+  color: #243b36;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.tt-guide-desc {
+  margin: 0;
+  font-size: clamp(0.95rem, 2vw, 1.04rem);
+  line-height: 1.7;
   color: #3a342c;
 }
-.tt-guide-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 8px;
-}
-.tt-guide-item {
-  padding: 9px 11px;
-  border-radius: 12px;
-  background: #fbf6ea;
-  border: 1.5px solid rgba(124, 108, 92, 0.2);
-}
-.tt-guide-item strong {
-  display: block;
-  color: #26544b;
-  margin-bottom: 2px;
+.tt-guide-close {
+  flex: 0 0 auto;
 }
 .tt-guide-foot {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(124, 108, 92, 0.22);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tt-guide-foot-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .tt-guide-dots {
   display: inline-flex;
-  gap: 6px;
+  gap: 5px;
   align-items: center;
 }
 .tt-guide-dot {
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #d8cebe;
+  transition: width 0.2s ease, background 0.2s ease;
 }
 .tt-guide-dot.is-active {
-  width: 22px;
+  width: 18px;
   border-radius: 999px;
   background: #3d7a6e;
+}
+#btnGuideAuto.is-playing {
+  background: #fff2cc !important;
+  border-color: #d9a441 !important;
+  color: #7c5618 !important;
+}
+@media (max-width: 600px) {
+  .tt-guide-dock {
+    bottom: 10px;
+    padding: 12px 13px 10px;
+  }
+  .tt-guide-avatar {
+    width: 54px;
+    height: 54px;
+    border-radius: 14px;
+  }
+  .tt-guide-dots {
+    display: none;
+  }
 }
 .tt-version-badge {
   opacity: 0.65;

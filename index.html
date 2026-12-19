@@ -450,20 +450,30 @@
     </div>
   </div>
 
-  <!-- First-Login Onboarding Guide with Real Spotlight + Dark Scrim -->
-  <div id="guideModal" class="tt-guide-layer hidden" role="dialog" aria-modal="true" aria-label="遊戲介紹">
+  <!-- First-Login 3D Cinematic Town Tour -->
+  <div id="guideModal" class="tt-guide-layer hidden" role="dialog" aria-modal="true" aria-label="小鎮導覽">
     <div id="guideScrim" class="tt-guide-scrim"></div>
     <div id="guideSpotlight" class="tt-guide-spotlight hidden" aria-hidden="true"></div>
-    <div id="guideCard" class="tt-modal-card tt-guide-card">
-      <div class="tt-modal-head">
-        <h2 id="guideTitle" class="hand-title">歡迎來到紙雕小鎮！</h2>
-        <button type="button" class="tt-icon-btn" id="btnCloseGuide" aria-label="關閉">✕</button>
+    <div id="guideCard" class="tt-guide-dock">
+      <div class="tt-guide-dock-top">
+        <div id="guideAvatar" class="tt-guide-avatar hidden"></div>
+        <div class="tt-guide-text">
+          <div class="tt-guide-meta">
+            <span id="guideStep" class="tt-guide-step">1 / 12</span>
+            <span id="guideTag" class="tt-guide-tag">預設場景導覽</span>
+          </div>
+          <h2 id="guideTitle" class="tt-guide-title">歡迎來到紙雕小鎮！</h2>
+          <p id="guideDesc" class="tt-guide-desc"></p>
+        </div>
+        <button type="button" class="tt-icon-btn tt-guide-close" id="btnCloseGuide" aria-label="跳過導覽" title="跳過導覽">✕</button>
       </div>
-      <div id="guideBody" class="tt-guide-body"></div>
       <div class="tt-guide-foot">
-        <button type="button" id="btnGuidePrev" class="tt-pill tt-btn tt-btn-sm">‹ 上一步</button>
+        <div class="tt-guide-foot-left">
+          <button type="button" id="btnGuidePrev" class="tt-pill tt-btn tt-btn-sm">‹ 上一站</button>
+          <button type="button" id="btnGuideAuto" class="tt-pill tt-btn tt-btn-sm">▶ 自動導覽</button>
+        </div>
         <div id="guideDots" class="tt-guide-dots"></div>
-        <button type="button" id="btnGuideNext" class="tt-btn-primary tt-btn-sm">下一步 ›</button>
+        <button type="button" id="btnGuideNext" class="tt-btn-primary tt-btn-sm">下一站 ›</button>
       </div>
     </div>
   </div>

@@ -6143,6 +6143,7 @@
     const DEFAULT_DIST = MAX_DIST;
     let targetDist = DEFAULT_DIST;
     let curYaw = DEFAULT_YAW, curPitch = DEFAULT_PITCH, curDist = DEFAULT_DIST;
+    let tourMode = false, savedTourDist = DEFAULT_DIST;
     let dragMode = null, dragMoved = false, lastPx = 0, lastPy = 0, turningDollIdx = -1;
     const lastShadowFocus = new THREE.Vector3(999, 999, 999);
 
@@ -6153,8 +6154,9 @@
     };
 
     const updateCamera = () => {
-      curDist += (targetDist - curDist) * 0.14;
-      focusPoint.lerp(targetFocus, 0.14);
+      const k = tourMode ? 0.08 : 0.14;
+      curDist += (targetDist - curDist) * k;
+      focusPoint.lerp(targetFocus, k);
       camera.position.set(
         focusPoint.x,
         focusPoint.y + Math.sin(curPitch) * curDist,
@@ -8820,7 +8822,7 @@
                 d.rightArm.rotation.z = -0.12;
                 d.state = "player_walk";
               }
-              if (gameCameraFollow) {
+              if (gameCameraFollow && !tourMode) {
                 targetFocus.x = Math.max(-54, Math.min(54, d.root.position.x));
                 targetFocus.y = 3.2 + d.root.position.y * 0.5;
                 targetFocus.z = Math.max(-40, Math.min(34, d.root.position.z - 1.2));
@@ -8838,7 +8840,7 @@
               d.leftArm.rotation.z = 0.12;
               d.rightArm.rotation.z = -0.12;
               d.state = "player_idle";
-              if (gameCameraFollow && Math.hypot(targetFocus.x - d.root.position.x, targetFocus.z - (d.root.position.z - 1.2)) > 0.2) {
+              if (gameCameraFollow && !tourMode && Math.hypot(targetFocus.x - d.root.position.x, targetFocus.z - (d.root.position.z - 1.2)) > 0.2) {
                 // Keep subtle gentle lock without fighting manual pan
                 targetFocus.lerp(new THREE.Vector3(
                   Math.max(-54, Math.min(54, d.root.position.x)),
@@ -10576,6 +10578,31 @@
     }
 
     const setGameCameraFollow = (follow) => { gameCameraFollow = Boolean(follow); };
+    const setTourMode = (on) => {
+      const next = Boolean(on);
+      if (next === tourMode) return;
+      if (next) {
+        savedTourDist = targetDist;
+        tourMode = true;
+      } else {
+        tourMode = false;
+        targetDist = savedTourDist || DEFAULT_DIST;
+        const d = dolls[myIndex];
+        if (d && gameCameraFollow) {
+          targetFocus.set(
+            Math.max(-54, Math.min(54, d.root.position.x)),
+            3.2 + d.root.position.y * 0.5,
+            Math.max(-40, Math.min(34, d.root.position.z - 1.2))
+          );
+        }
+      }
+      wake();
+    };
+    const setTourCamera = (x, y, z, dist = null) => {
+      targetFocus.set(Number(x) || 0, Number(y) || 2.8, Number(z) || 0);
+      if (dist !== null) targetDist = Math.max(MIN_DIST, Math.min(MAX_DIST, Number(dist)));
+      wake();
+    };
     const getPropCatalogList = () => Object.entries(PROP_CATALOG).map(([type, d]) => ({ type, cat: d.cat, label: d.label }));
     const buyAndPlacePropNearPlayer = (type) => {
       const d = dolls[myIndex];
@@ -10594,7 +10621,7 @@
       getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos,
       projectWorldToScreen, setPlayerSpeech, setNpcSpeechByZone, triggerPlayerEmote,
       getPropCatalogList, buyAndPlacePropNearPlayer, removeRandomUserProp, setFarmPlotsVisual,
-      setEditorDockVisible, setPreviewFullDefault,
+      setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera,
     };
     return _activeInstance;
   }
