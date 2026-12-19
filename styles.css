@@ -1569,6 +1569,32 @@ body.zhuyin-on .tt-pop-logout {
   position: relative;
 }
 /* Godzilla Minigame */
+.tt-gz-skip-btn {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2500;
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: 2px solid #d94a38;
+  background: rgba(255, 249, 242, 0.96);
+  color: #9e2f20;
+  font-size: 1.05rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(45, 20, 15, 0.28);
+  transition: transform 0.12s, background 0.12s;
+}
+.tt-gz-skip-btn:hover {
+  background: #ffe8d6;
+  transform: translateX(-50%) scale(1.04);
+}
+body.zhuyin-on .tt-gz-skip-btn {
+  font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
+  font-weight: 400 !important;
+}
 #godzillaModal {
   background: rgba(20, 14, 12, 0.22);
   align-items: flex-end;

@@ -223,8 +223,15 @@ function closePlayerMenu() {
   $("btnPlayerMenu")?.setAttribute("aria-expanded", "false");
 }
 
+function handleGodzillaTheaterState(state) {
+  const skipBtn = $("btnSkipGodzilla");
+  if (!skipBtn) return;
+  skipBtn.classList.toggle("hidden", state !== "playing");
+}
+
 function startGodzillaMinigame() {
   if (!profile || visitingPlayer) return;
+  handleGodzillaTheaterState("typing");
   const modal = $("godzillaModal");
   if (!modal || !modal.classList.contains("hidden")) return;
   if (panelOpen) closeTypingPanel();
@@ -440,6 +447,7 @@ async function mountTown(visitTown = null) {
     },
     onOpenWardrobe: isVisiting ? null : openWardrobeModal,
     onGodzillaStart: isVisiting ? null : startGodzillaMinigame,
+    onGodzillaTheaterState: isVisiting ? null : handleGodzillaTheaterState,
   });
 
   if (plaza) {
@@ -2500,6 +2508,10 @@ function bindEvents() {
   $("btnLogout").addEventListener("click", async () => {
     await signOutPlayer();
     location.reload();
+  });
+
+  $("btnSkipGodzilla")?.addEventListener("click", () => {
+    plaza?.skipGodzillaToTyping?.();
   });
 
   $("btnRefreshCache")?.addEventListener("click", async () => {

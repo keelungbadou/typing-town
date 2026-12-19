@@ -2975,23 +2975,26 @@
     };
     const MOUNTAIN_GAG_LINES = {
       0: [
-        ["這題絕對選 C 啦！", "明明就選 B 才對，看清楚！"],
-        ["誰偷吃我的營養午餐炸雞！", "我才沒吃，是吉古拉偷吃的！"],
-        ["借我抄個自然筆記啦～", "不行！自己去概念工坊看！"],
-        ["等下模擬考要考哪裡？", "書本第一頁到最後一頁！"],
-        ["你剛才是不是偷看我考卷！", "沒有！我只是在看風水！"],
+        ["這句字打太快，我眼花啦！", "慢慢打準確，金幣才拿得多喔！"],
+        ["誰偷吃香香麵包店的可頌！", "我才沒吃，是吉古拉偷聞的！"],
+        ["我要寄一封明信片給山下同學！", "記得貼郵票還要寫清楚地址喔！"],
+        ["哪班火車一次能拜訪最多家？", "當然是閃亮亮的高鐵車票啦！"],
+        ["我剛剛存夠金幣買新帽子了！", "哇～快去衣櫥試穿看看嘛！"],
+        ["山下農田的草莓好像快熟囉！", "別偷摘，那是柴柴農夫照顧的！"],
       ],
       1: [
-        ["數學考卷發下來了快逃啊！", "別跑！你還沒訂正錯題！"],
-        ["班導在後門窗戶看我們了！", "完蛋！快裝作有在背單字！"],
-        ["衝啊！搶福利社最後一個肉鬆麵包！", "那是我的！讓開啦！"],
-        ["剛才有地震嗎？", "沒有，是你書包太重摔倒了！"],
+        ["吉古拉又在偷偷踩地板啦！", "快叫山下的同學打字趕跑牠！"],
+        ["快跑！麵包店剛烤好鮮奶吐司！", "等我一下，我先去噴水池喝口水！"],
+        ["小鎮的風車轉得超快欸！", "因為大家打字都超級專心嘛！"],
+        ["剛才的震動是地震嗎？", "沒有啦，是你肚子餓得咕咕叫！"],
+        ["赤尾郵差剛剛飛奔過去送信了！", "不知道這次誰會收到驚喜信件！"],
       ],
       2: [
-        ["一起蹲完這組就背 20 個單字！", "好！一、二⋯⋯哎呦撞到了！"],
-        ["聽說這樣拜會考就會 5A++！", "頭好暈⋯⋯公式怎麼全忘了！"],
-        ["這題幾何到底怎麼畫輔助線？", "用想的太慢，用撞的比較快！"],
-        ["山下的同學好認真在刷題喔！", "噓！偷看被發現就尷尬了！"],
+        ["一起跟著節奏練習打字暖身！", "好！噠噠噠⋯⋯哎呦按到空白鍵！"],
+        ["聽說注音開著打字會更順利喔！", "沒錯，咕咕博士也是這樣教的！"],
+        ["猜猜市集小龜吉今天賣什麼？", "一定是甜甜的蜂蜜蘋果汁吧！"],
+        ["山下的小鎮變得越來越漂亮了！", "對啊，好多同學都擺了櫻花樹呢！"],
+        ["休息一下看看櫻花涼亭超舒服！", "深呼吸一口，等等再繼續探險！"],
       ],
     };
     const makeMountainBubble = () => {
@@ -5761,7 +5764,7 @@
     let godzillaEvent = null;
     let theaterEvent = null;
     let nextTheaterIdx = Math.floor(Math.random() * THEATER_CATALOG.length);
-    let nextGodzillaAt = performance.now() * 0.001 + 70 + Math.random() * 90;
+    let nextGodzillaAt = performance.now() * 0.001 + 180 + Math.random() * 120;
     let lastCountdownSec = -1;
     const isPlazaAdmin = Boolean(opts.isAdmin || opts.currentRole === "admin");
     const timePopoverEl = timeBtn ? document.createElement("div") : null;
@@ -7747,25 +7750,128 @@
       if (typeof opts.onLeaveItem === "function") opts.onLeaveItem();
     };
 
-    const GODZILLA_PANIC_LINES = [
-      "快逃啊！吉古拉（哥吉拉的弟弟）來了！",
-      "我的會考重點還沒收！",
-      "救命啊～牠踩到花壇了！",
-      "趕快上火車避難！",
-      "媽呀～連房子都在晃！",
+    const _gzLastIdx = {};
+    const pickGzLine = (key, arr) => {
+      if (!arr || !arr.length) return "";
+      if (arr.length === 1) return arr[0];
+      let idx = Math.floor(Math.random() * arr.length);
+      if (_gzLastIdx[key] === idx) idx = (idx + 1) % arr.length;
+      _gzLastIdx[key] = idx;
+      return arr[idx];
+    };
+    const GODZILLA_ENTER_LINES = [
+      "吼吼吼──！哥哥沒空，今天由弟弟吉古拉來鬧小鎮！",
+      "嘎吼──！聞到香香麵包味，我吉古拉來逛街囉！",
+      "咚咚咚！這座紙雕小鎮看起來好好玩喔──！",
+      "吼──！誰把我的點心藏在農田裡面啦？",
+      "嘿嘿～今天輪到吉古拉當小鎮大怪獸啦！",
+    ];
+    const GODZILLA_ROAR_LINES = [
+      "吼──！我要把你們的草莓和可頌通通找出來！",
+      "嘎吼！大家跑這麼快，是不是去搭高鐵啊？",
+      "嘿嘿～踩一下地板，連風車都在跟我打招呼呢！",
+      "吼吼！別躲在屋子後面啦，快出來陪我玩！",
+      "哇哈！小鎮廣場真寬敞，最適合跳大腳怪獸舞！",
+    ];
+    const GODZILLA_EVAC_RUNNER_LINES = [
+      "吉古拉來了！快躲進屋子＆去車站避難！🚂",
+      "救命呀～大腳丫踩過來了，大家快散開！",
+      "麵包還沒打包啊！先跑去北邊火車站再說！",
+      "哇～房子都在搖晃了，快找安全的地方躲好！",
+      "呼叫喵喵站長，快開車門讓我們上車呀！",
+    ];
+    const GODZILLA_EVAC_HELPER_LINES = [
+      "別傻站著發呆啦，快跟我一起跑！",
+      "快快快，記得把隨身水壺也帶上！",
+      "不要回頭看啦，先躲好保護自己最要緊！",
+      "這邊這邊！往廣場旁邊跑比較安全喔！",
+      "快站起來呀，英雄等一下就會出手幫忙！",
+    ];
+    const GODZILLA_CHAMP_READY_LINES = [
+      "大家都安全了…該換我上場守護小鎮啦！",
+      "哼！想搗蛋？先過我這個打字勇者這一關！",
+      "深呼吸、放輕鬆…現在換我保護大家的家園！",
+      "不准踩壞大家的作物和花朵，看我的！",
+      "小鎮是我們一起蓋的，絕不讓你亂鬧！",
+    ];
+    const GODZILLA_SURPRISE_LINES = [
+      "咦！？你怎麼突然變大了一截！？",
+      "哇啊啊！這隻紙雕勇者會長高喔！？",
+      "等、等等！你剛剛不是還小小一隻嗎？",
+      "吼？不公平！怎麼有人偷偷變大隻啦！",
+      "哎呀！氣勢這麼強，害我有點緊張了…",
+    ];
+    const GODZILLA_DECLARE_LINES = [
+      "「守護小鎮，打字出發！」快拿紙鞭趕走牠！",
+      "「雙手放好，勇敢迎戰！」紙雕勇士登場！",
+      "不准偷吃農田草莓，看我的超強紙鞭！",
+      "這座小鎮最不怕怪獸，因為我們都很勇敢！",
+      "準備好了嗎？用最棒的打字力量守護大家！",
+    ];
+    const GODZILLA_SCARED_WHIP_LINES = [
+      "等等…那是什麼紙鞭？不要過來啊！！",
+      "哇！看起來揮起來啪啪響，好可怕喔！",
+      "救命呀～哥哥沒告訴我這鎮上有勇士啊！",
+      "先、先等一下，我只是想聞聞可頌而已啦！",
+      "你拿著鞭子笑得這麼開心，我腳有點軟…",
+    ];
+    const GODZILLA_HIT_CHAMP_LINES = [
+      "這次打中啦！快離開紙雕小鎮！",
+      "呼～剛才是熱身，這一鞭才算數喔！",
+      "小鎮的農田和花朵，由我們來守護！",
+      "想留下來？除非你乖乖學會打字禮儀！",
+      "再不退後，大家就要一起打字趕跑你囉！",
+    ];
+    const GODZILLA_HIT_GZ_LINES = [
+      "哎呦喂呀！這紙鞭打得好痛喔──！",
+      "嗚哇！好啦好啦，我承認你們超團結的！",
+      "等一下！讓我揉揉尾巴再吵架啦！",
+      "嘎嗚～這個小鎮的勇者怎麼這麼難纏！",
+      "可惡，差點就被你趕回後山去了！",
+    ];
+    const GODZILLA_STANDOFF_LINES = [
+      "哼！想趕我走？快打字證明你們很厲害啊──！",
+      "嘎吼！有本事就快把下面的句子打出來吧！",
+      "嘿嘿～打字夠快我才肯乖乖回家喔！",
+      "別發呆啦！時間滴答滴答在走呢──！",
+      "我倒要看看，這個小鎮誰的打字最強！",
+      "只要你們成功打出句子，我就馬上溜走！",
+    ];
+    const GODZILLA_DEFEATED_LINES = [
+      "別打字了～打得我都眼花了，我回家去啦…",
+      "嗚哇！你們打字太快了，吉古拉認輸啦！",
+      "好啦好啦，我不踩農田了，先回後山睡覺去！",
+      "投降投降！下次要來我一定先買門票啦！",
+      "好強的打字力量～這片鱗片送給你們當紀念！",
+      "我先閃人囉，你們的小鎮真的很棒！",
+    ];
+    const GODZILLA_WIN_GZ_LINES = [
+      "嘎吼──！哈哈我偷吃成功溜走啦！",
+      "嘿嘿～這次算我小勝一場，下次再來玩！",
+      "耶～順手撞到一個角落，我快溜囉！",
+      "哇哈哈，時間到囉，下次打快一點啊！",
+      "滿載而歸！我先回後山慢慢散步啦～",
+    ];
+    const GODZILLA_VICTORY_CHAMP_LINES = [
+      "太棒啦！大家一起守護了紙雕小鎮！✨",
+      "哇呼！吉古拉被我們的打字力量嚇跑囉！",
+      "平安無事！快回各間店繼續開心探險吧！",
+      "大家今天超級勇敢，給你一個大大的讚！",
+      "耶！農田和房子都好好的，我們真厲害！",
     ];
     const GODZILLA_RETURN_LINES = [
-      "吉古拉回去寫考卷啦！",
-      "鞭數十，驅之別院＝趕到別的院子去！",
-      "留友看！王者今天給到夯！",
-      "還好房子沒真倒！",
+      "耶！吉古拉終於回家囉，小鎮又變安靜了！",
+      "還好大家打字超快，房子和花都平平安安！",
+      "剛才真的好刺激喔，我們是最強小鎮團隊！",
+      "太好了，可以回去繼續種草莓跟買麵包囉！",
+      "吉古拉留下一片閃亮鱗片耶，真可愛！",
     ];
     const THEATER_SLANG = {
       npc: ["快逃啊！", "危險！快閃開！", "這邊有狀況！"],
-      auraUp: ["⚡ 氣場全開！", "👑 超派氣場！", "🔥 直接封神！"],
-      auraDown: ["💀 笑死！漏氣了", "😅 直接社死！"],
-      questionMark: ["要確欸？", "真的假的啦？"],
-      tierTop: ["給到夯！", "🔥 給到夯！"],
+      auraUp: ["⚡ 氣場全開！", "👑 勇者登場！", "🔥 全力守護！"],
+      auraDown: ["😅 哎呀揮空！", "💦 差一點點！"],
+      questionMark: ["咦？剛才怎麼了？", "真的假的啦？", "加油加油！"],
+      tierTop: ["✨ 完美命中！", "🔥 超級精彩！", "🌟 太厲害啦！"],
       tea: ["外面風超大，我這邊歲月靜好 🍵", "颱風眼喝珍奶好爽～"],
       windCtrl: ["我卡住了啦——！", "風太大吹不回來——！"],
       iceCool: ["剛在天上看到屋頂…真冰涼", "這風吹得…真～冰～涼～"],
@@ -7883,7 +7989,7 @@
       }
       theaterEvent = null;
       nextTheaterIdx = (THEATER_CATALOG.findIndex((c) => c.id === tv.id) + 1 + Math.floor(Math.random() * (THEATER_CATALOG.length - 1))) % THEATER_CATALOG.length;
-      nextGodzillaAt = performance.now() * 0.001 + 80 + Math.random() * 100;
+      nextGodzillaAt = performance.now() * 0.001 + 220 + Math.random() * 160;
       syncTimeCountdownTitle();
     };
 
@@ -8363,7 +8469,10 @@
       });
       godzillaEvent = null;
       nextTheaterIdx = (1 + Math.floor(Math.random() * (THEATER_CATALOG.length - 1))) % THEATER_CATALOG.length;
-      nextGodzillaAt = performance.now() * 0.001 + 95 + Math.random() * 120;
+      nextGodzillaAt = performance.now() * 0.001 + 240 + Math.random() * 180;
+      if (isGameMode && typeof opts.onGodzillaTheaterState === "function") {
+        try { opts.onGodzillaTheaterState("idle"); } catch {}
+      }
       syncTimeCountdownTitle();
       if (isGameMode && typeof opts.onGodzillaAttack === "function") {
         try { opts.onGodzillaAttack(); } catch {}
@@ -8380,7 +8489,7 @@
 
       const gzWrapEl = document.createElement("div");
       gzWrapEl.className = "plaza-ufo-wrap";
-      gzWrapEl.innerHTML = `<div class="plaza-ufo-bubble"><span class="plaza-ufo-badge">🦖 吉古拉（哥吉拉的弟弟）</span><span class="plaza-ufo-msg">吼吼吼──！哥哥沒空，今天由弟弟吉古拉來鬧小鎮！</span></div>`;
+      gzWrapEl.innerHTML = `<div class="plaza-ufo-bubble"><span class="plaza-ufo-badge">🦖 吉古拉（哥吉拉的弟弟）</span><span class="plaza-ufo-msg">${pickGzLine("enter", GODZILLA_ENTER_LINES)}</span></div>`;
       labelsLayer.appendChild(gzWrapEl);
       const gzBadgeEl = gzWrapEl.querySelector(".plaza-ufo-badge");
       const gzMsgEl = gzWrapEl.querySelector(".plaza-ufo-msg");
@@ -8456,7 +8565,7 @@
           champ.root.position.z
         );
       }, () => Boolean(gzFlags.aura), pickSlang("auraUp"), "tone-purple is-aura");
-      addGzTag(() => scaleDrop.position.clone().add(new THREE.Vector3(0, 2.2, 0)), () => scaleDrop.visible, "🦖 吉古拉鱗片紀念｜留友看！", "tone-green is-aura");
+      addGzTag(() => scaleDrop.position.clone().add(new THREE.Vector3(0, 2.2, 0)), () => scaleDrop.visible, "🦖 吉古拉的閃亮鱗片！", "tone-green is-aura");
 
       // Wide cinematic opening shot from the West
       setTheaterCam(-18, 3.5, 3.0, 78);
@@ -8486,6 +8595,9 @@
         trainReady: false,
         trainDeparted: false,
       };
+      if (isGameMode && typeof opts.onGodzillaTheaterState === "function") {
+        try { opts.onGodzillaTheaterState("playing"); } catch {}
+      }
       syncTimeCountdownTitle();
     };
 
@@ -8507,7 +8619,7 @@
         if (isGameMode && typeof opts.isPaused === "function" && opts.isPaused()) {
           nextGodzillaAt = nowMs * 0.001 + 12;
         } else if (isGameMode) {
-          nextGodzillaAt = nowMs * 0.001 + 120 + Math.random() * 120;
+          nextGodzillaAt = nowMs * 0.001 + 240 + Math.random() * 180;
           triggerGodzilla();
         } else {
           triggerTheater();
@@ -9820,7 +9932,7 @@
           setTheaterCam(gz.position.x + 6, 3.5, 3.0, 76);
           if (p >= 1) {
             gv.phase = "act2_evac"; gv.t = 0; gv.duelStep = 0;
-            setGzLine("吼──！哥哥沒空，今天由我吉古拉拆光這裡！");
+            setGzLine(pickGzLine("roar", GODZILLA_ROAR_LINES));
             trainDir = 1; trainX = -52; trainGroup.rotation.y = 0; trainGroup.position.z = -29.85; trainState = "evac_in"; stoppedThisPass = true;
             setTheaterCam(0, 2.8, -6.0, 84);
             playPaperSfx("alert");
@@ -9834,10 +9946,10 @@
           if (gv.t > 1.7 && gv.duelStep === 0) {
             gv.duelStep = 1;
             const runner = gv.evacStates.find((st) => st.useTrain)?.doll;
-            if (runner) showSpeechBubble(runner, "吉古拉來了！快躲進屋＆趕北邊火車！🚂", 2.0, true);
+            if (runner) showSpeechBubble(runner, pickGzLine("runner", GODZILLA_EVAC_RUNNER_LINES), 2.0, true);
           } else if (gv.t > 3.8 && gv.duelStep === 1) {
             gv.duelStep = 2;
-            if (gv.helperDoll) showSpeechBubble(gv.helperDoll, "別傻站著當機啦，快跟我跑！", 2.0, true);
+            if (gv.helperDoll) showSpeechBubble(gv.helperDoll, pickGzLine("helper", GODZILLA_EVAC_HELPER_LINES), 2.0, true);
           }
           gv.evacStates.forEach((st) => {
             if (st.boarded) return;
@@ -9866,7 +9978,7 @@
             gv.phase = "act3_grow"; gv.t = 0; gv.duelStep = 0;
             gv.gzFlags.aura = true;
             if (gv.auraTag?.el) gv.auraTag.el.textContent = pickSlang("auraUp");
-            showSpeechBubble(ch, "大家都安全了…該換我上場啦！", 2.0, true);
+            showSpeechBubble(ch, pickGzLine("champReady", GODZILLA_CHAMP_READY_LINES), 2.0, true);
             setTheaterCam(0, 3.6, 3.2, 70);
             playPaperSfx("coin");
           }
@@ -9880,14 +9992,14 @@
           gz.position.x += (-10.5 - gz.position.x) * Math.min(1, dt * 3.0);
           if (p > 0.58 && gv.duelStep === 0) {
             gv.duelStep = 1;
-            setGzLine("咦！？你怎麼也變大了一截！？");
+            setGzLine(pickGzLine("surprise", GODZILLA_SURPRISE_LINES));
           }
           if (p >= 1) {
             gv.phase = "act4_declare"; gv.t = 0; gv.duelStep = 0;
             gv.whipMesh.visible = true;
             gv.whipMesh.position.set(ch.root.position.x - 1.5, 5.2, 3.5);
             gv.whipMesh.rotation.z = -0.85;
-            showSpeechBubble(ch, "「鞭數十，驅之別院！」（《兒時記趣》）", 2.2, true);
+            showSpeechBubble(ch, pickGzLine("declare", GODZILLA_DECLARE_LINES), 2.2, true);
             setTheaterCam(-1.0, 4.0, 3.2, 76);
             playPaperSfx("whip");
           }
@@ -9897,12 +10009,12 @@
           gv.whipMesh.rotation.z = -0.75 + Math.sin(gv.t * 4) * 0.1;
           if (gv.t >= 2.3 && gv.duelStep === 0) {
             gv.duelStep = 1;
-            setGzLine("等等…那是什麼紙鞭？不要過來啊！！");
+            setGzLine(pickGzLine("scaredWhip", GODZILLA_SCARED_WHIP_LINES));
           }
           if (gv.t >= 4.4) {
             gv.phase = "act5_whip"; gv.t = 0; gv.duelStep = 0;
             if (gv.auraTag?.el) {
-              gv.auraTag.el.textContent = "💀 揮空！超尷尬！";
+              gv.auraTag.el.textContent = pickSlang("auraDown");
               gv.auraTag.el.className = "plaza-prop-tag tone-red is-aura";
             }
             const watcher = gv.evacStates.find((st) => !st.useTrain)?.doll;
@@ -9927,11 +10039,11 @@
                 gv.auraTag.el.textContent = pickSlang("tierTop");
                 gv.auraTag.el.className = "plaza-prop-tag tone-purple is-aura";
               }
-              showSpeechBubble(ch, "這次打中啦！滾回別院念書！", 2.0, true);
+              showSpeechBubble(ch, pickGzLine("hitChamp", GODZILLA_HIT_CHAMP_LINES), 2.0, true);
               playPaperSfx("whip");
             } else if (p > 0.72 && gv.duelStep === 1) {
               gv.duelStep = 2;
-              setGzLine("這鞭子…我給ㄅ級分！！回別院念書啦！！");
+              setGzLine(pickGzLine("hitGz", GODZILLA_HIT_GZ_LINES));
             }
             ch.root.position.x = 7.5 - lunge * 2.0;
             ch.bodyPivot.rotation.z = lunge * 0.14;
@@ -9946,15 +10058,18 @@
               gv.phase = "act5_typing_wait"; gv.t = 0; gv.duelStep = 0;
               gv.whipMesh.visible = true;
               gv.gzFlags.aura = false;
-              setGzLine("哼！想趕我走？快打字啊──！！");
+              setGzLine(pickGzLine("standoff", GODZILLA_STANDOFF_LINES));
               setTheaterCam(-1.0, 3.6, 3.2, 72);
+              if (typeof opts.onGodzillaTheaterState === "function") {
+                try { opts.onGodzillaTheaterState("typing"); } catch {}
+              }
               try { opts.onGodzillaStart(); } catch {}
             } else {
               gv.phase = "act6_retreat"; gv.t = 0; gv.duelStep = 0;
               gv.whipMesh.visible = false; gv.gzFlags.aura = false;
               ch.bodyPivot.rotation.z = 0;
               gv.scaleDrop.visible = true; gv.scaleDrop.position.set(-8.5, 0.2, 3.5);
-              setGzLine("別鞭了～回別院寫考卷去…");
+              setGzLine(pickGzLine("defeated", GODZILLA_DEFEATED_LINES));
               gv.propSnapshots.forEach((snap, rec) => { rec.group.position.x = snap.px; rec.group.rotation.z = 0; });
               trainDir = -1; trainX = 68; trainGroup.rotation.y = Math.PI; trainGroup.position.z = -32.15; trainState = "run"; stoppedThisPass = false;
               gv.evacStates.forEach((st) => {
@@ -9984,11 +10099,11 @@
           }
           if (gv.t >= 2.4 && gv.duelStep === 0) {
             gv.duelStep = 1;
-            showSpeechBubble(ch, "驅之別院＝趕到別的院子去！留友看！✨", 2.2, false);
+            showSpeechBubble(ch, pickGzLine("victory", GODZILLA_VICTORY_CHAMP_LINES), 2.2, false);
           } else if (gv.t >= 4.7 && gv.duelStep === 1) {
             gv.duelStep = 2;
             const welcomer = gv.evacStates[0]?.doll;
-            if (welcomer) showSpeechBubble(welcomer, GODZILLA_RETURN_LINES[0], 2.2, false);
+            if (welcomer) showSpeechBubble(welcomer, pickGzLine("return", GODZILLA_RETURN_LINES), 2.2, false);
           }
           const ease = 1 - Math.pow(1 - p, 2);
           ch.root.scale.setScalar(gv.champOrigScale * (2.2 - ease * 1.2));
@@ -10613,6 +10728,47 @@
       }
       wake();
     };
+    const skipGodzillaToTyping = () => {
+      if (!godzillaEvent) return;
+      const gv = godzillaEvent;
+      if (gv.phase === "act5_typing_wait" || gv.phase === "act6_retreat") return;
+      const gz = gv.gzMesh;
+      const ch = gv.champ;
+      gz.visible = true;
+      gz.position.set(-10.5, 0, 3.2);
+      gz.rotation.z = 0;
+      gz.scale.x = Math.abs(gz.scale.x || 1.65);
+      ch.root.position.set(7.5, 0, 3.2);
+      ch.root.scale.setScalar(gv.champOrigScale * 2.2);
+      ch.bodyPivot.position.y = 0;
+      ch.bodyPivot.rotation.z = 0;
+      gv.whipMesh.visible = true;
+      gv.whipMesh.position.set(ch.root.position.x - 2.2, 4.8, 3.5);
+      gv.whipMesh.rotation.z = -0.65;
+      gv.gzFlags.npc = false;
+      gv.gzFlags.aura = false;
+      if (trainState === "evac_in" || trainState === "evac_wait") {
+        trainDir = -1; trainX = 68; trainGroup.rotation.y = Math.PI; trainGroup.position.z = -32.15; trainState = "run"; stoppedThisPass = false;
+      }
+      gv.evacStates.forEach((st) => {
+        if (st.useTrain) { st.boarded = true; st.doll.root.visible = false; }
+        else { st.doll.root.position.copy(st.evacTarget); st.doll.bodyPivot.position.y = -0.35; st.boarded = true; }
+      });
+      gv.phase = "act5_typing_wait";
+      gv.t = 0;
+      gv.duelStep = 0;
+      gv.gzMsgEl.textContent = pickGzLine("standoff", GODZILLA_STANDOFF_LINES);
+      gv.gzWrapEl.style.display = "";
+      gv.gzWrapEl.style.opacity = "";
+      setTheaterCam(-1.0, 3.6, 3.2, 72);
+      if (typeof opts.onGodzillaTheaterState === "function") {
+        try { opts.onGodzillaTheaterState("typing"); } catch {}
+      }
+      if (isGameMode && typeof opts.onGodzillaStart === "function") {
+        try { opts.onGodzillaStart(); } catch {}
+      }
+      wake();
+    };
     const resolveGodzilla = (defeated) => {
       if (!godzillaEvent) return;
       const gv = godzillaEvent;
@@ -10627,11 +10783,14 @@
       if (defeated) {
         gv.scaleDrop.visible = true;
         gv.scaleDrop.position.set(-8.5, 0.2, 3.5);
-        gv.gzMsgEl.textContent = "別打字了～我回別院寫考卷去…";
+        gv.gzMsgEl.textContent = pickGzLine("defeated", GODZILLA_DEFEATED_LINES);
         playPaperSfx("coin");
       } else {
-        gv.gzMsgEl.textContent = "嘎吼──！哈哈我偷吃成功溜走啦！";
+        gv.gzMsgEl.textContent = pickGzLine("winGz", GODZILLA_WIN_GZ_LINES);
         playPaperSfx("alert");
+      }
+      if (typeof opts.onGodzillaTheaterState === "function") {
+        try { opts.onGodzillaTheaterState("retreat"); } catch {}
       }
       gv.gzWrapEl.style.display = "";
       trainDir = -1; trainX = 68; trainGroup.rotation.y = Math.PI; trainGroup.position.z = -32.15; trainState = "run"; stoppedThisPass = false;
@@ -10666,7 +10825,7 @@
       getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos,
       projectWorldToScreen, setPlayerSpeech, setNpcSpeechByZone, triggerPlayerEmote,
       getPropCatalogList, buyAndPlacePropNearPlayer, removeRandomUserProp, setFarmPlotsVisual,
-      setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera, resolveGodzilla,
+      setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera, resolveGodzilla, skipGodzillaToTyping,
     };
     return _activeInstance;
   }
