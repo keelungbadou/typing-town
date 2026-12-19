@@ -246,7 +246,7 @@ export const TOWN_LANDMARKS = [
     persona: "小龜吉，陽光簡短、會順便教三年級學生理財與找零觀念的小烏龜老闆。",
     bonusType: "wardrobe",
     shopItems: [
-      { id: "wardrobe_pass", nameZh: "換裝優惠券", nameEn: "Outfit Pass", price: 80, emoji: "🎫", descZh: "立刻開啟衣櫥挑選新衣服！", effect: { openWardrobe: true, energy: 15 } },
+      { id: "wardrobe_pass", nameZh: "換裝優惠券", nameEn: "Outfit Pass", price: 80, emoji: "🎫", descZh: "開啟衣櫥挑新衣", effect: { openWardrobe: true, energy: 15 } },
       { id: "juice", nameZh: "蜂蜜蘋果汁", nameEn: "Apple Juice", price: 35, emoji: "🧃", descZh: "補充 +35 ⚡ 能量", effect: { energy: 35 } },
     ],
     greetings: {
@@ -380,7 +380,7 @@ export const TOWN_LANDMARKS = [
     bonusType: "energy",
     shopItems: [
       { id: "sakura_tea", nameZh: "櫻花溫茶", nameEn: "Sakura Tea", price: 35, emoji: "🍵", descZh: "補充 +40 ⚡ 能量", effect: { energy: 40 } },
-      { id: "dango", nameZh: "抹茶糰子", nameEn: "Matcha Dango", price: 45, emoji: "🍡", descZh: "補充 +50 ⚡ 能量 +20 XP", effect: { energy: 50, xp: 20 } },
+      { id: "dango", nameZh: "抹茶糰子", nameEn: "Matcha Dango", price: 45, emoji: "🍡", descZh: "+50 ⚡ · +20 XP", effect: { energy: 50, xp: 20 } },
     ],
     greetings: {
       zh: {
@@ -512,9 +512,9 @@ export const TOWN_LANDMARKS = [
     bonusType: "combo",
     isFarm: true,
     shopItems: [
-      { id: "wheat_seed", nameZh: "小麥種子", nameEn: "Wheat Seed", price: 20, emoji: "🌾", descZh: "進田打字每句+35%（自然60秒）· +30⚡/賣35🪙", isSeed: true, cropId: "wheat_crop", growSec: 60, typingBoostPct: 35 },
-      { id: "corn_seed", nameZh: "玉米種子", nameEn: "Corn Seed", price: 32, emoji: "🌽", descZh: "進田打字每句+25%（自然90秒）· +55⚡/賣65🪙", isSeed: true, cropId: "corn_crop", growSec: 90, typingBoostPct: 25 },
-      { id: "berry_seed", nameZh: "草莓種子", nameEn: "Berry Seed", price: 45, emoji: "🍓", descZh: "進田打字每句+20%（自然120秒）· +85⚡/賣95🪙", isSeed: true, cropId: "berry_crop", growSec: 120, typingBoostPct: 20 },
+      { id: "wheat_seed", nameZh: "小麥種子", nameEn: "Wheat Seed", price: 20, emoji: "🌾", descZh: "進田每句 +35%｜60秒", isSeed: true, cropId: "wheat_crop", growSec: 60, typingBoostPct: 35 },
+      { id: "corn_seed", nameZh: "玉米種子", nameEn: "Corn Seed", price: 32, emoji: "🌽", descZh: "進田每句 +25%｜90秒", isSeed: true, cropId: "corn_crop", growSec: 90, typingBoostPct: 25 },
+      { id: "berry_seed", nameZh: "草莓種子", nameEn: "Berry Seed", price: 45, emoji: "🍓", descZh: "進田每句 +20%｜120秒", isSeed: true, cropId: "berry_crop", growSec: 120, typingBoostPct: 20 },
     ],
     greetings: {
       zh: {
@@ -587,10 +587,10 @@ export const TOWN_LANDMARKS = [
     bonusType: "travel",
     isStation: true,
     shopItems: [
-      { id: "local_ticket", nameZh: "區間車票", nameEn: "Local Ticket", price: 30, emoji: "🚃", descZh: "可參訪 1 位同學的小鎮", visits: 1 },
-      { id: "express_ticket", nameZh: "自強號車票", nameEn: "Express Ticket", price: 55, emoji: "🚄", descZh: "可參訪 2 位同學的小鎮", visits: 2 },
-      { id: "tour_ticket", nameZh: "觀光列車票", nameEn: "Tour Ticket", price: 75, emoji: "🚂", descZh: "可參訪 3 位同學的小鎮", visits: 3 },
-      { id: "hsr_ticket", nameZh: "高鐵車票", nameEn: "HSR Ticket", price: 95, emoji: "🚅", descZh: "可參訪 4 位同學的小鎮", visits: 4 },
+      { id: "local_ticket", nameZh: "區間車票", nameEn: "Local Ticket", price: 30, emoji: "🚃", descZh: "可參訪 1 位同學", visits: 1 },
+      { id: "express_ticket", nameZh: "自強號車票", nameEn: "Express Ticket", price: 55, emoji: "🚄", descZh: "可參訪 2 位同學", visits: 2 },
+      { id: "tour_ticket", nameZh: "觀光列車票", nameEn: "Tour Ticket", price: 75, emoji: "🚂", descZh: "可參訪 3 位同學", visits: 3 },
+      { id: "hsr_ticket", nameZh: "高鐵車票", nameEn: "HSR Ticket", price: 95, emoji: "🚅", descZh: "可參訪 4 位同學", visits: 4 },
     ],
     greetings: {
       zh: {
@@ -651,9 +651,9 @@ export const TOWN_LANDMARKS = [
 ];
 
 export const CROP_ITEMS = [
-  { id: "wheat_crop", nameZh: "金黃小麥", nameEn: "Golden Wheat", price: 0, sellPrice: 35, emoji: "🌾", descZh: "補充 +30 ⚡ / 可賣 35 🪙", effect: { energy: 30 } },
-  { id: "corn_crop", nameZh: "甜玉米", nameEn: "Sweet Corn", price: 0, sellPrice: 65, emoji: "🌽", descZh: "補充 +55 ⚡ / 可賣 65 🪙", effect: { energy: 55 } },
-  { id: "berry_crop", nameZh: "紅草莓", nameEn: "Sweet Berry", price: 0, sellPrice: 95, emoji: "🍓", descZh: "補充 +85 ⚡ / 可賣 95 🪙", effect: { energy: 85 } },
+  { id: "wheat_crop", nameZh: "金黃小麥", nameEn: "Golden Wheat", price: 0, sellPrice: 35, emoji: "🌾", descZh: "+30 ⚡ · 可賣 35🪙", effect: { energy: 30 } },
+  { id: "corn_crop", nameZh: "甜玉米", nameEn: "Sweet Corn", price: 0, sellPrice: 65, emoji: "🌽", descZh: "+55 ⚡ · 可賣 65🪙", effect: { energy: 55 } },
+  { id: "berry_crop", nameZh: "紅草莓", nameEn: "Sweet Berry", price: 0, sellPrice: 95, emoji: "🍓", descZh: "+85 ⚡ · 可賣 95🪙", effect: { energy: 85 } },
 ];
 
 export const GODZILLA_CHANTS = [
@@ -1032,6 +1032,6 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
     npcReplyZh: "",
     mood: "happy",
     typingGoal: { sentence: goal, zhSub: "", focusChars: weakChars.slice(0, 2) },
-    bonusTip: `完成可獲得 +${DIFFICULTY_META[lv].baseCoins} 🪙 金幣`,
+    bonusTip: `完成 +${DIFFICULTY_META[lv].baseCoins} 🪙`,
   };
 }

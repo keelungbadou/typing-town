@@ -730,7 +730,7 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   left: 50%;
   transform: translateX(-50%);
   z-index: 52;
-  width: min(1040px, calc(100vw - 24px));
+  width: min(1160px, calc(100vw - 24px));
   display: flex;
   align-items: flex-end;
   gap: 14px;
@@ -883,9 +883,9 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
 /* Shop Grid */
 .tt-shop-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 10px;
-  margin-bottom: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(256px, 1fr));
+  gap: 12px;
+  margin-bottom: 10px;
 }
 .tt-shop-card {
   display: flex;
@@ -903,9 +903,10 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   transform: translateY(-2px);
 }
 .tt-shop-type-hint {
-  font-size: 0.82rem;
+  font-size: 0.86rem;
   font-weight: 700;
   color: #3d7a6e;
+  white-space: nowrap;
 }
 body.zhuyin-on .tt-shop-head,
 body.zhuyin-on .tt-shop-desc,
@@ -920,19 +921,28 @@ body.zhuyin-on .tt-item-sub {
   gap: 8px;
   font-size: 1.05rem;
   font-weight: 700;
+  white-space: nowrap;
 }
-.tt-shop-emoji { font-size: 1.55rem; }
-.tt-shop-desc { font-size: 0.9rem; color: #5b5349; }
+.tt-shop-emoji { font-size: 1.55rem; flex-shrink: 0; }
+.tt-shop-desc { font-size: 0.92rem; color: #5b5349; text-wrap: balance; word-break: keep-all; }
 .tt-shop-foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 6px 10px;
   margin-top: auto;
 }
-.tt-shop-price { font-weight: 800; color: #9c6216; font-size: 0.96rem; }
+.tt-shop-price {
+  font-weight: 800;
+  color: #9c6216;
+  font-size: 0.98rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
 /* Quests & Bag Modals */
-.tt-modal-wide { width: min(560px, 100%); }
+.tt-modal-wide { width: min(740px, calc(100vw - 24px)); }
 .tt-list-col { display: flex; flex-direction: column; gap: 10px; }
 .tt-item-row {
   display: flex;
@@ -1509,6 +1519,7 @@ body.zhuyin-on .tt-pop-logout {
     url("./assets/town_bg.jpg") center / cover no-repeat;
 }
 .tt-auth-card {
+  width: min(520px, calc(100vw - 24px)) !important;
   width: min(560px, 100%) !important;
 }
 .tt-brand h1 {
@@ -1751,7 +1762,10 @@ body.zhuyin-on .tt-pop-logout {
 }
 .tt-bonus-tip {
   text-wrap: balance;
+  word-break: keep-all;
   line-height: 1.55;
+  padding: 6px 12px !important;
+  max-width: 100%;
 }
 body.zhuyin-on .tt-field-goal,
 body.zhuyin-on .tt-field-status,
@@ -1941,7 +1955,7 @@ body.zhuyin-on .tt-gz-skip-btn {
   padding-bottom: 22px;
 }
 .tt-godzilla-card {
-  width: min(560px, calc(100vw - 24px));
+  width: min(640px, calc(100vw - 24px));
   border: 2.5px solid #d94a38;
   background: rgba(255, 249, 242, 0.96);
   box-shadow: 0 18px 42px rgba(45, 20, 15, 0.32);
@@ -2231,14 +2245,17 @@ body.zhuyin-on .tt-mail-card-body {
   line-height: 1.1;
 }
 .tt-bag-name {
-  font-size: 0.96rem;
+  font-size: 1rem;
   font-weight: 700;
   color: #2e3440;
+  white-space: nowrap;
 }
 .tt-bag-desc {
-  font-size: 0.76rem;
+  font-size: 0.84rem;
   color: #6c655d;
-  line-height: 1.25;
+  line-height: 1.48;
+  text-wrap: balance;
+  word-break: keep-all;
 }
 .tt-bag-pager {
   display: flex;
