@@ -1,0 +1,40 @@
+<!-- Extracted verbatim from 國中會考複習網/index.html -->
+<!-- Importmap (line 22) -->
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./vendor/papercraft/" } }</script>
+
+<!-- Leaderboard & Papercraft Plaza Tab (lines 987-1017) -->
+    <!-- TAB 7: 排行榜與成就 -->
+    <section id="tab-leaderboard" class="tab-panel">
+      <div class="card lb-plaza-card">
+        <div class="card-header lb-plaza-header" id="plazaControlsRow">
+          <div class="lb-header-left">
+            <div class="title-with-tip"><h2 class="hand-title">努力值階級排行榜</h2><span class="info-tip" tabindex="0" aria-label="功能說明">i<span class="info-tip-pop" id="lbTitleTooltip">依累積榮譽經驗值（XP）全站排名換算階級：第 1 名 王者 ▸ 前 5% 宗師 ▸ 前 12% 賢者 ▸ 前 25% 菁英 ▸ 前 40% 先鋒 ▸ 前 60% 新星 ▸ 前 80% 學徒 ▸ 其餘／0 XP 平民。換裝與寵物進化改用「🪙 會考星幣」，不影響排行名次。</span></span></div>
+            <span id="lbMyRankSlot" class="lb-cloud-meta"></span>
+          </div>
+          <div class="lb-actions-bar-wrap">
+            <button type="button" class="lb-scroll-arrow is-left" id="lbActionsLeft" aria-label="向左滑動選單">‹</button>
+            <div class="btn-group lb-header-actions" id="lbHeaderActions">
+              <span id="lbPlazaActionSlot" class="lb-plaza-toolbar"></span>
+              <span class="lb-toolbar-sep" aria-hidden="true"></span>
+              <div class="lb-drawer-anchor" id="lbDrawerAnchor">
+                <button class="btn btn-outline btn-sm" id="btnToggleBoardList" type="button" aria-expanded="false" aria-controls="leaderboardListDrawer" title="展開完整排行榜列表">📋 榜單</button>
+                <div id="leaderboardListDrawer" class="lb-list-drawer hidden" role="region" aria-label="努力值完整排行榜列表" tabindex="-1"></div>
+              </div>
+            </div>
+            <button type="button" class="lb-scroll-arrow is-right" id="lbActionsRight" aria-label="向右滑動選單">›</button>
+          </div>
+        </div>
+        <div id="leaderboardList" class="question-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="title-with-tip"><h2 class="hand-title">成就徽章</h2><span class="info-tip" tabindex="0" aria-label="功能說明">i<span class="info-tip-pop">涵蓋刷題、連勝、魔王、錯題、概念工坊與等級共 28 項成就；解鎖除了可設為專屬頭像，還會立即發放 +40～+1,500 🪙 會考星幣大獎！</span></span></div>
+        </div>
+        <div class="achievements-grid" id="achievementsGrid"></div>
+      </div>
+    </section>
+
+<!-- Scripts required (lines 1795-1796) -->
+  <script defer src="papercraft_plaza.js"></script>
+  <script defer src="app.js"></script>

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>管理後台 — 紙雕小鎮：打字物語</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="reference/extracted/theme_tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(160deg, #faf6f0 0%, #eef2ec 100%);
+      color: var(--text, #2e3440);
+      min-height: 100dvh;
+    }
+    .hidden { display: none !important; }
+    .adm-wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 48px; }
+    .adm-header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      margin-bottom: 18px; padding: 14px 18px;
+      background: #fffdf8; border: 1.5px solid rgba(124,108,92,.2); border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(72,58,42,.07);
+    }
+    .adm-title { font-family: 'Noto Serif TC', serif; font-weight: 900; margin: 0; font-size: 1.38rem; }
+    .adm-sub { color: #6c655d; font-size: 0.88rem; margin-top: 2px; }
+    .adm-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .adm-btn {
+      border: 1.5px solid rgba(124,108,92,.25); background: #fffdf9; color: #2e3440;
+      border-radius: 11px; padding: 8px 14px; font-size: 0.9rem; font-weight: 700;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .adm-btn:hover { background: #f2ece0; }
+    .adm-btn-primary {
+      background: #3d7a6e; border-color: #3d7a6e; color: #fffdf8;
+    }
+    .adm-btn-primary:hover { background: #316359; }
+    .adm-btn-danger {
+      background: #fae8e8; border-color: rgba(198,93,93,.35); color: #a93b3b;
+    }
+    .adm-btn-sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 8px; }
+
+    .adm-stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px;
+    }
+    .adm-stat-card {
+      background: #fffdf8; border: 1.5px solid rgba(124,108,92,.18); border-radius: 16px;
+      padding: 14px 16px; box-shadow: 0 6px 18px rgba(72,58,42,.05);
+    }
+    .adm-stat-lbl { font-size: 0.82rem; color: #6c655d; }
+    .adm-stat-val { font-size: 1.55rem; font-weight: 800; color: #2f6258; margin-top: 2px; }
+
+    .adm-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .adm-tab {
+      border: 1.5px solid rgba(124,108,92,.22); background: #fffdf8; color: #544c43;
+      padding: 8px 16px; border-radius: 999px; font-weight: 700; cursor: pointer;
+    }
+    .adm-tab.active { background: #3d7a6e; border-color: #3d7a6e; color: #fffdf8; }
+
+    .adm-card {
+      background: #fffdf8; border: 1.5px solid rgba(124,108,92,.2); border-radius: 18px;
+      padding: 18px; box-shadow: 0 8px 24px rgba(72,58,42,.06);
+    }
+    .adm-card h2 { font-family: 'Noto Serif TC', serif; margin: 0 0 12px; font-size: 1.15rem; }
+    .adm-toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+    .adm-input, .adm-select {
+      padding: 8px 12px; border-radius: 10px; border: 1.5px solid rgba(124,108,92,.26);
+      background: #fff; font-size: 0.9rem; color: #2e3440;
+    }
+    .adm-table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; }
+    th, td {
+      text-align: left; padding: 10px 10px; border-bottom: 1px solid rgba(124,108,92,.14); font-size: 0.9rem;
+    }
+    th { background: #f6f0e4; color: #4d453b; font-weight: 700; }
+    .adm-num-inp { width: 72px; padding: 4px 6px; border-radius: 7px; border: 1px solid rgba(124,108,92,.3); }
+    .adm-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+      background: #e6f0ec; color: #2f6258;
+    }
+    .adm-pill.warn { background: #fbf2db; color: #8c5a12; }
+    .adm-form-grid { display: grid; gap: 10px; max-width: 520px; }
+    .adm-form-grid label { font-size: 0.85rem; font-weight: 700; color: #4f463d; display: block; margin-bottom: 3px; }
+    .adm-toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      padding: 10px 18px; border-radius: 999px; background: rgba(46,52,64,.94); color: #fff;
+      font-size: 0.9rem; z-index: 90;
+    }
+
+    /* Login gate */
+    .adm-gate {
+      position: fixed; inset: 0; background: rgba(34,29,24,.45); backdrop-filter: blur(5px);
+      display: grid; place-items: center; padding: 16px; z-index: 80;
+    }
+    .adm-gate-card {
+      width: min(400px, 100%); background: #fffdf8; border-radius: 20px; padding: 24px;
+      border: 2px solid rgba(124,108,92,.24); box-shadow: 0 20px 50px rgba(32,26,18,.28);
+    }
+  </style>
+</head>
+<body>
+  <!-- Admin Gate -->
+  <div id="adminGate" class="adm-gate">
+    <div class="adm-gate-card">
+      <h1 class="adm-title">🛠️ 小鎮管理後台</h1>
+      <p class="adm-sub" style="margin-bottom:14px;">請輸入管理員密碼（本機預設密碼：<code>admin123</code>）</p>
+      <form id="gateForm" class="adm-form-grid">
+        <input type="password" id="gatePass" class="adm-input" placeholder="管理員密碼" required autofocus />
+        <div id="gateErr" style="color:#b84242;font-size:0.84rem;" class="hidden">密碼錯誤，請再試一次。</div>
+        <button type="submit" class="adm-btn adm-btn-primary" style="justify-content:center;">進入管理頁面</button>
+        <a href="index.html" class="adm-btn" style="justify-content:center;">← 回到紙雕小鎮</a>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Admin Workspace -->
+  <div id="adminApp" class="adm-wrap hidden">
+    <header class="adm-header">
+      <div>
+        <h1 class="adm-title">🛠️ 紙雕小鎮・管理後台</h1>
+        <div id="admModeSub" class="adm-sub">資料來源偵測中…</div>
+      </div>
+      <div class="adm-actions">
+        <button type="button" id="btnRefresh" class="adm-btn">↻ 重新整理</button>
+        <button type="button" id="btnExportCsv" class="adm-btn">⬇ 匯出 CSV</button>
+        <a href="index.html" class="adm-btn adm-btn-primary">← 回到紙雕小鎮</a>
+      </div>
+    </header>
+
+    <section class="adm-stats">
+      <div class="adm-stat-card"><div class="adm-stat-lbl">學生總數</div><div class="adm-stat-val" id="statCount">0</div></div>
+      <div class="adm-stat-card"><div class="adm-stat-lbl">平均正確率</div><div class="adm-stat-val" id="statAcc">0%</div></div>
+      <div class="adm-stat-card"><div class="adm-stat-lbl">最高打字速度</div><div class="adm-stat-val" id="statBestCpm">0</div></div>
+      <div class="adm-stat-card"><div class="adm-stat-lbl">累積總經驗</div><div class="adm-stat-val" id="statXp">0</div></div>
+    </section>
+
+    <div class="adm-tabs">
+      <button type="button" class="adm-tab active" data-tab="students">👥 學生管理</button>
+      <button type="button" class="adm-tab" data-tab="curriculum">🏫 建築教學主題</button>
+      <button type="button" class="adm-tab" data-tab="settings">🤖 AI 與系統設定</button>
+    </div>
+
+    <!-- Tab 1: Students -->
+    <section id="tabStudents" class="adm-card">
+      <div class="adm-toolbar">
+        <input type="search" id="searchInput" class="adm-input" placeholder="搜尋學生姓名…" style="min-width:220px;" />
+        <button type="button" id="btnRefillAllEnergy" class="adm-btn adm-btn-sm">⚡ 全部補滿能量</button>
+      </div>
+      <div class="adm-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>學生姓名</th>
+              <th>等級／階級</th>
+              <th>XP</th>
+              <th>金幣 🪙</th>
+              <th>能量 ⚡</th>
+              <th>字速 / 正確率</th>
+              <th>常見錯字</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="studentsTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 2: Curriculum -->
+    <section id="tabCurriculum" class="adm-card hidden">
+      <h2>🏫 8 棟建築與三年級教學主題總覽</h2>
+      <div class="adm-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>建築</th>
+              <th>店主</th>
+              <th>功能</th>
+              <th>教學主題引導</th>
+              <th>商店道具</th>
+            </tr>
+          </thead>
+          <tbody id="curriculumTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 3: AI & System Settings -->
+    <section id="tabSettings" class="adm-card hidden">
+      <h2>🤖 AI 動態對話與系統設定</h2>
+      <div id="fbStatusBox" class="adm-pill warn" style="margin-bottom:14px;">Firebase 偵測中…</div>
+      <div class="adm-form-grid">
+        <div>
+          <label for="aiProvider">AI 供應商</label>
+          <select id="aiProvider" class="adm-select" style="width:100%;">
+            <option value="gemini">Google Gemini（預設 gemini-flash-lite-latest）</option>
+            <option value="openai">OpenAI（gpt-4o-mini）</option>
+            <option value="claude">Anthropic Claude</option>
+            <option value="custom">自訂 HTTPS 端點</option>
+          </select>
+        </div>
+        <div id="aiBaseUrlWrap" class="hidden">
+          <label for="aiBaseUrl">自訂 HTTPS 端點網址</label>
+          <input type="url" id="aiBaseUrl" class="adm-input" style="width:100%;" placeholder="https://api.example.com/v1/chat/completions" />
+        </div>
+        <div>
+          <label for="aiModel">模型名稱（可留空用預設）</label>
+          <input type="text" id="aiModel" class="adm-input" style="width:100%;" placeholder="gemini-flash-lite-latest" />
+        </div>
+        <div>
+          <label for="aiApiKey">API Key（選填，僅存於此瀏覽器）</label>
+          <input type="password" id="aiApiKey" class="adm-input" style="width:100%;" placeholder="留空則使用後端環境變數金鑰" />
+        </div>
+        <div style="display:flex;gap:8px;margin-top:6px;">
+          <button type="button" id="btnSaveAi" class="adm-btn adm-btn-primary">儲存 AI 設定</button>
+          <button type="button" id="btnClearAi" class="adm-btn adm-btn-danger">清除金鑰</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="admToast" class="adm-toast hidden"></div>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

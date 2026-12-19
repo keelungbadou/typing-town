@@ -1,0 +1,22 @@
+/* Extracted verbatim from 國中會考複習網/styles.css lines 1-21 */
+:root {
+  /* Warm Watercolor Paper Palette (Stitch-compliant: singular muted accent, zero neon, no pure black) */
+  --bg: #faf6f0;
+  --surface: #fffefa;
+  --surface-alt: #f5efe6;
+  --border: rgba(124, 108, 92, 0.18);
+  --border-strong: rgba(124, 108, 92, 0.32);
+  --text: #2e3440;
+  --muted: #6c655d;
+  --primary: #3d7a6e;
+  --primary-hover: #316359;
+  --primary-soft: #e6f0ec;
+  --success: #4a8b6f;
+  --success-soft: #e8f4ee;
+  --warning: #c88a3b;
+  --warning-soft: #fbf2db;
+  --danger: #c65d5d;
+  --danger-soft: #fae8e8;
+  --radius: 20px;
+  --shadow: 0 10px 30px rgba(108, 92, 76, 0.08);
+}

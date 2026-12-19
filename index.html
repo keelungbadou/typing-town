@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>紙雕小鎮：打字物語</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bpmf+Huninn&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "papercraft/": "./vendor/papercraft/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="reference/extracted/theme_tokens.css" />
+  <link rel="stylesheet" href="reference/extracted/leaderboard_plaza_styles.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="tt-body zhuyin-on">
+  <!-- Full-Viewport 3D Papercraft Town Canvas -->
+  <div id="plazaMount" class="tt-plaza-fullscreen" aria-label="3D 紙雕小鎮世界"></div>
+  <!-- Floating Shopkeeper Animated Portraits & Proximity Prompt anchored above buildings -->
+  <div id="buildingMarkersLayer" class="tt-markers-layer" aria-hidden="false"></div>
+
+  <!-- Top Floating HUD: Standalone Leaderboard (Left) + Player Menu (Right) -->
+  <header id="topHud" class="tt-hud hidden">
+    <!-- Standalone Leaderboard Button & CAP-style Drawer (Top-Left) -->
+    <div class="lb-drawer-anchor tt-lb-top-left" id="lbDrawerAnchor">
+      <button type="button" id="btnLeaderboard" class="tt-pill tt-btn tt-lb-trigger" aria-expanded="false" aria-controls="leaderboardListDrawer">📋 榜單</button>
+      <div id="leaderboardListDrawer" class="lb-list-drawer hidden" role="region" aria-label="努力值完整排行榜列表" tabindex="-1"></div>
+    </div>
+
+    <!-- Player Card with Dropdown Menu (Top-Right) -->
+    <div class="tt-player-menu-anchor" id="playerMenuAnchor">
+      <button type="button" id="btnPlayerMenu" class="tt-pill tt-player-pill tt-player-trigger" aria-expanded="false" aria-controls="playerMenuPopover">
+        <span id="hudRankIcon" class="tt-rank-ico">🌱</span>
+        <div class="tt-player-meta">
+          <div class="tt-player-name-row">
+            <strong id="hudName">小鎮旅人</strong>
+            <span id="hudLevel" class="tt-badge">Lv.1</span>
+          </div>
+          <div class="tt-player-sub">
+            <span id="hudXp">0 XP</span> · <span id="hudCoins">🪙 120</span> · <span id="hudEnergy">⚡ 100/100</span> · <span id="hudCombo">🔥 0</span>
+          </div>
+          <div id="hudBuffRow" class="tt-buff-row hidden"></div>
+        </div>
+        <span id="hudMenuBadge" class="tt-menu-caret">☰</span>
+      </button>
+
+      <div id="playerMenuPopover" class="tt-player-popover hidden" role="menu">
+        <div class="tt-pop-grid">
+          <button type="button" id="btnQuests" class="tt-pop-item">📜 任務</button>
+          <button type="button" id="btnBag" class="tt-pop-item">🎒 背包</button>
+          <button type="button" id="btnDecor" class="tt-pop-item">🏠 佈置</button>
+          <button type="button" id="btnWardrobe" class="tt-pop-item">👔 衣櫥</button>
+          <button type="button" id="btnTimeCycle" class="tt-pop-item">☀️ 正午</button>
+          <button type="button" id="btnLangToggle" class="tt-pop-item"><span id="langToggleLabel">🌐 中文</span></button>
+          <button type="button" id="btnZhuyinToggle" class="tt-pop-item active" style="grid-column:1 / -1;"><span id="zhuyinToggleLabel">ㄅ 注音開</span></button>
+        </div>
+        <div class="tt-pop-foot">
+          <button type="button" id="btnLogout" class="tt-pop-logout">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>登出帳號</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Minimal move hint hidden to remove non-essential text -->
+  <div id="moveHintPill" class="hidden"></div>
+
+  <!-- Semi-transparent dark backdrop shown when inside a shop -->
+  <div id="rpgDimBackdrop" class="tt-rpg-dim hidden"></div>
+
+  <!-- Simplified RPG Dialogue Overlay with Animated Shopkeeper Portrait (NO choice cards, NO system badges!) -->
+  <section id="typingPanel" class="tt-rpg-overlay hidden" aria-label="對話視窗">
+    <div id="rpgPortraitWrap" class="tt-rpg-portrait-wrap">
+      <div id="rpgPortraitStage" class="tt-rpg-portrait-stage"></div>
+      <div id="rpgPortraitName" class="tt-rpg-portrait-name">蔡老師</div>
+    </div>
+
+    <div class="tt-typing-panel tt-rpg-box">
+      <div class="tt-panel-head">
+        <div class="tt-npc-id">
+          <div>
+            <div class="tt-npc-name-row">
+              <strong id="npcName">蔡老師</strong>
+              <span id="npcPlace" class="tt-npc-place">小鎮市政廳</span>
+            </div>
+          </div>
+        </div>
+        <div class="tt-panel-head-right">
+          <div id="rpgModeTabs" class="tt-rpg-tabs hidden">
+            <button type="button" id="tabDlgChat" class="tt-rpg-tab active">💬 對話</button>
+            <button type="button" id="tabDlgShop" class="tt-rpg-tab">🛍️ 商店</button>
+            <button type="button" id="tabDlgFarm" class="tt-rpg-tab hidden">🌱 農田</button>
+          </div>
+          <div class="tt-live-metrics">
+            <span id="metricSpeed">0 字/分</span>
+            <span id="metricAcc">100%</span>
+          </div>
+          <button type="button" id="btnCloseTyping" class="tt-icon-btn" title="離開">✕</button>
+        </div>
+      </div>
+
+      <!-- Chat View -->
+      <div id="dlgChatView">
+        <div class="tt-npc-reply-box">
+          <p id="npcReplyText" class="tt-npc-reply">……</p>
+          <p id="npcReplyZh" class="tt-zh-sub hidden"></p>
+          <p id="npcBonusTip" class="tt-bonus-tip hidden"></p>
+        </div>
+
+        <div id="goalBox" class="tt-goal-box">
+          <div class="tt-goal-label">練習句子</div>
+          <div id="goalChars" class="tt-goal-chars"></div>
+          <div id="goalZhSub" class="tt-zh-sub hidden"></div>
+        </div>
+
+        <div class="tt-input-bar">
+          <input
+            type="text"
+            id="typingInput"
+            class="tt-typing-input"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="打字回覆……"
+          />
+          <button type="button" id="btnSubmitTyping" class="tt-btn-primary">送出</button>
+        </div>
+      </div>
+
+      <!-- Shop View (typing-only purchase) -->
+      <div id="dlgShopView" class="hidden">
+        <div id="shopItemsGrid" class="tt-shop-grid"></div>
+        <div class="tt-input-bar" style="margin-top:8px;">
+          <input
+            type="text"
+            id="shopTypingInput"
+            class="tt-typing-input"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="打出商品名稱……"
+          />
+        </div>
+        <div id="shopFeedback" class="tt-feedback"></div>
+      </div>
+
+      <!-- Farm View (only inside Windmill Farm: typing-to-plant & typing-to-harvest!) -->
+      <div id="dlgFarmView" class="hidden">
+        <div id="farmPlotsGrid" class="tt-farm-grid"></div>
+        <div class="tt-input-bar" style="margin-top:8px;">
+          <input
+            type="text"
+            id="farmTypingInput"
+            class="tt-typing-input"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="打種子名稱種下，長好打「收成」……"
+          />
+        </div>
+        <div id="farmFeedback" class="tt-feedback"></div>
+      </div>
+
+      <div id="typingFeedback" class="tt-feedback"></div>
+      <div id="coinRewardBar" class="tt-coin-reward hidden">
+        <span id="coinRewardText">🪙 +20</span>
+        <button type="button" id="btnRewardWardrobe" class="tt-btn-sm tt-reward-btn">👔 換裝</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Decor Shop Modal (typing-only purchase to place props in town!) -->
+  <div id="decorModal" class="tt-modal-backdrop hidden">
+    <div class="tt-modal-card tt-modal-wide">
+      <div class="tt-modal-head">
+        <h2 class="hand-title">🏠 小鎮佈置商店</h2>
+        <button type="button" class="tt-icon-btn" data-close-modal="decorModal">✕</button>
+      </div>
+      <div id="decorCoinsBanner" class="tt-bag-energy">🪙 目前金幣：120</div>
+      <div id="decorGrid" class="tt-decor-grid"></div>
+      <div class="tt-input-bar" style="margin-top:10px;">
+        <input
+          type="text"
+          id="decorTypingInput"
+          class="tt-typing-input"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="打出物件名稱購買並擺進小鎮……"
+        />
+      </div>
+      <div id="decorFeedback" class="tt-feedback"></div>
+    </div>
+  </div>
+
+  <!-- Quests Modal -->
+  <div id="questsModal" class="tt-modal-backdrop hidden">
+    <div class="tt-modal-card tt-modal-wide">
+      <div class="tt-modal-head">
+        <h2 class="hand-title">📜 小鎮任務表</h2>
+        <button type="button" class="tt-icon-btn" data-close-modal="questsModal">✕</button>
+      </div>
+      <div id="questsList" class="tt-list-col"></div>
+    </div>
+  </div>
+
+  <!-- Inventory / Bag Modal (typing-only use!) -->
+  <div id="bagModal" class="tt-modal-backdrop hidden">
+    <div class="tt-modal-card tt-modal-wide">
+      <div class="tt-modal-head">
+        <h2 class="hand-title">🎒 我的背包</h2>
+        <button type="button" class="tt-icon-btn" data-close-modal="bagModal">✕</button>
+      </div>
+      <div id="bagEnergyBanner" class="tt-bag-energy">⚡ 目前能量：100 / 100</div>
+      <div id="bagList" class="tt-list-col"></div>
+      <div id="bagTypingWrap" class="tt-input-bar hidden" style="margin-top:10px;">
+        <input
+          type="text"
+          id="bagTypingInput"
+          class="tt-typing-input"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="打出道具名稱使用（例如：奶油可頌），按 Enter 使用…"
+        />
+      </div>
+      <div id="bagFeedback" class="tt-feedback"></div>
+    </div>
+  </div>
+
+  <!-- Auth / Login Gate -->
+  <div id="authOverlay" class="tt-modal-backdrop">
+    <div class="tt-modal-card tt-auth-card">
+      <div class="tt-brand">
+        <div class="tt-brand-ico">🏘️</div>
+        <div>
+          <h1 class="hand-title">紙雕小鎮：打字物語</h1>
+          <p class="muted">用打字探索 3D 手作小鎮 · AI 動態對話 · 中英雙語練習</p>
+        </div>
+      </div>
+
+      <div id="authModeNotice" class="tt-notice-pill">正在偵測 Firebase 連線狀態…</div>
+
+      <div class="tt-quick-guest">
+        <label for="guestNickname">快速開始（輸入暱稱直接玩）</label>
+        <div class="tt-guest-row">
+          <input type="text" id="guestNickname" maxlength="16" placeholder="例如：小宇、Mina" />
+          <button type="button" id="btnGuestEnter" class="tt-btn-primary">進入小鎮</button>
+        </div>
+      </div>
+
+      <div class="tt-divider"><span>或使用帳號登入（Firebase / 本機）</span></div>
+
+      <div class="tt-auth-tabs">
+        <button type="button" id="tabLogin" class="tt-tab active">登入</button>
+        <button type="button" id="tabRegister" class="tt-tab">註冊</button>
+      </div>
+
+      <form id="authForm" class="tt-form">
+        <input type="text" id="authDisplayName" class="hidden" placeholder="學生姓名／暱稱" />
+        <input type="email" id="authEmail" required placeholder="電子信箱（Email）" autocomplete="username" />
+        <input type="password" id="authPassword" required minlength="6" placeholder="密碼（至少 6 碼）" autocomplete="current-password" />
+        <div id="authError" class="tt-form-error hidden"></div>
+        <button type="submit" id="btnAuthSubmit" class="tt-btn-primary tt-btn-full">登入小鎮</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div id="leaderboardModal" class="tt-modal-backdrop hidden">
+    <div class="tt-modal-card">
+      <div class="tt-modal-head">
+        <h2 class="hand-title">🏆 小鎮打字榮譽排行榜</h2>
+        <button type="button" class="tt-icon-btn" data-close-modal="leaderboardModal">✕</button>
+      </div>
+      <div id="leaderboardBody" class="tt-board-list"></div>
+    </div>
+  </div>
+
+  <!-- AI Settings Modal (比照會考網 API Key 設定方式) -->
+  <div id="aiSettingsModal" class="tt-modal-backdrop hidden">
+    <div class="tt-modal-card">
+      <div class="tt-modal-head">
+        <h2 class="hand-title">🤖 AI 動態對話設定</h2>
+        <button type="button" class="tt-icon-btn" data-close-modal="aiSettingsModal">✕</button>
+      </div>
+      <p class="muted" style="margin-bottom:12px;">
+        比照會考網機制：若後端環境已設定站方金鑰將自動連線；您也可以在此填入個人 API Key（僅存於本機瀏覽器），讓每位 NPC 每次對話都由 AI 即時生成。
+      </p>
+      <div class="tt-form">
+        <label for="aiProvider">AI 供應商</label>
+        <select id="aiProvider">
+          <option value="gemini">Google Gemini（建議 gemini-2.5-flash）</option>
+          <option value="openai">OpenAI（gpt-4o-mini）</option>
+          <option value="claude">Anthropic Claude（claude-3-5-haiku-latest）</option>
+          <option value="custom">自訂 OpenAI 相容端點</option>
+        </select>
+        <label for="aiBaseUrl" id="aiBaseUrlLabel" class="hidden">自訂 HTTPS 端點網址</label>
+        <input type="url" id="aiBaseUrl" class="hidden" placeholder="https://api.example.com/v1/chat/completions" />
+        <label for="aiModel">模型名稱（可留空使用預設）</label>
+        <input type="text" id="aiModel" placeholder="例如：gemini-2.5-flash" />
+        <label for="aiApiKey">API Key</label>
+        <input type="password" id="aiApiKey" placeholder="留空則使用站方後端或本地動態句庫" />
+        <div class="tt-btn-row">
+          <button type="button" id="btnClearAiKey" class="tt-pill tt-btn">清除金鑰</button>
+          <button type="button" id="btnSaveAiKey" class="tt-btn-primary">儲存設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="tt-toast hidden"></div>
+
+  <script defer src="papercraft_plaza.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

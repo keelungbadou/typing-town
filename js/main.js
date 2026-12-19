@@ -1,0 +1,1322 @@
+// 《紙雕小鎮：打字物語》主控制器
+// 特色：真實建築座標觸發 + 伴讀動態立繪 RPG 對話框（無選項純打字）+ 連續 AI 對話 + 能量/任務/背包系統
+import {
+  DIFFICULTY_META,
+  TOWN_LANDMARKS,
+  ALL_SHOP_ITEMS,
+  DECOR_SHOP_ITEMS,
+  TOWN_QUESTS,
+  resolveLandmarkByPos,
+  getLandmarkByKey,
+  buildLocalFallbackReply,
+} from "./town_data.js";
+import {
+  compareTypingProgress,
+  attachImeSafeInput,
+  calcSpeedMetric,
+  calcLevelFromXp,
+  getRankTitle,
+} from "./typing_engine.js";
+import {
+  getAuthMode,
+  getCurrentSessionProfile,
+  loginWithEmail,
+  registerWithEmail,
+  loginAsGuest,
+  saveProfile,
+  fetchLeaderboard,
+  signOutPlayer,
+} from "./firebase_client.js";
+
+const AI_CFG_KEY = "typing_town_ai_cfg_v1";
+const TIME_MODES = ["morning", "day", "sunset", "night"];
+const TIME_LABELS = { morning: "🌅 早晨", day: "☀️ 正午", sunset: "🌇 黃昏", night: "🌙 星空" };
+
+let profile = null;
+let plaza = null;
+let timeIdx = 1;
+let authTab = "login";
+
+const keysDown = new Set();
+let nearestZone = null;
+let proxTimer = null;
+
+// RPG Dialogue state
+let panelOpen = false;
+let activeLandmark = null;
+let currentGoal = null;
+let portraitPose = "idle";
+let npcHistory = {}; // { landmarkKey: [{role, text}] }
+let imeBinding = null;
+let toastTimer = null;
+let lastRewardAt = 0;
+let lastSubmittedText = "";
+let markerRaf = 0;
+let markerEls = {};
+let poseTimer = 0;
+let farmTickTimer = 0;
+const POSES = ["idle", "happy", "think"];
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg, ms = 2600) {
+  const el = $("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), ms);
+}
+
+function getAiConfig() {
+  try {
+    const raw = localStorage.getItem(AI_CFG_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveAiConfig(cfg) {
+  try {
+    if (!cfg || !cfg.apiKey) localStorage.removeItem(AI_CFG_KEY);
+    else localStorage.setItem(AI_CFG_KEY, JSON.stringify(cfg));
+  } catch {}
+}
+
+function ensureProfileDefaults(p) {
+  if (p.energy === undefined) p.energy = 100;
+  if (!p.maxEnergy) p.maxEnergy = 100;
+  if (p.xpBuffRounds === undefined) p.xpBuffRounds = 0;
+  if (!p.xpBuffMult) p.xpBuffMult = 1;
+  if (p.coinBuffRounds === undefined) p.coinBuffRounds = 0;
+  if (!p.coinBuffMult) p.coinBuffMult = 1;
+  if (!p.inventory || typeof p.inventory !== "object") p.inventory = {};
+  if (!p.questStats || typeof p.questStats !== "object") {
+    p.questStats = { rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 };
+  }
+  if (!Array.isArray(p.claimedQuests)) p.claimedQuests = [];
+  if (!Array.isArray(p.farmPlots) || p.farmPlots.length !== 4) p.farmPlots = [null, null, null, null];
+  if (p.zhuyin === undefined) p.zhuyin = true;
+  if (![1, 2, 3].includes(Number(p.difficulty))) p.difficulty = 1;
+  if (!p.weakChars) p.weakChars = {};
+  if (!p.affinity) p.affinity = {};
+  return p;
+}
+
+function getAutoDifficulty() {
+  const { level } = calcLevelFromXp(profile?.xp || 0);
+  if (level >= 5) return 3;
+  if (level >= 3) return 2;
+  return 1;
+}
+
+function getTopWeakChars(n = 3) {
+  if (!profile?.weakChars) return [];
+  return Object.entries(profile.weakChars)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .map(([c]) => c);
+}
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, (m) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[m]));
+}
+
+function renderPortrait(landmark, pose = "idle") {
+  portraitPose = pose;
+  const stage = $("rpgPortraitStage");
+  const nameEl = $("rpgPortraitName");
+  if (!stage || !landmark) return;
+  nameEl.textContent = profile?.lang === "en" ? `${landmark.npcNameEn} (${landmark.npcNameZh})` : landmark.npcNameZh;
+  if (landmark.portrait?.type === "live") {
+    stage.innerHTML = `<div class="tt-anim-viewport pose-${pose}"><img class="tt-anim-strip" src="${landmark.portrait.sheet}" alt="${escapeHtml(landmark.npcNameZh)}" /></div>`;
+  } else {
+    stage.innerHTML = `<div class="tt-grid-sprite pose-${pose}" style="background-image:url('${landmark.portrait.sheet}');"></div>`;
+  }
+}
+
+function renderHud() {
+  if (!profile) return;
+  const rank = getRankTitle(profile.xp);
+  const { level } = calcLevelFromXp(profile.xp);
+  $("hudRankIcon").textContent = rank.icon;
+  $("hudName").textContent = profile.displayName || "小鎮旅人";
+  $("hudLevel").textContent = `Lv.${level} ${rank.title}`;
+  $("hudXp").textContent = `${profile.xp || 0} XP`;
+  $("hudCoins").textContent = `🪙 ${profile.coins || 0}`;
+  $("hudEnergy").textContent = `⚡ ${profile.energy}/${profile.maxEnergy}`;
+  $("hudCombo").textContent = `🔥 ${profile.combo || 0}`;
+
+  // Active Buff pills
+  const buffRow = $("hudBuffRow");
+  const pills = [];
+  if (profile.xpBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📘 XP×${profile.xpBuffMult} (${profile.xpBuffRounds})</span>`);
+  if (profile.coinBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📒 金幣×${profile.coinBuffMult} (${profile.coinBuffRounds})</span>`);
+  if (pills.length) {
+    buffRow.innerHTML = pills.join("");
+    buffRow.classList.remove("hidden");
+  } else {
+    buffRow.classList.add("hidden");
+  }
+
+  // Quest claimable dot indicator
+  const hasClaimable = TOWN_QUESTS.some((q) => !profile.claimedQuests.includes(q.id) && (profile.questStats[q.metric] || 0) >= q.target);
+  $("btnQuests").textContent = hasClaimable ? "📜 任務 ●" : "📜 任務";
+  $("hudMenuBadge").textContent = hasClaimable ? "☰ ●" : "☰";
+
+  $("langToggleLabel").textContent = profile.lang === "en" ? "🌐 EN+中譯" : "🌐 中文";
+  const zOn = profile.zhuyin !== false;
+  document.body.classList.toggle("zhuyin-on", zOn);
+  $("btnZhuyinToggle").classList.toggle("active", zOn);
+  $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音開" : "ㄅ 注音關";
+  $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
+}
+
+function closePlayerMenu() {
+  $("playerMenuPopover")?.classList.add("hidden");
+  $("btnPlayerMenu")?.setAttribute("aria-expanded", "false");
+}
+
+function handleGodzillaAttack() {
+  if (!profile) return;
+  const destroyed = [];
+  // 1) 優先破壞 1 個學生自購的非 NPC 佈置物件
+  const removedProp = plaza?.removeRandomUserProp?.();
+  if (removedProp) {
+    const meta = DECOR_SHOP_ITEMS.find((d) => d.type === removedProp.type);
+    destroyed.push(meta ? `${meta.emoji} ${meta.nameZh}` : "1 個佈置物件");
+  }
+  // 2) 也會踩壞 1 塊正在種植的作物
+  const plantedIndices = (profile.farmPlots || []).map((s, i) => (s ? i : -1)).filter((i) => i >= 0);
+  if (plantedIndices.length > 0) {
+    const targetIdx = plantedIndices[Math.floor(Math.random() * plantedIndices.length)];
+    const slot = profile.farmPlots[targetIdx];
+    const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot?.cropId);
+    profile.farmPlots[targetIdx] = null;
+    destroyed.push(crop ? `${crop.emoji} ${crop.nameZh}` : "1 塊田的作物");
+    saveProfile(profile);
+    if (panelOpen && !$("dlgFarmView").classList.contains("hidden")) renderFarmPlots("");
+  }
+  if (destroyed.length > 0) {
+    showToast(`🦖 吉古拉亂入！踩壞了 ${destroyed.join(" 和 ")}！快打字賺金幣重建吧！`, 5000);
+  } else {
+    showToast("🦖 吉古拉來亂入啦！還好這次沒有東西被踩壞！", 4000);
+  }
+}
+
+async function mountTown() {
+  if (typeof window.mountPapercraftMiiPlaza !== "function") {
+    showToast("找不到 papercraft_plaza.js");
+    return;
+  }
+  // 只保留玩家自己的角色，去掉非 NPC 的多餘路人娃娃
+  const items = [{
+    rank: 1,
+    fullName: profile.displayName || "小鎮旅人",
+    nobilityTitle: getRankTitle(profile.xp || 0).title,
+    xp: profile.xp || 0,
+    isMe: true,
+    isChampion: false,
+    role: "student",
+    paperDoll: profile.paperDoll || null,
+    ownedWardrobe: profile.ownedWardrobe || [],
+  }];
+
+  let defaultSceneEdits = null;
+  try {
+    const sResp = await fetch("./js/default_plaza_scene.json");
+    if (sResp.ok) defaultSceneEdits = await sResp.json();
+  } catch {}
+
+  plaza = await window.mountPapercraftMiiPlaza($("plazaMount"), items, {
+    gameMode: true,
+    keepOnlyCoreBuildings: true,
+    playerSpeed: 8.8,
+    timeOfDay: TIME_MODES[timeIdx],
+    defaultSceneEdits,
+    sceneEdits: profile.sceneEdits || null,
+    onSaveSceneEdits: (edits) => {
+      profile.sceneEdits = edits;
+      saveProfile(profile);
+    },
+    onOpenWardrobe: openWardrobeModal,
+    onGodzillaAttack: handleGodzillaAttack,
+  });
+
+  if (plaza) {
+    plaza.applyTimeOfDay?.(TIME_MODES[timeIdx]);
+    plaza.teleportPlayerToZone?.("plaza");
+    buildBuildingMarkers();
+    startProximityLoop();
+    startMarkerProjectionLoop();
+    startRandomPoseLoop();
+  }
+}
+
+function buildBuildingMarkers() {
+  const layer = $("buildingMarkersLayer");
+  if (!layer) return;
+  layer.innerHTML = "";
+  markerEls = {};
+  for (const lm of TOWN_LANDMARKS) {
+    const el = document.createElement("div");
+    el.className = "tt-bldg-marker";
+    const avatarHtml = lm.portrait?.type === "live"
+      ? `<div class="tt-anim-viewport pose-idle"><img class="tt-anim-strip" src="${lm.portrait.sheet}" alt="${escapeHtml(lm.npcNameZh)}" /></div>`
+      : `<div class="tt-grid-sprite pose-idle" style="background-image:url('${lm.portrait.sheet}');"></div>`;
+    el.innerHTML = `
+      <div class="tt-bldg-prompt hidden">${escapeHtml(lm.nameZh)} · Enter 互動</div>
+      <div class="tt-bldg-avatar">${avatarHtml}</div>
+    `;
+    layer.appendChild(el);
+    markerEls[lm.key] = el;
+  }
+}
+
+function startRandomPoseLoop() {
+  if (poseTimer) clearInterval(poseTimer);
+  poseTimer = setInterval(() => {
+    // 建築上方店主頭像隨機切換動作
+    for (const lm of TOWN_LANDMARKS) {
+      const el = markerEls[lm.key];
+      if (!el) continue;
+      if (Math.random() < 0.45) {
+        const vp = el.querySelector(".tt-anim-viewport, .tt-grid-sprite");
+        if (vp) {
+          const next = POSES[Math.floor(Math.random() * POSES.length)];
+          vp.classList.remove("pose-idle", "pose-happy", "pose-think", "pose-sleep");
+          vp.classList.add(`pose-${next}`);
+        }
+      }
+    }
+    // 店內對話框立繪隨機切換動作
+    if (panelOpen && activeLandmark) {
+      const next = POSES[Math.floor(Math.random() * POSES.length)];
+      renderPortrait(activeLandmark, next);
+    }
+  }, 3600);
+}
+
+function startMarkerProjectionLoop() {
+  if (markerRaf) cancelAnimationFrame(markerRaf);
+  const tick = () => {
+    markerRaf = requestAnimationFrame(tick);
+    if (!plaza || !plaza.projectWorldToScreen) return;
+    const hideAll = !isAnyModalClosed();
+    for (const lm of TOWN_LANDMARKS) {
+      const el = markerEls[lm.key];
+      if (!el) continue;
+      const isActiveShop = Boolean(panelOpen && activeLandmark && activeLandmark.key === lm.key);
+      el.classList.toggle("is-active-shop", isActiveShop);
+      if (hideAll || (panelOpen && !isActiveShop)) {
+        el.style.opacity = "0";
+        continue;
+      }
+      // 將頭像偏移到建築右側旁邊，不擋住屋頂、煙囪與建築本身
+      const p = plaza.projectWorldToScreen(lm.coords.x + 5.2, Math.max(3.6, (lm.coords.roofY || 6.2) - 1.2), lm.coords.z);
+      if (!p.visible || p.x < -80 || p.x > window.innerWidth + 80 || p.y < -80 || p.y > window.innerHeight + 80) {
+        el.style.opacity = "0";
+        continue;
+      }
+      el.style.opacity = "1";
+      el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -100%)`;
+      const isNear = Boolean(!panelOpen && nearestZone && nearestZone.key === lm.key);
+      el.classList.toggle("is-near", isNear);
+      const pr = el.querySelector(".tt-bldg-prompt");
+      if (pr) pr.classList.toggle("hidden", !isNear);
+    }
+  };
+  tick();
+}
+
+// 嚴格依玩家真實座標與預設佈局建築位置判斷（走到哪一棟門口才出現！）
+function updateProximity() {
+  if (!plaza || panelOpen) {
+    nearestZone = null;
+    return;
+  }
+  const pos = plaza.getPlayerPos?.();
+  const hit = pos ? resolveLandmarkByPos(pos.x, pos.z) : null;
+  nearestZone = hit;
+
+  document.querySelectorAll(".tt-nav-chip").forEach((c) => {
+    c.classList.toggle("is-near", nearestZone && c.getAttribute("data-goto-zone") === nearestZone.key);
+  });
+}
+
+function startProximityLoop() {
+  if (proxTimer) clearInterval(proxTimer);
+  proxTimer = setInterval(updateProximity, 180);
+}
+
+function isAnyModalClosed() {
+  return (
+    $("authOverlay").classList.contains("hidden") &&
+    $("questsModal").classList.contains("hidden") &&
+    $("bagModal").classList.contains("hidden") &&
+    $("decorModal").classList.contains("hidden") &&
+    $("aiSettingsModal").classList.contains("hidden") &&
+    !document.getElementById("paperDollWardrobeOverlay")
+  );
+}
+
+function syncMovementInput() {
+  if (!plaza || panelOpen || !isAnyModalClosed()) {
+    plaza?.setPlayerMoveInput?.(0, 0);
+    return;
+  }
+  let mx = 0;
+  let mz = 0;
+  if (keysDown.has("KeyA") || keysDown.has("ArrowLeft")) mx -= 1;
+  if (keysDown.has("KeyD") || keysDown.has("ArrowRight")) mx += 1;
+  if (keysDown.has("KeyW") || keysDown.has("ArrowUp")) mz += 1;
+  if (keysDown.has("KeyS") || keysDown.has("ArrowDown")) mz -= 1;
+  plaza.setPlayerMoveInput?.(mx, mz);
+}
+
+function setFeedback(text, isErr = false) {
+  const el = $("typingFeedback");
+  el.textContent = text || "";
+  el.classList.toggle("is-err", isErr);
+}
+
+async function fetchNpcDialogue(landmark, userText = "") {
+  const lang = profile?.lang || "zh";
+  const difficulty = getAutoDifficulty();
+  const tod = TIME_MODES[timeIdx];
+  const weakChars = getTopWeakChars(3);
+  const hist = npcHistory[landmark.key] || [];
+  const customAi = getAiConfig();
+
+  const activeQuestsSummary = TOWN_QUESTS
+    .filter((q) => !profile?.claimedQuests?.includes(q.id))
+    .map((q) => `${q.titleZh}(${Math.min(q.target, profile?.questStats?.[q.metric] || 0)}/${q.target},獎勵${q.rewardCoins}金幣)`)
+    .join("、");
+  const worldContext = `玩家目前金幣:${profile?.coins || 0}、能量:${profile?.energy || 0}/${profile?.maxEnergy || 100}。未完成任務:${activeQuestsSummary || "全部完成"}。商店特色:麵包店(佳穎)賣麵包補能量、書局(子晴)賣魔法書加成XP與金幣、市政廳(蔡老師)看任務、市集(宥廷)換裝。`;
+
+  try {
+    const resp = await fetch("/api/npc-chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        lang,
+        difficulty,
+        npcName: lang === "en" ? landmark.npcNameEn : landmark.npcNameZh,
+        persona: landmark.persona,
+        landmarkName: lang === "en" ? landmark.nameEn : landmark.nameZh,
+        timeOfDay: tod,
+        lessonTheme: landmark.lessonTheme || "生活小常識",
+        userText,
+        weakChars,
+        worldContext,
+        history: hist.slice(-6),
+        customAi,
+      }),
+    });
+    if (resp.ok) {
+      const json = await resp.json();
+      if (json && json.ok && json.data && json.data.npcReply) {
+        return { source: json.source || "ai", ...json.data };
+      }
+    }
+  } catch {}
+
+  return buildLocalFallbackReply({ landmark, lang, difficulty, userText, weakChars });
+}
+
+function renderGoalSentence(typed = "") {
+  const box = $("goalBox");
+  const charsEl = $("goalChars");
+  const zhSubEl = $("goalZhSub");
+  if (!currentGoal || !currentGoal.sentence) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  const lang = profile?.lang || "zh";
+  const tgt = currentGoal.sentence;
+  const trimmed = String(typed || "").trim();
+
+  // 如果學生正在自由輸入「完全不同」的句子（第一個字就不一樣），就不要把上方建議句刷紅抖動！
+  const firstTgt = tgt.replace(/[\s，。！？、]/g, "")[0] || "";
+  const firstTyped = trimmed.replace(/[\s，。！？、]/g, "")[0] || "";
+  const isFreeTyping = trimmed.length > 0 && firstTgt && (lang === "en" ? firstTgt.toLowerCase() !== firstTyped.toLowerCase() : firstTgt !== firstTyped);
+
+  if (isFreeTyping || !trimmed) {
+    charsEl.innerHTML = [...tgt].map((ch) => `<span class="tt-ch-pending">${escapeHtml(ch)}</span>`).join("");
+    $("metricAcc").textContent = isFreeTyping ? "自由輸入" : "100%";
+  } else {
+    const cmp = compareTypingProgress(tgt, typed, { loose: true, lang });
+    charsEl.innerHTML = [...tgt].map((ch, i) => {
+      const st = cmp.states[i] || "pending";
+      const cls = st === "ok" ? "tt-ch-ok" : st === "err" ? "tt-ch-err" : "tt-ch-pending";
+      return `<span class="${cls}">${escapeHtml(ch)}</span>`;
+    }).join("");
+    $("metricAcc").textContent = `${cmp.accuracy}%`;
+  }
+
+  if (currentGoal.zhSub) {
+    zhSubEl.textContent = currentGoal.zhSub;
+    zhSubEl.classList.remove("hidden");
+  } else {
+    zhSubEl.classList.add("hidden");
+  }
+}
+
+function applyDialoguePayload(data) {
+  $("npcReplyText").textContent = data.npcReply || "";
+  const zhEl = $("npcReplyZh");
+  if (data.npcReplyZh) {
+    zhEl.textContent = data.npcReplyZh;
+    zhEl.classList.remove("hidden");
+  } else {
+    zhEl.classList.add("hidden");
+  }
+
+  const tipEl = $("npcBonusTip");
+  if (data.bonusTip) {
+    tipEl.textContent = `💡 ${data.bonusTip}`;
+    tipEl.classList.remove("hidden");
+  } else {
+    tipEl.classList.add("hidden");
+  }
+
+  currentGoal = data.typingGoal || null;
+  $("typingInput").value = "";
+  renderGoalSentence("");
+  renderPortrait(activeLandmark, data.mood === "happy" ? "happy" : "idle");
+  imeBinding?.resetTimer?.();
+}
+
+function switchDlgTab(tab) {
+  const isShop = tab === "shop";
+  const isFarm = tab === "farm";
+  $("tabDlgChat").classList.toggle("active", !isShop && !isFarm);
+  $("tabDlgShop").classList.toggle("active", isShop);
+  $("tabDlgFarm").classList.toggle("active", isFarm);
+  $("dlgChatView").classList.toggle("hidden", isShop || isFarm);
+  $("dlgShopView").classList.toggle("hidden", !isShop);
+  $("dlgFarmView").classList.toggle("hidden", !isFarm);
+  if (farmTickTimer) { clearInterval(farmTickTimer); farmTickTimer = 0; }
+
+  if (isShop) {
+    $("shopTypingInput").value = "";
+    $("shopFeedback").textContent = "";
+    renderShopItems("");
+    setTimeout(() => $("shopTypingInput")?.focus(), 40);
+  } else if (isFarm) {
+    $("farmTypingInput").value = "";
+    $("farmFeedback").textContent = "";
+    renderFarmPlots("");
+    farmTickTimer = setInterval(() => {
+      if (panelOpen && !$("dlgFarmView").classList.contains("hidden")) {
+        renderFarmPlots($("farmTypingInput")?.value || "");
+      }
+    }, 1000);
+    setTimeout(() => $("farmTypingInput")?.focus(), 40);
+  } else {
+    setTimeout(() => $("typingInput")?.focus(), 40);
+  }
+}
+
+function renderFarmPlots(typed = "") {
+  const grid = $("farmPlotsGrid");
+  if (!grid || !profile) return;
+  const now = Date.now();
+  grid.innerHTML = profile.farmPlots.map((slot, i) => {
+    if (!slot) {
+      return `<div class="tt-farm-card"><strong>🌱 第 ${i + 1} 塊田</strong><span class="muted">空著（打種子名稱種下）</span></div>`;
+    }
+    const seed = ALL_SHOP_ITEMS.find((x) => x.id === slot.seedId);
+    const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot.cropId);
+    const totalMs = (seed?.growSec || 20) * 1000;
+    const elapsed = Math.max(0, now - slot.plantedAt);
+    const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
+    const remSec = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+    const ready = elapsed >= totalMs;
+    return `
+      <div class="tt-farm-card ${ready ? "is-ready" : ""}">
+        <strong>${crop?.emoji || "🌾"} ${escapeHtml(crop?.nameZh || "作物")}</strong>
+        <span>${ready ? "長好囉！打「收成」" : `還要 ${remSec} 秒長大`}</span>
+        <div class="tt-farm-bar"><div class="tt-farm-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function handleFarmTypingSubmit(rawValue) {
+  const val = String(rawValue || "").trim();
+  if (!val) return;
+  const fb = $("farmFeedback");
+  const now = Date.now();
+
+  if (val === "收成") {
+    let harvested = 0;
+    const gainedNames = [];
+    profile.farmPlots = profile.farmPlots.map((slot) => {
+      if (!slot) return null;
+      const seed = ALL_SHOP_ITEMS.find((x) => x.id === slot.seedId);
+      const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot.cropId);
+      const totalMs = (seed?.growSec || 20) * 1000;
+      if (now - slot.plantedAt >= totalMs && crop) {
+        profile.inventory[crop.id] = (profile.inventory[crop.id] || 0) + 1;
+        harvested++;
+        gainedNames.push(crop.nameZh);
+        return null;
+      }
+      return slot;
+    });
+    if (harvested === 0) {
+      fb.textContent = "還沒長好喔，再等一下下！";
+      fb.classList.add("is-err");
+    } else {
+      await saveProfile(profile);
+      renderHud();
+      fb.textContent = `🎉 收成了 ${gainedNames.join("、")}，已放進背包！`;
+      fb.classList.remove("is-err");
+      showToast(`🌾 收成了 ${gainedNames.join("、")}！`);
+      renderPortrait(activeLandmark, "happy");
+    }
+    $("farmTypingInput").value = "";
+    renderFarmPlots("");
+    return;
+  }
+
+  // Plant a seed from inventory
+  const seed = ALL_SHOP_ITEMS.find((x) => x.isSeed && (x.nameZh === val || x.nameEn.toLowerCase() === val.toLowerCase()));
+  if (!seed) {
+    fb.textContent = "請打種子名稱（例如：小麥種子），或打「收成」！";
+    fb.classList.add("is-err");
+    return;
+  }
+  if (!(profile.inventory[seed.id] > 0)) {
+    fb.textContent = `背包沒有${seed.nameZh}喔，先去商店分頁買種子吧！`;
+    fb.classList.add("is-err");
+    return;
+  }
+  const emptyIdx = profile.farmPlots.findIndex((s) => !s);
+  if (emptyIdx === -1) {
+    fb.textContent = "4 塊田都種滿囉，先打「收成」吧！";
+    fb.classList.add("is-err");
+    return;
+  }
+  profile.inventory[seed.id] -= 1;
+  profile.farmPlots[emptyIdx] = { seedId: seed.id, cropId: seed.cropId, plantedAt: now };
+  await saveProfile(profile);
+  $("farmTypingInput").value = "";
+  fb.textContent = `🌱 已種下「${seed.nameZh}」，${seed.growSec} 秒後就能收成！`;
+  fb.classList.remove("is-err");
+  renderFarmPlots("");
+}
+
+function openDecorModal(typed = "") {
+  const modal = $("decorModal");
+  const grid = $("decorGrid");
+  modal.classList.remove("hidden");
+  $("decorCoinsBanner").textContent = `🪙 目前金幣：${profile.coins || 0}`;
+  const norm = String(typed || "").trim();
+  grid.innerHTML = DECOR_SHOP_ITEMS.map((d) => {
+    const isMatch = norm && d.nameZh.startsWith(norm);
+    return `
+      <div class="tt-decor-card ${isMatch ? "is-match" : ""}">
+        <span class="tt-decor-ico">${d.emoji}</span>
+        <strong>${escapeHtml(d.nameZh)}</strong>
+        <span class="tt-decor-price">🪙 ${d.price}</span>
+      </div>
+    `;
+  }).join("");
+  setTimeout(() => $("decorTypingInput")?.focus(), 40);
+}
+
+async function handleDecorTypingSubmit(rawValue) {
+  const val = String(rawValue || "").trim();
+  if (!val) return;
+  const fb = $("decorFeedback");
+  const item = DECOR_SHOP_ITEMS.find((d) => d.nameZh === val);
+  if (!item) {
+    fb.textContent = "找不到這個物件，請打出完整名稱！";
+    fb.classList.add("is-err");
+    return;
+  }
+  if ((profile.coins || 0) < item.price) {
+    fb.textContent = `金幣還差 ${item.price - (profile.coins || 0)} 🪙，多聊天賺金幣吧！`;
+    fb.classList.add("is-err");
+    return;
+  }
+  const ok = plaza?.buyAndPlacePropNearPlayer?.(item.type);
+  if (!ok) {
+    fb.textContent = "這裡擺不下去，換個位置試試！";
+    fb.classList.add("is-err");
+    return;
+  }
+  profile.coins -= item.price;
+  await saveProfile(profile);
+  renderHud();
+  $("decorTypingInput").value = "";
+  fb.textContent = `✅ 已購買「${item.nameZh}」，擺進你的小鎮囉！`;
+  fb.classList.remove("is-err");
+  showToast(`🏠 新佈置：${item.emoji} ${item.nameZh}！`);
+  openDecorModal("");
+}
+
+function renderShopItems(typed = "") {
+  const grid = $("shopItemsGrid");
+  if (!grid || !activeLandmark) return;
+  const items = activeLandmark.shopItems || [];
+  const norm = String(typed || "").trim().toLowerCase();
+  grid.innerHTML = items.map((it) => {
+    const nm = profile?.lang === "en" ? it.nameEn : it.nameZh;
+    const isMatch = norm && nm.toLowerCase().startsWith(norm);
+    return `
+      <div class="tt-shop-card ${isMatch ? "is-match" : ""}">
+        <div class="tt-shop-head">
+          <span class="tt-shop-emoji">${it.emoji}</span>
+          <span>${escapeHtml(nm)}</span>
+        </div>
+        <div class="tt-shop-desc">${escapeHtml(it.descZh)}</div>
+        <div class="tt-shop-foot">
+          <span class="tt-shop-price">🪙 ${it.price}</span>
+          <span class="tt-shop-type-hint">打字購買</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+  if (items.length > 0 && $("shopTypingInput")) {
+    const sample = profile?.lang === "en" ? items[0].nameEn : items[0].nameZh;
+    $("shopTypingInput").placeholder = `打出商品名稱購買（例如：${sample}），按 Enter 結帳…`;
+  }
+}
+
+async function handleShopTypingSubmit(rawValue) {
+  if (!activeLandmark) return;
+  const val = String(rawValue || "").trim();
+  if (!val) return;
+  const items = activeLandmark.shopItems || [];
+  const item = items.find((x) =>
+    x.nameZh === val || x.nameEn.toLowerCase() === val.toLowerCase()
+  );
+  const fb = $("shopFeedback");
+  if (!item) {
+    fb.textContent = "找不到這個商品喔，請完整打出商品名稱再按 Enter！";
+    fb.classList.add("is-err");
+    return;
+  }
+  if ((profile.coins || 0) < item.price) {
+    fb.textContent = `金幣不夠喔！還差 ${item.price - profile.coins} 🪙，先去聊天打字賺金幣吧！`;
+    fb.classList.add("is-err");
+    return;
+  }
+  profile.coins -= item.price;
+  profile.inventory[item.id] = (profile.inventory[item.id] || 0) + 1;
+  if (activeLandmark.key === "bakery") profile.questStats.bought_bakery = (profile.questStats.bought_bakery || 0) + 1;
+  if (activeLandmark.key === "bookshop") profile.questStats.bought_bookshop = (profile.questStats.bought_bookshop || 0) + 1;
+  await saveProfile(profile);
+  renderHud();
+  renderPortrait(activeLandmark, "happy");
+  $("shopTypingInput").value = "";
+  renderShopItems("");
+  fb.textContent = `✅ 已購買「${item.nameZh}」，放進 🎒 背包囉！`;
+  fb.classList.remove("is-err");
+  showToast(`🛍️ 已購買「${item.nameZh}」！`);
+  if (item.effect?.openWardrobe) {
+    closeTypingPanel();
+    openWardrobeModal();
+  }
+}
+
+async function openLandmarkInteraction(landmark) {
+  if (!landmark || !profile) return;
+  activeLandmark = landmark;
+  panelOpen = true;
+  keysDown.clear();
+  plaza?.setPlayerMoveLock?.(true);
+  $("coinRewardBar").classList.add("hidden");
+  $("rpgDimBackdrop").classList.remove("hidden");
+  $("typingPanel").classList.remove("hidden");
+
+  const hasShop = Array.isArray(landmark.shopItems) && landmark.shopItems.length > 0;
+  $("rpgModeTabs").classList.toggle("hidden", !hasShop && !landmark.isFarm);
+  $("tabDlgFarm").classList.toggle("hidden", !landmark.isFarm);
+  switchDlgTab("chat");
+
+  $("npcName").textContent = profile.lang === "en" ? `${landmark.npcNameEn} (${landmark.npcNameZh})` : landmark.npcNameZh;
+  $("npcPlace").textContent = `${landmark.icon} ${landmark.nameZh}｜${landmark.roleDescZh}`;
+  $("npcReplyText").textContent = profile.lang === "en" ? "Thinking..." : "店長正在思考要跟你說什麼…";
+  $("npcReplyZh").classList.add("hidden");
+  $("npcBonusTip").classList.add("hidden");
+  setFeedback("");
+  renderPortrait(landmark, "think");
+
+  const payload = await fetchNpcDialogue(landmark, "");
+  applyDialoguePayload(payload);
+  setTimeout(() => $("typingInput")?.focus(), 40);
+}
+
+function closeTypingPanel() {
+  panelOpen = false;
+  activeLandmark = null;
+  if (farmTickTimer) { clearInterval(farmTickTimer); farmTickTimer = 0; }
+  $("rpgDimBackdrop").classList.add("hidden");
+  $("typingPanel").classList.add("hidden");
+  plaza?.setPlayerMoveLock?.(false);
+  updateProximity();
+}
+
+function pushHistory(key, role, text) {
+  if (!npcHistory[key]) npcHistory[key] = [];
+  npcHistory[key].push({ role, text: String(text || "").slice(0, 140) });
+  if (npcHistory[key].length > 8) npcHistory[key].splice(0, npcHistory[key].length - 8);
+}
+
+function isSpamOrGibberish(raw) {
+  const s = String(raw || "").trim().replace(/[\s\u3000，。！？、,.!?]/g, "");
+  if (s.length < 2) return true;
+  if (/^(.)\1+$/.test(s)) return true; // 啊啊啊 / aaaa
+  if (/^(asdf|qwer|zxcv|1234|5678|abcd|hjkl)+$/i.test(s)) return true; // 鍵盤亂敲
+  if (/[ㄅ-ㄩ]{2,}/.test(s)) return true; // 只有未選字的注音
+  return false;
+}
+
+async function handleTypingSubmit(rawValue, elapsedSec) {
+  const val = String(rawValue || "").trim();
+  if (!val || !activeLandmark) return;
+
+  // 防刷經驗冷卻 (1.5s) 與重複洗版檢查
+  const now = Date.now();
+  const isDuplicate = val === lastSubmittedText;
+  const isTooFast = (now - lastRewardAt) < 1500;
+  const isGibberish = isSpamOrGibberish(val);
+
+  const lv = getAutoDifficulty();
+  const meta = DIFFICULTY_META[lv] || DIFFICULTY_META[1];
+
+  // Energy check
+  if ((profile.energy || 0) < meta.energyCost) {
+    setFeedback(`⚡ 能量不夠啦（需要 ${meta.energyCost} ⚡）！快去 🎒 背包吃麵包，或到 🥐 麵包店買一個吧！`, true);
+    renderPortrait(activeLandmark, "think");
+    return;
+  }
+
+  const lang = profile.lang || "zh";
+  const hasGoal = Boolean(currentGoal && currentGoal.sentence);
+  let acc = 100;
+  const charCount = val.length;
+  let isGoalExact = false;
+
+  if (hasGoal) {
+    const cmp = compareTypingProgress(currentGoal.sentence, val, { loose: true, lang });
+    acc = cmp.accuracy;
+    isGoalExact = cmp.isComplete;
+    cmp.wrongChars.forEach((ch) => {
+      profile.weakChars[ch] = (profile.weakChars[ch] || 0) + 1;
+    });
+  }
+
+  const speed = calcSpeedMetric(charCount, elapsedSec, lang);
+  $("metricSpeed").textContent = `${speed.value} ${speed.unit}`;
+  $("metricAcc").textContent = isGoalExact ? "100%" : `${acc}%`;
+
+  const canEarnReward = !isDuplicate && !isTooFast && !isGibberish;
+  let xpGain = 0;
+  let coinGain = 0;
+
+  if (canEarnReward) {
+    lastRewardAt = now;
+    lastSubmittedText = val;
+    const xpMult = profile.xpBuffRounds > 0 ? (profile.xpBuffMult || 1.5) : 1;
+    const coinMult = profile.coinBuffRounds > 0 ? (profile.coinBuffMult || 1.5) : 1;
+    if (profile.xpBuffRounds > 0) profile.xpBuffRounds -= 1;
+    if (profile.coinBuffRounds > 0) profile.coinBuffRounds -= 1;
+
+    const comboBonus = acc >= 85 ? Math.min(20, (profile.combo || 0) * 3) : 0;
+    const rawXp = meta.baseXp + (isGoalExact ? 12 : 0) + (activeLandmark.bonusType === "xp" ? 15 : 0);
+    const rawCoins = meta.baseCoins + (isGoalExact ? 10 : 0) + comboBonus + (activeLandmark.bonusType === "coins" ? 14 : 0);
+    xpGain = Math.round(rawXp * xpMult);
+    coinGain = Math.round(rawCoins * coinMult);
+
+    profile.energy = Math.max(0, (profile.energy || 0) - meta.energyCost);
+    profile.xp = (profile.xp || 0) + xpGain;
+    profile.coins = (profile.coins || 0) + coinGain;
+    profile.totalTypedChars = (profile.totalTypedChars || 0) + charCount;
+    profile.totalRounds = (profile.totalRounds || 0) + 1;
+    profile.combo = acc >= 80 ? (profile.combo || 0) + 1 : 0;
+    profile.maxCombo = Math.max(profile.maxCombo || 0, profile.combo);
+    if (lang === "en") profile.bestWpm = Math.max(profile.bestWpm || 0, speed.value);
+    else profile.bestCpm = Math.max(profile.bestCpm || 0, speed.value);
+    profile.avgAccuracy = Math.round(((profile.avgAccuracy || 100) * 0.8) + (acc * 0.2));
+
+    profile.questStats.rounds = (profile.questStats.rounds || 0) + 1;
+    profile.questStats.chars = (profile.questStats.chars || 0) + charCount;
+    profile.questStats.combo = Math.max(profile.questStats.combo || 0, profile.combo);
+
+    await saveProfile(profile);
+    renderHud();
+
+    const buffNote = (xpMult > 1 || coinMult > 1) ? "（道具加成！）" : "";
+    $("coinRewardText").textContent = `🎉 +${coinGain} 🪙、+${xpGain} XP${buffNote}｜目前 ${profile.coins} 🪙`;
+    $("coinRewardBar")?.classList.remove("hidden");
+    showToast(`🎉 +${coinGain} 🪙 · +${xpGain} XP（${speed.value} ${speed.unit} / ${acc}%）`);
+  } else {
+    const why = isGibberish
+      ? "請好好打有意義的字喔（不能亂敲或重複同一個字），這次不給金幣～"
+      : isDuplicate
+        ? "跟上一句一樣喔，換一句試試看才會有金幣！"
+        : "打字送出太快囉，稍微停一下再送出～";
+    showToast(`🛡️ ${why}`, 2800);
+    $("coinRewardBar")?.classList.add("hidden");
+  }
+
+  plaza?.setPlayerSpeech?.(val.slice(0, 16), 2.8);
+  plaza?.triggerPlayerEmote?.("cheer_jump", 1.1);
+  renderPortrait(activeLandmark, "happy");
+
+  pushHistory(activeLandmark.key, "user", val);
+  setFeedback("✨ 店長正在接話…");
+  renderPortrait(activeLandmark, "think");
+  const payload = await fetchNpcDialogue(activeLandmark, val);
+  pushHistory(activeLandmark.key, "assistant", payload.npcReply);
+  applyDialoguePayload(payload);
+  setFeedback("");
+}
+
+function openQuestsModal() {
+  const modal = $("questsModal");
+  const list = $("questsList");
+  modal.classList.remove("hidden");
+  list.innerHTML = TOWN_QUESTS.map((q) => {
+    const cur = Math.min(q.target, profile.questStats[q.metric] || 0);
+    const pct = Math.round((cur / q.target) * 100);
+    const claimed = profile.claimedQuests.includes(q.id);
+    const ready = !claimed && cur >= q.target;
+    return `
+      <div class="tt-item-row ${claimed || ready ? "is-done" : ""}">
+        <div style="flex:1;">
+          <div class="tt-item-title">${escapeHtml(q.titleZh)}</div>
+          <div class="tt-item-sub">進度：${cur} / ${q.target} ｜ 獎勵：+${q.rewardCoins} 🪙、+${q.rewardXp} XP</div>
+          <div class="tt-quest-bar"><div class="tt-quest-fill" style="width:${pct}%"></div></div>
+        </div>
+        ${claimed
+          ? '<span class="tt-badge">已領取</span>'
+          : ready
+            ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-claim-quest="${q.id}">領取獎勵</button>`
+            : '<span class="muted">進行中</span>'}
+      </div>
+    `;
+  }).join("");
+
+  list.querySelectorAll("[data-claim-quest]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const qid = btn.getAttribute("data-claim-quest");
+      const q = TOWN_QUESTS.find((x) => x.id === qid);
+      if (!q || profile.claimedQuests.includes(qid)) return;
+      profile.claimedQuests.push(qid);
+      profile.coins += q.rewardCoins;
+      profile.xp += q.rewardXp;
+      await saveProfile(profile);
+      renderHud();
+      showToast(`🎁 任務完成！獲得 +${q.rewardCoins} 🪙 金幣、+${q.rewardXp} XP！`);
+      openQuestsModal();
+    });
+  });
+}
+
+function openBagModal(typed = "") {
+  const modal = $("bagModal");
+  const list = $("bagList");
+  const wrap = $("bagTypingWrap");
+  const fb = $("bagFeedback");
+  modal.classList.remove("hidden");
+  $("bagEnergyBanner").textContent = `⚡ 目前能量：${profile.energy} / ${profile.maxEnergy}`;
+  const ownedEntries = Object.entries(profile.inventory || {}).filter(([, qty]) => qty > 0);
+  if (!ownedEntries.length) {
+    wrap?.classList.add("hidden");
+    list.innerHTML = `<div class="muted" style="padding:14px;text-align:center;">背包還是空的喔！快去 🥐 麵包店打字買麵包，或到 📚 書局打字買書吧！</div>`;
+    return;
+  }
+  wrap?.classList.remove("hidden");
+  const norm = String(typed || "").trim().toLowerCase();
+  list.innerHTML = ownedEntries.map(([id, qty]) => {
+    const it = ALL_SHOP_ITEMS.find((x) => x.id === id);
+    if (!it) return "";
+    const isMatch = norm && (it.nameZh.toLowerCase().startsWith(norm) || it.nameEn.toLowerCase().startsWith(norm));
+    return `
+      <div class="tt-item-row ${isMatch ? "is-done" : ""}">
+        <div>
+          <div class="tt-item-title">${it.emoji} ${escapeHtml(it.nameZh)} × ${qty}</div>
+          <div class="tt-item-sub">${escapeHtml(it.descZh)}</div>
+        </div>
+        <span class="tt-shop-type-hint">打字使用</span>
+      </div>
+    `;
+  }).join("");
+  if (fb && !fb.dataset.keep) fb.textContent = "";
+  if (fb) delete fb.dataset.keep;
+  setTimeout(() => $("bagTypingInput")?.focus(), 40);
+}
+
+async function handleBagTypingSubmit(rawValue) {
+  const val = String(rawValue || "").trim();
+  if (!val) return;
+  const fb = $("bagFeedback");
+  const ownedIds = Object.entries(profile.inventory || {}).filter(([, qty]) => qty > 0).map(([id]) => id);
+  const item = ownedIds
+    .map((id) => ALL_SHOP_ITEMS.find((x) => x.id === id))
+    .find((it) => it && (it.nameZh === val || it.nameEn.toLowerCase() === val.toLowerCase()));
+  if (!item) {
+    fb.textContent = "背包裡找不到這個名稱喔，請完整打出道具名稱再按 Enter！";
+    fb.classList.add("is-err");
+    fb.dataset.keep = "1";
+    return;
+  }
+  profile.inventory[item.id] -= 1;
+  const fx = item.effect || {};
+  if (fx.energy) profile.energy = Math.min(profile.maxEnergy, (profile.energy || 0) + fx.energy);
+  if (fx.xp) profile.xp += fx.xp;
+  if (fx.xpBuffRounds) {
+    profile.xpBuffRounds = (profile.xpBuffRounds || 0) + fx.xpBuffRounds;
+    profile.xpBuffMult = Math.max(profile.xpBuffMult || 1, fx.mult || 1.5);
+  }
+  if (fx.coinBuffRounds) {
+    profile.coinBuffRounds = (profile.coinBuffRounds || 0) + fx.coinBuffRounds;
+    profile.coinBuffMult = Math.max(profile.coinBuffMult || 1, fx.mult || 1.5);
+  }
+  await saveProfile(profile);
+  renderHud();
+  $("bagTypingInput").value = "";
+  fb.textContent = `✨ 已使用「${item.nameZh}」！${item.descZh}`;
+  fb.classList.remove("is-err");
+  fb.dataset.keep = "1";
+  showToast(`✨ 已使用「${item.nameZh}」！`);
+  openBagModal("");
+}
+
+function openWardrobeModal() {
+  if (typeof window.openPaperDollWardrobe !== "function") {
+    showToast("衣櫥系統尚未載入");
+    return;
+  }
+  window.openPaperDollWardrobe({
+    xp: profile.xp || 0,
+    coins: profile.coins || 0,
+    ownedIds: profile.ownedWardrobe || [],
+    currentConfig: profile.paperDoll || null,
+    displayName: profile.displayName || "小鎮旅人",
+    nobilityTitle: getRankTitle(profile.xp || 0).title,
+    onPurchase: (toBuy, totalCost) => {
+      if ((profile.coins || 0) < totalCost) return { ok: false };
+      profile.coins -= totalCost;
+      const set = new Set(profile.ownedWardrobe || []);
+      toBuy.forEach((it) => set.add(it.id));
+      profile.ownedWardrobe = [...set];
+      saveProfile(profile);
+      renderHud();
+      return { ok: true, coins: profile.coins, ownedIds: profile.ownedWardrobe };
+    },
+    onSave: (cfg) => {
+      profile.paperDoll = cfg;
+      saveProfile(profile);
+      if (plaza && plaza.myIndex >= 0) plaza.updateDollAppearance?.(plaza.myIndex, cfg);
+      showToast("👔 紙娃娃穿搭已儲存！");
+    },
+  });
+}
+
+function getTierBadgeStyle(title) {
+  const map = {
+    "王者": { bg: "#fff0c2", border: "#d9a23b", color: "#8c5600" },
+    "宗師": { bg: "#efe5ff", border: "#9a74d6", color: "#4f2d87" },
+    "賢者": { bg: "#e2f0fb", border: "#5b96c7", color: "#1f5380" },
+    "菁英": { bg: "#e5f6ed", border: "#4a9e74", color: "#1e6340" },
+    "先鋒": { bg: "#fff1e0", border: "#cf8b49", color: "#82480d" },
+    "新星": { bg: "#f9ecee", border: "#c97782", color: "#7d2c37" },
+    "學徒": { bg: "#edf2f7", border: "#9aa8b8", color: "#3d4d5e" },
+    "平民": { bg: "#f3f0e8", border: "#bfb5a4", color: "#5c5346" },
+  };
+  return map[title] || map["平民"];
+}
+
+function toggleLeaderboardDrawer() {
+  const drawer = $("leaderboardListDrawer");
+  const btn = $("btnLeaderboard");
+  if (!drawer) return;
+  const willOpen = drawer.classList.contains("hidden");
+  if (!willOpen) {
+    drawer.classList.add("hidden");
+    btn?.setAttribute("aria-expanded", "false");
+    return;
+  }
+  drawer.classList.remove("hidden");
+  btn?.setAttribute("aria-expanded", "true");
+  renderLeaderboardDrawer(0);
+}
+
+// 完全比照國中會考複習網排行榜樣式（分頁、獎牌、階級徽章、我標籤）
+async function renderLeaderboardDrawer(pageOverride = 0) {
+  const drawer = $("leaderboardListDrawer");
+  if (!drawer) return;
+  if (!drawer._lbCache) {
+    drawer.innerHTML = `<div class="lb-drawer-head"><span>🏆 努力值排行榜</span></div><div class="lb-drawer-empty">載入中…</div>`;
+  }
+  const allList = await fetchLeaderboard(profile);
+  drawer._lbCache = allList;
+  const PAGE_SIZE = 8;
+  const totalPages = Math.max(1, Math.ceil(allList.length / PAGE_SIZE));
+  const curPage = Math.max(0, Math.min(totalPages - 1, Number(pageOverride) || 0));
+  const startIdx = curPage * PAGE_SIZE;
+  const pageItems = allList.slice(startIdx, startIdx + PAGE_SIZE);
+  const myGlobalIdx = allList.findIndex((x) => x.uid === profile.uid);
+  const myPage = myGlobalIdx >= 0 ? Math.floor(myGlobalIdx / PAGE_SIZE) : -1;
+
+  drawer.innerHTML = `
+    <div class="lb-drawer-head">
+      <span>🏆 努力值排行榜（共 ${allList.length} 人）</span>
+      <button type="button" class="tt-icon-btn" id="btnCloseLbDrawer" aria-label="關閉">✕</button>
+    </div>
+    <div class="lb-drawer-body">
+      ${pageItems.map((it, localIdx) => {
+        const idx = startIdx + localIdx;
+        const isMe = it.uid === profile.uid;
+        const rk = getRankTitle(it.xp || 0);
+        const st = getTierBadgeStyle(rk.title);
+        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+        return `
+          <button type="button" class="lb-drawer-row${isMe ? " is-me" : ""}${idx === 0 ? " is-champ" : ""}" data-lb-idx="${idx}">
+            <span class="lb-dr-rank">${medal}</span>
+            <span class="lb-dr-badge" style="background:${st.bg};border-color:${st.border};color:${st.color};">${escapeHtml(rk.title)}</span>
+            <span class="lb-dr-name">${escapeHtml(it.displayName || "小鎮居民")}${isMe ? '<em class="lb-dr-me-tag">我</em>' : ""}</span>
+            <span class="lb-dr-meta">${it.bestCpm || 0}字/分・${it.avgAccuracy || 100}%</span>
+            <span class="lb-dr-xp">${Number(it.xp || 0).toLocaleString()} XP</span>
+          </button>
+        `;
+      }).join("")}
+    </div>
+    ${totalPages > 1 ? `
+      <div class="lb-drawer-pager">
+        <button type="button" class="lb-pg-btn" data-lb-page="${curPage - 1}" ${curPage <= 0 ? "disabled" : ""}>‹ 上一頁</button>
+        <span class="lb-pg-info">第 ${curPage + 1} / ${totalPages} 頁（#${startIdx + 1}–#${startIdx + pageItems.length}）</span>
+        ${myPage >= 0 && myPage !== curPage ? `<button type="button" class="lb-pg-btn is-me-jump" data-lb-page="${myPage}">🎯 我(#${myGlobalIdx + 1})</button>` : ""}
+        <button type="button" class="lb-pg-btn" data-lb-page="${curPage + 1}" ${curPage >= totalPages - 1 ? "disabled" : ""}>下一頁 ›</button>
+      </div>
+    ` : ""}
+  `;
+
+  $("btnCloseLbDrawer")?.addEventListener("click", () => {
+    drawer.classList.add("hidden");
+    $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+  });
+  drawer.querySelectorAll("[data-lb-page]").forEach((btn) => {
+    btn.addEventListener("click", () => renderLeaderboardDrawer(Number(btn.getAttribute("data-lb-page"))));
+  });
+}
+
+function openAiSettingsModal() {
+  const cfg = getAiConfig() || {};
+  $("aiProvider").value = cfg.provider || "gemini";
+  $("aiModel").value = cfg.model || "";
+  $("aiBaseUrl").value = cfg.baseUrl || "";
+  $("aiApiKey").value = cfg.apiKey || "";
+  syncAiBaseUrlField();
+  $("aiSettingsModal").classList.remove("hidden");
+}
+
+function syncAiBaseUrlField() {
+  const isCustom = $("aiProvider").value === "custom";
+  $("aiBaseUrl").classList.toggle("hidden", !isCustom);
+  $("aiBaseUrlLabel").classList.toggle("hidden", !isCustom);
+}
+
+async function enterTownWithProfile(p) {
+  profile = ensureProfileDefaults(p);
+  $("authOverlay").classList.add("hidden");
+  $("topHud").classList.remove("hidden");
+  $("moveHintPill").classList.remove("hidden");
+  renderHud();
+  await mountTown();
+}
+
+function bindEvents() {
+  imeBinding = attachImeSafeInput($("typingInput"), {
+    onProgress: (val, isComposing) => {
+      if (!panelOpen || isComposing || !currentGoal) return;
+      renderGoalSentence(val);
+    },
+    onSubmit: (val, elapsedSec) => handleTypingSubmit(val, elapsedSec),
+    onCancel: () => closeTypingPanel(),
+  });
+
+  attachImeSafeInput($("shopTypingInput"), {
+    onProgress: (val) => renderShopItems(val),
+    onSubmit: (val) => handleShopTypingSubmit(val),
+    onCancel: () => switchDlgTab("chat"),
+  });
+
+  attachImeSafeInput($("bagTypingInput"), {
+    onProgress: (val) => openBagModal(val),
+    onSubmit: (val) => handleBagTypingSubmit(val),
+    onCancel: () => $("bagModal").classList.add("hidden"),
+  });
+
+  attachImeSafeInput($("farmTypingInput"), {
+    onProgress: (val) => renderFarmPlots(val),
+    onSubmit: (val) => handleFarmTypingSubmit(val),
+    onCancel: () => switchDlgTab("chat"),
+  });
+
+  attachImeSafeInput($("decorTypingInput"), {
+    onProgress: (val) => openDecorModal(val),
+    onSubmit: (val) => handleDecorTypingSubmit(val),
+    onCancel: () => $("decorModal").classList.add("hidden"),
+  });
+
+  $("btnSubmitTyping").addEventListener("click", () => handleTypingSubmit($("typingInput").value, imeBinding?.getElapsedSec?.() || 1));
+  $("btnCloseTyping").addEventListener("click", closeTypingPanel);
+  $("rpgDimBackdrop").addEventListener("click", closeTypingPanel);
+  $("tabDlgChat").addEventListener("click", () => switchDlgTab("chat"));
+  $("tabDlgShop").addEventListener("click", () => switchDlgTab("shop"));
+  $("tabDlgFarm").addEventListener("click", () => switchDlgTab("farm"));
+
+  // 禁止複製貼上（防止學生直接貼上刷經驗與金幣）
+  ["typingInput", "shopTypingInput", "bagTypingInput", "farmTypingInput", "decorTypingInput"].forEach((id) => {
+    $(id)?.addEventListener("paste", (e) => {
+      e.preventDefault();
+      showToast("🛡️ 請不要用貼上的喔！", 2200);
+    });
+  });
+
+  $("btnPlayerMenu").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const pop = $("playerMenuPopover");
+    const open = pop.classList.contains("hidden");
+    pop.classList.toggle("hidden", !open);
+    $("btnPlayerMenu").setAttribute("aria-expanded", String(open));
+  });
+
+  $("btnQuests").addEventListener("click", () => { closePlayerMenu(); openQuestsModal(); });
+  $("btnBag").addEventListener("click", () => { closePlayerMenu(); openBagModal(""); });
+  $("btnDecor").addEventListener("click", () => { closePlayerMenu(); openDecorModal(""); });
+  $("btnWardrobe").addEventListener("click", () => { closePlayerMenu(); openWardrobeModal(); });
+  $("btnRewardWardrobe").addEventListener("click", () => { closeTypingPanel(); openWardrobeModal(); });
+  $("btnLeaderboard").addEventListener("click", () => { closePlayerMenu(); toggleLeaderboardDrawer(); });
+
+  $("btnLangToggle").addEventListener("click", async () => {
+    if (!profile) return;
+    profile.lang = profile.lang === "en" ? "zh" : "en";
+    await saveProfile(profile);
+    renderHud();
+    updateProximity();
+    if (panelOpen && activeLandmark) applyDialoguePayload(await fetchNpcDialogue(activeLandmark, ""));
+  });
+
+  $("btnZhuyinToggle").addEventListener("click", async () => {
+    if (!profile) return;
+    profile.zhuyin = profile.zhuyin === false;
+    await saveProfile(profile);
+    renderHud();
+  });
+
+  $("btnTimeCycle").addEventListener("click", () => {
+    timeIdx = (timeIdx + 1) % TIME_MODES.length;
+    plaza?.applyTimeOfDay?.(TIME_MODES[timeIdx]);
+    renderHud();
+  });
+
+  $("btnLogout").addEventListener("click", async () => {
+    await signOutPlayer();
+    location.reload();
+  });
+
+  document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+    btn.addEventListener("click", () => $(btn.getAttribute("data-close-modal"))?.classList.add("hidden"));
+  });
+
+  document.addEventListener("click", (e) => {
+    const menuAnchor = $("playerMenuAnchor");
+    if (menuAnchor && !menuAnchor.contains(e.target)) closePlayerMenu();
+    const anchor = $("lbDrawerAnchor");
+    const drawer = $("leaderboardListDrawer");
+    if (anchor && drawer && !drawer.classList.contains("hidden") && !anchor.contains(e.target) && !e.target.closest("#btnLeaderboard")) {
+      drawer.classList.add("hidden");
+      $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  $("aiProvider").addEventListener("change", syncAiBaseUrlField);
+  $("btnSaveAiKey").addEventListener("click", () => {
+    saveAiConfig({
+      provider: $("aiProvider").value,
+      baseUrl: $("aiBaseUrl").value.trim(),
+      model: $("aiModel").value.trim(),
+      apiKey: $("aiApiKey").value.trim(),
+    });
+    $("aiSettingsModal").classList.add("hidden");
+    showToast("🤖 AI 設定已儲存");
+  });
+  $("btnClearAiKey").addEventListener("click", () => {
+    saveAiConfig(null);
+    $("aiApiKey").value = "";
+    $("aiSettingsModal").classList.add("hidden");
+    showToast("已清除個人 API Key");
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (panelOpen || !isAnyModalClosed()) return;
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
+    if (e.key === "Enter" && nearestZone) {
+      e.preventDefault();
+      openLandmarkInteraction(nearestZone);
+      return;
+    }
+    keysDown.add(e.code);
+    syncMovementInput();
+  });
+  window.addEventListener("keyup", (e) => { keysDown.delete(e.code); syncMovementInput(); });
+  window.addEventListener("blur", () => { keysDown.clear(); syncMovementInput(); });
+
+  $("tabLogin").addEventListener("click", () => {
+    authTab = "login";
+    $("tabLogin").classList.add("active");
+    $("tabRegister").classList.remove("active");
+    $("authDisplayName").classList.add("hidden");
+    $("btnAuthSubmit").textContent = "登入小鎮";
+  });
+  $("tabRegister").addEventListener("click", () => {
+    authTab = "register";
+    $("tabRegister").classList.add("active");
+    $("tabLogin").classList.remove("active");
+    $("authDisplayName").classList.remove("hidden");
+    $("btnAuthSubmit").textContent = "註冊並進入小鎮";
+  });
+  $("btnGuestEnter").addEventListener("click", async () => {
+    await enterTownWithProfile(await loginAsGuest($("guestNickname").value));
+  });
+  $("authForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = $("authError");
+    errEl.classList.add("hidden");
+    try {
+      const p = authTab === "register"
+        ? await registerWithEmail($("authEmail").value.trim(), $("authPassword").value, $("authDisplayName").value.trim())
+        : await loginWithEmail($("authEmail").value.trim(), $("authPassword").value);
+      await enterTownWithProfile(p);
+    } catch (err) {
+      errEl.textContent = err?.message || "登入失敗";
+      errEl.classList.remove("hidden");
+    }
+  });
+}
+
+async function init() {
+  bindEvents();
+  const mode = getAuthMode();
+  $("authModeNotice").textContent = mode === "firebase"
+    ? "✅ 已偵測 Firebase 設定：支援雲端帳號與即時排行榜"
+    : "🧪 本機試玩模式（填入 js/firebase_config.js 可啟用 Firebase 同步）";
+
+  const existing = await getCurrentSessionProfile();
+  if (existing) await enterTownWithProfile(existing);
+}
+
+init();

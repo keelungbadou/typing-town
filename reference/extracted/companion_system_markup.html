@@ -1,0 +1,72 @@
+<!-- Extracted verbatim from 國中會考複習網/index.html -->
+<!-- Pet Hatch & Evolution Studio Modals (lines 1614-1639) -->
+  <!-- Pet Hatching Ceremony Modal -->
+  <div id="petHatchModal" class="auth-gate hidden" role="dialog" aria-modal="true" aria-label="書靈蛋破殼孵化儀式" style="z-index:235;">
+    <div class="auth-card" style="max-width:860px; width:min(860px, 95vw); max-height:92vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+        <h2 class="hand-title" style="margin:0;">神祕書靈蛋破殼儀式！</h2>
+        <button type="button" class="btn btn-outline btn-sm" id="btnCloseHatchModal">× 稍後</button>
+      </div>
+      <p class="muted" id="petHatchHint" style="font-size:0.86rem; margin-bottom:12px;">書靈蛋已吸收足夠學習能量，請選擇要孵化的伴讀書靈：</p>
+      <div id="petHatchChoices" class="pet-hatch-grid"></div>
+    </div>
+  </div>
+
+  <!-- Pet Evolution & Job-Change Studio Modal -->
+  <div id="petEvoModal" class="auth-gate hidden" role="dialog" aria-modal="true" aria-label="伴讀夥伴與成長進化" style="z-index:235;">
+    <div class="auth-card pet-studio-modal">
+      <div class="pet-studio-header">
+        <div class="pet-studio-title-wrap">
+          <h2 class="hand-title" style="margin:0; font-size:1.2rem;">伴讀夥伴工作室</h2>
+          <span class="muted" id="petEvoSubTitle" style="font-size:0.8rem;"></span>
+        </div>
+        <div class="pet-studio-tabs" id="petEvoTabs" role="tablist"></div>
+        <button type="button" class="btn btn-outline btn-sm" id="btnCloseEvoModal">× 關閉</button>
+      </div>
+      <div id="petEvoBody" class="pet-studio-body"></div>
+    </div>
+  </div>
+
+<!-- Floating Pet Dock & Companion Chat Drawer (lines 1713-1754) -->
+  <!-- Floating Bottom-Left Autonomous Pet with Unified Companion Popover Card -->
+  <div id="floatingPetDock" class="floating-pet-dock hidden" aria-label="書桌伴讀書靈懸浮夥伴">
+    <div id="floatingPetHudPill" class="floating-pet-hud-pill hidden" aria-live="polite"></div>
+    <div id="floatingPetArc" class="floating-pet-popover" role="menu" aria-label="伴讀夥伴快捷選單"></div>
+    <div id="floatingPetBubble" class="floating-pet-bubble hidden"></div>
+    <button type="button" id="floatingPetAskBtn" class="floating-pet-ask-btn" aria-expanded="false" aria-controls="companionChatDrawer" title="向伴讀夥伴提問">
+      <span class="ask-ico">💬</span><span class="ask-lbl">問我</span>
+    </button>
+    <button type="button" id="floatingPetBtn" class="floating-pet-btn" aria-expanded="false" title="點擊展開伴讀夥伴小卡">
+      <span id="floatingPetSprite" class="pet-stage pet-stage-float"></span>
+      <span id="floatingPetBadge" class="floating-pet-badge">🥚</span>
+      <span id="floatingPetAlertDot" class="floating-pet-dot hidden" aria-hidden="true"></span>
+    </button>
+  </div>
+
+  <!-- Floating Companion AI Quick-Chat Popover -->
+  <section id="companionChatDrawer" class="companion-chat-drawer hidden" role="dialog" aria-label="專屬伴讀提問視窗">
+    <header class="companion-chat-header">
+      <div class="companion-chat-id">
+        <div id="companionChatAvatar"></div>
+        <div class="companion-chat-title-wrap">
+          <div id="companionChatTitle" class="companion-chat-title">專屬伴讀</div>
+          <div id="companionChatMeta" class="companion-chat-meta">♥ 0 · 隨時幫你釐清卡關觀念</div>
+        </div>
+      </div>
+      <div class="companion-chat-head-actions">
+        <button type="button" id="btnClearCompanionChat" class="companion-chat-icon-btn" title="開啟新對話" aria-label="清空對話">↺</button>
+        <button type="button" id="btnCloseCompanionChat" class="companion-chat-icon-btn" title="關閉視窗" aria-label="關閉視窗">✕</button>
+      </div>
+    </header>
+    <div id="companionFocusBar" class="companion-focus-bar hidden" aria-live="polite"></div>
+    <div id="companionChatQuickPrompts" class="companion-chat-prompts">
+      <button type="button" class="companion-quick-chip" data-comp-prompt="請幫我白話解釋我現在卡關的觀念，並提醒會考最容易錯的陷阱！">💡 解釋我現在卡關的觀念</button>
+      <button type="button" class="companion-quick-chip" data-comp-prompt="請根據我目前的弱點單元，給我一題簡短的暖身快問（先不要公佈答案，讓我思考一下）！">🎯 給我一題弱點暖身快問</button>
+      <button type="button" class="companion-quick-chip" data-comp-prompt="請根據我目前的弱點與學習狀態，幫我規劃今天最有效率要先念哪一科、怎麼開始？">📋 幫我規劃今天要先念哪科</button>
+    </div>
+    <div id="companionChatMessages" class="companion-chat-messages" aria-live="polite"></div>
+    <form id="companionChatForm" class="companion-chat-form">
+      <input type="text" id="companionChatInput" class="companion-chat-input" maxlength="500" autocomplete="off" placeholder="輸入你想問的觀念、題目或讀書問題…" />
+      <button type="submit" id="companionChatSendBtn" class="companion-chat-send">送出</button>
+    </form>
+  </section>
