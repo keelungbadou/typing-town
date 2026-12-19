@@ -139,6 +139,20 @@ function ensureProfileDefaults(p) {
   if (![1, 2, 3].includes(Number(p.difficulty))) p.difficulty = 1;
   if (!p.weakChars) p.weakChars = {};
   if (!p.affinity) p.affinity = {};
+  if (!p.typingStats || typeof p.typingStats !== "object") p.typingStats = {};
+  if (!p.typingStats.zh || typeof p.typingStats.zh !== "object") {
+    p.typingStats.zh = { correctChars: 0, wrongChars: 0, bestCpm: 0, totalChars: 0, totalSec: 0, rounds: 0 };
+  }
+  if (!p.typingStats.en || typeof p.typingStats.en !== "object") {
+    p.typingStats.en = { correctChars: 0, wrongChars: 0, bestCpm: 0, bestWpm: 0, totalChars: 0, totalSec: 0, rounds: 0 };
+  }
+  for (const k of ["correctChars", "wrongChars", "bestCpm", "totalChars", "totalSec", "rounds"]) {
+    p.typingStats.zh[k] = Number(p.typingStats.zh[k] || 0);
+    p.typingStats.en[k] = Number(p.typingStats.en[k] || 0);
+  }
+  p.typingStats.en.bestWpm = Number(p.typingStats.en.bestWpm || 0);
+  if ((p.bestCpm || 0) > p.typingStats.zh.bestCpm) p.typingStats.zh.bestCpm = Number(p.bestCpm || 0);
+  if ((p.bestWpm || 0) > p.typingStats.en.bestWpm) p.typingStats.en.bestWpm = Number(p.bestWpm || 0);
   return p;
 }
 
@@ -671,6 +685,7 @@ function isAnyModalClosed() {
     $("bagModal").classList.contains("hidden") &&
     $("decorModal").classList.contains("hidden") &&
     $("godzillaModal").classList.contains("hidden") &&
+    ($("statsModal")?.classList.contains("hidden") ?? true) &&
     $("guideModal").classList.contains("hidden") &&
     $("aiSettingsModal").classList.contains("hidden") &&
     !document.getElementById("paperDollWardrobeOverlay")
@@ -1542,6 +1557,10 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       cmp.wrongChars.forEach((ch) => {
         profile.weakChars[ch] = (profile.weakChars[ch] || 0) + 1;
       });
+      const errCnt = Math.max(1, cmp.wrongChars.length || Math.abs(intent.lengthDiff || 0));
+      const langBucket = profile.typingStats[lang === "en" ? "en" : "zh"];
+      langBucket.wrongChars = (langBucket.wrongChars || 0) + errCnt;
+      saveProfile(profile).catch(() => {});
       $("metricAcc").textContent = `${cmp.accuracy}%`;
       renderGoalSentence(val);
       renderPortrait(activeLandmark, "think");
@@ -1615,6 +1634,21 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       }
       if (lang === "en") profile.bestWpm = Math.max(profile.bestWpm || 0, speed.value);
       else profile.bestCpm = Math.max(profile.bestCpm || 0, speed.value);
+
+      // 分中英文寫入個人紀錄統計
+      const normTypedLen = normalizeText(val, { loose: true, lang }).length;
+      const st = profile.typingStats[lang === "en" ? "en" : "zh"];
+      if (isGoalExact) {
+        st.correctChars = (st.correctChars || 0) + Math.max(1, normTypedLen);
+      }
+      st.rounds = (st.rounds || 0) + 1;
+      if (elapsedSec > 0 && normTypedLen > 0) {
+        const cpmNow = Math.min(lang === "en" ? 600 : 300, Math.round((normTypedLen / elapsedSec) * 60));
+        st.bestCpm = Math.max(st.bestCpm || 0, cpmNow);
+        st.totalChars = (st.totalChars || 0) + normTypedLen;
+        st.totalSec = Number(((st.totalSec || 0) + Math.min(300, elapsedSec)).toFixed(1));
+      }
+      if (lang === "en") st.bestWpm = Math.max(st.bestWpm || 0, speed.value);
 
       profile.questStats.rounds = (profile.questStats.rounds || 0) + 1;
       profile.questStats.chars = (profile.questStats.chars || 0) + charCount;
@@ -2365,6 +2399,59 @@ function closeGuideModal() {
   }
 }
 
+function openStatsModal() {
+  if (!profile) return;
+  const modal = $("statsModal");
+  const body = $("statsModalBody");
+  if (!modal || !body) return;
+  const zh = profile.typingStats?.zh || { correctChars: 0, wrongChars: 0, bestCpm: 0, totalChars: 0, totalSec: 0, rounds: 0 };
+  const en = profile.typingStats?.en || { correctChars: 0, wrongChars: 0, bestCpm: 0, bestWpm: 0, totalChars: 0, totalSec: 0, rounds: 0 };
+  const fmtAcc = (ok, err) => {
+    const sum = ok + err;
+    return sum > 0 ? `${Math.round((ok / sum) * 100)}%` : "—";
+  };
+  const fmtAvg = (chars, sec, unit) => (sec > 0 && chars > 0 ? `${Math.round((chars / sec) * 60)} ${unit}` : "—");
+  const weakList = Object.entries(profile.weakChars || {})
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8);
+
+  body.innerHTML = `
+    <div class="tt-stats-grid">
+      <div class="tt-stat-panel">
+        <div class="tt-stat-head">🇹🇼 中文打字紀錄</div>
+        <div class="tt-stat-rows">
+          <div class="tt-stat-row"><span>✅ 打對字數</span><span class="tt-stat-val is-ok">${zh.correctChars} 字</span></div>
+          <div class="tt-stat-row"><span>❌ 打錯字數</span><span class="tt-stat-val is-err">${zh.wrongChars} 字</span></div>
+          <div class="tt-stat-row"><span>🎯 正確率</span><span class="tt-stat-val">${fmtAcc(zh.correctChars, zh.wrongChars)}</span></div>
+          <div class="tt-stat-row"><span>⚡ 最高一分鐘</span><span class="tt-stat-val is-speed">${zh.bestCpm} 字/分</span></div>
+          <div class="tt-stat-row"><span>📈 平均一分鐘</span><span class="tt-stat-val">${fmtAvg(zh.totalChars, zh.totalSec, "字/分")}</span></div>
+          <div class="tt-stat-row"><span>💬 完成句數</span><span class="tt-stat-val">${zh.rounds} 句</span></div>
+        </div>
+      </div>
+      <div class="tt-stat-panel is-en">
+        <div class="tt-stat-head">🇺🇸 英文打字紀錄</div>
+        <div class="tt-stat-rows">
+          <div class="tt-stat-row"><span>✅ 打對字元</span><span class="tt-stat-val is-ok">${en.correctChars} 字</span></div>
+          <div class="tt-stat-row"><span>❌ 打錯字元</span><span class="tt-stat-val is-err">${en.wrongChars} 字</span></div>
+          <div class="tt-stat-row"><span>🎯 正確率</span><span class="tt-stat-val">${fmtAcc(en.correctChars, en.wrongChars)}</span></div>
+          <div class="tt-stat-row"><span>⚡ 最高一分鐘</span><span class="tt-stat-val is-speed">${en.bestCpm} 字/分${en.bestWpm > 0 ? ` (${en.bestWpm} WPM)` : ""}</span></div>
+          <div class="tt-stat-row"><span>📈 平均一分鐘</span><span class="tt-stat-val">${fmtAvg(en.totalChars, en.totalSec, "字/分")}</span></div>
+          <div class="tt-stat-row"><span>💬 完成句數</span><span class="tt-stat-val">${en.rounds} 句</span></div>
+        </div>
+      </div>
+    </div>
+    ${weakList.length ? `
+      <div class="tt-stat-weak-box">
+        <div class="tt-stat-weak-title">✏️ 常打錯的字（多練習就變強喔！）</div>
+        <div class="tt-stat-weak-chips">
+          ${weakList.map(([ch, cnt]) => `<span class="tt-stat-weak-chip">${escapeHtml(ch)} × ${cnt}</span>`).join("")}
+        </div>
+      </div>
+    ` : ""}
+  `;
+  modal.classList.remove("hidden");
+}
+
 function bindEvents() {
   imeBinding = attachImeSafeInput($("typingInput"), {
     onProgress: (val, isComposing) => {
@@ -2526,6 +2613,7 @@ function bindEvents() {
     }
   });
   $("btnGuide")?.addEventListener("click", () => { closePlayerMenu(); openGuideModal(0); });
+  $("btnStats")?.addEventListener("click", () => { closePlayerMenu(); openStatsModal(); });
   $("btnCloseGuide")?.addEventListener("click", closeGuideModal);
   $("btnGuideAuto")?.addEventListener("click", () => setGuideAutoPlay(!guideAutoPlay));
   $("btnGuidePrev")?.addEventListener("click", () => {

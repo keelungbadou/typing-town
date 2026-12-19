@@ -76,6 +76,7 @@
           <button type="button" id="btnZhuyinToggle" class="tt-pop-item active"><span id="zhuyinToggleLabel">ㄅ 注音開</span></button>
           <button type="button" id="btnGuide" class="tt-pop-item">❓ 遊戲介紹</button>
           <button type="button" id="btnRefreshCache" class="tt-pop-item" title="清除快取並重新載入最新版本">🔄 刷新快取</button>
+          <button type="button" id="btnStats" class="tt-pop-item" style="grid-column:1 / -1;">📊 個人紀錄統計</button>
           <a href="admin.html" id="btnAdminPanelLink" class="tt-pop-item tt-pop-admin hidden" style="grid-column:1 / -1; text-decoration:none;">🛠️ 管理後台</a>
         </div>
         <div class="tt-pop-foot">
@@ -420,6 +421,17 @@
           <button type="button" id="btnSaveAiKey" class="tt-btn-primary">儲存設定</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Personal Typing Stats Modal -->
+  <div id="statsModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="個人紀錄統計">
+    <div class="tt-modal-card tt-stats-card">
+      <div class="tt-modal-head">
+        <h2 class="hand-title">📊 個人紀錄統計</h2>
+        <button type="button" class="tt-icon-btn" data-close-modal="statsModal">✕</button>
+      </div>
+      <div id="statsModalBody" class="tt-stats-body"></div>
     </div>
   </div>
 

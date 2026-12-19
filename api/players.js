@@ -19,6 +19,7 @@ const ALLOWED_SELF_FIELDS = [
   "xpBuffRounds", "xpBuffMult", "coinBuffRounds", "coinBuffMult",
   "questStats", "claimedQuests", "streakDays", "lastCheckInDate", "bestCpm", "bestWpm",
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
+  "typingStats",
   "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "visitTickets",
   "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin", "seenGuide",
 ];
