@@ -271,7 +271,7 @@ export async function fetchLeaderboard(currentProfile) {
       paperDoll: currentProfile.paperDoll || null,
     });
   }
-  return [...map.values()].sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 16);
+  return [...map.values()].sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 200);
 }
 
 export async function signOutPlayer() {

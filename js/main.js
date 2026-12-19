@@ -2352,11 +2352,12 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
         const rk = getRankTitle(it.xp || 0);
         const st = getTierBadgeStyle(rk.title);
         const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+        const isAlienPick = idx >= 16;
         return `
-          <button type="button" class="lb-drawer-row${isMe ? " is-me" : " is-visitable"}${idx === 0 ? " is-champ" : ""}" data-lb-idx="${idx}" data-visit-uid="${escapeHtml(it.uid || "")}" data-visit-name="${escapeHtml(it.displayName || "小鎮居民")}">
+          <button type="button" class="lb-drawer-row${isMe ? " is-me" : " is-visitable"}${idx === 0 ? " is-champ" : ""}${isAlienPick ? " is-alien" : ""}" data-lb-idx="${idx}" data-visit-uid="${escapeHtml(it.uid || "")}" data-visit-name="${escapeHtml(it.displayName || "小鎮居民")}">
             <span class="lb-dr-rank">${medal}</span>
             <span class="lb-dr-badge" style="background:${st.bg};border-color:${st.border};color:${st.color};">${escapeHtml(rk.title)}</span>
-            <span class="lb-dr-name"><span class="lb-dr-name-txt">${escapeHtml(it.displayName || "小鎮居民")}</span>${isMe ? '<em class="lb-dr-me-tag">我</em>' : ""}</span>
+            <span class="lb-dr-name"><span class="lb-dr-name-txt">${escapeHtml(it.displayName || "小鎮居民")}</span>${isMe ? '<em class="lb-dr-me-tag">我</em>' : ""}${isAlienPick ? '<em class="lb-dr-alien-tag" title="點我呼叫外星飛碟抓來放風！">🛸</em>' : ""}</span>
             <span class="lb-dr-meta">${it.bestCpm || 0}字/分・${it.avgAccuracy || 100}%</span>
             <span class="lb-dr-xp">${Number(it.xp || 0).toLocaleString()} XP</span>
           </button>
@@ -2382,8 +2383,25 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
   });
   drawer.querySelectorAll("[data-visit-uid]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      const lbIdx = Number(btn.getAttribute("data-lb-idx") ?? -1);
       const targetUid = btn.getAttribute("data-visit-uid");
       const targetName = btn.getAttribute("data-visit-name") || "同學";
+      // Easter egg: ranks 17+ summon the Alien UFO to abduct the player for a 30s visit!
+      if (lbIdx >= 16 && plaza?.summonAlienVisitor) {
+        const item = allList[lbIdx];
+        if (item) {
+          drawer.classList.add("hidden");
+          $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+          plaza.summonAlienVisitor({
+            uid: item.uid,
+            displayName: item.displayName || targetName,
+            xp: item.xp || 0,
+            paperDoll: item.paperDoll || null,
+          }, lbIdx + 1);
+          showToast(`🛸 第 ${lbIdx + 1} 名「${targetName}」被外星飛碟抓來廣場放風 30 秒啦！`, 3600);
+          return;
+        }
+      }
       if (!targetUid || targetUid === profile.uid) {
         if (visitingPlayer) exitVisitMode();
         return;

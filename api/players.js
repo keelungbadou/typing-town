@@ -101,7 +101,7 @@ export default async function handler(req, res) {
 
       const publicBoard = list
         .filter((p) => p.status !== "pending" && p.status !== "rejected")
-        .slice(0, 16)
+        .slice(0, 200)
         .map((p) => ({
         uid: p.uid,
         displayName: formatPublicLabel(p),

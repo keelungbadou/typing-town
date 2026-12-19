@@ -2501,6 +2501,12 @@ body.tt-body {
   white-space: nowrap;
   min-width: 0;
 }
+.lb-dr-alien-tag {
+  font-style: normal;
+  font-size: 0.92rem;
+  flex-shrink: 0;
+  margin-left: 2px;
+}
 .plaza-ed-name {
   max-width: 100%;
   overflow: hidden;
