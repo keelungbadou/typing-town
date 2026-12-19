@@ -232,3 +232,66 @@ export async function signOutPlayer() {
   } catch {}
   localStorage.removeItem(LOCAL_PROFILE_KEY);
 }
+
+export async function fetchPlayerTown(uid) {
+  if (!uid) return null;
+  try {
+    const resp = await fetch(`/api/players?visit=${encodeURIComponent(uid)}`, { credentials: "same-origin" });
+    if (resp.ok) {
+      const json = await resp.json();
+      if (json.ok && json.town) return json.town;
+      if (json.error) throw new Error(json.error);
+    }
+  } catch (err) {
+    if (err && !/Failed to fetch|NetworkError/i.test(String(err.message))) throw err;
+  }
+  return null;
+}
+
+export async function fetchInbox() {
+  try {
+    const resp = await fetch("/api/mail", { credentials: "same-origin" });
+    if (resp.ok) {
+      const json = await resp.json();
+      if (json.ok) return { inbox: json.inbox || [], unreadCount: Number(json.unreadCount || 0) };
+    }
+  } catch {}
+  return { inbox: [], unreadCount: 0 };
+}
+
+export async function sendTownMail({ toUid, toName, message }) {
+  const resp = await fetch("/api/mail", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ action: "send", toUid, toName, message }),
+  });
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok || !json.ok) {
+    throw new Error(json.error || "寄信失敗，請稍後再試");
+  }
+  return json;
+}
+
+export async function markTownMailRead(mailId = "") {
+  try {
+    await fetch("/api/mail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ action: "mark_read", mailId }),
+    });
+  } catch {}
+}
+
+export async function deleteTownMail(mailId) {
+  const resp = await fetch("/api/mail", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ action: "delete", mailId }),
+  });
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok || !json.ok) throw new Error(json.error || "刪除失敗");
+  return json;
+}

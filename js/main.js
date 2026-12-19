@@ -25,8 +25,14 @@ import {
   loginAsGuest,
   saveProfile,
   fetchLeaderboard,
+  fetchPlayerTown,
+  fetchInbox,
+  sendTownMail,
+  markTownMailRead,
+  deleteTownMail,
   signOutPlayer,
 } from "./firebase_client.js";
+import { containsProfanity } from "./profanity_filter.js";
 
 const AI_CFG_KEY = "typing_town_ai_cfg_v1";
 const TIME_MODES = ["morning", "day", "sunset", "night"];
@@ -36,6 +42,10 @@ let profile = null;
 let plaza = null;
 let timeIdx = 1;
 let authTab = "login";
+let visitingPlayer = null; // { uid, displayName, role, sceneEdits, ... }
+let unreadMailCount = 0;
+let mailSelectedUid = "";
+let mailRecipientsCache = [];
 
 const keysDown = new Set();
 let nearestZone = null;
@@ -208,11 +218,12 @@ function handleGodzillaAttack() {
   }
 }
 
-async function mountTown() {
+async function mountTown(visitTown = null) {
   if (typeof window.mountPapercraftMiiPlaza !== "function") {
     showToast("找不到 papercraft_plaza.js");
     return;
   }
+  const isVisiting = Boolean(visitTown);
   // 只保留玩家自己的角色，去掉非 NPC 的多餘路人娃娃
   const items = [{
     rank: 1,
@@ -232,24 +243,28 @@ async function mountTown() {
     if (sResp.ok) defaultSceneEdits = await sResp.json();
   } catch {}
 
-  const isAdmin = profile.role === "admin";
+  const targetRole = isVisiting ? (visitTown.role || "student") : profile.role;
+  const isAdmin = !isVisiting && profile.role === "admin";
+  const keepOnlyCore = isVisiting ? (targetRole !== "admin") : (profile.role !== "admin");
   const propPriceMap = Object.fromEntries(DECOR_SHOP_ITEMS.map((d) => [d.type, d.price]));
 
   plaza = await window.mountPapercraftMiiPlaza($("plazaMount"), items, {
     gameMode: true,
-    keepOnlyCoreBuildings: !isAdmin,
+    keepOnlyCoreBuildings: keepOnlyCore,
     isEditorFree: isAdmin,
     isPlazaAdmin: isAdmin,
     propPriceMap,
     playerSpeed: 8.8,
     timeOfDay: TIME_MODES[timeIdx],
     defaultSceneEdits,
-    sceneEdits: profile.sceneEdits || null,
+    sceneEdits: isVisiting ? (visitTown.sceneEdits || null) : (profile.sceneEdits || null),
     onSaveSceneEdits: (edits) => {
+      if (isVisiting) return;
       profile.sceneEdits = edits;
       saveProfile(profile);
     },
     onRequestBuyProp: (type, def) => {
+      if (isVisiting) return false;
       if (isAdmin) return true;
       const price = Number(propPriceMap[type] || 80);
       if ((profile.coins || 0) < price) {
@@ -262,8 +277,8 @@ async function mountTown() {
       showToast(`🏠 已購買 ${def?.label || type}（-${price} 🪙）！可拖曳擺放，按「完成離開」返回`);
       return true;
     },
-    onOpenWardrobe: openWardrobeModal,
-    onGodzillaAttack: handleGodzillaAttack,
+    onOpenWardrobe: isVisiting ? null : openWardrobeModal,
+    onGodzillaAttack: isVisiting ? null : handleGodzillaAttack,
   });
 
   if (plaza) {
@@ -274,6 +289,83 @@ async function mountTown() {
     startMarkerProjectionLoop();
     startRandomPoseLoop();
   }
+}
+
+function updateVisitUi() {
+  const isVisiting = Boolean(visitingPlayer);
+  $("visitBanner")?.classList.toggle("hidden", !isVisiting);
+  if (isVisiting) {
+    $("visitBannerText").textContent = `👀 正在參觀「${visitingPlayer.displayName || "同學"}」的小鎮（只能走動）`;
+  }
+  ["btnQuests", "btnBag", "btnDecor", "btnWardrobe"].forEach((id) => {
+    $(id)?.classList.toggle("hidden", isVisiting);
+  });
+  $("btnAdminPanelLink")?.classList.toggle("hidden", isVisiting || profile?.role !== "admin");
+  const layer = $("buildingMarkersLayer");
+  if (layer) layer.classList.toggle("hidden", isVisiting);
+}
+
+async function enterVisitMode(targetUid, fallbackName = "同學") {
+  if (!targetUid || !profile || targetUid === profile.uid) return;
+  closePlayerMenu();
+  if (panelOpen) closeTypingPanel();
+  const drawer = $("leaderboardListDrawer");
+  if (drawer) {
+    drawer.classList.add("hidden");
+    $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+  }
+  showToast(`🚶 正在前往「${fallbackName}」的小鎮…`, 2000);
+  try {
+    const town = await fetchPlayerTown(targetUid);
+    if (!town) {
+      showToast("目前無法讀取對方的小鎮資料喔", 2600);
+      return;
+    }
+    visitingPlayer = town;
+    nearestZone = null;
+    updateVisitUi();
+    await mountTown(town);
+    showToast(`👀 已抵達「${town.displayName}」的小鎮（只能走動參觀）`, 3200);
+  } catch (err) {
+    showToast(err?.message || "無法參觀對方小鎮", 2600);
+  }
+}
+
+async function exitVisitMode() {
+  if (!visitingPlayer) return;
+  visitingPlayer = null;
+  updateVisitUi();
+  await mountTown(null);
+  refreshUnreadMailCount();
+  showToast("🏠 已回到自己的小鎮！", 2200);
+}
+
+function updateUnreadMailBadges() {
+  const tabBtn = $("tabDlgMailInbox");
+  if (tabBtn) {
+    tabBtn.textContent = unreadMailCount > 0 ? `📬 收件匣 (${unreadMailCount})` : "📬 收件匣";
+  }
+  const poMarker = markerEls.postoffice;
+  if (poMarker) {
+    let badge = poMarker.querySelector(".tt-bldg-mail-badge");
+    if (unreadMailCount > 0) {
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "tt-bldg-mail-badge";
+        poMarker.querySelector(".tt-bldg-avatar")?.appendChild(badge);
+      }
+      badge.textContent = unreadMailCount > 9 ? "9+" : String(unreadMailCount);
+    } else if (badge) {
+      badge.remove();
+    }
+  }
+}
+
+async function refreshUnreadMailCount() {
+  if (!profile || visitingPlayer) return;
+  const res = await fetchInbox();
+  unreadMailCount = Number(res.unreadCount || 0);
+  updateUnreadMailBadges();
 }
 
 function buildBuildingMarkers() {
@@ -294,6 +386,7 @@ function buildBuildingMarkers() {
     layer.appendChild(el);
     markerEls[lm.key] = el;
   }
+  updateUnreadMailBadges();
 }
 
 function startRandomPoseLoop() {
@@ -354,7 +447,7 @@ function startMarkerProjectionLoop() {
 
 // 嚴格依玩家真實座標與預設佈局建築位置判斷（走到哪一棟門口才出現！）
 function updateProximity() {
-  if (!plaza || panelOpen) {
+  if (!plaza || panelOpen || visitingPlayer) {
     nearestZone = null;
     return;
   }
@@ -514,12 +607,19 @@ function applyDialoguePayload(data) {
 function switchDlgTab(tab) {
   const isShop = tab === "shop";
   const isFarm = tab === "farm";
-  $("tabDlgChat").classList.toggle("active", !isShop && !isFarm);
+  const isMailSend = tab === "mail_send";
+  const isMailInbox = tab === "mail_inbox";
+  const isChat = !isShop && !isFarm && !isMailSend && !isMailInbox;
+  $("tabDlgChat").classList.toggle("active", isChat);
   $("tabDlgShop").classList.toggle("active", isShop);
   $("tabDlgFarm").classList.toggle("active", isFarm);
-  $("dlgChatView").classList.toggle("hidden", isShop || isFarm);
+  $("tabDlgMailSend")?.classList.toggle("active", isMailSend);
+  $("tabDlgMailInbox")?.classList.toggle("active", isMailInbox);
+  $("dlgChatView").classList.toggle("hidden", !isChat);
   $("dlgShopView").classList.toggle("hidden", !isShop);
   $("dlgFarmView").classList.toggle("hidden", !isFarm);
+  $("dlgMailSendView")?.classList.toggle("hidden", !isMailSend);
+  $("dlgMailInboxView")?.classList.toggle("hidden", !isMailInbox);
   if (farmTickTimer) { clearInterval(farmTickTimer); farmTickTimer = 0; }
 
   if (isShop) {
@@ -537,8 +637,149 @@ function switchDlgTab(tab) {
       }
     }, 1000);
     setTimeout(() => $("farmTypingInput")?.focus(), 40);
+  } else if (isMailSend) {
+    prepareMailSendView();
+  } else if (isMailInbox) {
+    loadMailInboxView();
   } else {
     setTimeout(() => $("typingInput")?.focus(), 40);
+  }
+}
+
+async function prepareMailSendView() {
+  const fb = $("mailSendFeedback");
+  if (fb) { fb.textContent = ""; fb.classList.remove("is-err"); }
+  if ($("mailBodyInput")) {
+    $("mailCharCount").textContent = `${$("mailBodyInput").value.length} / 200`;
+  }
+  const board = await fetchLeaderboard(profile);
+  mailRecipientsCache = board.filter((p) => p.uid && p.uid !== profile.uid);
+  renderMailRecipientSuggestions($("mailToInput")?.value || "");
+  setTimeout(() => $("mailToInput")?.focus(), 40);
+}
+
+function renderMailRecipientSuggestions(filterText = "") {
+  const listEl = $("mailRecipientList");
+  if (!listEl) return;
+  const q = String(filterText || "").trim().toLowerCase();
+  const matches = mailRecipientsCache
+    .filter((p) => !q || String(p.displayName || "").toLowerCase().includes(q))
+    .slice(0, 12);
+  if (!matches.length) {
+    listEl.innerHTML = `<span class="muted" style="font-size:0.84rem;">沒有找到其他同學帳號喔</span>`;
+    return;
+  }
+  listEl.innerHTML = matches.map((p) => `
+    <button type="button" class="tt-mail-chip${mailSelectedUid === p.uid ? " active" : ""}" data-mail-uid="${escapeHtml(p.uid)}" data-mail-name="${escapeHtml(p.displayName || "小鎮同學")}">
+      ${escapeHtml(p.displayName || "小鎮同學")}
+    </button>
+  `).join("");
+  listEl.querySelectorAll("[data-mail-uid]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      mailSelectedUid = btn.getAttribute("data-mail-uid") || "";
+      const nm = btn.getAttribute("data-mail-name") || "";
+      if ($("mailToInput")) $("mailToInput").value = nm;
+      renderMailRecipientSuggestions(nm);
+      $("mailBodyInput")?.focus();
+    });
+  });
+}
+
+async function handleSendMail() {
+  const toName = ($("mailToInput")?.value || "").trim();
+  const message = ($("mailBodyInput")?.value || "").trim();
+  const fb = $("mailSendFeedback");
+  const btn = $("btnSendMail");
+  if (!fb) return;
+
+  if (!toName) {
+    fb.textContent = "請先選擇或輸入收件人姓名喔！";
+    fb.classList.add("is-err");
+    return;
+  }
+  if (!message) {
+    fb.textContent = "請先寫下信件內容喔！";
+    fb.classList.add("is-err");
+    return;
+  }
+  if (containsProfanity(message)) {
+    fb.textContent = "⚠️ 信件內容含有不雅字眼，請修改成友善的話再寄出喔！";
+    fb.classList.add("is-err");
+    return;
+  }
+  if ((profile.coins || 0) < 5) {
+    fb.textContent = `郵資不夠喔！寄一封信需要 5 金幣（目前 ${profile.coins || 0}）。`;
+    fb.classList.add("is-err");
+    return;
+  }
+
+  // Match typed name to cached uid if user typed exact name without clicking chip
+  let targetUid = mailSelectedUid;
+  const hit = mailRecipientsCache.find((p) => p.uid === targetUid && p.displayName === toName)
+    || mailRecipientsCache.find((p) => String(p.displayName || "").trim().toLowerCase() === toName.toLowerCase());
+  targetUid = hit ? hit.uid : "";
+
+  if (btn) btn.disabled = true;
+  try {
+    const res = await sendTownMail({ toUid: targetUid, toName, message });
+    if (res.coins !== undefined) {
+      profile.coins = res.coins;
+      renderHud();
+    }
+    $("mailBodyInput").value = "";
+    $("mailCharCount").textContent = "0 / 200";
+    fb.textContent = `✅ 信件已寄給「${res.toName || toName}」！（郵資 -5 🪙）`;
+    fb.classList.remove("is-err");
+    showToast(`✉️ 已寄信給「${res.toName || toName}」！`);
+    renderPortrait(activeLandmark, "happy");
+  } catch (err) {
+    fb.textContent = `⚠️ ${err?.message || "寄信失敗，請稍後再試"}`;
+    fb.classList.add("is-err");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function loadMailInboxView() {
+  const sumEl = $("mailInboxSummary");
+  const listEl = $("mailInboxList");
+  if (!listEl || !sumEl) return;
+  sumEl.textContent = "正在打開信箱…";
+  const res = await fetchInbox();
+  const inbox = res.inbox || [];
+  sumEl.textContent = `共 ${inbox.length} 封信${res.unreadCount ? `（${res.unreadCount} 封未讀）` : ""}`;
+  if (!inbox.length) {
+    listEl.innerHTML = `<div class="muted" style="text-align:center;padding:18px 8px;">信箱還是空的喔！快去「✉️ 寄信」給同學吧！</div>`;
+    return;
+  }
+  listEl.innerHTML = inbox.map((m) => {
+    const dt = m.createdAt ? new Date(m.createdAt).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+    return `
+      <div class="tt-mail-card${!m.read ? " is-unread" : ""}">
+        <div class="tt-mail-card-head">
+          <span>${!m.read ? '<span class="tt-mail-unread-dot"></span>' : ""}<strong>寄件人：${escapeHtml(m.fromName || "小鎮同學")}</strong> · ${escapeHtml(dt)}</span>
+          <button type="button" class="tt-icon-btn" style="width:24px;height:24px;font-size:0.75rem;" data-del-mail="${escapeHtml(m.id)}" title="刪除">✕</button>
+        </div>
+        <div class="tt-mail-card-body">${escapeHtml(m.message || "")}</div>
+      </div>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll("[data-del-mail]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await deleteTownMail(btn.getAttribute("data-del-mail"));
+        loadMailInboxView();
+      } catch (e) {
+        showToast(e?.message || "刪除失敗");
+      }
+    });
+  });
+
+  if (res.unreadCount > 0) {
+    await markTownMailRead("");
+    unreadMailCount = 0;
+    updateUnreadMailBadges();
   }
 }
 
@@ -749,6 +990,10 @@ async function handleShopTypingSubmit(rawValue) {
 
 async function openLandmarkInteraction(landmark) {
   if (!landmark || !profile) return;
+  if (visitingPlayer) {
+    showToast("👀 參觀同學的小鎮只能走動喔！", 2000);
+    return;
+  }
   activeLandmark = landmark;
   panelOpen = true;
   keysDown.clear();
@@ -758,8 +1003,13 @@ async function openLandmarkInteraction(landmark) {
   $("typingPanel").classList.remove("hidden");
 
   const hasShop = Array.isArray(landmark.shopItems) && landmark.shopItems.length > 0;
-  $("rpgModeTabs").classList.toggle("hidden", !hasShop && !landmark.isFarm);
+  const isPost = landmark.key === "postoffice";
+  $("rpgModeTabs").classList.toggle("hidden", !hasShop && !landmark.isFarm && !isPost);
   $("tabDlgFarm").classList.toggle("hidden", !landmark.isFarm);
+  $("tabDlgShop").classList.toggle("hidden", !hasShop);
+  $("tabDlgMailSend")?.classList.toggle("hidden", !isPost);
+  $("tabDlgMailInbox")?.classList.toggle("hidden", !isPost);
+  if (isPost) updateUnreadMailBadges();
   switchDlgTab("chat");
 
   $("npcName").textContent = profile.lang === "en" ? `${landmark.npcNameEn} (${landmark.npcNameZh})` : landmark.npcNameZh;
@@ -1103,7 +1353,7 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
         const st = getTierBadgeStyle(rk.title);
         const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
         return `
-          <button type="button" class="lb-drawer-row${isMe ? " is-me" : ""}${idx === 0 ? " is-champ" : ""}" data-lb-idx="${idx}">
+          <button type="button" class="lb-drawer-row${isMe ? " is-me" : " is-visitable"}${idx === 0 ? " is-champ" : ""}" data-lb-idx="${idx}" data-visit-uid="${escapeHtml(it.uid || "")}" data-visit-name="${escapeHtml(it.displayName || "小鎮居民")}">
             <span class="lb-dr-rank">${medal}</span>
             <span class="lb-dr-badge" style="background:${st.bg};border-color:${st.border};color:${st.color};">${escapeHtml(rk.title)}</span>
             <span class="lb-dr-name">${escapeHtml(it.displayName || "小鎮居民")}${isMe ? '<em class="lb-dr-me-tag">我</em>' : ""}</span>
@@ -1130,6 +1380,17 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
   drawer.querySelectorAll("[data-lb-page]").forEach((btn) => {
     btn.addEventListener("click", () => renderLeaderboardDrawer(Number(btn.getAttribute("data-lb-page"))));
   });
+  drawer.querySelectorAll("[data-visit-uid]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetUid = btn.getAttribute("data-visit-uid");
+      const targetName = btn.getAttribute("data-visit-name") || "同學";
+      if (!targetUid || targetUid === profile.uid) {
+        if (visitingPlayer) exitVisitMode();
+        return;
+      }
+      enterVisitMode(targetUid, targetName);
+    });
+  });
 }
 
 function openAiSettingsModal() {
@@ -1150,11 +1411,14 @@ function syncAiBaseUrlField() {
 
 async function enterTownWithProfile(p) {
   profile = ensureProfileDefaults(p);
+  visitingPlayer = null;
   $("authOverlay").classList.add("hidden");
   $("topHud").classList.remove("hidden");
   $("moveHintPill").classList.remove("hidden");
   renderHud();
-  await mountTown();
+  updateVisitUi();
+  await mountTown(null);
+  refreshUnreadMailCount();
 }
 
 function bindEvents() {
@@ -1197,9 +1461,30 @@ function bindEvents() {
   $("tabDlgChat").addEventListener("click", () => switchDlgTab("chat"));
   $("tabDlgShop").addEventListener("click", () => switchDlgTab("shop"));
   $("tabDlgFarm").addEventListener("click", () => switchDlgTab("farm"));
+  $("tabDlgMailSend")?.addEventListener("click", () => switchDlgTab("mail_send"));
+  $("tabDlgMailInbox")?.addEventListener("click", () => switchDlgTab("mail_inbox"));
+  $("btnExitVisit")?.addEventListener("click", () => exitVisitMode());
+  $("btnSendMail")?.addEventListener("click", handleSendMail);
+  $("btnRefreshInbox")?.addEventListener("click", loadMailInboxView);
+  $("mailToInput")?.addEventListener("input", (e) => {
+    mailSelectedUid = "";
+    renderMailRecipientSuggestions(e.target.value);
+  });
+  $("mailBodyInput")?.addEventListener("input", (e) => {
+    const val = e.target.value || "";
+    $("mailCharCount").textContent = `${val.length} / 200`;
+    const fb = $("mailSendFeedback");
+    if (fb && containsProfanity(val)) {
+      fb.textContent = "⚠️ 偵測到不雅字眼，請改成友善的話喔！";
+      fb.classList.add("is-err");
+    } else if (fb && fb.textContent.includes("不雅字眼")) {
+      fb.textContent = "";
+      fb.classList.remove("is-err");
+    }
+  });
 
   // 禁止複製貼上（防止學生直接貼上刷經驗與金幣）
-  ["typingInput", "shopTypingInput", "bagTypingInput", "farmTypingInput", "decorTypingInput"].forEach((id) => {
+  ["typingInput", "shopTypingInput", "bagTypingInput", "farmTypingInput", "decorTypingInput", "mailBodyInput"].forEach((id) => {
     $(id)?.addEventListener("paste", (e) => {
       e.preventDefault();
       showToast("🛡️ 請不要用貼上的喔！", 2200);
@@ -1328,9 +1613,17 @@ function bindEvents() {
     errEl.style.background = "";
     errEl.style.color = "";
     try {
+      const em = $("authEmail").value.trim();
+      const pw = $("authPassword").value;
+      const nm = $("authDisplayName").value.trim();
+      if (authTab === "register" && (containsProfanity(nm) || containsProfanity(em))) {
+        errEl.textContent = "帳號或姓名含有不雅字眼，請重新輸入！";
+        errEl.classList.remove("hidden");
+        return;
+      }
       const res = authTab === "register"
-        ? await registerWithEmail($("authEmail").value.trim(), $("authPassword").value, $("authDisplayName").value.trim())
-        : await loginWithEmail($("authEmail").value.trim(), $("authPassword").value);
+        ? await registerWithEmail(em, pw, nm)
+        : await loginWithEmail(em, pw);
       if (res && res.pending) {
         errEl.textContent = `✅ ${res.message || "註冊成功！請等待管理員核准後登入。"}`;
         errEl.style.background = "#e8f4ee";
@@ -1357,10 +1650,6 @@ async function init() {
     })
     .catch(() => {});
   const existing = await getCurrentSessionProfile();
-  const mode = getAuthMode();
-  $("authModeNotice").textContent = mode === "firebase"
-    ? "✅ 已連線雲端資料庫（新帳號須經管理員核准）"
-    : "請登入帳號（新帳號須經管理員核准）";
   if (existing) await enterTownWithProfile(existing);
 }
 

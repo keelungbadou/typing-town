@@ -164,21 +164,8 @@
       </div>
     </header>
 
-    <!-- Subtabs Bar (exact CAP-TW style, only relevant tabs) -->
-    <div class="admin-subtabs-bar" role="tablist" aria-label="管理後台分頁">
-      <button type="button" class="admin-subtab-btn active" role="tab" aria-selected="true" data-admin-tab="users">
-        👥 帳號審核 <span class="admin-tab-badge hidden" id="adminPendingBadge">0</span>
-      </button>
-      <button type="button" class="admin-subtab-btn" role="tab" aria-selected="false" data-admin-tab="analytics">
-        📊 小鎮總覽
-      </button>
-      <button type="button" class="admin-subtab-btn" role="tab" aria-selected="false" data-admin-tab="settings">
-        🤖 AI 與系統
-      </button>
-    </div>
-
-    <!-- TAB 1: Users (Exact CAP-TW layout & batch workflow, CAP-only items removed) -->
-    <div id="adminPaneUsers" class="admin-subpane active">
+    <!-- Account Approval & Student Progress -->
+    <div id="adminPaneUsers">
       <div class="card admin-users-panel">
         <div class="card-header admin-users-header">
           <h2 class="hand-title">註冊申請手動核准與學生進度</h2>
@@ -224,60 +211,6 @@
         </div>
 
         <div id="adminUsersList" class="admin-users-list"></div>
-      </div>
-    </div>
-
-    <!-- TAB 2: Overview & Teaching Themes -->
-    <div id="adminPaneAnalytics" class="admin-subpane">
-      <div class="card">
-        <div class="card-header"><h2 class="hand-title">📊 小鎮打字總覽</h2></div>
-        <div class="adm-stats-grid">
-          <div class="adm-stat-tile"><div class="adm-stat-lbl">學生總數</div><div class="adm-stat-val" id="statCount">0</div></div>
-          <div class="adm-stat-tile"><div class="adm-stat-lbl">待核准申請</div><div class="adm-stat-val" id="statPending">0</div></div>
-          <div class="adm-stat-tile"><div class="adm-stat-lbl">平均正確率</div><div class="adm-stat-val" id="statAcc">0%</div></div>
-          <div class="adm-stat-tile"><div class="adm-stat-lbl">最高打字速度</div><div class="adm-stat-val" id="statBestCpm">0</div></div>
-          <div class="adm-stat-tile"><div class="adm-stat-lbl">累積總經驗</div><div class="adm-stat-val" id="statXp">0</div></div>
-        </div>
-        <h3 class="hand-title" style="font-size:1.05rem; margin:14px 0 6px;">🏫 8 棟建築三年級教學主題</h3>
-        <div class="adm-table-wrap">
-          <table>
-            <thead><tr><th>建築</th><th>店主</th><th>特色</th><th>教學引導主題</th><th>商店道具</th></tr></thead>
-            <tbody id="curriculumTbody"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- TAB 3: AI & System -->
-    <div id="adminPaneSettings" class="admin-subpane">
-      <div class="card">
-        <div class="card-header"><h2 class="hand-title">🤖 AI 與系統狀態</h2></div>
-        <div id="fbStatusBox" class="badge badge-warn" style="margin-bottom:14px; padding:6px 12px;">連線狀態偵測中…</div>
-        <p class="muted" style="margin-bottom:14px;">
-          線上 AI 對話由後端環境變數雙池輪用（<code>AGNES_API_KEYS</code> 主力 ＋ <code>GEMINI_API_KEYS</code> 備援）；下方僅供本機瀏覽器臨時覆寫測試金鑰。
-        </p>
-        <div class="adm-form">
-          <div>
-            <label for="aiProvider">覆寫 AI 供應商</label>
-            <select id="aiProvider" class="adm-select">
-              <option value="gemini">Google Gemini</option>
-              <option value="openai">OpenAI</option>
-              <option value="claude">Anthropic Claude</option>
-            </select>
-          </div>
-          <div>
-            <label for="aiModel">模型名稱（選填）</label>
-            <input type="text" id="aiModel" class="adm-input" placeholder="留空使用預設" />
-          </div>
-          <div>
-            <label for="aiApiKey">臨時 API Key（選填）</label>
-            <input type="password" id="aiApiKey" class="adm-input" placeholder="留空則使用伺服器金鑰池" />
-          </div>
-          <div style="display:flex; gap:8px;">
-            <button type="button" id="btnSaveAi" class="btn btn-primary">儲存</button>
-            <button type="button" id="btnClearAi" class="btn btn-danger">清除金鑰</button>
-          </div>
-        </div>
       </div>
     </div>
   </div>

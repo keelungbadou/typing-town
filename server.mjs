@@ -8,6 +8,7 @@ import npcChatHandler from "./api/npc-chat.js";
 import authHandler from "./api/auth.js";
 import playersHandler from "./api/players.js";
 import versionHandler from "./api/version.js";
+import mailHandler from "./api/mail.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8080);
@@ -90,6 +91,7 @@ const API_ROUTES = {
   "/api/auth": authHandler,
   "/api/players": playersHandler,
   "/api/version": versionHandler,
+  "/api/mail": mailHandler,
 };
 
 const server = http.createServer(async (req, res) => {

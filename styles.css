@@ -1339,3 +1339,173 @@ body.zhuyin-on .tt-pop-logout {
   border-color: #c88a3b !important;
   font-weight: 700;
 }
+
+/* === Visit Mode Banner === */
+.tt-visit-banner {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 16px;
+  background: rgba(46, 52, 64, 0.9);
+  color: #fffdf8;
+  border-color: rgba(255, 253, 248, 0.35);
+  font-size: 0.96rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+body.zhuyin-on .tt-visit-banner {
+  font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
+  font-weight: 400 !important;
+}
+.tt-hud .lb-drawer-row.is-visitable::after {
+  content: "參觀 ›";
+  font-size: 0.72rem;
+  color: #3d7a6e;
+  margin-left: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* === Post Office Real Mail UI === */
+.tt-mail-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tt-mail-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.tt-mail-row-col {
+  flex-direction: column;
+  gap: 6px;
+}
+.tt-mail-label {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #4b433a;
+  padding-top: 8px;
+  white-space: nowrap;
+}
+.tt-mail-to-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tt-mail-input {
+  width: 100%;
+  font-size: 1.05rem !important;
+  padding: 8px 12px !important;
+}
+.tt-mail-textarea {
+  width: 100%;
+  font-size: 1.08rem !important;
+  padding: 10px 12px !important;
+  resize: vertical;
+  min-height: 76px;
+  line-height: 1.6;
+  font-family: inherit;
+}
+.tt-mail-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 74px;
+  overflow-y: auto;
+}
+.tt-mail-chip {
+  border: 1.5px solid rgba(124, 108, 92, 0.25);
+  background: #fffdf8;
+  color: #3d3832;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.tt-mail-chip:hover,
+.tt-mail-chip.active {
+  background: #3d7a6e;
+  border-color: #3d7a6e;
+  color: #fffdf8;
+}
+.tt-mail-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.tt-mail-inbox-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.tt-mail-inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.tt-mail-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fffdf8;
+  border: 1.5px solid rgba(124, 108, 92, 0.22);
+}
+.tt-mail-card.is-unread {
+  border-color: #c88a3b;
+  background: #fff9ec;
+}
+.tt-mail-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: #5c5346;
+  margin-bottom: 4px;
+}
+.tt-mail-card-body {
+  font-size: 1.08rem;
+  line-height: 1.65;
+  color: #2e3440;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.tt-mail-unread-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d94a38;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+body.zhuyin-on .tt-mail-label,
+body.zhuyin-on .tt-mail-chip,
+body.zhuyin-on .tt-mail-card-body {
+  font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
+  font-weight: 400 !important;
+}
+.tt-bldg-mail-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #d94a38;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #fffdf8;
+}

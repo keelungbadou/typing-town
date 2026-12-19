@@ -14,6 +14,7 @@ import {
   signSession,
   verifyPassword,
 } from "./_firebase.js";
+import { containsProfanity } from "../js/profanity_filter.js";
 
 function emailToUid(email) {
   return "u_" + crypto.createHash("sha256").update(String(email).toLowerCase().trim()).digest("hex").slice(0, 16);
@@ -116,6 +117,9 @@ export default async function handler(req, res) {
         return res.status(409).json({ ok: false, error: "此帳號已經註冊囉" });
       }
       const displayName = String(body.displayName || email.split("@")[0] || "小鎮旅人").trim().slice(0, 20);
+      if (containsProfanity(displayName) || containsProfanity(email)) {
+        return res.status(400).json({ ok: false, error: "帳號或姓名含有不雅字眼，請重新輸入！" });
+      }
       const profile = {
         ...defaultPlayer(uid, displayName, email, "student"),
         status: "pending",

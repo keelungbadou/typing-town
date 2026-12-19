@@ -31,6 +31,27 @@ export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
       const url = new URL(req.url || "/", "http://127.0.0.1");
+      const visitUid = url.searchParams.get("visit");
+      if (visitUid) {
+        const sess = getSession(req);
+        if (!sess) return res.status(401).json({ ok: false, error: "尚未登入" });
+        const target = await rtdbGet(`players/${visitUid}`, null);
+        if (!target || (target.status === "pending" && sess.role !== "admin") || (target.status === "rejected" && sess.role !== "admin")) {
+          return res.status(404).json({ ok: false, error: "找不到這位同學的小鎮" });
+        }
+        return res.status(200).json({
+          ok: true,
+          town: {
+            uid: target.uid || visitUid,
+            displayName: target.displayName || "小鎮居民",
+            role: target.role || "student",
+            xp: Number(target.xp || 0),
+            paperDoll: target.paperDoll || null,
+            ownedWardrobe: Array.isArray(target.ownedWardrobe) ? target.ownedWardrobe : [],
+            sceneEdits: target.sceneEdits || null,
+          },
+        });
+      }
       const wantAdmin = url.searchParams.get("admin") === "1";
       const allMap = (await rtdbGet("players", {})) || {};
       const list = Object.values(allMap).filter(Boolean).map(sanitizePublicPlayer);

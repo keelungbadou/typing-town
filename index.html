@@ -33,6 +33,12 @@
       <div id="leaderboardListDrawer" class="lb-list-drawer hidden" role="region" aria-label="努力值完整排行榜列表" tabindex="-1"></div>
     </div>
 
+    <!-- Visit Mode Banner (Read-Only Walk) -->
+    <div id="visitBanner" class="tt-pill tt-visit-banner hidden" role="status">
+      <span id="visitBannerText">👀 正在參觀同學的小鎮（只能走動）</span>
+      <button type="button" id="btnExitVisit" class="tt-btn-primary tt-btn-sm">↩ 回到我的小鎮</button>
+    </div>
+
     <!-- Player Card with Dropdown Menu (Top-Right) -->
     <div class="tt-player-menu-anchor" id="playerMenuAnchor">
       <button type="button" id="btnPlayerMenu" class="tt-pill tt-player-pill tt-player-trigger" aria-expanded="false" aria-controls="playerMenuPopover">
@@ -97,6 +103,8 @@
         <div class="tt-panel-head-right">
           <div id="rpgModeTabs" class="tt-rpg-tabs hidden">
             <button type="button" id="tabDlgChat" class="tt-rpg-tab active">💬 對話</button>
+            <button type="button" id="tabDlgMailSend" class="tt-rpg-tab hidden">✉️ 寄信</button>
+            <button type="button" id="tabDlgMailInbox" class="tt-rpg-tab hidden">📬 收件匣</button>
             <button type="button" id="tabDlgShop" class="tt-rpg-tab">🛍️ 商店</button>
             <button type="button" id="tabDlgFarm" class="tt-rpg-tab hidden">🌱 農田</button>
           </div>
@@ -168,6 +176,49 @@
           />
         </div>
         <div id="farmFeedback" class="tt-feedback"></div>
+      </div>
+
+      <!-- Post Office Mail Send View -->
+      <div id="dlgMailSendView" class="hidden">
+        <div class="tt-mail-form">
+          <div class="tt-mail-row">
+            <label for="mailToInput" class="tt-mail-label">收件人</label>
+            <div class="tt-mail-to-wrap">
+              <input
+                type="text"
+                id="mailToInput"
+                class="tt-typing-input tt-mail-input"
+                autocomplete="off"
+                placeholder="點選或輸入同學姓名…"
+              />
+              <div id="mailRecipientList" class="tt-mail-suggest"></div>
+            </div>
+          </div>
+          <div class="tt-mail-row tt-mail-row-col">
+            <label for="mailBodyInput" class="tt-mail-label">信件內容（郵資 5 🪙，最多 200 字）</label>
+            <textarea
+              id="mailBodyInput"
+              class="tt-typing-input tt-mail-textarea"
+              rows="3"
+              maxlength="200"
+              placeholder="寫一段友善的話給同學吧…"
+            ></textarea>
+          </div>
+          <div class="tt-mail-actions">
+            <span id="mailCharCount" class="muted">0 / 200</span>
+            <button type="button" id="btnSendMail" class="tt-btn-primary">✉️ 寄出信件 (-5 🪙)</button>
+          </div>
+        </div>
+        <div id="mailSendFeedback" class="tt-feedback"></div>
+      </div>
+
+      <!-- Post Office Mail Inbox View -->
+      <div id="dlgMailInboxView" class="hidden">
+        <div class="tt-mail-inbox-head">
+          <span id="mailInboxSummary" class="muted">載入中…</span>
+          <button type="button" id="btnRefreshInbox" class="tt-pill tt-btn tt-btn-sm">🔄 重新整理</button>
+        </div>
+        <div id="mailInboxList" class="tt-mail-inbox-list"></div>
       </div>
 
       <div id="typingFeedback" class="tt-feedback"></div>
@@ -244,11 +295,8 @@
         <div class="tt-brand-ico">🏘️</div>
         <div>
           <h1 class="hand-title">紙雕小鎮：打字物語</h1>
-          <p class="muted">用打字探索 3D 手作小鎮 · AI 動態對話 · 中英雙語練習</p>
         </div>
       </div>
-
-      <div id="authModeNotice" class="tt-notice-pill">請登入帳號（新帳號須經管理員核准）</div>
 
       <div class="tt-auth-tabs">
         <button type="button" id="tabLogin" class="tt-tab active">登入</button>

@@ -1,8 +1,6 @@
-// 《紙雕小鎮：打字物語》管理後台邏輯（比照會考網操作體驗，移除無關功能）
-import { TOWN_LANDMARKS } from "./town_data.js";
+// 《紙雕小鎮：打字物語》管理後台邏輯（帳號審核與學生進度管理）
 import { calcLevelFromXp, getRankTitle } from "./typing_engine.js";
 
-const AI_CFG_KEY = "typing_town_ai_cfg_v1";
 const LOCAL_PROFILE_KEY = "typing_town_profile_v1";
 const LOCAL_USERS_KEY = "typing_town_local_users_v1";
 const LOCAL_BOARD_KEY = "typing_town_local_board_v1";
@@ -44,8 +42,6 @@ async function loadStudents() {
         backendOnline = true;
         allStudents = json.players;
         $("admModeSub").textContent = "✅ 已連線 Firebase Realtime Database（typing_town）";
-        $("fbStatusBox").textContent = "✅ Firebase RTDB 雲端資料庫連線正常";
-        $("fbStatusBox").classList.remove("badge-warn");
         renderAll();
         return;
       }
@@ -54,7 +50,6 @@ async function loadStudents() {
 
   backendOnline = false;
   $("admModeSub").textContent = "🧪 本機模式（部署並填入 Firebase 環境變數後自動同步）";
-  $("fbStatusBox").textContent = "⚠️ 目前為本機 LocalStorage 模式";
   const map = new Map();
   const cur = readJson(LOCAL_PROFILE_KEY, null);
   if (cur?.uid) map.set(cur.uid, cur);
@@ -89,7 +84,6 @@ function getFilteredStudents() {
 function renderAll() {
   renderCounters();
   renderUsersList();
-  renderStats();
 }
 
 function renderCounters() {
@@ -103,9 +97,6 @@ function renderCounters() {
   document.querySelectorAll("[data-cnt]").forEach((el) => {
     el.textContent = String(cnt[el.getAttribute("data-cnt")] ?? 0);
   });
-  const badge = $("adminPendingBadge");
-  badge.textContent = String(cnt.pending);
-  badge.classList.toggle("hidden", cnt.pending === 0);
 }
 
 function syncBatchBar(filtered) {
@@ -197,7 +188,6 @@ function renderUsersList() {
       st.coins = Math.max(0, Number(card.querySelector('[data-f="coins"]').value) || 0);
       st.energy = Math.max(0, Math.min(100, Number(card.querySelector('[data-f="energy"]').value) || 0));
       await saveStudentStats(st);
-      renderStats();
       toast(`已儲存 ${st.displayName}`);
     });
   });
@@ -270,28 +260,6 @@ async function saveStudentStats(st) {
   if (cur?.uid === st.uid) writeJson(LOCAL_PROFILE_KEY, { ...cur, xp: st.xp, coins: st.coins, energy: st.energy });
 }
 
-function renderStats() {
-  $("statCount").textContent = String(allStudents.length);
-  $("statPending").textContent = String(allStudents.filter((u) => u.status === "pending").length);
-  const avgAcc = allStudents.length ? Math.round(allStudents.reduce((s, u) => s + (u.avgAccuracy ?? 100), 0) / allStudents.length) : 0;
-  $("statAcc").textContent = `${avgAcc}%`;
-  const best = allStudents.reduce((m, u) => Math.max(m, Number(u.bestCpm || 0)), 0);
-  $("statBestCpm").textContent = `${best} 字/分`;
-  $("statXp").textContent = allStudents.reduce((s, u) => s + Number(u.xp || 0), 0).toLocaleString();
-}
-
-function renderCurriculum() {
-  $("curriculumTbody").innerHTML = TOWN_LANDMARKS.map((lm) => `
-    <tr>
-      <td><strong>${lm.icon} ${esc(lm.nameZh)}</strong></td>
-      <td>${esc(lm.npcNameZh)}</td>
-      <td>${esc(lm.roleDescZh)}</td>
-      <td>${esc(lm.lessonTheme || "")}</td>
-      <td>${(lm.shopItems || []).map((i) => `${i.emoji}${esc(i.nameZh)}`).join("、") || "—"}</td>
-    </tr>
-  `).join("");
-}
-
 function exportCsv() {
   const header = ["姓名", "帳號", "狀態", "等級", "階級", "XP", "金幣", "能量", "最高字速", "平均正確率"];
   const rows = allStudents.map((u) => {
@@ -309,11 +277,6 @@ function showWorkspace() {
   $("adminGate").classList.add("hidden");
   $("adminApp").classList.remove("hidden");
   loadStudents();
-  renderCurriculum();
-  const cfg = readJson(AI_CFG_KEY, {}) || {};
-  $("aiProvider").value = cfg.provider || "gemini";
-  $("aiModel").value = cfg.model || "";
-  $("aiApiKey").value = cfg.apiKey || "";
 }
 
 function bindEvents() {
@@ -352,17 +315,6 @@ function bindEvents() {
       body: JSON.stringify({ action: "logout" }),
     }).catch(() => {});
     location.reload();
-  });
-
-  // Subtabs
-  document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const t = btn.getAttribute("data-admin-tab");
-      document.querySelectorAll("[data-admin-tab]").forEach((b) => b.classList.toggle("active", b === btn));
-      $("adminPaneUsers").classList.toggle("active", t === "users");
-      $("adminPaneAnalytics").classList.toggle("active", t === "analytics");
-      $("adminPaneSettings").classList.toggle("active", t === "settings");
-    });
   });
 
   // Filters & search
@@ -426,16 +378,6 @@ function bindEvents() {
       renderUsersList();
     }
     toast("⚡ 已幫所有學生補滿能量！");
-  });
-
-  $("btnSaveAi").addEventListener("click", () => {
-    writeJson(AI_CFG_KEY, { provider: $("aiProvider").value, model: $("aiModel").value.trim(), apiKey: $("aiApiKey").value.trim() });
-    toast("🤖 已儲存");
-  });
-  $("btnClearAi").addEventListener("click", () => {
-    localStorage.removeItem(AI_CFG_KEY);
-    $("aiApiKey").value = "";
-    toast("已清除臨時金鑰");
   });
 
   // === CSV Bulk Account Import ===
