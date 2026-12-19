@@ -41,7 +41,6 @@ async function loadStudents() {
       if (json.ok && Array.isArray(json.players)) {
         backendOnline = true;
         allStudents = json.players;
-        $("admModeSub").textContent = "✅ 已連線 Firebase Realtime Database（typing_town）";
         renderAll();
         return;
       }
@@ -49,7 +48,6 @@ async function loadStudents() {
   } catch {}
 
   backendOnline = false;
-  $("admModeSub").textContent = "🧪 本機模式（部署並填入 Firebase 環境變數後自動同步）";
   const map = new Map();
   const cur = readJson(LOCAL_PROFILE_KEY, null);
   if (cur?.uid) map.set(cur.uid, cur);

@@ -1316,10 +1316,17 @@ body.zhuyin-on .tt-pop-logout {
   color: #245349 !important;
 }
 
-/* Show Original CAP-TW Editor Dock when in Decor Mode */
+/* Show Original CAP-TW Editor Dock at bottom-center when in Decor Mode (never blocked by top HUD) */
 .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock {
   display: flex !important;
-  z-index: 48;
+  z-index: 48 !important;
+  top: auto !important;
+  bottom: 14px !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(760px, calc(100vw - 24px)) !important;
+  max-height: 44dvh !important;
 }
 .plaza-ed-price {
   display: block;
@@ -1508,4 +1515,128 @@ body.zhuyin-on .tt-mail-card-body {
   align-items: center;
   justify-content: center;
   border: 1.5px solid #fffdf8;
+}
+
+/* === 9-Slot 3x3 Bag Grid & Pager === */
+.tt-bag-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+.tt-bag-slot {
+  position: relative;
+  min-height: 92px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(124, 108, 92, 0.25);
+  background: #fffdf8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 3px;
+}
+.tt-bag-slot.is-empty {
+  background: rgba(244, 238, 226, 0.55);
+  border: 1.5px dashed rgba(124, 108, 92, 0.3);
+  color: #9e9386;
+  font-size: 0.88rem;
+}
+.tt-bag-slot.is-match {
+  border-color: #3d7a6e;
+  background: #ebf5f1;
+  box-shadow: 0 0 0 2px rgba(61, 122, 110, 0.2);
+}
+.tt-bag-qty {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #3d7a6e;
+  color: #fffdf8;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.tt-bag-emoji {
+  font-size: 1.75rem;
+  line-height: 1.1;
+}
+.tt-bag-name {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #2e3440;
+}
+.tt-bag-desc {
+  font-size: 0.76rem;
+  color: #6c655d;
+  line-height: 1.25;
+}
+.tt-bag-pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+body.zhuyin-on .tt-bag-name,
+body.zhuyin-on .tt-bag-desc,
+body.zhuyin-on .tt-bag-slot.is-empty {
+  font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
+  font-weight: 400 !important;
+}
+
+/* === Decor Editor & Wardrobe Typing Bars === */
+.plaza-ed-typing-bar,
+.pdw-typing-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+.plaza-ed-typing-input,
+.pdw-typing-input {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(61, 122, 110, 0.45);
+  background: #fffdf9;
+  color: #2e3440;
+  font-size: 1rem;
+  outline: none;
+}
+.plaza-ed-typing-input:focus,
+.pdw-typing-input:focus {
+  border-color: #3d7a6e;
+  box-shadow: 0 0 0 2px rgba(61, 122, 110, 0.16);
+}
+.plaza-ed-typing-fb,
+.pdw-typing-fb {
+  font-size: 0.86rem;
+  min-height: 1.2em;
+  color: #2f6258;
+  font-weight: 600;
+}
+.plaza-ed-typing-fb.is-err,
+.pdw-typing-fb.is-err {
+  color: #a93b3b;
+}
+body.zhuyin-on .plaza-ed-typing-fb,
+body.zhuyin-on .pdw-typing-fb {
+  font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
+  font-weight: 400 !important;
+}
+.pdw-typing-bar {
+  padding: 0 0 8px;
+}
+.plaza-ed-add-btn.is-match,
+.pdw-item.is-match {
+  border-color: #3d7a6e !important;
+  background: #ebf5f1 !important;
+  box-shadow: 0 0 0 2px rgba(61, 122, 110, 0.22) !important;
+}
+.tt-mail-chip.is-hint {
+  cursor: default;
 }

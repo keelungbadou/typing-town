@@ -2267,6 +2267,11 @@
           </div>
           <div class="plaza-ed-tabs" id="plazaEditorTabs"></div>
           <div class="plaza-editor-palette" id="plazaEditorPalette"></div>
+          ${opts.gameMode ? `
+          <div class="plaza-ed-typing-bar">
+            <input type="text" id="plazaEdTypingInput" class="plaza-ed-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="打出物件名稱擺放（例如：木屋、松樹），或打「預覽」／「離開」…" />
+            <div id="plazaEdTypingFb" class="plaza-ed-typing-fb"></div>
+          </div>` : ""}
         </div>
         <div class="plaza-hud-bar">
           <div class="plaza-hud-left">
@@ -5271,26 +5276,26 @@
 
     const PROP_CATALOG = {
       house:       { cat: "building", label: "🪵 木屋",   obsR: 3.6, rotMode: "full360", build: () => buildCabin3D(263) },
-      bakery:      { cat: "building", label: "🥐 麵包坊", obsR: 4.0, rotMode: "full360", build: () => buildBakery3D(217) },
-      bookshop:    { cat: "building", label: "📚 書局",   obsR: 4.3, rotMode: "full360", build: () => buildBookshop3D(203) },
-      postoffice:  { cat: "building", label: "📮 郵局",   obsR: 4.1, rotMode: "full360", build: () => buildPostoffice3D(319) },
+      bakery:      { cat: "building", hideInPalette: true, label: "🥐 麵包坊", obsR: 4.0, rotMode: "full360", build: () => buildBakery3D(217) },
+      bookshop:    { cat: "building", hideInPalette: true, label: "📚 書局",   obsR: 4.3, rotMode: "full360", build: () => buildBookshop3D(203) },
+      postoffice:  { cat: "building", hideInPalette: true, label: "📮 郵局",   obsR: 4.1, rotMode: "full360", build: () => buildPostoffice3D(319) },
       cafe:        { cat: "building", label: "☕ 咖啡館", obsR: 3.6, rotMode: "full360", build: () => buildCafe3D(330) },
       teahouse:    { cat: "building", label: "🍵 茶屋",   obsR: 3.7, rotMode: "full360", build: () => buildTeahouse3D(340) },
       church:      { cat: "building", label: "⛪ 教堂",   obsR: 4.4, rotMode: "full360", build: () => buildChurch3D(345) },
       observatory: { cat: "building", label: "🔭 觀星塔", obsR: 3.0, rotMode: "full360", build: () => buildObservatory3D(303) },
       pond: {
-        cat: "building", label: "⛲ 小水池", obsR: 2.3, rotMode: "full360",
+        cat: "building", hideInPalette: true, label: "⛲ 小水池", obsR: 2.3, rotMode: "full360",
         build: buildMiniPond,
       },
       windmill: {
-        cat: "building", label: "🌬️ 風車", obsR: 2.95, rotMode: "full360",
+        cat: "building", hideInPalette: true, label: "🌬️ 風車", obsR: 2.95, rotMode: "full360",
         build: buildWindmill,
       },
       gazebo: {
-        cat: "building", label: "⛩️ 涼亭", obsR: 2.8, rotMode: "full360",
+        cat: "building", hideInPalette: true, label: "⛩️ 涼亭", obsR: 2.8, rotMode: "full360",
         build: () => buildChineseGazebo3D(0.85),
       },
-      foodcart:    { cat: "building", label: "🚚 餐車",   obsR: 2.2,  rotMode: "full360", build: () => buildMarketStall3D("#d9725c", 961) },
+      foodcart:    { cat: "building", hideInPalette: true, label: "🚚 餐車",   obsR: 2.2,  rotMode: "full360", build: () => buildMarketStall3D("#d9725c", 961) },
       cart:        { cat: "building", label: "🛒 花車",   obsR: 1.15, rotMode: "full360", build: () => buildCart3D() },
       pine:        { cat: "plant", label: "🌲 松樹",      obsR: 1.9,  rotMode: "full360", build: () => { const t = P3.crossCard(pinePts, { paper, materials: matPine, seed: 791 }); t.scale.setScalar(1.45); return t; } },
       sakura:      { cat: "plant", label: "🌸 櫻花樹",    obsR: 1.9,  rotMode: "full360", build: () => { const t = P3.crossCard(broadPts, { paper, materials: matSakura, seed: 793 }); t.scale.setScalar(1.42); return t; } },
@@ -6482,7 +6487,7 @@
     const renderEditorPalette = () => {
       if (edTabsEl) {
         const tabsHtml = ED_CATS.map((c) => {
-          const cnt = Object.values(PROP_CATALOG).filter((d) => d.cat === c.key).length;
+          const cnt = Object.values(PROP_CATALOG).filter((d) => d.cat === c.key && !d.hideInPalette).length;
           return `<button type="button" class="plaza-ed-tab${activeEdCat === c.key ? " is-active" : ""}" data-ed-cat="${c.key}">${c.label} <span>${cnt}</span></button>`;
         }).join("");
         const previewBtnHtml = keepOnlyCore
@@ -6499,7 +6504,7 @@
       if (edPaletteEl) {
         const priceMap = opts.propPriceMap || {};
         const isFree = !keepOnlyCore || Boolean(opts.isEditorFree);
-        const entries = Object.entries(PROP_CATALOG).filter(([, def]) => def.cat === activeEdCat);
+        const entries = Object.entries(PROP_CATALOG).filter(([, def]) => def.cat === activeEdCat && !def.hideInPalette);
         edPaletteEl.innerHTML = entries.map(([type, def]) => {
           const parts = def.label.split(" ");
           const ico = parts[0] || "";
@@ -6550,18 +6555,109 @@
       });
     }
     if (edPaletteEl) {
+      const edTypeInput = stageEl.querySelector("#plazaEdTypingInput");
+      const edTypeFb = stageEl.querySelector("#plazaEdTypingFb");
+      const setEdFb = (msg, isErr = false) => {
+        if (!edTypeFb) return;
+        edTypeFb.textContent = msg || "";
+        edTypeFb.classList.toggle("is-err", isErr);
+      };
+      const cleanDefName = (def) => {
+        const parts = String(def?.label || "").split(" ");
+        return (parts.slice(1).join(" ") || def?.label || "").trim();
+      };
+      const highlightEdMatches = (q) => {
+        const norm = String(q || "").trim();
+        edPaletteEl.querySelectorAll("[data-add-prop]").forEach((btn) => {
+          const def = PROP_CATALOG[btn.dataset.addProp];
+          const nm = cleanDefName(def);
+          btn.classList.toggle("is-match", Boolean(norm && nm.startsWith(norm)));
+        });
+      };
       renderEditorPalette();
       edPaletteEl.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-add-prop]");
         if (!btn) return;
         e.stopPropagation();
         const type = btn.dataset.addProp;
+        if (isGameMode) {
+          const nm = cleanDefName(PROP_CATALOG[type]);
+          setEdFb(`✍️ 請在下方打字「${nm}」並按 Enter 擺放！`);
+          edTypeInput?.focus();
+          return;
+        }
         if (typeof opts.onRequestBuyProp === "function") {
           const ok = opts.onRequestBuyProp(type, PROP_CATALOG[type]);
           if (!ok) return;
         }
         addPropFromCatalog(type);
       });
+      if (edTypeInput) {
+        let edComposing = false;
+        edTypeInput.addEventListener("paste", (e) => {
+          e.preventDefault();
+          setEdFb("🛡️ 請不要用貼上的喔！", true);
+        });
+        edTypeInput.addEventListener("compositionstart", () => { edComposing = true; });
+        edTypeInput.addEventListener("compositionend", () => {
+          edComposing = false;
+          highlightEdMatches(edTypeInput.value);
+        });
+        edTypeInput.addEventListener("input", () => {
+          if (!edComposing) highlightEdMatches(edTypeInput.value);
+        });
+        edTypeInput.addEventListener("keydown", (e) => {
+          e.stopPropagation();
+          if (e.key !== "Enter" || edComposing || e.isComposing) return;
+          e.preventDefault();
+          const val = edTypeInput.value.trim();
+          if (!val) return;
+          if (val === "預覽" || val === "模擬預覽") {
+            setPreviewFullDefault(!previewFullDefault);
+            edTypeInput.value = "";
+            setEdFb(previewFullDefault ? "👀 已開啟模擬預覽" : "🙈 已結束模擬預覽");
+            return;
+          }
+          if (val === "離開" || val === "完成" || val === "完成離開") {
+            edTypeInput.value = "";
+            setEditorDockVisible(false);
+            return;
+          }
+          if (val === "刪除" && selectedPropId) {
+            edDeleteBtn?.click();
+            edTypeInput.value = "";
+            setEdFb("🗑️ 已刪除選取的物件");
+            return;
+          }
+          if (val === "旋轉" && selectedPropId) {
+            edRotateBtn?.click();
+            edTypeInput.value = "";
+            setEdFb("↻ 已旋轉選取的物件");
+            return;
+          }
+          const hit = Object.entries(PROP_CATALOG).find(([, def]) => !def.hideInPalette && cleanDefName(def) === val);
+          if (!hit) {
+            setEdFb(`找不到「${val}」，請打出上方物件名稱（或「預覽」／「離開」）`, true);
+            return;
+          }
+          const [type, def] = hit;
+          if (activeEdCat !== def.cat) {
+            activeEdCat = def.cat;
+            renderEditorPalette();
+          }
+          if (typeof opts.onRequestBuyProp === "function") {
+            const ok = opts.onRequestBuyProp(type, def);
+            if (!ok) {
+              setEdFb(`金幣不夠買「${val}」喔！`, true);
+              return;
+            }
+          }
+          addPropFromCatalog(type);
+          edTypeInput.value = "";
+          highlightEdMatches("");
+          setEdFb(`✅ 已擺放「${val}」！雙擊可拖曳移動。`);
+        });
+      }
     }
     if (edCollapseBtn && editorDockEl) {
       edCollapseBtn.addEventListener("click", (e) => {
@@ -10244,6 +10340,7 @@
     coins = 0,
     ownedIds = [],
     isAdmin = false,
+    typingOnly = false,
     currentConfig = null,
     resolvedConfig = null,
     autoPropAtlas = "props",
@@ -10368,6 +10465,11 @@
             </div>
           </div>
           <div class="pdw-picker-col">
+            ${typingOnly ? `
+            <div class="pdw-typing-bar">
+              <input type="text" class="pdw-typing-input" data-pdw-typing="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="打字試穿（例如：蘋果圓臉、日系水手服），打「套用」儲存／「取消」離開…" />
+              <div class="pdw-typing-fb" data-pdw-typing-fb="1"></div>
+            </div>` : ""}
             <div class="pdw-grid" data-pdw-grid="1"></div>
           </div>
         </div>
@@ -10400,6 +10502,13 @@
     const canvasWrapEl = overlay.querySelector(".pdw-canvas-wrap");
     const previewCanvas = overlay.querySelector(".pdw-canvas");
     const gridEl = overlay.querySelector("[data-pdw-grid]");
+    const pdwTypingInput = overlay.querySelector("[data-pdw-typing]");
+    const pdwTypingFb = overlay.querySelector("[data-pdw-typing-fb]");
+    const setPdwFb = (msg, isErr = false) => {
+      if (!pdwTypingFb) return;
+      pdwTypingFb.textContent = msg || "";
+      pdwTypingFb.classList.toggle("is-err", isErr);
+    };
     const lockNoticeEl = overlay.querySelector("[data-pdw-lock-notice]");
     const saveBtn = overlay.querySelector("[data-pdw-save]");
     const tunerToggleBtn = overlay.querySelector("[data-pdw-toggle-tuner]");
@@ -10971,6 +11080,12 @@
       }).join("");
       gridEl.querySelectorAll("[data-pdw-id]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          if (typingOnly) {
+            const lbl = btn.querySelector(".pdw-item-label")?.textContent?.trim() || "";
+            setPdwFb(`✍️ 請在上方打字「${lbl}」並按 Enter 試穿！`);
+            pdwTypingInput?.focus();
+            return;
+          }
           draft[activeCat] = btn.dataset.pdwId;
           renderGrid();
           syncLayerButtons();
@@ -11401,15 +11516,21 @@
     overlay.querySelectorAll("[data-pdw-close]").forEach((b) => b.addEventListener("click", closeModal));
     overlay.addEventListener("click", (e) => { if (e.target === overlay) closeModal(); });
 
-    saveBtn?.addEventListener("click", () => {
+    const executeWardrobeSave = () => {
       if (editMode) setEditMode(false);
       const { xpLocked, toBuy, totalCost } = getDraftPurchaseSummary();
-      if (xpLocked.length > 0) return;
+      if (xpLocked.length > 0) {
+        setPdwFb("有尚未解鎖的等級造型，請先換掉喔！", true);
+        return false;
+      }
       if (toBuy.length > 0) {
-        if (liveCoins < totalCost) return;
+        if (liveCoins < totalCost) {
+          setPdwFb(`金幣不夠喔！還差 ${totalCost - liveCoins} 🪙`, true);
+          return false;
+        }
         if (typeof onPurchase === "function") {
           const res = onPurchase(toBuy, totalCost);
-          if (!res || !res.ok) return;
+          if (!res || !res.ok) return false;
           liveCoins = Math.max(0, Math.floor(Number(res.coins) || 0));
           (res.ownedIds || []).forEach((id) => ownedSet.add(id));
         } else {
@@ -11421,7 +11542,88 @@
       }
       if (typeof onSave === "function") onSave(buildCleanConfig());
       closeModal();
+      return true;
+    };
+
+    saveBtn?.addEventListener("click", () => {
+      if (typingOnly) {
+        setPdwFb("✍️ 請在上方打字「套用」或「購買」並按 Enter 儲存造型！");
+        pdwTypingInput?.focus();
+        return;
+      }
+      executeWardrobeSave();
     });
+
+    if (pdwTypingInput) {
+      let pdwComposing = false;
+      const highlightPdwMatches = (q) => {
+        const norm = String(q || "").trim();
+        gridEl.querySelectorAll("[data-pdw-id]").forEach((btn) => {
+          const lbl = btn.querySelector(".pdw-item-label")?.textContent?.trim() || "";
+          btn.classList.toggle("is-match", Boolean(norm && lbl.startsWith(norm)));
+        });
+      };
+      pdwTypingInput.addEventListener("paste", (e) => {
+        e.preventDefault();
+        setPdwFb("🛡️ 請不要用貼上的喔！", true);
+      });
+      pdwTypingInput.addEventListener("compositionstart", () => { pdwComposing = true; });
+      pdwTypingInput.addEventListener("compositionend", () => {
+        pdwComposing = false;
+        highlightPdwMatches(pdwTypingInput.value);
+      });
+      pdwTypingInput.addEventListener("input", () => {
+        if (!pdwComposing) highlightPdwMatches(pdwTypingInput.value);
+      });
+      pdwTypingInput.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key !== "Enter" || pdwComposing || e.isComposing) return;
+        e.preventDefault();
+        const val = pdwTypingInput.value.trim();
+        if (!val) return;
+        if (val === "套用" || val === "儲存" || val === "穿這套" || val === "購買" || val === "確定") {
+          executeWardrobeSave();
+          return;
+        }
+        if (val === "取消" || val === "離開" || val === "關閉") {
+          closeModal();
+          return;
+        }
+        if (val === "隨機") {
+          overlay.querySelector("[data-pdw-rand]")?.click();
+          pdwTypingInput.value = "";
+          setPdwFb("🎲 已隨機換上一套造型！");
+          return;
+        }
+        // Search current category first, then all categories
+        let hitCat = activeCat;
+        let hitItem = (PAPERCRAFT_WARDROBE[activeCat] || []).find((it) => it.label === val);
+        if (!hitItem) {
+          for (const c of CATS) {
+            const f = (PAPERCRAFT_WARDROBE[c.key] || []).find((it) => it.label === val);
+            if (f) { hitCat = c.key; hitItem = f; break; }
+          }
+        }
+        if (!hitItem) {
+          setPdwFb(`找不到「${val}」，請打出造型名稱（或「套用」／「隨機」／「取消」）`, true);
+          return;
+        }
+        if (hitCat !== activeCat) {
+          activeCat = hitCat;
+          overlay.querySelectorAll("[data-pdw-cat]").forEach((t) => t.classList.toggle("is-active", t.dataset.pdwCat === activeCat));
+        }
+        draft[activeCat] = hitItem.id;
+        renderGrid();
+        syncLayerButtons();
+        drawPreview();
+        pdwTypingInput.value = "";
+        highlightPdwMatches("");
+        const owned = isOwnedItem(hitItem);
+        const costTxt = owned ? "（已擁有）" : `（套用需 ${hitItem.price} 🪙）`;
+        setPdwFb(`✨ 已試穿「${hitItem.label}」${costTxt}，打「套用」儲存！`);
+      });
+      setTimeout(() => pdwTypingInput.focus(), 60);
+    }
 
     renderGrid();
     drawPreview();

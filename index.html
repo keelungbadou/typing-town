@@ -253,7 +253,7 @@
     </div>
   </div>
 
-  <!-- Quests Modal -->
+  <!-- Quests Modal (typing-only claim!) -->
   <div id="questsModal" class="tt-modal-backdrop hidden">
     <div class="tt-modal-card tt-modal-wide">
       <div class="tt-modal-head">
@@ -261,10 +261,22 @@
         <button type="button" class="tt-icon-btn" data-close-modal="questsModal">✕</button>
       </div>
       <div id="questsList" class="tt-list-col"></div>
+      <div class="tt-input-bar" style="margin-top:10px;">
+        <input
+          type="text"
+          id="questTypingInput"
+          class="tt-typing-input"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="任務完成後，打「領取」或任務名稱領獎勵…"
+        />
+      </div>
+      <div id="questFeedback" class="tt-feedback"></div>
     </div>
   </div>
 
-  <!-- Inventory / Bag Modal (typing-only use!) -->
+  <!-- Inventory / Bag Modal (9-slot 3x3 grid + pager + typing-only use!) -->
   <div id="bagModal" class="tt-modal-backdrop hidden">
     <div class="tt-modal-card tt-modal-wide">
       <div class="tt-modal-head">
@@ -272,8 +284,13 @@
         <button type="button" class="tt-icon-btn" data-close-modal="bagModal">✕</button>
       </div>
       <div id="bagEnergyBanner" class="tt-bag-energy">⚡ 目前能量：100 / 100</div>
-      <div id="bagList" class="tt-list-col"></div>
-      <div id="bagTypingWrap" class="tt-input-bar hidden" style="margin-top:10px;">
+      <div id="bagGrid" class="tt-bag-grid"></div>
+      <div id="bagPager" class="tt-bag-pager hidden">
+        <button type="button" id="btnBagPrev" class="tt-pill tt-btn tt-btn-sm">‹ 上一頁</button>
+        <span id="bagPageInfo" class="muted">第 1 / 1 頁</span>
+        <button type="button" id="btnBagNext" class="tt-pill tt-btn tt-btn-sm">下一頁 ›</button>
+      </div>
+      <div id="bagTypingWrap" class="tt-input-bar" style="margin-top:10px;">
         <input
           type="text"
           id="bagTypingInput"

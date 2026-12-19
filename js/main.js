@@ -46,6 +46,7 @@ let visitingPlayer = null; // { uid, displayName, role, sceneEdits, ... }
 let unreadMailCount = 0;
 let mailSelectedUid = "";
 let mailRecipientsCache = [];
+let bagPage = 0;
 
 const keysDown = new Set();
 let nearestZone = null;
@@ -670,19 +671,10 @@ function renderMailRecipientSuggestions(filterText = "") {
     return;
   }
   listEl.innerHTML = matches.map((p) => `
-    <button type="button" class="tt-mail-chip${mailSelectedUid === p.uid ? " active" : ""}" data-mail-uid="${escapeHtml(p.uid)}" data-mail-name="${escapeHtml(p.displayName || "小鎮同學")}">
+    <span class="tt-mail-chip is-hint${(q && String(p.displayName || "").toLowerCase().startsWith(q)) ? " active" : ""}">
       ${escapeHtml(p.displayName || "小鎮同學")}
-    </button>
+    </span>
   `).join("");
-  listEl.querySelectorAll("[data-mail-uid]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      mailSelectedUid = btn.getAttribute("data-mail-uid") || "";
-      const nm = btn.getAttribute("data-mail-name") || "";
-      if ($("mailToInput")) $("mailToInput").value = nm;
-      renderMailRecipientSuggestions(nm);
-      $("mailBodyInput")?.focus();
-    });
-  });
 }
 
 async function handleSendMail() {
@@ -1152,17 +1144,20 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   setFeedback("");
 }
 
-function openQuestsModal() {
+function openQuestsModal(typed = "") {
   const modal = $("questsModal");
   const list = $("questsList");
+  const fb = $("questFeedback");
   modal.classList.remove("hidden");
+  const norm = String(typed || "").trim();
   list.innerHTML = TOWN_QUESTS.map((q) => {
     const cur = Math.min(q.target, profile.questStats[q.metric] || 0);
     const pct = Math.round((cur / q.target) * 100);
     const claimed = profile.claimedQuests.includes(q.id);
     const ready = !claimed && cur >= q.target;
+    const isMatch = norm && ready && q.titleZh.startsWith(norm);
     return `
-      <div class="tt-item-row ${claimed || ready ? "is-done" : ""}">
+      <div class="tt-item-row ${claimed || ready || isMatch ? "is-done" : ""}">
         <div style="flex:1;">
           <div class="tt-item-title">${escapeHtml(q.titleZh)}</div>
           <div class="tt-item-sub">進度：${cur} / ${q.target} ｜ 獎勵：+${q.rewardCoins} 🪙、+${q.rewardXp} XP</div>
@@ -1171,57 +1166,118 @@ function openQuestsModal() {
         ${claimed
           ? '<span class="tt-badge">已領取</span>'
           : ready
-            ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-claim-quest="${q.id}">領取獎勵</button>`
+            ? '<span class="tt-shop-type-hint">可領取 · 打字</span>'
             : '<span class="muted">進行中</span>'}
       </div>
     `;
   }).join("");
+  if (fb && !fb.dataset.keep) fb.textContent = "";
+  if (fb) delete fb.dataset.keep;
+  setTimeout(() => $("questTypingInput")?.focus(), 40);
+}
 
-  list.querySelectorAll("[data-claim-quest]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const qid = btn.getAttribute("data-claim-quest");
-      const q = TOWN_QUESTS.find((x) => x.id === qid);
-      if (!q || profile.claimedQuests.includes(qid)) return;
-      profile.claimedQuests.push(qid);
-      profile.coins += q.rewardCoins;
-      profile.xp += q.rewardXp;
-      await saveProfile(profile);
-      renderHud();
-      showToast(`🎁 任務完成！獲得 +${q.rewardCoins} 🪙 金幣、+${q.rewardXp} XP！`);
-      openQuestsModal();
-    });
-  });
+async function handleQuestTypingSubmit(rawValue) {
+  const val = String(rawValue || "").trim();
+  if (!val) return;
+  const fb = $("questFeedback");
+  const readyList = TOWN_QUESTS.filter((q) => !profile.claimedQuests.includes(q.id) && (profile.questStats[q.metric] || 0) >= q.target);
+  let targets = [];
+  if (val === "領取" || val === "全部領取") {
+    targets = readyList;
+  } else {
+    const hit = TOWN_QUESTS.find((q) => q.titleZh === val);
+    if (!hit) {
+      fb.textContent = "找不到這個任務名稱喔，請打「領取」或完整任務名稱！";
+      fb.classList.add("is-err");
+      fb.dataset.keep = "1";
+      return;
+    }
+    if (profile.claimedQuests.includes(hit.id)) {
+      fb.textContent = `「${hit.titleZh}」已經領過獎勵囉！`;
+      fb.classList.add("is-err");
+      fb.dataset.keep = "1";
+      return;
+    }
+    if ((profile.questStats[hit.metric] || 0) < hit.target) {
+      fb.textContent = `「${hit.titleZh}」還沒完成喔（進度 ${profile.questStats[hit.metric] || 0}/${hit.target}）！`;
+      fb.classList.add("is-err");
+      fb.dataset.keep = "1";
+      return;
+    }
+    targets = [hit];
+  }
+  if (!targets.length) {
+    fb.textContent = "目前沒有已完成可領取的任務喔！";
+    fb.classList.add("is-err");
+    fb.dataset.keep = "1";
+    return;
+  }
+  let sumCoins = 0, sumXp = 0;
+  for (const q of targets) {
+    profile.claimedQuests.push(q.id);
+    profile.coins += q.rewardCoins;
+    profile.xp += q.rewardXp;
+    sumCoins += q.rewardCoins;
+    sumXp += q.rewardXp;
+  }
+  await saveProfile(profile);
+  renderHud();
+  $("questTypingInput").value = "";
+  fb.textContent = `🎁 已領取 ${targets.length} 個任務獎勵：+${sumCoins} 🪙、+${sumXp} XP！`;
+  fb.classList.remove("is-err");
+  fb.dataset.keep = "1";
+  showToast(`🎁 任務完成！獲得 +${sumCoins} 🪙 金幣、+${sumXp} XP！`);
+  openQuestsModal("");
 }
 
 function openBagModal(typed = "") {
   const modal = $("bagModal");
-  const list = $("bagList");
-  const wrap = $("bagTypingWrap");
+  const grid = $("bagGrid");
+  const pager = $("bagPager");
+  const pageInfo = $("bagPageInfo");
   const fb = $("bagFeedback");
   modal.classList.remove("hidden");
   $("bagEnergyBanner").textContent = `⚡ 目前能量：${profile.energy} / ${profile.maxEnergy}`;
-  const ownedEntries = Object.entries(profile.inventory || {}).filter(([, qty]) => qty > 0);
-  if (!ownedEntries.length) {
-    wrap?.classList.add("hidden");
-    list.innerHTML = `<div class="muted" style="padding:14px;text-align:center;">背包還是空的喔！快去 🥐 麵包店打字買麵包，或到 📚 書局打字買書吧！</div>`;
-    return;
-  }
-  wrap?.classList.remove("hidden");
+  const ownedEntries = Object.entries(profile.inventory || {})
+    .filter(([, qty]) => qty > 0)
+    .map(([id, qty]) => ({ item: ALL_SHOP_ITEMS.find((x) => x.id === id), qty }))
+    .filter((x) => Boolean(x.item));
+
+  const PAGE_SIZE = 9;
+  const totalPages = Math.max(1, Math.ceil(ownedEntries.length / PAGE_SIZE));
+  if (bagPage >= totalPages) bagPage = totalPages - 1;
+  if (bagPage < 0) bagPage = 0;
+  const start = bagPage * PAGE_SIZE;
+  const slice = ownedEntries.slice(start, start + PAGE_SIZE);
+
   const norm = String(typed || "").trim().toLowerCase();
-  list.innerHTML = ownedEntries.map(([id, qty]) => {
-    const it = ALL_SHOP_ITEMS.find((x) => x.id === id);
-    if (!it) return "";
-    const isMatch = norm && (it.nameZh.toLowerCase().startsWith(norm) || it.nameEn.toLowerCase().startsWith(norm));
-    return `
-      <div class="tt-item-row ${isMatch ? "is-done" : ""}">
-        <div>
-          <div class="tt-item-title">${it.emoji} ${escapeHtml(it.nameZh)} × ${qty}</div>
-          <div class="tt-item-sub">${escapeHtml(it.descZh)}</div>
+  const slotsHtml = [];
+  for (let i = 0; i < PAGE_SIZE; i++) {
+    const entry = slice[i];
+    if (!entry) {
+      slotsHtml.push(`<div class="tt-bag-slot is-empty">空格</div>`);
+    } else {
+      const it = entry.item;
+      const isMatch = norm && (it.nameZh.toLowerCase().startsWith(norm) || it.nameEn.toLowerCase().startsWith(norm));
+      slotsHtml.push(`
+        <div class="tt-bag-slot${isMatch ? " is-match" : ""}">
+          <span class="tt-bag-qty">×${entry.qty}</span>
+          <span class="tt-bag-emoji">${it.emoji}</span>
+          <div class="tt-bag-name">${escapeHtml(it.nameZh)}</div>
+          <div class="tt-bag-desc">${escapeHtml(it.descZh)}</div>
         </div>
-        <span class="tt-shop-type-hint">打字使用</span>
-      </div>
-    `;
-  }).join("");
+      `);
+    }
+  }
+  grid.innerHTML = slotsHtml.join("");
+
+  if (pager && pageInfo) {
+    pager.classList.toggle("hidden", totalPages <= 1);
+    pageInfo.textContent = `第 ${bagPage + 1} / ${totalPages} 頁`;
+    if ($("btnBagPrev")) $("btnBagPrev").disabled = bagPage <= 0;
+    if ($("btnBagNext")) $("btnBagNext").disabled = bagPage >= totalPages - 1;
+  }
+
   if (fb && !fb.dataset.keep) fb.textContent = "";
   if (fb) delete fb.dataset.keep;
   setTimeout(() => $("bagTypingInput")?.focus(), 40);
@@ -1269,6 +1325,7 @@ function openWardrobeModal() {
     return;
   }
   window.openPaperDollWardrobe({
+    typingOnly: true,
     xp: profile.xp || 0,
     coins: profile.coins || 0,
     ownedIds: profile.ownedWardrobe || [],
@@ -1443,6 +1500,15 @@ function bindEvents() {
     onCancel: () => $("bagModal").classList.add("hidden"),
   });
 
+  attachImeSafeInput($("questTypingInput"), {
+    onProgress: (val) => openQuestsModal(val),
+    onSubmit: (val) => handleQuestTypingSubmit(val),
+    onCancel: () => $("questsModal").classList.add("hidden"),
+  });
+
+  $("btnBagPrev")?.addEventListener("click", () => { bagPage = Math.max(0, bagPage - 1); openBagModal($("bagTypingInput")?.value || ""); });
+  $("btnBagNext")?.addEventListener("click", () => { bagPage += 1; openBagModal($("bagTypingInput")?.value || ""); });
+
   attachImeSafeInput($("farmTypingInput"), {
     onProgress: (val) => renderFarmPlots(val),
     onSubmit: (val) => handleFarmTypingSubmit(val),
@@ -1470,6 +1536,9 @@ function bindEvents() {
     mailSelectedUid = "";
     renderMailRecipientSuggestions(e.target.value);
   });
+  $("mailToInput")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); $("mailBodyInput")?.focus(); }
+  });
   $("mailBodyInput")?.addEventListener("input", (e) => {
     const val = e.target.value || "";
     $("mailCharCount").textContent = `${val.length} / 200`;
@@ -1484,7 +1553,7 @@ function bindEvents() {
   });
 
   // 禁止複製貼上（防止學生直接貼上刷經驗與金幣）
-  ["typingInput", "shopTypingInput", "bagTypingInput", "farmTypingInput", "decorTypingInput", "mailBodyInput"].forEach((id) => {
+  ["typingInput", "shopTypingInput", "bagTypingInput", "questTypingInput", "farmTypingInput", "decorTypingInput", "mailBodyInput"].forEach((id) => {
     $(id)?.addEventListener("paste", (e) => {
       e.preventDefault();
       showToast("🛡️ 請不要用貼上的喔！", 2200);
@@ -1499,8 +1568,8 @@ function bindEvents() {
     $("btnPlayerMenu").setAttribute("aria-expanded", String(open));
   });
 
-  $("btnQuests").addEventListener("click", () => { closePlayerMenu(); openQuestsModal(); });
-  $("btnBag").addEventListener("click", () => { closePlayerMenu(); openBagModal(""); });
+  $("btnQuests").addEventListener("click", () => { closePlayerMenu(); openQuestsModal(""); });
+  $("btnBag").addEventListener("click", () => { closePlayerMenu(); bagPage = 0; openBagModal(""); });
   $("btnDecor").addEventListener("click", () => {
     closePlayerMenu();
     if (plaza?.setEditorDockVisible) {
