@@ -2502,6 +2502,25 @@ function bindEvents() {
     location.reload();
   });
 
+  $("btnRefreshCache")?.addEventListener("click", async () => {
+    const btn = $("btnRefreshCache");
+    if (btn) btn.disabled = true;
+    showToast("🔄 正在清除快取並更新到最新版…", 3000);
+    try {
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch {}
+    const url = new URL(location.href);
+    url.searchParams.set("refresh", String(Date.now()));
+    location.replace(url.toString());
+  });
+
   document.querySelectorAll("[data-close-modal]").forEach((btn) => {
     btn.addEventListener("click", () => $(btn.getAttribute("data-close-modal"))?.classList.add("hidden"));
   });
