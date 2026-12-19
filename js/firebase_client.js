@@ -1,18 +1,18 @@
-// Firebase Auth + Firestore 整合層（未填寫 firebase_config.js 時自動降級為 LocalStorage 本機模式）
-import { FIREBASE_CONFIG, isFirebaseConfigured } from "./firebase_config.js";
+// 紙雕小鎮後端 Firebase RTDB 連線層（透過 /api/auth 與 /api/players，與會考網相同架構）
+// 若後端尚未設定 Firebase 環境變數，自動無縫降級為 LocalStorage 本機模式
 
 const LOCAL_PROFILE_KEY = "typing_town_profile_v1";
 const LOCAL_USERS_KEY = "typing_town_local_users_v1";
 const LOCAL_BOARD_KEY = "typing_town_local_board_v1";
 
-let _fbPromise = null;
-let _mode = "local"; // "firebase" | "local"
+let _backendConfigured = false;
 
-export function defaultProfile(uid, displayName, email = "") {
+export function defaultProfile(uid, displayName, email = "", role = "student") {
   return {
     uid,
     displayName: displayName || "小鎮旅人",
     email,
+    role,
     xp: 0,
     coins: 120,
     energy: 100,
@@ -31,12 +31,10 @@ export function defaultProfile(uid, displayName, email = "") {
     avgAccuracy: 100,
     combo: 0,
     maxCombo: 0,
-    weakChars: {}, // { char: errorCount }
-    affinity: {},  // { landmarkKey: count }
-    companionId: "mentor_goddess",
-    lang: "zh",    // "zh" | "en"
+    weakChars: {},
+    affinity: {},
+    lang: "zh",
     zhuyin: true,
-    difficulty: 1, // 1=簡單, 2=普通, 3=挑戰（國小三年級分級）
     paperDoll: null,
     ownedWardrobe: [],
     inventory: {},
@@ -46,37 +44,11 @@ export function defaultProfile(uid, displayName, email = "") {
   };
 }
 
-async function initFirebase() {
-  if (!isFirebaseConfigured()) {
-    _mode = "local";
-    return null;
-  }
-  if (!_fbPromise) {
-    _fbPromise = (async () => {
-      const [appMod, authMod, dbMod] = await Promise.all([
-        import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js"),
-        import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js"),
-        import("https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js"),
-      ]);
-      const app = appMod.initializeApp(FIREBASE_CONFIG);
-      const auth = authMod.getAuth(app);
-      const db = dbMod.getFirestore(app);
-      _mode = "firebase";
-      return { auth, db, authMod, dbMod };
-    })().catch((err) => {
-      console.warn("[TypingTown] Firebase 載入失敗，切換為本機模式：", err);
-      _mode = "local";
-      return null;
-    });
-  }
-  return _fbPromise;
-}
-
 export function getAuthMode() {
-  return isFirebaseConfigured() ? "firebase" : "local";
+  return _backendConfigured ? "firebase" : "local";
 }
 
-function readLocalJson(key, fallback) {
+function readLocal(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
@@ -85,95 +57,112 @@ function readLocalJson(key, fallback) {
   }
 }
 
-function writeLocalJson(key, val) {
-  try {
-    localStorage.setItem(key, JSON.stringify(val));
-  } catch {}
+function writeLocal(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
 }
 
 export async function getCurrentSessionProfile() {
-  const fb = await initFirebase();
-  if (fb) {
-    return new Promise((resolve) => {
-      const unsub = fb.authMod.onAuthStateChanged(fb.auth, async (user) => {
-        unsub();
-        if (!user) return resolve(null);
-        const snap = await fb.dbMod.getDoc(fb.dbMod.doc(fb.db, "players", user.uid)).catch(() => null);
-        if (snap && snap.exists()) {
-          resolve({ ...defaultProfile(user.uid, user.displayName || "小鎮旅人", user.email || ""), ...snap.data() });
-        } else {
-          const p = defaultProfile(user.uid, user.displayName || user.email?.split("@")[0] || "小鎮旅人", user.email || "");
-          await fb.dbMod.setDoc(fb.dbMod.doc(fb.db, "players", user.uid), p, { merge: true }).catch(() => {});
-          resolve(p);
-        }
-      });
-    });
-  }
-  return readLocalJson(LOCAL_PROFILE_KEY, null);
+  try {
+    const resp = await fetch("/api/auth", { credentials: "same-origin" });
+    if (resp.ok) {
+      const json = await resp.json();
+      _backendConfigured = Boolean(json.configured);
+      if (json.user) {
+        writeLocal(LOCAL_PROFILE_KEY, json.user);
+        return json.user;
+      }
+      if (_backendConfigured) return null;
+    }
+  } catch {}
+  return readLocal(LOCAL_PROFILE_KEY, null);
 }
 
 export async function loginWithEmail(email, password) {
-  const fb = await initFirebase();
-  if (fb) {
-    const cred = await fb.authMod.signInWithEmailAndPassword(fb.auth, email, password);
-    const snap = await fb.dbMod.getDoc(fb.dbMod.doc(fb.db, "players", cred.user.uid));
-    return snap.exists()
-      ? { ...defaultProfile(cred.user.uid, cred.user.displayName, cred.user.email), ...snap.data() }
-      : defaultProfile(cred.user.uid, cred.user.displayName || email.split("@")[0], email);
+  try {
+    const resp = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ action: "login", email, password }),
+    });
+    const json = await resp.json();
+    if (json.ok && json.user) {
+      _backendConfigured = Boolean(json.configured);
+      writeLocal(LOCAL_PROFILE_KEY, json.user);
+      return json.user;
+    }
+    if (!json.fallback) throw new Error(json.error || "帳號或密碼錯誤");
+  } catch (err) {
+    if (err && !/Failed to fetch|NetworkError/i.test(String(err.message))) throw err;
   }
-  const users = readLocalJson(LOCAL_USERS_KEY, {});
-  const rec = users[email.toLowerCase()];
-  if (!rec || rec.password !== password) {
-    throw new Error("本機模式：找不到此帳號或密碼錯誤（可切換註冊或直接訪客體驗）");
-  }
-  writeLocalJson(LOCAL_PROFILE_KEY, rec.profile);
+
+  // LocalStorage fallback
+  const users = readLocal(LOCAL_USERS_KEY, {});
+  const rec = users[String(email).toLowerCase()];
+  if (!rec || rec.password !== password) throw new Error("本機模式：找不到此帳號或密碼錯誤");
+  writeLocal(LOCAL_PROFILE_KEY, rec.profile);
   return rec.profile;
 }
 
 export async function registerWithEmail(email, password, displayName) {
-  const fb = await initFirebase();
-  if (fb) {
-    const cred = await fb.authMod.createUserWithEmailAndPassword(fb.auth, email, password);
-    if (displayName) {
-      await fb.authMod.updateProfile(cred.user, { displayName }).catch(() => {});
+  try {
+    const resp = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ action: "register", email, password, displayName }),
+    });
+    const json = await resp.json();
+    if (json.ok && json.user) {
+      _backendConfigured = Boolean(json.configured);
+      writeLocal(LOCAL_PROFILE_KEY, json.user);
+      return json.user;
     }
-    const p = defaultProfile(cred.user.uid, displayName || email.split("@")[0], email);
-    await fb.dbMod.setDoc(fb.dbMod.doc(fb.db, "players", cred.user.uid), p, { merge: true });
-    return p;
+    if (!json.fallback) throw new Error(json.error || "註冊失敗");
+  } catch (err) {
+    if (err && !/Failed to fetch|NetworkError/i.test(String(err.message))) throw err;
   }
-  const users = readLocalJson(LOCAL_USERS_KEY, {});
-  const k = email.toLowerCase();
+
+  const users = readLocal(LOCAL_USERS_KEY, {});
+  const k = String(email).toLowerCase();
   if (users[k]) throw new Error("此帳號已註冊");
-  const p = defaultProfile("local_" + Date.now(), displayName || email.split("@")[0], email);
+  const p = defaultProfile("local_" + Date.now(), displayName || k.split("@")[0], k);
   users[k] = { password, profile: p };
-  writeLocalJson(LOCAL_USERS_KEY, users);
-  writeLocalJson(LOCAL_PROFILE_KEY, p);
+  writeLocal(LOCAL_USERS_KEY, users);
+  writeLocal(LOCAL_PROFILE_KEY, p);
   return p;
 }
 
 export async function loginAsGuest(nickname) {
   const cleanName = String(nickname || "小鎮旅人").trim().slice(0, 16) || "小鎮旅人";
-  const fb = await initFirebase();
-  if (fb) {
-    const cred = await fb.authMod.signInAnonymously(fb.auth);
-    const p = defaultProfile(cred.user.uid, cleanName, "");
-    await fb.dbMod.setDoc(fb.dbMod.doc(fb.db, "players", cred.user.uid), p, { merge: true });
-    return p;
-  }
-  const existing = readLocalJson(LOCAL_PROFILE_KEY, null);
+  try {
+    const resp = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ action: "guest", nickname: cleanName }),
+    });
+    const json = await resp.json();
+    if (json.ok && json.user) {
+      _backendConfigured = Boolean(json.configured);
+      writeLocal(LOCAL_PROFILE_KEY, json.user);
+      return json.user;
+    }
+  } catch {}
+
+  const existing = readLocal(LOCAL_PROFILE_KEY, null);
   if (existing && existing.displayName === cleanName) return existing;
   const p = defaultProfile("guest_" + Math.random().toString(36).slice(2, 8), cleanName, "");
-  writeLocalJson(LOCAL_PROFILE_KEY, p);
+  writeLocal(LOCAL_PROFILE_KEY, p);
   return p;
 }
 
 export async function saveProfile(profile) {
   if (!profile || !profile.uid) return;
   profile.updatedAt = Date.now();
-  writeLocalJson(LOCAL_PROFILE_KEY, profile);
+  writeLocal(LOCAL_PROFILE_KEY, profile);
 
-  // 同步更新本機排行榜快照
-  const board = readLocalJson(LOCAL_BOARD_KEY, []);
+  const board = readLocal(LOCAL_BOARD_KEY, []);
   const idx = board.findIndex((b) => b.uid === profile.uid);
   const row = {
     uid: profile.uid,
@@ -188,44 +177,31 @@ export async function saveProfile(profile) {
   };
   if (idx >= 0) board[idx] = row;
   else board.push(row);
-  writeLocalJson(LOCAL_BOARD_KEY, board);
+  writeLocal(LOCAL_BOARD_KEY, board);
 
-  const fb = await initFirebase();
-  if (fb) {
-    await fb.dbMod.setDoc(fb.dbMod.doc(fb.db, "players", profile.uid), profile, { merge: true }).catch((err) => {
-      console.warn("[TypingTown] Firestore save failed:", err);
+  try {
+    await fetch("/api/players", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ action: "save_self", profile }),
     });
-  }
+  } catch {}
 }
 
 export async function fetchLeaderboard(currentProfile) {
-  const seedResidents = [
-    { uid: "npc_1", displayName: "林小晨", xp: 1850, bestCpm: 62, bestWpm: 48, avgAccuracy: 97, paperDoll: null },
-    { uid: "npc_2", displayName: "陳宇恩", xp: 1240, bestCpm: 54, bestWpm: 41, avgAccuracy: 95, paperDoll: null },
-    { uid: "npc_3", displayName: "張可樂", xp: 820, bestCpm: 47, bestWpm: 35, avgAccuracy: 94, paperDoll: null },
-    { uid: "npc_4", displayName: "黃小星", xp: 460, bestCpm: 38, bestWpm: 28, avgAccuracy: 92, paperDoll: null },
-    { uid: "npc_5", displayName: "王大寶", xp: 210, bestCpm: 29, bestWpm: 22, avgAccuracy: 90, paperDoll: null },
-  ];
-
-  const fb = await initFirebase();
-  if (fb) {
-    try {
-      const q = fb.dbMod.query(
-        fb.dbMod.collection(fb.db, "players"),
-        fb.dbMod.orderBy("xp", "desc"),
-        fb.dbMod.limit(16)
-      );
-      const snap = await fb.dbMod.getDocs(q);
-      const list = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
-      if (list.length > 0) return list;
-    } catch (err) {
-      console.warn("[TypingTown] Firestore leaderboard fallback:", err);
+  try {
+    const resp = await fetch("/api/players", { credentials: "same-origin" });
+    if (resp.ok) {
+      const json = await resp.json();
+      if (json.ok && Array.isArray(json.leaderboard) && json.leaderboard.length > 0) {
+        return json.leaderboard;
+      }
     }
-  }
+  } catch {}
 
-  const localBoard = readLocalJson(LOCAL_BOARD_KEY, []);
+  const localBoard = readLocal(LOCAL_BOARD_KEY, []);
   const map = new Map();
-  seedResidents.forEach((r) => map.set(r.uid, r));
   localBoard.forEach((r) => map.set(r.uid, r));
   if (currentProfile?.uid) {
     map.set(currentProfile.uid, {
@@ -238,13 +214,17 @@ export async function fetchLeaderboard(currentProfile) {
       paperDoll: currentProfile.paperDoll || null,
     });
   }
-  return [...map.values()].sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 16);
+  return [...map.values()].sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 30);
 }
 
 export async function signOutPlayer() {
-  const fb = await initFirebase();
-  if (fb) {
-    await fb.authMod.signOut(fb.auth).catch(() => {});
-  }
+  try {
+    await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ action: "logout" }),
+    });
+  } catch {}
   localStorage.removeItem(LOCAL_PROFILE_KEY);
 }

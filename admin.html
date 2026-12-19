@@ -106,8 +106,9 @@
   <div id="adminGate" class="adm-gate">
     <div class="adm-gate-card">
       <h1 class="adm-title">🛠️ 小鎮管理後台</h1>
-      <p class="adm-sub" style="margin-bottom:14px;">請輸入管理員密碼（本機預設密碼：<code>admin123</code>）</p>
+      <p class="adm-sub" style="margin-bottom:14px;">請輸入管理員帳號與密碼（雲端由 Vercel <code>ADMIN_USERNAME</code> / <code>ADMIN_PASSWORD</code> 控制；本機預設 <code>admin</code> / <code>admin123</code>）</p>
       <form id="gateForm" class="adm-form-grid">
+        <input type="text" id="gateUser" class="adm-input" placeholder="管理員帳號" value="admin" required />
         <input type="password" id="gatePass" class="adm-input" placeholder="管理員密碼" required autofocus />
         <div id="gateErr" style="color:#b84242;font-size:0.84rem;" class="hidden">密碼錯誤，請再試一次。</div>
         <button type="submit" class="adm-btn adm-btn-primary" style="justify-content:center;">進入管理頁面</button>

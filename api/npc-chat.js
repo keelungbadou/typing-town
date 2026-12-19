@@ -1,61 +1,30 @@
-// 紙雕小鎮 AI 連續對話後端代理（比照會考網 api/_lib.js）
-// 無選項、純 RPG 連續對話：AI 依據上一輪學生打出的內容自然接話，並給下一句三年級適用的打字練習句
+// 紙雕小鎮 AI 連續對話後端代理（完全比照會考網 api/_lib.js 雙金鑰池輪用）
+// 主力：AGNES_API_KEYS（agnes-3.0-flash，約 0.7 秒極速回覆）
+// 備援：GEMINI_API_KEYS（gemini-flash-lite-latest）
+// 兩池皆失敗時才回傳 fallback: true，交給前端 80 組教學預設句庫
 
-const PRESETS = {
-  gemini: {
-    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    defaultModel: "gemini-flash-lite-latest",
-  },
-  openai: {
-    baseUrl: "https://api.openai.com/v1/chat/completions",
-    defaultModel: "gpt-4o-mini",
-  },
-  claude: {
-    baseUrl: "https://api.anthropic.com/v1/messages",
-    defaultModel: "claude-3-5-haiku-latest",
-  },
-};
+const AGNES_ENDPOINT = "https://apihub.agnes-ai.com/v1/chat/completions";
+const AGNES_MODEL = "agnes-3.0-flash";
+const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
+
+function getAgnesPool() {
+  return [...new Set(
+    String(process.env.AGNES_API_KEYS || "")
+      .split(/[\s,]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.startsWith("sk-"))
+  )];
+}
 
 function getGeminiPool() {
   const raw = `${process.env.GEMINI_API_KEYS || ""} ${process.env.GEMINI_API_KEY || ""}`;
-  return [...new Set(raw.split(/[\s,]+/).map((s) => s.trim()).filter((s) => s.startsWith("AQ.") || s.startsWith("AIza")))];
-}
-
-function resolveAiTarget(customAi) {
-  if (customAi && customAi.apiKey) {
-    const provider = String(customAi.provider || "gemini");
-    const preset = PRESETS[provider];
-    let endpoint = preset ? preset.baseUrl : String(customAi.baseUrl || "").trim();
-    if (!endpoint) return null;
-    if (!preset && !endpoint.endsWith("/chat/completions")) endpoint = endpoint.replace(/\/+$/, "") + "/chat/completions";
-    return {
-      provider,
-      endpoint,
-      keys: [String(customAi.apiKey).trim()],
-      model: String(customAi.model || preset?.defaultModel || "gemini-flash-lite-latest").trim(),
-      source: "custom",
-    };
-  }
-  const gPool = getGeminiPool();
-  if (gPool.length > 0) {
-    return {
-      provider: "gemini",
-      endpoint: PRESETS.gemini.baseUrl,
-      keys: gPool,
-      model: process.env.GEMINI_MODEL || PRESETS.gemini.defaultModel,
-      source: "ai",
-    };
-  }
-  if (process.env.OPENAI_API_KEY) {
-    return {
-      provider: "openai",
-      endpoint: process.env.OPENAI_BASE_URL || PRESETS.openai.baseUrl,
-      keys: [process.env.OPENAI_API_KEY],
-      model: process.env.OPENAI_MODEL || PRESETS.openai.defaultModel,
-      source: "ai",
-    };
-  }
-  return null;
+  return [...new Set(
+    raw
+      .split(/[\s,]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.startsWith("AQ.") || s.startsWith("AIza"))
+  )];
 }
 
 function parseJsonLoose(raw) {
@@ -68,6 +37,50 @@ function parseJsonLoose(raw) {
   return JSON.parse(candidate.slice(start, end + 1));
 }
 
+async function callPool(name, endpoint, model, keys, messages, { temperature = 0.75, max_tokens = 900, timeoutMs = 12000 } = {}) {
+  if (!keys.length) throw new Error(`${name}_EMPTY`);
+  const idxProp = `__tt_${name}_idx`;
+  if (typeof globalThis[idxProp] !== "number") globalThis[idxProp] = 0;
+  const startIdx = globalThis[idxProp] % keys.length;
+  globalThis[idxProp] = (startIdx + 1) % keys.length;
+
+  let lastErr = null;
+  const maxAttempts = Math.min(keys.length, 3);
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const key = keys[(startIdx + attempt) % keys.length];
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const resp = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ model, messages, temperature, max_tokens }),
+        signal: controller.signal,
+      });
+      if (!resp.ok) {
+        const txt = await resp.text().catch(() => "");
+        lastErr = `${name} HTTP ${resp.status}: ${txt.slice(0, 120)}`;
+        continue;
+      }
+      const json = await resp.json();
+      const rawContent = json?.choices?.[0]?.message?.content || "";
+      if (!rawContent) {
+        lastErr = `${name} empty content`;
+        continue;
+      }
+      return { content: rawContent, source: name, model, keySlot: ((startIdx + attempt) % keys.length) + 1, poolSize: keys.length };
+    } catch (err) {
+      lastErr = err?.message || `${name} error`;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error(lastErr || `${name} pool failed`);
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -75,11 +88,6 @@ export default async function handler(req, res) {
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
-    const target = resolveAiTarget(body.customAi);
-    if (!target) {
-      return res.status(200).json({ ok: false, fallback: true, error: "AI_KEY_NOT_CONFIGURED" });
-    }
-
     const lang = body.lang === "en" ? "en" : "zh";
     const npcName = String(body.npcName || "蔡老師").slice(0, 32);
     const persona = String(body.persona || "親切的小鎮店長").slice(0, 200);
@@ -88,6 +96,9 @@ export default async function handler(req, res) {
     const userText = String(body.userText || "").trim().slice(0, 180);
     const weakChars = Array.isArray(body.weakChars) ? body.weakChars.slice(0, 4).map(String) : [];
     const difficulty = [1, 2, 3].includes(Number(body.difficulty)) ? Number(body.difficulty) : 1;
+    const worldContext = String(body.worldContext || "").trim().slice(0, 420);
+    const lessonTheme = String(body.lessonTheme || "生活小常識").trim().slice(0, 120);
+
     const diffDescZh = {
       1: "L1 簡單（4～8字短詞或超簡單招呼句，國小三年級常用字）",
       2: "L2 普通（8～14字生活短句，國小三年級輕鬆讀懂）",
@@ -99,8 +110,6 @@ export default async function handler(req, res) {
       3: "L3 Challenge (7-11 friendly English words)",
     }[difficulty];
 
-    const worldContext = String(body.worldContext || "").trim().slice(0, 420);
-    const lessonTheme = String(body.lessonTheme || "生活小常識").trim().slice(0, 120);
     const historyArr = Array.isArray(body.history) ? body.history.slice(-6) : [];
     const messages = [];
 
@@ -126,6 +135,7 @@ export default async function handler(req, res) {
           `【嚴格字數限制】npcReply 必須簡短俐落！最多 1～2 句、**不超過 35 個字**（像真正 RPG 對話框，不要長篇大論！）。`,
           `學生發問時請直接回答重點；沒發問時就親切講一句短教學引導。`,
           `參考練習句難度：${diffDescZh}。`,
+          weakChars.length ? `學生最近容易打錯的字：${weakChars.join("、")}，可偶爾自然融入 1 個在 typingGoal.sentence 裡。` : "",
           "只能回傳單一合法 JSON 物件：",
           `{"npcReply":"簡短回答+小教學（<=35字，適合三年級）","npcReplyZh":"","mood":"happy","typingGoal":{"sentence":"給學生參考的簡短回覆（嚴格符合難度字數）","zhSub":""},"bonusTip":"1句超短小提醒（<=16字）"}`,
         ].filter(Boolean).join("\n"),
@@ -142,61 +152,41 @@ export default async function handler(req, res) {
     messages.push({
       role: "user",
       content: userText
-        ? (lang === "en" ? `The student just typed: "${userText}". Answer them warmly and give a natural next typing sentence!` : `學生剛剛打字說：「${userText}」。請真正回答他的話，再自然接續對話！`)
-        : (lang === "en" ? "The student just walked into your shop. Greet them warmly and give a first typing sentence!" : "學生剛走進你的店裡，請親切打招呼，並給第一句可以參考回覆的句子！"),
+        ? (lang === "en" ? `The student just typed: "${userText}". Answer warmly and briefly!` : `學生剛剛打字說：「${userText}」。請簡短直接回答並自然接話！`)
+        : (lang === "en" ? "The student just walked in. Greet briefly!" : "學生剛走進你的店裡，請簡短打招呼並帶一句教學引導！"),
     });
 
-    if (typeof globalThis.__ttKeyIdx !== "number") globalThis.__ttKeyIdx = 0;
-    const startIdx = globalThis.__ttKeyIdx % target.keys.length;
-    globalThis.__ttKeyIdx = (startIdx + 1) % target.keys.length;
+    const agnesKeys = getAgnesPool();
+    const geminiKeys = getGeminiPool();
+
+    const pools = [];
+    if (agnesKeys.length > 0) {
+      pools.push({ name: "agnes_pool", endpoint: AGNES_ENDPOINT, model: AGNES_MODEL, keys: agnesKeys, max_tokens: 700, timeoutMs: 11000 });
+    }
+    if (geminiKeys.length > 0) {
+      pools.push({ name: "gemini_pool", endpoint: GEMINI_ENDPOINT, model: GEMINI_MODEL, keys: geminiKeys, max_tokens: 1500, timeoutMs: 13000 });
+    }
+
+    if (pools.length === 0) {
+      return res.status(200).json({ ok: false, fallback: true, error: "NO_AI_KEYS_CONFIGURED" });
+    }
 
     let lastErr = null;
-    const maxAttempts = Math.min(target.keys.length, 3);
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const apiKey = target.keys[(startIdx + attempt) % target.keys.length];
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 16000);
+    for (const pool of pools) {
       try {
-        let resp;
-        if (target.provider === "claude") {
-          const sys = messages[0].content;
-          const rest = messages.slice(1);
-          resp = await fetch(target.endpoint, {
-            method: "POST",
-            headers: {
-              "x-api-key": apiKey,
-              "anthropic-version": "2023-06-01",
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ model: target.model, max_tokens: 900, temperature: 0.75, system: sys, messages: rest }),
-            signal: controller.signal,
-          });
-        } else {
-          resp = await fetch(target.endpoint, {
-            method: "POST",
-            headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ model: target.model, temperature: 0.75, max_tokens: 1800, messages }),
-            signal: controller.signal,
-          });
-        }
-        if (!resp.ok) {
-          const txt = await resp.text().catch(() => "");
-          lastErr = `HTTP ${resp.status}: ${txt.slice(0, 120)}`;
-          continue;
-        }
-        const json = await resp.json();
-        const rawContent = target.provider === "claude"
-          ? (json?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("")
-          : (json?.choices?.[0]?.message?.content || "");
-        const parsed = parseJsonLoose(rawContent);
-        return res.status(200).json({ ok: true, source: target.source, data: parsed });
+        const aiRes = await callPool(pool.name, pool.endpoint, pool.model, pool.keys, messages, {
+          temperature: 0.75,
+          max_tokens: pool.max_tokens,
+          timeoutMs: pool.timeoutMs,
+        });
+        const parsed = parseJsonLoose(aiRes.content);
+        return res.status(200).json({ ok: true, source: aiRes.source, model: aiRes.model, data: parsed });
       } catch (err) {
-        lastErr = err?.message || "AI error";
-      } finally {
-        clearTimeout(timer);
+        lastErr = err?.message || `${pool.name} failed`;
       }
     }
-    return res.status(200).json({ ok: false, fallback: true, error: lastErr || "All keys failed" });
+
+    return res.status(200).json({ ok: false, fallback: true, error: lastErr || "All AI pools failed" });
   } catch (err) {
     return res.status(200).json({ ok: false, fallback: true, error: err?.message || "AI error" });
   }

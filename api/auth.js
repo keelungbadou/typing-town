@@ -1,0 +1,146 @@
+// /api/auth — Firebase RTDB + Admin Account Authentication
+import crypto from "node:crypto";
+import {
+  clearSessionCookie,
+  defaultPlayer,
+  getAdminCredentials,
+  getSession,
+  hashPassword,
+  isRtdbConfigured,
+  rtdbGet,
+  rtdbSet,
+  sanitizePublicPlayer,
+  setSessionCookie,
+  signSession,
+  verifyPassword,
+} from "./_firebase.js";
+
+function emailToUid(email) {
+  return "u_" + crypto.createHash("sha256").update(String(email).toLowerCase().trim()).digest("hex").slice(0, 16);
+}
+
+export default async function handler(req, res) {
+  const configured = isRtdbConfigured();
+
+  if (req.method === "GET") {
+    const sess = getSession(req);
+    if (!sess) {
+      return res.status(200).json({ ok: true, configured, user: null });
+    }
+    if (sess.role === "admin") {
+      if (configured) {
+        const stored = await rtdbGet(`players/${sess.uid}`, null).catch(() => null);
+        const profile = stored ? sanitizePublicPlayer(stored) : defaultPlayer(sess.uid, "管理員", "", "admin");
+        return res.status(200).json({ ok: true, configured, user: profile });
+      }
+      return res.status(200).json({ ok: true, configured, user: defaultPlayer(sess.uid, "管理員", "", "admin") });
+    }
+    if (!configured) {
+      return res.status(200).json({ ok: true, configured, user: null });
+    }
+    const stored = await rtdbGet(`players/${sess.uid}`, null).catch(() => null);
+    return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(stored) });
+  }
+
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+  const action = String(body.action || "");
+
+  if (action === "logout") {
+    clearSessionCookie(res);
+    return res.status(200).json({ ok: true });
+  }
+
+  if (action === "admin_login") {
+    const inputUser = String(body.username || "admin").trim().toLowerCase();
+    const inputPass = String(body.password || "");
+    const { username: adminUser, password: adminPass } = getAdminCredentials(req);
+    if (!adminPass) {
+      return res.status(403).json({ ok: false, error: "後端尚未設定 ADMIN_PASSWORD 環境變數" });
+    }
+    if (inputUser !== adminUser || inputPass !== adminPass) {
+      return res.status(401).json({ ok: false, error: "管理員帳號或密碼錯誤" });
+    }
+    const uid = `admin_${adminUser}`;
+    let profile = defaultPlayer(uid, "小鎮管理員", "", "admin");
+    if (configured) {
+      const existing = await rtdbGet(`players/${uid}`, null).catch(() => null);
+      if (existing) profile = { ...profile, ...existing, role: "admin" };
+      else await rtdbSet(`players/${uid}`, profile).catch(() => {});
+    }
+    setSessionCookie(res, signSession({ uid, role: "admin", displayName: profile.displayName }));
+    return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(profile) });
+  }
+
+  if (!configured) {
+    return res.status(200).json({ ok: false, fallback: true, error: "FIREBASE_NOT_CONFIGURED" });
+  }
+
+  try {
+    if (action === "guest") {
+      const nick = String(body.nickname || "小鎮旅人").trim().slice(0, 16) || "小鎮旅人";
+      const uid = "g_" + crypto.randomBytes(6).toString("hex");
+      const profile = defaultPlayer(uid, nick, "", "student");
+      await rtdbSet(`players/${uid}`, profile);
+      setSessionCookie(res, signSession({ uid, role: "student", displayName: nick }));
+      return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(profile) });
+    }
+
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
+    if (!email || !password) {
+      return res.status(400).json({ ok: false, error: "請輸入帳號與密碼" });
+    }
+
+    // 支援學生直接用管理員帳號從前台登入
+    const { username: adminUser, password: adminPass } = getAdminCredentials(req);
+    if (action === "login" && email === adminUser && adminPass && password === adminPass) {
+      const uid = `admin_${adminUser}`;
+      let profile = defaultPlayer(uid, "小鎮管理員", "", "admin");
+      const existing = await rtdbGet(`players/${uid}`, null).catch(() => null);
+      if (existing) profile = { ...profile, ...existing, role: "admin" };
+      else await rtdbSet(`players/${uid}`, profile);
+      setSessionCookie(res, signSession({ uid, role: "admin", displayName: profile.displayName }));
+      return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(profile) });
+    }
+
+    const uid = emailToUid(email);
+
+    if (action === "register") {
+      if (email === adminUser) {
+        return res.status(400).json({ ok: false, error: "此帳號為系統保留名稱" });
+      }
+      if (password.length < 6) {
+        return res.status(400).json({ ok: false, error: "密碼至少需要 6 碼" });
+      }
+      const existing = await rtdbGet(`players/${uid}`, null);
+      if (existing) {
+        return res.status(409).json({ ok: false, error: "此帳號已經註冊囉" });
+      }
+      const displayName = String(body.displayName || email.split("@")[0] || "小鎮旅人").trim().slice(0, 20);
+      const profile = {
+        ...defaultPlayer(uid, displayName, email, "student"),
+        passwordHash: hashPassword(password),
+      };
+      await rtdbSet(`players/${uid}`, profile);
+      setSessionCookie(res, signSession({ uid, role: "student", displayName }));
+      return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(profile) });
+    }
+
+    if (action === "login") {
+      const existing = await rtdbGet(`players/${uid}`, null);
+      if (!existing || !verifyPassword(password, existing.passwordHash)) {
+        return res.status(401).json({ ok: false, error: "帳號或密碼錯誤" });
+      }
+      setSessionCookie(res, signSession({ uid, role: existing.role || "student", displayName: existing.displayName }));
+      return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(existing) });
+    }
+
+    return res.status(400).json({ ok: false, error: "Unknown action" });
+  } catch (err) {
+    return res.status(500).json({ ok: false, fallback: true, error: err?.message || "Auth error" });
+  }
+}
