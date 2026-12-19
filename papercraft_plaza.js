@@ -8503,13 +8503,11 @@
 
       if (activeRally && nowMs >= activeRally.endTime) dismissRally(false);
       if (activeWardRally && nowMs >= activeWardRally.endTime) dismissWardRally(false);
-      if (!godzillaEvent && !theaterEvent && !alienVisit && !editMode && !hideDolls && nowMs * 0.001 >= nextGodzillaAt && elapsed > 45) {
+      if (!godzillaEvent && !theaterEvent && !alienVisit && !editMode && !hideDolls && !tourMode && nowMs * 0.001 >= nextGodzillaAt && elapsed > 45) {
         if (isGameMode && typeof opts.isPaused === "function" && opts.isPaused()) {
           nextGodzillaAt = nowMs * 0.001 + 12;
-        } else if (isGameMode && typeof opts.onGodzillaStart === "function") {
-          nextGodzillaAt = nowMs * 0.001 + 110 + Math.random() * 110;
-          try { opts.onGodzillaStart(); } catch {}
         } else if (isGameMode) {
+          nextGodzillaAt = nowMs * 0.001 + 120 + Math.random() * 120;
           triggerGodzilla();
         } else {
           triggerTheater();
@@ -9944,21 +9942,38 @@
             gz.position.y = lunge * 0.45;
           }
           if (p >= 1) {
-            gv.phase = "act6_retreat"; gv.t = 0; gv.duelStep = 0;
-            gv.whipMesh.visible = false; gv.gzFlags.aura = false;
-            ch.bodyPivot.rotation.z = 0;
-            gv.scaleDrop.visible = true; gv.scaleDrop.position.set(-8.5, 0.2, 3.5);
-            setGzLine("別鞭了～回別院寫考卷去…");
-            gv.propSnapshots.forEach((snap, rec) => { rec.group.position.x = snap.px; rec.group.rotation.z = 0; });
-            trainDir = -1; trainX = 68; trainGroup.rotation.y = Math.PI; trainGroup.position.z = -32.15; trainState = "run"; stoppedThisPass = false;
-            gv.evacStates.forEach((st) => {
-              st.doll.root.visible = true;
-              st.doll.bodyPivot.position.y = 0;
-              if (st.useTrain) st.doll.root.position.set(10.0, 0, -27.2);
-            });
-            setTheaterCam(0, 2.4, 2.0, DEFAULT_DIST);
-            playPaperSfx("coin");
+            if (isGameMode && typeof opts.onGodzillaStart === "function") {
+              gv.phase = "act5_typing_wait"; gv.t = 0; gv.duelStep = 0;
+              gv.whipMesh.visible = true;
+              gv.gzFlags.aura = false;
+              setGzLine("哼！想趕我走？快打字啊──！！");
+              setTheaterCam(-1.0, 3.6, 3.2, 72);
+              try { opts.onGodzillaStart(); } catch {}
+            } else {
+              gv.phase = "act6_retreat"; gv.t = 0; gv.duelStep = 0;
+              gv.whipMesh.visible = false; gv.gzFlags.aura = false;
+              ch.bodyPivot.rotation.z = 0;
+              gv.scaleDrop.visible = true; gv.scaleDrop.position.set(-8.5, 0.2, 3.5);
+              setGzLine("別鞭了～回別院寫考卷去…");
+              gv.propSnapshots.forEach((snap, rec) => { rec.group.position.x = snap.px; rec.group.rotation.z = 0; });
+              trainDir = -1; trainX = 68; trainGroup.rotation.y = Math.PI; trainGroup.position.z = -32.15; trainState = "run"; stoppedThisPass = false;
+              gv.evacStates.forEach((st) => {
+                st.doll.root.visible = true;
+                st.doll.bodyPivot.position.y = 0;
+                if (st.useTrain) st.doll.root.position.set(10.0, 0, -27.2);
+              });
+              setTheaterCam(0, 2.4, 2.0, DEFAULT_DIST);
+              playPaperSfx("coin");
+            }
           }
+        } else if (gv.phase === "act5_typing_wait") {
+          // Hold dramatic standoff while the student types to chase Godzilla away!
+          gz.position.y = Math.abs(Math.sin(gv.t * 5.2)) * 0.42;
+          gz.rotation.z = Math.sin(gv.t * 6.5) * 0.08;
+          shakePropNear(gz.position.x, gz.position.z, 22, 0.65);
+          ch.bodyPivot.position.y = Math.abs(Math.sin(gv.t * 4.0)) * 0.14;
+          gv.whipMesh.position.set(ch.root.position.x - 2.2, 4.8 + Math.sin(gv.t * 5) * 0.2, 3.5);
+          gv.whipMesh.rotation.z = -0.65 + Math.sin(gv.t * 5) * 0.12;
         } else if (gv.phase === "act6_retreat") {
           const p = Math.min(1, gv.t / 6.4);
           if (gz.visible) {
@@ -10598,6 +10613,36 @@
       }
       wake();
     };
+    const resolveGodzilla = (defeated) => {
+      if (!godzillaEvent) return;
+      const gv = godzillaEvent;
+      const ch = gv.champ;
+      gv.phase = "act6_retreat";
+      gv.t = 0;
+      gv.duelStep = 0;
+      gv.whipMesh.visible = false;
+      gv.gzFlags.aura = false;
+      if (ch?.bodyPivot) ch.bodyPivot.rotation.z = 0;
+      gv.propSnapshots.forEach((snap, rec) => { rec.group.position.x = snap.px; rec.group.rotation.z = 0; });
+      if (defeated) {
+        gv.scaleDrop.visible = true;
+        gv.scaleDrop.position.set(-8.5, 0.2, 3.5);
+        gv.gzMsgEl.textContent = "別打字了～我回別院寫考卷去…";
+        playPaperSfx("coin");
+      } else {
+        gv.gzMsgEl.textContent = "嘎吼──！哈哈我偷吃成功溜走啦！";
+        playPaperSfx("alert");
+      }
+      gv.gzWrapEl.style.display = "";
+      trainDir = -1; trainX = 68; trainGroup.rotation.y = Math.PI; trainGroup.position.z = -32.15; trainState = "run"; stoppedThisPass = false;
+      gv.evacStates.forEach((st) => {
+        st.doll.root.visible = true;
+        st.doll.bodyPivot.position.y = 0;
+        if (st.useTrain) st.doll.root.position.set(10.0, 0, -27.2);
+      });
+      setTheaterCam(0, 2.4, 2.0, DEFAULT_DIST);
+      wake();
+    };
     const setTourCamera = (x, y, z, dist = null) => {
       targetFocus.set(Number(x) || 0, Number(y) || 2.8, Number(z) || 0);
       if (dist !== null) targetDist = Math.max(MIN_DIST, Math.min(MAX_DIST, Number(dist)));
@@ -10621,7 +10666,7 @@
       getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos,
       projectWorldToScreen, setPlayerSpeech, setNpcSpeechByZone, triggerPlayerEmote,
       getPropCatalogList, buyAndPlacePropNearPlayer, removeRandomUserProp, setFarmPlotsVisual,
-      setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera,
+      setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera, resolveGodzilla,
     };
     return _activeInstance;
   }

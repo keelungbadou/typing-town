@@ -218,15 +218,17 @@ function closePlayerMenu() {
 }
 
 function startGodzillaMinigame() {
-  if (!profile || visitingPlayer || !isAnyModalClosed() || panelOpen) return;
+  if (!profile || visitingPlayer) return;
   const modal = $("godzillaModal");
   if (!modal || !modal.classList.contains("hidden")) return;
+  if (panelOpen) closeTypingPanel();
   godzillaChant = GODZILLA_CHANTS[Math.floor(Math.random() * GODZILLA_CHANTS.length)] || "吉古拉快回家";
-  godzillaSecLeft = 15;
+  godzillaSecLeft = 35;
   $("godzillaTarget").textContent = godzillaChant;
   $("godzillaTimerBadge").textContent = `${godzillaSecLeft} 秒`;
   $("godzillaInput").value = "";
   $("godzillaFeedback").textContent = "";
+  $("godzillaFeedback").classList.remove("is-err");
   modal.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
   setTimeout(() => $("godzillaInput")?.focus(), 40);
@@ -239,18 +241,34 @@ function startGodzillaMinigame() {
       godzillaTimer = 0;
       modal.classList.add("hidden");
       plaza?.setPlayerMoveLock?.(false);
-      // Gentle penalty: only nibble 1 crop (never destroy expensive buildings!)
+      plaza?.resolveGodzilla?.(false);
+      // Randomly destroy 1 non-NPC student prop OR 1 planted crop!
+      const targets = [];
+      if (Array.isArray(profile.sceneEdits?.added) && profile.sceneEdits.added.length > 0) {
+        targets.push("prop");
+      }
       const plantedIndices = (profile.farmPlots || []).map((s, i) => (s && i < (profile.unlockedFarmPlots || 0) ? i : -1)).filter((i) => i >= 0);
       if (plantedIndices.length > 0) {
+        targets.push("crop");
+      }
+      if (targets.length === 0) {
+        showToast("🦖 吉古拉吼了一聲跑掉了！下次快打字趕跑牠賺 +40 🪙、+30 XP！", 4500);
+        return;
+      }
+      const pick = targets[Math.floor(Math.random() * targets.length)];
+      if (pick === "prop") {
+        const removed = plaza?.removeRandomUserProp?.();
+        const cat = plaza?.getPropCatalogList?.().find((x) => x.type === removed?.type);
+        const nm = (cat?.label || removed?.type || "裝飾物品").replace(/^[^\s]+\s+/, "");
+        showToast(`🦖 吉古拉沒趕走，撞壞了一個「${nm}」！下次記得快打字保護小鎮喔！`, 5000);
+      } else {
         const targetIdx = plantedIndices[Math.floor(Math.random() * plantedIndices.length)];
         const slot = profile.farmPlots[targetIdx];
         const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot?.cropId);
         profile.farmPlots[targetIdx] = null;
         saveProfile(profile);
         plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
-        showToast(`🦖 吉古拉沒趕走，偷吃了一塊${crop?.nameZh || "作物"}！下次打快一點就能趕跑牠～`, 4500);
-      } else {
-        showToast("🦖 吉古拉吼了一聲自己走掉了！下次快打字趕跑牠賺 40 🪙！", 4000);
+        showToast(`🦖 吉古拉沒趕走，偷吃了一塊${crop?.nameZh || "作物"}！下次打快一點就能趕跑牠～`, 5000);
       }
     }
   }, 1000);
@@ -268,6 +286,7 @@ async function handleGodzillaSubmit(rawVal) {
   godzillaTimer = 0;
   $("godzillaModal").classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
+  plaza?.resolveGodzilla?.(true);
   profile.coins = (profile.coins || 0) + 40;
   profile.xp = (profile.xp || 0) + 30;
   await saveProfile(profile);
@@ -394,7 +413,7 @@ async function mountTown(visitTown = null) {
     timeOfDay: TIME_MODES[timeIdx],
     defaultSceneEdits,
     sceneEdits: isVisiting ? (visitTown.sceneEdits || null) : (profile.sceneEdits || null),
-    isPaused: () => panelOpen || (!isAnyModalClosed() && !guideActive) || isVisiting,
+    isPaused: () => panelOpen || (!isAnyModalClosed() && !guideActive && $("godzillaModal").classList.contains("hidden")) || isVisiting,
     onSaveSceneEdits: (edits) => {
       if (isVisiting) return;
       profile.sceneEdits = edits;

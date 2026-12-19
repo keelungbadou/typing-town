@@ -1550,10 +1550,16 @@ body.zhuyin-on .tt-pop-logout {
   position: relative;
 }
 /* Godzilla Minigame */
+#godzillaModal {
+  background: rgba(20, 14, 12, 0.22);
+  align-items: flex-end;
+  padding-bottom: 22px;
+}
 .tt-godzilla-card {
-  width: min(520px, calc(100vw - 24px));
+  width: min(560px, calc(100vw - 24px));
   border: 2.5px solid #d94a38;
-  background: #fff9f2;
+  background: rgba(255, 249, 242, 0.96);
+  box-shadow: 0 18px 42px rgba(45, 20, 15, 0.32);
 }
 .tt-gz-timer {
   background: #d94a38;
