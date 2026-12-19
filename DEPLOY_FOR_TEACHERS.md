@@ -1,8 +1,10 @@
 # 紙雕小鎮：打字物語 — AI Agent 自動部署指南（給老師）
 
-> **使用方式**：把這個 Repo（或本檔案）丟給你的 AI Coding Agent（例如 **Antigravity / Claude Code / Codex / Cursor**），並貼上這句話：
+- **GitHub 專案網址**：https://github.com/keelungbadou/typing-town
+
+> **使用方式**：把本檔案（或專案網址 `https://github.com/keelungbadou/typing-town`）丟給你的 AI Coding Agent（例如 **Antigravity / Claude Code / Codex / Cursor**），並貼上這句話：
 >
-> 「請依照 `DEPLOY_FOR_TEACHERS.md` 幫我把這套紙雕小鎮打字遊戲部署到我自己的 GitHub + Vercel + Firebase。」
+> 「請依照 `https://github.com/keelungbadou/typing-town` 裡的 `DEPLOY_FOR_TEACHERS.md`，幫我把這套紙雕小鎮打字遊戲部署到我自己的 GitHub + Vercel + Firebase。」
 
 ---
 

@@ -1,11 +1,11 @@
-// Firebase 專案：typing-town-bdps（帳號：aa4201@gm.kl.edu.tw）
+// 若需前端直連 Firebase，請填入自己的 Firebase Web 設定（本專案預設改走 Vercel /api/* 後端）
 export const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCzR3OLDN6JVTgI6p9s3jjFuJy9DzIvYyk",
-  authDomain: "typing-town-bdps.firebaseapp.com",
-  projectId: "typing-town-bdps",
-  storageBucket: "typing-town-bdps.firebasestorage.app",
-  messagingSenderId: "498007341014",
-  appId: "1:498007341014:web:fb25da82232c6a6f961677",
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: "",
 };
 
 export function isFirebaseConfigured() {
