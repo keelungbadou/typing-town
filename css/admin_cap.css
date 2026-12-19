@@ -1,0 +1,726 @@
+.admin-subtabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 6px;
+  background: rgba(255, 252, 245, 0.85);
+  border: 1.5px solid rgba(138, 118, 92, 0.22);
+  border-radius: 14px;
+}
+
+.admin-subtab-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #5b4d3e;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.admin-subtab-btn:hover {
+  background: rgba(61, 122, 110, 0.08);
+  color: #214e45;
+}
+
+.admin-subtab-btn.active {
+  background: var(--primary);
+  color: #fffefa;
+  box-shadow: 0 3px 10px rgba(45, 106, 94, 0.22);
+}
+
+.admin-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 4px;
+  border-radius: 999px;
+  background: #d97706;
+  color: #fffefa;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.admin-subtab-btn.active .admin-tab-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #fffefa;
+}
+
+.admin-subpane {
+  display: none;
+}
+
+.admin-subpane.active {
+  display: block;
+}
+
+
+   ===================================================== */
+.admin-users-panel {
+  overflow: visible;
+}
+
+.admin-users-header {
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.admin-users-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-users-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-summary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.admin-summary-chip .admin-serif-num {
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 900;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-summary-chip.is-pending-alert {
+  background: var(--warning-soft);
+  border-color: rgba(200, 138, 59, 0.38);
+  color: #8f5c18;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.admin-summary-chip.is-pending-alert:hover {
+  background: #f8e8c3;
+  border-color: rgba(200, 138, 59, 0.56);
+}
+
+.admin-summary-chip.is-pending-alert .admin-serif-num {
+  color: #8f5c18;
+}
+
+.admin-summary-chip.is-pending-alert .admin-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.admin-summary-chip.is-all-clear {
+  background: var(--success-soft);
+  border-color: rgba(61, 122, 110, 0.22);
+  color: #2b6153;
+}
+
+.admin-summary-chip.is-sage {
+  background: var(--primary-soft);
+  border-color: rgba(61, 122, 110, 0.24);
+  color: #265943;
+}
+
+.admin-summary-chip.is-sage .admin-serif-num {
+  color: #265943;
+}
+
+.admin-refresh-btn {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+}
+
+.admin-refresh-btn.is-loading svg {
+  animation: adminSpin 0.8s linear infinite;
+}
+
+@keyframes adminSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Filter + Search Strip */
+.admin-filter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 10px;
+}
+
+.admin-filter-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.admin-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.admin-filter-pill:hover {
+  color: var(--text);
+  background: rgba(255, 254, 250, 0.65);
+}
+
+.admin-filter-pill.is-active {
+  background: var(--surface);
+  color: var(--primary);
+  border-color: rgba(61, 122, 110, 0.24);
+  box-shadow: 0 1px 4px rgba(108, 92, 76, 0.08);
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 900;
+}
+
+.admin-filter-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(124, 108, 92, 0.12);
+  color: var(--muted);
+  font-family: 'Outfit', 'Noto Sans TC', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-filter-pill.is-active .admin-filter-cnt {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.admin-filter-cnt.has-pending {
+  background: var(--warning) !important;
+  color: #fffefa !important;
+}
+
+.admin-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 260px;
+  min-width: 200px;
+}
+
+.admin-search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.admin-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 30px 0 33px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 400;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.admin-search-input::placeholder {
+  color: #9b9288;
+}
+
+.admin-search-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(61, 122, 110, 0.13);
+}
+
+.admin-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.admin-search-clear {
+  position: absolute;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.admin-search-clear:hover {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+/* Contextual Selection & Batch Action Bar */
+.admin-batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 44px;
+  padding: 7px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.admin-batch-bar.has-selection {
+  background: linear-gradient(135deg, #f1f8f5 0%, #e7f3ed 100%);
+  border-color: rgba(61, 122, 110, 0.34);
+  box-shadow: 0 4px 14px rgba(61, 122, 110, 0.08);
+}
+
+.admin-batch-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-chk-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 0.83rem;
+  font-weight: 500;
+  color: var(--text);
+  user-select: none;
+}
+
+.admin-chk-label input[type="checkbox"],
+.admin-user-chk {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.admin-user-chk:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.admin-batch-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(124, 108, 92, 0.22);
+  flex-shrink: 0;
+}
+
+.admin-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-ghost-btn:hover {
+  background: rgba(124, 108, 92, 0.1);
+  color: var(--text);
+}
+
+.admin-sel-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fffefa;
+  font-size: 0.78rem;
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 900;
+}
+
+.admin-sel-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-batch-idle-hint {
+  font-size: 0.79rem;
+  color: #91887e;
+}
+
+.admin-batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-batch-cluster {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-batch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 900;
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-batch-btn:hover:not(:disabled) {
+  background: var(--surface-alt);
+}
+
+.admin-batch-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.admin-batch-btn.is-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fffefa;
+}
+
+.admin-batch-btn.is-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.admin-batch-btn.is-danger {
+  background: var(--danger-soft);
+  border-color: rgba(198, 93, 93, 0.34);
+  color: #a63d3d;
+}
+
+.admin-batch-btn.is-danger:hover:not(:disabled) {
+  background: #f6dada;
+  border-color: rgba(198, 93, 93, 0.52);
+}
+
+.admin-batch-role-group {
+  display: inline-flex;
+  align-items: stretch;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.admin-batch-role-sel {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+.admin-batch-role-sel:focus {
+  outline: none;
+}
+
+.admin-batch-role-apply {
+  border: none;
+  border-left: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 900;
+  font-size: 0.77rem;
+  padding: 0 10px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-batch-role-apply:hover:not(:disabled) {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.admin-batch-role-apply:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Architectural User Rows */
+.admin-users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px 16px;
+  border-radius: 14px;
+  border: 1px dashed var(--border-strong);
+  background: var(--bg);
+  text-align: center;
+}
+
+.admin-user-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(205px, 1.15fr) minmax(225px, 1.25fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  min-width: 0;
+  overflow: visible;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.admin-user-card:hover {
+  border-color: rgba(61, 122, 110, 0.32);
+  box-shadow: 0 4px 14px rgba(108, 92, 76, 0.06);
+}
+
+.admin-user-card.is-selected {
+  background: #f4faf7;
+  border-color: rgba(61, 122, 110, 0.42);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.admin-user-card.menu-open {
+  position: relative;
+  z-index: 30;
+  border-color: rgba(61, 122, 110, 0.38);
+  box-shadow: 0 6px 20px rgba(108, 92, 76, 0.1);
+}
+
+/* Col 1: Identity */
+.admin-col-identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.admin-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 900;
+  font-size: 0.92rem;
+  border: 1px solid rgba(124, 108, 92, 0.12);
+}
+
+.admin-avatar.role-student {
+  background: #e6f0ec;
+  color: #2c5f55;
+}
+
+.admin-avatar.role-teacher {
+  background: #e7f0f7;
+  color: #2b5675;
+}
+
+/* Responsive Tablet & Mobile */
+@media (max-width: 1080px) {
+  .admin-user-card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 14px;
+    padding: 13px 14px;
+  }
+
+  .admin-col-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .admin-col-actions.is-protected {
+    justify-content: flex-start;
+  }
+
+  .admin-more-wrap {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-users-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .admin-filter-strip {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .admin-filter-pills {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .admin-filter-pill {
+    flex-shrink: 0;
+    min-height: 36px;
+    height: auto;
+    padding: 5px 11px;
+  }
+
+  .admin-search-box {
+    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .admin-search-input {
+    height: 40px;
+  }
+
+  .admin-user-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .admin-col-actions {
+    grid-column: auto;
+    gap: 7px;
+  }
+
+  .admin-act-btn,
+  .admin-role-select,
+  .admin-more-btn {
+    height: 38px;
+    min-height: 38px;
+  }
+
+  .admin-more-btn {
+    width: 38px;
+  }
+
+  .admin-more-item {
+    height: 40px;
+  }
+
+  .admin-batch-bar {
+    padding: 9px 11px;
+    gap: 8px;
+  }
+
+  .admin-batch-idle-hint {
+    display: none;
+  }
+
+  .admin-batch-actions {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .admin-batch-actions .admin-batch-divider {
+    display: none;
+  }
+
+  .admin-batch-btn,
+  .admin-batch-role-group {
+    height: 36px;
+    min-height: 36px;
+  }

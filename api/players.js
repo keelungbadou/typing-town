@@ -1,11 +1,18 @@
 // /api/players — Leaderboard, Self-Save & Admin Management via Firebase RTDB
+import crypto from "node:crypto";
 import {
+  defaultPlayer,
   getSession,
+  hashPassword,
   isRtdbConfigured,
   rtdbGet,
   rtdbSet,
   sanitizePublicPlayer,
 } from "./_firebase.js";
+
+function usernameToUid(username) {
+  return "u_" + crypto.createHash("sha256").update(String(username).toLowerCase().trim()).digest("hex").slice(0, 16);
+}
 
 const ALLOWED_SELF_FIELDS = [
   "displayName", "xp", "coins", "energy", "maxEnergy",
@@ -65,6 +72,68 @@ export default async function handler(req, res) {
         const status = ["approved", "pending", "rejected"].includes(body.status) ? body.status : "";
         if (!targetUid || !status) return res.status(400).json({ ok: false, error: "參數錯誤" });
         await rtdbSet(`players/${targetUid}`, { status, updatedAt: Date.now() }, "PATCH");
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === "admin_batch_status") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const uids = Array.isArray(body.uids) ? body.uids.map(String).filter(Boolean) : [];
+        const status = ["approved", "pending", "rejected"].includes(body.status) ? body.status : "";
+        if (!uids.length || !status) return res.status(400).json({ ok: false, error: "參數錯誤" });
+        for (const uid of uids) {
+          await rtdbSet(`players/${uid}`, { status, updatedAt: Date.now() }, "PATCH");
+        }
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === "admin_bulk_import") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const rawUsers = Array.isArray(body.users) ? body.users.slice(0, 300) : [];
+        const passMode = body.passMode === "same_as_username" ? "same_as_username" : "fixed";
+        const fixedPass = String(body.defaultPassword || "123456").trim();
+        if (passMode === "fixed" && fixedPass.length < 4) {
+          return res.status(400).json({ ok: false, error: "預設密碼至少需要 4 碼" });
+        }
+        const existingMap = (await rtdbGet("players", {})) || {};
+        let created = 0;
+        let skipped = 0;
+        const errors = [];
+        for (const row of rawUsers) {
+          const uname = String(row?.username || "").trim().toLowerCase();
+          const fullName = String(row?.displayName || "").trim().slice(0, 20);
+          if (!uname || !fullName) continue;
+          const uid = usernameToUid(uname);
+          if (existingMap[uid]) {
+            skipped++;
+            continue;
+          }
+          const pwd = passMode === "same_as_username" ? uname : fixedPass;
+          const profile = {
+            ...defaultPlayer(uid, fullName, uname, "student"),
+            status: "approved",
+            gender: String(row?.gender || "").slice(0, 4),
+            seatNo: String(row?.seatNo || "").slice(0, 6),
+            passwordHash: hashPassword(pwd),
+          };
+          try {
+            await rtdbSet(`players/${uid}`, profile);
+            existingMap[uid] = profile;
+            created++;
+          } catch (e) {
+            errors.push(`${uname}: ${e.message}`);
+          }
+        }
+        return res.status(200).json({ ok: true, created, skipped, errors });
+      }
+
+      if (action === "admin_delete") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const uids = Array.isArray(body.uids) ? body.uids.map(String).filter(Boolean) : (body.uid ? [String(body.uid)] : []);
+        if (!uids.length) return res.status(400).json({ ok: false, error: "缺少 uid" });
+        for (const uid of uids) {
+          if (uid.startsWith("admin_")) continue;
+          await rtdbSet(`players/${uid}`, null, "DELETE");
+        }
         return res.status(200).json({ ok: true });
       }
 
