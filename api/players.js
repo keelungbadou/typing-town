@@ -35,7 +35,7 @@ const ALLOWED_SELF_FIELDS = [
   "questStats", "claimedQuests", "streakDays", "lastCheckInDate", "bestCpm", "bestWpm",
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
   "typingStats",
-  "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "visitTickets",
+  "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "unlockedPlots", "visitTickets",
   "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin", "seenGuide",
 ];
 
@@ -67,6 +67,7 @@ export default async function handler(req, res) {
             ownedWardrobe: Array.isArray(target.ownedWardrobe) ? target.ownedWardrobe : [],
             farmPlots: Array.isArray(target.farmPlots) ? target.farmPlots : [null, null, null, null, null],
             unlockedFarmPlots: Number(target.unlockedFarmPlots || 0),
+            unlockedPlots: Array.isArray(target.unlockedPlots) ? target.unlockedPlots.slice(0, 5).map(Boolean) : null,
             sceneEdits: target.sceneEdits || null,
           },
         });
@@ -233,6 +234,11 @@ export default async function handler(req, res) {
       if (patch.coins !== undefined) patch.coins = Math.max(0, Math.floor(Number(patch.coins) || 0));
       if (patch.visitTickets !== undefined) patch.visitTickets = Math.max(0, Math.floor(Number(patch.visitTickets) || 0));
       if (patch.unlockedFarmPlots !== undefined) patch.unlockedFarmPlots = Math.max(0, Math.min(5, Math.floor(Number(patch.unlockedFarmPlots) || 0)));
+      if (patch.unlockedPlots !== undefined && Array.isArray(patch.unlockedPlots)) {
+        const norm = patch.unlockedPlots.slice(0, 5).map(Boolean);
+        while (norm.length < 5) norm.push(false);
+        patch.unlockedPlots = norm;
+      }
       await rtdbSet(`players/${sess.uid}`, patch, "PATCH");
       return res.status(200).json({ ok: true });
     }

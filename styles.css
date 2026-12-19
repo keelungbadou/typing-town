@@ -1674,8 +1674,11 @@ body.zhuyin-on .tt-pop-logout {
   font-size: 1rem;
 }
 .tt-field-card {
-  width: min(520px, calc(100vw - 24px));
+  width: min(620px, calc(100vw - 24px));
   background: rgba(255, 253, 247, 0.96);
+}
+#fieldPlotTitle {
+  white-space: nowrap;
 }
 .tt-field-body {
   display: grid;

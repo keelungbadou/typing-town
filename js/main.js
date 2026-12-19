@@ -142,6 +142,12 @@ function ensureProfileDefaults(p) {
   if (p.farmPlots.length > 5) p.farmPlots = p.farmPlots.slice(0, 5);
   if (p.unlockedFarmPlots === undefined) p.unlockedFarmPlots = 0;
   p.unlockedFarmPlots = Math.max(0, Math.min(5, Number(p.unlockedFarmPlots) || 0));
+  if (!Array.isArray(p.unlockedPlots) || p.unlockedPlots.length !== 5) {
+    p.unlockedPlots = Array.from({ length: 5 }, (_, idx) => idx < p.unlockedFarmPlots);
+  } else {
+    p.unlockedPlots = p.unlockedPlots.slice(0, 5).map(Boolean);
+  }
+  p.unlockedFarmPlots = p.unlockedPlots.filter(Boolean).length;
   if (p.visitTickets === undefined) p.visitTickets = 0;
   p.visitTickets = Math.max(0, Number(p.visitTickets) || 0);
   if (p.zhuyin === undefined) p.zhuyin = true;
@@ -163,6 +169,17 @@ function ensureProfileDefaults(p) {
   if ((p.bestCpm || 0) > p.typingStats.zh.bestCpm) p.typingStats.zh.bestCpm = Number(p.bestCpm || 0);
   if ((p.bestWpm || 0) > p.typingStats.en.bestWpm) p.typingStats.en.bestWpm = Number(p.bestWpm || 0);
   return p;
+}
+
+function getUnlockedPlots(p = profile) {
+  if (!p) return [false, false, false, false, false];
+  if (Array.isArray(p.unlockedPlots) && p.unlockedPlots.length === 5) return p.unlockedPlots.map(Boolean);
+  const n = Math.max(0, Math.min(5, Number(p.unlockedFarmPlots) || 0));
+  return Array.from({ length: 5 }, (_, idx) => idx < n);
+}
+
+function isPlotUnlocked(idx, p = profile) {
+  return Boolean(getUnlockedPlots(p)[idx]);
 }
 
 function getAutoDifficulty() {
@@ -282,7 +299,7 @@ function applyGodzillaFailurePenalty(isGiveUp = false) {
   if (Array.isArray(profile.sceneEdits?.added) && profile.sceneEdits.added.length > 0) {
     targets.push("prop");
   }
-  const plantedIndices = (profile.farmPlots || []).map((s, i) => (s && i < (profile.unlockedFarmPlots || 0) ? i : -1)).filter((i) => i >= 0);
+  const plantedIndices = (profile.farmPlots || []).map((s, i) => (s && isPlotUnlocked(i) ? i : -1)).filter((i) => i >= 0);
   if (plantedIndices.length > 0) {
     targets.push("crop");
   }
@@ -302,7 +319,7 @@ function applyGodzillaFailurePenalty(isGiveUp = false) {
     const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot?.cropId);
     profile.farmPlots[targetIdx] = null;
     saveProfile(profile);
-    plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+    plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
     showToast(`🦖 ${verb}偷吃了一塊${crop?.nameZh || "作物"}！下次打快一點就能趕跑牠～`, 5000);
   }
 }
@@ -381,31 +398,21 @@ function syncAdminFpsMeter() {
   const isAdmin = profile?.role === "admin";
   el.classList.toggle("hidden", !isAdmin);
   if (!isAdmin) {
-    if (adminFpsRaf) { cancelAnimationFrame(adminFpsRaf); adminFpsRaf = 0; }
+    if (adminFpsRaf) { clearInterval(adminFpsRaf); adminFpsRaf = 0; }
     return;
   }
   if (adminFpsRaf) return;
-  let frames = 0;
-  let last = performance.now();
-  const tick = (now) => {
-    adminFpsRaf = requestAnimationFrame(tick);
-    frames++;
-    const diff = now - last;
-    if (diff >= 500) {
-      const fps = Math.round((frames * 1000) / diff);
-      const pm = plaza?.getPerfMode?.();
-      const modeTag = pm === "high" ? " · 高畫質" : pm === "smooth" ? " · 流暢" : pm === "standard" ? " · 標準" : "";
-      el.textContent = `${fps} FPS${modeTag}`;
-      el.style.background = fps >= 50
-        ? "rgba(36, 99, 70, 0.88)"
-        : fps >= 30
-          ? "rgba(180, 120, 22, 0.9)"
-          : "rgba(185, 58, 58, 0.9)";
-      frames = 0;
-      last = now;
-    }
-  };
-  adminFpsRaf = requestAnimationFrame(tick);
+  adminFpsRaf = setInterval(() => {
+    const fps = plaza?.getRenderFps?.() || 0;
+    const pm = plaza?.getPerfMode?.();
+    const modeTag = pm === "high" ? " · 高畫質" : pm === "smooth" ? " · 流暢" : pm === "standard" ? " · 標準" : "";
+    el.textContent = `${fps} FPS${modeTag}`;
+    el.style.background = fps >= 28
+      ? "rgba(36, 99, 70, 0.88)"
+      : fps >= 20
+        ? "rgba(180, 120, 22, 0.9)"
+        : "rgba(185, 58, 58, 0.9)";
+  }, 500);
 }
 
 function startBackgroundLoop() {
@@ -414,7 +421,7 @@ function startBackgroundLoop() {
     if (!profile || visitingPlayer) return;
     // 1) Update 3D farm plots & ready badge even outside farm modal
     const readyNow = countReadyCrops();
-    plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+    plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
     if (readyNow > lastReadyCropToastCnt && readyNow > 0) {
       showToast(`🌾 農田有 ${readyNow} 塊作物長好囉！快去打「收成」！`, 3800);
       renderHud();
@@ -504,8 +511,8 @@ async function mountTown(visitTown = null) {
   if (plaza) {
     plaza.applyTimeOfDay?.(TIME_MODES[timeIdx]);
     plaza.teleportPlayerToZone?.("plaza");
-    if (!isVisiting) plaza.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
-    else plaza.setFarmPlotsVisual?.(visitTown.farmPlots || [null, null, null, null, null], Number(visitTown.unlockedFarmPlots || 0));
+    if (!isVisiting) plaza.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
+    else plaza.setFarmPlotsVisual?.(visitTown.farmPlots || [null, null, null, null, null], getUnlockedPlots(visitTown));
     buildBuildingMarkers();
     startProximityLoop();
     startMarkerProjectionLoop();
@@ -706,12 +713,11 @@ function startMarkerProjectionLoop() {
       if (!p3.visible) {
         farmMarkerEl.classList.add("hidden");
       } else {
-        const unlockedN = Math.max(0, Math.min(5, Number(profile?.unlockedFarmPlots) || 0));
         const slot = profile?.farmPlots?.[fp.idx];
-        let txt = `🔒 第 ${fp.idx + 1} 塊農地 · Enter 購買`;
+        let txt = `🔒 ${fp.label} · Enter 購買`;
         let isReady = false;
-        if (fp.idx < unlockedN) {
-          if (!slot) txt = `🟫 第 ${fp.idx + 1} 塊農地 · Enter 種植`;
+        if (isPlotUnlocked(fp.idx)) {
+          if (!slot) txt = `🟫 ${fp.label} · Enter 種植`;
           else {
             const info = getCropGrowthInfo(slot);
             if (info.ready) {
@@ -959,7 +965,7 @@ function switchDlgTab(tab) {
       if (panelOpen && !$("dlgFarmView").classList.contains("hidden")) {
         renderFarmPlots($("farmTypingInput")?.value || "");
       }
-      plaza?.setFarmPlotsVisual?.(profile?.farmPlots || [], profile?.unlockedFarmPlots || 0);
+      plaza?.setFarmPlotsVisual?.(profile?.farmPlots || [], getUnlockedPlots());
     }, 1000);
     setTimeout(() => $("farmTypingInput")?.focus(), 40);
   } else if (isStation) {
@@ -1232,17 +1238,15 @@ function renderFieldPlotModal() {
   const inputEl = $("fieldTypingInput");
   const fp = FARM_PLOT_COORDS[activeFieldPlotIdx];
   if (!modal || !titleEl || !bodyEl || !fp) return;
-  const unlocked = Math.max(0, Math.min(5, Number(profile.unlockedFarmPlots) || 0));
+  const unlockedArr = getUnlockedPlots();
+  const ownedCount = unlockedArr.filter(Boolean).length;
   const slot = profile.farmPlots?.[fp.idx];
-  titleEl.textContent = `🌾 第 ${fp.idx + 1} 塊農地（${fp.label}）`;
+  titleEl.textContent = `🌾 ${fp.label}`;
 
-  if (fp.idx >= unlocked) {
-    const price = FARM_PLOT_PRICES[unlocked] || 280;
-    const isNext = fp.idx === unlocked;
-    bodyEl.innerHTML = isNext
-      ? `<div class="tt-field-status"><span>尚未開墾</span><span>🪙 ${price}</span></div><p class="muted" style="margin:0;">打出「<strong>買農地</strong>」即可開墾這塊真 3D 農田！</p>`
-      : `<div class="tt-field-status"><span>尚未解鎖</span><span>需先買第 ${unlocked + 1} 塊</span></div><p class="muted" style="margin:0;">請依序開墾農地（先去第 ${unlocked + 1} 塊打「買農地」）。</p>`;
-    if (inputEl) inputEl.placeholder = isNext ? "打「買農地」開墾…" : `需先買第 ${unlocked + 1} 塊農地`;
+  if (!unlockedArr[fp.idx]) {
+    const price = FARM_PLOT_PRICES[ownedCount] || 280;
+    bodyEl.innerHTML = `<div class="tt-field-status"><span>尚未開墾</span><span>🪙 ${price}</span></div><p class="muted" style="margin:0;">打出「<strong>買農地</strong>」即可開墾這塊真 3D 農田！</p>`;
+    if (inputEl) inputEl.placeholder = "打「買農地」開墾…";
     return;
   }
 
@@ -1290,7 +1294,7 @@ function openFieldPlotModal(idx) {
   fieldTickTimer = setInterval(() => {
     if (activeFieldPlotIdx < 0) return;
     renderFieldPlotModal();
-    plaza?.setFarmPlotsVisual?.(profile?.farmPlots || [], profile?.unlockedFarmPlots || 0);
+    plaza?.setFarmPlotsVisual?.(profile?.farmPlots || [], getUnlockedPlots());
   }, 1500);
   setTimeout(() => $("fieldTypingInput")?.focus(), 40);
 }
@@ -1299,29 +1303,27 @@ async function handleFieldTypingSubmit(rawValue) {
   const val = String(rawValue || "").trim();
   const fb = $("fieldPlotFeedback");
   if (!val || activeFieldPlotIdx < 0 || !profile || !fb) return;
-  const unlocked = Math.max(0, Math.min(5, Number(profile.unlockedFarmPlots) || 0));
+  const unlockedArr = getUnlockedPlots();
+  const ownedCount = unlockedArr.filter(Boolean).length;
   const slot = profile.farmPlots?.[activeFieldPlotIdx];
 
-  if (activeFieldPlotIdx >= unlocked) {
-    if (activeFieldPlotIdx !== unlocked) {
-      fb.textContent = `需先買第 ${unlocked + 1} 塊農地喔！`;
-      fb.classList.add("is-err");
-      return;
-    }
+  if (!unlockedArr[activeFieldPlotIdx]) {
     if (val === "買農地" || val === "開墾" || val === "買地") {
-      const price = FARM_PLOT_PRICES[unlocked] || 280;
+      const price = FARM_PLOT_PRICES[ownedCount] || 280;
       if ((profile.coins || 0) < price) {
         fb.textContent = `金幣不夠喔！需要 ${price} 🪙（目前 ${profile.coins || 0}）。`;
         fb.classList.add("is-err");
         return;
       }
       profile.coins -= price;
-      profile.unlockedFarmPlots = unlocked + 1;
+      unlockedArr[activeFieldPlotIdx] = true;
+      profile.unlockedPlots = unlockedArr;
+      profile.unlockedFarmPlots = unlockedArr.filter(Boolean).length;
       await saveProfile(profile);
       renderHud();
-      plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+      plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
       $("fieldTypingInput").value = "";
-      fb.textContent = `🎉 成功開墾第 ${profile.unlockedFarmPlots} 塊農地！現在可以播種囉！`;
+      fb.textContent = `🎉 成功開墾「${FARM_PLOT_COORDS[activeFieldPlotIdx]?.label || "農地"}」！現在可以播種囉！`;
       fb.classList.remove("is-err");
       renderFieldPlotModal();
       return;
@@ -1347,7 +1349,7 @@ async function handleFieldTypingSubmit(rawValue) {
     profile.farmPlots[activeFieldPlotIdx] = { seedId: seed.id, cropId: seed.cropId, plantedAt: Date.now(), bonusPct: 0 };
     fieldGoalSentence = pickRandomFarmSentence();
     await saveProfile(profile);
-    plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+    plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
     $("fieldTypingInput").value = "";
     fb.textContent = `🌱 已種下「${seed.nameZh}」！打出句子就能讓它飛快長大～`;
     fb.classList.remove("is-err");
@@ -1362,7 +1364,7 @@ async function handleFieldTypingSubmit(rawValue) {
       profile.farmPlots[activeFieldPlotIdx] = null;
       await saveProfile(profile);
       renderHud();
-      plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+      plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
       $("fieldTypingInput").value = "";
       fb.textContent = `🎉 已收成「${info.crop.nameZh}」放進背包！`;
       fb.classList.remove("is-err");
@@ -1385,7 +1387,7 @@ async function handleFieldTypingSubmit(rawValue) {
     fieldGoalSentence = pickRandomFarmSentence();
     await saveProfile(profile);
     renderHud();
-    plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+    plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
     plaza?.triggerPlayerEmote?.("cheer_jump", 0.9);
     $("fieldTypingInput").value = "";
     fb.textContent = afterInfo.ready
@@ -1409,7 +1411,8 @@ function countReadyCrops() {
   if (!profile || !Array.isArray(profile.farmPlots)) return 0;
   const now = Date.now();
   let n = 0;
-  for (let i = 0; i < (profile.unlockedFarmPlots || 0); i++) {
+  for (let i = 0; i < 5; i++) {
+    if (!isPlotUnlocked(i)) continue;
     const slot = profile.farmPlots[i];
     if (!slot) continue;
     if (getCropGrowthInfo(slot, now).ready) n++;
@@ -1502,7 +1505,7 @@ async function handleFarmTypingSubmit(rawValue) {
     profile.unlockedFarmPlots = unlocked + 1;
     await saveProfile(profile);
     renderHud();
-    plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+    plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
     $("farmTypingInput").value = "";
     fb.textContent = `🎉 已買下第 ${profile.unlockedFarmPlots} 塊農地！（-${price} 🪙）快放種子種下去吧！`;
     fb.classList.remove("is-err");
@@ -1532,7 +1535,7 @@ async function handleFarmTypingSubmit(rawValue) {
     } else {
       await saveProfile(profile);
       renderHud();
-      plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+      plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
       fb.textContent = `🎉 收成了 ${gainedNames.join("、")}，已放進背包！`;
       fb.classList.remove("is-err");
       showToast(`🌾 收成了 ${gainedNames.join("、")}！`);
@@ -1583,7 +1586,7 @@ async function handleFarmTypingSubmit(rawValue) {
   profile.inventory[seed.id] -= 1;
   profile.farmPlots[emptyIdx] = { seedId: seed.id, cropId: seed.cropId, plantedAt: now, bonusPct: 0 };
   await saveProfile(profile);
-  plaza?.setFarmPlotsVisual?.(profile.farmPlots, profile.unlockedFarmPlots);
+  plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
   $("farmTypingInput").value = "";
   fb.textContent = `🌱 已在第 ${emptyIdx + 1} 塊田種下「${seed.nameZh}」！走到這塊田裡打字就能加速長大～`;
   fb.classList.remove("is-err");
@@ -2914,8 +2917,7 @@ function bindEvents() {
   $("btnBag").addEventListener("click", () => { closePlayerMenu(); bagPage = 0; openBagModal(""); });
   $("btnFarm")?.addEventListener("click", () => {
     closePlayerMenu();
-    const unlockedN = Math.max(0, Math.min(5, Number(profile?.unlockedFarmPlots) || 0));
-    const readyIdx = (profile?.farmPlots || []).findIndex((sl, i) => i < unlockedN && sl && getCropGrowthInfo(sl).ready);
+    const readyIdx = (profile?.farmPlots || []).findIndex((sl, i) => isPlotUnlocked(i) && sl && getCropGrowthInfo(sl).ready);
     if (readyIdx >= 0 && FARM_PLOT_COORDS[readyIdx]) {
       const fp = FARM_PLOT_COORDS[readyIdx];
       plaza?.teleportPlayerToPos?.(fp.x, fp.z + 4.5);

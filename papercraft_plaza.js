@@ -8627,6 +8627,9 @@
     };
 
     let lastFramePacedMs = 0;
+    let renderFpsFrames = 0;
+    let renderFpsLastMs = performance.now();
+    let measuredRenderFps = 0;
     const TARGET_FRAME_MS = 1000 / 30;
     const tick = (nowMs) => {
       if (!canRunLoop()) {
@@ -8639,6 +8642,12 @@
         return;
       }
       lastFramePacedMs = nowMs;
+      renderFpsFrames++;
+      if (nowMs - renderFpsLastMs >= 500) {
+        measuredRenderFps = Math.round((renderFpsFrames * 1000) / (nowMs - renderFpsLastMs));
+        renderFpsFrames = 0;
+        renderFpsLastMs = nowMs;
+      }
 
       const dt = Math.min(0.06, Math.max(0.001, (nowMs - prevMs) / 1000));
       prevMs = nowMs;
@@ -10667,10 +10676,12 @@
 
       var setFarmPlotsVisual = (plots = [], unlocked = 0) => {
         const now = Date.now();
-        const uCnt = Math.max(0, Math.min(5, Number(unlocked) || 0));
+        const unlockedArr = Array.isArray(unlocked)
+          ? unlocked.slice(0, 5).map(Boolean)
+          : Array.from({ length: 5 }, (_, idx) => idx < Math.max(0, Math.min(5, Number(unlocked) || 0)));
         for (let i = 0; i < Math.min(5, originalFarmlands.length); i++) {
           const fm = originalFarmlands[i];
-          const isUnlocked = i < uCnt;
+          const isUnlocked = Boolean(unlockedArr[i]);
           const slot = Array.isArray(plots) ? plots[i] : null;
           let stage = -1; // -1 locked, 0 empty soil, 1 seed, 2 sprout, 3 growing, 4 ripe
           let cropId = "";
@@ -10920,11 +10931,12 @@
     };
 
     const getPerfMode = () => perfTier;
+    const getRenderFps = () => measuredRenderFps;
 
     _activeInstance = {
       dispose, wake, triggerSummonRally, dismissRally, triggerWardCuddle, dismissWardRally,
       focusOnDoll, summonAlienVisitor, triggerGodzilla, triggerTheater, applyTimeOfDay,
-      updateDollAppearance, getDollLiveStatus, myIndex, getPerfMode,
+      updateDollAppearance, getDollLiveStatus, myIndex, getPerfMode, getRenderFps,
       // Typing Town Game Mode API
       setPlayerMoveInput, setPlayerMoveLock, setGameCameraFollow,
       getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos,
