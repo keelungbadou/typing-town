@@ -1066,7 +1066,7 @@ function renderFarmPlots(typed = "") {
         <div class="tt-farm-card is-locked${hl ? " is-match" : ""}">
           <div class="tt-farm-stage-art">🔒</div>
           <strong>第 ${i + 1} 塊農地</strong>
-          <span>${isNext ? `🪙 ${price}（打「買農地」）` : `需先買第 ${i} 塊`}</span>
+          ${isNext ? `<span class="nowrap">🪙 ${price}</span><span class="tt-cmd-chip">買農地</span>` : `<span>需先買第 ${i} 塊</span>`}
         </div>
       `);
       continue;
@@ -1077,7 +1077,7 @@ function renderFarmPlots(typed = "") {
         <div class="tt-farm-card is-soil">
           <div class="tt-farm-stage-art">🟫</div>
           <strong>第 ${i + 1} 塊農地</strong>
-          <span>空地・打「種 1」</span>
+          <span class="tt-cmd-chip">種 1</span>
         </div>
       `);
       continue;
@@ -1091,7 +1091,7 @@ function renderFarmPlots(typed = "") {
     const ready = elapsed >= totalMs;
     const stageCls = ready ? "stage-4" : pct >= 60 ? "stage-3" : pct >= 25 ? "stage-2" : "stage-1";
     const stageIco = ready ? (crop?.emoji || "🌾") : pct >= 60 ? "🌿" : pct >= 25 ? "🌱" : "🌰";
-    const stageLabel = ready ? "長好囉！打「收成」" : pct >= 60 ? `長高了 (${remSec}秒)` : pct >= 25 ? `發芽了 (${remSec}秒)` : `剛播種 (${remSec}秒)`;
+    const stageLabel = ready ? `<span class="tt-cmd-chip">收成</span>` : `<span>${pct >= 60 ? "長高了" : pct >= 25 ? "發芽了" : "剛播種"} <em class="nowrap" style="font-style:normal;">(${remSec}秒)</em></span>`;
     const hl = ready && norm && "收成".startsWith(norm);
     cards.push(`
       <div class="tt-farm-card ${ready ? "is-ready" : ""}${hl ? " is-match" : ""}">
@@ -1678,7 +1678,7 @@ function openBagModal(typed = "") {
       const tagHtml = it.isSeed
         ? `<span class="tt-bag-tag is-seed">農田種植</span>`
         : it.sellPrice
-          ? `<span class="tt-bag-tag is-sell">可吃／可賣 ${it.sellPrice}🪙</span>`
+          ? `<span class="tt-bag-tag is-sell">可賣 ${it.sellPrice}🪙</span>`
           : (it.effect?.xpBuffRounds || it.effect?.coinBuffRounds)
             ? `<span class="tt-bag-tag is-buff">加成道具</span>`
             : `<span class="tt-bag-tag is-food">補充能量</span>`;
@@ -1911,7 +1911,7 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
           <button type="button" class="lb-drawer-row${isMe ? " is-me" : " is-visitable"}${idx === 0 ? " is-champ" : ""}" data-lb-idx="${idx}" data-visit-uid="${escapeHtml(it.uid || "")}" data-visit-name="${escapeHtml(it.displayName || "小鎮居民")}">
             <span class="lb-dr-rank">${medal}</span>
             <span class="lb-dr-badge" style="background:${st.bg};border-color:${st.border};color:${st.color};">${escapeHtml(rk.title)}</span>
-            <span class="lb-dr-name">${escapeHtml(it.displayName || "小鎮居民")}${isMe ? '<em class="lb-dr-me-tag">我</em>' : ""}</span>
+            <span class="lb-dr-name"><span class="lb-dr-name-txt">${escapeHtml(it.displayName || "小鎮居民")}</span>${isMe ? '<em class="lb-dr-me-tag">我</em>' : ""}</span>
             <span class="lb-dr-meta">${it.bestCpm || 0}字/分・${it.avgAccuracy || 100}%</span>
             <span class="lb-dr-xp">${Number(it.xp || 0).toLocaleString()} XP</span>
           </button>

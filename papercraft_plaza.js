@@ -10674,7 +10674,7 @@
         <div class="pdw-head">
           <div>
             <h3 class="pdw-title">🎨 我的衣櫥商店</h3>
-            <p class="pdw-sub" data-pdw-sub="1">持有 <b class="pdw-coin-val">🪙 ${liveCoins.toLocaleString()} 金幣</b> · 榮譽 <b>${userXp.toLocaleString()} XP</b> · 已擁有 <b>${countOwned()}/${allItems.length}</b> 件${typingOnly ? "（打字試穿／購買）" : "（點擊可自由試穿）"}</p>
+            <p class="pdw-sub" data-pdw-sub="1"><span>持有 <b class="pdw-coin-val">🪙 ${liveCoins.toLocaleString()} 金幣</b></span> · <span>榮譽 <b>${userXp.toLocaleString()} XP</b></span> · <span>已擁有 <b>${countOwned()}/${allItems.length}</b> 件</span>${typingOnly ? "<span>（打字試穿／購買）</span>" : "<span>（點擊可自由試穿）</span>"}</p>
           </div>
           <div class="pdw-head-actions">
             <button type="button" class="pdw-tuner-toggle" data-pdw-toggle-tuner="1" aria-pressed="false">✏️ 編輯角色</button>

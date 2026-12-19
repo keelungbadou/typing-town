@@ -1335,12 +1335,20 @@ body.zhuyin-on .lb-pg-info {
   min-width: 0;
   overflow: hidden;
 }
+.tt-npc-name-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
 .tt-npc-name-row strong,
 .tt-npc-place {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   display: block;
+  max-width: 100%;
 }
 .tt-panel-head-right {
   flex: 0 0 auto;
@@ -1963,6 +1971,189 @@ body.zhuyin-on .tt-num-inline {
   pointer-events: none;
   user-select: none;
 }
+/* === Comprehensive Anti-Weird-Linebreak Rules (Bpmf Huninn Safe!) === */
+body.tt-body {
+  line-break: strict;
+}
+.tt-btn,
+.tt-btn-primary,
+.tt-btn-sm,
+.tt-lb-trigger,
+.tt-badge,
+.tt-shop-type-hint,
+.tt-bag-tag,
+.tt-cmd-chip,
+.tt-tab,
+.tt-pop-logout,
+.lb-pg-btn,
+.lb-pg-info,
+.lb-dr-me-tag,
+.plaza-ed-tab,
+.plaza-ed-btn,
+.pdw-btn-ghost,
+.pdw-btn-primary,
+.pdw-mini-btn,
+.pdw-layer-badge,
+.pdw-aspect-pill,
+.pdw-item-req,
+#btnSendMail,
+#btnRefreshInbox,
+#btnExitVisit,
+#visitTicketsLeft,
+#stationPageInfo,
+#bagPageInfo {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tt-cmd-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e6f2ed;
+  color: #245a4e;
+  font-size: 0.84rem;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.nowrap { white-space: nowrap; }
+
+/* Player card metrics wrap cleanly as indivisible units (no orphan middots!) */
+.tt-player-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.tt-player-sub > span {
+  white-space: nowrap;
+}
+.tt-player-sub > span + span::before {
+  content: "·";
+  margin-right: 8px;
+  opacity: 0.45;
+}
+
+/* Balanced linebreaks on titles / banners / toast / loader / prompts */
+.tt-toast,
+.tt-loading-title,
+.tt-loading-step,
+#visitBannerText,
+.tt-gz-target,
+.tt-brand h1,
+.tt-farm-card strong,
+.tt-farm-card span {
+  text-wrap: balance;
+  line-break: strict;
+}
+.tt-gz-target {
+  font-size: clamp(1.22rem, 5.6vw, 1.72rem);
+  letter-spacing: 0.05em;
+}
+.tt-brand h1 {
+  white-space: normal !important;
+  text-wrap: balance;
+}
+.tt-mail-row:not(.tt-mail-row-col) .tt-mail-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tt-item-row {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.tt-item-row > div[style*="flex:1"] {
+  min-width: 180px;
+}
+.lb-dr-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.lb-dr-name-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.plaza-ed-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdw-sub > span {
+  white-space: nowrap;
+  display: inline-block;
+}
+.pdw-edit-btn-row {
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+body.zhuyin-on .tt-player-popover {
+  width: min(356px, calc(100vw - 24px));
+}
+.tt-pop-item {
+  font-size: 0.92rem;
+  padding: 9px 6px;
+}
+
+/* Mobile-first clean wrapping under wide Bpmf Huninn glyphs */
+@media (max-width: 720px) {
+  .tt-farm-grid-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .tt-farm-grid-5 > .tt-farm-card:last-child {
+    grid-column: 1 / -1;
+  }
+  .tt-hud {
+    gap: 6px;
+  }
+  .tt-player-pill {
+    padding: 6px 10px 6px 8px;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .tt-rpg-tabs-row {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    width: 100%;
+    padding-bottom: 4px;
+  }
+  .tt-rpg-tabs-row::-webkit-scrollbar { display: none; }
+  .plaza-ed-tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .plaza-ed-tabs::-webkit-scrollbar { display: none; }
+  .lb-drawer-pager {
+    justify-content: center;
+    gap: 6px 8px;
+  }
+  .pdw-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  body.zhuyin-on .tt-npc-reply {
+    font-size: 1.18rem;
+    letter-spacing: 0.03em;
+  }
+  body.zhuyin-on .tt-goal-chars {
+    font-size: clamp(1.26rem, 5vw, 1.72rem);
+    letter-spacing: 0.04em;
+  }
+}
+@media (max-width: 460px) {
+  .tt-bag-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tt-bldg-prompt {
+    font-size: 0.82rem;
+    padding: 4px 9px;
+  }
+}
+
 .tt-version-badge {
   opacity: 0.65;
   font-size: 0.68rem;

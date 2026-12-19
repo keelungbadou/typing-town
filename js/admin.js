@@ -143,7 +143,11 @@ function renderUsersList() {
             ${u.email ? `<span class="muted" style="font-size:0.8rem;">(${esc(u.email)})</span>` : ""}
             ${isAdmin ? '<span class="badge badge-warn">管理員</span>' : stPill}
             <span class="badge">Lv.${level} ${rk.title}</span>
-            <span class="muted" style="font-size:0.8rem;">${u.bestCpm || 0} 字/分 · ${u.avgAccuracy ?? 100}% · 常錯字：${weak}</span>
+            <span class="muted" style="font-size:0.8rem; display:inline-flex; flex-wrap:wrap; gap:2px 8px;">
+              <span style="white-space:nowrap;">${u.bestCpm || 0} 字/分</span>
+              <span style="white-space:nowrap;">${u.avgAccuracy ?? 100}%</span>
+              <span style="white-space:nowrap;">常錯字：${weak}</span>
+            </span>
           </div>
           <div class="tt-uc-fields">
             <label class="tt-uc-field">XP <input type="number" data-f="xp" value="${Number(u.xp || 0)}" min="0" /></label>
