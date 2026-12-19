@@ -2390,7 +2390,9 @@
     }
 
     const isMobile = window.innerWidth <= 640;
-    renderer.setPixelRatio(isGameMode ? Math.min(window.devicePixelRatio || 1, 1.0) : Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5));
+    const rawDpr = window.devicePixelRatio || 1;
+    const gameDprCap = window.innerWidth > 1600 ? (1600 / window.innerWidth) : 1.0;
+    renderer.setPixelRatio(isGameMode ? Math.min(rawDpr, gameDprCap) : Math.min(rawDpr, isMobile ? 1.25 : 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -9103,12 +9105,15 @@
 
       updateCamera();
       shadowFrameCounter++;
-      if (shadowForceDirty || (shadowFrameCounter % 3 === 0)) {
+      const pausedGame = isGameMode && typeof opts.isPaused === "function" && opts.isPaused();
+      if (shadowForceDirty || (!isGameMode && shadowFrameCounter % 3 === 0) || (isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % 20 === 0)) {
         renderer.shadowMap.needsUpdate = true;
         shadowForceDirty = false;
       }
-      post.focus.copy(focusPoint);
-      post.render(0); // static time=0 -> ZERO 60Hz grain flicker!
+      if (!pausedGame || (shadowFrameCounter % 10 === 0)) {
+        post.focus.copy(focusPoint);
+        post.render(0); // static time=0 -> ZERO 60Hz grain flicker!
+      }
 
       const theaterBoxes = [];
       const reserveDollBodyBox = (d) => {

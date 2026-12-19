@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>管理後台 — 紙雕小鎮：打字物語</title>
+  <meta name="theme-color" content="#3d7a6e" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -158,8 +161,9 @@
     <header class="adm-topbar">
       <div class="adm-topbar-left">
         <div class="adm-logo">🏘️</div>
-        <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <h1 class="hand-title" style="font-size:1.22rem;">紙雕小鎮・管理後台</h1>
+          <span id="admFpsBadge" class="badge" style="font-family:ui-monospace,monospace;" aria-label="FPS">-- FPS</span>
         </div>
       </div>
       <div class="adm-topbar-actions">

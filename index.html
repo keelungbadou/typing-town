@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>紙雕小鎮：打字物語</title>
+  <meta name="theme-color" content="#3d7a6e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="紙雕小鎮" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bpmf+Huninn&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -434,6 +441,8 @@
 
   <!-- Toast -->
   <div id="toast" class="tt-toast hidden"></div>
+  <!-- Admin-only Live FPS Badge -->
+  <div id="adminFpsBadge" class="tt-fps-badge hidden" aria-label="FPS">-- FPS</div>
   <!-- Bottom-Right Commit Version Badge -->
   <div id="versionBadge" class="tt-version-badge" aria-label="版本號"></div>
 

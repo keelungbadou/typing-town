@@ -55,6 +55,7 @@ let stationSearchQuery = "";
 let bagPage = 0;
 let _defaultSceneCache = null;
 let bgTickTimer = 0;
+let adminFpsRaf = 0;
 let lastReadyCropToastCnt = 0;
 let lastFreeRestAt = 0;
 let lastRegenAt = Date.now();
@@ -208,6 +209,7 @@ function renderHud() {
   $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音開" : "ㄅ 注音關";
   $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
   $("btnAdminPanelLink")?.classList.toggle("hidden", profile.role !== "admin");
+  syncAdminFpsMeter();
 }
 
 function closePlayerMenu() {
@@ -288,6 +290,37 @@ function handleDailyCheckIn() {
   saveProfile(profile);
   renderHud();
   setTimeout(() => showToast(`🎁 每日簽到（連續第 ${profile.streakDays} 天）！獲得 +${bonus} 🪙 金幣！`, 4500), 900);
+}
+
+function syncAdminFpsMeter() {
+  const el = $("adminFpsBadge");
+  if (!el) return;
+  const isAdmin = profile?.role === "admin";
+  el.classList.toggle("hidden", !isAdmin);
+  if (!isAdmin) {
+    if (adminFpsRaf) { cancelAnimationFrame(adminFpsRaf); adminFpsRaf = 0; }
+    return;
+  }
+  if (adminFpsRaf) return;
+  let frames = 0;
+  let last = performance.now();
+  const tick = (now) => {
+    adminFpsRaf = requestAnimationFrame(tick);
+    frames++;
+    const diff = now - last;
+    if (diff >= 500) {
+      const fps = Math.round((frames * 1000) / diff);
+      el.textContent = `${fps} FPS`;
+      el.style.background = fps >= 50
+        ? "rgba(36, 99, 70, 0.88)"
+        : fps >= 30
+          ? "rgba(180, 120, 22, 0.9)"
+          : "rgba(185, 58, 58, 0.9)";
+      frames = 0;
+      last = now;
+    }
+  };
+  adminFpsRaf = requestAnimationFrame(tick);
 }
 
 function startBackgroundLoop() {
@@ -2245,6 +2278,9 @@ function bindEvents() {
 
 async function init() {
   bindEvents();
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
   fetch("/api/version")
     .then((r) => r.json())
     .then((j) => {

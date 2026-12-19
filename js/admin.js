@@ -506,7 +506,29 @@ function bindEvents() {
   });
 }
 
+function startFpsMeter() {
+  const el = $("admFpsBadge");
+  if (!el) return;
+  let frames = 0;
+  let last = performance.now();
+  const loop = (now) => {
+    frames++;
+    const diff = now - last;
+    if (diff >= 500) {
+      const fps = Math.round((frames * 1000) / diff);
+      el.textContent = `${fps} FPS`;
+      el.style.background = fps >= 50 ? "#e6f5ec" : fps >= 30 ? "#fff4d8" : "#fae8e8";
+      el.style.color = fps >= 50 ? "#246346" : fps >= 30 ? "#8c5a12" : "#a93b3b";
+      frames = 0;
+      last = now;
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
 bindEvents();
+startFpsMeter();
 fetch("/api/auth", { credentials: "same-origin" })
   .then((r) => r.json())
   .then((j) => { if (j?.user?.role === "admin") showWorkspace(); })
