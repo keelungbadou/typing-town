@@ -421,6 +421,22 @@ function bindEvents() {
   });
   $("btnCloseCsvModal").addEventListener("click", () => $("csvImportModal").classList.add("hidden"));
   $("btnCancelCsvImport").addEventListener("click", () => $("csvImportModal").classList.add("hidden"));
+  $("btnDownloadCsvTemplate")?.addEventListener("click", () => {
+    const csv = [
+      "帳號,全名,性別,班級,座號",
+      "st30101,王小明,男,3年1班,01",
+      "st30102,陳小花,女,3年1班,02",
+    ].join("\r\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "學生帳號匯入範本.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast("已下載 CSV 範本（可用 Excel 直接開啟編輯）");
+  });
   $("csvPassMode").addEventListener("change", () => {
     $("csvFixedPassWrap").classList.toggle("hidden", $("csvPassMode").value !== "fixed");
   });

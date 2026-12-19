@@ -235,9 +235,12 @@
         <h2 class="hand-title" style="font-size:1.22rem;">⬆ 匯入 CSV 大量建立學生帳號</h2>
         <button type="button" class="btn btn-outline btn-sm" id="btnCloseCsvModal">✕</button>
       </div>
-      <p class="muted" style="margin-bottom:12px;">
-        支援格式：<code>帳號,全名,性別,座號</code>（UTF-8 BOM 自動處理，已存在的帳號會自動略過不覆蓋進度）
-      </p>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <p class="muted" style="margin:0;">
+          支援格式：<code>帳號,全名,性別,班級,座號</code>（<code>班級</code> 可選填或從檔名自動解析；UTF-8 BOM 自動處理，已存在的帳號會略過）
+        </p>
+        <button type="button" class="btn btn-outline btn-sm" id="btnDownloadCsvTemplate" style="white-space:nowrap;">⬇ 下載 CSV 範本</button>
+      </div>
       <div class="adm-form" style="max-width:none;">
         <div>
           <label for="csvFileInput">選擇 CSV 檔案</label>
