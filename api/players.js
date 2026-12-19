@@ -37,7 +37,10 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, players: list });
       }
 
-      const publicBoard = list.slice(0, 30).map((p) => ({
+      const publicBoard = list
+        .filter((p) => p.status !== "pending" && p.status !== "rejected")
+        .slice(0, 30)
+        .map((p) => ({
         uid: p.uid,
         displayName: p.displayName || "小鎮居民",
         role: p.role || "student",
@@ -55,6 +58,15 @@ export default async function handler(req, res) {
       if (!sess) return res.status(401).json({ ok: false, error: "尚未登入" });
       const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
       const action = String(body.action || "save_self");
+
+      if (action === "admin_set_status") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const targetUid = String(body.uid || "").trim();
+        const status = ["approved", "pending", "rejected"].includes(body.status) ? body.status : "";
+        if (!targetUid || !status) return res.status(400).json({ ok: false, error: "參數錯誤" });
+        await rtdbSet(`players/${targetUid}`, { status, updatedAt: Date.now() }, "PATCH");
+        return res.status(200).json({ ok: true });
+      }
 
       if (action === "admin_update") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });

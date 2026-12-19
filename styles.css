@@ -1287,7 +1287,7 @@ body.zhuyin-on .tt-pop-logout {
   position: fixed;
   right: 10px;
   bottom: 8px;
-  z-index: 60;
+  z-index: 9999;
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(46, 52, 64, 0.45);

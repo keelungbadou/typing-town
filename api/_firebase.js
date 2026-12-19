@@ -179,6 +179,7 @@ export function defaultPlayer(uid, displayName, email = "", role = "student") {
     displayName: String(displayName || "小鎮旅人").trim().slice(0, 20) || "小鎮旅人",
     email: String(email || "").toLowerCase(),
     role,
+    status: role === "admin" ? "approved" : "approved",
     xp: 0,
     coins: 120,
     energy: 100,

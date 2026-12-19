@@ -1281,26 +1281,35 @@ function bindEvents() {
     $("tabRegister").classList.remove("active");
     $("authDisplayName").classList.add("hidden");
     $("btnAuthSubmit").textContent = "登入小鎮";
+    $("authError").classList.add("hidden");
   });
   $("tabRegister").addEventListener("click", () => {
     authTab = "register";
     $("tabRegister").classList.add("active");
     $("tabLogin").classList.remove("active");
     $("authDisplayName").classList.remove("hidden");
-    $("btnAuthSubmit").textContent = "註冊並進入小鎮";
-  });
-  $("btnGuestEnter").addEventListener("click", async () => {
-    await enterTownWithProfile(await loginAsGuest($("guestNickname").value));
+    $("btnAuthSubmit").textContent = "送出註冊申請";
+    $("authError").classList.add("hidden");
   });
   $("authForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errEl = $("authError");
     errEl.classList.add("hidden");
+    errEl.style.background = "";
+    errEl.style.color = "";
     try {
-      const p = authTab === "register"
+      const res = authTab === "register"
         ? await registerWithEmail($("authEmail").value.trim(), $("authPassword").value, $("authDisplayName").value.trim())
         : await loginWithEmail($("authEmail").value.trim(), $("authPassword").value);
-      await enterTownWithProfile(p);
+      if (res && res.pending) {
+        errEl.textContent = `✅ ${res.message || "註冊成功！請等待管理員核准後登入。"}`;
+        errEl.style.background = "#e8f4ee";
+        errEl.style.color = "#286149";
+        errEl.classList.remove("hidden");
+        $("authPassword").value = "";
+        return;
+      }
+      await enterTownWithProfile(res);
     } catch (err) {
       errEl.textContent = err?.message || "登入失敗";
       errEl.classList.remove("hidden");
@@ -1320,8 +1329,8 @@ async function init() {
   const existing = await getCurrentSessionProfile();
   const mode = getAuthMode();
   $("authModeNotice").textContent = mode === "firebase"
-    ? "✅ 已連線雲端資料庫"
-    : "🧪 本機試玩模式";
+    ? "✅ 已連線雲端資料庫（新帳號須經管理員核准）"
+    : "請登入帳號（新帳號須經管理員核准）";
   if (existing) await enterTownWithProfile(existing);
 }
 

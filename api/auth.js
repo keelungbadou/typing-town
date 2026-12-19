@@ -81,12 +81,7 @@ export default async function handler(req, res) {
 
   try {
     if (action === "guest") {
-      const nick = String(body.nickname || "小鎮旅人").trim().slice(0, 16) || "小鎮旅人";
-      const uid = "g_" + crypto.randomBytes(6).toString("hex");
-      const profile = defaultPlayer(uid, nick, "", "student");
-      await rtdbSet(`players/${uid}`, profile);
-      setSessionCookie(res, signSession({ uid, role: "student", displayName: nick }));
-      return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(profile) });
+      return res.status(403).json({ ok: false, error: "已關閉訪客試玩，請先註冊帳號並等待管理員核准。" });
     }
 
     const email = String(body.email || "").trim().toLowerCase();
@@ -123,17 +118,28 @@ export default async function handler(req, res) {
       const displayName = String(body.displayName || email.split("@")[0] || "小鎮旅人").trim().slice(0, 20);
       const profile = {
         ...defaultPlayer(uid, displayName, email, "student"),
+        status: "pending",
         passwordHash: hashPassword(password),
       };
       await rtdbSet(`players/${uid}`, profile);
-      setSessionCookie(res, signSession({ uid, role: "student", displayName }));
-      return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(profile) });
+      return res.status(200).json({
+        ok: true,
+        pending: true,
+        configured,
+        message: "註冊申請已送出！請等待管理員手動核准後再登入。",
+      });
     }
 
     if (action === "login") {
       const existing = await rtdbGet(`players/${uid}`, null);
       if (!existing || !verifyPassword(password, existing.passwordHash)) {
         return res.status(401).json({ ok: false, error: "帳號或密碼錯誤" });
+      }
+      if (existing.status === "pending") {
+        return res.status(403).json({ ok: false, error: "此帳號正在等待管理員審核核准，請稍後再試。" });
+      }
+      if (existing.status === "rejected") {
+        return res.status(403).json({ ok: false, error: "此帳號尚未開放或已被停用，請洽管理員。" });
       }
       setSessionCookie(res, signSession({ uid, role: existing.role || "student", displayName: existing.displayName }));
       return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(existing) });

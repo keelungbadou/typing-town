@@ -99,7 +99,9 @@ export async function loginWithEmail(email, password) {
   // LocalStorage fallback
   const users = readLocal(LOCAL_USERS_KEY, {});
   const rec = users[String(email).toLowerCase()];
-  if (!rec || rec.password !== password) throw new Error("本機模式：找不到此帳號或密碼錯誤");
+  if (!rec || rec.password !== password) throw new Error("帳號或密碼錯誤");
+  if (rec.profile?.status === "pending") throw new Error("此帳號正在等待管理員核准，請稍後再試。");
+  if (rec.profile?.status === "rejected") throw new Error("此帳號已被停用，請洽管理員。");
   writeLocal(LOCAL_PROFILE_KEY, rec.profile);
   return rec.profile;
 }
@@ -113,6 +115,9 @@ export async function registerWithEmail(email, password, displayName) {
       body: JSON.stringify({ action: "register", email, password, displayName }),
     });
     const json = await resp.json();
+    if (json.ok && json.pending) {
+      return { pending: true, message: json.message || "註冊成功，請等待管理員核准！" };
+    }
     if (json.ok && json.user) {
       _backendConfigured = Boolean(json.configured);
       writeLocal(LOCAL_PROFILE_KEY, json.user);
@@ -126,11 +131,10 @@ export async function registerWithEmail(email, password, displayName) {
   const users = readLocal(LOCAL_USERS_KEY, {});
   const k = String(email).toLowerCase();
   if (users[k]) throw new Error("此帳號已註冊");
-  const p = defaultProfile("local_" + Date.now(), displayName || k.split("@")[0], k);
+  const p = { ...defaultProfile("local_" + Date.now(), displayName || k.split("@")[0], k), status: "pending" };
   users[k] = { password, profile: p };
   writeLocal(LOCAL_USERS_KEY, users);
-  writeLocal(LOCAL_PROFILE_KEY, p);
-  return p;
+  return { pending: true, message: "註冊申請已送出！請等待管理員核准後再登入。" };
 }
 
 export async function loginAsGuest(nickname) {

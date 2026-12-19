@@ -104,18 +104,28 @@ function renderStats() {
 function renderStudentsTable() {
   const q = String($("searchInput").value || "").trim().toLowerCase();
   const list = q ? allStudents.filter((u) => String(u.displayName || "").toLowerCase().includes(q)) : allStudents;
+  const pendingCount = allStudents.filter((u) => u.status === "pending").length;
+  const stuTab = document.querySelector('.adm-tab[data-tab="students"]');
+  if (stuTab) stuTab.textContent = pendingCount > 0 ? `👥 學生管理（待審 ${pendingCount}）` : "👥 學生管理";
   const tb = $("studentsTbody");
   if (!list.length) {
-    tb.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#6c655d;padding:24px;">目前尚無學生資料</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#6c655d;padding:24px;">目前尚無學生資料</td></tr>`;
     return;
   }
   tb.innerHTML = list.map((u) => {
     const { level } = calcLevelFromXp(u.xp || 0);
     const rk = getRankTitle(u.xp || 0);
+    const st = u.status || "approved";
+    const statusPill = st === "pending"
+      ? '<span class="adm-pill warn">待核准</span>'
+      : st === "rejected"
+        ? '<span class="adm-pill" style="background:#fae8e8;color:#a93b3b;">已停用</span>'
+        : '<span class="adm-pill">已核准</span>';
     const weak = Object.entries(u.weakChars || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, n]) => `${esc(c)}(${n})`).join("、") || "—";
     return `
       <tr data-uid="${esc(u.uid)}">
         <td><strong>${esc(u.displayName || "未命名")}</strong>${u.role === "admin" ? ' <span class="adm-pill warn">管理員</span>' : ""}</td>
+        <td>${statusPill}</td>
         <td><span class="adm-pill">Lv.${level} ${rk.title}</span></td>
         <td><input type="number" class="adm-num-inp" data-f="xp" value="${Number(u.xp || 0)}" min="0" /></td>
         <td><input type="number" class="adm-num-inp" data-f="coins" value="${Number(u.coins || 0)}" min="0" /></td>
@@ -123,12 +133,38 @@ function renderStudentsTable() {
         <td>${u.bestCpm || 0} 字/分 · ${u.avgAccuracy ?? 100}%</td>
         <td>${weak}</td>
         <td style="white-space:nowrap;">
-          <button type="button" class="adm-btn adm-btn-sm adm-btn-primary" data-save="${esc(u.uid)}">儲存</button>
+          ${st !== "approved" && u.role !== "admin" ? `<button type="button" class="adm-btn adm-btn-sm adm-btn-primary" data-status="${esc(u.uid)}" data-next="approved">核准</button>` : ""}
+          ${st === "approved" && u.role !== "admin" ? `<button type="button" class="adm-btn adm-btn-sm adm-btn-danger" data-status="${esc(u.uid)}" data-next="rejected">停用</button>` : ""}
+          <button type="button" class="adm-btn adm-btn-sm" data-save="${esc(u.uid)}">儲存</button>
           <button type="button" class="adm-btn adm-btn-sm" data-bonus="${esc(u.uid)}">+100🪙</button>
         </td>
       </tr>
     `;
   }).join("");
+
+  tb.querySelectorAll("[data-status]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const uid = btn.getAttribute("data-status");
+      const next = btn.getAttribute("data-next");
+      const st = allStudents.find((x) => x.uid === uid);
+      if (!st) return;
+      if (backendOnline) {
+        await fetch("/api/players", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ action: "admin_set_status", uid, status: next }),
+        });
+      } else {
+        const users = readJson(LOCAL_USERS_KEY, {});
+        Object.values(users).forEach((u) => { if (u?.profile?.uid === uid) u.profile.status = next; });
+        writeJson(LOCAL_USERS_KEY, users);
+      }
+      st.status = next;
+      renderStudentsTable();
+      toast(next === "approved" ? `✅ 已核准 ${st.displayName}！` : `已停用 ${st.displayName}`);
+    });
+  });
 
   tb.querySelectorAll("[data-save]").forEach((btn) => {
     btn.addEventListener("click", async () => {
