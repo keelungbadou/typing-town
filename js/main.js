@@ -310,7 +310,8 @@ function syncAdminFpsMeter() {
     const diff = now - last;
     if (diff >= 500) {
       const fps = Math.round((frames * 1000) / diff);
-      el.textContent = `${fps} FPS`;
+      const modeTag = plaza?.getPerfMode?.() === "smooth" ? " · 流暢" : (plaza?.getPerfMode?.() === "standard" ? " · 標準" : "");
+      el.textContent = `${fps} FPS${modeTag}`;
       el.style.background = fps >= 50
         ? "rgba(36, 99, 70, 0.88)"
         : fps >= 30
@@ -425,7 +426,6 @@ async function mountTown(visitTown = null) {
     startMarkerProjectionLoop();
     startRandomPoseLoop();
     startBackgroundLoop();
-    if (!isVisiting) handleDailyCheckIn();
   }
 }
 
@@ -1963,16 +1963,61 @@ function syncAiBaseUrlField() {
   $("aiBaseUrlLabel").classList.toggle("hidden", !isCustom);
 }
 
+function setLoadingProgress(pct, label) {
+  const fill = $("loadingBarFill");
+  const txt = $("loadingStepText");
+  if (fill) fill.style.width = `${Math.max(8, Math.min(100, pct))}%`;
+  if (txt && label) txt.textContent = label;
+}
+
+function preloadNpcImages() {
+  const urls = [...new Set(TOWN_LANDMARKS.map((lm) => lm.portrait?.sheet).filter(Boolean))];
+  return Promise.all(urls.map((src) => new Promise((resolve) => {
+    const img = new Image();
+    const done = () => resolve();
+    img.onload = done;
+    img.onerror = done;
+    img.src = src;
+    if (img.complete) resolve();
+    setTimeout(done, 4000);
+  })));
+}
+
 async function enterTownWithProfile(p) {
   profile = ensureProfileDefaults(p);
   visitingPlayer = null;
+  const loader = $("loadingOverlay");
+  if (loader) {
+    loader.classList.remove("hidden", "is-fadeout");
+    setLoadingProgress(15, "正在讀取小鎮資料與店主立繪…");
+  }
   $("authOverlay").classList.add("hidden");
-  $("topHud").classList.remove("hidden");
-  $("moveHintPill").classList.remove("hidden");
+  $("topHud").classList.add("hidden");
   renderHud();
   updateVisitUi();
+
+  // Preload directory, unread mail, default scene, and all 8 cartoon NPC sprite sheets in parallel
+  await Promise.all([
+    fetchDirectory(profile).then((dir) => { mailRecipientsCache = dir.filter((x) => x.uid && x.uid !== profile.uid); }).catch(() => {}),
+    refreshUnreadMailCount().catch(() => {}),
+    preloadNpcImages(),
+    (!_defaultSceneCache ? fetch("./js/default_plaza_scene.json").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) _defaultSceneCache = j; }).catch(() => {}) : Promise.resolve()),
+  ]);
+
+  setLoadingProgress(62, "正在建造 3D 紙雕小鎮…");
   await mountTown(null);
-  refreshUnreadMailCount();
+
+  setLoadingProgress(95, "準備完成，即將進入小鎮！");
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+  $("topHud").classList.remove("hidden");
+  $("moveHintPill").classList.remove("hidden");
+  if (loader) {
+    setLoadingProgress(100, "歡迎回來！");
+    loader.classList.add("is-fadeout");
+    setTimeout(() => loader.classList.add("hidden"), 600);
+  }
+  setTimeout(() => handleDailyCheckIn(), 650);
 }
 
 function bindEvents() {

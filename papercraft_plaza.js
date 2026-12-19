@@ -2390,11 +2390,34 @@
     }
 
     const isMobile = window.innerWidth <= 640;
+    const detectSmoothMode = () => {
+      if (!isGameMode) return false;
+      try {
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return true;
+        if (navigator.deviceMemory && navigator.deviceMemory <= 4) return true;
+        if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return true;
+        if (window.innerWidth <= 768) return true;
+        const gl = renderer.getContext();
+        const ext = gl?.getExtension?.("WEBGL_debug_renderer_info");
+        if (ext) {
+          const gpu = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "").toLowerCase();
+          if (/swiftshader|llvmpipe|software|intel\(r\)\s*hd|intel\s+hd|intel\(r\)\s*uhd\s*6\d\d|mali-[4t]|adreno\s*[345]/.test(gpu)) {
+            return true;
+          }
+        }
+      } catch {}
+      return false;
+    };
+    let autoSmoothMode = detectSmoothMode();
+    let smoothProbeFrames = 0;
+    let smoothProbeStartMs = performance.now();
+    let smoothLowWindows = 0;
     const rawDpr = window.devicePixelRatio || 1;
-    const gameDprCap = window.innerWidth > 1600 ? (1600 / window.innerWidth) : 1.0;
+    const maxW = autoSmoothMode ? 1360 : 1600;
+    const gameDprCap = window.innerWidth > maxW ? (maxW / window.innerWidth) : 1.0;
     renderer.setPixelRatio(isGameMode ? Math.min(rawDpr, gameDprCap) : Math.min(rawDpr, isMobile ? 1.25 : 1.5));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = autoSmoothMode ? THREE.BasicShadowMap : THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     let shadowForceDirty = true;
@@ -2402,6 +2425,15 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#dbe8f2");
+    const applySmoothLook = () => {
+      if (!isGameMode) return;
+      if (autoSmoothMode) {
+        scene.fog = new THREE.Fog("#f2efe6", 95, 225);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+      }
+    };
+    applySmoothLook();
 
     const camera = new THREE.PerspectiveCamera(35, 16 / 9, 6, 360);
 
@@ -4516,6 +4548,7 @@
     makeMarketStall("def_stall_1", 21.5, 7.8, -0.36, "#6ea395", 409);
 
     // 3D Farmland Ridges & Crops sitting right on the valley farm patches!
+    const originalFarmlands = [];
     const buildFarmland3D = (fw, fh, cropType = "wheat") => {
       const grp = new THREE.Group();
       const soilMat = smMat("#a8834d", 0.3);
@@ -4539,12 +4572,19 @@
       const stemMat = smMat("#8aa358", 0.2);
       const cabOuterMat = smMat("#6a985c", 0.24);
       const cabCoreMat = smMat("#96c47e", 0.2);
+      const ridgeMeshes = [];
+      const spots = [];
+      const cropsGroup = new THREE.Group();
+      grp.add(cropsGroup);
       for (let rz = -fh * 0.5 + 1.5; rz <= fh * 0.5 - 1.4; rz += rowStep) {
-        const ridge = new THREE.Mesh(new THREE.BoxGeometry(fw - 1.2, 0.22, 0.72), soilMat);
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(fw - 1.2, 0.22, 0.72), soilMat.clone());
         ridge.position.set(0, 0.11, rz);
         ridge.receiveShadow = true;
         grp.add(ridge);
+        ridgeMeshes.push(ridge);
         for (let cx = -fw * 0.5 + 1.6; cx <= fw * 0.5 - 1.5; cx += colStep) {
+          spots.push([cx, rz]);
+          if (isGameMode) continue;
           if (cropType === "wheat") {
             const tuft = new THREE.Group();
             const baseStem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.52, 6), stemMat);
@@ -4556,7 +4596,7 @@
             tuft.add(baseStem, head1, head2);
             tuft.position.set(cx, 0.08, rz);
             tuft.castShadow = true;
-            grp.add(tuft);
+            cropsGroup.add(tuft);
           } else {
             const cab = new THREE.Group();
             const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.22, 0.22, 7), cabOuterMat);
@@ -4566,10 +4606,11 @@
             cab.add(outer, head);
             cab.position.set(cx, 0.08, rz);
             cab.castShadow = true;
-            grp.add(cab);
+            cropsGroup.add(cab);
           }
         }
       }
+      originalFarmlands.push({ grp, ridgeMeshes, spots, cropsGroup, lastKey: "" });
       return grp;
     };
     [
@@ -5836,10 +5877,14 @@
       const windowGlow = 0.22 + nightAmt * 1.45 + sunsetAmt * 0.65;
       for (let i = 0; i < glowMeshes.length; i++) glowMeshes[i]?.userData?.setGlow?.(windowGlow);
 
-      post.o.haze = `#${cHaze.getHexString()}`;
-      post.o.exposure = 0.94 - nightAmt * 0.16;
-      post.o.edgeLineColor = nightAmt > 0.55 ? "#e9e5da" : "#fffef9";
-      post.apply();
+      if (typeof post !== "undefined" && post) {
+        post.o.haze = `#${cHaze.getHexString()}`;
+        post.o.exposure = 0.94 - nightAmt * 0.16;
+        post.o.edgeLineColor = nightAmt > 0.55 ? "#e9e5da" : "#fffef9";
+        post.apply();
+      } else if (scene.fog) {
+        scene.fog.color.copy(cHaze);
+      }
 
       if (timeBtn) {
         const hh = String(Math.floor(h)).padStart(2, "0");
@@ -6121,7 +6166,7 @@
     camera.updateProjectionMatrix();
 
     const fastPost = isMobile || isGameMode;
-    const post = new P3.PaperPost(renderer, scene, camera, {
+    const post = autoSmoothMode ? null : new P3.PaperPost(renderer, scene, camera, {
       samples: fastPost ? 0 : 2,
       focusBand: 0.72,
       ramp: 0.32,
@@ -6156,7 +6201,7 @@
       sharpen: isGameMode ? 0.18 : (isMobile ? 0.22 : 0.34),
       taps: isGameMode ? 3 : (isMobile ? 5 : 7),
     });
-    post.focus.copy(focusPoint);
+    if (post) post.focus.copy(focusPoint);
     applyTimeOfDay(simHour);
 
     let roRaf = 0;
@@ -6172,7 +6217,7 @@
       renderer.setSize(stageW, stageH, false);
       camera.aspect = stageW / stageH;
       camera.updateProjectionMatrix();
-      post.setSize(stageW, stageH);
+      if (post) post.setSize(stageW, stageH);
       shadowForceDirty = true;
     };
     const ro = typeof ResizeObserver !== "undefined"
@@ -9111,8 +9156,32 @@
         shadowForceDirty = false;
       }
       if (!pausedGame || (shadowFrameCounter % 10 === 0)) {
-        post.focus.copy(focusPoint);
-        post.render(0); // static time=0 -> ZERO 60Hz grain flicker!
+        if (autoSmoothMode || !post) {
+          renderer.render(scene, camera);
+        } else {
+          post.focus.copy(focusPoint);
+          post.render(0); // static time=0 -> ZERO 60Hz grain flicker!
+          // Auto-switch to Smooth Mode if FPS stays below 28 during first 12s
+          if (isGameMode && !pausedGame && elapsed > 2 && elapsed < 14) {
+            smoothProbeFrames++;
+            const span = nowMs - smoothProbeStartMs;
+            if (span >= 1000) {
+              const probeFps = (smoothProbeFrames * 1000) / span;
+              smoothProbeFrames = 0;
+              smoothProbeStartMs = nowMs;
+              if (probeFps < 28) {
+                smoothLowWindows++;
+                if (smoothLowWindows >= 2) {
+                  autoSmoothMode = true;
+                  renderer.shadowMap.type = THREE.BasicShadowMap;
+                  applySmoothLook();
+                }
+              } else {
+                smoothLowWindows = 0;
+              }
+            }
+          }
+        }
       }
 
       const theaterBoxes = [];
@@ -10195,8 +10264,12 @@
     updateCamera();
     try { renderer.compile(scene, camera); } catch {}
     renderer.shadowMap.needsUpdate = true;
-    post.focus.copy(focusPoint);
-    post.render(0);
+    if (autoSmoothMode || !post) {
+      renderer.render(scene, camera);
+    } else {
+      post.focus.copy(focusPoint);
+      post.render(0);
+    }
     if (canRunLoop()) rafId = requestAnimationFrame(tick);
 
     const wake = () => {
@@ -10249,7 +10322,7 @@
       document.removeEventListener("click", onDocClick);
       window.removeEventListener("keydown", onEditorKeyDown);
       cleanupAlienVisit();
-      post.dispose();
+      if (post) post.dispose();
       scene.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
         if (obj.material) {
@@ -10377,48 +10450,29 @@
       return item;
     };
 
-    // 3D 5-Plot Player Farm Beds (next to Windmill at x=28.14, z=-12.22) with live crop growth stages!
-    const farmBedGroup = new THREE.Group();
-    const farmBedSlots = [];
+    // Drive the 5 REAL original papercraft farmland beds (buildFarmland3D) with live 4-stage crops!
     if (isGameMode) {
       const GROW_SEC_MAP = { wheat_seed: 20, corn_seed: 30, berry_seed: 45 };
-      const CROP_COLOR_MAP = { wheat_crop: 0xe6b432, corn_crop: 0xf4c430, berry_crop: 0xd93f56 };
-      const bedFrameMat = new THREE.MeshLambertMaterial({ color: 0x8b643b });
-      const lockedSoilMat = new THREE.MeshLambertMaterial({ color: 0xb9ba90 });
-      const openSoilMat = new THREE.MeshLambertMaterial({ color: 0x6f4b2a });
-      const seedMat = new THREE.MeshLambertMaterial({ color: 0xd2b48c });
-      const leafMat = new THREE.MeshLambertMaterial({ color: 0x4e9b4a });
-      const darkLeafMat = new THREE.MeshLambertMaterial({ color: 0x2f7d3a });
-      const baseGeo = new THREE.BoxGeometry(2.15, 0.22, 2.35);
-      const soilGeo = new THREE.BoxGeometry(1.85, 0.28, 2.05);
-      const moundGeo = new THREE.SphereGeometry(0.16, 6, 5);
-      const sproutGeo = new THREE.ConeGeometry(0.18, 0.55, 5);
-      const stemGeo = new THREE.CylinderGeometry(0.14, 0.22, 0.95, 6);
-      const fruitGeo = new THREE.SphereGeometry(0.28, 7, 6);
-
-      for (let i = 0; i < 5; i++) {
-        const g = new THREE.Group();
-        g.position.set(22.6 + i * 2.75, 0.02, -7.2);
-        const frame = new THREE.Mesh(baseGeo, bedFrameMat);
-        frame.position.y = 0.11;
-        g.add(frame);
-        const soil = new THREE.Mesh(soilGeo, lockedSoilMat.clone());
-        soil.position.y = 0.14;
-        g.add(soil);
-        const cropGroup = new THREE.Group();
-        cropGroup.position.y = 0.28;
-        g.add(cropGroup);
-        farmBedGroup.add(g);
-        farmBedSlots.push({ group: g, soil, cropGroup, lastKey: "" });
-      }
-      world.add(farmBedGroup);
+      const seedMoundGeo = new THREE.SphereGeometry(0.16, 6, 5);
+      const sproutGeo = new THREE.ConeGeometry(0.18, 0.46, 5);
+      const stemGeo = new THREE.CylinderGeometry(0.12, 0.18, 0.56, 6);
+      const wheatHeadGeo = new THREE.ConeGeometry(0.18, 0.55, 5);
+      const cornEarGeo = new THREE.CylinderGeometry(0.16, 0.14, 0.58, 6);
+      const berryGeo = new THREE.DodecahedronGeometry(0.24, 0);
+      const seedMat = smMat("#d4b483", 0.2);
+      const sproutMat = smMat("#7ec06a", 0.2);
+      const stemMat = smMat("#5c9148", 0.2);
+      const wheatMatA = smMat("#e6be58", 0.2);
+      const wheatMatB = smMat("#c89e42", 0.2);
+      const cornMat = smMat("#f2c842", 0.2);
+      const berryMat = smMat("#dc4c64", 0.2);
+      const berryLeafMat = smMat("#589652", 0.24);
 
       var setFarmPlotsVisual = (plots = [], unlocked = 0) => {
         const now = Date.now();
         const uCnt = Math.max(0, Math.min(5, Number(unlocked) || 0));
-        for (let i = 0; i < 5; i++) {
-          const s = farmBedSlots[i];
-          if (!s) continue;
+        for (let i = 0; i < Math.min(5, originalFarmlands.length); i++) {
+          const fm = originalFarmlands[i];
           const isUnlocked = i < uCnt;
           const slot = Array.isArray(plots) ? plots[i] : null;
           let stage = -1; // -1 locked, 0 empty soil, 1 seed, 2 sprout, 3 grow, 4 ready
@@ -10433,43 +10487,62 @@
             }
           }
           const key = `${stage}:${cropId}`;
-          if (s.lastKey === key) continue;
-          s.lastKey = key;
-          s.soil.material.color.setHex(isUnlocked ? 0x6f4b2a : 0xb9ba90);
-          while (s.cropGroup.children.length) s.cropGroup.remove(s.cropGroup.children[0]);
-          const offsets = [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]];
-          if (stage === 1) {
-            offsets.forEach(([ox, oz]) => {
-              const m = new THREE.Mesh(moundGeo, seedMat);
-              m.position.set(ox, 0.08, oz);
-              s.cropGroup.add(m);
-            });
-          } else if (stage === 2) {
-            offsets.forEach(([ox, oz]) => {
-              const m = new THREE.Mesh(sproutGeo, leafMat);
-              m.position.set(ox, 0.25, oz);
-              s.cropGroup.add(m);
-            });
-          } else if (stage === 3) {
-            offsets.forEach(([ox, oz]) => {
-              const m = new THREE.Mesh(stemGeo, darkLeafMat);
-              m.position.set(ox, 0.46, oz);
-              s.cropGroup.add(m);
-            });
-          } else if (stage === 4) {
-            const cMat = new THREE.MeshLambertMaterial({ color: CROP_COLOR_MAP[cropId] || 0xe6b432 });
-            offsets.forEach(([ox, oz]) => {
-              const st = new THREE.Mesh(stemGeo, darkLeafMat);
-              st.position.set(ox, 0.44, oz);
-              s.cropGroup.add(st);
-              const fr = new THREE.Mesh(fruitGeo, cMat);
-              fr.position.set(ox, 0.96, oz);
-              s.cropGroup.add(fr);
-            });
-          }
+          if (fm.lastKey === key) continue;
+          fm.lastKey = key;
+          const ridgeHex = isUnlocked ? 0x7b5630 : 0xb4a47f;
+          fm.ridgeMeshes.forEach((r) => { r.material.color.setHex(ridgeHex); });
+          while (fm.cropsGroup.children.length) fm.cropsGroup.remove(fm.cropsGroup.children[0]);
+          fm.spots.forEach(([cx, rz]) => {
+            if (stage === 1) {
+              const m = new THREE.Mesh(seedMoundGeo, seedMat);
+              m.position.set(cx, 0.26, rz);
+              fm.cropsGroup.add(m);
+            } else if (stage === 2) {
+              const sp = new THREE.Mesh(sproutGeo, sproutMat);
+              sp.position.set(cx, 0.36, rz);
+              fm.cropsGroup.add(sp);
+            } else if (stage === 3) {
+              const st = new THREE.Mesh(stemGeo, stemMat);
+              st.position.set(cx, 0.44, rz);
+              fm.cropsGroup.add(st);
+            } else if (stage === 4) {
+              const tuft = new THREE.Group();
+              tuft.position.set(cx, 0.08, rz);
+              if (cropId === "corn_crop") {
+                const st = new THREE.Mesh(stemGeo, stemMat);
+                st.scale.set(1.1, 1.45, 1.1);
+                st.position.y = 0.52;
+                const ear = new THREE.Mesh(cornEarGeo, cornMat);
+                ear.position.set(0.14, 0.78, 0.04);
+                ear.rotation.z = -0.2;
+                tuft.add(st, ear);
+              } else if (cropId === "berry_crop") {
+                const bush = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.24, 0.24, 7), berryLeafMat);
+                bush.position.y = 0.26;
+                const b1 = new THREE.Mesh(berryGeo, berryMat);
+                b1.position.set(-0.1, 0.44, 0.08);
+                const b2 = new THREE.Mesh(berryGeo, berryMat);
+                b2.position.set(0.14, 0.42, -0.06);
+                b2.scale.setScalar(0.85);
+                tuft.add(bush, b1, b2);
+              } else {
+                const st = new THREE.Mesh(stemGeo, stemMat);
+                st.position.y = 0.42;
+                const h1 = new THREE.Mesh(wheatHeadGeo, wheatMatA);
+                h1.position.set(-0.1, 0.85, 0); h1.rotation.z = 0.22;
+                const h2 = new THREE.Mesh(wheatHeadGeo, wheatMatB);
+                h2.position.set(0.1, 0.82, 0.05); h2.rotation.z = -0.24;
+                tuft.add(st, h1, h2);
+              }
+              fm.cropsGroup.add(tuft);
+            }
+          });
         }
+        shadowForceDirty = true;
         wake();
       };
+      // Initialize all 5 original farm beds cleanly according to player progress!
+      setFarmPlotsVisual([], 0);
     } else {
       var setFarmPlotsVisual = () => {};
     }
@@ -10482,10 +10555,12 @@
       return Boolean(addPropFromCatalog(type, pos));
     };
 
+    const getPerfMode = () => (autoSmoothMode ? "smooth" : "standard");
+
     _activeInstance = {
       dispose, wake, triggerSummonRally, dismissRally, triggerWardCuddle, dismissWardRally,
       focusOnDoll, summonAlienVisitor, triggerGodzilla, triggerTheater, applyTimeOfDay,
-      updateDollAppearance, getDollLiveStatus, myIndex,
+      updateDollAppearance, getDollLiveStatus, myIndex, getPerfMode,
       // Typing Town Game Mode API
       setPlayerMoveInput, setPlayerMoveLock, setGameCameraFollow,
       getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos,
