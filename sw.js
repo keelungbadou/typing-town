@@ -1,11 +1,14 @@
 // 《紙雕小鎮：打字物語》輕量 PWA Service Worker
-// 策略：/api/* 一律走網路；圖片/vendor 走快取優先加速載入；HTML/JS/CSS 走網路優先確保即時更新
-const CACHE_NAME = "typing-town-pwa-v47";
+// 策略：/api/* 一律走網路；圖片/字型/vendor 獨立長效快取（推版號不重抓）；HTML/JS/CSS/JSON 網路優先確保即時更新
+const CACHE_NAME = "typing-town-app-v48";
+const STATIC_CACHE = "typing-town-static-v1";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./styles.css",
   "./manifest.webmanifest",
+];
+const PRECACHE_STATIC_URLS = [
   "./assets/town_bg.jpg",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
@@ -14,14 +17,21 @@ const PRECACHE_URLS = [
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).catch(() => {})
+    Promise.all([
+      caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).catch(() => {}),
+      caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_STATIC_URLS)).catch(() => {}),
+    ])
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((k) => k !== CACHE_NAME && k !== STATIC_CACHE)
+          .map((k) => caches.delete(k))
+      )
     ).then(() => self.clients.claim())
   );
 });
@@ -39,16 +49,17 @@ self.addEventListener("fetch", (event) => {
 
   if (isHeavyStatic) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((resp) => {
-          if (resp && resp.status === 200) {
-            const copy = resp.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return resp;
-        });
-      })
+      caches.open(STATIC_CACHE).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((resp) => {
+            if (resp && resp.status === 200) {
+              cache.put(req, resp.clone()).catch(() => {});
+            }
+            return resp;
+          });
+        })
+      )
     );
     return;
   }

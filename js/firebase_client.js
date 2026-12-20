@@ -246,63 +246,101 @@ export async function saveProfile(profile) {
 }
 
 const LOCAL_SETTINGS_KEY = "tt_town_settings_v1";
+const BOARD_CACHE_TTL_MS = 20_000;
+let _boardCache = null;
+let _boardCacheAt = 0;
+let _boardCacheUid = "";
+let _boardInflight = null;
+let _settingsCache = null;
 
-export async function fetchTownSettings() {
-  try {
-    const resp = await fetch("/api/players?settings=1", { credentials: "same-origin" });
-    if (resp.ok) {
-      const json = await resp.json();
-      if (json.ok && json.settings) {
-        writeLocal(LOCAL_SETTINGS_KEY, json.settings);
-        return json.settings;
-      }
-    }
-  } catch {}
+export function getCachedTownSettings() {
+  if (_settingsCache) return _settingsCache;
   return readLocal(LOCAL_SETTINGS_KEY, {
     classLangMode: "free",
     sandboxes: { enabled: false, unassignedMode: "own_class", groups: [] },
   });
 }
 
+export async function fetchTownSettings() {
+  if (_settingsCache && (Date.now() - _boardCacheAt) < BOARD_CACHE_TTL_MS) return _settingsCache;
+  try {
+    const resp = await fetch("/api/players?settings=1", { credentials: "same-origin" });
+    if (resp.ok) {
+      const json = await resp.json();
+      if (json.ok && json.settings) {
+        _settingsCache = json.settings;
+        writeLocal(LOCAL_SETTINGS_KEY, json.settings);
+        return json.settings;
+      }
+    }
+  } catch {}
+  return getCachedTownSettings();
+}
+
 export async function fetchDirectory(currentProfile) {
+  const board = await fetchLeaderboard(currentProfile);
+  if (Array.isArray(board) && board.length > 0) return board;
   try {
     const resp = await fetch("/api/players?directory=1", { credentials: "same-origin" });
     if (resp.ok) {
       const json = await resp.json();
-      if (json.settings) writeLocal(LOCAL_SETTINGS_KEY, json.settings);
+      if (json.settings) {
+        _settingsCache = json.settings;
+        writeLocal(LOCAL_SETTINGS_KEY, json.settings);
+      }
       if (json.ok && Array.isArray(json.directory)) return json.directory;
     }
   } catch {}
-  return fetchLeaderboard(currentProfile);
+  return board || [];
 }
 
-export async function fetchLeaderboard(currentProfile) {
-  try {
-    const resp = await fetch("/api/players", { credentials: "same-origin" });
-    if (resp.ok) {
-      const json = await resp.json();
-      if (json.settings) writeLocal(LOCAL_SETTINGS_KEY, json.settings);
-      if (json.ok && Array.isArray(json.leaderboard) && json.leaderboard.length > 0) {
-        return json.leaderboard;
-      }
-    }
-  } catch {}
-
-  const localBoard = readLocal(LOCAL_BOARD_KEY, []);
-  const map = new Map();
-  localBoard.forEach((r) => map.set(r.uid, r));
-  if (currentProfile?.uid) {
-    map.set(currentProfile.uid, {
-      uid: currentProfile.uid,
-      displayName: currentProfile.displayName,
-      xp: currentProfile.xp || 0,
-      bestCpm: currentProfile.bestCpm || 0,
-      bestWpm: currentProfile.bestWpm || 0,
-      avgAccuracy: currentProfile.avgAccuracy || 100,
-      paperDoll: currentProfile.paperDoll || null,
-    });
+export async function fetchLeaderboard(currentProfile, force = false) {
+  const uid = String(currentProfile?.uid || "");
+  if (!force && _boardCache && _boardCacheUid === uid && (Date.now() - _boardCacheAt) < BOARD_CACHE_TTL_MS) {
+    return _boardCache;
   }
-  return [...map.values()].sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 200);
+  if (!force && _boardInflight && _boardCacheUid === uid) return _boardInflight;
+
+  _boardCacheUid = uid;
+  _boardInflight = (async () => {
+    try {
+      const resp = await fetch("/api/players", { credentials: "same-origin" });
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json.settings) {
+          _settingsCache = json.settings;
+          writeLocal(LOCAL_SETTINGS_KEY, json.settings);
+        }
+        if (json.ok && Array.isArray(json.leaderboard) && json.leaderboard.length > 0) {
+          _boardCache = json.leaderboard;
+          _boardCacheAt = Date.now();
+          return json.leaderboard;
+        }
+      }
+    } catch {}
+
+    const localBoard = readLocal(LOCAL_BOARD_KEY, []);
+    const map = new Map();
+    localBoard.forEach((r) => map.set(r.uid, r));
+    if (currentProfile?.uid) {
+      map.set(currentProfile.uid, {
+        uid: currentProfile.uid,
+        displayName: currentProfile.displayName,
+        xp: currentProfile.xp || 0,
+        bestCpm: currentProfile.bestCpm || 0,
+        bestWpm: currentProfile.bestWpm || 0,
+        avgAccuracy: currentProfile.avgAccuracy || 100,
+        paperDoll: currentProfile.paperDoll || null,
+      });
+    }
+    return [...map.values()].sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 200);
+  })();
+
+  try {
+    return await _boardInflight;
+  } finally {
+    _boardInflight = null;
+  }
 }
 
 export async function signOutPlayer() {
@@ -315,6 +353,10 @@ export async function signOutPlayer() {
     });
   } catch {}
   localStorage.removeItem(LOCAL_PROFILE_KEY);
+  _boardCache = null;
+  _boardCacheUid = "";
+  _boardCacheAt = 0;
+  _settingsCache = null;
 }
 
 export async function fetchPlayerTown(uid) {

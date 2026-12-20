@@ -41,6 +41,7 @@ import {
   fetchLeaderboard,
   fetchDirectory,
   fetchTownSettings,
+  getCachedTownSettings,
   fetchPlayerTown,
   fetchInbox,
   sendTownMail,
@@ -2993,12 +2994,14 @@ async function enterTownWithProfile(p) {
   renderHud();
   updateVisitUi();
 
-  // Preload settings, directory, unread mail, default scene, and all 8 cartoon NPC sprite sheets in parallel
+  // Load leaderboard ONCE (also populates townSettings & mail recipients cache!) while NPC sprites warm up in background
+  preloadNpcImages();
   await Promise.all([
-    fetchTownSettings().then((st) => { if (st) townSettings = st; }).catch(() => {}),
-    fetchDirectory(profile).then((dir) => { mailRecipientsCache = dir.filter((x) => x.uid && x.uid !== profile.uid); }).catch(() => {}),
+    fetchLeaderboard(profile).then((board) => {
+      townSettings = getCachedTownSettings();
+      if (Array.isArray(board)) mailRecipientsCache = board.filter((x) => x.uid && x.uid !== profile.uid);
+    }).catch(() => {}),
     refreshUnreadMailCount().catch(() => {}),
-    preloadNpcImages(),
     (!_defaultSceneCache ? fetch("./js/default_plaza_scene.json").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) _defaultSceneCache = j; }).catch(() => {}) : Promise.resolve()),
   ]);
   renderHud();
