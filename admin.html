@@ -248,7 +248,7 @@
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
         <p class="muted" style="margin:0;">
-          支援格式：<code>帳號,全名,性別,班級,座號</code>（<code>班級</code> 可選填或從檔名自動解析；UTF-8 BOM 自動處理，已存在的帳號會略過）
+          支援格式：<code>帳號,密碼,班級,座號</code>（<code>密碼</code> 留空則套用下方預設規則；<code>班級</code> 可選填或從檔名自動解析；UTF-8 BOM 自動處理，已存在的帳號會略過）
         </p>
         <button type="button" class="btn btn-outline btn-sm" id="btnDownloadCsvTemplate" style="white-space:nowrap;">⬇ 下載 CSV 範本</button>
       </div>
@@ -274,7 +274,7 @@
           <div id="csvPreviewMeta" class="badge" style="margin-bottom:8px;"></div>
           <div class="adm-table-wrap" style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:10px;">
             <table style="min-width:420px; margin-top:0;">
-              <thead><tr><th>班級</th><th>座號</th><th>帳號</th><th>全名</th><th>性別</th></tr></thead>
+              <thead><tr><th>班級</th><th>座號</th><th>帳號</th><th>密碼</th></tr></thead>
               <tbody id="csvPreviewTbody"></tbody>
             </table>
           </div>

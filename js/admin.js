@@ -473,9 +473,9 @@ function bindEvents() {
   $("btnCancelCsvImport").addEventListener("click", () => $("csvImportModal").classList.add("hidden"));
   $("btnDownloadCsvTemplate")?.addEventListener("click", () => {
     const csv = [
-      "帳號,全名,性別,班級,座號",
-      "st30101,王小明,男,3年1班,01",
-      "st30102,陳小花,女,3年1班,02",
+      "帳號,密碼,班級,座號",
+      "st30101,123456,301,01",
+      "st30102,123456,301,02",
     ].join("\r\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
@@ -503,27 +503,24 @@ function bindEvents() {
     const headers = parseCsvLine(lines[0]).map((h) => h.replace(/\s+/g, ""));
     const rawUserIdx = headers.findIndex((h) => h.includes("帳號"));
     const iUser = rawUserIdx >= 0 ? rawUserIdx : 0;
-    const rawNameIdx = headers.findIndex((h) => h.includes("全名") || h.includes("姓名"));
-    const iName = rawNameIdx >= 0 ? rawNameIdx : 1;
-    const iGender = headers.findIndex((h) => h.includes("性別"));
+    const iPass = headers.findIndex((h) => h.includes("密碼"));
+    const iName = headers.findIndex((h) => h.includes("全名") || h.includes("姓名"));
     const iClass = headers.findIndex((h) => h.includes("班級"));
     const iSeat = headers.findIndex((h) => h.includes("座號"));
     const fileClsMatch = String(file.name || "").match(/(\d+)\s*年[_\s-]*(\d+)\s*班/);
-    const fileClassName = fileClsMatch ? `${fileClsMatch[1]}年${fileClsMatch[2]}班` : "";
+    const fileClassName = fileClsMatch ? `${fileClsMatch[1]}${String(fileClsMatch[2]).padStart(2, "0")}` : "";
 
     parsedCsvUsers = [];
     for (let r = 1; r < lines.length; r++) {
       const cols = parseCsvLine(lines[r]);
       const username = (cols[iUser] || "").trim().toLowerCase();
-      const displayName = (cols[iName] || "").trim();
-      if (!username || !displayName) continue;
-      parsedCsvUsers.push({
-        username,
-        displayName,
-        gender: iGender >= 0 ? (cols[iGender] || "").trim() : "",
-        className: (iClass >= 0 ? (cols[iClass] || "").trim() : "") || fileClassName,
-        seatNo: iSeat >= 0 ? (cols[iSeat] || "").trim() : "",
-      });
+      if (!username) continue;
+      const password = iPass >= 0 ? (cols[iPass] || "").trim() : "";
+      const className = (iClass >= 0 ? (cols[iClass] || "").trim() : "") || fileClassName;
+      const seatNo = iSeat >= 0 ? (cols[iSeat] || "").trim() : "";
+      const rawName = iName >= 0 ? (cols[iName] || "").trim() : "";
+      const displayName = rawName || [className, seatNo ? `${seatNo}號` : ""].filter(Boolean).join(" ") || username;
+      parsedCsvUsers.push({ username, password, displayName, className, seatNo });
     }
 
     $("csvPreviewMeta").textContent = `已解析 ${parsedCsvUsers.length} 位學生`;
@@ -532,8 +529,7 @@ function bindEvents() {
         <td>${esc(u.className || "—")}</td>
         <td>${esc(u.seatNo || "—")}</td>
         <td><code>${esc(u.username)}</code></td>
-        <td><strong>${esc(u.displayName)}</strong></td>
-        <td>${esc(u.gender || "—")}</td>
+        <td>${u.password ? `已指定（${u.password.length} 碼）` : '<span class="muted">依預設規則</span>'}</td>
       </tr>
     `).join("");
     $("csvPreviewWrap").classList.remove("hidden");
@@ -564,8 +560,8 @@ function bindEvents() {
         for (const row of parsedCsvUsers) {
           if (users[row.username]) { skipped++; continue; }
           users[row.username] = {
-            password: passMode === "same_as_username" ? row.username : defaultPassword,
-            profile: { uid: "local_" + row.username, displayName: row.displayName, email: row.username, className: row.className || "", seatNo: row.seatNo, gender: row.gender, role: "student", status: "approved", xp: 0, coins: 120, energy: 100 },
+            password: row.password || (passMode === "same_as_username" ? row.username : defaultPassword),
+            profile: { uid: "local_" + row.username, displayName: row.displayName, email: row.username, className: row.className || "", seatNo: row.seatNo, role: "student", status: "approved", xp: 0, coins: 120, energy: 100 },
           };
           created++;
         }

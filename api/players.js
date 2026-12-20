@@ -188,20 +188,23 @@ export default async function handler(req, res) {
         const errors = [];
         for (const row of rawUsers) {
           const uname = String(row?.username || "").trim().toLowerCase();
-          const fullName = String(row?.displayName || "").trim().slice(0, 20);
-          if (!uname || !fullName) continue;
+          if (!uname) continue;
+          const className = String(row?.className || "").slice(0, 16);
+          const seatNo = String(row?.seatNo || "").slice(0, 6);
+          const rawName = String(row?.displayName || "").trim().slice(0, 20);
+          const fullName = rawName || [className, seatNo ? `${seatNo}號` : ""].filter(Boolean).join(" ") || uname;
           const uid = usernameToUid(uname);
           if (existingMap[uid]) {
             skipped++;
             continue;
           }
-          const pwd = passMode === "same_as_username" ? uname : fixedPass;
+          const rowPass = String(row?.password || "").trim();
+          const pwd = rowPass || (passMode === "same_as_username" ? uname : fixedPass);
           const profile = {
             ...defaultPlayer(uid, fullName, uname, "student"),
             status: "approved",
-            gender: String(row?.gender || "").slice(0, 4),
-            className: String(row?.className || "").slice(0, 16),
-            seatNo: String(row?.seatNo || "").slice(0, 6),
+            className,
+            seatNo,
             passwordHash: hashPassword(pwd),
           };
           try {
