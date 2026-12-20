@@ -3674,6 +3674,87 @@ body.zhuyin-on .tt-goal-chars.is-long {
   text-wrap: balance;
 }
 
+/* Desktop keeps single-row [num] + [body], mobile puts [num] + [reward/status] on row 1 */
+.tt-quest-top-mobile {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.tt-quest-top-right {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.tt-quest-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #7c5619;
+}
+.tt-quest-desktop-only {
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 640px) {
+  #questsModal .tt-modal-card {
+    padding: 12px !important;
+    max-height: 94dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  #questsModal .tt-modal-head {
+    margin-bottom: 8px !important;
+    flex-shrink: 0;
+  }
+  #questsList {
+    gap: 6px !important;
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+  #questsModal .tt-input-bar {
+    flex-shrink: 0;
+    margin-top: 8px !important;
+  }
+  .tt-quest-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 7px 10px !important;
+    gap: 3px !important;
+  }
+  .tt-quest-top-mobile {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .tt-quest-top-right {
+    display: inline-flex !important;
+  }
+  .tt-quest-desktop-only {
+    display: none !important;
+  }
+  .tt-quest-body {
+    gap: 2px !important;
+  }
+  .tt-quest-title-row .tt-item-title {
+    font-size: 0.94rem !important;
+    line-height: 1.32 !important;
+  }
+  .tt-quest-prog-row {
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .tt-quest-bar {
+    height: 7px !important;
+  }
+  .tt-quest-cnt {
+    font-size: 0.8rem !important;
+  }
+}
+
 /* Always show both rank badge and nickname cleanly above the player's head */
 .plaza-label.is-me {
   display: inline-flex !important;

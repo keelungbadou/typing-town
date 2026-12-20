@@ -247,7 +247,7 @@ export const TOWN_LANDMARKS = [
     bonusType: "wardrobe",
     shopItems: [
       { id: "wardrobe_pass", nameZh: "造型禮包", nameEn: "Style Pack", price: 50, emoji: "🎁", descZh: "+40 XP · 順便逛衣櫥", effect: { openWardrobe: true, xp: 40 } },
-      { id: "piggy_bank", nameZh: "招財撲滿", nameEn: "Piggy Bank", price: 35, emoji: "🐷", descZh: "4 次對話 · 多賺 +12 🪙", effect: { bonusCoinRounds: 4, bonusCoins: 12 } },
+      { id: "piggy_bank", nameZh: "招財撲滿", nameEn: "Piggy Bank", price: 30, emoji: "🐷", descZh: "4 次對話 · 多賺 +16 🪙", effect: { bonusCoinRounds: 4, bonusCoins: 16 } },
     ],
     greetings: {
       zh: {
@@ -313,7 +313,7 @@ export const TOWN_LANDMARKS = [
     persona: "赤尾郵差，有精神又簡短、會順便教三年級學生怎麼寫信封寄信的小狐狸郵差。",
     bonusType: "coins",
     shopItems: [
-      { id: "lucky_stamp", nameZh: "幸運郵票", nameEn: "Lucky Stamp", price: 25, emoji: "📮", descZh: "4 次對話 · 金幣 ×1.6", effect: { coinBuffRounds: 4, mult: 1.6 } },
+      { id: "lucky_stamp", nameZh: "幸運郵票", nameEn: "Lucky Stamp", price: 45, emoji: "📮", descZh: "4 次對話 · 金幣 ×1.5", effect: { coinBuffRounds: 4, mult: 1.5 } },
     ],
     greetings: {
       zh: {
@@ -379,8 +379,8 @@ export const TOWN_LANDMARKS = [
     persona: "花茶團子，溫柔簡短、會提醒三年級學生護眼與多喝水的櫻花小熊貓。",
     bonusType: "calm",
     shopItems: [
-      { id: "sakura_tea", nameZh: "櫻花溫茶", nameEn: "Sakura Tea", price: 30, emoji: "🍵", descZh: "4 次對話 · 耗能減半", effect: { energySaveRounds: 4 } },
-      { id: "eye_mask", nameZh: "放鬆眼罩", nameEn: "Eye Mask", price: 45, emoji: "😌", descZh: "6 次對話 · 耗能減半", effect: { energySaveRounds: 6 } },
+      { id: "sakura_tea", nameZh: "櫻花溫茶", nameEn: "Sakura Tea", price: 20, emoji: "🍵", descZh: "4 次對話 · 耗能減半", effect: { energySaveRounds: 4 } },
+      { id: "eye_mask", nameZh: "放鬆眼罩", nameEn: "Eye Mask", price: 30, emoji: "😌", descZh: "8 次對話 · 耗能減半", effect: { energySaveRounds: 8 } },
     ],
     greetings: {
       zh: {
@@ -666,8 +666,9 @@ export const ALL_SHOP_ITEMS = [
   ...CROP_ITEMS,
 ];
 
-// 自己蓋的建築可定期打字收租（3 分鐘冷卻，新蓋好立刻可收第一筆！）
-export const RENT_COOLDOWN_SEC = 180;
+// 自己蓋的建築可定期打字收租（5 分鐘冷卻，同種建築最多前 2 棟可收租，避免通膨！）
+export const RENT_COOLDOWN_SEC = 300;
+export const RENT_MAX_PER_TYPE = 2;
 export const BUILDING_RENT_MAP = {
   cart: { nameZh: "花車", emoji: "🛒", rent: 20, xp: 10 },
   house: { nameZh: "木屋", emoji: "🪵", rent: 35, xp: 14 },
@@ -727,8 +728,8 @@ export const DECOR_SHOP_ITEMS = [
 
 export const TOWN_QUESTS = [
   { id: "q_talk_3", titleZh: "和 3 位店長聊聊天", titleEn: "Chat 3 times with shopkeepers", target: 3, rewardCoins: 50, rewardXp: 60, metric: "rounds" },
-  { id: "q_bakery", titleZh: "去麵包店買 1 個麵包補能量", titleEn: "Buy 1 bread at the Bakery", target: 1, rewardCoins: 35, rewardXp: 40, metric: "bought_bakery" },
-  { id: "q_bookshop", titleZh: "去書局買 1 本書獲得加成", titleEn: "Buy 1 book at the Bookshop", target: 1, rewardCoins: 45, rewardXp: 55, metric: "bought_bookshop" },
+  { id: "q_bakery", titleZh: "去麵包店買 1 個麵包", titleEn: "Buy 1 bread at the Bakery", target: 1, rewardCoins: 35, rewardXp: 40, metric: "bought_bakery" },
+  { id: "q_bookshop", titleZh: "去書局買 1 本書", titleEn: "Buy 1 book at the Bookshop", target: 1, rewardCoins: 45, rewardXp: 55, metric: "bought_bookshop" },
   { id: "q_chars_40", titleZh: "累積打出 40 個字", titleEn: "Type 40 characters", target: 40, rewardCoins: 60, rewardXp: 80, metric: "chars" },
   { id: "q_combo_3", titleZh: "達成 3 次連擊", titleEn: "Reach a 3x combo", target: 3, rewardCoins: 55, rewardXp: 70, metric: "combo" },
 ];

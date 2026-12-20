@@ -9,6 +9,7 @@ import {
   ALL_SHOP_ITEMS,
   DECOR_SHOP_ITEMS,
   RENT_COOLDOWN_SEC,
+  RENT_MAX_PER_TYPE,
   BUILDING_RENT_MAP,
   RENT_TYPING_SENTENCES,
   TOWN_QUESTS,
@@ -931,9 +932,15 @@ function fmtRentCountdown(sec) {
 function resolveRentPropByPos(px, pz) {
   const added = profile?.sceneEdits?.added;
   if (!Array.isArray(added) || !added.length) return null;
-  let best = null;
+  const typeCount = {};
+  const eligible = [];
   for (const prop of added) {
     if (!prop || !prop.id || !BUILDING_RENT_MAP[prop.type]) continue;
+    typeCount[prop.type] = (typeCount[prop.type] || 0) + 1;
+    if (typeCount[prop.type] <= (RENT_MAX_PER_TYPE || 2)) eligible.push(prop);
+  }
+  let best = null;
+  for (const prop of eligible) {
     const dist = Math.hypot(px - Number(prop.x || 0), pz - Number(prop.z || 0));
     if (dist <= 6.2 && (!best || dist < best.dist)) {
       best = { prop, dist };
@@ -960,7 +967,7 @@ function renderRentModal() {
   if (!info.ready) {
     bodyEl.innerHTML = `
       <div class="tt-field-status"><span>⏳ 租客還在整理中</span><span style="color:#9c6216;">剩 ${fmtRentCountdown(info.remainSec)}</span></div>
-      <p class="muted" style="margin:6px 0 0;">每 3 分鐘可以打字收租一次，賺 <b>+${info.rent} 🪙</b> 與 <b>+${info.xp} XP</b> 喔！</p>
+      <p class="muted" style="margin:6px 0 0;">每 5 分鐘可以打字收租一次，賺 <b>+${info.rent} 🪙</b> 與 <b>+${info.xp} XP</b> 喔！（同種建築最多 2 棟可收租）</p>
     `;
     wrapEl?.classList.add("hidden");
     return;
@@ -2359,21 +2366,25 @@ function openQuestsModal(typed = "") {
     const claimed = profile.claimedQuests.includes(q.id);
     const ready = !claimed && cur >= q.target;
     const isMatch = norm && ready && (q.titleZh.startsWith(norm) || norm === `領取 ${idx + 1}` || norm === String(idx + 1));
+    const rewardHtml = `<span class="tt-quest-reward"><span style="white-space:nowrap;">+${q.rewardCoins} 🪙</span><span style="white-space:nowrap;">+${q.rewardXp} XP</span></span>`;
     const statusHtml = claimed
-      ? '<span class="tt-badge" style="flex-shrink:0;white-space:nowrap;">已領取</span>'
+      ? '<span class="tt-badge tt-quest-status" style="flex-shrink:0;white-space:nowrap;">已領取</span>'
       : ready
-        ? `<span class="tt-shop-type-hint" style="flex-shrink:0;white-space:nowrap;">打「領取 ${idx + 1}」</span>`
+        ? `<span class="tt-shop-type-hint tt-quest-status" style="flex-shrink:0;white-space:nowrap;">打「領取 ${idx + 1}」</span>`
         : "";
     return `
       <div class="tt-item-row tt-quest-row ${claimed || ready || isMatch ? "is-done" : ""}">
-        <span class="tt-num-inline">${idx + 1}</span>
+        <div class="tt-quest-top-mobile">
+          <span class="tt-num-inline">${idx + 1}</span>
+          <div class="tt-quest-top-right">${rewardHtml}${statusHtml}</div>
+        </div>
         <div class="tt-quest-body">
           <div class="tt-quest-title-row">
             <div class="tt-item-title">${escapeHtml(q.titleZh)}</div>
-            ${statusHtml}
+            ${statusHtml ? `<span class="tt-quest-desktop-only">${statusHtml}</span>` : ""}
           </div>
           <div class="tt-quest-meta-row">
-            <div class="tt-item-sub">獎勵：<span style="white-space:nowrap;">+${q.rewardCoins} 🪙</span>、<span style="white-space:nowrap;">+${q.rewardXp} XP</span></div>
+            <div class="tt-item-sub tt-quest-desktop-only">獎勵：${rewardHtml}</div>
             <div class="tt-quest-prog-row">
               <div class="tt-quest-bar"><div class="tt-quest-fill" style="width:${pct}%"></div></div>
               <span class="tt-quest-cnt">${cur} / ${q.target}</span>
