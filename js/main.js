@@ -141,6 +141,9 @@ function ensureProfileDefaults(p) {
   if (!p.xpBuffMult) p.xpBuffMult = 1;
   if (p.coinBuffRounds === undefined) p.coinBuffRounds = 0;
   if (!p.coinBuffMult) p.coinBuffMult = 1;
+  if (p.energySaveRounds === undefined) p.energySaveRounds = 0;
+  if (p.bonusCoinRounds === undefined) p.bonusCoinRounds = 0;
+  if (!p.bonusCoinAmt) p.bonusCoinAmt = 12;
   if (!p.inventory || typeof p.inventory !== "object") p.inventory = {};
   if (!p.questStats || typeof p.questStats !== "object") {
     p.questStats = { rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 };
@@ -289,6 +292,8 @@ function renderHud() {
   const pills = [];
   if (profile.xpBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📘 XP×${Number(profile.xpBuffMult) || 1} (${Number(profile.xpBuffRounds) || 0})</span>`);
   if (profile.coinBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📒 金幣×${Number(profile.coinBuffMult) || 1} (${Number(profile.coinBuffRounds) || 0})</span>`);
+  if (profile.energySaveRounds > 0) pills.push(`<span class="tt-buff-pill">🍵 省能 (${Number(profile.energySaveRounds) || 0})</span>`);
+  if (profile.bonusCoinRounds > 0) pills.push(`<span class="tt-buff-pill">🐷 +${Number(profile.bonusCoinAmt) || 12}🪙 (${Number(profile.bonusCoinRounds) || 0})</span>`);
   if (pills.length) {
     buffRow.innerHTML = pills.join("");
     buffRow.classList.remove("hidden");
@@ -1882,11 +1887,13 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   const hasShop = Array.isArray(landmark.shopItems) && landmark.shopItems.length > 0;
   const isPost = landmark.key === "postoffice";
   const isStation = Boolean(landmark.isStation);
+  const isTownhall = landmark.key === "townhall";
   const showFarmTab = false; // Farming happens directly inside the 5 real 3D farmland beds!
-  $("rpgModeTabs").classList.toggle("hidden", !hasShop && !showFarmTab && !isPost && !isStation);
+  $("rpgModeTabs").classList.toggle("hidden", !hasShop && !showFarmTab && !isPost && !isStation && !isTownhall);
   $("tabDlgFarm").classList.toggle("hidden", !showFarmTab);
   $("tabDlgStation")?.classList.toggle("hidden", !isStation);
   $("tabDlgShop").classList.toggle("hidden", !hasShop);
+  $("tabDlgQuests")?.classList.toggle("hidden", !isTownhall);
   $("tabDlgMailSend")?.classList.toggle("hidden", !isPost);
   $("tabDlgMailInbox")?.classList.toggle("hidden", !isPost);
   if (isPost) updateUnreadMailBadges();
@@ -2067,16 +2074,21 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
     } else {
       const xpMult = profile.xpBuffRounds > 0 ? (profile.xpBuffMult || 1.5) : 1;
       const coinMult = profile.coinBuffRounds > 0 ? (profile.coinBuffMult || 1.5) : 1;
+      const extraFlatCoins = profile.bonusCoinRounds > 0 ? (Number(profile.bonusCoinAmt) || 12) : 0;
+      const saveEnergy = profile.energySaveRounds > 0;
       if (profile.xpBuffRounds > 0) profile.xpBuffRounds -= 1;
       if (profile.coinBuffRounds > 0) profile.coinBuffRounds -= 1;
+      if (profile.bonusCoinRounds > 0) profile.bonusCoinRounds -= 1;
+      if (saveEnergy) profile.energySaveRounds -= 1;
 
       const comboBonus = (!isFreeTyping && acc >= 85) ? Math.min(20, (profile.combo || 0) * 3) : 0;
       const rawXp = meta.baseXp + (isGoalExact ? 12 : 0) + (activeLandmark.bonusType === "xp" ? 15 : 0);
       const rawCoins = meta.baseCoins + (isGoalExact ? 10 : 0) + comboBonus + (activeLandmark.bonusType === "coins" ? 14 : 0);
       xpGain = Math.round(rawXp * xpMult);
-      coinGain = Math.round(rawCoins * coinMult);
+      coinGain = Math.round(rawCoins * coinMult) + extraFlatCoins;
 
-      profile.energy = Math.max(0, (profile.energy || 0) - meta.energyCost);
+      const energySpend = saveEnergy ? Math.max(1, Math.ceil(meta.energyCost / 2)) : meta.energyCost;
+      profile.energy = Math.max(0, (profile.energy || 0) - energySpend);
       profile.xp = (profile.xp || 0) + xpGain;
       profile.coins = (profile.coins || 0) + coinGain;
       profile.totalTypedChars = (profile.totalTypedChars || 0) + charCount;
@@ -2400,6 +2412,11 @@ async function handleBagTypingSubmit(rawValue) {
   profile.inventory[item.id] -= 1;
   if (fx.energy) profile.energy = Math.min(profile.maxEnergy || 100, (profile.energy || 0) + fx.energy);
   if (fx.xp) profile.xp += fx.xp;
+  if (fx.energySaveRounds) profile.energySaveRounds = (profile.energySaveRounds || 0) + Number(fx.energySaveRounds || 0);
+  if (fx.bonusCoinRounds) {
+    profile.bonusCoinRounds = (profile.bonusCoinRounds || 0) + Number(fx.bonusCoinRounds || 0);
+    profile.bonusCoinAmt = Math.max(Number(profile.bonusCoinAmt) || 0, Number(fx.bonusCoins) || 12);
+  }
   // Guard 3: Safe buff overwrite (don't let cheap 1.5x books extend expensive 2.0x multiplier!)
   if (fx.xpBuffRounds) {
     const mult = fx.mult || 1.5;
@@ -2726,8 +2743,8 @@ const GUIDE_STOPS = [
   stopGuideLandmark("bakery", "🥐 麵包店", "香香麵包店｜奶霜兔", "想回能量就來找奶霜兔買麵包（打出商品名字），還會學營養小知識！", 36),
   stopGuideLandmark("fountain", "⛲ 廣場", "噴水池廣場｜墨寶狸", "沒能量也不用擔心！來噴水池打「喝水」，就能免費恢復能量喔。", 34),
   stopGuideLandmark("postoffice", "📮 郵局", "小鎮郵局｜赤尾郵差", "赤尾郵差會教你寫信，而且真的可以把信寄給班上的同學喔！", 36),
-  stopGuideLandmark("gazebo", "🌸 涼亭", "櫻花涼亭｜花茶團子", "累了就來找花茶團子喝熱茶，或直接打「休息」免費補能量！", 36),
-  stopGuideLandmark("market", "🛒 市集", "市集攤位｜小龜吉", "小龜吉會教你聰明理財，還能買果汁或造型能量飲喔！", 34),
+  stopGuideLandmark("gazebo", "🌸 涼亭", "櫻花涼亭｜花茶團子", "打「休息」免費補能量！買溫茶或眼罩，接下來打字耗能減半。", 36),
+  stopGuideLandmark("market", "🛒 市集", "市集攤位｜小龜吉", "小龜吉會教你聰明理財，還能買招財撲滿多賺金幣，或買造型禮包逛衣櫥！", 34),
   stopGuideLandmark("bookshop", "📚 書局", "紙雕書局｜咕咕博士", "來書局買注音字典和魔法書，打字賺到的 XP 和金幣會變更多！", 38),
   stopGuideLandmark("farm", "🌾 農田", "種子商店｜柴柴農夫", "來這裡買種子，再到小鎮四周的 5 塊真 3D 農田裡直接種植與打字催熟！", 42),
   stopGuideLandmark("station", "🚉 車站", "小鎮車站｜喵喵站長", "買區間車～高鐵車票，就能搭火車去參觀其他同學佈置的小鎮！", 44),
@@ -3185,6 +3202,7 @@ function bindEvents() {
   $("rpgDimBackdrop").addEventListener("click", closeTypingPanel);
   $("tabDlgChat").addEventListener("click", () => switchDlgTab("chat"));
   $("tabDlgShop").addEventListener("click", () => switchDlgTab("shop"));
+  $("tabDlgQuests")?.addEventListener("click", () => { openQuestsModal(""); });
   $("tabDlgFarm").addEventListener("click", () => switchDlgTab("farm"));
   $("tabDlgStation")?.addEventListener("click", () => switchDlgTab("station"));
   $("tabDlgMailSend")?.addEventListener("click", () => switchDlgTab("mail_send"));

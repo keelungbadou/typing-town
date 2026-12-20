@@ -36,7 +36,7 @@ function formatPublicLabel(p) {
 
 const ALLOWED_SELF_FIELDS = [
   "displayName", "nickname", "xp", "coins", "energy", "maxEnergy",
-  "xpBuffRounds", "xpBuffMult", "coinBuffRounds", "coinBuffMult",
+  "xpBuffRounds", "xpBuffMult", "coinBuffRounds", "coinBuffMult", "energySaveRounds", "bonusCoinRounds", "bonusCoinAmt",
   "questStats", "claimedQuests", "streakDays", "lastCheckInDate", "bestCpm", "bestWpm",
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
   "typingStats",

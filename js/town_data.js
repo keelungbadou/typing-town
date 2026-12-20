@@ -246,8 +246,8 @@ export const TOWN_LANDMARKS = [
     persona: "小龜吉，陽光簡短、會順便教三年級學生理財與找零觀念的小烏龜老闆。",
     bonusType: "wardrobe",
     shopItems: [
-      { id: "wardrobe_pass", nameZh: "造型能量飲", nameEn: "Style Drink", price: 40, emoji: "🥤", descZh: "+45 ⚡ · 順便逛衣櫥", effect: { openWardrobe: true, energy: 45 } },
-      { id: "juice", nameZh: "蜂蜜蘋果汁", nameEn: "Apple Juice", price: 35, emoji: "🧃", descZh: "補充 +35 ⚡ 能量", effect: { energy: 35 } },
+      { id: "wardrobe_pass", nameZh: "造型禮包", nameEn: "Style Pack", price: 50, emoji: "🎁", descZh: "+40 XP · 順便逛衣櫥", effect: { openWardrobe: true, xp: 40 } },
+      { id: "piggy_bank", nameZh: "招財撲滿", nameEn: "Piggy Bank", price: 35, emoji: "🐷", descZh: "4 次對話 · 多賺 +12 🪙", effect: { bonusCoinRounds: 4, bonusCoins: 12 } },
     ],
     greetings: {
       zh: {
@@ -377,10 +377,10 @@ export const TOWN_LANDMARKS = [
     roleDescZh: "健康護眼・茶屋",
     lessonTheme: "健康生活與情緒調節（深呼吸放鬆、用眼30分鐘休息10分鐘、多喝開水）",
     persona: "花茶團子，溫柔簡短、會提醒三年級學生護眼與多喝水的櫻花小熊貓。",
-    bonusType: "energy",
+    bonusType: "calm",
     shopItems: [
-      { id: "sakura_tea", nameZh: "櫻花溫茶", nameEn: "Sakura Tea", price: 35, emoji: "🍵", descZh: "補充 +40 ⚡ 能量", effect: { energy: 40 } },
-      { id: "dango", nameZh: "抹茶糰子", nameEn: "Matcha Dango", price: 45, emoji: "🍡", descZh: "+50 ⚡ · +20 XP", effect: { energy: 50, xp: 20 } },
+      { id: "sakura_tea", nameZh: "櫻花溫茶", nameEn: "Sakura Tea", price: 30, emoji: "🍵", descZh: "4 次對話 · 耗能減半", effect: { energySaveRounds: 4 } },
+      { id: "eye_mask", nameZh: "放鬆眼罩", nameEn: "Eye Mask", price: 45, emoji: "😌", descZh: "6 次對話 · 耗能減半", effect: { energySaveRounds: 6 } },
     ],
     greetings: {
       zh: {
