@@ -170,6 +170,34 @@
       background: rgba(46,52,64,.45); color: rgba(255,253,248,.92);
       font-family: ui-monospace, monospace; font-size: 0.72rem; pointer-events: none;
     }
+    /* Classroom Mode & Sandbox Settings */
+    .sb-card { margin-bottom: 14px; }
+    .sb-summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      cursor: pointer; list-style: none; flex-wrap: wrap;
+    }
+    .sb-summary::-webkit-details-marker { display: none; }
+    .sb-grid { display: grid; gap: 12px; margin-top: 12px; }
+    .sb-row {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 12px; background: #fffdf8;
+    }
+    .sb-groups { display: grid; gap: 8px; }
+    .sb-group-card {
+      border: 1.5px solid var(--border); border-radius: 12px; padding: 10px 12px;
+      background: #fffdf8; display: grid; gap: 8px;
+    }
+    .sb-group-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sb-class-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .sb-cls-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border: 1.5px solid var(--border); border-radius: 999px;
+      font-size: 0.82rem; font-weight: 600; background: #fffaf0; cursor: pointer; user-select: none;
+    }
+    .sb-cls-chip:has(input:checked) {
+      background: rgba(58,125,107,0.14); border-color: var(--primary); color: var(--primary-d);
+    }
+    .sb-cls-chip input { margin: 0; accent-color: var(--primary); }
   </style>
 </head>
 <body>
@@ -208,6 +236,56 @@
         <button type="button" class="btn btn-danger btn-sm" id="btnAdminLogout">登出</button>
       </div>
     </header>
+
+    <!-- Classroom Language Mode & Class Sandbox Isolation -->
+    <details class="card sb-card" id="townSettingsCard">
+      <summary class="sb-summary">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h2 class="hand-title" style="font-size:1.05rem;">🌐 課堂語言模式與班級沙盒設定</h2>
+          <span id="settingsSummaryBadge" class="badge">自由選擇 · 沙盒關閉</span>
+        </div>
+        <span class="muted" style="font-size:0.82rem;">點此展開／收合 ▾</span>
+      </summary>
+      <div class="sb-grid">
+        <div class="sb-row">
+          <strong style="font-size:0.9rem;">🌐 課堂語言模式：</strong>
+          <select id="setClassLangMode" class="adm-input" style="width:auto; min-width:190px;">
+            <option value="free">自由選擇（英文 ×1.5 加成）</option>
+            <option value="bilingual">雙語輪替（每店第 3 句出英文）</option>
+            <option value="en_only">強制英文（鎖定英文＋中譯）</option>
+          </select>
+          <span class="muted" style="font-size:0.82rem;">切換後學生重新整理或進店即時套用</span>
+        </div>
+
+        <div class="sb-row" style="justify-content:space-between;">
+          <label style="display:inline-flex; align-items:center; gap:8px; font-weight:700; cursor:pointer;">
+            <input type="checkbox" id="setSandboxEnabled" style="width:17px; height:17px; accent-color:var(--primary);" />
+            <span>🛡️ 啟用班級沙盒隔離</span>
+          </label>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="muted" style="font-size:0.82rem;">未分組班級：</span>
+            <select id="setUnassignedMode" class="adm-input" style="width:auto; min-width:130px; padding:6px 10px;">
+              <option value="own_class">僅同班可見</option>
+              <option value="all_unassigned">未分組互通</option>
+              <option value="global">全校可見</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-outline btn-sm" id="btnSandboxPresetGrade">⚡ 一鍵按年級分組</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnSandboxPresetClass">🏫 一鍵每班獨立</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnSandboxAddGroup">＋ 新增群組</button>
+          <span id="sandboxInfoMeta" class="muted" style="font-size:0.82rem;"></span>
+        </div>
+
+        <div id="sandboxGroupsList" class="sb-groups"></div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnSaveTownSettings">💾 儲存課堂與沙盒設定</button>
+        </div>
+      </div>
+    </details>
 
     <!-- Account Approval & Student Progress -->
     <div id="adminPaneUsers">

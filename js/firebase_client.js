@@ -245,11 +245,31 @@ export async function saveProfile(profile) {
   } catch {}
 }
 
+const LOCAL_SETTINGS_KEY = "tt_town_settings_v1";
+
+export async function fetchTownSettings() {
+  try {
+    const resp = await fetch("/api/players?settings=1", { credentials: "same-origin" });
+    if (resp.ok) {
+      const json = await resp.json();
+      if (json.ok && json.settings) {
+        writeLocal(LOCAL_SETTINGS_KEY, json.settings);
+        return json.settings;
+      }
+    }
+  } catch {}
+  return readLocal(LOCAL_SETTINGS_KEY, {
+    classLangMode: "free",
+    sandboxes: { enabled: false, unassignedMode: "own_class", groups: [] },
+  });
+}
+
 export async function fetchDirectory(currentProfile) {
   try {
     const resp = await fetch("/api/players?directory=1", { credentials: "same-origin" });
     if (resp.ok) {
       const json = await resp.json();
+      if (json.settings) writeLocal(LOCAL_SETTINGS_KEY, json.settings);
       if (json.ok && Array.isArray(json.directory)) return json.directory;
     }
   } catch {}
@@ -261,6 +281,7 @@ export async function fetchLeaderboard(currentProfile) {
     const resp = await fetch("/api/players", { credentials: "same-origin" });
     if (resp.ok) {
       const json = await resp.json();
+      if (json.settings) writeLocal(LOCAL_SETTINGS_KEY, json.settings);
       if (json.ok && Array.isArray(json.leaderboard) && json.leaderboard.length > 0) {
         return json.leaderboard;
       }

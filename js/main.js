@@ -5,6 +5,7 @@ import {
   FARM_PLOT_PRICES,
   FARM_PLOT_COORDS,
   GODZILLA_CHANTS,
+  GODZILLA_CHANTS_EN,
   TOWN_LANDMARKS,
   ALL_SHOP_ITEMS,
   DECOR_SHOP_ITEMS,
@@ -12,6 +13,7 @@ import {
   RENT_MAX_PER_TYPE,
   BUILDING_RENT_MAP,
   RENT_TYPING_SENTENCES,
+  RENT_TYPING_SENTENCES_EN,
   TOWN_QUESTS,
   resolveLandmarkByPos,
   resolveFarmPlotByPos,
@@ -38,6 +40,7 @@ import {
   saveProfile,
   fetchLeaderboard,
   fetchDirectory,
+  fetchTownSettings,
   fetchPlayerTown,
   fetchInbox,
   sendTownMail,
@@ -72,6 +75,13 @@ let lastRegenAt = Date.now();
 let godzillaTimer = 0;
 let godzillaSecLeft = 0;
 let godzillaChant = "";
+let godzillaChantLang = "zh";
+let townSettings = {
+  classLangMode: "free",
+  sandboxes: { enabled: false, unassignedMode: "own_class", groups: [] },
+};
+let activeChatLang = "zh";
+let rentGoalLang = "zh";
 
 const keysDown = new Set();
 const isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia?.("(pointer: coarse)")?.matches ?? false);
@@ -156,7 +166,11 @@ function ensureProfileDefaults(p) {
   if (!p.rentCollectedAt || typeof p.rentCollectedAt !== "object") p.rentCollectedAt = {};
   if (!p.inventory || typeof p.inventory !== "object") p.inventory = {};
   if (!p.questStats || typeof p.questStats !== "object") {
-    p.questStats = { rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 };
+    p.questStats = { rounds: 0, en_rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 };
+  }
+  if (p.questStats.en_rounds === undefined) p.questStats.en_rounds = 0;
+  if (!p.dailyFirstWin || typeof p.dailyFirstWin !== "object") {
+    p.dailyFirstWin = { zh: "", en: "" };
   }
   if (!Array.isArray(p.claimedQuests)) p.claimedQuests = [];
   if (!Array.isArray(p.farmPlots)) p.farmPlots = [null, null, null, null, null];
@@ -319,9 +333,13 @@ function renderHud() {
   if ($("btnFarm")) $("btnFarm").innerHTML = readyCropCount > 0 ? `🌱 農田 ${redDot}` : "🌱 農田";
   $("hudMenuBadge").innerHTML = (hasClaimable || readyCropCount > 0) ? `☰ ${redDot}` : "☰";
 
-  $("langToggleLabel").textContent = profile.lang === "en" ? "🌐 語言(英)" : "🌐 語言(中)";
-  $("btnLangToggle")?.classList.toggle("active", profile.lang === "en");
-  if ($("btnLangToggle")) $("btnLangToggle").title = profile.lang === "en" ? "目前：英文＋中譯" : "目前：中文";
+  const effectiveLang = townSettings?.classLangMode === "en_only" ? "en" : (profile.lang || "zh");
+  $("langToggleLabel").textContent = townSettings?.classLangMode === "en_only"
+    ? "🔒 語言(強制英)"
+    : (effectiveLang === "en" ? "🌐 語言(英)" : "🌐 語言(中)");
+  $("btnLangToggle")?.classList.toggle("active", effectiveLang === "en");
+  if ($("btnLangToggle")) $("btnLangToggle").title = effectiveLang === "en" ? "目前：英文＋中譯（×1.5 獎勵）" : "目前：中文（切英文享 ×1.5 獎勵！）";
+  syncDlgLangUi();
   const zOn = profile.zhuyin !== false;
   document.body.classList.toggle("zhuyin-on", zOn);
   $("btnZhuyinToggle").classList.toggle("active", zOn);
@@ -378,18 +396,66 @@ function applyGodzillaFailurePenalty(isGiveUp = false) {
   }
 }
 
+function getTodayDateKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function resolveTurnLang(turnIdx = 0) {
+  const mode = townSettings?.classLangMode || "free";
+  if (mode === "en_only") return "en";
+  if (mode === "bilingual" && turnIdx >= 2) return "en";
+  return profile?.lang === "en" ? "en" : "zh";
+}
+
+function syncDlgLangUi() {
+  const btn = $("btnDlgLangToggle");
+  const badge = $("dlgLangBonusBadge");
+  if (!btn || !badge) return;
+  const mode = townSettings?.classLangMode || "free";
+  const lang = activeChatLang === "en" ? "en" : "zh";
+  const today = getTodayDateKey();
+  const enFirstDone = profile?.dailyFirstWin?.en === today;
+  btn.classList.toggle("is-en", lang === "en");
+  btn.classList.toggle("is-locked", mode === "en_only");
+  if (mode === "en_only") {
+    btn.textContent = "🔒 強制英文";
+    btn.title = "老師已開啟本堂強制英文模式";
+  } else if (lang === "en") {
+    btn.textContent = "EN ⇄ 中";
+    btn.title = "點一下切回中文練習";
+  } else {
+    btn.textContent = "中 ⇄ EN";
+    btn.title = "點一下切換英文練習（×1.5 獎勵！）";
+  }
+
+  badge.classList.remove("hidden");
+  if (lang === "en") {
+    badge.textContent = enFirstDone ? "英文 ×1.5" : "首勝 +20🪙 · ×1.5";
+  } else if (mode === "bilingual") {
+    badge.textContent = "第3句出英文";
+  } else if (!enFirstDone) {
+    badge.textContent = "切英文首勝 +20🪙";
+  } else {
+    badge.textContent = "英文 ×1.5";
+  }
+}
+
 function startGodzillaMinigame() {
   if (!profile || visitingPlayer) return;
   handleGodzillaTheaterState("typing");
   const modal = $("godzillaModal");
   if (!modal || !modal.classList.contains("hidden")) return;
   if (panelOpen) closeTypingPanel();
-  godzillaChant = GODZILLA_CHANTS[Math.floor(Math.random() * GODZILLA_CHANTS.length)] || "吉古拉快回家";
+  const mode = townSettings?.classLangMode || "free";
+  godzillaChantLang = (mode === "en_only" || Math.random() < 0.35) ? "en" : "zh";
+  const pool = godzillaChantLang === "en" ? GODZILLA_CHANTS_EN : GODZILLA_CHANTS;
+  godzillaChant = pool[Math.floor(Math.random() * pool.length)] || (godzillaChantLang === "en" ? "Go home monster" : "吉古拉快回家");
   godzillaSecLeft = 45;
   $("godzillaTarget").textContent = godzillaChant;
   $("godzillaTimerBadge").textContent = `${godzillaSecLeft} 秒`;
   $("godzillaInput").value = "";
-  $("godzillaFeedback").textContent = "";
+  $("godzillaFeedback").textContent = godzillaChantLang === "en" ? "🇬🇧 英文挑戰！趕跑可拿 1.5 倍獎勵（+60🪙 / +45 XP）" : "";
   $("godzillaFeedback").classList.remove("is-err");
   modal.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
@@ -412,7 +478,7 @@ function startGodzillaMinigame() {
 async function handleGodzillaSubmit(rawVal) {
   const val = String(rawVal || "").trim();
   if (!val || !godzillaChant) return;
-  if (normalizeText(val, { loose: true, lang: "zh" }) !== normalizeText(godzillaChant, { loose: true, lang: "zh" })) {
+  if (normalizeText(val, { loose: true, lang: godzillaChantLang }) !== normalizeText(godzillaChant, { loose: true, lang: godzillaChantLang })) {
     $("godzillaFeedback").textContent = `差一點點喔！請打出「${godzillaChant}」`;
     $("godzillaFeedback").classList.add("is-err");
     return;
@@ -422,12 +488,14 @@ async function handleGodzillaSubmit(rawVal) {
   $("godzillaModal").classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
   plaza?.resolveGodzilla?.(true);
-  profile.coins = (profile.coins || 0) + 40;
-  profile.xp = (profile.xp || 0) + 30;
+  const cGain = godzillaChantLang === "en" ? 60 : 40;
+  const xGain = godzillaChantLang === "en" ? 45 : 30;
+  profile.coins = (profile.coins || 0) + cGain;
+  profile.xp = (profile.xp || 0) + xGain;
   await saveProfile(profile);
   renderHud();
   plaza?.triggerPlayerEmote?.("cheer_jump", 1.2);
-  showToast("🎉 成功趕跑吉古拉！獲得 +40 🪙、+30 XP！", 4200);
+  showToast(`🎉 成功趕跑吉古拉！獲得 +${cGain} 🪙、+${xGain} XP${godzillaChantLang === "en" ? "（英文 ×1.5！）" : ""}！`, 4200);
 }
 
 function handleDailyCheckIn() {
@@ -979,10 +1047,12 @@ function renderRentModal() {
   }
   wrapEl?.classList.remove("hidden");
   if (!rentGoalSentence) {
-    rentGoalSentence = RENT_TYPING_SENTENCES[Math.floor(Math.random() * RENT_TYPING_SENTENCES.length)] || "謝謝客人光臨小店！";
+    const pool = rentGoalLang === "en" ? RENT_TYPING_SENTENCES_EN : RENT_TYPING_SENTENCES;
+    rentGoalSentence = pool[Math.floor(Math.random() * pool.length)] || "謝謝客人光臨小店！";
   }
+  const rentBonus = rentGoalLang === "en" ? 1.5 : 1;
   bodyEl.innerHTML = `
-    <div class="tt-field-status"><span>💰 可領租金</span><span style="color:#246f53; font-weight:800;">+${info.rent} 🪙 · +${info.xp} XP</span></div>
+    <div class="tt-field-status"><span>${rentGoalLang === "en" ? "🇬🇧 英文收租（×1.5！）" : "💰 可領租金"}</span><span style="color:#246f53; font-weight:800;">+${Math.round(info.rent * rentBonus)} 🪙 · +${Math.round(info.xp * rentBonus)} XP</span></div>
     <div class="tt-field-goal">${escapeHtml(rentGoalSentence)}</div>
   `;
 }
@@ -990,7 +1060,10 @@ function renderRentModal() {
 function openRentModal(prop) {
   if (!prop || !profile || visitingPlayer) return;
   activeRentProp = prop;
-  rentGoalSentence = RENT_TYPING_SENTENCES[Math.floor(Math.random() * RENT_TYPING_SENTENCES.length)] || "謝謝客人光臨小店！";
+  const mode = townSettings?.classLangMode || "free";
+  rentGoalLang = (mode === "en_only" || Math.random() < 0.35) ? "en" : "zh";
+  const pool = rentGoalLang === "en" ? RENT_TYPING_SENTENCES_EN : RENT_TYPING_SENTENCES;
+  rentGoalSentence = pool[Math.floor(Math.random() * pool.length)] || "謝謝客人光臨小店！";
   const fb = $("rentModalFeedback");
   if (fb) { fb.textContent = ""; fb.classList.remove("is-err"); }
   if ($("rentTypingInput")) $("rentTypingInput").value = "";
@@ -1011,25 +1084,28 @@ async function handleRentTypingSubmit(rawValue) {
   const fb = $("rentModalFeedback");
   const info = getBuildingRentInfo(activeRentProp);
   if (!info || !info.ready || !val) return;
-  if (normalizeText(val, { loose: true, lang: "zh" }) !== normalizeText(rentGoalSentence, { loose: true, lang: "zh" })) {
+  if (normalizeText(val, { loose: true, lang: rentGoalLang }) !== normalizeText(rentGoalSentence, { loose: true, lang: rentGoalLang })) {
     if (fb) {
       fb.textContent = "差一點點喔！對照上面的句子再檢查一次吧～";
       fb.classList.add("is-err");
     }
     return;
   }
+  const rentMult = rentGoalLang === "en" ? 1.5 : 1;
+  const rentCoins = Math.round(info.rent * rentMult);
+  const rentXp = Math.round(info.xp * rentMult);
   if (!profile.rentCollectedAt || typeof profile.rentCollectedAt !== "object") profile.rentCollectedAt = {};
   profile.rentCollectedAt[activeRentProp.id] = Date.now();
-  profile.coins = (profile.coins || 0) + info.rent;
-  profile.xp = (profile.xp || 0) + info.xp;
+  profile.coins = (profile.coins || 0) + rentCoins;
+  profile.xp = (profile.xp || 0) + rentXp;
   await saveProfile(profile);
   renderHud();
   if ($("rentTypingInput")) $("rentTypingInput").value = "";
   if (fb) {
-    fb.textContent = `🎉 收租成功！獲得 +${info.rent} 🪙、+${info.xp} XP！`;
+    fb.textContent = `🎉 收租成功！獲得 +${rentCoins} 🪙、+${rentXp} XP${rentGoalLang === "en" ? "（英文 ×1.5！）" : ""}！`;
     fb.classList.remove("is-err");
   }
-  showToast(`💰 ${info.nameZh}收租 +${info.rent} 🪙、+${info.xp} XP！`, 2800);
+  showToast(`💰 ${info.nameZh}收租 +${rentCoins} 🪙、+${rentXp} XP！`, 2800);
   plaza?.triggerPlayerEmote?.("cheer_jump", 1.0);
   renderRentModal();
 }
@@ -1098,8 +1174,8 @@ function setFeedback(text, isErr = false) {
   el.classList.toggle("is-err", isErr);
 }
 
-async function fetchNpcDialogue(landmark, userText = "") {
-  const lang = profile?.lang || "zh";
+async function fetchNpcDialogue(landmark, userText = "", langOverride = "") {
+  const lang = langOverride || activeChatLang || profile?.lang || "zh";
   const difficulty = getAutoDifficulty();
   const tod = TIME_MODES[timeIdx];
   const weakChars = getTopWeakChars(3);
@@ -1156,7 +1232,7 @@ function renderGoalSentence(typed = "") {
     return;
   }
   box.classList.remove("hidden");
-  const lang = profile?.lang || "zh";
+  const lang = activeChatLang || profile?.lang || "zh";
   const tgt = currentGoal.sentence;
   const trimmed = String(typed || "").trim();
 
@@ -1199,7 +1275,7 @@ function applyDialoguePayload(data) {
   const mainReply = String(data.npcReply || "");
   $("npcReplyText").textContent = mainReply;
   const zhEl = $("npcReplyZh");
-  const showReplyZh = profile?.lang === "en" && data.npcReplyZh && String(data.npcReplyZh).trim().toLowerCase() !== mainReply.trim().toLowerCase();
+  const showReplyZh = activeChatLang === "en" && data.npcReplyZh && String(data.npcReplyZh).trim().toLowerCase() !== mainReply.trim().toLowerCase();
   if (showReplyZh) {
     zhEl.textContent = data.npcReplyZh;
     zhEl.classList.remove("hidden");
@@ -1229,7 +1305,7 @@ function applyDialoguePayload(data) {
   const goalEl = $("goalChars");
   if (goalEl) {
     const sLen = String(currentGoal?.sentence || "").length;
-    goalEl.classList.toggle("is-long", (profile?.lang === "en" ? sLen >= 34 : sLen >= 18));
+    goalEl.classList.toggle("is-long", (activeChatLang === "en" ? sLen >= 34 : sLen >= 18));
   }
   renderGoalSentence("");
   renderPortrait(activeLandmark, data.mood === "happy" ? "happy" : "idle");
@@ -2081,9 +2157,11 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   setFeedback("");
 
   // 開店一開始直接使用內建句庫與預設練習句，不消耗 AI 額度且零延遲！
+  activeChatLang = resolveTurnLang(0);
+  syncDlgLangUi();
   const payload = buildLocalFallbackReply({
     landmark,
-    lang: profile.lang || "zh",
+    lang: activeChatLang,
     difficulty: getAutoDifficulty(),
     weakChars: getTopWeakChars(3),
   });
@@ -2164,7 +2242,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const meta = DIFFICULTY_META[lv] || DIFFICULTY_META[1];
   const lowEnergyMode = (profile.energy || 0) < meta.energyCost;
 
-  const lang = profile.lang || "zh";
+  const lang = activeChatLang || profile.lang || "zh";
   const hasGoal = Boolean(currentGoal && currentGoal.sentence);
 
   // 若學生卡關想跳過目前預設句，可打「換一句」或「跳過」直接換新的內建句子（不叫 AI、不扣能量）
@@ -2256,11 +2334,22 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       if (profile.bonusCoinRounds > 0) profile.bonusCoinRounds -= 1;
       if (saveEnergy) profile.energySaveRounds -= 1;
 
-      const comboBonus = (!isFreeTyping && acc >= 85) ? Math.min(20, (profile.combo || 0) * 3) : 0;
+      const enBonusMult = lang === "en" ? 1.5 : 1;
+      const comboBonus = (!isFreeTyping && acc >= (lang === "en" ? 75 : 85)) ? Math.min(20, (profile.combo || 0) * 3) : 0;
       const rawXp = meta.baseXp + (isGoalExact ? 12 : 0) + (activeLandmark.bonusType === "xp" ? 15 : 0);
       const rawCoins = meta.baseCoins + (isGoalExact ? 10 : 0) + comboBonus + (activeLandmark.bonusType === "coins" ? 14 : 0);
-      xpGain = Math.round(rawXp * xpMult);
-      coinGain = Math.round(rawCoins * coinMult) + extraFlatCoins;
+      xpGain = Math.round(rawXp * xpMult * enBonusMult);
+      coinGain = Math.round(rawCoins * coinMult * enBonusMult) + extraFlatCoins;
+
+      const todayKey = getTodayDateKey();
+      let firstWinNote = "";
+      if (!profile.dailyFirstWin || typeof profile.dailyFirstWin !== "object") profile.dailyFirstWin = { zh: "", en: "" };
+      if (profile.dailyFirstWin[lang] !== todayKey) {
+        profile.dailyFirstWin[lang] = todayKey;
+        coinGain += 20;
+        xpGain += 25;
+        firstWinNote = lang === "en" ? " · 英文首勝+20🪙" : " · 中文首勝+20🪙";
+      }
 
       const energySpend = saveEnergy ? Math.max(1, Math.ceil(meta.energyCost / 2)) : meta.energyCost;
       profile.energy = Math.max(0, (profile.energy || 0) - energySpend);
@@ -2269,7 +2358,8 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       profile.totalTypedChars = (profile.totalTypedChars || 0) + charCount;
       profile.totalRounds = (profile.totalRounds || 0) + 1;
       if (!isFreeTyping) {
-        profile.combo = acc >= 80 ? (profile.combo || 0) + 1 : 0;
+        const comboMinAcc = lang === "en" ? 70 : 80;
+        profile.combo = acc >= comboMinAcc ? (profile.combo || 0) + 1 : 0;
         profile.maxCombo = Math.max(profile.maxCombo || 0, profile.combo);
       // Recalculate true overall accuracy across typingStats (includes typos!)
       const zhSt = profile.typingStats.zh || {};
@@ -2297,16 +2387,20 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       if (lang === "en") st.bestWpm = Math.max(st.bestWpm || 0, speed.value);
 
       profile.questStats.rounds = (profile.questStats.rounds || 0) + 1;
+      if (lang === "en") profile.questStats.en_rounds = (profile.questStats.en_rounds || 0) + 1;
       profile.questStats.chars = (profile.questStats.chars || 0) + charCount;
       profile.questStats.combo = Math.max(profile.questStats.combo || 0, profile.combo);
 
       await saveProfile(profile);
       renderHud();
 
-      const buffNote = (xpMult > 1 || coinMult > 1) ? "（道具加成！）" : "";
+      const bonusParts = [];
+      if (lang === "en") bonusParts.push("英文×1.5");
+      if (xpMult > 1 || coinMult > 1) bonusParts.push("道具加成");
+      const buffNote = (bonusParts.length || firstWinNote) ? `（${bonusParts.join(" · ")}${firstWinNote}）` : "";
       $("coinRewardText").textContent = `🎉 +${coinGain} 🪙、+${xpGain} XP${buffNote}｜目前 ${profile.coins} 🪙`;
       $("coinRewardBar")?.classList.remove("hidden");
-      showToast(`🎉 +${coinGain} 🪙 · +${xpGain} XP（${speed.value} ${speed.unit}${isFreeTyping ? "" : ` / ${acc}%`}）`);
+      showToast(`🎉 +${coinGain} 🪙 · +${xpGain} XP${buffNote}（${speed.value} ${speed.unit}${isFreeTyping ? "" : ` / ${acc}%`}）`);
     }
   } else {
     const why = isGibberish
@@ -2323,23 +2417,27 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   renderPortrait(activeLandmark, "happy");
 
   pushHistory(reqLandmark.key, "user", val);
+  const nextTurnIdx = shopChatTurns + 1;
+  const nextTurnLang = resolveTurnLang(nextTurnIdx);
   let payload;
   if (isFreeTyping && !isGuestProfile(profile) && !containsProfanity(val)) {
     // 只有正式帳號、通過安全檢查且學生打出「非預設句子」時才呼叫 AI 回應！
     setFeedback("✨ 店長正在接話…");
     renderPortrait(reqLandmark, "think");
-    payload = await fetchNpcDialogue(reqLandmark, val);
+    payload = await fetchNpcDialogue(reqLandmark, val, nextTurnLang);
   } else {
     // 打對預設練習句或試玩模式 → 使用內建稱讚＋下一組預設句，零延遲且不耗 AI 額度！
     payload = buildLocalFallbackReply({
       landmark: reqLandmark,
-      lang,
+      lang: nextTurnLang,
       difficulty: lv,
       weakChars: getTopWeakChars(3),
       isExactMatch: !isFreeTyping,
     });
   }
   if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
+  activeChatLang = nextTurnLang;
+  syncDlgLangUi();
   pushHistory(reqLandmark.key, "assistant", payload.npcReply);
   applyDialoguePayload(payload);
   shopChatTurns += 1;
@@ -2860,13 +2958,15 @@ async function enterTownWithProfile(p) {
   renderHud();
   updateVisitUi();
 
-  // Preload directory, unread mail, default scene, and all 8 cartoon NPC sprite sheets in parallel
+  // Preload settings, directory, unread mail, default scene, and all 8 cartoon NPC sprite sheets in parallel
   await Promise.all([
+    fetchTownSettings().then((st) => { if (st) townSettings = st; }).catch(() => {}),
     fetchDirectory(profile).then((dir) => { mailRecipientsCache = dir.filter((x) => x.uid && x.uid !== profile.uid); }).catch(() => {}),
     refreshUnreadMailCount().catch(() => {}),
     preloadNpcImages(),
     (!_defaultSceneCache ? fetch("./js/default_plaza_scene.json").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) _defaultSceneCache = j; }).catch(() => {}) : Promise.resolve()),
   ]);
+  renderHud();
 
   setLoadingProgress(Math.max(_loadingPctCur, 60));
   startLoadingTrickle(92, 260);
@@ -3146,6 +3246,29 @@ async function openStatsModal() {
           </div>
         </div>
       </div>
+      ${(() => {
+        const zScore = zhRes && zhRes.score !== null ? zhRes.score : null;
+        const eScore = enRes && enRes.score !== null ? enRes.score : null;
+        const overall = loading
+          ? "計算中…"
+          : (zScore !== null && eScore !== null)
+            ? `${Math.round(zScore * 0.5 + eScore * 0.5)} 分`
+            : "待補另一語言";
+        const note = loading
+          ? ""
+          : eScore === null
+            ? "英文評分尚未建立，切換「中 ⇄ EN」練習英文就能拿到完整分數與 ×1.5 獎勵喔！"
+            : zScore === null
+              ? "中文評分尚未建立，切換中文練習幾句就能拿到完整分數喔！"
+              : "已同時達成中英文雙語練習，非常棒！";
+        return `
+          <div class="tt-stat-overall-box">
+            <span class="tt-stat-overall-title">🌟 雙語綜合評分（中 50% + 英 50%）</span>
+            <span class="tt-stat-overall-val">${overall}</span>
+            <div class="tt-stat-overall-note">${note}</div>
+          </div>
+        `;
+      })()}
       ${weakList.length ? `
         <div class="tt-stat-weak-box">
           <div class="tt-stat-weak-title">✏️ 常打錯的字（多練習就變強喔！）</div>
@@ -3369,7 +3492,7 @@ function bindEvents() {
     if (!activeLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS) return;
     const nextPayload = buildLocalFallbackReply({
       landmark: activeLandmark,
-      lang: profile?.lang || "zh",
+      lang: activeChatLang || profile?.lang || "zh",
       difficulty: getAutoDifficulty(),
       weakChars: getTopWeakChars(3),
     });
@@ -3757,21 +3880,29 @@ function bindEvents() {
   $("btnRewardWardrobe").addEventListener("click", () => { closeTypingPanel(); openWardrobeModal(); });
   $("btnLeaderboard").addEventListener("click", () => { closePlayerMenu(); toggleLeaderboardDrawer(); });
 
-  $("btnLangToggle").addEventListener("click", async () => {
+  const handleToggleLanguage = async () => {
     if (!profile) return;
+    if (townSettings?.classLangMode === "en_only") {
+      showToast("🔒 老師已開啟本堂「強制英文」模式喔！", 2400);
+      return;
+    }
     profile.lang = profile.lang === "en" ? "zh" : "en";
+    activeChatLang = profile.lang;
     await saveProfile(profile);
     renderHud();
     updateProximity();
     if (panelOpen && activeLandmark) {
       applyDialoguePayload(buildLocalFallbackReply({
         landmark: activeLandmark,
-        lang: profile.lang || "zh",
+        lang: activeChatLang,
         difficulty: getAutoDifficulty(),
         weakChars: getTopWeakChars(3),
       }));
+      if (activeChatLang === "en") showToast("🇬🇧 已切換英文模式：金幣／XP ×1.5 加成！", 2400);
     }
-  });
+  };
+  $("btnLangToggle").addEventListener("click", handleToggleLanguage);
+  $("btnDlgLangToggle")?.addEventListener("click", handleToggleLanguage);
 
   $("btnZhuyinToggle").addEventListener("click", async () => {
     if (!profile) return;

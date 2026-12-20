@@ -4,9 +4,14 @@ import { calcLevelFromXp, getRankTitle, computeClassTypingScore } from "./typing
 const LOCAL_PROFILE_KEY = "typing_town_profile_v1";
 const LOCAL_USERS_KEY = "typing_town_local_users_v1";
 const LOCAL_BOARD_KEY = "typing_town_local_board_v1";
+const LOCAL_SETTINGS_KEY = "tt_town_settings_v1";
 
 const $ = (id) => document.getElementById(id);
 let allStudents = [];
+let townSettings = {
+  classLangMode: "free",
+  sandboxes: { enabled: false, unassignedMode: "own_class", groups: [] },
+};
 let backendOnline = false;
 let currentFilter = "all";
 const selectedUids = new Set();
@@ -41,6 +46,8 @@ async function loadStudents() {
       if (json.ok && Array.isArray(json.players)) {
         backendOnline = true;
         allStudents = json.players;
+        if (json.settings) townSettings = json.settings;
+        renderSettingsPanel();
         renderAll();
         return;
       }
@@ -56,7 +63,110 @@ async function loadStudents() {
   const board = readJson(LOCAL_BOARD_KEY, []);
   board.forEach((b) => { if (b?.uid && !map.has(b.uid)) map.set(b.uid, b); });
   allStudents = [...map.values()];
+  townSettings = readJson(LOCAL_SETTINGS_KEY, townSettings);
+  renderSettingsPanel();
   renderAll();
+}
+
+function getAllDetectedClasses() {
+  const set = new Set();
+  for (const s of allStudents) {
+    if (s.role === "admin") continue;
+    const c = String(s.className || "").trim();
+    if (c) set.add(c);
+  }
+  for (const g of townSettings.sandboxes?.groups || []) {
+    for (const c of g.classes || []) {
+      if (c) set.add(String(c));
+    }
+  }
+  return [...set].sort((a, b) => a.localeCompare(b, "zh-Hant", { numeric: true }));
+}
+
+function updateSettingsSummaryBadge() {
+  const langLabel = townSettings.classLangMode === "en_only"
+    ? "強制英文"
+    : townSettings.classLangMode === "bilingual"
+      ? "雙語輪替"
+      : "自由選擇";
+  const sb = townSettings.sandboxes || {};
+  const sbLabel = sb.enabled ? `沙盒啟用（${(sb.groups || []).length} 組）` : "沙盒關閉";
+  const badge = $("settingsSummaryBadge");
+  if (badge) badge.textContent = `${langLabel} · ${sbLabel}`;
+}
+
+function renderSettingsPanel() {
+  if (!$("setClassLangMode")) return;
+  $("setClassLangMode").value = townSettings.classLangMode || "free";
+  $("setSandboxEnabled").checked = Boolean(townSettings.sandboxes?.enabled);
+  $("setUnassignedMode").value = townSettings.sandboxes?.unassignedMode || "own_class";
+  updateSettingsSummaryBadge();
+
+  const allClasses = getAllDetectedClasses();
+  const groups = townSettings.sandboxes?.groups || [];
+  const assigned = new Set();
+  groups.forEach((g) => (g.classes || []).forEach((c) => assigned.add(String(c))));
+  const unassigned = allClasses.filter((c) => !assigned.has(c));
+
+  const meta = $("sandboxInfoMeta");
+  if (meta) {
+    meta.textContent = allClasses.length
+      ? `偵測 ${allClasses.length} 個班級${unassigned.length ? `（未分組：${unassigned.join("、")}）` : "（全部已分組）"}`
+      : "目前尚未偵測到班級資料，可先手動輸入班級代碼（如 301）";
+  }
+
+  const listEl = $("sandboxGroupsList");
+  if (!listEl) return;
+  if (!groups.length) {
+    listEl.innerHTML = '<div class="muted" style="font-size:0.84rem; padding:6px 2px;">尚未建立沙盒群組；可點上方「⚡ 一鍵按年級分組」、「🏫 一鍵每班獨立」或「＋ 新增群組」。</div>';
+    return;
+  }
+
+  listEl.innerHTML = groups.map((g, gi) => {
+    const gCls = new Set((g.classes || []).map(String));
+    const chipsHtml = allClasses.map((cls) => `
+      <label class="sb-cls-chip">
+        <input type="checkbox" data-sb-chk="${gi}" value="${esc(cls)}" ${gCls.has(cls) ? "checked" : ""} />
+        <span>${esc(cls)}</span>
+      </label>
+    `).join("");
+    return `
+      <div class="sb-group-card" data-sb-idx="${gi}">
+        <div class="sb-group-head">
+          <input type="text" class="adm-input" data-sb-name="${gi}" value="${esc(g.name || "")}" placeholder="群組名稱（如：三年級）" style="max-width:200px; padding:6px 10px;" />
+          <input type="text" class="adm-input" data-sb-extra="${gi}" placeholder="手動補班級（逗號分隔，如 305,306）" style="flex:1; min-width:170px; padding:6px 10px; font-size:0.84rem;" />
+          <button type="button" class="btn btn-danger btn-sm" data-sb-del="${gi}">刪除</button>
+        </div>
+        <div class="sb-class-chips">${chipsHtml || '<span class="muted" style="font-size:0.82rem;">請在上方輸入框填寫班級代碼</span>'}</div>
+      </div>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll("[data-sb-name]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const idx = Number(inp.getAttribute("data-sb-name"));
+      if (townSettings.sandboxes.groups[idx]) townSettings.sandboxes.groups[idx].name = inp.value;
+    });
+  });
+  listEl.querySelectorAll("[data-sb-chk]").forEach((chk) => {
+    chk.addEventListener("change", () => {
+      const idx = Number(chk.getAttribute("data-sb-chk"));
+      const grp = townSettings.sandboxes.groups[idx];
+      if (!grp) return;
+      const set = new Set((grp.classes || []).map(String));
+      if (chk.checked) set.add(chk.value);
+      else set.delete(chk.value);
+      grp.classes = [...set].sort((a, b) => a.localeCompare(b, "zh-Hant", { numeric: true }));
+      renderSettingsPanel();
+    });
+  });
+  listEl.querySelectorAll("[data-sb-del]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-sb-del"));
+      townSettings.sandboxes.groups.splice(idx, 1);
+      renderSettingsPanel();
+    });
+  });
 }
 
 function getFilteredStudents() {
@@ -477,6 +587,91 @@ function bindEvents() {
   });
 
   $("btnRefreshAdmin").addEventListener("click", loadStudents);
+
+  $("setClassLangMode")?.addEventListener("change", (e) => {
+    townSettings.classLangMode = e.target.value;
+    updateSettingsSummaryBadge();
+  });
+  $("setSandboxEnabled")?.addEventListener("change", (e) => {
+    townSettings.sandboxes.enabled = e.target.checked;
+    updateSettingsSummaryBadge();
+  });
+  $("setUnassignedMode")?.addEventListener("change", (e) => {
+    townSettings.sandboxes.unassignedMode = e.target.value;
+  });
+  $("btnSandboxPresetGrade")?.addEventListener("click", () => {
+    const classes = getAllDetectedClasses();
+    if (!classes.length) { toast("目前還沒有班級資料喔！"); return; }
+    const byGrade = new Map();
+    const zhNum = { 1: "一", 2: "二", 3: "三", 4: "四", 5: "五", 6: "六", 7: "七", 8: "八", 9: "九" };
+    for (const cls of classes) {
+      const m = cls.match(/^(\d)/);
+      const gKey = m ? m[1] : "其他";
+      if (!byGrade.has(gKey)) byGrade.set(gKey, []);
+      byGrade.get(gKey).push(cls);
+    }
+    townSettings.sandboxes.groups = [...byGrade.entries()].sort((a, b) => a[0].localeCompare(b[0], "zh-Hant", { numeric: true })).map(([g, list], i) => ({
+      id: `grade_${g}_${i}`,
+      name: zhNum[g] ? `${zhNum[g]}年級` : `${g}組`,
+      classes: list,
+    }));
+    townSettings.sandboxes.enabled = true;
+    renderSettingsPanel();
+    toast("已套用年級分組，請記得按「儲存課堂與沙盒設定」！");
+  });
+  $("btnSandboxPresetClass")?.addEventListener("click", () => {
+    const classes = getAllDetectedClasses();
+    if (!classes.length) { toast("目前還沒有班級資料喔！"); return; }
+    townSettings.sandboxes.groups = classes.map((cls, i) => ({
+      id: `cls_${i + 1}`,
+      name: `${cls} 獨立班`,
+      classes: [cls],
+    }));
+    townSettings.sandboxes.enabled = true;
+    renderSettingsPanel();
+    toast("已套用每班獨立沙盒，請記得按「儲存課堂與沙盒設定」！");
+  });
+  $("btnSandboxAddGroup")?.addEventListener("click", () => {
+    const n = (townSettings.sandboxes.groups || []).length + 1;
+    townSettings.sandboxes.groups.push({ id: `sb_${Date.now().toString(36)}_${n}`, name: `自訂群組 ${n}`, classes: [] });
+    renderSettingsPanel();
+  });
+  $("btnSaveTownSettings")?.addEventListener("click", async () => {
+    // Merge any manually typed class inputs before saving
+    document.querySelectorAll("[data-sb-extra]").forEach((inp) => {
+      const idx = Number(inp.getAttribute("data-sb-extra"));
+      const grp = townSettings.sandboxes.groups[idx];
+      if (!grp) return;
+      const extras = String(inp.value || "").split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
+      if (extras.length) {
+        grp.classes = [...new Set([...(grp.classes || []), ...extras])];
+        inp.value = "";
+      }
+    });
+    const btn = $("btnSaveTownSettings");
+    btn.disabled = true;
+    try {
+      if (backendOnline) {
+        const resp = await fetch("/api/players", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ action: "admin_save_settings", settings: townSettings }),
+        });
+        const j = await resp.json().catch(() => ({}));
+        if (!j.ok) throw new Error(j.error || "儲存失敗");
+        townSettings = j.settings;
+      } else {
+        writeJson(LOCAL_SETTINGS_KEY, townSettings);
+      }
+      renderSettingsPanel();
+      toast("✅ 課堂語言模式與沙盒設定已儲存！");
+    } catch (err) {
+      toast(err?.message || "儲存失敗");
+    } finally {
+      btn.disabled = false;
+    }
+  });
   $("btnExportCsv").addEventListener("click", exportCsv);
   $("btnRefillAllEnergy").addEventListener("click", async () => {
     if (backendOnline) {
@@ -629,15 +824,26 @@ function bindEvents() {
     const allowUpdate = Boolean($("csvAllowUpdate")?.checked);
     try {
       if (backendOnline) {
-        const resp = await fetch("/api/players", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({ action: "admin_bulk_import", users: parsedCsvUsers, passMode, defaultPassword, allowUpdate }),
-        });
-        const json = await resp.json();
-        if (!json.ok) throw new Error(json.error || "匯入失敗");
-        toast(`✅ 匯入完成：新增 ${json.created} 位、更新 ${json.updated || 0} 位、略過 ${json.skipped} 位`);
+        const CHUNK = 40;
+        let created = 0, updated = 0, skipped = 0;
+        const allErrs = [];
+        for (let i = 0; i < parsedCsvUsers.length; i += CHUNK) {
+          const slice = parsedCsvUsers.slice(i, i + CHUNK);
+          btn.textContent = `建立中… ${Math.min(i + slice.length, parsedCsvUsers.length)}/${parsedCsvUsers.length}`;
+          const resp = await fetch("/api/players", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ action: "admin_bulk_import", users: slice, passMode, defaultPassword, allowUpdate }),
+          });
+          const json = await resp.json();
+          if (!json.ok) throw new Error(json.error || "匯入失敗");
+          created += Number(json.created || 0);
+          updated += Number(json.updated || 0);
+          skipped += Number(json.skipped || 0);
+          if (Array.isArray(json.errors)) allErrs.push(...json.errors);
+        }
+        toast(`✅ 匯入完成：新增 ${created} 位、更新 ${updated} 位、略過 ${skipped} 位${allErrs.length ? `（錯誤 ${allErrs.length}）` : ""}`);
       } else {
         const users = readJson(LOCAL_USERS_KEY, {});
         let created = 0, updated = 0, skipped = 0;

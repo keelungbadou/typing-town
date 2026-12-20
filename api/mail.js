@@ -7,6 +7,7 @@ import {
   rtdbSet,
 } from "./_firebase.js";
 import { containsProfanity } from "../js/profanity_filter.js";
+import { canViewerSeePlayer, getTownSettings } from "./_settings.js";
 
 const POSTAGE_COINS = 5;
 
@@ -93,7 +94,8 @@ export default async function handler(req, res) {
           return res.status(400).json({ ok: false, error: "信件內容含有不雅字眼，請修改成友善的話再寄出喔！" });
         }
 
-        const allPlayers = (await rtdbGet("players", {})) || {};
+        const [allPlayersRaw, settings] = await Promise.all([rtdbGet("players", {}), getTownSettings()]);
+        const allPlayers = allPlayersRaw || {};
         const sender = allPlayers[sess.uid];
         if (!sender || (sender.role !== "admin" && (sender.status !== "approved" || Number(sender.sessionVer || 0) !== Number(sess.ver || 0)))) {
           return res.status(401).json({ ok: false, error: "登入狀態已失效，請重新登入" });
@@ -114,6 +116,9 @@ export default async function handler(req, res) {
         }
         if (recipient.uid === sess.uid) {
           return res.status(400).json({ ok: false, error: "不能寄信給自己喔，選一位同學寄信吧！" });
+        }
+        if (sess.role !== "admin" && !canViewerSeePlayer(sender, recipient, settings)) {
+          return res.status(403).json({ ok: false, error: "只能寄信給同一群組的同學喔！" });
         }
 
         const senderCoins = Number(sender.coins || 0);

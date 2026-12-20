@@ -14,6 +14,7 @@ import {
   verifyPassword,
 } from "./_firebase.js";
 import { containsProfanity } from "../js/profanity_filter.js";
+import { canViewerSeePlayer, getTownSettings, saveTownSettings, sanitizeSettings } from "./_settings.js";
 
 function usernameToUid(username) {
   return "u_" + crypto.createHash("sha256").update(String(username).toLowerCase().trim()).digest("hex").slice(0, 16);
@@ -41,7 +42,7 @@ const ALLOWED_SELF_FIELDS = [
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
   "typingStats",
   "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "unlockedPlots", "visitTickets", "rentCollectedAt",
-  "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin", "seenGuide",
+  "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin", "seenGuide", "dailyFirstWin",
 ];
 
 export default async function handler(req, res) {
@@ -52,13 +53,25 @@ export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
       const url = new URL(req.url || "/", "http://127.0.0.1");
+      if (url.searchParams.get("settings") === "1") {
+        const settings = await getTownSettings();
+        res.setHeader("Cache-Control", "public, s-maxage=15, stale-while-revalidate=30");
+        return res.status(200).json({ ok: true, settings });
+      }
       const visitUid = url.searchParams.get("visit");
       if (visitUid) {
         if (!isValidUid(visitUid)) return res.status(400).json({ ok: false, error: "無效的玩家編號" });
         const sess = getSession(req);
-        const target = await rtdbGet(`players/${visitUid}`, null);
+        const [target, settings, viewer] = await Promise.all([
+          rtdbGet(`players/${visitUid}`, null),
+          getTownSettings(),
+          sess && sess.role !== "admin" ? rtdbGet(`players/${sess.uid}`, null) : Promise.resolve(null),
+        ]);
         if (!target || ((target.status === "pending" || target.status === "rejected" || target.hideFromPublic === true) && sess?.role !== "admin")) {
           return res.status(404).json({ ok: false, error: "找不到這位同學的小鎮" });
+        }
+        if (sess && sess.role !== "admin" && !canViewerSeePlayer(viewer || { uid: sess.uid, role: sess.role }, target, settings)) {
+          return res.status(403).json({ ok: false, error: "你們不在同一個沙盒班級群組喔！" });
         }
         return res.status(200).json({
           ok: true,
@@ -80,13 +93,17 @@ export default async function handler(req, res) {
       }
       const wantDir = url.searchParams.get("directory") === "1";
       const wantAdmin = url.searchParams.get("admin") === "1";
-      const allMap = (await rtdbGet("players", {})) || {};
+      const sess = getSession(req);
+      const [allMapRaw, settings] = await Promise.all([rtdbGet("players", {}), getTownSettings()]);
+      const allMap = allMapRaw || {};
+      const viewer = sess ? (sess.role === "admin" ? { uid: sess.uid, role: "admin" } : (allMap[sess.uid] || { uid: sess.uid, role: sess.role })) : null;
       const list = Object.values(allMap).filter(Boolean).map(sanitizePublicPlayer);
       list.sort((a, b) => Number(b.xp || 0) - Number(a.xp || 0));
 
       if (wantDir) {
         const directory = list
           .filter((p) => p.status !== "pending" && p.status !== "rejected" && p.hideFromPublic !== true)
+          .filter((p) => canViewerSeePlayer(viewer, p, settings))
           .map((p) => ({
             uid: p.uid,
             displayName: formatPublicLabel(p),
@@ -94,13 +111,12 @@ export default async function handler(req, res) {
             seatNo: String(p.seatNo || ""),
             role: p.role || "student",
           }));
-        res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
-        return res.status(200).json({ ok: true, directory });
+        res.setHeader("Cache-Control", (settings.sandboxes.enabled || viewer) ? "private, no-store" : "public, s-maxage=30, stale-while-revalidate=60");
+        return res.status(200).json({ ok: true, directory, settings });
       }
 
       if (url.searchParams.get("backup") === "1") {
         res.setHeader("Cache-Control", "private, no-store");
-        const sess = getSession(req);
         if (!sess || sess.role !== "admin") {
           return res.status(403).json({ ok: false, error: "需要管理員權限" });
         }
@@ -112,20 +128,21 @@ export default async function handler(req, res) {
           exportedAt: new Date().toISOString(),
           players: rawPlayers,
           mail: rawMail,
+          settings,
         });
       }
 
       if (wantAdmin) {
         res.setHeader("Cache-Control", "private, no-store");
-        const sess = getSession(req);
         if (!sess || sess.role !== "admin") {
           return res.status(403).json({ ok: false, error: "需要管理員權限" });
         }
-        return res.status(200).json({ ok: true, players: list });
+        return res.status(200).json({ ok: true, players: list, settings });
       }
 
       const publicBoard = list
         .filter((p) => p.status !== "pending" && p.status !== "rejected" && p.hideFromPublic !== true)
+        .filter((p) => canViewerSeePlayer(viewer, p, settings))
         .slice(0, 200)
         .map((p) => ({
         uid: p.uid,
@@ -157,8 +174,8 @@ export default async function handler(req, res) {
         } : null,
         paperDoll: p.paperDoll || null,
       }));
-      res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
-      return res.status(200).json({ ok: true, leaderboard: publicBoard });
+      res.setHeader("Cache-Control", (settings.sandboxes.enabled || viewer) ? "private, no-store" : "public, s-maxage=30, stale-while-revalidate=60");
+      return res.status(200).json({ ok: true, leaderboard: publicBoard, settings });
     }
 
     if (req.method === "POST") {
@@ -166,6 +183,12 @@ export default async function handler(req, res) {
       if (!sess) return res.status(401).json({ ok: false, error: "尚未登入" });
       const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
       const action = String(body.action || "save_self");
+
+      if (action === "admin_save_settings") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const saved = await saveTownSettings(body.settings || {});
+        return res.status(200).json({ ok: true, settings: saved });
+      }
 
       if (action === "admin_set_visibility") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
@@ -192,7 +215,7 @@ export default async function handler(req, res) {
 
       if (action === "admin_batch_status") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
-        const uids = Array.isArray(body.uids) ? body.uids.map(String).filter(isValidUid).slice(0, 300) : [];
+        const uids = Array.isArray(body.uids) ? body.uids.map(String).filter(isValidUid).slice(0, 1000) : [];
         const status = ["approved", "pending", "rejected"].includes(body.status) ? body.status : "";
         if (!uids.length || !status) return res.status(400).json({ ok: false, error: "參數錯誤" });
         for (const uid of uids) {
@@ -203,7 +226,7 @@ export default async function handler(req, res) {
 
       if (action === "admin_bulk_import") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
-        const rawUsers = Array.isArray(body.users) ? body.users.slice(0, 300) : [];
+        const rawUsers = Array.isArray(body.users) ? body.users.slice(0, 1000) : [];
         const passMode = body.passMode === "same_as_username" ? "same_as_username" : "fixed";
         const fixedPass = String(body.defaultPassword || "123456").trim();
         if (passMode === "fixed" && fixedPass.length < 4) {
@@ -281,7 +304,7 @@ export default async function handler(req, res) {
         if (!data || typeof data !== "object" || !data.players || typeof data.players !== "object" || Array.isArray(data.players)) {
           return res.status(400).json({ ok: false, error: "備份檔格式不正確（缺少 players 物件）" });
         }
-        const entries = Object.entries(data.players).slice(0, 500);
+        const entries = Object.entries(data.players).slice(0, 1000);
         let restoredPlayers = 0;
         let restoredMailBoxes = 0;
         for (const [uid, pObj] of entries) {
@@ -290,12 +313,15 @@ export default async function handler(req, res) {
           restoredPlayers++;
         }
         if (data.mail && typeof data.mail === "object" && !Array.isArray(data.mail)) {
-          const mailEntries = Object.entries(data.mail).slice(0, 500);
+          const mailEntries = Object.entries(data.mail).slice(0, 1000);
           for (const [uid, box] of mailEntries) {
             if (!isValidUid(uid) || !box || typeof box !== "object" || Array.isArray(box)) continue;
             await rtdbSet(`mail/${uid}`, box);
             restoredMailBoxes++;
           }
+        }
+        if (data.settings && typeof data.settings === "object") {
+          await saveTownSettings(sanitizeSettings(data.settings));
         }
         return res.status(200).json({ ok: true, restoredPlayers, restoredMailBoxes });
       }
@@ -303,7 +329,7 @@ export default async function handler(req, res) {
       if (action === "admin_delete") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
         const uids = Array.isArray(body.uids)
-          ? body.uids.map(String).filter(isValidUid).slice(0, 300)
+          ? body.uids.map(String).filter(isValidUid).slice(0, 1000)
           : (body.uid && isValidUid(body.uid) ? [String(body.uid)] : []);
         if (!uids.length) return res.status(400).json({ ok: false, error: "缺少有效 uid" });
         for (const uid of uids) {
@@ -443,6 +469,13 @@ export default async function handler(req, res) {
         const norm = patch.unlockedPlots.slice(0, 5).map(Boolean);
         while (norm.length < 5) norm.push(false);
         patch.unlockedPlots = norm;
+      }
+      if (patch.dailyFirstWin !== undefined) {
+        const dfw = patch.dailyFirstWin && typeof patch.dailyFirstWin === "object" ? patch.dailyFirstWin : {};
+        patch.dailyFirstWin = {
+          zh: /^\d{4}-\d{2}-\d{2}$/.test(String(dfw.zh || "")) ? String(dfw.zh) : "",
+          en: /^\d{4}-\d{2}-\d{2}$/.test(String(dfw.en || "")) ? String(dfw.en) : "",
+        };
       }
       await rtdbSet(`players/${sess.uid}`, patch, "PATCH");
       return res.status(200).json({ ok: true });

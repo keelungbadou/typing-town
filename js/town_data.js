@@ -661,6 +661,19 @@ export const GODZILLA_CHANTS = [
   "快去排隊買票",
 ];
 
+export const GODZILLA_CHANTS_EN = [
+  "Go home monster",
+  "Save our town",
+  "Do not stomp",
+  "Type together",
+  "We are brave",
+  "Keep the farm",
+  "Back to sleep",
+  "Be nice today",
+  "Town is safe",
+  "Type so fast",
+];
+
 export const ALL_SHOP_ITEMS = [
   ...TOWN_LANDMARKS.flatMap((l) => l.shopItems || []),
   ...CROP_ITEMS,
@@ -686,6 +699,15 @@ export const RENT_TYPING_SENTENCES = [
   "把桌椅擦得亮晶晶，歡迎再來坐坐。",
   "小小店鋪用心經營，每天都有好心情。",
   "小鎮建築閃閃發亮，感謝大家來玩！",
+];
+
+export const RENT_TYPING_SENTENCES_EN = [
+  "Thank you for coming!",
+  "Have a happy day!",
+  "Welcome to my shop!",
+  "Keep our shop clean.",
+  "Say hi with a smile!",
+  "Good job typing today!",
 ];
 
 // 小鎮場景佈置商店（用打字購買，直接擺進 3D 紙雕小鎮！）
@@ -728,6 +750,7 @@ export const DECOR_SHOP_ITEMS = [
 
 export const TOWN_QUESTS = [
   { id: "q_talk_3", titleZh: "和 3 位店長聊聊天", titleEn: "Chat 3 times with shopkeepers", target: 3, rewardCoins: 50, rewardXp: 60, metric: "rounds" },
+  { id: "q_en_3", titleZh: "用英文完成 3 句對話", titleEn: "Complete 3 English chats", target: 3, rewardCoins: 75, rewardXp: 90, metric: "en_rounds" },
   { id: "q_bakery", titleZh: "去麵包店買 1 個麵包", titleEn: "Buy 1 bread at the Bakery", target: 1, rewardCoins: 35, rewardXp: 40, metric: "bought_bakery" },
   { id: "q_bookshop", titleZh: "去書局買 1 本書", titleEn: "Buy 1 book at the Bookshop", target: 1, rewardCoins: 45, rewardXp: 55, metric: "bought_bookshop" },
   { id: "q_chars_40", titleZh: "累積打出 40 個字", titleEn: "Type 40 characters", target: 40, rewardCoins: 60, rewardXp: 80, metric: "chars" },
