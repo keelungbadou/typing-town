@@ -5679,8 +5679,13 @@
         lbl.innerHTML = `<span class="pl-rank-tag" style="background:${item.badgeBg}; border-color:${item.badgeBorder}; color:${item.badgeColor};">${escHtml(item.nobilityTitle || "平民")}</span><span class="pl-name">${escHtml(item.label)}</span>`;
       }
       wrap.appendChild(heartsEl); wrap.appendChild(bubble); wrap.appendChild(lbl);
+      if (gameMode && !item.isMe) {
+        wrap.style.opacity = "0";
+        wrap.style.pointerEvents = "none";
+      }
       labelsLayer.appendChild(wrap);
       doll.wrapEl = wrap; doll.bubbleEl = bubble; doll.labelEl = lbl;
+      if (gameMode && !item.isMe) doll._lastVis = false;
     }
 
     const clearTheaterBubbles = (exceptDoll = null) => {
@@ -10417,21 +10422,29 @@
 
       // Project visible residents to crisp GPU-composited DOM nameplates (zero layout reflow, skip redundant style writes!)
       const inTheater = Boolean(godzillaEvent || theaterEvent);
+      const myDollRef = gameMode ? (dolls.find((dd) => dd.item?.isMe) || dolls[0] || null) : null;
+      const peerRevealDistSq = 7.5 * 7.5;
       for (let i = 0; i < dolls.length; i++) {
         const d = dolls[i];
         if (d._lastTheater !== inTheater) {
           d.wrapEl.classList.toggle("is-theater-mode", inTheater);
           d._lastTheater = inTheater;
         }
-        if (alienVisit || hideDolls || !d.root.visible || (inTheater && d.bubbleTimer <= 0)) {
-          if (d._lastVis !== false) { d.wrapEl.style.opacity = "0"; d._lastVis = false; }
+        let nearPeer = true;
+        if (gameMode && myDollRef && d !== myDollRef && !d.item?.isMe) {
+          const dx = d.root.position.x - myDollRef.root.position.x;
+          const dz = d.root.position.z - myDollRef.root.position.z;
+          nearPeer = (dx * dx + dz * dz) <= peerRevealDistSq || i === activeFocus || d.bubbleTimer > 0;
+        }
+        if (alienVisit || hideDolls || !d.root.visible || !nearPeer || (inTheater && d.bubbleTimer <= 0)) {
+          if (d._lastVis !== false) { d.wrapEl.style.opacity = "0"; d.wrapEl.style.pointerEvents = "none"; d._lastVis = false; }
           continue;
         }
         const effScale = d.dollScale ? (d.root.scale.x / d.dollScale) : 1;
         projVec.set(d.root.position.x, d.root.position.y + (d.bodyPivot.position.y + d.headWorldOffset) * effScale, d.root.position.z);
         projVec.project(camera);
         if (projVec.z > 1 || projVec.x < -1.15 || projVec.x > 1.15 || projVec.y < -1.15 || projVec.y > 1.15) {
-          if (d._lastVis !== false) { d.wrapEl.style.opacity = "0"; d._lastVis = false; }
+          if (d._lastVis !== false) { d.wrapEl.style.opacity = "0"; d.wrapEl.style.pointerEvents = "none"; d._lastVis = false; }
           continue;
         }
         const padX = (godzillaEvent || theaterEvent) ? Math.min(150, stageW * 0.24) : 0;
@@ -10448,7 +10461,7 @@
         }
         const hasBubble = d.bubbleTimer > 0 ? 400 : 0;
         const zDepth = Math.round((1 - projVec.z) * 1000) + hasBubble + (i === activeFocus ? 500 : (i === 0 ? 220 : 0));
-        if (d._lastVis !== true) { d.wrapEl.style.opacity = ""; d._lastVis = true; }
+        if (d._lastVis !== true) { d.wrapEl.style.opacity = ""; d.wrapEl.style.pointerEvents = ""; d._lastVis = true; }
         if (d._lastSx !== sx || d._lastSy !== sy) {
           d.wrapEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
           d._lastSx = sx; d._lastSy = sy;
