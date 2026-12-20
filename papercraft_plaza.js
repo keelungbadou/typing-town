@@ -11029,13 +11029,12 @@
     overlay.innerHTML = `
       <div class="pdw-modal" role="dialog" aria-modal="true" aria-label="我的衣櫥">
         <div class="pdw-head">
-          <div>
-            <h3 class="pdw-title">🎨 我的衣櫥商店</h3>
-            <p class="pdw-sub" data-pdw-sub="1"><span>持有 <b class="pdw-coin-val">🪙 ${liveCoins.toLocaleString()} 金幣</b></span> · <span>榮譽 <b>${userXp.toLocaleString()} XP</b></span> · <span>已擁有 <b>${countOwned()}/${allItems.length}</b> 件</span>${typingOnly ? "<span>（打字試穿／購買）</span>" : "<span>（點擊可自由試穿）</span>"}</p>
-          </div>
-          <div class="pdw-head-actions">
-            <button type="button" class="pdw-tuner-toggle" data-pdw-toggle-tuner="1" aria-pressed="false">✏️ 編輯角色</button>
-            <button type="button" class="pdw-close-btn" data-pdw-close="1" aria-label="關閉">✕</button>
+          <div class="pdw-head-main">
+            <div class="pdw-title-row">
+              <h3 class="pdw-title">🎨 我的衣櫥商店</h3>
+              <button type="button" class="pdw-close-btn" data-pdw-close="1" aria-label="關閉">✕</button>
+            </div>
+            <p class="pdw-sub" data-pdw-sub="1"><span class="pdw-sub-row"><b class="pdw-coin-val">🪙 ${liveCoins.toLocaleString()} 金幣</b><b class="pdw-xp-val">⭐ ${userXp.toLocaleString()} XP</b></span><span class="pdw-sub-owned">已擁有 <b>${countOwned()}/${allItems.length}</b> 件${typingOnly ? "（打字試穿／購買）" : "（點擊試穿）"}</span></p>
           </div>
         </div>
         <div class="pdw-body">
@@ -11089,6 +11088,7 @@
         <div class="pdw-foot">
           <div class="pdw-foot-left">
             <button type="button" class="pdw-btn-ghost" data-pdw-rand="1">🎲 隨機穿搭</button>
+            <button type="button" class="pdw-tuner-toggle" data-pdw-toggle-tuner="1" aria-pressed="false">✏️ 編輯</button>
             <div class="pdw-lock-notice hidden" data-pdw-lock-notice="1"></div>
           </div>
           <div class="pdw-foot-right">
@@ -11335,7 +11335,7 @@
     const subLineEl = overlay.querySelector("[data-pdw-sub]");
     const refreshHeaderSub = () => {
       if (!subLineEl) return;
-      subLineEl.innerHTML = `持有 <b class="pdw-coin-val">🪙 ${liveCoins.toLocaleString()} 星幣</b> · 榮譽 <b>${userXp.toLocaleString()} XP</b> · 已擁有 <b>${countOwned()}/${allItems.length}</b> 件（點擊可自由試穿）`;
+      subLineEl.innerHTML = `<span class="pdw-sub-row"><b class="pdw-coin-val">🪙 ${liveCoins.toLocaleString()} 金幣</b><b class="pdw-xp-val">⭐ ${userXp.toLocaleString()} XP</b></span><span class="pdw-sub-owned">已擁有 <b>${countOwned()}/${allItems.length}</b> 件${typingOnly ? "（打字試穿／購買）" : "（點擊試穿）"}</span>`;
     };
 
     let wcAtlases = null;
@@ -11735,7 +11735,7 @@
     const setEditMode = (next) => {
       editMode = Boolean(next);
       if (tunerToggleBtn) {
-        tunerToggleBtn.textContent = editMode ? "💾 儲存角色" : "✏️ 編輯角色";
+        tunerToggleBtn.textContent = editMode ? "💾 儲存" : "✏️ 編輯";
         tunerToggleBtn.classList.toggle("is-active", editMode);
         tunerToggleBtn.setAttribute("aria-pressed", String(editMode));
       }

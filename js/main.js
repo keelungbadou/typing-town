@@ -278,9 +278,9 @@ function renderHud() {
   const redDot = `<span class="tt-notif-dot" aria-hidden="true"></span>`;
   $("btnQuests").innerHTML = hasClaimable ? `📜 任務 ${redDot}` : "📜 任務";
   if ($("btnFarm")) $("btnFarm").innerHTML = readyCropCount > 0 ? `🌱 農田 ${redDot}` : "🌱 農田";
-  $("hudMenuBadge").innerHTML = (hasClaimable || readyCropCount > 0) ? `☰ 選單 ${redDot}` : "☰ 選單";
+  $("hudMenuBadge").innerHTML = (hasClaimable || readyCropCount > 0) ? `☰ ${redDot}` : "☰";
 
-  $("langToggleLabel").textContent = profile.lang === "en" ? "🌐 英文（換中）" : "🌐 中文（換英）";
+  $("langToggleLabel").textContent = profile.lang === "en" ? "🌐 語言(英)" : "🌐 語言(中)";
   $("btnLangToggle")?.classList.toggle("active", profile.lang === "en");
   if ($("btnLangToggle")) $("btnLangToggle").title = profile.lang === "en" ? "目前：英文＋中譯" : "目前：中文";
   const zOn = profile.zhuyin !== false;
@@ -289,6 +289,7 @@ function renderHud() {
   $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音：開" : "ㄅ 注音：關";
   $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
   $("btnAdminPanelLink")?.classList.toggle("hidden", profile.role !== "admin");
+  $("versionBadge")?.classList.toggle("hidden", profile.role !== "admin");
   const logoutSpan = document.querySelector("#btnLogout span");
   if (logoutSpan) logoutSpan.textContent = isGuestProfile(profile) ? "換人玩 / 離開" : "登出帳號";
   syncAdminFpsMeter();
@@ -1763,13 +1764,10 @@ function renderShopItems(typed = "") {
       <div class="tt-shop-card ${isMatch ? "is-match" : ""}">
         <div class="tt-shop-head">
           <span class="tt-shop-emoji">${it.emoji}</span>
-          <span>${escapeHtml(nm)}</span>
+          <span class="tt-shop-name">${escapeHtml(nm)}</span>
+          <span class="tt-shop-price">🪙 ${it.price}</span>
         </div>
         <div class="tt-shop-desc">${escapeHtml(it.descZh)}</div>
-        <div class="tt-shop-foot">
-          <span class="tt-shop-price">🪙 ${it.price}</span>
-          <span class="tt-shop-type-hint">打「${escapeHtml(nm)}」</span>
-        </div>
       </div>
     `;
   }).join("");
@@ -2157,16 +2155,19 @@ function openQuestsModal(typed = "") {
     return `
       <div class="tt-item-row ${claimed || ready || isMatch ? "is-done" : ""}">
         <span class="tt-num-inline">${idx + 1}</span>
-        <div style="flex:1;">
+        <div style="flex:1; min-width:0;">
           <div class="tt-item-title">${escapeHtml(q.titleZh)}</div>
-          <div class="tt-item-sub">進度：${cur} / ${q.target} ｜ 獎勵：+${q.rewardCoins} 🪙、+${q.rewardXp} XP</div>
-          <div class="tt-quest-bar"><div class="tt-quest-fill" style="width:${pct}%"></div></div>
+          <div class="tt-item-sub">獎勵：<span style="white-space:nowrap;">+${q.rewardCoins} 🪙</span>、<span style="white-space:nowrap;">+${q.rewardXp} XP</span></div>
+          <div class="tt-quest-prog-row">
+            <div class="tt-quest-bar"><div class="tt-quest-fill" style="width:${pct}%"></div></div>
+            <span class="tt-quest-cnt">${cur} / ${q.target}</span>
+          </div>
         </div>
         ${claimed
           ? '<span class="tt-badge">已領取</span>'
           : ready
             ? `<span class="tt-shop-type-hint">打「領取 ${idx + 1}」</span>`
-            : '<span class="muted">進行中</span>'}
+            : ""}
       </div>
     `;
   }).join("");
@@ -2245,7 +2246,7 @@ function openBagModal(typed = "") {
     .map(([id, qty]) => ({ item: ALL_SHOP_ITEMS.find((x) => x.id === id), qty }))
     .filter((x) => Boolean(x.item));
 
-  const PAGE_SIZE = 9;
+  const PAGE_SIZE = window.innerWidth <= 640 ? 6 : 9;
   const totalPages = Math.max(1, Math.ceil(ownedEntries.length / PAGE_SIZE));
   if (bagPage >= totalPages) bagPage = totalPages - 1;
   if (bagPage < 0) bagPage = 0;
@@ -2309,7 +2310,7 @@ async function handleBagTypingSubmit(rawValue) {
     .filter(([, qty]) => qty > 0)
     .map(([id, qty]) => ({ item: ALL_SHOP_ITEMS.find((x) => x.id === id), qty }))
     .filter((x) => Boolean(x.item));
-  const slice = ownedEntries.slice(bagPage * 9, bagPage * 9 + 9);
+  const slice = ownedEntries.slice(bagPage * (window.innerWidth <= 640 ? 6 : 9), bagPage * (window.innerWidth <= 640 ? 6 : 9) + (window.innerWidth <= 640 ? 6 : 9));
 
   // Direct 2-button mode: Use or Sell by typing ONLY the full item name!
   if (bagActionMode === "sell") {

@@ -3249,3 +3249,322 @@ body.has-touch .tt-move-hint-bar {
     padding: 12px 14px !important;
   }
 }
+
+/* === 9-Point Mobile Screenshot Polish (v16) === */
+/* Item 4: keep 語言(中) / 語言(英) crisp single line */
+#btnLangToggle {
+  white-space: nowrap !important;
+}
+/* Item 5: quest progress bar + count on same row */
+.tt-quest-prog-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+.tt-quest-prog-row .tt-quest-bar {
+  flex: 1 1 auto;
+  margin-top: 0;
+}
+.tt-quest-cnt {
+  flex-shrink: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #3d7a6e;
+  white-space: nowrap;
+}
+/* Item 7: shop price aligned right on title row */
+.tt-shop-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.tt-shop-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tt-shop-head .tt-shop-price {
+  margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #9c6216;
+}
+/* Item 9: Wardrobe header, XP right-aligned with coins, edit button beside random, fix tab overlap */
+.pdw-head {
+  display: block !important;
+}
+.pdw-head-main {
+  width: 100%;
+}
+.pdw-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.pdw-title {
+  white-space: nowrap !important;
+  margin: 0;
+  font-size: clamp(1rem, 4.4vw, 1.24rem) !important;
+}
+.pdw-sub {
+  display: flex !important;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0 !important;
+  width: 100%;
+}
+.pdw-sub-row {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  white-space: nowrap;
+}
+.pdw-xp-val {
+  color: #3d7a6e;
+  white-space: nowrap;
+}
+.pdw-sub-owned {
+  font-size: 0.8rem;
+  opacity: 0.82;
+}
+.pdw-foot-left {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pdw-preview-col {
+  height: auto !important;
+  overflow: visible !important;
+}
+.pdw-tabs {
+  position: relative !important;
+  z-index: 2;
+  margin-top: 8px !important;
+  margin-bottom: 6px !important;
+}
+.pdw-picker-col {
+  position: relative !important;
+  z-index: 1;
+}
+
+@media (max-width: 640px) {
+  /* Item 2: sleek compact single-bar top player HUD, non-wrapping hamburger */
+  .tt-player-menu-anchor {
+    position: static !important;
+    width: 100%;
+  }
+  .tt-player-pill {
+    width: 100% !important;
+    padding: 7px 10px !important;
+    gap: 8px !important;
+    align-items: center !important;
+  }
+  .tt-rank-ico {
+    font-size: 1.35rem !important;
+    flex-shrink: 0;
+  }
+  .tt-player-meta {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    gap: 2px !important;
+  }
+  .tt-player-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap !important;
+    min-width: 0;
+  }
+  #hudName {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap !important;
+    font-size: 0.96rem !important;
+  }
+  #hudLevel {
+    flex-shrink: 0;
+    white-space: nowrap !important;
+    font-size: 0.78rem !important;
+    padding: 1px 7px !important;
+  }
+  .tt-player-sub {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 2px 8px !important;
+    font-size: 0.78rem !important;
+    line-height: 1.35 !important;
+  }
+  .tt-player-sub > span {
+    white-space: nowrap !important;
+  }
+  #hudMenuBadge {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 38px;
+    height: 38px;
+    padding: 0 8px !important;
+    border-radius: 12px;
+    background: #f2ece2;
+    font-size: 1.15rem !important;
+    line-height: 1 !important;
+  }
+
+  /* Item 3: move leaderboard + scenic preview buttons cleanly to bottom center */
+  .tt-hud-left-group {
+    position: fixed !important;
+    left: 50% !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
+    transform: translateX(-50%) !important;
+    z-index: 44 !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    max-width: calc(100vw - 16px);
+  }
+  .tt-hud-left-group .tt-lb-trigger,
+  .tt-hud-left-group .tt-scenic-btn {
+    padding: 7px 11px !important;
+    font-size: 0.85rem !important;
+    white-space: nowrap !important;
+    box-shadow: 0 6px 18px rgba(32, 26, 20, 0.22);
+  }
+  /* Lift virtual joystick & action button above the bottom leaderboard/scenic bar */
+  .tt-joystick {
+    bottom: max(62px, env(safe-area-inset-bottom, 0px) + 54px) !important;
+  }
+  .tt-touch-action-btn {
+    bottom: max(68px, env(safe-area-inset-bottom, 0px) + 58px) !important;
+  }
+  /* Open leaderboard drawer neatly above bottom buttons */
+  .tt-hud .tt-lb-top-left .lb-list-drawer {
+    bottom: max(62px, env(safe-area-inset-bottom, 0px) + 54px) !important;
+  }
+
+  /* Item 6: Bag 6-slot compact layout without vertical scrollbar */
+  #bagModal .tt-modal-card {
+    padding: 12px 12px !important;
+    max-height: 92dvh;
+  }
+  .tt-bag-energy {
+    padding: 5px 10px !important;
+    margin-bottom: 8px !important;
+    font-size: 0.88rem !important;
+  }
+  .tt-bag-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .tt-bag-slot {
+    min-height: 96px !important;
+    padding: 8px 6px !important;
+    gap: 2px !important;
+  }
+  .tt-bag-emoji {
+    font-size: 1.45rem !important;
+  }
+  .tt-bag-desc {
+    font-size: 0.76rem !important;
+    line-height: 1.3 !important;
+  }
+
+  /* Item 7: Shop panel stretches to avoid Y-scroll, compact header & cards */
+  .tt-rpg-overlay {
+    max-height: 96dvh !important;
+    bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
+    gap: 6px !important;
+  }
+  .tt-rpg-portrait-wrap {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100%;
+    padding: 0 4px;
+  }
+  .tt-rpg-portrait-stage {
+    width: 54px !important;
+    height: 54px !important;
+    border-radius: 14px !important;
+    flex-shrink: 0;
+  }
+  .tt-rpg-portrait-name {
+    font-size: 0.86rem !important;
+    padding: 3px 10px !important;
+  }
+  .tt-bonus-tip {
+    margin: 0 0 0 auto !important;
+    font-size: 0.8rem !important;
+    padding: 4px 9px !important;
+  }
+  .tt-typing-panel.tt-rpg-box {
+    max-height: 82dvh !important;
+    padding: 12px 12px !important;
+  }
+  .tt-shop-grid {
+    gap: 8px !important;
+  }
+  .tt-shop-card {
+    padding: 10px 12px !important;
+    gap: 4px !important;
+  }
+  .tt-shop-desc {
+    font-size: 0.84rem !important;
+    line-height: 1.4 !important;
+  }
+
+  /* Item 8: Decor editor dock pinned to TOP, single-row horizontal scroll palette */
+  .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock {
+    top: max(8px, env(safe-area-inset-top, 0px)) !important;
+    bottom: auto !important;
+    max-height: 44dvh !important;
+    padding: 10px 12px !important;
+    gap: 8px !important;
+    border-radius: 18px !important;
+  }
+  .tt-plaza-fullscreen #plazaEditorSelText {
+    font-size: 0.86rem !important;
+    line-height: 1.4 !important;
+  }
+  .tt-plaza-fullscreen .plaza-editor-palette {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    gap: 8px !important;
+    padding: 2px 2px 6px !important;
+    grid-template-columns: none !important;
+  }
+  .tt-plaza-fullscreen .plaza-ed-add-btn {
+    flex: 0 0 88px !important;
+    min-height: 74px !important;
+    padding: 8px 6px !important;
+  }
+  .tt-plaza-fullscreen .plaza-ed-ico {
+    font-size: 1.55rem !important;
+  }
+  .tt-plaza-fullscreen .plaza-ed-name {
+    font-size: 0.9rem !important;
+    line-height: 1.3 !important;
+    white-space: nowrap !important;
+  }
+  .tt-plaza-fullscreen .plaza-ed-price {
+    font-size: 0.78rem !important;
+    white-space: nowrap !important;
+  }
+}
