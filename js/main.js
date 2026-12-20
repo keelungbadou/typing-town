@@ -538,7 +538,10 @@ function updateVisitUi() {
   const isVisiting = Boolean(visitingPlayer);
   $("visitBanner")?.classList.toggle("hidden", !isVisiting);
   if (isVisiting) {
-    $("visitBannerText").textContent = `👀 正在參觀「${visitingPlayer.displayName || "同學"}」的小鎮（只能走動）`;
+    const nm = visitingPlayer.displayName || "同學";
+    $("visitBannerText").textContent = isTouchDevice
+      ? `👀 參觀中：${nm}（唯讀）`
+      : `👀 正在參觀「${nm}」的小鎮（只能走動）`;
     if ($("visitTicketsLeft")) $("visitTicketsLeft").textContent = `🎫 剩 ${profile?.visitTickets || 0} 次`;
   }
   ["btnQuests", "btnBag", "btnFarm", "btnDecor", "btnWardrobe"].forEach((id) => {
@@ -1046,7 +1049,7 @@ function switchDlgTab(tab) {
     $("shopTypingInput").value = "";
     $("shopFeedback").textContent = "";
     renderShopItems("");
-    setTimeout(() => $("shopTypingInput")?.focus(), 40);
+    if (!isTouchDevice) setTimeout(() => $("shopTypingInput")?.focus(), 40);
   } else if (isFarm) {
     $("farmTypingInput").value = "";
     $("farmFeedback").textContent = "";
@@ -1057,7 +1060,7 @@ function switchDlgTab(tab) {
       }
       plaza?.setFarmPlotsVisual?.(profile?.farmPlots || [], getUnlockedPlots());
     }, 1000);
-    setTimeout(() => $("farmTypingInput")?.focus(), 40);
+    if (!isTouchDevice) setTimeout(() => $("farmTypingInput")?.focus(), 40);
   } else if (isStation) {
     prepareStationView("");
   } else if (isMailSend) {
@@ -1065,7 +1068,7 @@ function switchDlgTab(tab) {
   } else if (isMailInbox) {
     loadMailInboxView();
   } else {
-    setTimeout(() => $("typingInput")?.focus(), 40);
+    if (!isTouchDevice) setTimeout(() => $("typingInput")?.focus(), 40);
   }
 }
 
@@ -1084,7 +1087,7 @@ async function prepareStationView(filterText = "") {
   stationPage = 0;
   stationSearchQuery = String($("stationSearchInput")?.value || "").trim();
   renderStationFriends(filterText);
-  setTimeout(() => $("stationTypingInput")?.focus(), 40);
+  if (!isTouchDevice) setTimeout(() => $("stationTypingInput")?.focus(), 40);
 }
 
 function getStationFilteredPage() {
@@ -1171,7 +1174,7 @@ async function prepareMailSendView() {
   const dir = await fetchDirectory(profile);
   mailRecipientsCache = dir.filter((p) => p.uid && p.uid !== profile.uid);
   renderMailRecipientSuggestions($("mailToInput")?.value || "");
-  setTimeout(() => $("mailToInput")?.focus(), 40);
+  if (!isTouchDevice) setTimeout(() => $("mailToInput")?.focus(), 40);
 }
 
 function renderMailRecipientSuggestions(filterText = "") {
@@ -1375,7 +1378,7 @@ function renderFieldPlotModal() {
     <div class="tt-field-bar"><div class="tt-field-fill" style="width:${info.pct}%;"></div></div>
     <div class="tt-field-goal">${escapeHtml(fieldGoalSentence)}</div>
   `;
-  if (inputEl) inputEl.placeholder = "打出上面的句子加快作物長大…";
+  if (inputEl) inputEl.placeholder = "打上面的句子加速…";
 }
 
 function openFieldPlotModal(idx) {
@@ -1394,7 +1397,7 @@ function openFieldPlotModal(idx) {
     renderFieldPlotModal();
     plaza?.setFarmPlotsVisual?.(profile?.farmPlots || [], getUnlockedPlots());
   }, 1500);
-  setTimeout(() => $("fieldTypingInput")?.focus(), 40);
+  if (!isTouchDevice) setTimeout(() => $("fieldTypingInput")?.focus(), 40);
 }
 
 async function handleFieldTypingSubmit(rawValue) {
@@ -1566,7 +1569,7 @@ function renderFarmPlots(typed = "") {
     const stageIco = ready ? (crop?.emoji || "🌾") : pct >= 65 ? "🌿" : pct >= 30 ? "🌱" : "🌰";
     const stageLabel = ready
       ? `<span class="tt-cmd-chip">收成</span>`
-      : `<span>成長 ${pct}%（走到田裡打字加速）</span>`;
+      : `<span>成長 ${pct}%</span><small style="opacity:.75;">田裡打字加速</small>`;
     const hl = ready && norm && "收成".startsWith(norm);
     cards.push(`
       <div class="tt-farm-card ${ready ? "is-ready" : ""}${hl ? " is-match" : ""}">
@@ -1714,7 +1717,7 @@ function openDecorModal(typed = "") {
       </div>
     `;
   }).join("");
-  setTimeout(() => $("decorTypingInput")?.focus(), 40);
+  if (!isTouchDevice) setTimeout(() => $("decorTypingInput")?.focus(), 40);
 }
 
 async function handleDecorTypingSubmit(rawValue) {
@@ -1771,7 +1774,7 @@ function renderShopItems(typed = "") {
     `;
   }).join("");
   if (items.length > 0 && $("shopTypingInput")) {
-    $("shopTypingInput").placeholder = `打出完整商品名稱，按 Enter 結帳…`;
+    $("shopTypingInput").placeholder = `打出商品名稱結帳…`;
   }
 }
 
@@ -1874,7 +1877,7 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   });
   applyDialoguePayload(payload);
   renderPortrait(landmark, "happy");
-  if (autoTab === "chat") setTimeout(() => $("typingInput")?.focus(), 40);
+  if (autoTab === "chat" && !isTouchDevice) setTimeout(() => $("typingInput")?.focus(), 40);
 }
 
 function closeTypingPanel() {
@@ -2169,7 +2172,7 @@ function openQuestsModal(typed = "") {
   }).join("");
   if (fb && !fb.dataset.keep) fb.textContent = "";
   if (fb) delete fb.dataset.keep;
-  setTimeout(() => $("questTypingInput")?.focus(), 40);
+  if (!isTouchDevice) setTimeout(() => $("questTypingInput")?.focus(), 40);
 }
 
 async function handleQuestTypingSubmit(rawValue) {
@@ -2255,8 +2258,8 @@ function openBagModal(typed = "") {
   $("tabBagSell")?.classList.toggle("active", isSellMode);
   if ($("bagTypingInput")) {
     $("bagTypingInput").placeholder = isSellMode
-      ? "打出完整作物名稱即可賣出…"
-      : "打出完整道具名稱即可使用…";
+      ? "打作物名稱賣出…"
+      : "打道具名稱使用…";
   }
   const slotsHtml = [];
   for (let i = 0; i < PAGE_SIZE; i++) {
@@ -2295,7 +2298,7 @@ function openBagModal(typed = "") {
 
   if (fb && !fb.dataset.keep) fb.textContent = "";
   if (fb) delete fb.dataset.keep;
-  setTimeout(() => $("bagTypingInput")?.focus(), 40);
+  if (!isTouchDevice) setTimeout(() => $("bagTypingInput")?.focus(), 40);
 }
 
 async function handleBagTypingSubmit(rawValue) {
@@ -3022,33 +3025,33 @@ function bindEvents() {
     onCancel: () => {},
   });
 
-  attachImeSafeInput($("mailInboxCmdInput"), {
-    onSubmit: async (val) => {
-      const cmd = String(val || "").trim();
-      const fb = $("mailInboxFeedback");
-      if (cmd === "整理" || cmd === "重新整理") {
+  const runMailInboxCmd = async (val) => {
+    const cmd = String(val || "").trim();
+    const fb = $("mailInboxFeedback");
+    if (cmd === "整理" || cmd === "重新整理") {
+      $("mailInboxCmdInput").value = "";
+      await loadMailInboxView();
+      if (fb) { fb.textContent = "🔄 已更新信箱！"; fb.classList.remove("is-err"); }
+      return;
+    }
+    const dm = cmd.match(/^刪除\s*(\d+)$/);
+    if (dm) {
+      const idx = Number(dm[1]) - 1;
+      if (idx >= 0 && idx < inboxCache.length) {
+        await deleteTownMail(inboxCache[idx].id);
         $("mailInboxCmdInput").value = "";
         await loadMailInboxView();
-        if (fb) { fb.textContent = "🔄 已更新信箱！"; fb.classList.remove("is-err"); }
+        if (fb) { fb.textContent = `🗑️ 已刪除第 ${idx + 1} 封信`; fb.classList.remove("is-err"); }
         return;
       }
-      const dm = cmd.match(/^刪除\s*(\d+)$/);
-      if (dm) {
-        const idx = Number(dm[1]) - 1;
-        if (idx >= 0 && idx < inboxCache.length) {
-          await deleteTownMail(inboxCache[idx].id);
-          $("mailInboxCmdInput").value = "";
-          await loadMailInboxView();
-          if (fb) { fb.textContent = `🗑️ 已刪除第 ${idx + 1} 封信`; fb.classList.remove("is-err"); }
-          return;
-        }
-      }
-      if (fb) {
-        fb.textContent = "請打「刪除 1」刪信，或打「整理」重整信箱！";
-        fb.classList.add("is-err");
-      }
-    },
-  });
+    }
+    if (fb) {
+      fb.textContent = "請打「刪除 1」刪信，或打「整理」重整信箱！";
+      fb.classList.add("is-err");
+    }
+  };
+  attachImeSafeInput($("mailInboxCmdInput"), { onSubmit: runMailInboxCmd });
+  $("btnSubmitMailInbox")?.addEventListener("click", () => runMailInboxCmd($("mailInboxCmdInput")?.value || ""));
 
   attachImeSafeInput($("decorTypingInput"), {
     onProgress: (val) => openDecorModal(val),

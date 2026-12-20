@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>紙雕小鎮：打字物語</title>
   <meta name="theme-color" content="#3d7a6e" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -176,7 +176,7 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="請打出上面的練習句子，或打任何你想跟店長講的話！"
+            placeholder="打出上面的句子或想說的話…"
           />
           <button type="button" id="btnSubmitTyping" class="tt-btn-primary">送出</button>
         </div>
@@ -193,7 +193,7 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="打出完整商品名稱，按 Enter 結帳…"
+            placeholder="打出商品名稱結帳…"
           />
           <button type="button" id="btnSubmitShop" class="tt-btn-primary">購買</button>
         </div>
@@ -246,7 +246,7 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="下面打「搭車 1」或同學名字"
+            placeholder="打「搭車 1」或同學名字"
           />
           <button type="button" id="btnSubmitStation" class="tt-btn-primary">搭車</button>
         </div>
@@ -264,7 +264,7 @@
                 id="mailToInput"
                 class="tt-typing-input tt-mail-input"
                 autocomplete="off"
-                placeholder="輸入同學姓名（看下方名單）…"
+                placeholder="輸入同學姓名…"
               />
               <div id="mailRecipientList" class="tt-mail-suggest"></div>
             </div>
@@ -296,6 +296,7 @@
         <div id="mailInboxList" class="tt-mail-inbox-list"></div>
         <div class="tt-input-bar" style="margin-top:8px;">
           <input type="text" id="mailInboxCmdInput" class="tt-typing-input" autocomplete="off" placeholder="刪除 1／整理" />
+          <button type="button" id="btnSubmitMailInbox" class="tt-btn-primary">送出</button>
         </div>
         <div id="mailInboxFeedback" class="tt-feedback"></div>
       </div>
@@ -325,7 +326,7 @@
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
-          placeholder="打出物件名稱購買並擺進小鎮……"
+          placeholder="打出物件名稱購買…"
         />
         <button type="button" id="btnSubmitDecor" class="tt-btn-primary">購買</button>
       </div>
@@ -383,7 +384,7 @@
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
-          placeholder="打出完整道具名稱即可使用…"
+          placeholder="打道具名稱使用…"
         />
         <button type="button" id="btnSubmitBag" class="tt-btn-primary">送出</button>
       </div>
@@ -397,7 +398,7 @@
       <div class="tt-brand">
         <div class="tt-brand-ico">🏘️</div>
         <div>
-          <h1 class="hand-title">紙雕小鎮：打字物語</h1>
+          <h1 class="hand-title">紙雕小鎮：<wbr><span style="white-space:nowrap;">打字物語</span></h1>
         </div>
       </div>
 
@@ -410,11 +411,11 @@
       <form id="authForm" class="tt-form">
         <input type="text" id="authDisplayName" class="hidden" placeholder="學生姓名／暱稱" />
         <input type="text" id="authEmail" class="hidden" placeholder="帳號" autocomplete="username" />
-        <input type="password" id="authPassword" class="hidden" placeholder="密碼（註冊至少 6 個字）" autocomplete="current-password" />
+        <input type="password" id="authPassword" class="hidden" placeholder="密碼（至少 6 字）" autocomplete="current-password" />
         <div id="guestBox" class="tt-guest-box">
-          <input type="text" id="guestNickname" maxlength="16" placeholder="輸入試玩暱稱（不同暱稱分開存檔）" />
+          <input type="text" id="guestNickname" maxlength="16" placeholder="輸入試玩暱稱…" />
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <p class="tt-guest-note" style="text-align:left;">不用帳號也能玩！進度只存在這台電腦</p>
+            <p class="tt-guest-note" style="text-align:left; text-wrap:balance;">免帳號，進度存於這台電腦</p>
             <button type="button" id="btnClearGuestSaves" class="tt-guest-clear-btn" title="刪掉這台電腦上的試玩紀錄">刪掉試玩紀錄</button>
           </div>
         </div>
@@ -458,7 +459,7 @@
         <label for="aiModel">模型名稱（可留空使用預設）</label>
         <input type="text" id="aiModel" placeholder="例如：gemini-2.5-flash" />
         <label for="aiApiKey">API Key</label>
-        <input type="password" id="aiApiKey" placeholder="留空則使用站方後端或本地動態句庫" />
+        <input type="password" id="aiApiKey" placeholder="留空使用預設句庫" />
         <div class="tt-btn-row">
           <button type="button" id="btnClearAiKey" class="tt-pill tt-btn">清除金鑰</button>
           <button type="button" id="btnSaveAiKey" class="tt-btn-primary">儲存設定</button>
@@ -515,7 +516,7 @@
           <button type="button" id="btnCloseGodzilla" class="tt-icon-btn" title="關閉放棄（會遭吉古拉破壞）">✕</button>
         </div>
       </div>
-      <p class="muted" style="margin:6px 0 8px; text-wrap:balance;">成功 +40 🪙、+30 XP｜時間到會破壞物品或作物</p>
+      <p class="muted" style="margin:6px 0 8px; text-wrap:balance;">成功 <span style="white-space:nowrap;">+40 🪙</span>、<span style="white-space:nowrap;">+30 XP</span>｜時間到會破壞物品或作物</p>
       <div id="godzillaTarget" class="tt-gz-target">吉古拉快回家</div>
       <div class="tt-input-bar" style="margin-top:10px;">
         <input type="text" id="godzillaInput" class="tt-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="快打字趕跑牠！" />

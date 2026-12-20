@@ -273,6 +273,9 @@
   font-weight: 400;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
+@media (max-width: 720px) {
+  .admin-search-input { font-size: 16px; height: 40px; }
+}
 
 .admin-search-input::placeholder {
   color: #9b9288;

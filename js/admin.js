@@ -141,7 +141,7 @@ function renderUsersList() {
             <strong style="font-size:0.98rem;">${esc(u.displayName || "未命名")}</strong>
             ${u.className ? `<span class="badge">${esc(u.className)}</span>` : ""}
             ${u.seatNo ? `<span class="badge">${esc(u.seatNo)}號</span>` : ""}
-            ${u.email ? `<span class="muted" style="font-size:0.8rem;">(${esc(u.email)})</span>` : ""}
+            ${u.email ? `<span class="muted" style="font-size:0.8rem; overflow-wrap:anywhere;">(${esc(u.email)})</span>` : ""}
             ${isAdmin ? '<span class="badge badge-warn">管理員</span>' : stPill}
             <span class="badge">Lv.${level} ${rk.title}</span>
             <span class="muted" style="font-size:0.8rem; display:inline-flex; flex-wrap:wrap; gap:2px 8px;">

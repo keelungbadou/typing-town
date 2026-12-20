@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>管理後台 — 紙雕小鎮：打字物語</title>
   <meta name="theme-color" content="#3d7a6e" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -106,7 +106,18 @@
     .tt-uc-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     /* Curriculum Table */
-    .adm-table-wrap { overflow-x: auto; }
+    .adm-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .adm-table-wrap::before {
+      content: "← 左右滑動查看完整欄位 →";
+      display: none;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    @media (max-width: 720px) {
+      .adm-table-wrap::before { display: block; }
+      .tt-uc-field input, .adm-input, .adm-select { font-size: 16px; }
+    }
     table { width: 100%; border-collapse: collapse; min-width: 680px; margin-top: 6px; }
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
     th { background: var(--surface-alt); font-weight: 700; }
@@ -165,7 +176,7 @@
       <div class="adm-topbar-left">
         <div class="adm-logo">🏘️</div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <h1 class="hand-title" style="font-size:1.22rem; white-space:nowrap;">紙雕小鎮・管理後台</h1>
+          <h1 class="hand-title" style="font-size:clamp(1rem, 4.5vw, 1.22rem);">紙雕小鎮・管理後台</h1>
           <span id="admFpsBadge" class="badge" style="font-family:ui-monospace,monospace;" aria-label="FPS">-- FPS</span>
         </div>
       </div>
@@ -231,9 +242,9 @@
   <!-- CSV Bulk Account Import Modal -->
   <div id="csvImportModal" class="adm-gate hidden">
     <div class="adm-gate-card" style="width:min(680px, 100%); max-height:88dvh; overflow-y:auto;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h2 class="hand-title" style="font-size:1.22rem;">⬆ 匯入 CSV 大量建立學生帳號</h2>
-        <button type="button" class="btn btn-outline btn-sm" id="btnCloseCsvModal">✕</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+        <h2 class="hand-title" style="font-size:clamp(1.02rem, 4.2vw, 1.22rem); min-width:0;">⬆ 匯入 CSV 大量建立學生帳號</h2>
+        <button type="button" class="btn btn-outline btn-sm" id="btnCloseCsvModal" style="flex-shrink:0;">✕</button>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
         <p class="muted" style="margin:0;">
