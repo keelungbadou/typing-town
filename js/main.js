@@ -449,7 +449,7 @@ function syncDlgLangUi() {
 }
 
 function startGodzillaMinigame() {
-  if (!profile || visitingPlayer) return;
+  if (!profile || visitingPlayer || previewFullTownOn) return;
   handleGodzillaTheaterState("typing");
   const modal = $("godzillaModal");
   if (!modal || !modal.classList.contains("hidden")) return;
@@ -645,7 +645,7 @@ async function mountTown(visitTown = null) {
     timeOfDay: TIME_MODES[timeIdx],
     defaultSceneEdits,
     sceneEdits: isVisiting ? (visitTown.sceneEdits || null) : (profile.sceneEdits || null),
-    isPaused: () => panelOpen || (!isAnyModalClosed() && !guideActive && $("godzillaModal").classList.contains("hidden")) || isVisiting,
+    isPaused: () => panelOpen || previewFullTownOn || (!isAnyModalClosed() && !guideActive && $("godzillaModal").classList.contains("hidden")) || isVisiting,
     onSaveSceneEdits: (edits) => {
       if (isVisiting) return;
       profile.sceneEdits = edits;
@@ -959,7 +959,7 @@ function syncTouchControls() {
   if (!wrap) return;
   const inGame = Boolean(profile && !$("topHud")?.classList.contains("hidden"));
   const editing = Boolean(document.querySelector(".plaza-stage.is-editing"));
-  const showJoy = isTouchDevice && inGame && !panelOpen && isAnyModalClosed() && !editing;
+  const showJoy = isTouchDevice && inGame && !panelOpen && !previewFullTownOn && isAnyModalClosed() && !editing;
   wrap.classList.toggle("hidden", !showJoy);
   if (!showJoy) {
     if (joyPointerId !== null || joyMoveX !== 0 || joyMoveZ !== 0) {
@@ -1092,6 +1092,7 @@ function renderRentModal() {
 
 function openRentModal(prop) {
   if (!prop || !profile || visitingPlayer) return;
+  if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能收租！"); return; }
   activeRentProp = prop;
   const mode = townSettings?.classLangMode || "free";
   rentGoalLang = (mode === "en_only" || Math.random() < 0.35) ? "en" : "zh";
@@ -1145,7 +1146,7 @@ async function handleRentTypingSubmit(rawValue) {
 
 // 嚴格依玩家真實座標與預設佈局建築位置判斷（走到哪一棟門口才出現！）
 function updateProximity() {
-  if (!plaza || panelOpen || visitingPlayer) {
+  if (!plaza || panelOpen || visitingPlayer || previewFullTownOn) {
     nearestZone = null;
     nearestFarmPlot = null;
     nearestRentProp = null;
@@ -1705,6 +1706,7 @@ function renderFieldPlotModal() {
 }
 
 function openFieldPlotModal(idx) {
+  if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能種田！"); return; }
   if (!profile || visitingPlayer) return;
   activeFieldPlotIdx = idx;
   fieldGoalSentence = pickRandomFarmSentence();
@@ -2151,6 +2153,10 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   if (!landmark || !profile) return;
   if (visitingPlayer) {
     showToast("👀 參觀同學的小鎮只能走動喔！", 2000);
+    return;
+  }
+  if (previewFullTownOn) {
+    showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能進店打字！", 2400);
     return;
   }
   activeLandmark = landmark;
@@ -3790,6 +3796,7 @@ function bindEvents() {
   $("btnBag").addEventListener("click", () => { closePlayerMenu(); bagPage = 0; openBagModal(""); });
   $("btnFarm")?.addEventListener("click", () => {
     closePlayerMenu();
+    if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能種田！"); return; }
     const readyIdx = (profile?.farmPlots || []).findIndex((sl, i) => isPlotUnlocked(i) && sl && getCropGrowthInfo(sl).ready);
     if (readyIdx >= 0 && FARM_PLOT_COORDS[readyIdx]) {
       const fp = FARM_PLOT_COORDS[readyIdx];
@@ -3805,14 +3812,27 @@ function bindEvents() {
     const btn = $("btnPreviewFullTown");
     plaza?.setPreviewFullDefault?.(previewFullTownOn);
     if (previewFullTownOn) {
+      if (panelOpen) closeTypingPanel();
+      $("questsModal")?.classList.add("hidden");
+      $("bagModal")?.classList.add("hidden");
+      $("decorModal")?.classList.add("hidden");
+      $("fieldPlotModal")?.classList.add("hidden");
+      $("rentModal")?.classList.add("hidden");
+      keysDown.clear();
+      plaza?.setPlayerMoveLock?.(true);
       plaza?.setTourCamera?.(0, 4, -4, 92);
+      $("moveHintPill")?.classList.add("hidden");
+      updateProximity();
       if (btn) {
         btn.classList.add("is-active");
         btn.setAttribute("aria-pressed", "true");
         btn.textContent = "↩ 結束欣賞";
       }
-      showToast("🌄 正在欣賞完整小鎮風光！可用滑鼠中鍵平移或滾輪縮放～", 3200);
+      showToast("🌄 欣賞模式（僅供瀏覽）：可用滑鼠中鍵平移或滾輪縮放，按「↩ 結束欣賞」繼續遊玩！", 3400);
     } else {
+      plaza?.setPlayerMoveLock?.(false);
+      $("moveHintPill")?.classList.remove("hidden");
+      updateProximity();
       if (btn) {
         btn.classList.remove("is-active");
         btn.setAttribute("aria-pressed", "false");
@@ -3822,6 +3842,7 @@ function bindEvents() {
   });
   $("btnDecor").addEventListener("click", () => {
     closePlayerMenu();
+    if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能佈置！"); return; }
     if (plaza?.setEditorDockVisible) {
       plaza.setEditorDockVisible(true);
       showToast("🏠 佈置模式：直接點選物件擺放，雙擊可拖曳移動，按右上角 ✕ 結束！");
