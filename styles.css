@@ -3467,14 +3467,19 @@ body.has-touch .tt-move-hint-bar {
     padding: 1px 7px !important;
   }
   .tt-player-sub {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    gap: 2px 8px !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, auto) !important;
+    justify-content: start !important;
+    gap: 2px 14px !important;
     font-size: 0.78rem !important;
-    line-height: 1.35 !important;
+    line-height: 1.38 !important;
   }
   .tt-player-sub > span {
     white-space: nowrap !important;
+  }
+  .tt-player-sub > span + span::before {
+    content: none !important;
+    margin: 0 !important;
   }
   #hudMenuBadge {
     flex-shrink: 0 !important;
