@@ -84,7 +84,8 @@ let activeChatLang = "zh";
 let rentGoalLang = "zh";
 
 const keysDown = new Set();
-const isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia?.("(pointer: coarse)")?.matches ?? false);
+const hasCoarsePrimary = Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+let isTouchDevice = hasCoarsePrimary;
 let joyMoveX = 0;
 let joyMoveZ = 0;
 let joyPointerId = null;
@@ -3328,6 +3329,21 @@ async function openStatsModal() {
 
 function bindEvents() {
   if (isTouchDevice) document.body.classList.add("has-touch");
+  // Hybrid laptops/tablets: show touch controls only when actually touched, hide again on keyboard movement
+  document.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch" && !isTouchDevice) {
+      isTouchDevice = true;
+      document.body.classList.add("has-touch");
+      syncTouchControls();
+    }
+  }, { passive: true });
+  document.addEventListener("keydown", (e) => {
+    if (!hasCoarsePrimary && isTouchDevice && ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+      isTouchDevice = false;
+      document.body.classList.remove("has-touch");
+      syncTouchControls();
+    }
+  });
 
   // Mouse wheel horizontal scrolling for single-row decor palette (prevents 3D canvas zoom too!)
   document.addEventListener("wheel", (e) => {
