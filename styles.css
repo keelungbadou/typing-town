@@ -3568,3 +3568,20 @@ body.has-touch .tt-move-hint-bar {
     white-space: nowrap !important;
   }
 }
+
+/* Class-normalized typing score highlight & formula note */
+.tt-stat-val.is-score {
+  color: #2f655b;
+  font-size: 1.12rem;
+}
+.tt-stat-formula-note {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(61, 122, 110, 0.08);
+  color: #465752;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}

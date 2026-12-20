@@ -22,6 +22,7 @@ import {
   calcSpeedMetric,
   calcLevelFromXp,
   getRankTitle,
+  computeClassTypingScore,
 } from "./typing_engine.js";
 import {
   getAuthMode,
@@ -2866,7 +2867,7 @@ function closeGuideModal() {
   }
 }
 
-function openStatsModal() {
+async function openStatsModal() {
   if (!profile) return;
   const modal = $("statsModal");
   const body = $("statsModalBody");
@@ -2878,45 +2879,68 @@ function openStatsModal() {
     return sum > 0 ? `${Math.round((ok / sum) * 100)}%` : "還沒打過喔";
   };
   const fmtAvg = (chars, sec, unit) => (sec > 0 && chars > 0 ? `${Math.round((chars / sec) * 60)} ${unit}` : "還沒打過喔");
+  const fmtScore = (res) => {
+    if (!res || res.score === null) return "還沒打過喔";
+    return `${res.score} 分`;
+  };
   const weakList = Object.entries(profile.weakChars || {})
     .sort((a, b) => Number(b[1]) - Number(a[1]))
     .slice(0, 8);
 
-  body.innerHTML = `
-    <div class="tt-stats-grid">
-      <div class="tt-stat-panel">
-        <div class="tt-stat-head">🇹🇼 中文打字成績</div>
-        <div class="tt-stat-rows">
-          <div class="tt-stat-row"><span>✅ 打對字數</span><span class="tt-stat-val is-ok">${Number(zh.correctChars) || 0} 字</span></div>
-          <div class="tt-stat-row"><span>❌ 打錯字數</span><span class="tt-stat-val is-err">${Number(zh.wrongChars) || 0} 字</span></div>
-          <div class="tt-stat-row"><span>🎯 正確率</span><span class="tt-stat-val">${fmtAcc(Number(zh.correctChars) || 0, Number(zh.wrongChars) || 0)}</span></div>
-          <div class="tt-stat-row"><span>⚡ 最快速度</span><span class="tt-stat-val is-speed">${Number(zh.bestCpm) || 0} 字/分</span></div>
-          <div class="tt-stat-row"><span>📈 平均速度</span><span class="tt-stat-val">${fmtAvg(Number(zh.totalChars) || 0, Number(zh.totalSec) || 0, "字/分")}</span></div>
-          <div class="tt-stat-row"><span>💬 完成句數</span><span class="tt-stat-val">${Number(zh.rounds) || 0} 句</span></div>
+  const renderPanel = (zhRes, enRes, loading = false) => {
+    const scoreTxt = (res) => (loading ? "計算中…" : fmtScore(res));
+    const clsNote = (!loading && (zhRes?.mode === "class" || enRes?.mode === "class"))
+      ? `（同班 ${Math.max(zhRes?.classSize || 0, enRes?.classSize || 0)} 人正規化）`
+      : "";
+    body.innerHTML = `
+      <div class="tt-stats-grid">
+        <div class="tt-stat-panel">
+          <div class="tt-stat-head">🇹🇼 中文打字成績</div>
+          <div class="tt-stat-rows">
+            <div class="tt-stat-row"><span>✅ 打對字數</span><span class="tt-stat-val is-ok">${Number(zh.correctChars) || 0} 字</span></div>
+            <div class="tt-stat-row"><span>❌ 打錯字數</span><span class="tt-stat-val is-err">${Number(zh.wrongChars) || 0} 字</span></div>
+            <div class="tt-stat-row"><span>🎯 正確率</span><span class="tt-stat-val">${fmtAcc(Number(zh.correctChars) || 0, Number(zh.wrongChars) || 0)}</span></div>
+            <div class="tt-stat-row"><span>⚡ 最快速度</span><span class="tt-stat-val is-speed">${Number(zh.bestCpm) || 0} 字/分</span></div>
+            <div class="tt-stat-row"><span>📈 平均速度</span><span class="tt-stat-val">${fmtAvg(Number(zh.totalChars) || 0, Number(zh.totalSec) || 0, "字/分")}</span></div>
+            <div class="tt-stat-row"><span>🏅 評分</span><span class="tt-stat-val is-score">${scoreTxt(zhRes)}</span></div>
+          </div>
+        </div>
+        <div class="tt-stat-panel is-en">
+          <div class="tt-stat-head">🇺🇸 英文打字成績</div>
+          <div class="tt-stat-rows">
+            <div class="tt-stat-row"><span>✅ 打對字母</span><span class="tt-stat-val is-ok">${Number(en.correctChars) || 0} 個</span></div>
+            <div class="tt-stat-row"><span>❌ 打錯字母</span><span class="tt-stat-val is-err">${Number(en.wrongChars) || 0} 個</span></div>
+            <div class="tt-stat-row"><span>🎯 正確率</span><span class="tt-stat-val">${fmtAcc(Number(en.correctChars) || 0, Number(en.wrongChars) || 0)}</span></div>
+            <div class="tt-stat-row"><span>⚡ 最快速度</span><span class="tt-stat-val is-speed">${Number(en.bestCpm) || 0} 字母/分</span></div>
+            <div class="tt-stat-row"><span>📈 平均速度</span><span class="tt-stat-val">${fmtAvg(Number(en.totalChars) || 0, Number(en.totalSec) || 0, "字母/分")}</span></div>
+            <div class="tt-stat-row"><span>🏅 評分</span><span class="tt-stat-val is-score">${scoreTxt(enRes)}</span></div>
+          </div>
         </div>
       </div>
-      <div class="tt-stat-panel is-en">
-        <div class="tt-stat-head">🇺🇸 英文打字成績</div>
-        <div class="tt-stat-rows">
-          <div class="tt-stat-row"><span>✅ 打對字母</span><span class="tt-stat-val is-ok">${Number(en.correctChars) || 0} 個</span></div>
-          <div class="tt-stat-row"><span>❌ 打錯字母</span><span class="tt-stat-val is-err">${Number(en.wrongChars) || 0} 個</span></div>
-          <div class="tt-stat-row"><span>🎯 正確率</span><span class="tt-stat-val">${fmtAcc(Number(en.correctChars) || 0, Number(en.wrongChars) || 0)}</span></div>
-          <div class="tt-stat-row"><span>⚡ 最快速度</span><span class="tt-stat-val is-speed">${Number(en.bestCpm) || 0} 字母/分</span></div>
-          <div class="tt-stat-row"><span>📈 平均速度</span><span class="tt-stat-val">${fmtAvg(Number(en.totalChars) || 0, Number(en.totalSec) || 0, "字母/分")}</span></div>
-          <div class="tt-stat-row"><span>💬 完成句數</span><span class="tt-stat-val">${Number(en.rounds) || 0} 句</span></div>
-        </div>
+      <div class="tt-stat-formula-note">
+        評分公式：努力量 50% ＋ 正確率 35% ＋ 平均速度 15%｜區間 70～95 分（去高分極端值）${escapeHtml(clsNote)}
       </div>
-    </div>
-    ${weakList.length ? `
-      <div class="tt-stat-weak-box">
-        <div class="tt-stat-weak-title">✏️ 常打錯的字（多練習就變強喔！）</div>
-        <div class="tt-stat-weak-chips">
-          ${weakList.map(([ch, cnt]) => `<span class="tt-stat-weak-chip">${escapeHtml(ch)} × ${Math.max(0, Number(cnt) || 0)}</span>`).join("")}
+      ${weakList.length ? `
+        <div class="tt-stat-weak-box">
+          <div class="tt-stat-weak-title">✏️ 常打錯的字（多練習就變強喔！）</div>
+          <div class="tt-stat-weak-chips">
+            ${weakList.map(([ch, cnt]) => `<span class="tt-stat-weak-chip">${escapeHtml(ch)} × ${Math.max(0, Number(cnt) || 0)}</span>`).join("")}
+          </div>
         </div>
-      </div>
-    ` : ""}
-  `;
+      ` : ""}
+    `;
+  };
+
+  renderPanel(null, null, true);
   modal.classList.remove("hidden");
+
+  let peers = [];
+  if (!isGuestProfile(profile)) {
+    try { peers = await fetchLeaderboard(profile); } catch { peers = []; }
+  }
+  const zhRes = computeClassTypingScore(profile, peers, "zh");
+  const enRes = computeClassTypingScore(profile, peers, "en");
+  renderPanel(zhRes, enRes, false);
 }
 
 function bindEvents() {

@@ -284,3 +284,93 @@ export function getRankTitle(xp) {
   if (n >= 60) return { title: "學徒", icon: "📘" };
   return { title: "平民", icon: "🌱" };
 }
+
+/**
+ * 計算同班級正規化打字評分（70～95 分，去高分極端值 P90）
+ * 公平修正基準：努力量 50%（開根號防極端值）＋正確率 35%（防少句灌水）＋平均速度 15%（防短句爆衝）
+ * 回傳 { score: number|null, classSize: number, mode: "class"|"solo"|"empty" }
+ */
+function percentile(values, p) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const pos = (sorted.length - 1) * Math.max(0, Math.min(1, p));
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  if (lo === hi) return sorted[lo];
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+function trimHighCap(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  if (sorted.length < 4) return sorted[sorted.length - 1];
+  const q1 = percentile(sorted, 0.25);
+  const q3 = percentile(sorted, 0.75);
+  const iqr = q3 - q1;
+  const fence = q3 + 1.5 * Math.max(iqr, q3 * 0.12);
+  const trimmed = sorted.filter((v) => v <= fence);
+  return trimmed.length >= 2 ? trimmed[trimmed.length - 1] : percentile(sorted, 0.9);
+}
+
+export function computeClassTypingScore(target, allPlayers, lang = "zh") {
+  const key = lang === "en" ? "en" : "zh";
+  const speedCap = key === "en" ? 200 : 80;
+  const pickBucket = (p) => {
+    const b = p?.typingStats?.[key] || {};
+    const ok = Math.max(0, Number(b.correctChars) || 0);
+    const err = Math.max(0, Number(b.wrongChars) || 0);
+    const totC = Math.max(0, Number(b.totalChars) || 0);
+    const totS = Math.max(0, Number(b.totalSec) || 0);
+    const rounds = Math.max(0, Number(b.rounds) || 0);
+    const best = Math.max(0, Number(b.bestCpm) || 0);
+    const avgSpd = totS > 0 && totC > 0 ? Math.min(speedCap, (totC / totS) * 60) : Math.min(speedCap, best);
+    const hasPractice = ok > 0 || err > 0 || rounds > 0;
+    const effort = ok > 0 ? ok : (rounds * 8);
+    // 貝葉斯少樣本平滑（先驗 20 字 @ 72%），避免只打 1 句 100% 正確率壓過努力多練的同學
+    const smoothAcc = (ok + 20 * 0.72) / (ok + err + 20);
+    return { hasPractice, effort, sqrtEffort: Math.sqrt(effort), smoothAcc, avgSpd };
+  };
+
+  const me = pickBucket(target);
+  if (!me.hasPractice) {
+    return { score: null, classSize: 0, mode: "empty" };
+  }
+
+  const myCls = String(target?.className || "").trim();
+  const peers = (Array.isArray(allPlayers) ? allPlayers : [])
+    .filter((p) => p && (p.role || "student") === "student")
+    .filter((p) => (myCls ? String(p.className || "").trim() === myCls : true))
+    .map((p) => ({ uid: p.uid, ...pickBucket(p) }))
+    .filter((x) => x.hasPractice);
+
+  const meIncluded = target?.uid ? peers.some((p) => p.uid === target.uid) : false;
+  const group = meIncluded ? peers : [...peers, { uid: target?.uid || "__me__", ...me }];
+
+  // 去除高分極端值（Tukey 上界 Q3 + 1.5×IQR），超過基準者直接以 95 分計算
+  const capSqrtEffort = Math.max(Math.sqrt(120), trimHighCap(group.map((x) => x.sqrtEffort)));
+  const capSpd = Math.max(key === "en" ? 80 : 30, trimHighCap(group.map((x) => x.avgSpd)));
+
+  const calcRaw = (x) => {
+    const effNorm = Math.min(1, x.sqrtEffort / capSqrtEffort);
+    const spdNorm = Math.min(1, x.avgSpd / capSpd);
+    return 0.50 * effNorm + 0.35 * x.smoothAcc + 0.15 * spdNorm;
+  };
+
+  const myRaw = calcRaw(me);
+  if (group.length < 2) {
+    return { score: Math.round(70 + 25 * Math.max(0, Math.min(1, myRaw))), classSize: 1, mode: "solo" };
+  }
+
+  const raws = group.map(calcRaw);
+  const minRaw = Math.min(...raws);
+  const capRaw = trimHighCap(raws);
+  if (capRaw <= minRaw) {
+    return { score: Math.round(70 + 25 * Math.max(0, Math.min(1, myRaw))), classSize: group.length, mode: "class" };
+  }
+  const norm = Math.max(0, Math.min(1, (myRaw - minRaw) / (capRaw - minRaw)));
+  return {
+    score: Math.max(70, Math.min(95, Math.round(70 + 25 * norm))),
+    classSize: group.length,
+    mode: "class",
+  };
+}

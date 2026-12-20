@@ -119,6 +119,24 @@ export default async function handler(req, res) {
         bestCpm: Number(p.bestCpm || 0),
         bestWpm: Number(p.bestWpm || 0),
         avgAccuracy: Number(p.avgAccuracy ?? 100),
+        typingStats: p.typingStats ? {
+          zh: {
+            correctChars: Number(p.typingStats?.zh?.correctChars || 0),
+            wrongChars: Number(p.typingStats?.zh?.wrongChars || 0),
+            totalChars: Number(p.typingStats?.zh?.totalChars || 0),
+            totalSec: Number(p.typingStats?.zh?.totalSec || 0),
+            rounds: Number(p.typingStats?.zh?.rounds || 0),
+            bestCpm: Number(p.typingStats?.zh?.bestCpm || 0),
+          },
+          en: {
+            correctChars: Number(p.typingStats?.en?.correctChars || 0),
+            wrongChars: Number(p.typingStats?.en?.wrongChars || 0),
+            totalChars: Number(p.typingStats?.en?.totalChars || 0),
+            totalSec: Number(p.typingStats?.en?.totalSec || 0),
+            rounds: Number(p.typingStats?.en?.rounds || 0),
+            bestCpm: Number(p.typingStats?.en?.bestCpm || 0),
+          },
+        } : null,
         paperDoll: p.paperDoll || null,
       }));
       res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
