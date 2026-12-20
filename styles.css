@@ -3971,13 +3971,27 @@ body.zhuyin-on .tt-goal-chars.is-long {
 }
 
 /* Inline dialogue language switch & English bonus badge */
+.tt-npc-id > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .tt-npc-name-row {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.tt-npc-name-row .tt-npc-place {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tt-dlg-lang-btn {
+  flex-shrink: 0;
   border: 1.5px solid rgba(46, 106, 92, 0.35);
   background: #f5f0e6;
   color: #1f5c4e;
@@ -4000,6 +4014,7 @@ body.zhuyin-on .tt-goal-chars.is-long {
   cursor: not-allowed;
 }
 .tt-dlg-lang-badge {
+  flex-shrink: 0;
   font-size: 0.74rem;
   font-weight: 800;
   padding: 2px 8px;
@@ -4008,6 +4023,12 @@ body.zhuyin-on .tt-goal-chars.is-long {
   color: #8a5308;
   border: 1px solid #f0d08a;
   white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .tt-npc-name-row { gap: 5px; }
+  .tt-npc-name-row .tt-npc-place { font-size: 1rem !important; }
+  .tt-dlg-lang-btn { padding: 2px 7px; font-size: 0.72rem; }
+  .tt-dlg-lang-badge { padding: 2px 6px; font-size: 0.68rem; }
 }
 .tt-stat-overall-box {
   margin-top: 10px;
