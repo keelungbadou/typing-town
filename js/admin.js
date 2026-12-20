@@ -1,5 +1,5 @@
 // 《紙雕小鎮：打字物語》管理後台邏輯（帳號審核與學生進度管理）
-import { calcLevelFromXp, getRankTitle } from "./typing_engine.js";
+import { calcLevelFromXp, getRankTitle, computeClassTypingScore } from "./typing_engine.js";
 
 const LOCAL_PROFILE_KEY = "typing_town_profile_v1";
 const LOCAL_USERS_KEY = "typing_town_local_users_v1";
@@ -311,10 +311,18 @@ function safeCsvCell(v) {
 }
 
 function exportCsv() {
-  const header = ["姓名", "帳號", "班級", "座號", "狀態", "等級", "階級", "XP", "金幣", "能量", "最高字速", "平均正確率"];
+  const header = ["姓名", "帳號", "班級", "座號", "狀態", "等級", "階級", "XP", "金幣", "能量", "最高字速", "平均正確率", "中文評分", "英文評分"];
   const rows = allStudents.map((u) => {
     const { level } = calcLevelFromXp(u.xp || 0);
-    return [u.displayName || "", u.email || "", u.className || "", u.seatNo || "", u.status || "approved", level, getRankTitle(u.xp || 0).title, Number(u.xp) || 0, Number(u.coins) || 0, Number(u.energy ?? 100), Number(u.bestCpm) || 0, Number(u.avgAccuracy ?? 100)];
+    const zhScore = computeClassTypingScore(u, allStudents, "zh")?.score;
+    const enScore = computeClassTypingScore(u, allStudents, "en")?.score;
+    return [
+      u.displayName || "", u.email || "", u.className || "", u.seatNo || "", u.status || "approved",
+      level, getRankTitle(u.xp || 0).title, Number(u.xp) || 0, Number(u.coins) || 0, Number(u.energy ?? 100),
+      Number(u.bestCpm) || 0, Number(u.avgAccuracy ?? 100),
+      zhScore == null ? "" : zhScore,
+      enScore == null ? "" : enScore,
+    ];
   });
   const csv = "\uFEFF" + [header, ...rows].map((r) => r.map(safeCsvCell).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
