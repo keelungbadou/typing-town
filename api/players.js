@@ -57,7 +57,7 @@ export default async function handler(req, res) {
         if (!isValidUid(visitUid)) return res.status(400).json({ ok: false, error: "無效的玩家編號" });
         const sess = getSession(req);
         const target = await rtdbGet(`players/${visitUid}`, null);
-        if (!target || (target.status === "pending" && sess?.role !== "admin") || (target.status === "rejected" && sess?.role !== "admin")) {
+        if (!target || ((target.status === "pending" || target.status === "rejected" || target.hideFromPublic === true) && sess?.role !== "admin")) {
           return res.status(404).json({ ok: false, error: "找不到這位同學的小鎮" });
         }
         return res.status(200).json({
@@ -86,7 +86,7 @@ export default async function handler(req, res) {
 
       if (wantDir) {
         const directory = list
-          .filter((p) => p.status !== "pending" && p.status !== "rejected")
+          .filter((p) => p.status !== "pending" && p.status !== "rejected" && p.hideFromPublic !== true)
           .map((p) => ({
             uid: p.uid,
             displayName: formatPublicLabel(p),
@@ -125,7 +125,7 @@ export default async function handler(req, res) {
       }
 
       const publicBoard = list
-        .filter((p) => p.status !== "pending" && p.status !== "rejected")
+        .filter((p) => p.status !== "pending" && p.status !== "rejected" && p.hideFromPublic !== true)
         .slice(0, 200)
         .map((p) => ({
         uid: p.uid,
@@ -166,6 +166,16 @@ export default async function handler(req, res) {
       if (!sess) return res.status(401).json({ ok: false, error: "尚未登入" });
       const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
       const action = String(body.action || "save_self");
+
+      if (action === "admin_set_visibility") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const targetUid = String(body.uid || "").trim();
+        if (!targetUid || !isValidUid(targetUid)) return res.status(400).json({ ok: false, error: "參數錯誤" });
+        const existing = await rtdbGet(`players/${targetUid}`, null);
+        if (!existing) return res.status(404).json({ ok: false, error: "找不到此帳號" });
+        await rtdbSet(`players/${targetUid}`, { hideFromPublic: Boolean(body.hideFromPublic), updatedAt: Date.now() }, "PATCH");
+        return res.status(200).json({ ok: true });
+      }
 
       if (action === "admin_set_status") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });

@@ -157,12 +157,21 @@ function renderUsersList() {
           </div>
         </div>
         <div class="tt-uc-actions">
+          <label class="tt-uc-vis${u.hideFromPublic ? " is-hidden" : ""}" title="取消勾選則不列入排行榜、不顯示在車站／小鎮名單中">
+            <input type="checkbox" data-vis="${esc(u.uid)}" ${u.hideFromPublic ? "" : "checked"} />
+            <span>顯示</span>
+          </label>
           ${!isAdmin && st !== "approved" ? `<button type="button" class="btn btn-primary btn-sm" data-status="${esc(u.uid)}" data-next="approved">核准</button>` : ""}
-          ${!isAdmin && st === "approved" ? `<button type="button" class="btn btn-outline btn-sm" data-status="${esc(u.uid)}" data-next="rejected">拒絕</button>` : ""}
           <button type="button" class="btn btn-outline btn-sm" data-save="${esc(u.uid)}">儲存</button>
-          <button type="button" class="btn btn-outline btn-sm" data-bonus="${esc(u.uid)}">+100🪙</button>
-          ${!isAdmin ? `<button type="button" class="btn btn-outline btn-sm" data-reset-pw="${esc(u.uid)}" title="重設學生密碼（保留進度）">🔑 重設密碼</button>` : ""}
-          ${!isAdmin ? `<button type="button" class="btn btn-danger btn-sm" data-del="${esc(u.uid)}">刪除</button>` : ""}
+          <div class="tt-uc-more-wrap">
+            <button type="button" class="btn btn-outline btn-sm tt-uc-more-btn" data-more-btn="${esc(u.uid)}" aria-label="更多操作" title="更多操作">⋮</button>
+            <div class="tt-uc-menu hidden" data-more-menu="${esc(u.uid)}">
+              <button type="button" class="btn btn-outline btn-sm" data-bonus="${esc(u.uid)}">+100🪙 金幣</button>
+              ${!isAdmin && st === "approved" ? `<button type="button" class="btn btn-outline btn-sm" data-status="${esc(u.uid)}" data-next="rejected">🚫 拒絕／停用</button>` : ""}
+              ${!isAdmin ? `<button type="button" class="btn btn-outline btn-sm" data-reset-pw="${esc(u.uid)}">🔑 重設密碼</button>` : ""}
+              ${!isAdmin ? `<button type="button" class="btn btn-danger btn-sm" data-del="${esc(u.uid)}">🗑️ 刪除帳號</button>` : ""}
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -175,6 +184,48 @@ function renderUsersList() {
       else selectedUids.delete(uid);
       chk.closest(".admin-user-card")?.classList.toggle("is-selected", chk.checked);
       syncBatchBar(list);
+    });
+  });
+
+  box.querySelectorAll("[data-vis]").forEach((chk) => {
+    chk.addEventListener("change", async () => {
+      const uid = chk.getAttribute("data-vis");
+      const st = allStudents.find((x) => x.uid === uid);
+      if (!st) return;
+      const hideFromPublic = !chk.checked;
+      const labelEl = chk.closest(".tt-uc-vis");
+      if (backendOnline) {
+        const resp = await fetch("/api/players", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ action: "admin_set_visibility", uid, hideFromPublic }),
+        });
+        const json = await resp.json().catch(() => ({}));
+        if (!resp.ok || !json.ok) {
+          chk.checked = !chk.checked;
+          toast(json.error || "更新顯示狀態失敗");
+          return;
+        }
+      } else {
+        const users = readJson(LOCAL_USERS_KEY, {});
+        Object.values(users).forEach((u) => { if (u?.profile?.uid === uid) u.profile.hideFromPublic = hideFromPublic; });
+        writeJson(LOCAL_USERS_KEY, users);
+      }
+      st.hideFromPublic = hideFromPublic;
+      labelEl?.classList.toggle("is-hidden", hideFromPublic);
+      toast(hideFromPublic ? `🙈 已隱藏「${st.displayName}」（不列入排名與小鎮）` : `👀 已顯示「${st.displayName}」`);
+    });
+  });
+
+  box.querySelectorAll("[data-more-btn]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const uid = btn.getAttribute("data-more-btn");
+      const menu = box.querySelector(`[data-more-menu="${CSS.escape(uid)}"]`);
+      const wasOpen = menu && !menu.classList.contains("hidden");
+      box.querySelectorAll("[data-more-menu]").forEach((m) => m.classList.add("hidden"));
+      if (menu && !wasOpen) menu.classList.remove("hidden");
     });
   });
 
@@ -478,6 +529,9 @@ function bindEvents() {
     $("csvImportModal").classList.remove("hidden");
   });
   $("btnCloseCsvModal").addEventListener("click", () => $("csvImportModal").classList.add("hidden"));
+  document.addEventListener("click", () => {
+    document.querySelectorAll("[data-more-menu]").forEach((m) => m.classList.add("hidden"));
+  });
   $("btnCancelCsvImport").addEventListener("click", () => $("csvImportModal").classList.add("hidden"));
   $("btnDownloadCsvTemplate")?.addEventListener("click", () => {
     const csv = [
