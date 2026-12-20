@@ -593,7 +593,26 @@
     "def_tree_28",
     "def_tree_7"
   ],
-  "added": [],
+  "added": [
+    {
+      "id": "usr_mxmj6cx3_3e0t",
+      "type": "cafe",
+      "x": 12.43,
+      "z": -13.15,
+      "yaw": 12.556,
+      "scale": 1,
+      "adminOnly": true
+    },
+    {
+      "id": "usr_mxmj6gye_l6bt",
+      "type": "teahouse",
+      "x": 36.58,
+      "z": 17.5,
+      "yaw": 5.687,
+      "scale": 1,
+      "adminOnly": true
+    }
+  ],
   "updatedAt": "2026-12-17T08:42:40.049Z",
   "updatedBy": "wjr"
 }

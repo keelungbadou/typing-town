@@ -5410,7 +5410,8 @@
     sceneEdits.added.forEach((entry) => {
       const def = PROP_CATALOG[entry?.type];
       if (!def) return;
-      addEditableProp(entry.id, entry.type, def.label, def.build(), entry.x || 0, entry.z || 0, entry.yaw || 0, 0.05, 0, 0.18, def.obsR, true, entry.scale || 1);
+      const isUserProp = entry.adminOnly ? false : true;
+      addEditableProp(entry.id, entry.type, def.label, def.build(), entry.x || 0, entry.z || 0, entry.yaw || 0, 0.05, 0, 0.18, def.obsR, isUserProp, entry.scale || 1);
     });
 
     const pigeonPiece = P2.drawnPiece((gg, ink) => {
