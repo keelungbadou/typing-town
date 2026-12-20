@@ -13,16 +13,16 @@ const POSTAGE_COINS = 5;
 function formatPublicLabel(p) {
   if (!p) return "小鎮同學";
   if (p.role === "student") {
-    const acct = String(p.email || "").trim();
+    const nick = String(p.nickname || "").trim();
     const cls = String(p.className || "").trim();
     const seat = String(p.seatNo || "").trim();
     const meta = [cls, seat ? `${seat}號` : ""].filter(Boolean).join(" ");
-    if (acct && meta) return `${meta} · ${acct}`;
-    if (acct) return acct;
+    if (nick && meta) return `${meta} · ${nick}`;
+    if (nick) return nick;
     if (meta) return meta;
-    return "學生帳號";
+    return "小鎮同學";
   }
-  return String(p.displayName || "小鎮同學").trim();
+  return String(p.nickname || p.displayName || "小鎮同學").trim();
 }
 const MAX_MESSAGE_LEN = 200;
 

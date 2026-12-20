@@ -9,6 +9,9 @@ import {
   rtdbGet,
   rtdbSet,
   sanitizePublicPlayer,
+  setSessionCookie,
+  signSession,
+  verifyPassword,
 } from "./_firebase.js";
 import { containsProfanity } from "../js/profanity_filter.js";
 
@@ -19,20 +22,20 @@ function usernameToUid(username) {
 function formatPublicLabel(p) {
   if (!p) return "小鎮居民";
   if (p.role === "student") {
-    const acct = String(p.email || "").trim();
+    const nick = String(p.nickname || "").trim();
     const cls = String(p.className || "").trim();
     const seat = String(p.seatNo || "").trim();
     const meta = [cls, seat ? `${seat}號` : ""].filter(Boolean).join(" ");
-    if (acct && meta) return `${meta} · ${acct}`;
-    if (acct) return acct;
+    if (nick && meta) return `${meta} · ${nick}`;
+    if (nick) return nick;
     if (meta) return meta;
-    return "學生帳號";
+    return "小鎮同學";
   }
-  return String(p.displayName || "小鎮居民").trim();
+  return String(p.nickname || p.displayName || "小鎮居民").trim();
 }
 
 const ALLOWED_SELF_FIELDS = [
-  "displayName", "xp", "coins", "energy", "maxEnergy",
+  "displayName", "nickname", "xp", "coins", "energy", "maxEnergy",
   "xpBuffRounds", "xpBuffMult", "coinBuffRounds", "coinBuffMult",
   "questStats", "claimedQuests", "streakDays", "lastCheckInDate", "bestCpm", "bestWpm",
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
@@ -87,7 +90,6 @@ export default async function handler(req, res) {
           .map((p) => ({
             uid: p.uid,
             displayName: formatPublicLabel(p),
-            username: p.role === "student" ? String(p.email || "") : "",
             className: String(p.className || ""),
             seatNo: String(p.seatNo || ""),
             role: p.role || "student",
@@ -111,7 +113,6 @@ export default async function handler(req, res) {
         .map((p) => ({
         uid: p.uid,
         displayName: formatPublicLabel(p),
-        username: p.role === "student" ? String(p.email || "") : "",
         className: String(p.className || ""),
         seatNo: String(p.seatNo || ""),
         role: p.role || "student",
@@ -249,6 +250,37 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
       }
 
+      if (action === "change_self_password") {
+        const oldPass = String(body.oldPassword || "").trim();
+        const newPass = String(body.newPassword || "").trim();
+        if (!oldPass || !newPass) {
+          return res.status(400).json({ ok: false, error: "請輸入原本的密碼和新密碼" });
+        }
+        if (newPass.length < 4) {
+          return res.status(400).json({ ok: false, error: "新密碼至少需要 4 個字或數字" });
+        }
+        const stored = await rtdbGet(`players/${sess.uid}`, null);
+        if (!stored || stored.role === "admin" || stored.status !== "approved" || Number(stored.sessionVer || 0) !== Number(sess.ver || 0)) {
+          return res.status(401).json({ ok: false, error: "登入狀態已失效或無法修改此帳號" });
+        }
+        if (!verifyPassword(oldPass, stored.passwordHash)) {
+          return res.status(403).json({ ok: false, error: "原本的密碼不正確喔" });
+        }
+        const nextVer = Number(stored.sessionVer || 0) + 1;
+        await rtdbSet(`players/${sess.uid}`, {
+          passwordHash: hashPassword(newPass),
+          sessionVer: nextVer,
+          updatedAt: Date.now(),
+        }, "PATCH");
+        setSessionCookie(res, signSession({
+          uid: sess.uid,
+          role: stored.role || "student",
+          displayName: stored.displayName,
+          ver: nextVer,
+        }));
+        return res.status(200).json({ ok: true });
+      }
+
       if (action === "admin_update") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
         const targetUid = String(body.uid || "").trim();
@@ -291,6 +323,13 @@ export default async function handler(req, res) {
         const nm = String(patch.displayName || "").trim().slice(0, 20);
         if (!nm || containsProfanity(nm)) delete patch.displayName;
         else patch.displayName = nm;
+      }
+      if (patch.nickname !== undefined) {
+        const nk = String(patch.nickname || "").trim().slice(0, 12);
+        if (nk && containsProfanity(nk)) {
+          return res.status(400).json({ ok: false, error: "暱稱含有不雅字眼，請換一個可愛的暱稱喔！" });
+        }
+        patch.nickname = nk;
       }
       if (patch.maxEnergy !== undefined) patch.maxEnergy = Math.max(50, Math.min(200, Number(patch.maxEnergy) || 100));
       if (patch.energy !== undefined) {

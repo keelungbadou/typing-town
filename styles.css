@@ -3673,3 +3673,17 @@ body.zhuyin-on .tt-goal-chars.is-long {
   text-align: center;
   text-wrap: balance;
 }
+
+/* Always show both rank badge and nickname cleanly above the player's head */
+.plaza-label.is-me {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+}
+.plaza-label.is-me .pl-name {
+  display: inline-block !important;
+  white-space: nowrap !important;
+  color: #fffdf8 !important;
+  font-weight: 700 !important;
+}

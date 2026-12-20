@@ -213,19 +213,42 @@ function isGuestProfile(p = profile) {
   return Boolean(p && (p.role === "guest" || p.isGuest));
 }
 
-function formatPublicName(p) {
+function getPlayerNickname(p = profile) {
   if (!p) return "小鎮旅人";
+  const nk = String(p.nickname || "").trim();
+  if (nk) return nk;
   if (p.role === "student") {
-    const acct = String(p.email || p.username || "").trim();
     const cls = String(p.className || "").trim();
     const seat = String(p.seatNo || "").trim();
     const meta = [cls, seat ? `${seat}號` : ""].filter(Boolean).join(" ");
-    if (acct && meta) return `${meta} · ${acct}`;
-    if (acct) return acct;
     if (meta) return meta;
-    return "學生帳號";
+    return "小鎮同學";
   }
   return String(p.displayName || "小鎮旅人").trim();
+}
+
+function syncPlayerNameplate() {
+  const lbl = document.querySelector(".plaza-label.is-me");
+  if (!lbl || !profile) return;
+  const rkEl = lbl.querySelector(".pl-rank-tag, .pl-crown-pill > span:last-child");
+  const nmEl = lbl.querySelector(".pl-name");
+  if (rkEl) rkEl.textContent = getRankTitle(profile.xp || 0).title;
+  if (nmEl) nmEl.textContent = getPlayerNickname(profile);
+}
+
+function formatPublicName(p) {
+  if (!p) return "小鎮旅人";
+  if (p.role === "student") {
+    const nick = String(p.nickname || "").trim();
+    const cls = String(p.className || "").trim();
+    const seat = String(p.seatNo || "").trim();
+    const meta = [cls, seat ? `${seat}號` : ""].filter(Boolean).join(" ");
+    if (nick && meta) return `${meta} · ${nick}`;
+    if (nick) return nick;
+    if (meta) return meta;
+    return "小鎮同學";
+  }
+  return String(p.nickname || p.displayName || "小鎮旅人").trim();
 }
 
 function escapeHtml(s) {
@@ -252,7 +275,7 @@ function renderHud() {
   const rank = getRankTitle(profile.xp);
   const { level } = calcLevelFromXp(profile.xp);
   $("hudRankIcon").textContent = rank.icon;
-  const hudLabel = formatPublicName(profile);
+  const hudLabel = getPlayerNickname(profile);
   $("hudName").textContent = isGuestProfile(profile) ? `${hudLabel} (試玩)` : hudLabel;
   $("hudLevel").textContent = `Lv.${level} ${rank.title}`;
   $("hudXp").textContent = `${profile.xp || 0} XP`;
@@ -294,6 +317,7 @@ function renderHud() {
   const logoutSpan = document.querySelector("#btnLogout span");
   if (logoutSpan) logoutSpan.textContent = isGuestProfile(profile) ? "換人玩 / 離開" : "登出帳號";
   syncAdminFpsMeter();
+  syncPlayerNameplate();
 }
 
 function closePlayerMenu() {
@@ -464,7 +488,8 @@ async function mountTown(visitTown = null) {
   // 只保留玩家自己的角色，去掉非 NPC 的多餘路人娃娃
   const items = [{
     rank: 1,
-    fullName: profile.displayName || "小鎮旅人",
+    label: getPlayerNickname(profile),
+    fullName: getPlayerNickname(profile),
     nobilityTitle: getRankTitle(profile.xp || 0).title,
     xp: profile.xp || 0,
     isMe: true,
@@ -865,6 +890,7 @@ function isAnyModalClosed() {
     $("godzillaModal").classList.contains("hidden") &&
     ($("fieldPlotModal")?.classList.contains("hidden") ?? true) &&
     ($("statsModal")?.classList.contains("hidden") ?? true) &&
+    ($("profileEditModal")?.classList.contains("hidden") ?? true) &&
     ($("leaderboardModal")?.classList.contains("hidden") ?? true) &&
     $("guideModal").classList.contains("hidden") &&
     $("aiSettingsModal").classList.contains("hidden") &&
@@ -3253,6 +3279,93 @@ function bindEvents() {
   });
   $("btnGuide")?.addEventListener("click", () => { closePlayerMenu(); openGuideModal(0); });
   $("btnStats")?.addEventListener("click", () => { closePlayerMenu(); openStatsModal(); });
+  $("btnProfileEdit")?.addEventListener("click", () => {
+    closePlayerMenu();
+    if (!profile) return;
+    $("editNicknameInput").value = profile.nickname || (isGuestProfile(profile) ? profile.displayName || "" : "");
+    $("editNicknameFb").textContent = "";
+    $("editNicknameFb").classList.remove("is-err");
+    $("editOldPassword").value = "";
+    $("editNewPassword").value = "";
+    $("editConfirmPassword").value = "";
+    $("editPasswordFb").textContent = "";
+    $("editPasswordFb").classList.remove("is-err");
+    $("editPasswordSection")?.classList.toggle("hidden", isGuestProfile(profile) || profile.role === "admin");
+    $("profileEditModal")?.classList.remove("hidden");
+  });
+  $("btnSaveNickname")?.addEventListener("click", async () => {
+    if (!profile) return;
+    const nk = ($("editNicknameInput")?.value || "").trim().slice(0, 12);
+    const fb = $("editNicknameFb");
+    if (!nk) {
+      fb.textContent = "請先輸入暱稱喔！";
+      fb.classList.add("is-err");
+      return;
+    }
+    if (containsProfanity(nk)) {
+      fb.textContent = "暱稱含有不雅字眼，請換一個可愛的暱稱喔！";
+      fb.classList.add("is-err");
+      return;
+    }
+    profile.nickname = nk;
+    if (isGuestProfile(profile)) profile.displayName = nk;
+    const res = await saveProfile(profile);
+    if (res && res.ok === false && res.error) {
+      fb.textContent = res.error;
+      fb.classList.add("is-err");
+      return;
+    }
+    renderHud();
+    syncPlayerNameplate();
+    fb.textContent = `✅ 已更新暱稱為「${nk}」！`;
+    fb.classList.remove("is-err");
+    showToast(`✨ 暱稱已改成「${nk}」囉！`);
+  });
+  $("btnSavePassword")?.addEventListener("click", async () => {
+    if (!profile || isGuestProfile(profile)) return;
+    const oldPassword = ($("editOldPassword")?.value || "").trim();
+    const newPassword = ($("editNewPassword")?.value || "").trim();
+    const confirmPass = ($("editConfirmPassword")?.value || "").trim();
+    const fb = $("editPasswordFb");
+    if (!oldPassword || !newPassword) {
+      fb.textContent = "請輸入原本的密碼和新密碼！";
+      fb.classList.add("is-err");
+      return;
+    }
+    if (newPassword.length < 4) {
+      fb.textContent = "新密碼至少要 4 個字或數字喔！";
+      fb.classList.add("is-err");
+      return;
+    }
+    if (newPassword !== confirmPass) {
+      fb.textContent = "兩次輸入的新密碼不一樣喔！";
+      fb.classList.add("is-err");
+      return;
+    }
+    try {
+      const r = await fetch("/api/players", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ action: "change_self_password", oldPassword, newPassword }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        fb.textContent = j.error || "更新密碼失敗，請再試一次";
+        fb.classList.add("is-err");
+        return;
+      }
+      $("editOldPassword").value = "";
+      $("editNewPassword").value = "";
+      $("editConfirmPassword").value = "";
+      fb.textContent = "✅ 密碼更新成功！下次請用新密碼登入喔～";
+      fb.classList.remove("is-err");
+      showToast("🔑 密碼已更新成功！");
+    } catch {
+      fb.textContent = "網路忙碌中，請稍後再試";
+      fb.classList.add("is-err");
+    }
+  });
   $("btnCloseGuide")?.addEventListener("click", closeGuideModal);
   $("btnGuideAuto")?.addEventListener("click", () => setGuideAutoPlay(!guideAutoPlay));
   $("btnGuidePrev")?.addEventListener("click", () => {
@@ -3377,6 +3490,7 @@ function bindEvents() {
       if (!$("fieldPlotModal")?.classList.contains("hidden")) { closeFieldPlotModal(); return; }
       if (!$("decorModal").classList.contains("hidden")) { $("decorModal").classList.add("hidden"); return; }
       if (!$("statsModal")?.classList.contains("hidden")) { $("statsModal").classList.add("hidden"); return; }
+      if (!$("profileEditModal")?.classList.contains("hidden")) { $("profileEditModal").classList.add("hidden"); return; }
       if (!$("leaderboardModal")?.classList.contains("hidden")) { $("leaderboardModal").classList.add("hidden"); return; }
       if (!$("aiSettingsModal")?.classList.contains("hidden")) { $("aiSettingsModal").classList.add("hidden"); return; }
       const lb = $("leaderboardListDrawer");

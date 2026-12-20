@@ -80,6 +80,7 @@
           <button type="button" id="btnGuide" class="tt-pop-item">❓ 遊戲介紹</button>
           <button type="button" id="btnRefreshCache" class="tt-pop-item" title="如果畫面怪怪的，點這裡重新載入最新遊戲"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg> 更新遊戲</button>
           <button type="button" id="btnStats" class="tt-pop-item" style="grid-column:1 / -1;">📊 我的打字成績</button>
+          <button type="button" id="btnProfileEdit" class="tt-pop-item" style="grid-column:1 / -1;">⚙️ 個人設定（暱稱／密碼）</button>
           <a href="admin.html" id="btnAdminPanelLink" class="tt-pop-item tt-pop-admin hidden" style="grid-column:1 / -1; text-decoration:none;">🛠️ 管理後台</a>
         </div>
         <div class="tt-pop-foot">
@@ -501,6 +502,30 @@
         <button type="button" class="tt-icon-btn" data-close-modal="statsModal">✕</button>
       </div>
       <div id="statsModalBody" class="tt-stats-body"></div>
+    </div>
+  </div>
+
+  <!-- Profile Edit Modal (Nickname & Password) -->
+  <div id="profileEditModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="個人設定">
+    <div class="tt-modal-card" style="width:min(440px, calc(100vw - 24px));">
+      <div class="tt-modal-head">
+        <h2 class="hand-title">⚙️ 個人設定</h2>
+        <button type="button" class="tt-icon-btn" data-close-modal="profileEditModal">✕</button>
+      </div>
+      <div class="tt-form" style="gap:10px;">
+        <label for="editNicknameInput">角色暱稱（顯示在角色上方）</label>
+        <input type="text" id="editNicknameInput" maxlength="12" placeholder="最多 12 個字…" />
+        <button type="button" id="btnSaveNickname" class="tt-btn-primary tt-btn-full">儲存暱稱</button>
+        <div id="editNicknameFb" class="tt-feedback"></div>
+      </div>
+      <div id="editPasswordSection" class="tt-form" style="gap:10px; margin-top:14px; padding-top:14px; border-top:1px dashed rgba(124,108,92,0.3);">
+        <label for="editOldPassword">修改密碼</label>
+        <input type="password" id="editOldPassword" autocomplete="current-password" placeholder="輸入原本的密碼…" />
+        <input type="password" id="editNewPassword" autocomplete="new-password" placeholder="輸入新密碼（至少 4 字）" />
+        <input type="password" id="editConfirmPassword" autocomplete="new-password" placeholder="再輸入一次新密碼…" />
+        <button type="button" id="btnSavePassword" class="tt-btn-primary tt-btn-full">更新密碼</button>
+        <div id="editPasswordFb" class="tt-feedback"></div>
+      </div>
     </div>
   </div>
 
