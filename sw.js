@@ -1,6 +1,6 @@
 // 《紙雕小鎮：打字物語》輕量 PWA Service Worker
 // 策略：/api/* 一律走網路；圖片/vendor 走快取優先加速載入；HTML/JS/CSS 走網路優先確保即時更新
-const CACHE_NAME = "typing-town-pwa-v40";
+const CACHE_NAME = "typing-town-pwa-v41";
 const PRECACHE_URLS = [
   "./",
   "./index.html",

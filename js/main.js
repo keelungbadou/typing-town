@@ -240,18 +240,23 @@ function isGuestProfile(p = profile) {
   return Boolean(p && (p.role === "guest" || p.isGuest));
 }
 
-function getPlayerNickname(p = profile) {
-  if (!p) return "小鎮旅人";
+function getTownDollLabel(p) {
+  if (!p) return "路人甲";
   const nk = String(p.nickname || "").trim();
   if (nk) return nk;
-  if (p.role === "student") {
-    const cls = String(p.className || "").trim();
-    const seat = String(p.seatNo || "").trim();
-    const meta = [cls, seat ? `${seat}號` : ""].filter(Boolean).join(" ");
-    if (meta) return meta;
-    return "小鎮同學";
+  const cls = String(p.className || "").trim();
+  const seat = String(p.seatNo || "").trim();
+  const meta = [cls, seat ? `${seat}號` : ""].filter(Boolean).join(" ");
+  if (meta) return meta;
+  if (p.role && p.role !== "student") {
+    const dn = String(p.displayName || "").trim();
+    if (dn) return dn;
   }
-  return String(p.displayName || "小鎮旅人").trim();
+  return "路人甲";
+}
+
+function getPlayerNickname(p = profile) {
+  return getTownDollLabel(p);
 }
 
 function syncPlayerNameplate() {
@@ -568,19 +573,45 @@ async function mountTown(visitTown = null) {
     return;
   }
   const isVisiting = Boolean(visitTown);
-  // 只保留玩家自己的角色，去掉非 NPC 的多餘路人娃娃
+  // 自己 + 排行榜前 16 名同學（依後端沙盒分組與顯示設定過濾）
+  const myLabel = getTownDollLabel(profile);
   const items = [{
     rank: 1,
-    label: getPlayerNickname(profile),
-    fullName: getPlayerNickname(profile),
+    label: myLabel,
+    fullName: myLabel,
     nobilityTitle: getRankTitle(profile.xp || 0).title,
     xp: profile.xp || 0,
     isMe: true,
     isChampion: false,
-    role: "student",
+    role: profile.role || "student",
     paperDoll: profile.paperDoll || null,
     ownedWardrobe: profile.ownedWardrobe || [],
   }];
+
+  try {
+    const board = await fetchLeaderboard(profile);
+    const seen = new Set([profile.uid]);
+    let peerRank = 0;
+    for (const p of (Array.isArray(board) ? board : [])) {
+      if (!p || !p.uid || seen.has(p.uid)) continue;
+      seen.add(p.uid);
+      peerRank += 1;
+      const lbl = getTownDollLabel(p);
+      items.push({
+        rank: peerRank,
+        label: lbl,
+        fullName: lbl,
+        nobilityTitle: getRankTitle(p.xp || 0).title,
+        xp: Number(p.xp || 0),
+        isMe: false,
+        isChampion: false,
+        role: p.role || "student",
+        paperDoll: p.paperDoll || null,
+        ownedWardrobe: [],
+      });
+      if (items.length >= 17) break;
+    }
+  } catch {}
 
   if (!_defaultSceneCache) {
     try {
@@ -2857,15 +2888,16 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
         if (item) {
           drawer.classList.add("hidden");
           $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+          const alienLabel = getTownDollLabel(item);
           plaza.summonAlienVisitor({
             uid: item.uid,
-            label: item.displayName || targetName,
-            displayName: item.displayName || targetName,
-            fullName: item.displayName || targetName,
+            label: alienLabel,
+            displayName: alienLabel,
+            fullName: alienLabel,
             xp: item.xp || 0,
             paperDoll: item.paperDoll || null,
           }, lbIdx + 1);
-          showToast(`🛸 第 ${lbIdx + 1} 名「${targetName}」被外星飛碟抓來廣場放風 30 秒啦！`, 3600);
+          showToast(`🛸 第 ${lbIdx + 1} 名「${alienLabel}」被外星飛碟抓來廣場放風 30 秒啦！`, 3600);
           return;
         }
       }
