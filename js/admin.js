@@ -230,12 +230,26 @@ function renderUsersList() {
     return;
   }
 
+  // Pre-group peers by className once so computing scores for 360+ students stays instant (O(N))
+  const peersByCls = new Map();
+  for (const s of allStudents) {
+    if (s.role === "admin" || s.status === "pending" || s.status === "rejected") continue;
+    const key = String(s.className || "").trim();
+    if (!peersByCls.has(key)) peersByCls.set(key, []);
+    peersByCls.get(key).push(s);
+  }
+
   box.innerHTML = list.map((u) => {
     const st = u.status || "approved";
     const isAdmin = u.role === "admin";
     const checked = selectedUids.has(u.uid);
     const { level } = calcLevelFromXp(u.xp || 0);
     const rk = getRankTitle(u.xp || 0);
+    const clsPeers = peersByCls.get(String(u.className || "").trim()) || [u];
+    const zhScore = computeClassTypingScore(u, clsPeers, "zh")?.score ?? null;
+    const enScore = computeClassTypingScore(u, clsPeers, "en")?.score ?? null;
+    const totalScore = (zhScore !== null && enScore !== null) ? Math.round(zhScore * 0.5 + enScore * 0.5) : null;
+    const fmtSc = (v) => (v !== null ? `${v}分` : "—");
     const stPill = st === "pending"
       ? '<span class="badge badge-warn">待核准</span>'
       : st === "rejected"
@@ -264,6 +278,11 @@ function renderUsersList() {
             <label class="tt-uc-field">XP <input type="number" data-f="xp" value="${Number(u.xp || 0)}" min="0" /></label>
             <label class="tt-uc-field">🪙 <input type="number" data-f="coins" value="${Number(u.coins || 0)}" min="0" /></label>
             <label class="tt-uc-field">⚡ <input type="number" data-f="energy" value="${Number(u.energy ?? 100)}" min="0" max="100" /></label>
+            <span class="tt-uc-score" title="同班正規化打字評分（70～95 分）">
+              <span>中 ${fmtSc(zhScore)}</span><span class="sc-sep">|</span>
+              <span>英 ${fmtSc(enScore)}</span><span class="sc-sep">|</span>
+              <span class="sc-total">綜合 ${fmtSc(totalScore)}</span>
+            </span>
           </div>
         </div>
         <div class="tt-uc-actions">
