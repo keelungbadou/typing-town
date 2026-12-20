@@ -3255,12 +3255,53 @@ body.has-touch .tt-move-hint-bar {
 #btnLangToggle {
   white-space: nowrap !important;
 }
-/* Item 5: quest progress bar + count on same row */
+/* Item 5: compact 2-row quest layout (claim on title row, progress bar on reward row, no Y scroll!) */
+#questsList {
+  gap: 8px !important;
+}
+.tt-quest-row {
+  padding: 9px 12px !important;
+  gap: 10px !important;
+  align-items: center !important;
+}
+.tt-quest-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tt-quest-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.tt-quest-title-row .tt-item-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 !important;
+  line-height: 1.45 !important;
+}
+.tt-quest-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tt-quest-meta-row .tt-item-sub {
+  margin: 0 !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .tt-quest-prog-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 5px;
+  flex: 1 1 140px;
+  min-width: 120px;
+  margin-top: 0;
 }
 .tt-quest-prog-row .tt-quest-bar {
   flex: 1 1 auto;

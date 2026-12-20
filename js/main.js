@@ -2158,22 +2158,27 @@ function openQuestsModal(typed = "") {
     const claimed = profile.claimedQuests.includes(q.id);
     const ready = !claimed && cur >= q.target;
     const isMatch = norm && ready && (q.titleZh.startsWith(norm) || norm === `領取 ${idx + 1}` || norm === String(idx + 1));
+    const statusHtml = claimed
+      ? '<span class="tt-badge" style="flex-shrink:0;white-space:nowrap;">已領取</span>'
+      : ready
+        ? `<span class="tt-shop-type-hint" style="flex-shrink:0;white-space:nowrap;">打「領取 ${idx + 1}」</span>`
+        : "";
     return `
-      <div class="tt-item-row ${claimed || ready || isMatch ? "is-done" : ""}">
+      <div class="tt-item-row tt-quest-row ${claimed || ready || isMatch ? "is-done" : ""}">
         <span class="tt-num-inline">${idx + 1}</span>
-        <div style="flex:1; min-width:0;">
-          <div class="tt-item-title">${escapeHtml(q.titleZh)}</div>
-          <div class="tt-item-sub">獎勵：<span style="white-space:nowrap;">+${q.rewardCoins} 🪙</span>、<span style="white-space:nowrap;">+${q.rewardXp} XP</span></div>
-          <div class="tt-quest-prog-row">
-            <div class="tt-quest-bar"><div class="tt-quest-fill" style="width:${pct}%"></div></div>
-            <span class="tt-quest-cnt">${cur} / ${q.target}</span>
+        <div class="tt-quest-body">
+          <div class="tt-quest-title-row">
+            <div class="tt-item-title">${escapeHtml(q.titleZh)}</div>
+            ${statusHtml}
+          </div>
+          <div class="tt-quest-meta-row">
+            <div class="tt-item-sub">獎勵：<span style="white-space:nowrap;">+${q.rewardCoins} 🪙</span>、<span style="white-space:nowrap;">+${q.rewardXp} XP</span></div>
+            <div class="tt-quest-prog-row">
+              <div class="tt-quest-bar"><div class="tt-quest-fill" style="width:${pct}%"></div></div>
+              <span class="tt-quest-cnt">${cur} / ${q.target}</span>
+            </div>
           </div>
         </div>
-        ${claimed
-          ? '<span class="tt-badge">已領取</span>'
-          : ready
-            ? `<span class="tt-shop-type-hint">打「領取 ${idx + 1}」</span>`
-            : ""}
       </div>
     `;
   }).join("");
