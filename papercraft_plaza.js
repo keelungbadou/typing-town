@@ -5679,13 +5679,13 @@
         lbl.innerHTML = `<span class="pl-rank-tag" style="background:${item.badgeBg}; border-color:${item.badgeBorder}; color:${item.badgeColor};">${escHtml(item.nobilityTitle || "平民")}</span><span class="pl-name">${escHtml(item.label)}</span>`;
       }
       wrap.appendChild(heartsEl); wrap.appendChild(bubble); wrap.appendChild(lbl);
-      if (gameMode && !item.isMe) {
+      if (isGameMode && !item.isMe) {
         wrap.style.opacity = "0";
         wrap.style.pointerEvents = "none";
       }
       labelsLayer.appendChild(wrap);
       doll.wrapEl = wrap; doll.bubbleEl = bubble; doll.labelEl = lbl;
-      if (gameMode && !item.isMe) doll._lastVis = false;
+      if (isGameMode && !item.isMe) doll._lastVis = false;
     }
 
     const clearTheaterBubbles = (exceptDoll = null) => {
@@ -10422,7 +10422,7 @@
 
       // Project visible residents to crisp GPU-composited DOM nameplates (zero layout reflow, skip redundant style writes!)
       const inTheater = Boolean(godzillaEvent || theaterEvent);
-      const myDollRef = gameMode ? (dolls.find((dd) => dd.item?.isMe) || dolls[0] || null) : null;
+      const myDollRef = isGameMode ? (dolls.find((dd) => dd.item?.isMe) || dolls[0] || null) : null;
       const peerRevealDistSq = 7.5 * 7.5;
       for (let i = 0; i < dolls.length; i++) {
         const d = dolls[i];
@@ -10431,7 +10431,7 @@
           d._lastTheater = inTheater;
         }
         let nearPeer = true;
-        if (gameMode && myDollRef && d !== myDollRef && !d.item?.isMe) {
+        if (isGameMode && myDollRef && d !== myDollRef && !d.item?.isMe) {
           const dx = d.root.position.x - myDollRef.root.position.x;
           const dz = d.root.position.z - myDollRef.root.position.z;
           nearPeer = (dx * dx + dz * dz) <= peerRevealDistSq || i === activeFocus || d.bubbleTimer > 0;
