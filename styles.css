@@ -3497,7 +3497,7 @@ body.has-touch .tt-move-hint-bar {
     line-height: 1 !important;
   }
 
-  /* Item 3: move leaderboard + scenic preview buttons cleanly to bottom center */
+  /* Item 3: move leaderboard + scenic preview buttons into one centered unified pill bar at bottom */
   .tt-hud-left-group {
     position: fixed !important;
     left: 50% !important;
@@ -3506,17 +3506,47 @@ body.has-touch .tt-move-hint-bar {
     bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
     transform: translateX(-50%) !important;
     z-index: 44 !important;
-    display: flex !important;
+    display: inline-flex !important;
     flex-wrap: nowrap !important;
-    gap: 8px !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+    padding: 0 !important;
     max-width: calc(100vw - 16px);
+    background: rgba(255, 253, 248, 0.96) !important;
+    border: 1.5px solid rgba(124, 108, 92, 0.26) !important;
+    border-radius: 999px !important;
+    box-shadow: 0 6px 20px rgba(32, 26, 20, 0.22) !important;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .tt-hud-left-group .lb-drawer-anchor {
+    display: flex !important;
   }
   .tt-hud-left-group .tt-lb-trigger,
   .tt-hud-left-group .tt-scenic-btn {
-    padding: 7px 11px !important;
+    padding: 8px 13px !important;
     font-size: 0.85rem !important;
     white-space: nowrap !important;
-    box-shadow: 0 6px 18px rgba(32, 26, 20, 0.22);
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+  }
+  .tt-hud-left-group .tt-lb-trigger {
+    border-radius: 999px 0 0 999px !important;
+    padding-left: 15px !important;
+  }
+  .tt-hud-left-group .tt-scenic-btn {
+    border-radius: 0 999px 999px 0 !important;
+    border-left: 1.5px solid rgba(124, 108, 92, 0.2) !important;
+    padding-right: 15px !important;
+  }
+  .tt-hud-left-group .tt-scenic-btn[aria-pressed="true"] {
+    background: rgba(61, 122, 110, 0.14) !important;
+  }
+  .tt-hud-left-group .tt-lb-trigger:active,
+  .tt-hud-left-group .tt-scenic-btn:active {
+    background: rgba(124, 108, 92, 0.12) !important;
   }
   /* Lift virtual joystick & action button above the bottom leaderboard/scenic bar */
   .tt-joystick {
