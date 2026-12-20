@@ -40,7 +40,7 @@ const ALLOWED_SELF_FIELDS = [
   "questStats", "claimedQuests", "streakDays", "lastCheckInDate", "bestCpm", "bestWpm",
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
   "typingStats",
-  "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "unlockedPlots", "visitTickets",
+  "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "unlockedPlots", "visitTickets", "rentCollectedAt",
   "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin", "seenGuide",
 ];
 

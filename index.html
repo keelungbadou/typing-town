@@ -495,6 +495,30 @@
     </div>
   </div>
 
+  <!-- Player-Built Building Rent Collection Modal (typing required!) -->
+  <div id="rentModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="建築收租">
+    <div class="tt-modal-card tt-field-card">
+      <div class="tt-modal-head">
+        <h2 id="rentModalTitle" class="hand-title">💰 建築收租</h2>
+        <button type="button" class="tt-icon-btn" id="btnCloseRent">✕</button>
+      </div>
+      <div id="rentModalBody" class="tt-field-body"></div>
+      <div id="rentTypingWrap" class="tt-input-bar" style="margin-top:10px;">
+        <input
+          type="text"
+          id="rentTypingInput"
+          class="tt-typing-input"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="打上面的句子收租…"
+        />
+        <button type="button" id="btnSubmitRent" class="tt-btn-primary">收租</button>
+      </div>
+      <div id="rentModalFeedback" class="tt-feedback"></div>
+    </div>
+  </div>
+
   <!-- Personal Typing Stats Modal -->
   <div id="statsModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="我的打字成績">
     <div class="tt-modal-card tt-stats-card">

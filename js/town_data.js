@@ -666,9 +666,30 @@ export const ALL_SHOP_ITEMS = [
   ...CROP_ITEMS,
 ];
 
+// 自己蓋的建築可定期打字收租（3 分鐘冷卻，新蓋好立刻可收第一筆！）
+export const RENT_COOLDOWN_SEC = 180;
+export const BUILDING_RENT_MAP = {
+  cart: { nameZh: "花車", emoji: "🛒", rent: 20, xp: 10 },
+  house: { nameZh: "木屋", emoji: "🪵", rent: 35, xp: 14 },
+  teahouse: { nameZh: "茶屋", emoji: "🍵", rent: 40, xp: 15 },
+  cafe: { nameZh: "咖啡館", emoji: "☕", rent: 45, xp: 16 },
+  observatory: { nameZh: "觀星塔", emoji: "🔭", rent: 55, xp: 18 },
+  church: { nameZh: "教堂", emoji: "⛪", rent: 60, xp: 20 },
+};
+export const RENT_TYPING_SENTENCES = [
+  "謝謝客人光臨小店，祝你今天開心！",
+  "每天把店門口掃乾淨，大家都會喜歡。",
+  "收錢找零算清楚，人人都是好店長。",
+  "微笑打招呼，小鎮的生意越做越旺！",
+  "今天也努力打字，賺滿滿租金吧！",
+  "把桌椅擦得亮晶晶，歡迎再來坐坐。",
+  "小小店鋪用心經營，每天都有好心情。",
+  "小鎮建築閃閃發亮，感謝大家來玩！",
+];
+
 // 小鎮場景佈置商店（用打字購買，直接擺進 3D 紙雕小鎮！）
 export const DECOR_SHOP_ITEMS = [
-  // 非 NPC 裝飾建築
+  // 非 NPC 裝飾建築（可收租！）
   { type: "house", nameZh: "木屋", emoji: "🪵", price: 280 },
   { type: "cafe", nameZh: "咖啡館", emoji: "☕", price: 320 },
   { type: "teahouse", nameZh: "茶屋", emoji: "🍵", price: 300 },

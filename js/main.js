@@ -8,6 +8,9 @@ import {
   TOWN_LANDMARKS,
   ALL_SHOP_ITEMS,
   DECOR_SHOP_ITEMS,
+  RENT_COOLDOWN_SEC,
+  BUILDING_RENT_MAP,
+  RENT_TYPING_SENTENCES,
   TOWN_QUESTS,
   resolveLandmarkByPos,
   resolveFarmPlotByPos,
@@ -76,6 +79,11 @@ let joyMoveZ = 0;
 let joyPointerId = null;
 let nearestZone = null;
 let nearestFarmPlot = null;
+let nearestRentProp = null;
+let activeRentProp = null;
+let rentGoalSentence = "";
+let rentTickTimer = 0;
+let rentMarkerEl = null;
 let activeFieldPlotIdx = -1;
 let fieldGoalSentence = "";
 let fieldTickTimer = 0;
@@ -144,6 +152,7 @@ function ensureProfileDefaults(p) {
   if (p.energySaveRounds === undefined) p.energySaveRounds = 0;
   if (p.bonusCoinRounds === undefined) p.bonusCoinRounds = 0;
   if (!p.bonusCoinAmt) p.bonusCoinAmt = 12;
+  if (!p.rentCollectedAt || typeof p.rentCollectedAt !== "object") p.rentCollectedAt = {};
   if (!p.inventory || typeof p.inventory !== "object") p.inventory = {};
   if (!p.questStats || typeof p.questStats !== "object") {
     p.questStats = { rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 };
@@ -800,6 +809,40 @@ function startMarkerProjectionLoop() {
         farmMarkerEl.style.transform = `translate(${safeFx}px, ${safeFy}px) translate(-50%, -100%)`;
       }
     }
+
+    // Floating rent prompt above any player-built building (cart/house/teahouse/cafe/observatory/church)
+    if (!rentMarkerEl) {
+      rentMarkerEl = document.createElement("div");
+      rentMarkerEl.id = "rentProximityMarker";
+      rentMarkerEl.className = "tt-farm-marker hidden";
+      rentMarkerEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!visitingPlayer && !panelOpen && nearestRentProp) openRentModal(nearestRentProp);
+      });
+      document.body.appendChild(rentMarkerEl);
+    }
+    const showRentPrompt = Boolean(!hideAll && !panelOpen && !visitingPlayer && nearestRentProp && !nearestZone && !nearestFarmPlot);
+    if (!showRentPrompt) {
+      rentMarkerEl.classList.add("hidden");
+    } else {
+      const rp = nearestRentProp;
+      const info = getBuildingRentInfo(rp);
+      const pr = plaza.projectWorldToScreen(rp.x, 4.4, rp.z);
+      if (!pr.visible || !info) {
+        rentMarkerEl.classList.add("hidden");
+      } else {
+        const actWord = isTouchDevice ? "點我" : "Enter ";
+        const txt = info.ready
+          ? `💰 ${info.nameZh} +${info.rent} 🪙 · ${actWord}收租`
+          : `⏳ ${info.nameZh} · ${fmtRentCountdown(info.remainSec)} 後收租`;
+        rentMarkerEl.innerHTML = `<span class="tt-farm-marker-pill">${escapeHtml(txt)}</span>`;
+        rentMarkerEl.classList.toggle("is-ready", info.ready);
+        rentMarkerEl.classList.remove("hidden");
+        const safeRx = Math.max(115, Math.min(window.innerWidth - 115, Math.round(pr.x)));
+        const safeRy = Math.max(112, Math.min(window.innerHeight - 18, Math.round(pr.y)));
+        rentMarkerEl.style.transform = `translate(${safeRx}px, ${safeRy}px) translate(-50%, -100%)`;
+      }
+    }
   };
   tick();
 }
@@ -857,9 +900,126 @@ function syncTouchControls() {
     }
     btn.classList.remove("hidden");
     btn.classList.toggle("is-ready", ready);
+  } else if (nearestRentProp) {
+    const info = getBuildingRentInfo(nearestRentProp);
+    ico.textContent = info?.ready ? "💰" : "⏳";
+    txt.textContent = info?.ready ? "收租" : "冷卻中";
+    btn.classList.remove("hidden");
+    btn.classList.toggle("is-ready", Boolean(info?.ready));
   } else {
     btn.classList.add("hidden");
   }
+}
+
+function getBuildingRentInfo(prop, now = Date.now()) {
+  if (!prop) return null;
+  const meta = BUILDING_RENT_MAP[prop.type];
+  if (!meta) return null;
+  const lastAt = Number(profile?.rentCollectedAt?.[prop.id] || 0);
+  const elapsedSec = lastAt > 0 ? Math.floor((now - lastAt) / 1000) : RENT_COOLDOWN_SEC;
+  const remainSec = Math.max(0, RENT_COOLDOWN_SEC - elapsedSec);
+  return { ...meta, ready: remainSec <= 0, remainSec };
+}
+
+function fmtRentCountdown(sec) {
+  const s = Math.max(0, Math.ceil(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
+
+function resolveRentPropByPos(px, pz) {
+  const added = profile?.sceneEdits?.added;
+  if (!Array.isArray(added) || !added.length) return null;
+  let best = null;
+  for (const prop of added) {
+    if (!prop || !prop.id || !BUILDING_RENT_MAP[prop.type]) continue;
+    const dist = Math.hypot(px - Number(prop.x || 0), pz - Number(prop.z || 0));
+    if (dist <= 6.2 && (!best || dist < best.dist)) {
+      best = { prop, dist };
+    }
+  }
+  return best ? best.prop : null;
+}
+
+function closeRentModal() {
+  activeRentProp = null;
+  if (rentTickTimer) { clearInterval(rentTickTimer); rentTickTimer = 0; }
+  $("rentModal")?.classList.add("hidden");
+  plaza?.setPlayerMoveLock?.(false);
+}
+
+function renderRentModal() {
+  if (!activeRentProp) return;
+  const info = getBuildingRentInfo(activeRentProp);
+  const titleEl = $("rentModalTitle");
+  const bodyEl = $("rentModalBody");
+  const wrapEl = $("rentTypingWrap");
+  if (!info || !bodyEl) return;
+  if (titleEl) titleEl.textContent = `${info.emoji} ${info.nameZh}收租`;
+  if (!info.ready) {
+    bodyEl.innerHTML = `
+      <div class="tt-field-status"><span>⏳ 租客還在整理中</span><span style="color:#9c6216;">剩 ${fmtRentCountdown(info.remainSec)}</span></div>
+      <p class="muted" style="margin:6px 0 0;">每 3 分鐘可以打字收租一次，賺 <b>+${info.rent} 🪙</b> 與 <b>+${info.xp} XP</b> 喔！</p>
+    `;
+    wrapEl?.classList.add("hidden");
+    return;
+  }
+  wrapEl?.classList.remove("hidden");
+  if (!rentGoalSentence) {
+    rentGoalSentence = RENT_TYPING_SENTENCES[Math.floor(Math.random() * RENT_TYPING_SENTENCES.length)] || "謝謝客人光臨小店！";
+  }
+  bodyEl.innerHTML = `
+    <div class="tt-field-status"><span>💰 可領租金</span><span style="color:#246f53; font-weight:800;">+${info.rent} 🪙 · +${info.xp} XP</span></div>
+    <div class="tt-field-goal">${escapeHtml(rentGoalSentence)}</div>
+  `;
+}
+
+function openRentModal(prop) {
+  if (!prop || !profile || visitingPlayer) return;
+  activeRentProp = prop;
+  rentGoalSentence = RENT_TYPING_SENTENCES[Math.floor(Math.random() * RENT_TYPING_SENTENCES.length)] || "謝謝客人光臨小店！";
+  const fb = $("rentModalFeedback");
+  if (fb) { fb.textContent = ""; fb.classList.remove("is-err"); }
+  if ($("rentTypingInput")) $("rentTypingInput").value = "";
+  renderRentModal();
+  $("rentModal")?.classList.remove("hidden");
+  plaza?.setPlayerMoveLock?.(true);
+  if (rentTickTimer) clearInterval(rentTickTimer);
+  rentTickTimer = setInterval(() => {
+    if (!activeRentProp) return;
+    renderRentModal();
+  }, 1000);
+  if (!isTouchDevice) setTimeout(() => $("rentTypingInput")?.focus(), 40);
+}
+
+async function handleRentTypingSubmit(rawValue) {
+  if (!activeRentProp || !profile) return;
+  const val = String(rawValue || "").trim();
+  const fb = $("rentModalFeedback");
+  const info = getBuildingRentInfo(activeRentProp);
+  if (!info || !info.ready || !val) return;
+  if (normalizeText(val, { loose: true, lang: "zh" }) !== normalizeText(rentGoalSentence, { loose: true, lang: "zh" })) {
+    if (fb) {
+      fb.textContent = "差一點點喔！對照上面的句子再檢查一次吧～";
+      fb.classList.add("is-err");
+    }
+    return;
+  }
+  if (!profile.rentCollectedAt || typeof profile.rentCollectedAt !== "object") profile.rentCollectedAt = {};
+  profile.rentCollectedAt[activeRentProp.id] = Date.now();
+  profile.coins = (profile.coins || 0) + info.rent;
+  profile.xp = (profile.xp || 0) + info.xp;
+  await saveProfile(profile);
+  renderHud();
+  if ($("rentTypingInput")) $("rentTypingInput").value = "";
+  if (fb) {
+    fb.textContent = `🎉 收租成功！獲得 +${info.rent} 🪙、+${info.xp} XP！`;
+    fb.classList.remove("is-err");
+  }
+  showToast(`💰 ${info.nameZh}收租 +${info.rent} 🪙、+${info.xp} XP！`, 2800);
+  plaza?.triggerPlayerEmote?.("cheer_jump", 1.0);
+  renderRentModal();
 }
 
 // 嚴格依玩家真實座標與預設佈局建築位置判斷（走到哪一棟門口才出現！）
@@ -867,6 +1027,7 @@ function updateProximity() {
   if (!plaza || panelOpen || visitingPlayer) {
     nearestZone = null;
     nearestFarmPlot = null;
+    nearestRentProp = null;
     syncTouchControls();
     return;
   }
@@ -874,6 +1035,7 @@ function updateProximity() {
   const hit = pos ? resolveLandmarkByPos(pos.x, pos.z) : null;
   nearestZone = hit;
   nearestFarmPlot = (!hit && pos) ? resolveFarmPlotByPos(pos.x, pos.z) : null;
+  nearestRentProp = (!hit && !nearestFarmPlot && pos) ? resolveRentPropByPos(pos.x, pos.z) : null;
 
   document.querySelectorAll(".tt-nav-chip").forEach((c) => {
     c.classList.toggle("is-near", nearestZone && c.getAttribute("data-goto-zone") === nearestZone.key);
@@ -894,6 +1056,7 @@ function isAnyModalClosed() {
     $("decorModal").classList.contains("hidden") &&
     $("godzillaModal").classList.contains("hidden") &&
     ($("fieldPlotModal")?.classList.contains("hidden") ?? true) &&
+    ($("rentModal")?.classList.contains("hidden") ?? true) &&
     ($("statsModal")?.classList.contains("hidden") ?? true) &&
     ($("profileEditModal")?.classList.contains("hidden") ?? true) &&
     ($("leaderboardModal")?.classList.contains("hidden") ?? true) &&
@@ -3077,6 +3240,7 @@ function bindEvents() {
     if (visitingPlayer || panelOpen) return;
     if (nearestZone) openLandmarkInteraction(nearestZone);
     else if (nearestFarmPlot) openFieldPlotModal(nearestFarmPlot.idx);
+    else if (nearestRentProp) openRentModal(nearestRentProp);
   });
   imeBinding = attachImeSafeInput($("typingInput"), {
     onProgress: (val, isComposing) => {
@@ -3105,6 +3269,13 @@ function bindEvents() {
   attachImeSafeInput($("fieldTypingInput"), {
     onSubmit: (val) => handleFieldTypingSubmit(val),
     onCancel: closeFieldPlotModal,
+  });
+
+  $("btnCloseRent")?.addEventListener("click", closeRentModal);
+  $("btnSubmitRent")?.addEventListener("click", () => handleRentTypingSubmit($("rentTypingInput")?.value || ""));
+  attachImeSafeInput($("rentTypingInput"), {
+    onSubmit: (val) => handleRentTypingSubmit(val),
+    onCancel: closeRentModal,
   });
 
   attachImeSafeInput($("questTypingInput"), {
@@ -3506,6 +3677,7 @@ function bindEvents() {
       if (!$("bagModal").classList.contains("hidden")) { $("bagModal").classList.add("hidden"); return; }
       if (!$("questsModal").classList.contains("hidden")) { $("questsModal").classList.add("hidden"); return; }
       if (!$("fieldPlotModal")?.classList.contains("hidden")) { closeFieldPlotModal(); return; }
+      if (!$("rentModal")?.classList.contains("hidden")) { closeRentModal(); return; }
       if (!$("decorModal").classList.contains("hidden")) { $("decorModal").classList.add("hidden"); return; }
       if (!$("statsModal")?.classList.contains("hidden")) { $("statsModal").classList.add("hidden"); return; }
       if (!$("profileEditModal")?.classList.contains("hidden")) { $("profileEditModal").classList.add("hidden"); return; }
@@ -3526,6 +3698,11 @@ function bindEvents() {
     if (e.key === "Enter" && nearestFarmPlot) {
       e.preventDefault();
       openFieldPlotModal(nearestFarmPlot.idx);
+      return;
+    }
+    if (e.key === "Enter" && nearestRentProp) {
+      e.preventDefault();
+      openRentModal(nearestRentProp);
       return;
     }
     keysDown.add(e.code);
