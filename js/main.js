@@ -2859,7 +2859,9 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
           $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
           plaza.summonAlienVisitor({
             uid: item.uid,
+            label: item.displayName || targetName,
             displayName: item.displayName || targetName,
+            fullName: item.displayName || targetName,
             xp: item.xp || 0,
             paperDoll: item.paperDoll || null,
           }, lbIdx + 1);

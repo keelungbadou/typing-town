@@ -7734,7 +7734,7 @@
       visitorWrapEl.style.opacity = "0";
       visitorWrapEl.innerHTML = `
         <div class="plaza-bubble hidden"></div>
-        <div class="plaza-label"><span class="pl-rank-tag" style="background:rgba(245,158,11,0.18); border-color:rgba(245,158,11,0.55); color:#fde68a;">#${rankNum}</span><span class="pl-name">${escHtml(item.label || item.fullName || "同學")}</span></div>
+        <div class="plaza-label"><span class="pl-rank-tag" style="background:rgba(245,158,11,0.18); border-color:rgba(245,158,11,0.55); color:#fde68a;">#${rankNum}</span><span class="pl-name">${escHtml(item.label || item.displayName || item.fullName || "同學")}</span></div>
       `;
       labelsLayer.appendChild(visitorWrapEl);
       const visitorBubbleEl = visitorWrapEl.querySelector(".plaza-bubble");
