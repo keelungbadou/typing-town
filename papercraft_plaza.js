@@ -2044,31 +2044,33 @@
         transparent: false,
         side: THREE.DoubleSide,
       });
-      // Only use the custom PaperPost alpha=0.25 tag when PaperPost is actually active!
-      // Otherwise writing a=0.25 directly to the WebGL canvas causes white washout on some GPUs/drivers.
-      if (!sharedCache.skipPostAlphaTag) {
-        mat.onBeforeCompile = (shader) => {
-          shader.fragmentShader = shader.fragmentShader
-            .replace(
-              "#include <map_fragment>",
-              `#ifdef USE_MAP
-                vec4 sampledDiffuseColor = texture2D( map, vMapUv, -0.5 );
-                diffuseColor *= sampledDiffuseColor;
-              #endif
-              vec3 _wc = diffuseColor.rgb;
-              float _wl = dot(_wc, vec3(0.2126, 0.7152, 0.0722));
-              _wc = mix(vec3(_wl), _wc, 1.35);
-              _wc = pow(max(_wc, vec3(0.0001)), vec3(1.25)) * 0.68;
-              diffuseColor.rgb = clamp(_wc, 0.0, 1.0);`
-            )
-            .replace(
-              "#include <dithering_fragment>",
-              `#include <dithering_fragment>
-              gl_FragColor.a = 0.25;`
-            );
-        };
-        mat.customProgramCacheKey = () => "papercraft-doll-unlit-sharp-v5";
-      }
+      // Always apply watercolor saturation/contrast boost (negligible cost, prevents pale dolls on smooth/mobile mode).
+      // Only write the custom PaperPost alpha=0.25 tag when PaperPost is actually active to prevent white washout.
+      const writePostAlpha = !sharedCache.skipPostAlphaTag;
+      mat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          `#ifdef USE_MAP
+            vec4 sampledDiffuseColor = texture2D( map, vMapUv, -0.5 );
+            diffuseColor *= sampledDiffuseColor;
+          #endif
+          vec3 _wc = diffuseColor.rgb;
+          float _wl = dot(_wc, vec3(0.2126, 0.7152, 0.0722));
+          _wc = mix(vec3(_wl), _wc, 1.35);
+          _wc = pow(max(_wc, vec3(0.0001)), vec3(1.25)) * 0.68;
+          diffuseColor.rgb = clamp(_wc, 0.0, 1.0);`
+        );
+        if (writePostAlpha) {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <dithering_fragment>",
+            `#include <dithering_fragment>
+            gl_FragColor.a = 0.25;`
+          );
+        }
+      };
+      mat.customProgramCacheKey = () => writePostAlpha
+        ? "papercraft-doll-unlit-sharp-v5"
+        : "papercraft-doll-unlit-vivid-v1";
       sharedCache.mats[atlasKey] = mat;
       return mat;
     };

@@ -2379,6 +2379,9 @@ body.zhuyin-on .tt-bag-slot.is-empty {
   min-height: 1.2em;
   color: #2f6258;
   font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 .plaza-ed-typing-fb.is-err,
 .pdw-typing-fb.is-err {
@@ -3739,6 +3742,22 @@ body.has-touch .tt-move-hint-bar {
   font-weight: 700;
   line-height: 1.25;
   white-space: nowrap;
+}
+.plaza-ed-add-btn:hover .plaza-ed-name,
+.plaza-ed-add-btn:active .plaza-ed-name,
+.plaza-ed-add-btn:focus-visible .plaza-ed-name {
+  color: #fffdf8 !important;
+}
+.plaza-ed-add-btn:hover .plaza-ed-price,
+.plaza-ed-add-btn:active .plaza-ed-price,
+.plaza-ed-add-btn:focus-visible .plaza-ed-price {
+  color: #ffe29a !important;
+}
+.plaza-ed-add-btn:hover .plaza-ed-rent,
+.plaza-ed-add-btn:active .plaza-ed-rent,
+.plaza-ed-add-btn:focus-visible .plaza-ed-rent {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #fffdf8 !important;
 }
 .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-rent {
   display: none !important;
