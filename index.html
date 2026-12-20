@@ -64,7 +64,7 @@
           </div>
           <div id="hudBuffRow" class="tt-buff-row hidden"></div>
         </div>
-        <span id="hudMenuBadge" class="tt-menu-caret">☰</span>
+        <span id="hudMenuBadge" class="tt-menu-caret">☰ 選單</span>
       </button>
 
       <div id="playerMenuPopover" class="tt-player-popover hidden" role="menu">
@@ -75,11 +75,11 @@
           <button type="button" id="btnDecor" class="tt-pop-item">🏠 佈置</button>
           <button type="button" id="btnWardrobe" class="tt-pop-item">👔 衣櫥</button>
           <button type="button" id="btnTimeCycle" class="tt-pop-item">☀️ 正午</button>
-          <button type="button" id="btnLangToggle" class="tt-pop-item"><span id="langToggleLabel">🌐 語言(中)</span></button>
-          <button type="button" id="btnZhuyinToggle" class="tt-pop-item active"><span id="zhuyinToggleLabel">ㄅ 注音開</span></button>
+          <button type="button" id="btnLangToggle" class="tt-pop-item"><span id="langToggleLabel">🌐 中文（換英）</span></button>
+          <button type="button" id="btnZhuyinToggle" class="tt-pop-item active"><span id="zhuyinToggleLabel">ㄅ 注音：開</span></button>
           <button type="button" id="btnGuide" class="tt-pop-item">❓ 遊戲介紹</button>
-          <button type="button" id="btnRefreshCache" class="tt-pop-item" title="清除快取並重新載入最新版本">↻ 刷新快取</button>
-          <button type="button" id="btnStats" class="tt-pop-item" style="grid-column:1 / -1;">📊 個人紀錄統計</button>
+          <button type="button" id="btnRefreshCache" class="tt-pop-item" title="如果畫面怪怪的，點這裡重新載入最新遊戲">🔄 更新遊戲</button>
+          <button type="button" id="btnStats" class="tt-pop-item" style="grid-column:1 / -1;">📊 我的打字成績</button>
           <a href="admin.html" id="btnAdminPanelLink" class="tt-pop-item tt-pop-admin hidden" style="grid-column:1 / -1; text-decoration:none;">🛠️ 管理後台</a>
         </div>
         <div class="tt-pop-foot">
@@ -92,8 +92,8 @@
     </div>
   </header>
 
-  <!-- Minimal move hint hidden to remove non-essential text -->
-  <div id="moveHintPill" class="hidden"></div>
+  <!-- Always-visible kid-friendly move hint bar (bottom-left) -->
+  <div id="moveHintPill" class="tt-move-hint-bar hidden">⌨️ 方向鍵 / WASD 走路 · 靠近按 Enter</div>
 
   <!-- Semi-transparent dark backdrop shown when inside a shop -->
   <div id="rpgDimBackdrop" class="tt-rpg-dim hidden"></div>
@@ -142,8 +142,18 @@
         </div>
 
         <div id="goalBox" class="tt-goal-box">
-          <div id="goalChars" class="tt-goal-chars"></div>
+          <div class="tt-goal-top">
+            <div id="goalChars" class="tt-goal-chars"></div>
+            <button type="button" id="btnSkipGoal" class="tt-skip-goal-btn" title="不會打這個字可以換一句喔">🔄 換一句</button>
+          </div>
           <div id="goalZhSub" class="tt-zh-sub hidden"></div>
+        </div>
+        <div id="shopDoneBar" class="tt-shop-done-bar hidden">
+          <span>🎉 聊完 3 句啦！想去商店逛逛或離開嗎？</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btnDoneToShop" class="tt-pill tt-btn tt-btn-sm hidden">🛍️ 去商店</button>
+            <button type="button" id="btnDoneClose" class="tt-btn-primary tt-btn-sm">去別的地方</button>
+          </div>
         </div>
 
         <div class="tt-input-bar">
@@ -171,8 +181,9 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="打「購買 1」或名稱"
+            placeholder="打出完整商品名稱，按 Enter 結帳…"
           />
+          <button type="button" id="btnSubmitShop" class="tt-btn-primary">購買</button>
         </div>
         <div id="shopFeedback" class="tt-feedback"></div>
       </div>
@@ -191,6 +202,7 @@
             spellcheck="false"
             placeholder="買農地／種 1／收成"
           />
+          <button type="button" id="btnSubmitFarm" class="tt-btn-primary">送出</button>
         </div>
         <div id="farmFeedback" class="tt-feedback"></div>
       </div>
@@ -222,8 +234,9 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="打「搭車 1」或姓名"
+            placeholder="下面打「搭車 1」或同學名字"
           />
+          <button type="button" id="btnSubmitStation" class="tt-btn-primary">搭車</button>
         </div>
         <div id="stationFeedback" class="tt-feedback"></div>
       </div>
@@ -245,7 +258,7 @@
             </div>
           </div>
           <div class="tt-mail-row tt-mail-row-col">
-            <label for="mailBodyInput" class="tt-mail-label">信件內容（郵資 5 🪙，按 Enter 寄出，Shift+Enter 換行）</label>
+            <label for="mailBodyInput" class="tt-mail-label">信件內容（郵資 5 🪙・點下方按鈕寄出）</label>
             <textarea
               id="mailBodyInput"
               class="tt-typing-input tt-mail-textarea"
@@ -302,6 +315,7 @@
           spellcheck="false"
           placeholder="打出物件名稱購買並擺進小鎮……"
         />
+        <button type="button" id="btnSubmitDecor" class="tt-btn-primary">購買</button>
       </div>
       <div id="decorFeedback" class="tt-feedback"></div>
     </div>
@@ -323,8 +337,9 @@
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
-          placeholder="領取／領取 1"
+          placeholder="打「領取」拿獎勵！"
         />
+        <button type="button" id="btnSubmitQuest" class="tt-btn-primary">領取</button>
       </div>
       <div id="questFeedback" class="tt-feedback"></div>
     </div>
@@ -358,6 +373,7 @@
           spellcheck="false"
           placeholder="打出完整道具名稱即可使用…"
         />
+        <button type="button" id="btnSubmitBag" class="tt-btn-primary">送出</button>
       </div>
       <div id="bagFeedback" class="tt-feedback"></div>
     </div>
@@ -382,16 +398,16 @@
       <form id="authForm" class="tt-form">
         <input type="text" id="authDisplayName" class="hidden" placeholder="學生姓名／暱稱" />
         <input type="text" id="authEmail" class="hidden" placeholder="帳號" autocomplete="username" />
-        <input type="password" id="authPassword" class="hidden" placeholder="密碼（註冊至少 6 碼）" autocomplete="current-password" />
+        <input type="password" id="authPassword" class="hidden" placeholder="密碼（註冊至少 6 個字）" autocomplete="current-password" />
         <div id="guestBox" class="tt-guest-box">
           <input type="text" id="guestNickname" maxlength="16" placeholder="輸入試玩暱稱（不同暱稱分開存檔）" />
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <p class="tt-guest-note" style="text-align:left;">本機儲存進度・不連 AI・可參觀線上玩家</p>
-            <button type="button" id="btnClearGuestSaves" class="tt-guest-clear-btn" title="清除這台電腦上的試玩存檔">清除本機紀錄</button>
+            <p class="tt-guest-note" style="text-align:left;">不用帳號也能玩！進度只存在這台電腦</p>
+            <button type="button" id="btnClearGuestSaves" class="tt-guest-clear-btn" title="刪掉這台電腦上的試玩紀錄">刪掉試玩紀錄</button>
           </div>
         </div>
         <div id="authError" class="tt-form-error hidden"></div>
-        <button type="submit" id="btnAuthSubmit" class="tt-btn-primary tt-btn-full">開始試玩（本機存檔）</button>
+        <button type="submit" id="btnAuthSubmit" class="tt-btn-primary tt-btn-full">先玩玩看（存在這台電腦）</button>
       </form>
     </div>
   </div>
@@ -457,16 +473,17 @@
           spellcheck="false"
           placeholder="打字照顧作物…"
         />
+        <button type="button" id="btnSubmitField" class="tt-btn-primary">送出</button>
       </div>
       <div id="fieldPlotFeedback" class="tt-feedback"></div>
     </div>
   </div>
 
   <!-- Personal Typing Stats Modal -->
-  <div id="statsModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="個人紀錄統計">
+  <div id="statsModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="我的打字成績">
     <div class="tt-modal-card tt-stats-card">
       <div class="tt-modal-head">
-        <h2 class="hand-title">📊 個人紀錄統計</h2>
+        <h2 class="hand-title">📊 我的打字成績</h2>
         <button type="button" class="tt-icon-btn" data-close-modal="statsModal">✕</button>
       </div>
       <div id="statsModalBody" class="tt-stats-body"></div>
@@ -474,15 +491,15 @@
   </div>
 
   <!-- Skip Godzilla Theater floating button (shown during theater acts 1-5) -->
-  <button type="button" id="btnSkipGodzilla" class="tt-gz-skip-btn hidden" title="直接跳到打字趕走吉古拉">⏩ 快轉跳到對話框</button>
+  <button type="button" id="btnSkipGodzilla" class="tt-gz-skip-btn hidden" title="直接跳到打字趕走吉古拉">⏩ 直接打字趕走牠！</button>
 
-  <!-- Godzilla 35s Typing Defense Minigame (triggered after theater!) -->
+  <!-- Godzilla 45s Typing Defense Minigame (triggered after theater!) -->
   <div id="godzillaModal" class="tt-modal-backdrop hidden">
     <div class="tt-modal-card tt-godzilla-card">
       <div class="tt-modal-head">
         <h2 class="hand-title">🦖 快打字趕跑吉古拉！</h2>
         <div class="tt-gz-head-right">
-          <span id="godzillaTimerBadge" class="tt-badge tt-gz-timer">35 秒</span>
+          <span id="godzillaTimerBadge" class="tt-badge tt-gz-timer">45 秒</span>
           <button type="button" id="btnCloseGodzilla" class="tt-icon-btn" title="關閉放棄（會遭吉古拉破壞）">✕</button>
         </div>
       </div>
@@ -490,6 +507,7 @@
       <div id="godzillaTarget" class="tt-gz-target">吉古拉快回家</div>
       <div class="tt-input-bar" style="margin-top:10px;">
         <input type="text" id="godzillaInput" class="tt-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="快打字趕跑牠！" />
+        <button type="button" id="btnSubmitGodzilla" class="tt-btn-primary">趕走牠！</button>
       </div>
       <div id="godzillaFeedback" class="tt-feedback"></div>
     </div>

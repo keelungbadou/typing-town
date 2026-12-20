@@ -92,6 +92,9 @@ let lastSubmittedByZone = {};
 let recentGoalsByZone = {};
 let shopChatTurns = 0;
 let autoCloseTimer = 0;
+let isChatSubmitting = false;
+let chatReqSeq = 0;
+let lastMarkerProjAt = 0;
 const MAX_SHOP_CHAT_TURNS = 3;
 let markerRaf = 0;
 let markerEls = {};
@@ -167,8 +170,11 @@ function ensureProfileDefaults(p) {
     p.typingStats.en[k] = Number(p.typingStats.en[k] || 0);
   }
   p.typingStats.en.bestWpm = Number(p.typingStats.en.bestWpm || 0);
-  if ((p.bestCpm || 0) > p.typingStats.zh.bestCpm) p.typingStats.zh.bestCpm = Number(p.bestCpm || 0);
-  if ((p.bestWpm || 0) > p.typingStats.en.bestWpm) p.typingStats.en.bestWpm = Number(p.bestWpm || 0);
+  // Only backfill legacy bestCpm/bestWpm when typingStats already has actual recorded history
+  const zhHasHist = p.typingStats.zh.rounds > 0 || p.typingStats.zh.correctChars > 0 || p.typingStats.zh.totalSec > 0;
+  const enHasHist = p.typingStats.en.rounds > 0 || p.typingStats.en.correctChars > 0 || p.typingStats.en.totalSec > 0;
+  if (zhHasHist && (p.bestCpm || 0) > p.typingStats.zh.bestCpm) p.typingStats.zh.bestCpm = Number(p.bestCpm || 0);
+  if (enHasHist && (p.bestWpm || 0) > p.typingStats.en.bestWpm) p.typingStats.en.bestWpm = Number(p.bestWpm || 0);
   return p;
 }
 
@@ -253,8 +259,8 @@ function renderHud() {
   // Active Buff pills
   const buffRow = $("hudBuffRow");
   const pills = [];
-  if (profile.xpBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📘 XP×${profile.xpBuffMult} (${profile.xpBuffRounds})</span>`);
-  if (profile.coinBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📒 金幣×${profile.coinBuffMult} (${profile.coinBuffRounds})</span>`);
+  if (profile.xpBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📘 XP×${Number(profile.xpBuffMult) || 1} (${Number(profile.xpBuffRounds) || 0})</span>`);
+  if (profile.coinBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📒 金幣×${Number(profile.coinBuffMult) || 1} (${Number(profile.coinBuffRounds) || 0})</span>`);
   if (pills.length) {
     buffRow.innerHTML = pills.join("");
     buffRow.classList.remove("hidden");
@@ -268,17 +274,19 @@ function renderHud() {
   const redDot = `<span class="tt-notif-dot" aria-hidden="true"></span>`;
   $("btnQuests").innerHTML = hasClaimable ? `📜 任務 ${redDot}` : "📜 任務";
   if ($("btnFarm")) $("btnFarm").innerHTML = readyCropCount > 0 ? `🌱 農田 ${redDot}` : "🌱 農田";
-  $("hudMenuBadge").innerHTML = (hasClaimable || readyCropCount > 0) ? `☰ ${redDot}` : "☰";
+  $("hudMenuBadge").innerHTML = (hasClaimable || readyCropCount > 0) ? `☰ 選單 ${redDot}` : "☰ 選單";
 
-  $("langToggleLabel").textContent = profile.lang === "en" ? "🌐 語言(英)" : "🌐 語言(中)";
+  $("langToggleLabel").textContent = profile.lang === "en" ? "🌐 英文（換中）" : "🌐 中文（換英）";
   $("btnLangToggle")?.classList.toggle("active", profile.lang === "en");
   if ($("btnLangToggle")) $("btnLangToggle").title = profile.lang === "en" ? "目前：英文＋中譯" : "目前：中文";
   const zOn = profile.zhuyin !== false;
   document.body.classList.toggle("zhuyin-on", zOn);
   $("btnZhuyinToggle").classList.toggle("active", zOn);
-  $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音開" : "ㄅ 注音關";
+  $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音：開" : "ㄅ 注音：關";
   $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
   $("btnAdminPanelLink")?.classList.toggle("hidden", profile.role !== "admin");
+  const logoutSpan = document.querySelector("#btnLogout span");
+  if (logoutSpan) logoutSpan.textContent = isGuestProfile(profile) ? "換人玩 / 離開" : "登出帳號";
   syncAdminFpsMeter();
 }
 
@@ -332,7 +340,7 @@ function startGodzillaMinigame() {
   if (!modal || !modal.classList.contains("hidden")) return;
   if (panelOpen) closeTypingPanel();
   godzillaChant = GODZILLA_CHANTS[Math.floor(Math.random() * GODZILLA_CHANTS.length)] || "吉古拉快回家";
-  godzillaSecLeft = 35;
+  godzillaSecLeft = 45;
   $("godzillaTarget").textContent = godzillaChant;
   $("godzillaTimerBadge").textContent = `${godzillaSecLeft} 秒`;
   $("godzillaInput").value = "";
@@ -359,7 +367,7 @@ function startGodzillaMinigame() {
 async function handleGodzillaSubmit(rawVal) {
   const val = String(rawVal || "").trim();
   if (!val || !godzillaChant) return;
-  if (val !== godzillaChant) {
+  if (normalizeText(val, { loose: true, lang: "zh" }) !== normalizeText(godzillaChant, { loose: true, lang: "zh" })) {
     $("godzillaFeedback").textContent = `差一點點喔！請打出「${godzillaChant}」`;
     $("godzillaFeedback").classList.add("is-err");
     return;
@@ -546,6 +554,7 @@ async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = 
     }
   }
   closePlayerMenu();
+  closeFieldPlotModal();
   if (panelOpen) closeTypingPanel();
   const drawer = $("leaderboardListDrawer");
   if (drawer) {
@@ -559,17 +568,20 @@ async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = 
       showToast("目前無法讀取對方的小鎮資料喔", 2600);
       return;
     }
+    const prevVisit = visitingPlayer;
+    visitingPlayer = town;
+    nearestZone = null;
+    updateVisitUi();
+    await mountTown(town);
     if (spendTicket) {
       profile.visitTickets = Math.max(0, (profile.visitTickets || 0) - 1);
       await saveProfile(profile);
       renderHud();
     }
-    visitingPlayer = town;
-    nearestZone = null;
-    updateVisitUi();
-    await mountTown(town);
     showToast(`👀 已抵達「${town.displayName}」的小鎮（剩 ${profile.visitTickets || 0} 次參訪）`, 3200);
   } catch (err) {
+    visitingPlayer = null;
+    updateVisitUi();
     showToast(err?.message || "無法參觀對方小鎮", 2600);
   }
 }
@@ -661,8 +673,10 @@ function startRandomPoseLoop() {
 
 function startMarkerProjectionLoop() {
   if (markerRaf) cancelAnimationFrame(markerRaf);
-  const tick = () => {
+  const tick = (nowTs = 0) => {
     markerRaf = requestAnimationFrame(tick);
+    if (nowTs - lastMarkerProjAt < 30) return;
+    lastMarkerProjAt = nowTs;
     if (!plaza || !plaza.projectWorldToScreen) return;
     const hideAll = !isAnyModalClosed();
     for (const lm of TOWN_LANDMARKS) {
@@ -684,7 +698,8 @@ function startMarkerProjectionLoop() {
         continue;
       }
       if (el._vis !== 1) { el.style.opacity = "1"; el._vis = 1; }
-      const rx = Math.round(p.x), ry = Math.round(p.y);
+      const rx = Math.max(88, Math.min(window.innerWidth - 88, Math.round(p.x)));
+      const ry = Math.max(122, Math.min(window.innerHeight - 16, Math.round(p.y)));
       const posKey = `${rx},${ry}`;
       if (el._posKey !== posKey) {
         el._posKey = posKey;
@@ -732,7 +747,9 @@ function startMarkerProjectionLoop() {
         farmMarkerEl.innerHTML = `<span class="tt-farm-marker-pill">${escapeHtml(txt)}</span>`;
         farmMarkerEl.classList.toggle("is-ready", isReady);
         farmMarkerEl.classList.remove("hidden");
-        farmMarkerEl.style.transform = `translate(${Math.round(p3.x)}px, ${Math.round(p3.y)}px) translate(-50%, -100%)`;
+        const safeFx = Math.max(115, Math.min(window.innerWidth - 115, Math.round(p3.x)));
+        const safeFy = Math.max(112, Math.min(window.innerHeight - 18, Math.round(p3.y)));
+        farmMarkerEl.style.transform = `translate(${safeFx}px, ${safeFy}px) translate(-50%, -100%)`;
       }
     }
   };
@@ -770,6 +787,7 @@ function isAnyModalClosed() {
     $("godzillaModal").classList.contains("hidden") &&
     ($("fieldPlotModal")?.classList.contains("hidden") ?? true) &&
     ($("statsModal")?.classList.contains("hidden") ?? true) &&
+    ($("leaderboardModal")?.classList.contains("hidden") ?? true) &&
     $("guideModal").classList.contains("hidden") &&
     $("aiSettingsModal").classList.contains("hidden") &&
     !document.getElementById("paperDollWardrobeOverlay")
@@ -808,7 +826,6 @@ async function fetchNpcDialogue(landmark, userText = "") {
   }
 
   const hist = npcHistory[landmark.key] || [];
-  const customAi = getAiConfig();
 
   const activeQuestsSummary = TOWN_QUESTS
     .filter((q) => !profile?.claimedQuests?.includes(q.id))
@@ -833,7 +850,6 @@ async function fetchNpcDialogue(landmark, userText = "") {
         recentGoals: (recentGoalsByZone[landmark.key] || []).slice(-6),
         worldContext,
         history: hist.slice(-6),
-        customAi,
       }),
     });
     if (resp.ok) {
@@ -1038,7 +1054,7 @@ async function handleStationTypingSubmit(rawValue) {
   const fb = $("stationFeedback");
   if (!val || !fb) return;
   if ((profile.visitTickets || 0) <= 0) {
-    fb.textContent = "🎫 還沒買車票喔！請切到「🛍️ 商店」打「購買 1」買車票！";
+    fb.textContent = "🎫 還沒買車票喔！請切到「🛍️ 商店」打出車票名稱（如：區間車票）！";
     fb.classList.add("is-err");
     return;
   }
@@ -1067,7 +1083,15 @@ async function handleStationTypingSubmit(rawValue) {
 
 async function prepareMailSendView() {
   const fb = $("mailSendFeedback");
-  if (fb) { fb.textContent = ""; fb.classList.remove("is-err"); }
+  if (fb) {
+    if (isGuestProfile(profile)) {
+      fb.textContent = "💡 試玩模式不能寄出線上信件喔，登入正式帳號就可以寄信給同學！";
+      fb.classList.add("is-err");
+    } else {
+      fb.textContent = "";
+      fb.classList.remove("is-err");
+    }
+  }
   if ($("mailBodyInput")) {
     $("mailCharCount").textContent = `${$("mailBodyInput").value.length} / 200`;
   }
@@ -1178,7 +1202,7 @@ async function loadMailInboxView() {
       <div class="tt-mail-card${!m.read ? " is-unread" : ""}">
         <div class="tt-mail-card-head">
           <span><span class="tt-num-inline">${idx + 1}</span>${!m.read ? '<span class="tt-mail-unread-dot"></span>' : ""}<strong>寄件人：${escapeHtml(m.fromName || "小鎮同學")}</strong> · ${escapeHtml(dt)}</span>
-          <button type="button" class="tt-icon-btn" style="width:24px;height:24px;font-size:0.75rem;" data-del-mail="${escapeHtml(m.id)}" title="刪除">✕</button>
+          <button type="button" class="tt-icon-btn" data-del-mail="${escapeHtml(m.id)}" title="刪除">✕</button>
         </div>
         <div class="tt-mail-card-body">${escapeHtml(m.message || "")}</div>
       </div>
@@ -1504,6 +1528,13 @@ async function handleFarmTypingSubmit(rawValue) {
     }
     profile.coins -= price;
     profile.unlockedFarmPlots = unlocked + 1;
+    if (!Array.isArray(profile.unlockedPlots) || profile.unlockedPlots.length !== 5) {
+      profile.unlockedPlots = Array.from({ length: 5 }, (_, idx) => idx < profile.unlockedFarmPlots);
+    } else {
+      const nextFree = profile.unlockedPlots.findIndex((x) => !x);
+      if (nextFree >= 0) profile.unlockedPlots[nextFree] = true;
+      profile.unlockedFarmPlots = profile.unlockedPlots.filter(Boolean).length;
+    }
     await saveProfile(profile);
     renderHud();
     plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
@@ -1729,7 +1760,11 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   activeLandmark = landmark;
   panelOpen = true;
   shopChatTurns = 0;
+  isChatSubmitting = false;
+  chatReqSeq += 1;
   if (autoCloseTimer) { clearTimeout(autoCloseTimer); autoCloseTimer = 0; }
+  $("shopDoneBar")?.classList.add("hidden");
+  if ($("goalBox")) $("goalBox").classList.remove("hidden");
   if ($("typingInput")) $("typingInput").disabled = false;
   if ($("btnSubmitTyping")) $("btnSubmitTyping").disabled = false;
   keysDown.clear();
@@ -1766,7 +1801,7 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   });
   applyDialoguePayload(payload);
   renderPortrait(landmark, "happy");
-  setTimeout(() => $("typingInput")?.focus(), 40);
+  if (autoTab === "chat") setTimeout(() => $("typingInput")?.focus(), 40);
 }
 
 function closeTypingPanel() {
@@ -1789,10 +1824,18 @@ function pushHistory(key, role, text) {
   if (npcHistory[key].length > 8) npcHistory[key].splice(0, npcHistory[key].length - 8);
 }
 
+const VALID_REPEATED_WORDS = new Set([
+  "謝謝", "拜拜", "哈哈", "好好", "對對", "汪汪", "喵喵", "嘎嘎",
+  "媽媽", "爸爸", "哥哥", "姊姊", "姐姐", "弟弟", "妹妹", "爺爺", "奶奶",
+  "乖乖", "慢慢", "快快", "常常", "天天", "看看", "想想", "試試", "走走", "玩玩",
+  "棒棒", "讚讚", "加油",
+]);
+
 function isSpamOrGibberish(raw) {
   const s = String(raw || "").trim().replace(/[\s\u3000，。！？、,.!?]/g, "");
   if (s.length < 2) return true;
-  if (/^(.)\1+$/.test(s)) return true; // 啊啊啊 / aaaa
+  if (VALID_REPEATED_WORDS.has(s)) return false;
+  if (/^(.)\1{2,}$/.test(s)) return true; // 啊啊啊 / aaaa (allow 2-char legit words!)
   if (/^(asdf|qwer|zxcv|1234|5678|abcd|hjkl)+$/i.test(s)) return true; // 鍵盤亂敲
   if (/[ㄅ-ㄩ]{2,}/.test(s)) return true; // 只有未選字的注音
   return false;
@@ -1800,7 +1843,11 @@ function isSpamOrGibberish(raw) {
 
 async function handleTypingSubmit(rawValue, elapsedSec) {
   const val = String(rawValue || "").trim();
-  if (!val || !activeLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS) return;
+  if (!val || !activeLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS || isChatSubmitting) return;
+  const reqLandmark = activeLandmark;
+  const mySeq = ++chatReqSeq;
+  isChatSubmitting = true;
+  try {
 
   // 防刷經驗冷卻 (1.5s) 與重複洗版檢查（依建築分開記錄）
   const now = Date.now();
@@ -1931,7 +1978,12 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       if (!isFreeTyping) {
         profile.combo = acc >= 80 ? (profile.combo || 0) + 1 : 0;
         profile.maxCombo = Math.max(profile.maxCombo || 0, profile.combo);
-        profile.avgAccuracy = Math.round(((profile.avgAccuracy || 100) * 0.8) + (acc * 0.2));
+      // Recalculate true overall accuracy across typingStats (includes typos!)
+      const zhSt = profile.typingStats.zh || {};
+      const enSt = profile.typingStats.en || {};
+      const totOk = (zhSt.correctChars || 0) + (enSt.correctChars || 0);
+      const totErr = (zhSt.wrongChars || 0) + (enSt.wrongChars || 0);
+      if (totOk + totErr > 0) profile.avgAccuracy = Math.round((totOk / (totOk + totErr)) * 100);
       }
       if (lang === "en") profile.bestWpm = Math.max(profile.bestWpm || 0, speed.value);
       else profile.bestCpm = Math.max(profile.bestCpm || 0, speed.value);
@@ -1977,39 +2029,40 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   plaza?.triggerPlayerEmote?.("cheer_jump", 1.1);
   renderPortrait(activeLandmark, "happy");
 
-  pushHistory(activeLandmark.key, "user", val);
+  pushHistory(reqLandmark.key, "user", val);
   let payload;
-  if (isFreeTyping && !isGuestProfile(profile)) {
-    // 只有正式帳號且學生打出「非預設句子」時才呼叫 AI 回應！
+  if (isFreeTyping && !isGuestProfile(profile) && !containsProfanity(val)) {
+    // 只有正式帳號、通過安全檢查且學生打出「非預設句子」時才呼叫 AI 回應！
     setFeedback("✨ 店長正在接話…");
-    renderPortrait(activeLandmark, "think");
-    payload = await fetchNpcDialogue(activeLandmark, val);
+    renderPortrait(reqLandmark, "think");
+    payload = await fetchNpcDialogue(reqLandmark, val);
   } else {
     // 打對預設練習句或試玩模式 → 使用內建稱讚＋下一組預設句，零延遲且不耗 AI 額度！
     payload = buildLocalFallbackReply({
-      landmark: activeLandmark,
+      landmark: reqLandmark,
       lang,
       difficulty: lv,
       weakChars: getTopWeakChars(3),
       isExactMatch: !isFreeTyping,
     });
   }
-  pushHistory(activeLandmark.key, "assistant", payload.npcReply);
+  if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
+  pushHistory(reqLandmark.key, "assistant", payload.npcReply);
   applyDialoguePayload(payload);
   shopChatTurns += 1;
   if (shopChatTurns >= MAX_SHOP_CHAT_TURNS) {
     if ($("typingInput")) $("typingInput").disabled = true;
     if ($("btnSubmitTyping")) $("btnSubmitTyping").disabled = true;
-    setFeedback(`👋 已經聊完 ${MAX_SHOP_CHAT_TURNS} 句囉，即將自動關閉視窗～`);
-    showToast(`👋 聊完 ${MAX_SHOP_CHAT_TURNS} 句囉，去逛逛別間店吧！`, 2600);
-    const closingLm = activeLandmark;
-    if (autoCloseTimer) clearTimeout(autoCloseTimer);
-    autoCloseTimer = setTimeout(() => {
-      autoCloseTimer = 0;
-      if (panelOpen && activeLandmark === closingLm) closeTypingPanel();
-    }, 2600);
+    const hasShopNow = Array.isArray(reqLandmark.shopItems) && reqLandmark.shopItems.length > 0;
+    $("btnDoneToShop")?.classList.toggle("hidden", !hasShopNow);
+    $("shopDoneBar")?.classList.remove("hidden");
+    setFeedback(`🎉 聊完 ${MAX_SHOP_CHAT_TURNS} 句啦！可以去逛商店或去別的地方喔～`);
+    showToast(`🎉 聊完 ${MAX_SHOP_CHAT_TURNS} 句囉！`, 2400);
   } else {
     setFeedback("");
+  }
+  } finally {
+    if (mySeq === chatReqSeq) isChatSubmitting = false;
   }
 }
 
@@ -2188,7 +2241,7 @@ async function handleBagTypingSubmit(rawValue) {
       .map((x) => x.item)
       .find((it) => it.nameZh === val || it.nameEn.toLowerCase() === val.toLowerCase());
     if (!item || !item.sellPrice) {
-      fb.textContent = "找不到可賣出的作物，請切換到「售出」並打「金黃小麥／甜玉米／紅草莓」！";
+      fb.textContent = "這個東西不能賣喔！只有收成的作物可以賣：金黃小麥、甜玉米、紅草莓";
       fb.classList.add("is-err");
       fb.dataset.keep = "1";
       return;
@@ -2529,11 +2582,11 @@ const GUIDE_STOPS = [
     cam: [0, 4.0, -4.0, 92],
   },
   stopGuideLandmark("townhall", "🏛️ 市政廳", "小鎮市政廳｜熊博士", "在這裡跟熊博士聊天學生活禮儀，也能看每日任務領金幣喔！", 38),
-  stopGuideLandmark("bakery", "🥐 麵包店", "香香麵包店｜奶霜兔", "想回能量就來找奶霜兔買麵包（打「購買 1」），還會學營養小知識！", 36),
+  stopGuideLandmark("bakery", "🥐 麵包店", "香香麵包店｜奶霜兔", "想回能量就來找奶霜兔買麵包（打出商品名字），還會學營養小知識！", 36),
   stopGuideLandmark("fountain", "⛲ 廣場", "噴水池廣場｜墨寶狸", "沒能量也不用擔心！來噴水池打「喝水」，就能免費恢復能量喔。", 34),
   stopGuideLandmark("postoffice", "📮 郵局", "小鎮郵局｜赤尾郵差", "赤尾郵差會教你寫信，而且真的可以把信寄給班上的同學喔！", 36),
   stopGuideLandmark("gazebo", "🌸 涼亭", "櫻花涼亭｜花茶團子", "累了就來找花茶團子喝熱茶，或直接打「休息」免費補能量！", 36),
-  stopGuideLandmark("market", "🛒 市集", "市集攤位｜小龜吉", "小龜吉會教你聰明理財，還能買果汁或換裝優惠券喔！", 34),
+  stopGuideLandmark("market", "🛒 市集", "市集攤位｜小龜吉", "小龜吉會教你聰明理財，還能買果汁或造型能量飲喔！", 34),
   stopGuideLandmark("bookshop", "📚 書局", "紙雕書局｜咕咕博士", "來書局買注音字典和魔法書，打字賺到的 XP 和金幣會變更多！", 38),
   stopGuideLandmark("farm", "🌾 農田", "種子商店｜柴柴農夫", "來這裡買種子，再到小鎮四周的 5 塊真 3D 農田裡直接種植與打字催熟！", 42),
   stopGuideLandmark("station", "🚉 車站", "小鎮車站｜喵喵站長", "買區間車～高鐵車票，就能搭火車去參觀其他同學佈置的小鎮！", 44),
@@ -2587,7 +2640,7 @@ function openGuideModal(idx = 0) {
   plaza?.setPreviewFullDefault?.(true);
   plaza?.setTourMode?.(true);
   renderGuideSlide();
-  setGuideAutoPlay(true);
+  setGuideAutoPlay(false);
   if (guideRafId) cancelAnimationFrame(guideRafId);
   const tickSpot = () => {
     if (!guideActive) { guideRafId = 0; return; }
@@ -2718,35 +2771,35 @@ function openStatsModal() {
   const en = profile.typingStats?.en || { correctChars: 0, wrongChars: 0, bestCpm: 0, bestWpm: 0, totalChars: 0, totalSec: 0, rounds: 0 };
   const fmtAcc = (ok, err) => {
     const sum = ok + err;
-    return sum > 0 ? `${Math.round((ok / sum) * 100)}%` : "—";
+    return sum > 0 ? `${Math.round((ok / sum) * 100)}%` : "還沒打過喔";
   };
-  const fmtAvg = (chars, sec, unit) => (sec > 0 && chars > 0 ? `${Math.round((chars / sec) * 60)} ${unit}` : "—");
+  const fmtAvg = (chars, sec, unit) => (sec > 0 && chars > 0 ? `${Math.round((chars / sec) * 60)} ${unit}` : "還沒打過喔");
   const weakList = Object.entries(profile.weakChars || {})
-    .sort((a, b) => b[1] - a[1])
+    .sort((a, b) => Number(b[1]) - Number(a[1]))
     .slice(0, 8);
 
   body.innerHTML = `
     <div class="tt-stats-grid">
       <div class="tt-stat-panel">
-        <div class="tt-stat-head">🇹🇼 中文打字紀錄</div>
+        <div class="tt-stat-head">🇹🇼 中文打字成績</div>
         <div class="tt-stat-rows">
-          <div class="tt-stat-row"><span>✅ 打對字數</span><span class="tt-stat-val is-ok">${zh.correctChars} 字</span></div>
-          <div class="tt-stat-row"><span>❌ 打錯字數</span><span class="tt-stat-val is-err">${zh.wrongChars} 字</span></div>
-          <div class="tt-stat-row"><span>🎯 正確率</span><span class="tt-stat-val">${fmtAcc(zh.correctChars, zh.wrongChars)}</span></div>
-          <div class="tt-stat-row"><span>⚡ 最高一分鐘</span><span class="tt-stat-val is-speed">${zh.bestCpm} 字/分</span></div>
-          <div class="tt-stat-row"><span>📈 平均一分鐘</span><span class="tt-stat-val">${fmtAvg(zh.totalChars, zh.totalSec, "字/分")}</span></div>
-          <div class="tt-stat-row"><span>💬 完成句數</span><span class="tt-stat-val">${zh.rounds} 句</span></div>
+          <div class="tt-stat-row"><span>✅ 打對字數</span><span class="tt-stat-val is-ok">${Number(zh.correctChars) || 0} 字</span></div>
+          <div class="tt-stat-row"><span>❌ 打錯字數</span><span class="tt-stat-val is-err">${Number(zh.wrongChars) || 0} 字</span></div>
+          <div class="tt-stat-row"><span>🎯 正確率</span><span class="tt-stat-val">${fmtAcc(Number(zh.correctChars) || 0, Number(zh.wrongChars) || 0)}</span></div>
+          <div class="tt-stat-row"><span>⚡ 最快速度</span><span class="tt-stat-val is-speed">${Number(zh.bestCpm) || 0} 字/分</span></div>
+          <div class="tt-stat-row"><span>📈 平均速度</span><span class="tt-stat-val">${fmtAvg(Number(zh.totalChars) || 0, Number(zh.totalSec) || 0, "字/分")}</span></div>
+          <div class="tt-stat-row"><span>💬 完成句數</span><span class="tt-stat-val">${Number(zh.rounds) || 0} 句</span></div>
         </div>
       </div>
       <div class="tt-stat-panel is-en">
-        <div class="tt-stat-head">🇺🇸 英文打字紀錄</div>
+        <div class="tt-stat-head">🇺🇸 英文打字成績</div>
         <div class="tt-stat-rows">
-          <div class="tt-stat-row"><span>✅ 打對字元</span><span class="tt-stat-val is-ok">${en.correctChars} 字</span></div>
-          <div class="tt-stat-row"><span>❌ 打錯字元</span><span class="tt-stat-val is-err">${en.wrongChars} 字</span></div>
-          <div class="tt-stat-row"><span>🎯 正確率</span><span class="tt-stat-val">${fmtAcc(en.correctChars, en.wrongChars)}</span></div>
-          <div class="tt-stat-row"><span>⚡ 最高一分鐘</span><span class="tt-stat-val is-speed">${en.bestCpm} 字/分${en.bestWpm > 0 ? ` (${en.bestWpm} WPM)` : ""}</span></div>
-          <div class="tt-stat-row"><span>📈 平均一分鐘</span><span class="tt-stat-val">${fmtAvg(en.totalChars, en.totalSec, "字/分")}</span></div>
-          <div class="tt-stat-row"><span>💬 完成句數</span><span class="tt-stat-val">${en.rounds} 句</span></div>
+          <div class="tt-stat-row"><span>✅ 打對字母</span><span class="tt-stat-val is-ok">${Number(en.correctChars) || 0} 個</span></div>
+          <div class="tt-stat-row"><span>❌ 打錯字母</span><span class="tt-stat-val is-err">${Number(en.wrongChars) || 0} 個</span></div>
+          <div class="tt-stat-row"><span>🎯 正確率</span><span class="tt-stat-val">${fmtAcc(Number(en.correctChars) || 0, Number(en.wrongChars) || 0)}</span></div>
+          <div class="tt-stat-row"><span>⚡ 最快速度</span><span class="tt-stat-val is-speed">${Number(en.bestCpm) || 0} 字母/分</span></div>
+          <div class="tt-stat-row"><span>📈 平均速度</span><span class="tt-stat-val">${fmtAvg(Number(en.totalChars) || 0, Number(en.totalSec) || 0, "字母/分")}</span></div>
+          <div class="tt-stat-row"><span>💬 完成句數</span><span class="tt-stat-val">${Number(en.rounds) || 0} 句</span></div>
         </div>
       </div>
     </div>
@@ -2754,7 +2807,7 @@ function openStatsModal() {
       <div class="tt-stat-weak-box">
         <div class="tt-stat-weak-title">✏️ 常打錯的字（多練習就變強喔！）</div>
         <div class="tt-stat-weak-chips">
-          ${weakList.map(([ch, cnt]) => `<span class="tt-stat-weak-chip">${escapeHtml(ch)} × ${cnt}</span>`).join("")}
+          ${weakList.map(([ch, cnt]) => `<span class="tt-stat-weak-chip">${escapeHtml(ch)} × ${Math.max(0, Number(cnt) || 0)}</span>`).join("")}
         </div>
       </div>
     ` : ""}
@@ -2861,6 +2914,28 @@ function bindEvents() {
   });
 
   $("btnSubmitTyping").addEventListener("click", () => handleTypingSubmit($("typingInput").value, imeBinding?.getElapsedSec?.() || 1));
+  $("btnSubmitShop")?.addEventListener("click", () => handleShopTypingSubmit($("shopTypingInput")?.value || ""));
+  $("btnSubmitFarm")?.addEventListener("click", () => handleFarmTypingSubmit($("farmTypingInput")?.value || ""));
+  $("btnSubmitStation")?.addEventListener("click", () => handleStationTypingSubmit($("stationTypingInput")?.value || ""));
+  $("btnSubmitDecor")?.addEventListener("click", () => handleDecorTypingSubmit($("decorTypingInput")?.value || ""));
+  $("btnSubmitQuest")?.addEventListener("click", () => handleQuestTypingSubmit($("questTypingInput")?.value || ""));
+  $("btnSubmitBag")?.addEventListener("click", () => handleBagTypingSubmit($("bagTypingInput")?.value || ""));
+  $("btnSubmitField")?.addEventListener("click", () => handleFieldTypingSubmit($("fieldTypingInput")?.value || ""));
+  $("btnSubmitGodzilla")?.addEventListener("click", () => handleGodzillaSubmit($("godzillaInput")?.value || ""));
+  $("btnSkipGoal")?.addEventListener("click", () => {
+    if (!activeLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS) return;
+    const nextPayload = buildLocalFallbackReply({
+      landmark: activeLandmark,
+      lang: profile?.lang || "zh",
+      difficulty: getAutoDifficulty(),
+      weakChars: getTopWeakChars(3),
+    });
+    applyDialoguePayload(nextPayload);
+    if ($("typingInput")) $("typingInput").value = "";
+    setFeedback("已幫你換一句新的練習句囉！");
+  });
+  $("btnDoneToShop")?.addEventListener("click", () => switchDlgTab("shop"));
+  $("btnDoneClose")?.addEventListener("click", closeTypingPanel);
   $("btnCloseTyping").addEventListener("click", closeTypingPanel);
   $("rpgDimBackdrop").addEventListener("click", closeTypingPanel);
   $("tabDlgChat").addEventListener("click", () => switchDlgTab("chat"));
@@ -3013,6 +3088,7 @@ function bindEvents() {
     plaza?.skipGodzillaToTyping?.();
   });
   $("btnCloseGodzilla")?.addEventListener("click", () => {
+    if (!window.confirm("確定要放棄嗎？放棄的話吉古拉可能會破壞東西或偷吃作物喔！")) return;
     if (godzillaTimer) { clearInterval(godzillaTimer); godzillaTimer = 0; }
     $("godzillaModal")?.classList.add("hidden");
     plaza?.setPlayerMoveLock?.(false);
@@ -3081,6 +3157,9 @@ function bindEvents() {
       if (!$("questsModal").classList.contains("hidden")) { $("questsModal").classList.add("hidden"); return; }
       if (!$("fieldPlotModal")?.classList.contains("hidden")) { closeFieldPlotModal(); return; }
       if (!$("decorModal").classList.contains("hidden")) { $("decorModal").classList.add("hidden"); return; }
+      if (!$("statsModal")?.classList.contains("hidden")) { $("statsModal").classList.add("hidden"); return; }
+      if (!$("leaderboardModal")?.classList.contains("hidden")) { $("leaderboardModal").classList.add("hidden"); return; }
+      if (!$("aiSettingsModal")?.classList.contains("hidden")) { $("aiSettingsModal").classList.add("hidden"); return; }
       const lb = $("leaderboardListDrawer");
       if (lb && !lb.classList.contains("hidden")) { lb.classList.add("hidden"); $("btnLeaderboard")?.setAttribute("aria-expanded", "false"); return; }
       if (!$("playerMenuPopover").classList.contains("hidden")) { closePlayerMenu(); return; }

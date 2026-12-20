@@ -38,6 +38,7 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === "GET") {
+      res.setHeader("Cache-Control", "private, no-store");
       const box = (await rtdbGet(`mail/${sess.uid}`, {})) || {};
       const inbox = Object.values(box)
         .filter(Boolean)
@@ -51,16 +52,18 @@ export default async function handler(req, res) {
       const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
       const action = String(body.action || "send");
 
+      const isValidMailId = (id) => /^m_\d+_[a-f0-9]{6}$/.test(String(id || ""));
+
       if (action === "mark_read") {
         const mailId = String(body.mailId || "").trim();
         const box = (await rtdbGet(`mail/${sess.uid}`, {})) || {};
         if (mailId) {
-          if (box[mailId]) {
+          if (isValidMailId(mailId) && box[mailId]) {
             await rtdbSet(`mail/${sess.uid}/${mailId}`, { read: true }, "PATCH");
           }
         } else {
           for (const [id, msg] of Object.entries(box)) {
-            if (msg && !msg.read) {
+            if (isValidMailId(id) && msg && !msg.read) {
               await rtdbSet(`mail/${sess.uid}/${id}`, { read: true }, "PATCH");
             }
           }
@@ -70,7 +73,7 @@ export default async function handler(req, res) {
 
       if (action === "delete") {
         const mailId = String(body.mailId || "").trim();
-        if (!mailId) return res.status(400).json({ ok: false, error: "缺少信件編號" });
+        if (!isValidMailId(mailId)) return res.status(400).json({ ok: false, error: "無效的信件編號" });
         await rtdbSet(`mail/${sess.uid}/${mailId}`, null, "DELETE");
         return res.status(200).json({ ok: true });
       }
@@ -92,8 +95,8 @@ export default async function handler(req, res) {
 
         const allPlayers = (await rtdbGet("players", {})) || {};
         const sender = allPlayers[sess.uid];
-        if (!sender) {
-          return res.status(404).json({ ok: false, error: "找不到寄件人帳號" });
+        if (!sender || (sender.role !== "admin" && (sender.status !== "approved" || Number(sender.sessionVer || 0) !== Number(sess.ver || 0)))) {
+          return res.status(401).json({ ok: false, error: "登入狀態已失效，請重新登入" });
         }
 
         // Resolve recipient by uid first, then exact displayName / email
@@ -148,6 +151,7 @@ export default async function handler(req, res) {
 
     return res.status(405).json({ error: "Method not allowed" });
   } catch (err) {
-    return res.status(500).json({ ok: false, fallback: true, error: err?.message || "Mail error" });
+    console.error("[api/mail]", err);
+    return res.status(500).json({ ok: false, fallback: true, error: "郵局暫時忙碌中，請稍後再試" });
   }
 }

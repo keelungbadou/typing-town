@@ -9,6 +9,7 @@ import {
   isRtdbConfigured,
   rtdbGet,
   rtdbSet,
+  safeEqualStr,
   sanitizePublicPlayer,
   setSessionCookie,
   signSession,
@@ -24,6 +25,7 @@ export default async function handler(req, res) {
   const configured = isRtdbConfigured();
 
   if (req.method === "GET") {
+    res.setHeader("Cache-Control", "private, no-store");
     const sess = getSession(req);
     if (!sess) {
       return res.status(200).json({ ok: true, configured, user: null });
@@ -40,6 +42,10 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, configured, user: null });
     }
     const stored = await rtdbGet(`players/${sess.uid}`, null).catch(() => null);
+    if (!stored || stored.status !== "approved" || Number(stored.sessionVer || 0) !== Number(sess.ver || 0)) {
+      clearSessionCookie(res);
+      return res.status(200).json({ ok: true, configured, user: null });
+    }
     return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(stored) });
   }
 
@@ -47,7 +53,12 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+  let body = {};
+  try {
+    body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+  } catch {
+    return res.status(400).json({ ok: false, error: "請求格式錯誤" });
+  }
   const action = String(body.action || "");
 
   if (action === "logout") {
@@ -57,12 +68,12 @@ export default async function handler(req, res) {
 
   if (action === "admin_login") {
     const inputUser = String(body.username || "admin").trim().toLowerCase();
-    const inputPass = String(body.password || "");
+    const inputPass = String(body.password || "").trim();
     const { username: adminUser, password: adminPass } = getAdminCredentials(req);
     if (!adminPass) {
       return res.status(403).json({ ok: false, error: "後端尚未設定 ADMIN_PASSWORD 環境變數" });
     }
-    if (inputUser !== adminUser || inputPass !== adminPass) {
+    if (!safeEqualStr(inputUser, adminUser) || !safeEqualStr(inputPass, adminPass)) {
       return res.status(401).json({ ok: false, error: "管理員帳號或密碼錯誤" });
     }
     const uid = `admin_${adminUser}`;
@@ -86,14 +97,14 @@ export default async function handler(req, res) {
     }
 
     const email = String(body.email || "").trim().toLowerCase();
-    const password = String(body.password || "");
+    const password = String(body.password || "").trim();
     if (!email || !password) {
       return res.status(400).json({ ok: false, error: "請輸入帳號與密碼" });
     }
 
     // 支援學生直接用管理員帳號從前台登入
     const { username: adminUser, password: adminPass } = getAdminCredentials(req);
-    if (action === "login" && email === adminUser && adminPass && password === adminPass) {
+    if (action === "login" && safeEqualStr(email, adminUser) && adminPass && safeEqualStr(password, adminPass)) {
       const uid = `admin_${adminUser}`;
       let profile = defaultPlayer(uid, "小鎮管理員", "", "admin");
       const existing = await rtdbGet(`players/${uid}`, null).catch(() => null);
@@ -145,12 +156,13 @@ export default async function handler(req, res) {
       if (existing.status === "rejected") {
         return res.status(403).json({ ok: false, error: "此帳號尚未開放或已被停用，請洽管理員。" });
       }
-      setSessionCookie(res, signSession({ uid, role: existing.role || "student", displayName: existing.displayName }));
+      setSessionCookie(res, signSession({ uid, role: existing.role || "student", displayName: existing.displayName, ver: Number(existing.sessionVer || 0) }));
       return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(existing) });
     }
 
     return res.status(400).json({ ok: false, error: "Unknown action" });
   } catch (err) {
-    return res.status(500).json({ ok: false, fallback: true, error: err?.message || "Auth error" });
+    console.error("[api/auth]", err);
+    return res.status(500).json({ ok: false, fallback: true, error: "伺服器暫時忙碌中，請稍後再試" });
   }
 }

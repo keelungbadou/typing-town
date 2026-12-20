@@ -131,7 +131,7 @@ function renderUsersList() {
       : st === "rejected"
         ? '<span class="badge badge-err">已拒絕</span>'
         : '<span class="badge">已核准</span>';
-    const weak = Object.entries(u.weakChars || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, n]) => `${esc(c)}(${n})`).join("、") || "無";
+    const weak = Object.entries(u.weakChars || {}).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, 3).map(([c, n]) => `${esc(c)}(${Math.max(0, Number(n) || 0)})`).join("、") || "無";
 
     return `
       <div class="admin-user-card${checked ? " is-selected" : ""}" data-uid="${esc(u.uid)}">
@@ -145,8 +145,8 @@ function renderUsersList() {
             ${isAdmin ? '<span class="badge badge-warn">管理員</span>' : stPill}
             <span class="badge">Lv.${level} ${rk.title}</span>
             <span class="muted" style="font-size:0.8rem; display:inline-flex; flex-wrap:wrap; gap:2px 8px;">
-              <span style="white-space:nowrap;">${u.bestCpm || 0} 字/分</span>
-              <span style="white-space:nowrap;">${u.avgAccuracy ?? 100}%</span>
+              <span style="white-space:nowrap;">${Number(u.bestCpm) || 0} 字/分</span>
+              <span style="white-space:nowrap;">${Number(u.avgAccuracy ?? 100)}%</span>
               <span style="white-space:nowrap;">常錯字：${weak}</span>
             </span>
           </div>
@@ -244,12 +244,17 @@ function renderUsersList() {
 async function applyStatus(uids, status) {
   if (!uids.length) return;
   if (backendOnline) {
-    await fetch("/api/players", {
+    const r = await fetch("/api/players", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       body: JSON.stringify({ action: "admin_batch_status", uids, status }),
     });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) {
+      toast(j.error || "更新狀態失敗，請重新整理再試");
+      return;
+    }
   } else {
     const users = readJson(LOCAL_USERS_KEY, {});
     Object.values(users).forEach((u) => { if (uids.includes(u?.profile?.uid)) u.profile.status = status; });
@@ -265,12 +270,17 @@ async function deleteUsers(uids) {
   if (!uids.length) return;
   if (!confirm(`確定要刪除這 ${uids.length} 筆帳號嗎？刪除後無法復原。`)) return;
   if (backendOnline) {
-    await fetch("/api/players", {
+    const r = await fetch("/api/players", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       body: JSON.stringify({ action: "admin_delete", uids }),
     });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) {
+      toast(j.error || "刪除失敗，請重新整理再試");
+      return;
+    }
   }
   allStudents = allStudents.filter((u) => !uids.includes(u.uid));
   selectedUids.clear();
@@ -280,29 +290,39 @@ async function deleteUsers(uids) {
 
 async function saveStudentStats(st) {
   if (backendOnline) {
-    await fetch("/api/players", {
+    const r = await fetch("/api/players", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       body: JSON.stringify({ action: "admin_update", uid: st.uid, xp: st.xp, coins: st.coins, energy: st.energy }),
     });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) toast(j.error || "儲存失敗");
     return;
   }
   const cur = readJson(LOCAL_PROFILE_KEY, null);
   if (cur?.uid === st.uid) writeJson(LOCAL_PROFILE_KEY, { ...cur, xp: st.xp, coins: st.coins, energy: st.energy });
 }
 
+function safeCsvCell(v) {
+  let s = String(v ?? "");
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
 function exportCsv() {
-  const header = ["姓名", "帳號", "狀態", "等級", "階級", "XP", "金幣", "能量", "最高字速", "平均正確率"];
+  const header = ["姓名", "帳號", "班級", "座號", "狀態", "等級", "階級", "XP", "金幣", "能量", "最高字速", "平均正確率"];
   const rows = allStudents.map((u) => {
     const { level } = calcLevelFromXp(u.xp || 0);
-    return [u.displayName || "", u.email || "", u.status || "approved", level, getRankTitle(u.xp || 0).title, u.xp || 0, u.coins || 0, u.energy ?? 100, u.bestCpm || 0, u.avgAccuracy ?? 100];
+    return [u.displayName || "", u.email || "", u.className || "", u.seatNo || "", u.status || "approved", level, getRankTitle(u.xp || 0).title, Number(u.xp) || 0, Number(u.coins) || 0, Number(u.energy ?? 100), Number(u.bestCpm) || 0, Number(u.avgAccuracy ?? 100)];
   });
-  const csv = "\uFEFF" + [header, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const csv = "\uFEFF" + [header, ...rows].map((r) => r.map(safeCsvCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+  a.href = url;
   a.download = "紙雕小鎮_帳號與成績.csv";
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function showWorkspace() {
@@ -481,8 +501,10 @@ function bindEvents() {
       return;
     }
     const headers = parseCsvLine(lines[0]).map((h) => h.replace(/\s+/g, ""));
-    const iUser = Math.max(0, headers.findIndex((h) => h.includes("帳號")));
-    const iName = Math.max(1, headers.findIndex((h) => h.includes("全名") || h.includes("姓名")));
+    const rawUserIdx = headers.findIndex((h) => h.includes("帳號"));
+    const iUser = rawUserIdx >= 0 ? rawUserIdx : 0;
+    const rawNameIdx = headers.findIndex((h) => h.includes("全名") || h.includes("姓名"));
+    const iName = rawNameIdx >= 0 ? rawNameIdx : 1;
     const iGender = headers.findIndex((h) => h.includes("性別"));
     const iClass = headers.findIndex((h) => h.includes("班級"));
     const iSeat = headers.findIndex((h) => h.includes("座號"));

@@ -5,10 +5,12 @@ import {
   getSession,
   hashPassword,
   isRtdbConfigured,
+  isValidUid,
   rtdbGet,
   rtdbSet,
   sanitizePublicPlayer,
 } from "./_firebase.js";
+import { containsProfanity } from "../js/profanity_filter.js";
 
 function usernameToUid(username) {
   return "u_" + crypto.createHash("sha256").update(String(username).toLowerCase().trim()).digest("hex").slice(0, 16);
@@ -49,6 +51,7 @@ export default async function handler(req, res) {
       const url = new URL(req.url || "/", "http://127.0.0.1");
       const visitUid = url.searchParams.get("visit");
       if (visitUid) {
+        if (!isValidUid(visitUid)) return res.status(400).json({ ok: false, error: "無效的玩家編號" });
         const sess = getSession(req);
         const target = await rtdbGet(`players/${visitUid}`, null);
         if (!target || (target.status === "pending" && sess?.role !== "admin") || (target.status === "rejected" && sess?.role !== "admin")) {
@@ -94,6 +97,7 @@ export default async function handler(req, res) {
       }
 
       if (wantAdmin) {
+        res.setHeader("Cache-Control", "private, no-store");
         const sess = getSession(req);
         if (!sess || sess.role !== "admin") {
           return res.status(403).json({ ok: false, error: "需要管理員權限" });
@@ -131,14 +135,18 @@ export default async function handler(req, res) {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
         const targetUid = String(body.uid || "").trim();
         const status = ["approved", "pending", "rejected"].includes(body.status) ? body.status : "";
-        if (!targetUid || !status) return res.status(400).json({ ok: false, error: "參數錯誤" });
-        await rtdbSet(`players/${targetUid}`, { status, updatedAt: Date.now() }, "PATCH");
+        if (!targetUid || !isValidUid(targetUid) || !status) return res.status(400).json({ ok: false, error: "參數錯誤" });
+        const existing = await rtdbGet(`players/${targetUid}`, null);
+        if (!existing) return res.status(404).json({ ok: false, error: "找不到此帳號" });
+        const patch = { status, updatedAt: Date.now() };
+        if (status !== "approved") patch.sessionVer = Number(existing.sessionVer || 0) + 1;
+        await rtdbSet(`players/${targetUid}`, patch, "PATCH");
         return res.status(200).json({ ok: true });
       }
 
       if (action === "admin_batch_status") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
-        const uids = Array.isArray(body.uids) ? body.uids.map(String).filter(Boolean) : [];
+        const uids = Array.isArray(body.uids) ? body.uids.map(String).filter(isValidUid).slice(0, 300) : [];
         const status = ["approved", "pending", "rejected"].includes(body.status) ? body.status : "";
         if (!uids.length || !status) return res.status(400).json({ ok: false, error: "參數錯誤" });
         for (const uid of uids) {
@@ -190,8 +198,10 @@ export default async function handler(req, res) {
 
       if (action === "admin_delete") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
-        const uids = Array.isArray(body.uids) ? body.uids.map(String).filter(Boolean) : (body.uid ? [String(body.uid)] : []);
-        if (!uids.length) return res.status(400).json({ ok: false, error: "缺少 uid" });
+        const uids = Array.isArray(body.uids)
+          ? body.uids.map(String).filter(isValidUid).slice(0, 300)
+          : (body.uid && isValidUid(body.uid) ? [String(body.uid)] : []);
+        if (!uids.length) return res.status(400).json({ ok: false, error: "缺少有效 uid" });
         for (const uid of uids) {
           if (uid.startsWith("admin_")) continue;
           await rtdbSet(`players/${uid}`, null, "DELETE");
@@ -203,24 +213,35 @@ export default async function handler(req, res) {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
         const targetUid = String(body.uid || "").trim();
         const newPass = String(body.newPassword || "").trim();
-        if (!targetUid || targetUid.startsWith("admin_")) {
+        if (!targetUid || !isValidUid(targetUid) || targetUid.startsWith("admin_")) {
           return res.status(400).json({ ok: false, error: "無法重設此帳號密碼" });
         }
         if (newPass.length < 4) {
           return res.status(400).json({ ok: false, error: "新密碼至少需要 4 碼" });
         }
-        await rtdbSet(`players/${targetUid}`, { passwordHash: hashPassword(newPass), updatedAt: Date.now() }, "PATCH");
+        const existing = await rtdbGet(`players/${targetUid}`, null);
+        if (!existing || existing.role === "admin") {
+          return res.status(404).json({ ok: false, error: "找不到這位學生帳號" });
+        }
+        await rtdbSet(`players/${targetUid}`, {
+          passwordHash: hashPassword(newPass),
+          sessionVer: Number(existing.sessionVer || 0) + 1,
+          updatedAt: Date.now(),
+        }, "PATCH");
         return res.status(200).json({ ok: true });
       }
 
       if (action === "admin_update") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
         const targetUid = String(body.uid || "").trim();
-        if (!targetUid) return res.status(400).json({ ok: false, error: "缺少 uid" });
+        if (!targetUid || !isValidUid(targetUid)) return res.status(400).json({ ok: false, error: "缺少有效 uid" });
+        const existing = await rtdbGet(`players/${targetUid}`, null);
+        if (!existing) return res.status(404).json({ ok: false, error: "找不到此帳號" });
+        const maxE = Math.max(50, Math.min(200, Number(existing.maxEnergy) || 100));
         const patch = {
-          xp: Math.max(0, Number(body.xp) || 0),
-          coins: Math.max(0, Number(body.coins) || 0),
-          energy: Math.max(0, Math.min(100, Number(body.energy) || 0)),
+          xp: Math.max(0, Math.floor(Number(body.xp) || 0)),
+          coins: Math.max(0, Math.floor(Number(body.coins) || 0)),
+          energy: Math.max(0, Math.min(maxE, Math.floor(Number(body.energy) || 0))),
           updatedAt: Date.now(),
         };
         await rtdbSet(`players/${targetUid}`, patch, "PATCH");
@@ -236,18 +257,44 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
       }
 
-      // save_self (never overwrite server-side coins arbitrarily when only non-coin fields change; clamp energy safely)
+      // save_self — verify account is still active and sanitize numeric/text fields
+      if (sess.role !== "admin") {
+        const stored = await rtdbGet(`players/${sess.uid}`, null);
+        if (!stored || stored.status !== "approved" || Number(stored.sessionVer || 0) !== Number(sess.ver || 0)) {
+          return res.status(401).json({ ok: false, error: "登入狀態已失效，請重新登入" });
+        }
+      }
       const src = body.profile || {};
       const patch = { updatedAt: Date.now() };
       for (const k of ALLOWED_SELF_FIELDS) {
         if (src[k] !== undefined) patch[k] = src[k];
+      }
+      if (patch.displayName !== undefined) {
+        const nm = String(patch.displayName || "").trim().slice(0, 20);
+        if (!nm || containsProfanity(nm)) delete patch.displayName;
+        else patch.displayName = nm;
       }
       if (patch.maxEnergy !== undefined) patch.maxEnergy = Math.max(50, Math.min(200, Number(patch.maxEnergy) || 100));
       if (patch.energy !== undefined) {
         const maxE = patch.maxEnergy || 100;
         patch.energy = Math.max(0, Math.min(maxE, Number(patch.energy) || 0));
       }
+      if (patch.xp !== undefined) patch.xp = Math.max(0, Math.floor(Number(patch.xp) || 0));
       if (patch.coins !== undefined) patch.coins = Math.max(0, Math.floor(Number(patch.coins) || 0));
+      if (patch.bestCpm !== undefined) patch.bestCpm = Math.max(0, Math.min(300, Math.round(Number(patch.bestCpm) || 0)));
+      if (patch.bestWpm !== undefined) patch.bestWpm = Math.max(0, Math.min(250, Math.round(Number(patch.bestWpm) || 0)));
+      if (patch.avgAccuracy !== undefined) patch.avgAccuracy = Math.max(0, Math.min(100, Math.round(Number(patch.avgAccuracy) || 0)));
+      if (patch.weakChars !== undefined) {
+        const clean = {};
+        if (patch.weakChars && typeof patch.weakChars === "object" && !Array.isArray(patch.weakChars)) {
+          Object.entries(patch.weakChars).slice(0, 30).forEach(([k, v]) => {
+            const key = String(k || "").slice(0, 2);
+            const val = Math.max(0, Math.min(999, Math.floor(Number(v) || 0)));
+            if (key && val > 0) clean[key] = val;
+          });
+        }
+        patch.weakChars = clean;
+      }
       if (patch.visitTickets !== undefined) patch.visitTickets = Math.max(0, Math.floor(Number(patch.visitTickets) || 0));
       if (patch.unlockedFarmPlots !== undefined) patch.unlockedFarmPlots = Math.max(0, Math.min(5, Math.floor(Number(patch.unlockedFarmPlots) || 0)));
       if (patch.unlockedPlots !== undefined && Array.isArray(patch.unlockedPlots)) {
@@ -261,6 +308,7 @@ export default async function handler(req, res) {
 
     return res.status(405).json({ error: "Method not allowed" });
   } catch (err) {
-    return res.status(500).json({ ok: false, fallback: true, error: err?.message || "RTDB error" });
+    console.error("[api/players]", err);
+    return res.status(500).json({ ok: false, fallback: true, error: "資料庫暫時忙碌中，請稍後再試" });
   }
 }

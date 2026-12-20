@@ -92,7 +92,6 @@ const PROFANITY_LIST = [
   // ==========================================
   "blowjob",
   "handjob",
-  "cum",
   "cumming",
   "cumshot",
   "semen",
@@ -106,9 +105,8 @@ const PROFANITY_LIST = [
   "naked",
 
   // ==========================================
-  // 中文｜台灣常見髒話
+  // 中文｜台灣常見髒話（移除單字「幹／操」避免誤擋操場、樹幹、班幹部）
   // ==========================================
-  "幹",
   "幹你",
   "幹妳",
   "幹你娘",
@@ -128,7 +126,6 @@ const PROFANITY_LIST = [
   "幹你祖宗",
   "幹你老師咧",
 
-  "操",
   "操你",
   "操妳",
   "操你媽",
@@ -247,10 +244,7 @@ const PROFANITY_LIST = [
   "尻",
   "雞雞",
   "小雞雞",
-  "小鳥",
-  "老二",
   "鳥懶叫",
-  "鳥鳥",
   "大屌",
   "奶子",
   "奶頭",
@@ -276,7 +270,6 @@ const PROFANITY_LIST = [
   "廢物",
   "廢柴",
   "廢渣",
-  "垃圾",
   "垃圾人",
   "人渣",
   "敗類",
@@ -340,7 +333,6 @@ const PROFANITY_LIST = [
   "死肥豬",
   "廢物人",
   "臭三八",
-  "三八",
   "八婆",
   "死三八",
 
@@ -407,9 +399,8 @@ const PROFANITY_LIST = [
   "爛人",
 
   // ==========================================
-  // 中英混寫｜嚴格封鎖 gay 相關名稱
+  // 中英混寫｜封鎖帶攻擊性之 gay 辱罵用語（保留中性身分詞）
   // ==========================================
-  "gay",
   "gay人",
   "gay佬",
   "死gay",
@@ -529,8 +520,12 @@ const NORMALIZED_PROFANITY_LIST = [
 // 公開函式
 // 外部呼叫方式保持不變
 // ==========================================
+const WORD_BOUNDARY_EN = /\b(cum|ass|slut|dick|cock|fuck|shit|bitch|kys)\b/i;
+
 export function containsProfanity(text) {
   if (text == null || text === "") return false;
+  const rawLower = String(text).normalize("NFKC").toLowerCase();
+  if (WORD_BOUNDARY_EN.test(rawLower)) return true;
 
   const cleanText = normalizeText(text);
 

@@ -96,7 +96,14 @@ const API_ROUTES = {
 };
 
 const server = http.createServer(async (req, res) => {
-  const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
+  let urlPath = "/";
+  try {
+    urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
+  } catch {
+    res.statusCode = 400;
+    res.end("Bad Request");
+    return;
+  }
   const apiHandler = API_ROUTES[urlPath];
   if (apiHandler) {
     let raw = "";
@@ -113,9 +120,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const filePath = path.join(__dirname, urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, ""));
+  const rootDir = path.resolve(__dirname);
+  const relPath = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
+  const filePath = path.join(rootDir, relPath);
   const resolved = path.resolve(filePath);
-  if (!resolved.startsWith(path.resolve(__dirname))) {
+  const lowerRel = relPath.toLowerCase();
+  const isBlocked = lowerRel.split(/[\\/]/).some((seg) => seg.startsWith("."))
+    || lowerRel.startsWith("api/") || lowerRel.startsWith("api\\")
+    || lowerRel === "server.mjs"
+    || lowerRel.includes("adminsdk")
+    || lowerRel.includes(".env");
+  if (!resolved.startsWith(rootDir + path.sep) || isBlocked) {
     res.statusCode = 403;
     res.end("Forbidden");
     return;

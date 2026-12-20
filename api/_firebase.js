@@ -31,7 +31,12 @@ export function isLocalReq(req) {
 }
 
 function getAuthSecret() {
-  return process.env.AUTH_SECRET || "typing-town-dev-secret-change-in-vercel";
+  const s = String(process.env.AUTH_SECRET || "").trim();
+  const isProd = process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
+  if (!s && isProd) {
+    throw new Error("AUTH_SECRET_NOT_CONFIGURED");
+  }
+  return s || "typing-town-local-dev-secret";
 }
 
 function getRtdbConfig() {
@@ -138,15 +143,26 @@ export function signSession(payload) {
   return `${data}.${sig}`;
 }
 
+const SESSION_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 30;
+
 export function verifySession(token) {
   if (!token || typeof token !== "string") return null;
   const [data, sig] = token.split(".");
   if (!data || !sig) return null;
-  const exp = crypto.createHmac("sha256", getAuthSecret()).update(data).digest("base64url");
+  let secret;
+  try { secret = getAuthSecret(); } catch { return null; }
+  const exp = crypto.createHmac("sha256", secret).update(data).digest("base64url");
   const a = Buffer.from(sig);
   const b = Buffer.from(exp);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  try { return JSON.parse(Buffer.from(data, "base64url").toString("utf8")); } catch { return null; }
+  try {
+    const payload = JSON.parse(Buffer.from(data, "base64url").toString("utf8"));
+    if (!payload || !payload.uid) return null;
+    if (payload.iat && Date.now() - Number(payload.iat) > SESSION_MAX_AGE_MS) return null;
+    return payload;
+  } catch {
+    return null;
+  }
 }
 
 export function getSession(req) {
@@ -170,7 +186,21 @@ export function setSessionCookie(res, token) {
 }
 
 export function clearSessionCookie(res) {
-  res.setHeader("Set-Cookie", `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+  const isProd = process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
+  const parts = [`${COOKIE_NAME}=`, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"];
+  if (isProd) parts.push("Secure");
+  res.setHeader("Set-Cookie", parts.join("; "));
+}
+
+export function isValidUid(uid) {
+  return /^(u_[a-f0-9]{16}|admin_[a-z0-9_]+)$/.test(String(uid || ""));
+}
+
+export function safeEqualStr(a, b) {
+  const ba = Buffer.from(String(a || ""));
+  const bb = Buffer.from(String(b || ""));
+  if (ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
 }
 
 export function defaultPlayer(uid, displayName, email = "", role = "student") {

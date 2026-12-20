@@ -243,14 +243,18 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
 .tt-btn-sm { padding: 6px 12px; font-size: 0.8rem; border-radius: 999px; }
 .tt-btn-full { width: 100%; padding: 11px; }
 .tt-icon-btn {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
   border: 1px solid rgba(124, 108, 92, 0.25);
   background: #fffaf0;
   color: #5b5248;
   cursor: pointer;
   font-weight: 700;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .tt-icon-btn:hover { background: #f2e8d6; }
 
@@ -616,6 +620,8 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 12px;
 }
 .tt-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
@@ -695,14 +701,15 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
 .tt-board-rank { width: 26px; font-weight: 800; color: #5b5248; }
 .tt-board-stats { font-size: 0.8rem; color: #5f5951; text-align: right; }
 
-/* Toast (bottom-above-edge so it never blocks dropdowns, leaderboard, or visit banner!) */
+/* Toast (above modals/wardrobe/godzilla, top-center under HUD so it never blocks inputs!) */
 .tt-toast {
   position: fixed;
-  top: auto;
-  bottom: 52px;
+  top: 76px;
+  bottom: auto;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 120;
+  z-index: 2700;
+  pointer-events: none;
   max-width: calc(100vw - 24px);
   text-align: center;
   padding: 10px 18px;
@@ -1256,9 +1263,9 @@ body.zhuyin-on .tt-decor-card {
 .tt-player-popover {
   position: absolute;
   top: calc(100% + 8px);
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
+  left: auto;
+  right: 0;
+  transform: none;
   width: min(320px, calc(100vw - 24px));
   padding: 12px;
   border-radius: 18px;
@@ -1373,6 +1380,7 @@ body.zhuyin-on .tt-scenic-btn {
     bottom: 10px;
     width: auto;
     max-height: 68dvh;
+    z-index: 65 !important;
   }
 }
 body.zhuyin-on .tt-lb-trigger,
@@ -1492,7 +1500,7 @@ body.zhuyin-on .tt-pop-logout {
   position: fixed;
   left: 10px;
   bottom: 6px;
-  z-index: 9999;
+  z-index: 41;
   padding: 2px 9px;
   border-radius: 999px;
   background: rgba(36, 99, 70, 0.85);
@@ -1508,7 +1516,7 @@ body.zhuyin-on .tt-pop-logout {
   position: fixed;
   right: 10px;
   bottom: 8px;
-  z-index: 9999;
+  z-index: 41;
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(46, 52, 64, 0.45);
@@ -1527,8 +1535,7 @@ body.zhuyin-on .tt-pop-logout {
     url("./assets/town_bg.jpg") center / cover no-repeat;
 }
 .tt-auth-card {
-  width: min(520px, calc(100vw - 24px)) !important;
-  width: min(560px, 100%) !important;
+  width: min(560px, calc(100vw - 24px)) !important;
 }
 .tt-brand h1 {
   white-space: nowrap;
@@ -1580,7 +1587,7 @@ body.zhuyin-on .tt-pop-logout {
 }
 .tt-plaza-fullscreen .plaza-editor-sel-actions {
   gap: 8px !important;
-  flex-wrap: nowrap !important;
+  flex-wrap: wrap !important;
   align-items: center !important;
 }
 .tt-plaza-fullscreen .plaza-ed-btn {
@@ -1734,7 +1741,7 @@ body.zhuyin-on .tt-pop-logout {
   left: 0;
   top: 0;
   transform: translate(-50%, -100%);
-  z-index: 42;
+  z-index: 26;
   pointer-events: none;
   will-change: transform;
 }
@@ -1767,9 +1774,7 @@ body.zhuyin-on .tt-pop-logout {
   flex-shrink: 0;
 }
 .tt-shop-card .tt-shop-desc {
-  text-wrap: balance;
   line-height: 1.65;
-  word-break: keep-all;
 }
 .tt-bonus-tip {
   text-wrap: balance;
@@ -1884,7 +1889,9 @@ body.zhuyin-on .tt-guest-note {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  gap: 4px 12px;
   font-size: 1.02rem;
   color: #4b433a;
   padding: 7px 12px;
@@ -1939,7 +1946,7 @@ body.zhuyin-on .tt-stat-weak-chip {
   font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
   font-weight: 400 !important;
 }
-@media (max-width: 600px) {
+@media (max-width: 820px) {
   .tt-stats-grid {
     grid-template-columns: 1fr;
   }
@@ -2109,6 +2116,7 @@ body.zhuyin-on .tt-gz-skip-btn {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 .tt-mail-inbox-head {
@@ -2277,14 +2285,13 @@ body.zhuyin-on .tt-mail-card-body {
   font-size: 0.84rem;
   color: #6c655d;
   line-height: 1.48;
-  text-wrap: balance;
-  word-break: keep-all;
 }
 .tt-bag-pager {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   margin-top: 10px;
 }
 body.zhuyin-on .tt-bag-name,
@@ -2399,7 +2406,7 @@ body.zhuyin-on .tt-num-inline {
   position: fixed;
   left: 10px;
   bottom: 6px;
-  z-index: 9999;
+  z-index: 41;
   padding: 2px 9px;
   border-radius: 999px;
   background: rgba(36, 99, 70, 0.85);
@@ -2590,7 +2597,7 @@ body.zhuyin-on .tt-player-popover {
     letter-spacing: 0.04em;
   }
 }
-@media (max-width: 460px) {
+@media (max-width: 560px) {
   .tt-bag-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2778,4 +2785,63 @@ body.zhuyin-on .tt-player-popover {
     max-height: 68dvh;
     overflow-y: auto;
   }
+}
+
+/* === Always-visible move hint bar, goal skip button & chat done bar === */
+.tt-move-hint-bar {
+  position: fixed;
+  left: 14px;
+  bottom: 26px;
+  z-index: 32;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.9);
+  border: 1.5px solid rgba(124, 108, 92, 0.25);
+  color: #4b433a;
+  font-size: 0.86rem;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(42, 34, 24, 0.14);
+  pointer-events: none;
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  .tt-move-hint-bar { display: none !important; }
+}
+.tt-goal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tt-skip-goal-btn {
+  flex-shrink: 0;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(124, 108, 92, 0.26);
+  background: #fffdf8;
+  color: #5b5248;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tt-skip-goal-btn:hover { background: #f2e8d6; }
+.tt-shop-done-bar {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #eef6f2;
+  border: 1.5px solid rgba(61, 122, 110, 0.35);
+  color: #245349;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+#fieldPlotTitle {
+  white-space: normal !important;
+  text-wrap: balance;
 }
