@@ -78,7 +78,7 @@
           <button type="button" id="btnLangToggle" class="tt-pop-item"><span id="langToggleLabel">🌐 語言(中)</span></button>
           <button type="button" id="btnZhuyinToggle" class="tt-pop-item active"><span id="zhuyinToggleLabel">ㄅ 注音：開</span></button>
           <button type="button" id="btnGuide" class="tt-pop-item">❓ 遊戲介紹</button>
-          <button type="button" id="btnRefreshCache" class="tt-pop-item" title="如果畫面怪怪的，點這裡重新載入最新遊戲">🔄 更新遊戲</button>
+          <button type="button" id="btnRefreshCache" class="tt-pop-item" title="如果畫面怪怪的，點這裡重新載入最新遊戲"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg> 更新遊戲</button>
           <button type="button" id="btnStats" class="tt-pop-item" style="grid-column:1 / -1;">📊 我的打字成績</button>
           <a href="admin.html" id="btnAdminPanelLink" class="tt-pop-item tt-pop-admin hidden" style="grid-column:1 / -1; text-decoration:none;">🛠️ 管理後台</a>
         </div>
@@ -156,7 +156,7 @@
         <div id="goalBox" class="tt-goal-box">
           <div class="tt-goal-top">
             <div id="goalChars" class="tt-goal-chars"></div>
-            <button type="button" id="btnSkipGoal" class="tt-skip-goal-btn" title="不會打這個字可以換一句喔">🔄 換一句</button>
+            <button type="button" id="btnSkipGoal" class="tt-skip-goal-btn" title="不會打這個字可以換一句喔"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg> 換一句</button>
           </div>
           <div id="goalZhSub" class="tt-zh-sub hidden"></div>
         </div>
@@ -173,6 +173,7 @@
             type="text"
             id="typingInput"
             class="tt-typing-input"
+            maxlength="48"
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
@@ -291,7 +292,7 @@
       <div id="dlgMailInboxView" class="hidden">
         <div class="tt-mail-inbox-head">
           <span id="mailInboxSummary" class="muted">載入中…</span>
-          <button type="button" id="btnRefreshInbox" class="tt-pill tt-btn tt-btn-sm">🔄 重新整理</button>
+          <button type="button" id="btnRefreshInbox" class="tt-pill tt-btn tt-btn-sm" style="display:inline-flex;align-items:center;gap:4px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg> 重新整理</button>
         </div>
         <div id="mailInboxList" class="tt-mail-inbox-list"></div>
         <div class="tt-input-bar" style="margin-top:8px;">

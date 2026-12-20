@@ -116,12 +116,12 @@ export default async function handler(req, res) {
     const diffDescZh = {
       1: "L1 簡單（4～8字短詞或生活短句，國小三年級常用字）",
       2: "L2 普通（8～14字生活短句，國小三年級輕鬆讀懂）",
-      3: "L3 挑戰（14～22字完整句子，避免生僻字與艱澀成語）",
+      3: "L3 挑戰（14～20字完整短句，最多兩行內、避免生僻字）",
     }[difficulty];
     const diffDescEn = {
       1: "L1 Easy (2-4 simple English words)",
       2: "L2 Medium (4-7 simple English words)",
-      3: "L3 Challenge (7-11 friendly English words)",
+      3: "L3 Challenge (6-9 friendly English words, max 46 chars)",
     }[difficulty];
 
     const historyArr = Array.isArray(body.history) ? body.history.slice(-6) : [];
@@ -204,6 +204,11 @@ export default async function handler(req, res) {
         const parsed = parseJsonLoose(aiRes.content) || {};
         if (!parsed.typingGoal || !String(parsed.typingGoal.sentence || "").trim()) {
           throw new Error("AI missing typingGoal.sentence");
+        }
+        const maxGoalLen = lang === "en" ? 56 : 24;
+        const gSent = String(parsed.typingGoal.sentence).trim();
+        if (gSent.length > maxGoalLen) {
+          throw new Error("AI typingGoal.sentence too long (>2 lines)");
         }
         if (lang === "zh") {
           parsed.npcReplyZh = "";

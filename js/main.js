@@ -1020,6 +1020,11 @@ function applyDialoguePayload(data) {
     }
   }
   $("typingInput").value = "";
+  const goalEl = $("goalChars");
+  if (goalEl) {
+    const sLen = String(currentGoal?.sentence || "").length;
+    goalEl.classList.toggle("is-long", (profile?.lang === "en" ? sLen >= 34 : sLen >= 18));
+  }
   renderGoalSentence("");
   renderPortrait(activeLandmark, data.mood === "happy" ? "happy" : "idle");
   imeBinding?.resetTimer?.();
