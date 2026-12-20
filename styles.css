@@ -1540,9 +1540,10 @@ body.zhuyin-on .tt-pop-logout {
 }
 .tt-fps-badge {
   position: fixed;
-  left: 10px;
-  bottom: 6px;
-  z-index: 41;
+  left: auto;
+  right: 6px;
+  bottom: 26px;
+  z-index: 20;
   padding: 2px 9px;
   border-radius: 999px;
   background: rgba(36, 99, 70, 0.85);
@@ -2467,9 +2468,10 @@ body.zhuyin-on .tt-num-inline {
 /* Quieter version badge so it never competes with buttons */
 .tt-fps-badge {
   position: fixed;
-  left: 10px;
-  bottom: 6px;
-  z-index: 41;
+  left: auto;
+  right: 6px;
+  bottom: 26px;
+  z-index: 20;
   padding: 2px 9px;
   border-radius: 999px;
   background: rgba(36, 99, 70, 0.85);
@@ -2854,8 +2856,8 @@ body.zhuyin-on .tt-player-popover {
 .tt-move-hint-bar {
   position: fixed;
   left: 14px;
-  bottom: 26px;
-  z-index: 32;
+  bottom: 10px;
+  z-index: 10;
   padding: 6px 13px;
   border-radius: 999px;
   background: rgba(255, 253, 248, 0.9);
@@ -2866,6 +2868,11 @@ body.zhuyin-on .tt-player-popover {
   box-shadow: 0 4px 14px rgba(42, 34, 24, 0.14);
   pointer-events: none;
   white-space: nowrap;
+}
+body:has(.plaza-stage.is-editing) .tt-move-hint-bar,
+body:has(#typingPanel:not(.hidden)) .tt-move-hint-bar,
+body:has(.tt-modal-backdrop:not(.hidden)) .tt-move-hint-bar {
+  display: none !important;
 }
 @media (max-width: 680px) {
   .tt-move-hint-bar { display: none !important; }
@@ -3033,12 +3040,13 @@ body.has-touch .tt-move-hint-bar {
   .tt-version-badge {
     right: max(6px, env(safe-area-inset-right, 0px));
     bottom: max(4px, env(safe-area-inset-bottom, 0px));
-    z-index: 30;
+    z-index: 20;
   }
   .tt-fps-badge {
-    left: max(8px, env(safe-area-inset-left, 0px));
-    bottom: max(4px, env(safe-area-inset-bottom, 0px));
-    z-index: 30;
+    left: auto;
+    right: max(6px, env(safe-area-inset-right, 0px));
+    bottom: max(26px, env(safe-area-inset-bottom, 0px) + 22px);
+    z-index: 20;
   }
   .tt-rpg-tabs-row,
   .plaza-ed-tabs,

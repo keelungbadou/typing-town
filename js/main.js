@@ -2956,6 +2956,18 @@ async function openStatsModal() {
 function bindEvents() {
   if (isTouchDevice) document.body.classList.add("has-touch");
 
+  // Mouse wheel horizontal scrolling for single-row decor palette (prevents 3D canvas zoom too!)
+  document.addEventListener("wheel", (e) => {
+    const pal = e.target?.closest?.(".plaza-editor-palette");
+    if (!pal || pal.scrollWidth <= pal.clientWidth) return;
+    const dy = e.deltaY;
+    if (Math.abs(dy) > Math.abs(e.deltaX) && dy !== 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      pal.scrollLeft += dy;
+    }
+  }, { passive: false, capture: true });
+
   // Mobile / Tablet Virtual Joystick (Pointer Events with capture + stopPropagation so it won't pan camera)
   const joyEl = $("touchJoystick");
   const joyThumb = $("touchJoystickThumb");
