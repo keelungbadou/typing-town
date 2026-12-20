@@ -92,8 +92,20 @@
     </div>
   </header>
 
-  <!-- Always-visible kid-friendly move hint bar (bottom-left) -->
+  <!-- Always-visible kid-friendly move hint bar (desktop bottom-left) -->
   <div id="moveHintPill" class="tt-move-hint-bar hidden">⌨️ 方向鍵 / WASD 走路 · 靠近按 Enter</div>
+
+  <!-- Mobile / Tablet Virtual Joystick & Tap-to-Interact Action Button -->
+  <div id="touchControls" class="tt-touch-controls hidden" aria-hidden="false">
+    <div id="touchJoystick" class="tt-joystick" role="application" aria-label="虛擬搖桿移動角色">
+      <div class="tt-joystick-ring"></div>
+      <div id="touchJoystickThumb" class="tt-joystick-thumb"></div>
+    </div>
+    <button type="button" id="touchActionBtn" class="tt-touch-action-btn hidden" aria-label="互動">
+      <span id="touchActionIcon">✨</span>
+      <span id="touchActionText">進去</span>
+    </button>
+  </div>
 
   <!-- Semi-transparent dark backdrop shown when inside a shop -->
   <div id="rpgDimBackdrop" class="tt-rpg-dim hidden"></div>

@@ -1041,6 +1041,8 @@ body.zhuyin-on .tt-item-sub {
   white-space: nowrap;
   box-shadow: 0 6px 16px rgba(34, 62, 54, 0.32);
   border: 2px solid #fffdf8;
+  pointer-events: auto;
+  cursor: pointer;
   animation: ttMarkerBob 1.3s ease-in-out infinite;
 }
 .tt-bldg-avatar {
@@ -1742,7 +1744,8 @@ body.zhuyin-on .tt-pop-logout {
   top: 0;
   transform: translate(-50%, -100%);
   z-index: 26;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
   will-change: transform;
 }
 .tt-farm-marker-pill {
@@ -2844,4 +2847,115 @@ body.zhuyin-on .tt-player-popover {
 #fieldPlotTitle {
   white-space: normal !important;
   text-wrap: balance;
+}
+
+/* === Mobile / Tablet Virtual Joystick & Tap-to-Interact Button === */
+body.has-touch .tt-move-hint-bar {
+  display: none !important;
+}
+.tt-touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 38;
+}
+.tt-joystick {
+  position: fixed;
+  left: max(18px, env(safe-area-inset-left, 0px) + 12px);
+  bottom: max(26px, env(safe-area-inset-bottom, 0px) + 18px);
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  background: rgba(255, 253, 248, 0.28);
+  border: 2.5px solid rgba(255, 253, 248, 0.72);
+  box-shadow: 0 10px 28px rgba(32, 26, 20, 0.24), inset 0 0 18px rgba(255, 253, 248, 0.25);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tt-joystick-ring {
+  position: absolute;
+  inset: 22px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(61, 122, 110, 0.45);
+  pointer-events: none;
+}
+.tt-joystick-thumb {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #4b9485, #32665c);
+  border: 3px solid #fffdf8;
+  box-shadow: 0 6px 16px rgba(24, 52, 46, 0.38);
+  transform: translate3d(0, 0, 0);
+  pointer-events: none;
+  transition: transform 0.08s ease-out;
+}
+.tt-joystick.is-active .tt-joystick-thumb {
+  transition: none;
+  background: linear-gradient(145deg, #56a897, #3d7a6e);
+}
+.tt-touch-action-btn {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right, 0px) + 14px);
+  bottom: max(38px, env(safe-area-inset-bottom, 0px) + 30px);
+  min-width: 96px;
+  height: 96px;
+  padding: 10px 14px;
+  border-radius: 50%;
+  border: 3px solid #fffdf8;
+  background: linear-gradient(145deg, #4b9485, #2f655b);
+  color: #fffdf8;
+  box-shadow: 0 10px 26px rgba(24, 52, 46, 0.36);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  animation: ttMarkerBob 1.3s ease-in-out infinite;
+}
+.tt-touch-action-btn.is-ready {
+  background: linear-gradient(145deg, #e0a33c, #b9791a);
+}
+.tt-touch-action-btn:active {
+  transform: scale(0.94);
+}
+#touchActionIcon {
+  font-size: 1.65rem;
+  line-height: 1;
+}
+#touchActionText {
+  font-size: 0.9rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .tt-joystick {
+    width: 112px;
+    height: 112px;
+    left: 12px;
+    bottom: 22px;
+  }
+  .tt-joystick-thumb {
+    width: 48px;
+    height: 48px;
+  }
+  .tt-touch-action-btn {
+    min-width: 84px;
+    height: 84px;
+    right: 14px;
+    bottom: 32px;
+  }
 }

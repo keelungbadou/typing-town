@@ -69,6 +69,10 @@ let godzillaSecLeft = 0;
 let godzillaChant = "";
 
 const keysDown = new Set();
+const isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia?.("(pointer: coarse)")?.matches ?? false);
+let joyMoveX = 0;
+let joyMoveZ = 0;
+let joyPointerId = null;
 let nearestZone = null;
 let nearestFarmPlot = null;
 let activeFieldPlotIdx = -1;
@@ -635,12 +639,16 @@ function buildBuildingMarkers() {
       ? `<div class="tt-anim-viewport pose-idle"><img class="tt-anim-strip" src="${lm.portrait.sheet}" alt="${escapeHtml(lm.npcNameZh)}" /></div>`
       : `<div class="tt-grid-sprite pose-idle" style="background-image:url('${lm.portrait.sheet}');"></div>`;
     el.innerHTML = `
-      <div class="tt-bldg-prompt hidden">${escapeHtml(lm.nameZh)} · Enter 互動</div>
+      <div class="tt-bldg-prompt hidden">${escapeHtml(lm.nameZh)} · ${isTouchDevice ? "點我進去" : "Enter 互動"}</div>
       <div class="tt-bldg-avatar-wrap">
         <div class="tt-bldg-avatar">${avatarHtml}</div>
         <span class="tt-bldg-ico-tag" aria-hidden="true">${lm.icon}</span>
       </div>
     `;
+    el.querySelector(".tt-bldg-prompt")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!visitingPlayer && !panelOpen) openLandmarkInteraction(lm);
+    });
     layer.appendChild(el);
     markerEls[lm.key] = el;
   }
@@ -718,6 +726,10 @@ function startMarkerProjectionLoop() {
       farmMarkerEl = document.createElement("div");
       farmMarkerEl.id = "farmProximityMarker";
       farmMarkerEl.className = "tt-farm-marker hidden";
+      farmMarkerEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!visitingPlayer && !panelOpen && nearestFarmPlot) openFieldPlotModal(nearestFarmPlot.idx);
+      });
       document.body.appendChild(farmMarkerEl);
     }
     const showFarmPrompt = Boolean(!hideAll && !panelOpen && !visitingPlayer && nearestFarmPlot && !nearestZone);
@@ -729,18 +741,19 @@ function startMarkerProjectionLoop() {
       if (!p3.visible) {
         farmMarkerEl.classList.add("hidden");
       } else {
+        const actWord = isTouchDevice ? "點我" : "Enter ";
         const slot = profile?.farmPlots?.[fp.idx];
-        let txt = `🔒 ${fp.label} · Enter 購買`;
+        let txt = `🔒 ${fp.label} · ${actWord}購買`;
         let isReady = false;
         if (isPlotUnlocked(fp.idx)) {
-          if (!slot) txt = `🟫 ${fp.label} · Enter 種植`;
+          if (!slot) txt = `🟫 ${fp.label} · ${actWord}種植`;
           else {
             const info = getCropGrowthInfo(slot);
             if (info.ready) {
-              txt = `✨ ${info.crop?.nameZh || "作物"} 成熟 · Enter 收成`;
+              txt = `✨ ${info.crop?.nameZh || "作物"} 成熟 · ${actWord}收成`;
               isReady = true;
             } else {
-              txt = `${info.crop?.emoji || "🌱"} ${info.pct}% · Enter 打字催熟`;
+              txt = `${info.crop?.emoji || "🌱"} ${info.pct}% · ${actWord}打字催熟`;
             }
           }
         }
@@ -756,11 +769,70 @@ function startMarkerProjectionLoop() {
   tick();
 }
 
+function syncTouchControls() {
+  const wrap = $("touchControls");
+  if (!wrap) return;
+  const inGame = Boolean(profile && !$("topHud")?.classList.contains("hidden"));
+  const editing = Boolean(document.querySelector(".plaza-stage.is-editing"));
+  const showJoy = isTouchDevice && inGame && !panelOpen && isAnyModalClosed() && !editing;
+  wrap.classList.toggle("hidden", !showJoy);
+  if (!showJoy) {
+    if (joyPointerId !== null || joyMoveX !== 0 || joyMoveZ !== 0) {
+      joyPointerId = null;
+      joyMoveX = 0;
+      joyMoveZ = 0;
+      const thumb = $("touchJoystickThumb");
+      if (thumb) thumb.style.transform = "translate3d(0, 0, 0)";
+      $("touchJoystick")?.classList.remove("is-active");
+      plaza?.setPlayerMoveInput?.(0, 0);
+    }
+    return;
+  }
+  const btn = $("touchActionBtn");
+  const ico = $("touchActionIcon");
+  const txt = $("touchActionText");
+  if (!btn || !ico || !txt) return;
+  if (visitingPlayer) {
+    btn.classList.add("hidden");
+    return;
+  }
+  if (nearestZone) {
+    ico.textContent = nearestZone.icon || "🚪";
+    txt.textContent = "進去";
+    btn.classList.remove("hidden", "is-ready");
+  } else if (nearestFarmPlot) {
+    const slot = profile?.farmPlots?.[nearestFarmPlot.idx];
+    let ready = false;
+    if (!isPlotUnlocked(nearestFarmPlot.idx)) {
+      ico.textContent = "🔒";
+      txt.textContent = "買農地";
+    } else if (!slot) {
+      ico.textContent = "🌱";
+      txt.textContent = "種植";
+    } else {
+      const info = getCropGrowthInfo(slot);
+      if (info.ready) {
+        ico.textContent = "✨";
+        txt.textContent = "收成";
+        ready = true;
+      } else {
+        ico.textContent = info.crop?.emoji || "🌿";
+        txt.textContent = "催熟";
+      }
+    }
+    btn.classList.remove("hidden");
+    btn.classList.toggle("is-ready", ready);
+  } else {
+    btn.classList.add("hidden");
+  }
+}
+
 // 嚴格依玩家真實座標與預設佈局建築位置判斷（走到哪一棟門口才出現！）
 function updateProximity() {
   if (!plaza || panelOpen || visitingPlayer) {
     nearestZone = null;
     nearestFarmPlot = null;
+    syncTouchControls();
     return;
   }
   const pos = plaza.getPlayerPos?.();
@@ -771,6 +843,7 @@ function updateProximity() {
   document.querySelectorAll(".tt-nav-chip").forEach((c) => {
     c.classList.toggle("is-near", nearestZone && c.getAttribute("data-goto-zone") === nearestZone.key);
   });
+  syncTouchControls();
 }
 
 function startProximityLoop() {
@@ -799,8 +872,8 @@ function syncMovementInput() {
     plaza?.setPlayerMoveInput?.(0, 0);
     return;
   }
-  let mx = 0;
-  let mz = 0;
+  let mx = joyMoveX;
+  let mz = joyMoveZ;
   if (keysDown.has("KeyA") || keysDown.has("ArrowLeft")) mx -= 1;
   if (keysDown.has("KeyD") || keysDown.has("ArrowRight")) mx += 1;
   if (keysDown.has("KeyW") || keysDown.has("ArrowUp")) mz += 1;
@@ -2543,6 +2616,7 @@ async function enterTownWithProfile(p) {
 
   $("topHud").classList.remove("hidden");
   $("moveHintPill").classList.remove("hidden");
+  syncTouchControls();
   if (loader) {
     setLoadingProgress(100, "歡迎回來！");
     loader.classList.add("is-fadeout");
@@ -2816,6 +2890,75 @@ function openStatsModal() {
 }
 
 function bindEvents() {
+  if (isTouchDevice) document.body.classList.add("has-touch");
+
+  // Mobile / Tablet Virtual Joystick (Pointer Events with capture + stopPropagation so it won't pan camera)
+  const joyEl = $("touchJoystick");
+  const joyThumb = $("touchJoystickThumb");
+  if (joyEl && joyThumb) {
+    const updateJoy = (clientX, clientY) => {
+      const rect = joyEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = Math.max(24, rect.width * 0.34);
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyThumb.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      const mag = Math.min(1, dist / maxR);
+      if (mag < 0.14) {
+        joyMoveX = 0;
+        joyMoveZ = 0;
+      } else {
+        joyMoveX = dx / maxR;
+        joyMoveZ = -dy / maxR;
+      }
+      syncMovementInput();
+    };
+    const resetJoy = () => {
+      joyPointerId = null;
+      joyMoveX = 0;
+      joyMoveZ = 0;
+      joyEl.classList.remove("is-active");
+      joyThumb.style.transform = "translate3d(0, 0, 0)";
+      syncMovementInput();
+    };
+    joyEl.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      joyPointerId = e.pointerId;
+      joyEl.classList.add("is-active");
+      try { joyEl.setPointerCapture(e.pointerId); } catch {}
+      updateJoy(e.clientX, e.clientY);
+    });
+    joyEl.addEventListener("pointermove", (e) => {
+      if (joyPointerId !== e.pointerId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      updateJoy(e.clientX, e.clientY);
+    });
+    joyEl.addEventListener("pointerup", (e) => {
+      if (joyPointerId !== e.pointerId) return;
+      e.stopPropagation();
+      resetJoy();
+    });
+    joyEl.addEventListener("pointercancel", (e) => {
+      if (joyPointerId !== e.pointerId) return;
+      resetJoy();
+    });
+    joyEl.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    joyEl.addEventListener("touchmove", (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+  }
+  $("touchActionBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (visitingPlayer || panelOpen) return;
+    if (nearestZone) openLandmarkInteraction(nearestZone);
+    else if (nearestFarmPlot) openFieldPlotModal(nearestFarmPlot.idx);
+  });
   imeBinding = attachImeSafeInput($("typingInput"), {
     onProgress: (val, isComposing) => {
       if (!panelOpen || isComposing || !currentGoal) return;
