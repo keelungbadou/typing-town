@@ -6599,6 +6599,7 @@
       }
       if (edPaletteEl) {
         const priceMap = opts.propPriceMap || {};
+        const rentMap = opts.propRentMap || {};
         const isFree = !isGameMode && Boolean(opts.isEditorFree);
         const entries = Object.entries(PROP_CATALOG).filter(([, def]) => def.cat === activeEdCat && !def.hideInPalette);
         edPaletteEl.innerHTML = entries.map(([type, def]) => {
@@ -6607,7 +6608,9 @@
           const name = parts.slice(1).join(" ") || def.label;
           const price = Number(priceMap[type] || 80);
           const priceTag = isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`;
-          return `<button type="button" class="plaza-ed-add-btn" data-add-prop="${type}" title="新增${name}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}</button>`;
+          const ri = rentMap[type];
+          const rentTag = ri ? `<span class="plaza-ed-rent">租+${ri.rent}/${ri.mins}分</span>` : "";
+          return `<button type="button" class="plaza-ed-add-btn" data-add-prop="${type}" title="新增${name}${ri ? `（每${ri.mins}分鐘收租+${ri.rent}金幣、+${ri.xp}XP）` : ""}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}${rentTag}</button>`;
         }).join("");
       }
     };

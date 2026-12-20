@@ -3728,6 +3728,21 @@ body.has-touch .tt-move-hint-bar {
   line-height: 1.2 !important;
   white-space: nowrap !important;
 }
+.plaza-ed-rent {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(61, 122, 110, 0.12);
+  color: #26594f;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-rent {
+  display: none !important;
+}
 
 /* Class-normalized typing score highlight & formula note */
 .tt-stat-val.is-score {

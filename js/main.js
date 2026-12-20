@@ -526,6 +526,10 @@ async function mountTown(visitTown = null) {
   const isAdmin = !isVisiting && profile.role === "admin";
   const keepOnlyCore = isVisiting ? (targetRole !== "admin") : (profile.role !== "admin");
   const propPriceMap = Object.fromEntries(DECOR_SHOP_ITEMS.map((d) => [d.type, d.price]));
+  const rentMins = Math.max(1, Math.round((RENT_COOLDOWN_SEC || 300) / 60));
+  const propRentMap = Object.fromEntries(
+    Object.entries(BUILDING_RENT_MAP).map(([t, info]) => [t, { rent: info.rent, xp: info.xp, mins: rentMins }])
+  );
 
   plaza = await window.mountPapercraftMiiPlaza($("plazaMount"), items, {
     gameMode: true,
@@ -535,6 +539,7 @@ async function mountTown(visitTown = null) {
     isEditorFree: false,
     isPlazaAdmin: isAdmin,
     propPriceMap,
+    propRentMap,
     playerSpeed: 8.8,
     timeOfDay: TIME_MODES[timeIdx],
     defaultSceneEdits,
