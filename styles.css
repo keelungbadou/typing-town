@@ -1463,11 +1463,39 @@ body.zhuyin-on .tt-pop-logout {
 }
 .tt-loading-ring-wrap {
   position: relative;
-  width: 136px;
-  height: 136px;
+  width: 148px;
+  height: 148px;
   display: grid;
   place-items: center;
   filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.42));
+  animation: ttLoadBreathe 2.2s ease-in-out infinite;
+}
+.tt-loading-orbit {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 2.5px dashed rgba(255, 224, 152, 0.55);
+  animation: ttLoadSpin 7s linear infinite;
+  pointer-events: none;
+}
+.tt-loading-spark {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  animation: ttLoadSpin 1.8s linear infinite;
+  pointer-events: none;
+}
+.tt-loading-spark::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fff4c4;
+  box-shadow: 0 0 14px 4px rgba(255, 210, 125, 0.9);
+  transform: translateX(-50%);
 }
 .tt-loading-ring {
   transform: rotate(-90deg);
@@ -1484,7 +1512,8 @@ body.zhuyin-on .tt-pop-logout {
   stroke-linecap: round;
   stroke-dasharray: 314.16;
   stroke-dashoffset: 314.16;
-  transition: stroke-dashoffset 0.35s ease;
+  transition: stroke-dashoffset 0.28s ease;
+  animation: ttLoadGlow 1.6s ease-in-out infinite alternate;
 }
 .tt-loading-pct {
   position: absolute;
@@ -1493,10 +1522,21 @@ body.zhuyin-on .tt-pop-logout {
   place-items: center;
   color: #fffdf8;
   font-family: 'Outfit', system-ui, sans-serif !important;
-  font-size: 1.85rem;
+  font-size: 1.9rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+@keyframes ttLoadSpin {
+  to { transform: rotate(360deg); }
+}
+@keyframes ttLoadBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+@keyframes ttLoadGlow {
+  from { stroke: #ffd27d; }
+  to { stroke: #fff0b8; }
 }
 .tt-fps-badge {
   position: fixed;

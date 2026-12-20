@@ -2565,8 +2565,30 @@ function syncAiBaseUrlField() {
   $("aiBaseUrlLabel").classList.toggle("hidden", !isCustom);
 }
 
+let _loadingPctCur = 0;
+let _loadingTrickleTimer = 0;
+
+function stopLoadingTrickle() {
+  if (_loadingTrickleTimer) {
+    clearInterval(_loadingTrickleTimer);
+    _loadingTrickleTimer = 0;
+  }
+}
+
+function startLoadingTrickle(ceilingPct, stepMs = 260) {
+  stopLoadingTrickle();
+  _loadingTrickleTimer = setInterval(() => {
+    if (_loadingPctCur < ceilingPct) {
+      const gap = ceilingPct - _loadingPctCur;
+      const step = Math.max(1, Math.min(3, Math.ceil(gap * 0.14)));
+      setLoadingProgress(_loadingPctCur + step);
+    }
+  }, stepMs);
+}
+
 function setLoadingProgress(pct) {
   const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+  _loadingPctCur = clamped;
   const ring = $("loadingRingProg");
   const pctEl = $("loadingPctText");
   const circumference = 2 * Math.PI * 50; // 314.16
@@ -2596,7 +2618,8 @@ async function enterTownWithProfile(p) {
   const loader = $("loadingOverlay");
   if (loader) {
     loader.classList.remove("hidden", "is-fadeout");
-    setLoadingProgress(15, "正在讀取小鎮資料與店主立繪…");
+    setLoadingProgress(8);
+    startLoadingTrickle(56, 220);
   }
   $("authOverlay").classList.add("hidden");
   $("topHud").classList.add("hidden");
@@ -2611,17 +2634,20 @@ async function enterTownWithProfile(p) {
     (!_defaultSceneCache ? fetch("./js/default_plaza_scene.json").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) _defaultSceneCache = j; }).catch(() => {}) : Promise.resolve()),
   ]);
 
-  setLoadingProgress(62, "正在建造 3D 紙雕小鎮…");
+  setLoadingProgress(Math.max(_loadingPctCur, 60));
+  startLoadingTrickle(92, 260);
   await mountTown(null);
 
-  setLoadingProgress(95, "準備完成，即將進入小鎮！");
+  stopLoadingTrickle();
+  setLoadingProgress(96);
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   $("topHud").classList.remove("hidden");
   $("moveHintPill").classList.remove("hidden");
   syncTouchControls();
   if (loader) {
-    setLoadingProgress(100, "歡迎回來！");
+    stopLoadingTrickle();
+    setLoadingProgress(100);
     loader.classList.add("is-fadeout");
     setTimeout(() => loader.classList.add("hidden"), 600);
   }
