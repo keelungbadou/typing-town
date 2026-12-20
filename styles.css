@@ -1606,6 +1606,9 @@ body.zhuyin-on .tt-pop-logout {
 }
 
 /* Show Original CAP-TW Editor Dock at bottom-center when in Decor Mode (enlarged for 3rd-grade students!) */
+.tt-plaza-fullscreen:has(.plaza-stage.is-editing) {
+  z-index: 50;
+}
 .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock {
   display: flex !important;
   z-index: 48 !important;
@@ -3632,10 +3635,14 @@ body.has-touch .tt-move-hint-bar {
   }
 
   /* Item 8: Decor editor dock pinned to TOP, single-row horizontal scroll palette */
+  body:has(.plaza-stage.is-editing) .tt-hud {
+    display: none !important;
+  }
   .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock {
     top: max(8px, env(safe-area-inset-top, 0px)) !important;
     bottom: auto !important;
-    max-height: 44dvh !important;
+    max-height: none !important;
+    overflow-y: hidden !important;
     padding: 10px 12px !important;
     gap: 8px !important;
     border-radius: 18px !important;
