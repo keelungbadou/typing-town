@@ -3869,11 +3869,15 @@ body.zhuyin-on .tt-goal-chars.is-long {
   }
 }
 
-/* Always show both rank badge and nickname cleanly above the player's head */
+/* Always show both rank badge and nickname cleanly with equal left/right padding */
+.plaza-label {
+  padding: 3px 10px !important;
+}
 .plaza-label.is-me {
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
+  padding: 3px 10px !important;
   white-space: nowrap !important;
 }
 .plaza-label.is-me .pl-name {
