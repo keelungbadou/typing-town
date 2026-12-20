@@ -512,9 +512,16 @@ function bindEvents() {
     const rawUserIdx = headers.findIndex((h) => h.includes("帳號"));
     const iUser = rawUserIdx >= 0 ? rawUserIdx : 0;
     const iPass = headers.findIndex((h) => h.includes("密碼"));
-    const iName = headers.findIndex((h) => h.includes("全名") || h.includes("姓名"));
+    const rawNameIdx = headers.findIndex((h) => h.includes("全名") || h.includes("姓名"));
+    const iName = rawNameIdx;
     const iClass = headers.findIndex((h) => h.includes("班級"));
     const iSeat = headers.findIndex((h) => h.includes("座號"));
+    const iStatus = headers.findIndex((h) => h.includes("狀態"));
+    const iXp = headers.findIndex((h) => h.toUpperCase() === "XP");
+    const iCoins = headers.findIndex((h) => h.includes("金幣"));
+    const iEnergy = headers.findIndex((h) => h.includes("能量"));
+    const iCpm = headers.findIndex((h) => h.includes("最高字速"));
+    const iAcc = headers.findIndex((h) => h.includes("平均正確率"));
     const fileClsMatch = String(file.name || "").match(/(\d+)\s*年[_\s-]*(\d+)\s*班/);
     const fileClassName = fileClsMatch ? `${fileClsMatch[1]}${String(fileClsMatch[2]).padStart(2, "0")}` : "";
 
@@ -528,7 +535,21 @@ function bindEvents() {
       const seatNo = iSeat >= 0 ? (cols[iSeat] || "").trim() : "";
       const rawName = iName >= 0 ? (cols[iName] || "").trim() : "";
       const displayName = rawName || [className, seatNo ? `${seatNo}號` : ""].filter(Boolean).join(" ") || username;
-      parsedCsvUsers.push({ username, password, displayName, className, seatNo });
+      const rec = {
+        username,
+        password,
+        displayName,
+        hasExplicitName: Boolean(rawName),
+        className,
+        seatNo,
+      };
+      if (iStatus >= 0 && cols[iStatus]) rec.status = cols[iStatus].trim();
+      if (iXp >= 0 && cols[iXp] !== undefined && cols[iXp].trim() !== "") rec.xp = Number(cols[iXp]);
+      if (iCoins >= 0 && cols[iCoins] !== undefined && cols[iCoins].trim() !== "") rec.coins = Number(cols[iCoins]);
+      if (iEnergy >= 0 && cols[iEnergy] !== undefined && cols[iEnergy].trim() !== "") rec.energy = Number(cols[iEnergy]);
+      if (iCpm >= 0 && cols[iCpm] !== undefined && cols[iCpm].trim() !== "") rec.bestCpm = Number(cols[iCpm]);
+      if (iAcc >= 0 && cols[iAcc] !== undefined && cols[iAcc].trim() !== "") rec.avgAccuracy = Number(cols[iAcc]);
+      parsedCsvUsers.push(rec);
     }
 
     $("csvPreviewMeta").textContent = `已解析 ${parsedCsvUsers.length} 位學生`;
@@ -551,30 +572,44 @@ function bindEvents() {
     btn.textContent = "建立中…";
     const passMode = $("csvPassMode").value;
     const defaultPassword = $("csvFixedPass").value.trim() || "123456";
+    const allowUpdate = Boolean($("csvAllowUpdate")?.checked);
     try {
       if (backendOnline) {
         const resp = await fetch("/api/players", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ action: "admin_bulk_import", users: parsedCsvUsers, passMode, defaultPassword }),
+          body: JSON.stringify({ action: "admin_bulk_import", users: parsedCsvUsers, passMode, defaultPassword, allowUpdate }),
         });
         const json = await resp.json();
         if (!json.ok) throw new Error(json.error || "匯入失敗");
-        toast(`✅ 匯入完成：新增 ${json.created} 位、略過 ${json.skipped} 位（已存在）`);
+        toast(`✅ 匯入完成：新增 ${json.created} 位、更新 ${json.updated || 0} 位、略過 ${json.skipped} 位`);
       } else {
         const users = readJson(LOCAL_USERS_KEY, {});
-        let created = 0, skipped = 0;
+        let created = 0, updated = 0, skipped = 0;
         for (const row of parsedCsvUsers) {
-          if (users[row.username]) { skipped++; continue; }
+          if (users[row.username]) {
+            if (!allowUpdate) { skipped++; continue; }
+            const p = users[row.username].profile;
+            if (row.className) p.className = row.className;
+            if (row.seatNo) p.seatNo = row.seatNo;
+            if (row.hasExplicitName && row.displayName) p.displayName = row.displayName;
+            if (["approved", "pending", "rejected"].includes(row.status)) p.status = row.status;
+            if (Number.isFinite(row.xp)) p.xp = Math.max(0, Math.floor(row.xp));
+            if (Number.isFinite(row.coins)) p.coins = Math.max(0, Math.floor(row.coins));
+            if (Number.isFinite(row.energy)) p.energy = Math.max(0, Math.min(200, Math.floor(row.energy)));
+            if (row.password) users[row.username].password = row.password;
+            updated++;
+            continue;
+          }
           users[row.username] = {
             password: row.password || (passMode === "same_as_username" ? row.username : defaultPassword),
-            profile: { uid: "local_" + row.username, displayName: row.displayName, email: row.username, className: row.className || "", seatNo: row.seatNo, role: "student", status: "approved", xp: 0, coins: 120, energy: 100 },
+            profile: { uid: "local_" + row.username, displayName: row.displayName, email: row.username, className: row.className || "", seatNo: row.seatNo, role: "student", status: "approved", xp: Number.isFinite(row.xp) ? row.xp : 0, coins: Number.isFinite(row.coins) ? row.coins : 120, energy: Number.isFinite(row.energy) ? row.energy : 100 },
           };
           created++;
         }
         writeJson(LOCAL_USERS_KEY, users);
-        toast(`✅ 本機匯入完成：新增 ${created} 位、略過 ${skipped} 位`);
+        toast(`✅ 本機匯入完成：新增 ${created} 位、更新 ${updated} 位、略過 ${skipped} 位`);
       }
       $("csvImportModal").classList.add("hidden");
       await loadStudents();
@@ -583,6 +618,79 @@ function bindEvents() {
     } finally {
       btn.textContent = "確認批次建立（直接核准）";
       btn.disabled = false;
+    }
+  });
+
+  // Full JSON Backup & Restore (admin only!)
+  $("btnBackupJson")?.addEventListener("click", async () => {
+    try {
+      if (!backendOnline) {
+        const localData = {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          players: readJson(LOCAL_USERS_KEY, {}),
+          mail: {},
+        };
+        const blob = new Blob([JSON.stringify(localData, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `紙雕小鎮_本機備份_${new Date().toISOString().slice(0, 10).replace(/-/g, "")}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        toast("已下載本機 JSON 備份檔");
+        return;
+      }
+      const r = await fetch("/api/players?backup=1", { credentials: "same-origin" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || "備份失敗");
+      const blob = new Blob([JSON.stringify(j, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `紙雕小鎮_完整備份_${new Date().toISOString().slice(0, 10).replace(/-/g, "")}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      const cnt = Object.keys(j.players || {}).length;
+      toast(`💾 已下載完整備份檔（含 ${cnt} 筆帳號與信件資料，請妥善保管勿公開！）`);
+    } catch (err) {
+      toast(err?.message || "備份失敗");
+    }
+  });
+
+  $("btnRestoreJson")?.addEventListener("click", () => {
+    const inp = $("restoreJsonInput");
+    if (inp) { inp.value = ""; inp.click(); }
+  });
+  $("restoreJsonInput")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed || typeof parsed !== "object" || !parsed.players || typeof parsed.players !== "object") {
+        toast("備份檔格式不正確（找不到 players 資料）");
+        return;
+      }
+      const cnt = Object.keys(parsed.players).filter((k) => !k.startsWith("admin_")).length;
+      if (!confirm(`確定要從此 JSON 備份檔還原約 ${cnt} 位學生資料嗎？\n（同帳號的進度、背包、農田、佈置與密碼會被備份內容覆蓋，不影響管理員帳號）`)) return;
+      if (!backendOnline) {
+        writeJson(LOCAL_USERS_KEY, parsed.players);
+        toast("✅ 本機資料還原完成！");
+        await loadStudents();
+        return;
+      }
+      const r = await fetch("/api/players", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ action: "admin_restore_backup", data: parsed }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || "還原失敗");
+      toast(`✅ 還原完成：共還原 ${j.restoredPlayers} 位學生、${j.restoredMailBoxes} 個信箱！`);
+      await loadStudents();
+    } catch (err) {
+      toast(err?.message || "讀取或還原備份檔失敗");
     }
   });
 }

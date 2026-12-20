@@ -183,6 +183,9 @@
       <div class="adm-topbar-actions">
         <button type="button" class="btn btn-outline btn-sm" id="btnOpenCsvImport">⬆ 匯入 CSV 建帳號</button>
         <button type="button" class="btn btn-outline btn-sm" id="btnExportCsv">⬇ 匯出 CSV</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnBackupJson" title="完整備份所有學生資料、密碼、背包、農田、佈置與信件">💾 備份 JSON</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnRestoreJson" title="從 JSON 備份檔還原學生資料">📂 還原 JSON</button>
+        <input type="file" id="restoreJsonInput" accept=".json,application/json" class="hidden" />
         <a href="index.html" class="btn btn-primary btn-sm">← 回到小鎮</a>
         <button type="button" class="btn btn-danger btn-sm" id="btnAdminLogout">登出</button>
       </div>
@@ -270,6 +273,10 @@
             <input type="text" id="csvFixedPass" class="adm-input" value="123456" />
           </div>
         </div>
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.9rem; font-weight:600;">
+          <input type="checkbox" id="csvAllowUpdate" style="width:16px; height:16px;" />
+          <span>帳號已存在時覆蓋更新（只更新 CSV 內有填的欄位，密碼留空不動原密碼）</span>
+        </label>
         <div id="csvPreviewWrap" class="hidden">
           <div id="csvPreviewMeta" class="badge" style="margin-bottom:8px;"></div>
           <div class="adm-table-wrap" style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:10px;">

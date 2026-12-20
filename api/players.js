@@ -98,6 +98,23 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, directory });
       }
 
+      if (url.searchParams.get("backup") === "1") {
+        res.setHeader("Cache-Control", "private, no-store");
+        const sess = getSession(req);
+        if (!sess || sess.role !== "admin") {
+          return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        }
+        const rawPlayers = (await rtdbGet("players", {})) || {};
+        const rawMail = (await rtdbGet("mail", {})) || {};
+        return res.status(200).json({
+          ok: true,
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          players: rawPlayers,
+          mail: rawMail,
+        });
+      }
+
       if (wantAdmin) {
         res.setHeader("Cache-Control", "private, no-store");
         const sess = getSession(req);
@@ -182,8 +199,10 @@ export default async function handler(req, res) {
         if (passMode === "fixed" && fixedPass.length < 4) {
           return res.status(400).json({ ok: false, error: "預設密碼至少需要 4 碼" });
         }
+        const allowUpdate = Boolean(body.allowUpdate);
         const existingMap = (await rtdbGet("players", {})) || {};
         let created = 0;
+        let updated = 0;
         let skipped = 0;
         const errors = [];
         for (const row of rawUsers) {
@@ -194,19 +213,47 @@ export default async function handler(req, res) {
           const rawName = String(row?.displayName || "").trim().slice(0, 20);
           const fullName = rawName || [className, seatNo ? `${seatNo}號` : ""].filter(Boolean).join(" ") || uname;
           const uid = usernameToUid(uname);
+          const rowPass = String(row?.password || "").trim();
           if (existingMap[uid]) {
-            skipped++;
+            if (!allowUpdate || existingMap[uid].role === "admin") {
+              skipped++;
+              continue;
+            }
+            const patch = { updatedAt: Date.now() };
+            if (className) patch.className = className;
+            if (seatNo) patch.seatNo = seatNo;
+            if (row?.hasExplicitName && rawName) patch.displayName = rawName;
+            if (["approved", "pending", "rejected"].includes(row?.status)) patch.status = row.status;
+            if (Number.isFinite(Number(row?.xp)) && row.xp !== "" && row.xp != null) patch.xp = Math.max(0, Math.floor(Number(row.xp)));
+            if (Number.isFinite(Number(row?.coins)) && row.coins !== "" && row.coins != null) patch.coins = Math.max(0, Math.floor(Number(row.coins)));
+            if (Number.isFinite(Number(row?.energy)) && row.energy !== "" && row.energy != null) patch.energy = Math.max(0, Math.min(200, Math.floor(Number(row.energy))));
+            if (Number.isFinite(Number(row?.bestCpm)) && row.bestCpm !== "" && row.bestCpm != null) patch.bestCpm = Math.max(0, Math.min(300, Math.round(Number(row.bestCpm))));
+            if (Number.isFinite(Number(row?.avgAccuracy)) && row.avgAccuracy !== "" && row.avgAccuracy != null) patch.avgAccuracy = Math.max(0, Math.min(100, Math.round(Number(row.avgAccuracy))));
+            if (rowPass) {
+              patch.passwordHash = hashPassword(rowPass);
+              patch.sessionVer = Number(existingMap[uid].sessionVer || 0) + 1;
+            }
+            try {
+              await rtdbSet(`players/${uid}`, patch, "PATCH");
+              updated++;
+            } catch (e) {
+              errors.push(`${uname}: ${e.message}`);
+            }
             continue;
           }
-          const rowPass = String(row?.password || "").trim();
           const pwd = rowPass || (passMode === "same_as_username" ? uname : fixedPass);
           const profile = {
             ...defaultPlayer(uid, fullName, uname, "student"),
-            status: "approved",
+            status: ["approved", "pending", "rejected"].includes(row?.status) ? row.status : "approved",
             className,
             seatNo,
             passwordHash: hashPassword(pwd),
           };
+          if (Number.isFinite(Number(row?.xp)) && row.xp !== "" && row.xp != null) profile.xp = Math.max(0, Math.floor(Number(row.xp)));
+          if (Number.isFinite(Number(row?.coins)) && row.coins !== "" && row.coins != null) profile.coins = Math.max(0, Math.floor(Number(row.coins)));
+          if (Number.isFinite(Number(row?.energy)) && row.energy !== "" && row.energy != null) profile.energy = Math.max(0, Math.min(200, Math.floor(Number(row.energy))));
+          if (Number.isFinite(Number(row?.bestCpm)) && row.bestCpm !== "" && row.bestCpm != null) profile.bestCpm = Math.max(0, Math.min(300, Math.round(Number(row.bestCpm))));
+          if (Number.isFinite(Number(row?.avgAccuracy)) && row.avgAccuracy !== "" && row.avgAccuracy != null) profile.avgAccuracy = Math.max(0, Math.min(100, Math.round(Number(row.avgAccuracy))));
           try {
             await rtdbSet(`players/${uid}`, profile);
             existingMap[uid] = profile;
@@ -215,7 +262,32 @@ export default async function handler(req, res) {
             errors.push(`${uname}: ${e.message}`);
           }
         }
-        return res.status(200).json({ ok: true, created, skipped, errors });
+        return res.status(200).json({ ok: true, created, updated, skipped, errors });
+      }
+
+      if (action === "admin_restore_backup") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const data = body.data;
+        if (!data || typeof data !== "object" || !data.players || typeof data.players !== "object" || Array.isArray(data.players)) {
+          return res.status(400).json({ ok: false, error: "備份檔格式不正確（缺少 players 物件）" });
+        }
+        const entries = Object.entries(data.players).slice(0, 500);
+        let restoredPlayers = 0;
+        let restoredMailBoxes = 0;
+        for (const [uid, pObj] of entries) {
+          if (!isValidUid(uid) || uid.startsWith("admin_") || !pObj || typeof pObj !== "object" || pObj.role === "admin") continue;
+          await rtdbSet(`players/${uid}`, { ...pObj, uid, updatedAt: Date.now() });
+          restoredPlayers++;
+        }
+        if (data.mail && typeof data.mail === "object" && !Array.isArray(data.mail)) {
+          const mailEntries = Object.entries(data.mail).slice(0, 500);
+          for (const [uid, box] of mailEntries) {
+            if (!isValidUid(uid) || !box || typeof box !== "object" || Array.isArray(box)) continue;
+            await rtdbSet(`mail/${uid}`, box);
+            restoredMailBoxes++;
+          }
+        }
+        return res.status(200).json({ ok: true, restoredPlayers, restoredMailBoxes });
       }
 
       if (action === "admin_delete") {
