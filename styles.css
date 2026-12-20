@@ -3753,17 +3753,6 @@ body.zhuyin-on .tt-goal-chars.is-long {
   align-items: center;
   gap: 5px;
 }
-.tt-stat-formula-note {
-  margin-top: 10px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(61, 122, 110, 0.08);
-  color: #465752;
-  font-size: 0.84rem;
-  line-height: 1.5;
-  text-align: center;
-  text-wrap: balance;
-}
 
 /* Desktop keeps single-row [num] + [body], mobile puts [num] + [reward/status] on row 1 */
 .tt-quest-top-mobile {

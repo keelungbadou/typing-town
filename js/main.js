@@ -3116,9 +3116,6 @@ async function openStatsModal() {
 
   const renderPanel = (zhRes, enRes, loading = false) => {
     const scoreTxt = (res) => (loading ? "計算中…" : fmtScore(res));
-    const clsNote = (!loading && (zhRes?.mode === "class" || enRes?.mode === "class"))
-      ? `（同班 ${Math.max(zhRes?.classSize || 0, enRes?.classSize || 0)} 人正規化）`
-      : "";
     body.innerHTML = `
       <div class="tt-stats-grid">
         <div class="tt-stat-panel">
@@ -3143,9 +3140,6 @@ async function openStatsModal() {
             <div class="tt-stat-row"><span>🏅 評分</span><span class="tt-stat-val is-score">${scoreTxt(enRes)}</span></div>
           </div>
         </div>
-      </div>
-      <div class="tt-stat-formula-note">
-        評分公式：努力量 50% ＋ 正確率 35% ＋ 平均速度 15%｜區間 70～95 分（去高分極端值）${escapeHtml(clsNote)}
       </div>
       ${weakList.length ? `
         <div class="tt-stat-weak-box">
