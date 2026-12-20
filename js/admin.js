@@ -607,6 +607,15 @@ function bindEvents() {
 
   $("btnRefreshAdmin").addEventListener("click", loadStudents);
 
+  if (window.self !== window.top) {
+    document.querySelectorAll('a[href="index.html"]').forEach((a) => {
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        window.parent.postMessage({ type: "tt_close_admin_modal" }, window.location.origin);
+      });
+    });
+  }
+
   $("setClassLangMode")?.addEventListener("change", (e) => {
     townSettings.classLangMode = e.target.value;
     updateSettingsSummaryBadge();

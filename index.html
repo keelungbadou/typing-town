@@ -81,7 +81,7 @@
           <button type="button" id="btnRefreshCache" class="tt-pop-item" title="如果畫面怪怪的，點這裡重新載入最新遊戲"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg> 更新遊戲</button>
           <button type="button" id="btnStats" class="tt-pop-item" style="grid-column:1 / -1;">📊 我的打字成績</button>
           <button type="button" id="btnProfileEdit" class="tt-pop-item" style="grid-column:1 / -1;">⚙️ 個人設定（暱稱／密碼）</button>
-          <a href="admin.html" target="_blank" rel="noopener" id="btnAdminPanelLink" class="tt-pop-item tt-pop-admin hidden" style="grid-column:1 / -1; text-decoration:none;">🛠️ 管理後台</a>
+          <button type="button" id="btnAdminPanelLink" class="tt-pop-item tt-pop-admin hidden" style="grid-column:1 / -1;">🛠️ 管理後台</button>
         </div>
         <div class="tt-pop-foot">
           <button type="button" id="btnLogout" class="tt-pop-logout">
@@ -618,6 +618,15 @@
         <button type="button" id="btnGuideNext" class="tt-btn-primary tt-btn-sm">下一站 ›</button>
       </div>
     </div>
+  </div>
+
+  <!-- Full-Width In-App Admin Modal (PWA friendly — keeps 3D town mounted underneath!) -->
+  <div id="adminOverlayModal" class="tt-admin-overlay hidden" role="dialog" aria-modal="true" aria-label="管理後台">
+    <div class="tt-admin-overlay-bar">
+      <span class="tt-admin-overlay-title">🛠️ 紙雕小鎮・管理後台</span>
+      <button type="button" id="btnCloseAdminOverlay" class="tt-btn-primary tt-btn-sm">✕ 回到小鎮</button>
+    </div>
+    <iframe id="adminOverlayFrame" class="tt-admin-overlay-frame" title="紙雕小鎮管理後台" data-src="admin.html" src="about:blank"></iframe>
   </div>
 
   <!-- Toast -->

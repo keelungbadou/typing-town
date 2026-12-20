@@ -1180,6 +1180,7 @@ function isAnyModalClosed() {
     ($("rentModal")?.classList.contains("hidden") ?? true) &&
     ($("statsModal")?.classList.contains("hidden") ?? true) &&
     ($("profileEditModal")?.classList.contains("hidden") ?? true) &&
+    ($("adminOverlayModal")?.classList.contains("hidden") ?? true) &&
     ($("leaderboardModal")?.classList.contains("hidden") ?? true) &&
     $("guideModal").classList.contains("hidden") &&
     $("aiSettingsModal").classList.contains("hidden") &&
@@ -3830,6 +3831,44 @@ function bindEvents() {
   });
   $("btnGuide")?.addEventListener("click", () => { closePlayerMenu(); openGuideModal(0); });
   $("btnStats")?.addEventListener("click", () => { closePlayerMenu(); openStatsModal(); });
+  const openAdminOverlay = () => {
+    closePlayerMenu();
+    const modal = $("adminOverlayModal");
+    const frame = $("adminOverlayFrame");
+    if (!modal || !frame) return;
+    const src = frame.getAttribute("data-src") || "admin.html";
+    if (!frame.getAttribute("src") || frame.getAttribute("src") === "about:blank") {
+      frame.setAttribute("src", src);
+    }
+    modal.classList.remove("hidden");
+    plaza?.setPlayerMoveLock?.(true);
+    syncTouchControls();
+  };
+  const closeAdminOverlay = () => {
+    const modal = $("adminOverlayModal");
+    if (!modal || modal.classList.contains("hidden")) return;
+    modal.classList.add("hidden");
+    plaza?.setPlayerMoveLock?.(false);
+    syncTouchControls();
+    // Refresh classroom settings & leaderboard silently in case admin edited them
+    fetchLeaderboard(profile, true).then((board) => {
+      townSettings = getCachedTownSettings();
+      if (Array.isArray(board)) mailRecipientsCache = board.filter((x) => x.uid && x.uid !== profile.uid);
+      renderHud();
+    }).catch(() => {});
+  };
+  $("btnAdminPanelLink")?.addEventListener("click", openAdminOverlay);
+  $("btnCloseAdminOverlay")?.addEventListener("click", closeAdminOverlay);
+  window.addEventListener("message", (e) => {
+    if (e.origin === window.location.origin && e.data?.type === "tt_close_admin_modal") {
+      closeAdminOverlay();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !($("adminOverlayModal")?.classList.contains("hidden") ?? true)) {
+      closeAdminOverlay();
+    }
+  });
   $("btnProfileEdit")?.addEventListener("click", () => {
     closePlayerMenu();
     if (!profile) return;
