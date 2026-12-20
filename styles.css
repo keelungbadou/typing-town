@@ -1614,10 +1614,11 @@ body.zhuyin-on .tt-pop-logout {
   right: auto !important;
   transform: translateX(-50%) !important;
   width: min(940px, calc(100vw - 24px)) !important;
-  max-height: 54dvh !important;
-  padding: 16px 18px !important;
+  max-height: none !important;
+  overflow-y: hidden !important;
+  padding: 14px 18px 12px !important;
   border-radius: 22px !important;
-  gap: 12px !important;
+  gap: 10px !important;
 }
 .tt-plaza-fullscreen .plaza-editor-sel {
   gap: 12px !important;
@@ -2408,18 +2409,37 @@ body.zhuyin-on .pdw-typing-fb {
   color: #fffdf8;
 }
 
-/* Enlarge decor dock cards & fix wardrobe corner badges */
+/* Enlarge decor dock cards & single-row X-scroll (no Y scrollbar) across all viewports */
 .tt-plaza-fullscreen .plaza-editor-palette {
-  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)) !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch;
   gap: 10px !important;
+  padding: 2px 2px 8px !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124, 108, 92, 0.45) transparent;
+}
+.tt-plaza-fullscreen .plaza-editor-palette::-webkit-scrollbar {
+  height: 7px;
+}
+.tt-plaza-fullscreen .plaza-editor-palette::-webkit-scrollbar-thumb {
+  background: rgba(124, 108, 92, 0.42);
+  border-radius: 999px;
+}
+.tt-plaza-fullscreen .plaza-editor-palette::-webkit-scrollbar-track {
+  background: rgba(124, 108, 92, 0.1);
+  border-radius: 999px;
 }
 .plaza-ed-add-btn {
+  flex: 0 0 132px !important;
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
   gap: 4px !important;
-  padding: 14px 8px 10px !important;
-  min-height: 98px !important;
+  padding: 12px 8px 10px !important;
+  min-height: 92px !important;
   border-radius: 14px !important;
   text-align: center !important;
 }
