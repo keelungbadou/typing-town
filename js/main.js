@@ -3425,7 +3425,183 @@ function bindEvents() {
     });
   });
 
+  let suppressNextMenuClick = false;
+  let suppressResetTimer = null;
+  let hudTipTimer = null;
+  let hudTipAutoHideTimer = null;
+  let hudTipActiveEl = null;
+  let hudTipOpenedByTouch = false;
+
+  const getHudTipContent = (key) => {
+    const isEn = profile?.lang === "en";
+    if (key === "tickets") {
+      const cnt = profile?.visitTickets || 0;
+      return isEn
+        ? {
+            title: "🎫 Train Tickets (Visits)",
+            val: `${cnt} left`,
+            desc: "Buy tickets at the Town Station (Local / Express / Sightseeing / HSR). Each visit to a classmate's town uses 1 ticket.",
+            hint: "Tap anywhere to close",
+          }
+        : {
+            title: "🎫 車票（剩餘參訪次數）",
+            val: `剩 ${cnt} 次`,
+            desc: "在小鎮車站買票（區間車／自強號／觀光列車／高鐵）後會增加，每搭火車去參觀一次同學的小鎮扣 1 次。",
+            hint: "點一下空白處可關閉",
+          };
+    }
+    const combo = profile?.combo || 0;
+    const bonus = Math.min(20, combo * 3);
+    return isEn
+      ? {
+          title: "🔥 Typing Combo",
+          val: `Combo ${combo}${bonus > 0 ? ` (+${bonus} 🪙)` : ""}`,
+          desc: "Finish practice sentences with ≥ 80% accuracy in a row to build your combo and earn bonus coins (up to +20 🪙). Also counts toward the \"3-Combo\" quest!",
+          hint: "Tap anywhere to close",
+        }
+      : {
+          title: "🔥 打字連擊數 Combo",
+          val: `${combo} 連擊${bonus > 0 ? `（+${bonus} 🪙）` : ""}`,
+          desc: "連續打對練習句（正確率 ≥ 80%）會累計，連擊越高額外獎勵金幣越多（上限 +20 🪙），也對應任務「達成 3 次連擊」。",
+          hint: "點一下空白處可關閉",
+        };
+  };
+
+  const hideHudTip = () => {
+    clearTimeout(hudTipAutoHideTimer);
+    hudTipAutoHideTimer = null;
+    if (hudTipActiveEl) {
+      hudTipActiveEl.classList.remove("is-tip-active");
+      hudTipActiveEl = null;
+    }
+    hudTipOpenedByTouch = false;
+    $("hudTooltip")?.classList.add("hidden");
+  };
+
+  const showHudTip = (el, key, byTouch) => {
+    const tip = $("hudTooltip");
+    if (!tip || !el) return;
+    const data = getHudTipContent(key);
+    tip.textContent = "";
+    const titleRow = document.createElement("div");
+    titleRow.className = "tt-hud-tooltip-title";
+    const titleSpan = document.createElement("span");
+    titleSpan.textContent = data.title;
+    const valSpan = document.createElement("span");
+    valSpan.className = "tt-hud-tooltip-val";
+    valSpan.textContent = data.val;
+    titleRow.append(titleSpan, valSpan);
+
+    const descEl = document.createElement("div");
+    descEl.className = "tt-hud-tooltip-desc";
+    descEl.textContent = data.desc;
+    tip.append(titleRow, descEl);
+
+    if (byTouch) {
+      const hintEl = document.createElement("div");
+      hintEl.className = "tt-hud-tooltip-hint";
+      hintEl.textContent = data.hint;
+      tip.appendChild(hintEl);
+    }
+
+    if (hudTipActiveEl && hudTipActiveEl !== el) hudTipActiveEl.classList.remove("is-tip-active");
+    hudTipActiveEl = el;
+    hudTipOpenedByTouch = Boolean(byTouch);
+    el.classList.add("is-tip-active");
+    tip.classList.remove("hidden");
+
+    const rect = el.getBoundingClientRect();
+    const tipRect = tip.getBoundingClientRect();
+    const margin = 12;
+    const anchorX = rect.left + rect.width / 2;
+    const left = Math.max(margin, Math.min(window.innerWidth - tipRect.width - margin, anchorX - tipRect.width / 2));
+    const top = Math.max(margin, Math.min(window.innerHeight - tipRect.height - margin, rect.bottom + 10));
+    const arrowX = Math.max(18, Math.min(tipRect.width - 18, anchorX - left));
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+    tip.style.setProperty("--arrow-x", `${Math.round(arrowX)}px`);
+
+    clearTimeout(hudTipAutoHideTimer);
+    if (byTouch) {
+      hudTipAutoHideTimer = setTimeout(hideHudTip, 5000);
+    }
+  };
+
+  document.querySelectorAll(".tt-hud-tip-target[data-hud-tip]").forEach((el) => {
+    const key = el.getAttribute("data-hud-tip");
+    let startX = 0;
+    let startY = 0;
+
+    el.addEventListener("pointerenter", (e) => {
+      if (e.pointerType !== "mouse") return;
+      showHudTip(el, key, false);
+    });
+    el.addEventListener("pointerleave", (e) => {
+      if (e.pointerType !== "mouse") return;
+      if (!hudTipOpenedByTouch) hideHudTip();
+    });
+    el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse") return;
+      startX = e.clientX;
+      startY = e.clientY;
+      clearTimeout(hudTipTimer);
+      hudTipTimer = setTimeout(() => {
+        hudTipTimer = null;
+        suppressNextMenuClick = true;
+        clearTimeout(suppressResetTimer);
+        closePlayerMenu();
+        showHudTip(el, key, true);
+        try { navigator.vibrate?.(12); } catch {}
+      }, 380);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!hudTipTimer) return;
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+        clearTimeout(hudTipTimer);
+        hudTipTimer = null;
+      }
+    });
+    const cancelHold = () => {
+      if (hudTipTimer) {
+        clearTimeout(hudTipTimer);
+        hudTipTimer = null;
+      }
+      if (suppressNextMenuClick) {
+        clearTimeout(suppressResetTimer);
+        suppressResetTimer = setTimeout(() => { suppressNextMenuClick = false; }, 350);
+      }
+    };
+    el.addEventListener("pointerup", cancelHold);
+    el.addEventListener("pointercancel", cancelHold);
+    el.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+    });
+  });
+
+  $("hudTooltip")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    hideHudTip();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!hudTipActiveEl) return;
+    if (e.target.closest?.(".tt-hud-tip-target") || e.target.closest?.("#hudTooltip")) return;
+    hideHudTip();
+  });
+  window.addEventListener("resize", hideHudTip);
+  window.addEventListener("scroll", hideHudTip, { passive: true });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && hudTipActiveEl) hideHudTip();
+  });
+
   $("btnPlayerMenu").addEventListener("click", (e) => {
+    if (suppressNextMenuClick) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressNextMenuClick = false;
+      clearTimeout(suppressResetTimer);
+      return;
+    }
+    hideHudTip();
     e.stopPropagation();
     const pop = $("playerMenuPopover");
     const open = pop.classList.contains("hidden");

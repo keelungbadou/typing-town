@@ -60,7 +60,7 @@
             <span id="hudLevel" class="tt-badge">Lv.1</span>
           </div>
           <div class="tt-player-sub">
-            <span id="hudXp">0 XP</span><span id="hudCoins">🪙 120</span><span id="hudEnergy">⚡ 100/100</span><span id="hudTickets">🎫 0</span><span id="hudCombo">🔥 0</span>
+            <span id="hudXp">0 XP</span><span id="hudCoins">🪙 120</span><span id="hudEnergy">⚡ 100/100</span><span id="hudTickets" class="tt-hud-tip-target" data-hud-tip="tickets">🎫 0</span><span id="hudCombo" class="tt-hud-tip-target" data-hud-tip="combo">🔥 0</span>
           </div>
           <div id="hudBuffRow" class="tt-buff-row hidden"></div>
         </div>
@@ -620,6 +620,8 @@
 
   <!-- Toast -->
   <div id="toast" class="tt-toast hidden"></div>
+  <!-- HUD Metric Tooltip (hover on desktop / long-press on mobile) -->
+  <div id="hudTooltip" class="tt-hud-tooltip hidden" role="tooltip"></div>
   <!-- Admin-only Live FPS Badge -->
   <div id="adminFpsBadge" class="tt-fps-badge hidden" aria-label="FPS">-- FPS</div>
   <!-- Bottom-Right Commit Version Badge (admin only) -->

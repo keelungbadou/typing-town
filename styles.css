@@ -3886,3 +3886,86 @@ body.zhuyin-on .tt-goal-chars.is-long {
   color: #fffdf8 !important;
   font-weight: 700 !important;
 }
+
+/* HUD metric tooltip (hover on desktop, long-press on touch) */
+.tt-hud-tip-target {
+  cursor: help;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  border-radius: 6px;
+}
+.tt-hud-tip-target.is-tip-active {
+  color: #1f5c4e;
+  font-weight: 700;
+}
+.tt-hud-tooltip {
+  position: fixed;
+  z-index: 2650;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: min(296px, calc(100vw - 24px));
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: #fffdf8;
+  border: 1.5px solid rgba(46, 106, 92, 0.28);
+  box-shadow: 0 12px 28px rgba(34, 48, 42, 0.18), 0 2px 6px rgba(34, 48, 42, 0.08);
+  color: #2f3b36;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  text-align: left;
+  pointer-events: auto;
+  --arrow-x: 50%;
+  animation: ttHudTipIn 0.14s ease-out;
+}
+.tt-hud-tooltip::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: var(--arrow-x);
+  width: 12px;
+  height: 12px;
+  background: #fffdf8;
+  border-left: 1.5px solid rgba(46, 106, 92, 0.28);
+  border-top: 1.5px solid rgba(46, 106, 92, 0.28);
+  transform: translateX(-50%) rotate(45deg);
+}
+.tt-hud-tooltip-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #1f5c4e;
+  margin-bottom: 4px;
+}
+.tt-hud-tooltip-val {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #7c4d0f;
+  background: #fff4d8;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.tt-hud-tooltip-desc {
+  color: #4b5752;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  word-break: break-word;
+}
+.tt-hud-tooltip-hint {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: #84908a;
+}
+@keyframes ttHudTipIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-hud-tooltip { animation: none; }
+}
