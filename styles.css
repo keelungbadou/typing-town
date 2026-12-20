@@ -3680,6 +3680,55 @@ body.has-touch .tt-move-hint-bar {
   }
 }
 
+/* Collapsed decor dock: hide hint + category tabs, keep items as a sleek single-line horizontal strip */
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed {
+  padding: 8px 12px 6px !important;
+  gap: 6px !important;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-editor-sel {
+  justify-content: flex-end !important;
+  padding-bottom: 0 !important;
+  border-bottom: none !important;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed #plazaEditorSelText {
+  display: none !important;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-tabs {
+  display: none !important;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-editor-palette {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  gap: 6px !important;
+  padding: 2px 2px 5px !important;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-add-btn {
+  flex: 0 0 auto !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  min-height: 0 !important;
+  padding: 6px 10px !important;
+  gap: 5px !important;
+  border-radius: 999px !important;
+  white-space: nowrap !important;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-ico {
+  font-size: 1.15rem !important;
+  line-height: 1 !important;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-name {
+  font-size: 0.9rem !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-price {
+  font-size: 0.8rem !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+}
+
 /* Class-normalized typing score highlight & formula note */
 .tt-stat-val.is-score {
   color: #2f655b;
