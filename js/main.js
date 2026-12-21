@@ -18,6 +18,7 @@ import {
   resolveLandmarkByPos,
   resolveFarmPlotByPos,
   getLandmarkByKey,
+  resolveStudentGrade,
   buildLocalFallbackReply,
 } from "./town_data.js";
 import {
@@ -463,11 +464,11 @@ function syncDlgLangUi() {
 
   badge.classList.remove("hidden");
   if (lang === "en") {
-    badge.textContent = enFirstDone ? "英文 ×1.5" : "首勝 +20🪙 · ×1.5";
+    badge.textContent = enFirstDone ? "英文 ×1.5" : "首勝 +15🪙 · ×1.5";
   } else if (mode === "bilingual") {
     badge.textContent = "第3句出英文";
   } else if (!enFirstDone) {
-    badge.textContent = "切英文首勝 +20🪙";
+    badge.textContent = "切英文首勝 +15🪙";
   } else {
     badge.textContent = "英文 ×1.5";
   }
@@ -1275,12 +1276,13 @@ function setFeedback(text, isErr = false) {
 async function fetchNpcDialogue(landmark, userText = "", langOverride = "") {
   const lang = langOverride || activeChatLang || profile?.lang || "zh";
   const difficulty = getAutoDifficulty();
+  const grade = resolveStudentGrade(profile?.className);
   const tod = TIME_MODES[timeIdx];
   const weakChars = getTopWeakChars(3);
 
   // 試玩模式絕不連線 AI，一律使用內建豐富句庫！
   if (isGuestProfile(profile)) {
-    return buildLocalFallbackReply({ landmark, lang, difficulty, userText, weakChars });
+    return buildLocalFallbackReply({ landmark, lang, difficulty, grade, userText, weakChars });
   }
 
   const hist = npcHistory[landmark.key] || [];
@@ -1298,6 +1300,7 @@ async function fetchNpcDialogue(landmark, userText = "", langOverride = "") {
       body: JSON.stringify({
         lang,
         difficulty,
+        grade,
         npcName: lang === "en" ? landmark.npcNameEn : landmark.npcNameZh,
         persona: landmark.persona,
         landmarkName: lang === "en" ? landmark.nameEn : landmark.nameZh,
@@ -1318,7 +1321,7 @@ async function fetchNpcDialogue(landmark, userText = "", langOverride = "") {
     }
   } catch {}
 
-  return buildLocalFallbackReply({ landmark, lang, difficulty, userText, weakChars });
+  return buildLocalFallbackReply({ landmark, lang, difficulty, grade, userText, weakChars });
 }
 
 function renderGoalSentence(typed = "") {
@@ -1544,10 +1547,22 @@ async function handleStationTypingSubmit(rawValue) {
   await enterVisitMode(hit.uid, hit.displayName, true);
 }
 
+function hasMailNickname(p = profile) {
+  if (!p) return false;
+  if (p.role && p.role !== "student") return true;
+  return Boolean(String(p.nickname || "").trim());
+}
+
 async function prepareMailSendView() {
   const fb = $("mailSendFeedback");
+  const gate = $("mailNicknameGate");
+  const formWrap = $("mailSendFormWrap");
+  const isGuest = isGuestProfile(profile);
+  const canMail = !isGuest && hasMailNickname(profile);
+  if (gate) gate.classList.toggle("hidden", isGuest || canMail);
+  if (formWrap) formWrap.classList.toggle("hidden", !isGuest && !canMail);
   if (fb) {
-    if (isGuestProfile(profile)) {
+    if (isGuest) {
       fb.textContent = "💡 試玩模式不能寄出線上信件喔，登入正式帳號就可以寄信給同學！";
       fb.classList.add("is-err");
     } else {
@@ -1558,8 +1573,10 @@ async function prepareMailSendView() {
   if ($("mailBodyInput")) {
     $("mailCharCount").textContent = `${$("mailBodyInput").value.length} / 200`;
   }
+  if (!canMail && !isGuest) return;
   const dir = await fetchDirectory(profile);
-  mailRecipientsCache = dir.filter((p) => p.uid && p.uid !== profile.uid);
+  // 只列出已設定暱稱的同學（寫信只叫座號太不禮貌了！）
+  mailRecipientsCache = dir.filter((p) => p.uid && p.uid !== profile.uid && hasMailNickname(p));
   renderMailRecipientSuggestions($("mailToInput")?.value || "");
   if (!isTouchDevice) setTimeout(() => $("mailToInput")?.focus(), 40);
 }
@@ -1572,7 +1589,7 @@ function renderMailRecipientSuggestions(filterText = "") {
     .filter((p) => !q || String(p.displayName || "").toLowerCase().includes(q))
     .slice(0, 12);
   if (!matches.length) {
-    listEl.innerHTML = `<span class="muted" style="font-size:0.84rem;">沒有找到其他同學帳號喔</span>`;
+    listEl.innerHTML = `<span class="muted" style="font-size:0.84rem;">目前沒有已設定暱稱的同學喔（請先請對方設定暱稱）</span>`;
     return;
   }
   listEl.innerHTML = matches.map((p) => `
@@ -1591,6 +1608,11 @@ async function handleSendMail() {
 
   if (isGuestProfile(profile)) {
     fb.textContent = "試玩模式無法寄送線上信件，請登入正式帳號喔！";
+    fb.classList.add("is-err");
+    return;
+  }
+  if (!hasMailNickname(profile)) {
+    fb.textContent = "請先到「個人設定」設定暱稱，才能寄信與收信喔！";
     fb.classList.add("is-err");
     return;
   }
@@ -1620,7 +1642,8 @@ async function handleSendMail() {
   const hit = mailRecipientsCache.find((p) => p.uid === targetUid && p.displayName === toName)
     || mailRecipientsCache.find((p) => {
       const q = toName.toLowerCase();
-      return String(p.displayName || "").trim().toLowerCase() === q
+      return String(p.nickname || "").trim().toLowerCase() === q
+        || String(p.displayName || "").trim().toLowerCase() === q
         || (p.username && String(p.username).trim().toLowerCase() === q);
     });
   targetUid = hit ? hit.uid : "";
@@ -1650,6 +1673,14 @@ async function loadMailInboxView() {
   const sumEl = $("mailInboxSummary");
   const listEl = $("mailInboxList");
   if (!listEl || !sumEl) return;
+  if (!isGuestProfile(profile) && !hasMailNickname(profile)) {
+    sumEl.textContent = "尚未設定暱稱";
+    listEl.innerHTML = `<div class="tt-mail-nick-gate"><p class="tt-mail-nick-msg">📬 需先設定「暱稱」才能寄信與收信喔！設定好就能打開信箱囉～</p><button type="button" class="tt-btn-primary tt-btn-sm" id="btnInboxSetNickname">⚙️ 前往設定暱稱</button></div>`;
+    $("btnInboxSetNickname")?.addEventListener("click", () => {
+      $("btnProfileEdit")?.click();
+    });
+    return;
+  }
   sumEl.textContent = "正在打開信箱…";
   const res = await fetchInbox();
   const inbox = res.inbox || [];
@@ -2534,6 +2565,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       landmark: reqLandmark,
       lang: nextTurnLang,
       difficulty: lv,
+      grade: resolveStudentGrade(profile?.className),
       weakChars: getTopWeakChars(3),
       isExactMatch: !isFreeTyping,
     });
@@ -3132,7 +3164,7 @@ const GUIDE_STOPS = [
   {
     title: "🏘️ 歡迎來到紙雕小鎮！",
     tag: "預設場景導覽",
-    desc: "電腦按 WASD／方向鍵散步、Enter 進店；手機可用左下虛擬搖桿和互動鈕喔！進店後點「中 ⇄ EN」切英文，獎勵變 1.5 倍還有每日首勝 +20🪙！",
+    desc: "電腦按 WASD／方向鍵散步、Enter 進店；手機可用左下虛擬搖桿和互動鈕喔！進店後點「中 ⇄ EN」切英文，獎勵變 1.5 倍還有每日首勝 +15🪙！",
     cam: [0, 4.0, -4.0, 92],
   },
   stopGuideLandmark("townhall", "🏛️ 市政廳", "小鎮市政廳｜熊博士", "在這裡跟熊博士聊天學生活禮儀，也能看每日任務領金幣喔！", 38),
@@ -3646,6 +3678,7 @@ function bindEvents() {
   $("btnExitVisit")?.addEventListener("click", () => exitVisitMode());
   $("btnSendMail")?.addEventListener("click", handleSendMail);
   $("btnRefreshInbox")?.addEventListener("click", loadMailInboxView);
+  $("btnMailSetNickname")?.addEventListener("click", () => { $("btnProfileEdit")?.click(); });
   $("mailToInput")?.addEventListener("input", (e) => {
     mailSelectedUid = "";
     renderMailRecipientSuggestions(e.target.value);

@@ -100,19 +100,26 @@ export default async function handler(req, res) {
         if (!sender || (sender.role !== "admin" && (sender.status !== "approved" || Number(sender.sessionVer || 0) !== Number(sess.ver || 0)))) {
           return res.status(401).json({ ok: false, error: "登入狀態已失效，請重新登入" });
         }
+        if (sender.role === "student" && !String(sender.nickname || "").trim()) {
+          return res.status(400).json({ ok: false, error: "請先到「個人設定」設定暱稱，才能寄信與收信喔！" });
+        }
 
-        // Resolve recipient by uid first, then exact displayName / email
+        // Resolve recipient by uid first, then exact nickname / displayName / email
         let recipient = toUidRaw ? allPlayers[toUidRaw] : null;
         if (!recipient && toNameRaw) {
           const norm = toNameRaw.toLowerCase();
           recipient = Object.values(allPlayers).find((p) => {
             if (!p || p.status === "pending" || p.status === "rejected") return false;
-            return String(p.displayName || "").trim().toLowerCase() === norm
+            return String(p.nickname || "").trim().toLowerCase() === norm
+              || String(p.displayName || "").trim().toLowerCase() === norm
               || String(p.email || "").trim().toLowerCase() === norm;
           }) || null;
         }
         if (!recipient || recipient.status === "pending" || recipient.status === "rejected") {
-          return res.status(404).json({ ok: false, error: "找不到這位收件人，請從名單選擇或輸入正確姓名！" });
+          return res.status(404).json({ ok: false, error: "找不到這位收件人，請從名單選擇或輸入正確暱稱！" });
+        }
+        if (recipient.role === "student" && !String(recipient.nickname || "").trim()) {
+          return res.status(400).json({ ok: false, error: "對方尚未設定暱稱，暫時無法收信喔！" });
         }
         if (recipient.uid === sess.uid) {
           return res.status(400).json({ ok: false, error: "不能寄信給自己喔，選一位同學寄信吧！" });

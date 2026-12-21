@@ -709,6 +709,26 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
 .tt-board-rank { width: 26px; font-weight: 800; color: #5b5248; }
 .tt-board-stats { font-size: 0.8rem; color: #5f5951; text-align: right; }
 
+/* Mail nickname requirement gate */
+.tt-mail-nick-gate {
+  margin: 6px 0 10px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #fff6df;
+  border: 1.5px dashed rgba(200, 138, 59, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.tt-mail-nick-msg {
+  margin: 0;
+  font-size: 0.94rem;
+  color: #6b4714;
+  line-height: 1.5;
+}
+
 /* In-App Confirm / Alert Modal (preserves fullscreen mode) */
 .tt-confirm-backdrop {
   z-index: 2680;

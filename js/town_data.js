@@ -1574,8 +1574,119 @@ function matchLocalQuickReply(userText, landmark, lang = "zh") {
   return null;
 }
 
+export function resolveStudentGrade(className) {
+  const s = String(className || "").trim();
+  const m = s.match(/([3-6])/);
+  return m ? Number(m[1]) : 3;
+}
+
+// 臺灣國小 3～6 年級國語課本核心字詞「句中填空」題庫（語境＋詞義提示，絕不答非所問）
+const TEXTBOOK_CLOZE_ZH = {
+  3: [
+    { npc: "【三年級填空】春天到了，花園裡開滿了＿＿的花朵，真漂亮！（提示：形容顏色很多）", goal: "五顏六色" },
+    { npc: "【三年級填空】他每次幫老師發作業，總是＿＿的很有禮貌。（提示：面帶笑容）", goal: "笑咪咪" },
+    { npc: "【三年級填空】下課鐘聲一響，操場上馬上變得非常＿＿。（提示：人多聲音熱鬧）", goal: "熱鬧" },
+    { npc: "【三年級填空】我每天放學回家，都會先寫完＿＿再出去玩。（提示：老師派的作業）", goal: "功課" },
+    { npc: "【三年級填空】媽媽在廚房煮湯，整間屋子都聞得到＿＿。（提示：好聞的味道）", goal: "香味" },
+    { npc: "【三年級填空】下雨天出門走路要＿＿，才不會滑倒受傷。（提示：注意安全）", goal: "小心" },
+    { npc: "【三年級填空】小鳥站在樹枝上，開心地唱出＿＿的歌聲。（提示：聲音很好聽）", goal: "好聽" },
+    { npc: "【三年級填空】我和好朋友在公園裡一起玩球，心情非常＿＿。（提示：快樂喜悅）", goal: "開心" },
+    { npc: "【三年級填空】老師在黑板上畫圖，大家都很＿＿聽課。（提示：集中注意力）", goal: "專心" },
+    { npc: "【三年級填空】夜空中＿＿的星星眨眼睛，像一顆顆小寶石。（提示：發光閃動）", goal: "閃亮" },
+  ],
+  4: [
+    { npc: "【四年級填空】看到同學跌倒了，大家立刻上前＿＿，真溫暖！（提示：主動幫忙）", goal: "伸出援手" },
+    { npc: "【四年級填空】經過一週的努力練習，我們的合唱終於＿＿了。（提示：順暢完美）", goal: "成功" },
+    { npc: "【四年級填空】這座圖書館非常＿＿，大家都能安心看書。（提示：沒有吵雜聲）", goal: "安靜" },
+    { npc: "【四年級填空】山上的空氣很清新，遠方景色美得令人＿＿。（提示：非常喜歡欣賞）", goal: "著迷" },
+    { npc: "【四年級填空】遇到不會的問題時，勇敢向老師發問是一種＿＿。（提示：好的表現）", goal: "勇氣" },
+    { npc: "【四年級填空】下雨過後天空出現了一道＿＿的彩虹。（提示：顏色鮮豔好看）", goal: "美麗" },
+    { npc: "【四年級填空】我們要＿＿大自然，不亂丟垃圾也不隨意摘花。（提示：珍惜愛護）", goal: "愛護" },
+    { npc: "【四年級填空】他講的故事太有趣了，全班聽完都＿＿大笑。（提示：忍不住一起）", goal: "哈哈" },
+    { npc: "【四年級填空】每天睡前整理好書包，隔天出門就不必＿＿。（提示：手忙腳亂）", goal: "著急" },
+    { npc: "【四年級填空】大家＿＿合作打掃教室，很快就變得亮晶晶。（提示：一起出力）", goal: "同心協力" },
+  ],
+  5: [
+    { npc: "【五年級填空】做任何事只要＿＿，再困難的挑戰也能完成！（提示：有恆心不放棄）", goal: "持之以恆" },
+    { npc: "【五年級填空】他的報告準備得非常＿＿，內容豐富又清楚。（提示：準備齊全完善）", goal: "充足" },
+    { npc: "【五年級填空】在團體比賽裡，隊員之間要彼此＿＿才能獲勝。（提示：相信對方）", goal: "信任" },
+    { npc: "【五年級填空】面對別人的誤會時，先冷靜說明就能＿＿誤解。（提示：讓誤會消失）", goal: "化解" },
+    { npc: "【五年級填空】老街裡＿＿著許多傳統美食與珍貴的歷史故事。（提示：留存保護）", goal: "保存" },
+    { npc: "【五年級填空】經過老師耐心指導，他對數學終於產生了＿＿。（提示：喜歡想學）", goal: "興趣" },
+    { npc: "【五年級填空】運動會接力賽非常緊張，全場觀眾都＿＿加油。（提示：熱情大聲）", goal: "熱情" },
+    { npc: "【五年級填空】節約用電和做好回收，是每個人都該盡的＿＿。（提示：應該做的事）", goal: "責任" },
+    { npc: "【五年級填空】學會從不同角度思考，就能發現＿＿的解法。（提示：特別有創意）", goal: "創意" },
+    { npc: "【五年級填空】我們要＿＿長輩的提醒，讓自己變得更成熟。（提示：記在心裡遵守）", goal: "牢記" },
+  ],
+  6: [
+    { npc: "【六年級填空】遇到突發狀況時保持＿＿，才能想出好辦法。（提示：冷靜不慌張）", goal: "冷靜沉著" },
+    { npc: "【六年級填空】閱讀好書能＿＿視野，讓我們看見更廣大的世界。（提示：打開變寬廣）", goal: "開拓" },
+    { npc: "【六年級填空】每位同學都有自己的優點，應該學會彼此＿＿。（提示：看見別人的好）", goal: "欣賞" },
+    { npc: "【六年級填空】為了畢業旅行，全班＿＿地討論路線與注意事項。（提示：仔細用心）", goal: "認真" },
+    { npc: "【六年級填空】環境保護不只是口號，更需要大家付諸＿＿。（提示：實際去做）", goal: "行動" },
+    { npc: "【六年級填空】面對挫折不氣餒，勇敢＿＿錯誤才能持續進步。（提示：坦然看清）", goal: "面對" },
+    { npc: "【六年級填空】他雖然成績優異，卻依然非常＿＿，從不驕傲。（提示：客氣不自大）", goal: "謙虛" },
+    { npc: "【六年級填空】把時間妥善＿＿，讀書與休閒就能達到完美平衡。（提示：整理規劃）", goal: "安排" },
+    { npc: "【六年級填空】這段珍貴的友誼讓人感到＿＿，值得永遠珍惜。（提示：心裡暖暖的）", goal: "溫暖" },
+    { npc: "【六年級填空】在資訊時代上網查資料，必須學會辨別訊息＿＿。（提示：是真的還是假）", goal: "真偽" },
+  ],
+};
+
+// 臺灣國小 3～6 年級英語課本核心單字「句中填空」題庫（附繁中提示，絕不答非所問）
+const TEXTBOOK_CLOZE_EN = {
+  3: [
+    { npcEn: "[G3 Fill-in] I eat an ___ every morning.", npcZh: "我每天早上吃一顆＿＿。（提示：蘋果）", goalEn: "apple", goalZh: "蘋果" },
+    { npcEn: "[G3 Fill-in] My ___ is very nice and kind.", npcZh: "我的＿＿人很好又親切。（提示：老師）", goalEn: "teacher", goalZh: "老師" },
+    { npcEn: "[G3 Fill-in] Open your ___ and read page one.", npcZh: "打開你的＿＿讀第一頁。（提示：書本）", goalEn: "book", goalZh: "書本" },
+    { npcEn: "[G3 Fill-in] The sky is ___ on a sunny day.", npcZh: "晴天的天空是＿＿的。（提示：藍色）", goalEn: "blue", goalZh: "藍色" },
+    { npcEn: "[G3 Fill-in] Please drink more ___ every day.", npcZh: "請每天多喝＿＿。（提示：白開水）", goalEn: "water", goalZh: "白開水" },
+    { npcEn: "[G3 Fill-in] I have a cute ___ at home.", npcZh: "我家有一隻可愛的＿＿。（提示：小貓）", goalEn: "cat", goalZh: "小貓" },
+    { npcEn: "[G3 Fill-in] Let us play in the ___ today!", npcZh: "今天我們一起去＿＿玩吧！（提示：公園）", goalEn: "park", goalZh: "公園" },
+    { npcEn: "[G3 Fill-in] Good ___, Mom! Time for school.", npcZh: "媽媽＿＿！該去上學了。（提示：早安）", goalEn: "morning", goalZh: "早安" },
+    { npcEn: "[G3 Fill-in] I am very ___ to see you!", npcZh: "見到你我非常＿＿！（提示：開心）", goalEn: "happy", goalZh: "開心" },
+    { npcEn: "[G3 Fill-in] Write your name with a ___.", npcZh: "用＿＿寫下你的名字。（提示：鉛筆）", goalEn: "pencil", goalZh: "鉛筆" },
+  ],
+  4: [
+    { npcEn: "[G4 Fill-in] Wash your hands in the ___.", npcZh: "請去＿＿把手洗乾淨。（提示：浴室）", goalEn: "bathroom", goalZh: "浴室" },
+    { npcEn: "[G4 Fill-in] It is very ___ today. Wear a hat!", npcZh: "今天很＿＿，記得戴帽子！（提示：晴朗的）", goalEn: "sunny", goalZh: "晴朗的" },
+    { npcEn: "[G4 Fill-in] I go to school by ___ every day.", npcZh: "我每天搭＿＿去上學。（提示：公車）", goalEn: "bus", goalZh: "公車" },
+    { npcEn: "[G4 Fill-in] Do you like orange ___ for lunch?", npcZh: "午餐你喜歡柳橙＿＿嗎？（提示：果汁）", goalEn: "juice", goalZh: "果汁" },
+    { npcEn: "[G4 Fill-in] My brother can ___ very fast!", npcZh: "我哥哥可以＿＿非常快！（提示：跑步）", goalEn: "run", goalZh: "跑步" },
+    { npcEn: "[G4 Fill-in] Look at the ___! It is 8 o'clock.", npcZh: "看看＿＿！已經八點了。（提示：時鐘）", goalEn: "clock", goalZh: "時鐘" },
+    { npcEn: "[G4 Fill-in] We read stories in the ___.", npcZh: "我們在＿＿看故事書。（提示：圖書館）", goalEn: "library", goalZh: "圖書館" },
+    { npcEn: "[G4 Fill-in] Wear a warm ___ when it is cold.", npcZh: "天冷的時候穿上溫暖的＿＿。（提示：外套）", goalEn: "jacket", goalZh: "外套" },
+    { npcEn: "[G4 Fill-in] Please keep the classroom ___.", npcZh: "請讓教室保持＿＿。（提示：乾淨的）", goalEn: "clean", goalZh: "乾淨的" },
+    { npcEn: "[G4 Fill-in] I want a bowl of hot ___.", npcZh: "我想要一碗熱呼呼的＿＿。（提示：湯）", goalEn: "soup", goalZh: "湯" },
+  ],
+  5: [
+    { npcEn: "[G5 Fill-in] It is ___, so bring an umbrella.", npcZh: "今天＿＿，記得帶雨傘喔。（提示：下雨的）", goalEn: "rainy", goalZh: "下雨的" },
+    { npcEn: "[G5 Fill-in] What is your favorite ___ in school?", npcZh: "你在學校最喜歡哪一＿＿？（提示：科目）", goalEn: "subject", goalZh: "科目" },
+    { npcEn: "[G5 Fill-in] We eat lunch together at the ___.", npcZh: "我們中午一起在＿＿吃午餐。（提示：學校餐廳）", goalEn: "cafeteria", goalZh: "學校餐廳" },
+    { npcEn: "[G5 Fill-in] Always ___ your teeth after dinner.", npcZh: "晚餐後一定要＿＿牙齒。（提示：刷）", goalEn: "brush", goalZh: "刷牙" },
+    { npcEn: "[G5 Fill-in] I go to the ___ to buy fresh food.", npcZh: "我去＿＿買新鮮的食物。（提示：市場）", goalEn: "market", goalZh: "市場" },
+    { npcEn: "[G5 Fill-in] He feels ___ after running a race.", npcZh: "跑完比賽後他覺得＿＿。（提示：累了）", goalEn: "tired", goalZh: "疲累的" },
+    { npcEn: "[G5 Fill-in] My family plans a fun ___ on Sunday.", npcZh: "我們家週日安排了一趟＿＿。（提示：旅行）", goalEn: "trip", goalZh: "旅行" },
+    { npcEn: "[G5 Fill-in] Please listen ___ to the teacher.", npcZh: "請＿＿聽老師說話。（提示：仔細地）", goalEn: "carefully", goalZh: "仔細地" },
+    { npcEn: "[G5 Fill-in] Let's ___ the math problem together!", npcZh: "我們一起來＿＿這道數學題吧！（提示：解決）", goalEn: "solve", goalZh: "解決" },
+    { npcEn: "[G5 Fill-in] Drinking milk makes you grow ___.", npcZh: "喝牛奶能讓你長得更＿＿。（提示：強壯）", goalEn: "strong", goalZh: "強壯" },
+  ],
+  6: [
+    { npcEn: "[G6 Fill-in] We should ___ our planet by recycling.", npcZh: "我們應該做好回收來＿＿地球。（提示：保護）", goalEn: "protect", goalZh: "保護" },
+    { npcEn: "[G6 Fill-in] Good ___ helps us finish hard tasks.", npcZh: "良好的＿＿幫我們完成難題。（提示：團隊合作）", goalEn: "teamwork", goalZh: "團隊合作" },
+    { npcEn: "[G6 Fill-in] Always remember to save ___ at home.", npcZh: "在家要記得節約＿＿。（提示：能源/電力）", goalEn: "energy", goalZh: "能源" },
+    { npcEn: "[G6 Fill-in] Reading helps us learn useful ___.", npcZh: "閱讀幫我們學到實用的＿＿。（提示：知識）", goalEn: "knowledge", goalZh: "知識" },
+    { npcEn: "[G6 Fill-in] She showed great ___ on the stage.", npcZh: "她在舞台上展現了極大＿＿。（提示：勇氣）", goalEn: "courage", goalZh: "勇氣" },
+    { npcEn: "[G6 Fill-in] Don't forget to check your ___ first.", npcZh: "別忘了先檢查你的＿＿。（提示：行程表）", goalEn: "schedule", goalZh: "行程表" },
+    { npcEn: "[G6 Fill-in] Exercise is ___ for your health.", npcZh: "運動對你的健康很＿＿。（提示：重要的）", goalEn: "important", goalZh: "重要的" },
+    { npcEn: "[G6 Fill-in] Please be ___ when waiting in line.", npcZh: "排隊等待時請保持＿＿。（提示：有耐心）", goalEn: "patient", goalZh: "有耐心的" },
+    { npcEn: "[G6 Fill-in] We can ___ plastic bottles and paper.", npcZh: "我們可以＿＿寶特瓶和紙張。（提示：回收）", goalEn: "recycle", goalZh: "回收" },
+    { npcEn: "[G6 Fill-in] Share your ___ idea with the class.", npcZh: "和全班分享你＿＿的想法。（提示：有創意的）", goalEn: "creative", goalZh: "有創意的" },
+  ],
+};
+
 const _pairedBags = {};
 const _praiseBags = {};
+const _clozeBags = {};
 
 function drawFromBag(bags, key, list) {
   if (!bags[key] || bags[key].length === 0) {
@@ -1589,13 +1700,28 @@ function drawFromBag(bags, key, list) {
   return list[bags[key].pop()];
 }
 
-export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1, userText = "", weakChars = [], isExactMatch = false }) {
+export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1, grade = 3, userText = "", weakChars = [], isExactMatch = false }) {
   const lv = [1, 2, 3, 4, 5].includes(Number(difficulty)) ? Number(difficulty) : 1;
+  const g = [3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3;
   const meta = DIFFICULTY_META[lv] || DIFFICULTY_META[1];
   const isEn = lang === "en";
   const quick = !isExactMatch ? matchLocalQuickReply(userText, landmark, lang) : null;
+  // 非自由提問時約 35% 機率穿插該年級國語／英文課本填空詞挑戰！
+  const useCloze = !quick && Math.random() < 0.35;
 
   if (isEn) {
+    if (useCloze && TEXTBOOK_CLOZE_EN[g]?.length) {
+      const item = drawFromBag(_clozeBags, `${g}:en`, TEXTBOOK_CLOZE_EN[g]);
+      const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
+      return {
+        source: "local",
+        npcReply: praise ? `${praise} ${item.npcEn}` : item.npcEn,
+        npcReplyZh: praise ? `太棒了！${item.npcZh}` : item.npcZh,
+        mood: "happy",
+        typingGoal: { sentence: item.goalEn, zhSub: item.goalZh, focusChars: weakChars.slice(0, 2) },
+        bonusTip: `${g}年級英語填空 · +${Math.round(meta.baseCoins * 1.5)} 🪙（×1.5）`,
+      };
+    }
     const poolEn = getPairedPoolForLevel(PAIRED_EDU_EN, PAIRED_EDU_EN_TIERS, landmark.key, lv);
     const pair = drawFromBag(_pairedBags, `${landmark.key}:en:${lv}`, poolEn);
     const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
@@ -1611,6 +1737,18 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
     };
   }
 
+  if (useCloze && TEXTBOOK_CLOZE_ZH[g]?.length) {
+    const item = drawFromBag(_clozeBags, `${g}:zh`, TEXTBOOK_CLOZE_ZH[g]);
+    const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
+    return {
+      source: "local",
+      npcReply: praise ? `${praise} ${item.npc}` : item.npc,
+      npcReplyZh: "",
+      mood: "happy",
+      typingGoal: { sentence: item.goal, zhSub: "", focusChars: weakChars.slice(0, 2) },
+      bonusTip: `${g}年級國語填空 · +${meta.baseCoins} 🪙`,
+    };
+  }
   const poolZh = getPairedPoolForLevel(PAIRED_EDU_ZH, PAIRED_EDU_ZH_TIERS, landmark.key, lv);
   const pair = drawFromBag(_pairedBags, `${landmark.key}:zh:${lv}`, poolZh);
   const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";

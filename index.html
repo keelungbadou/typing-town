@@ -296,7 +296,11 @@
 
       <!-- Post Office Mail Send View -->
       <div id="dlgMailSendView" class="hidden">
-        <div class="tt-mail-form">
+        <div id="mailNicknameGate" class="tt-mail-nick-gate hidden">
+          <p class="tt-mail-nick-msg">✉️ 寫信只叫座號不太禮貌喔！請先設定「暱稱」，就能寄信和收信啦～</p>
+          <button type="button" id="btnMailSetNickname" class="tt-btn-primary tt-btn-sm">⚙️ 前往設定暱稱</button>
+        </div>
+        <div id="mailSendFormWrap" class="tt-mail-form">
           <div class="tt-mail-row">
             <label for="mailToInput" class="tt-mail-label">收件人</label>
             <div class="tt-mail-to-wrap">
@@ -305,7 +309,7 @@
                 id="mailToInput"
                 class="tt-typing-input tt-mail-input"
                 autocomplete="off"
-                placeholder="輸入同學姓名…"
+                placeholder="輸入同學暱稱…"
               />
               <div id="mailRecipientList" class="tt-mail-suggest"></div>
             </div>

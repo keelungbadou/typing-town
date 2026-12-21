@@ -107,6 +107,7 @@ export default async function handler(req, res) {
           .map((p) => ({
             uid: p.uid,
             displayName: formatPublicLabel(p),
+            nickname: String(p.nickname || "").trim().slice(0, 12),
             className: String(p.className || ""),
             seatNo: String(p.seatNo || ""),
             role: p.role || "student",
