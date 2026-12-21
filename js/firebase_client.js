@@ -2,6 +2,7 @@
 // 若後端尚未設定 Firebase 環境變數，自動無縫降級為 LocalStorage 本機模式
 
 const LOCAL_PROFILE_KEY = "typing_town_profile_v1";
+const SESSION_ALIVE_KEY = "tt_tab_session_alive_v1";
 const LOCAL_USERS_KEY = "typing_town_local_users_v1";
 const LOCAL_BOARD_KEY = "typing_town_local_board_v1";
 const LOCAL_GUEST_SAVES_KEY = "typing_town_guest_saves_v1";
@@ -38,6 +39,7 @@ export function clearGuestSaves() {
     const cur = readLocal(LOCAL_PROFILE_KEY, null);
     if (cur && (cur.role === "guest" || cur.isGuest)) {
       localStorage.removeItem(LOCAL_PROFILE_KEY);
+  markTabSessionAlive(false);
     }
   } catch {}
 }
@@ -101,7 +103,32 @@ function writeLocal(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
 }
 
+function markTabSessionAlive(alive) {
+  try {
+    if (alive) sessionStorage.setItem(SESSION_ALIVE_KEY, "1");
+    else sessionStorage.removeItem(SESSION_ALIVE_KEY);
+  } catch {}
+}
+
+function isTabSessionAlive() {
+  try { return sessionStorage.getItem(SESSION_ALIVE_KEY) === "1"; } catch { return false; }
+}
+
 export async function getCurrentSessionProfile() {
+  // 關閉瀏覽器／PWA 重開後 sessionStorage 會自動清空 → 強制登出避免下一節誤用前一位學生帳號！
+  // 按「更新遊戲」或 F5 重整時 sessionStorage 會保留，因此仍維持登入狀態。
+  if (!isTabSessionAlive()) {
+    try { localStorage.removeItem(LOCAL_PROFILE_KEY); } catch {}
+    try {
+      await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ action: "logout" }),
+      });
+    } catch {}
+    return null;
+  }
   try {
     const resp = await fetch("/api/auth", { credentials: "same-origin" });
     if (resp.ok) {
@@ -134,6 +161,7 @@ export async function loginWithEmail(email, password) {
     const json = await resp.json();
     if (json.ok && json.user) {
       _backendConfigured = Boolean(json.configured);
+      markTabSessionAlive(true);
       writeLocal(LOCAL_PROFILE_KEY, json.user);
       return json.user;
     }
@@ -148,6 +176,7 @@ export async function loginWithEmail(email, password) {
   if (!rec || rec.password !== password) throw new Error("帳號或密碼錯誤");
   if (rec.profile?.status === "pending") throw new Error("此帳號正在等待管理員核准，請稍後再試。");
   if (rec.profile?.status === "rejected") throw new Error("此帳號已被停用，請洽管理員。");
+  markTabSessionAlive(true);
   writeLocal(LOCAL_PROFILE_KEY, rec.profile);
   return rec.profile;
 }
@@ -166,6 +195,7 @@ export async function registerWithEmail(email, password, displayName) {
     }
     if (json.ok && json.user) {
       _backendConfigured = Boolean(json.configured);
+      markTabSessionAlive(true);
       writeLocal(LOCAL_PROFILE_KEY, json.user);
       return json.user;
     }
@@ -191,6 +221,7 @@ export async function loginAsGuest(nickname) {
     const existing = { ...saves[key], role: "guest", isGuest: true, updatedAt: Date.now() };
     saves[key] = existing;
     writeLocal(LOCAL_GUEST_SAVES_KEY, saves);
+    markTabSessionAlive(true);
     writeLocal(LOCAL_PROFILE_KEY, existing);
     return existing;
   }
@@ -200,6 +231,7 @@ export async function loginAsGuest(nickname) {
   };
   saves[key] = p;
   writeLocal(LOCAL_GUEST_SAVES_KEY, saves);
+  markTabSessionAlive(true);
   writeLocal(LOCAL_PROFILE_KEY, p);
   return p;
 }
@@ -353,6 +385,7 @@ export async function signOutPlayer() {
     });
   } catch {}
   localStorage.removeItem(LOCAL_PROFILE_KEY);
+  markTabSessionAlive(false);
   _boardCache = null;
   _boardCacheUid = "";
   _boardCacheAt = 0;

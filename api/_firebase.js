@@ -180,7 +180,8 @@ export function getSession(req) {
 
 export function setSessionCookie(res, token) {
   const isProd = process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
-  const parts = [`${COOKIE_NAME}=${encodeURIComponent(token)}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${60 * 60 * 24 * 30}`];
+  // Session cookie（不設 Max-Age）：關閉視窗／瀏覽器即失效，避免共用電腦下一節誤用上一位帳號
+  const parts = [`${COOKIE_NAME}=${encodeURIComponent(token)}`, "Path=/", "HttpOnly", "SameSite=Lax"];
   if (isProd) parts.push("Secure");
   res.setHeader("Set-Cookie", parts.join("; "));
 }
