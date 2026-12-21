@@ -5502,7 +5502,7 @@
     const BRIDGE_XS = [-22.5, 0.0, 22.6];
     const OBSTACLES = [
       // Landmarks not managed by addEditableProp (dais, railway station, logs, hay bales)
-      { x: 0, z: -5.2, r: 4.15 },      // Champion Dais
+      { x: 0, z: -5.2, r: 4.15, isDais: true },      // Champion Dais (walkable off/on by Champion player!)
       { x: 10.0, z: -39.0, r: 7.2 },   // 1.5x Grand Railway Station (behind railway track!)
       { x: -30.5, z: -36.8, r: 1.9 }, { x: -27.8, z: -37.6, r: 1.9 }, { x: 33.5, z: -37.2, r: 1.9 },
       { x: -41, z: 21, r: 1.4 }, { x: -44, z: 23, r: 1.4 }, { x: -52, z: 20, r: 1.4 }, { x: -48, z: 26, r: 1.4 },
@@ -5554,12 +5554,13 @@
       const rz = -21 + Math.sin(nx * 0.07) * 1.4;
       return { x: nx, z: pz >= rz ? rz + 4.45 : rz - 4.45 };
     };
-    const isPointClear = (x, z, pad = 0.25) => {
+    const isPointClear = (x, z, pad = 0.25, skipDais = false) => {
       if (x < -58 || x > 58 || z < -44 || z > 38) return false;
       if (isInRiverWater(x, z)) return false;
       if (z > -33.4 && z < -28.6) return false; // never stand/target on active train tracks
       for (let i = 0; i < OBSTACLES.length; i++) {
         const o = OBSTACLES[i];
+        if (skipDais && o.isDais) continue;
         if (Math.hypot(x - o.x, z - o.z) < o.r + DOLL_RADIUS + pad) return false;
       }
       return true;
@@ -9021,13 +9022,14 @@
               nx = safe.x;
               nz = safe.z;
               if (nz > -33.4 && nz < -28.6) nz = pz <= -31 ? -33.5 : -28.5;
-              const canMoveFull = isPointClear(nx, nz, -0.05);
+              const allowDais = Boolean(d.item?.isChampion) || Math.hypot(px, pz + 5.2) < 5.05;
+              const canMoveFull = isPointClear(nx, nz, -0.05, allowDais);
               if (canMoveFull) {
                 d.root.position.x = nx;
                 d.root.position.z = nz;
-              } else if (isPointClear(nx, pz, -0.05)) {
+              } else if (isPointClear(nx, pz, -0.05, allowDais)) {
                 d.root.position.x = nx;
-              } else if (isPointClear(px, nz, -0.05)) {
+              } else if (isPointClear(px, nz, -0.05, allowDais)) {
                 d.root.position.z = nz;
               }
               const moved = Math.hypot(d.root.position.x - px, d.root.position.z - pz);

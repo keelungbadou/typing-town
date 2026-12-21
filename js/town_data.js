@@ -10,6 +10,12 @@ import {
   EDU_SCENARIOS_EN,
   EDU_RHETORIC_G56,
 } from "./edu_scenarios_g46.js";
+import {
+  ZH_PATTERN_SENTENCES,
+  ZH_PATTERN_PHRASES,
+  ZH_FIX_TYPOS,
+  ZH_ZHUYIN_TO_HANZI,
+} from "./zh_practice_db.js";
 
 export const DIFFICULTY_META = {
   1: { label: "L1 入門", desc: "2～3 字生活單詞", baseCoins: 8, baseXp: 7, energyCost: 4 },
@@ -1666,8 +1672,9 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
         };
       }
     } else {
-      // 5～6 年級國語約 30% 機率穿插「修辭法」專題練習（判斷修辭＋造句應用）
-      if (g >= 5 && EDU_RHETORIC_G56.length && Math.random() < 0.3) {
+      // 4～6 年級國語穿插：修辭（G5-6）、照樣造句、照樣寫短語、改錯字、注音寫國字
+      const zhPick = Math.random();
+      if (g >= 5 && EDU_RHETORIC_G56.length && zhPick < 0.22) {
         const rh = drawFromBag(_clozeBags, "rhetoric:g56:zh", EDU_RHETORIC_G56);
         const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
         if (rh.kind === "cloze") {
@@ -1702,6 +1709,50 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
             focusChars: [],
           },
           bonusTip: `修辭造句挑戰 · 獨立思考 +5🪙 / +6 XP`,
+        };
+      }
+      if (zhPick < (g >= 5 ? 0.58 : 0.42)) {
+        const subPools = [
+          { key: "zh:pat_sent", list: ZH_PATTERN_SENTENCES, tip: "照樣造句 · 獨立思考 +5🪙 / +6 XP" },
+          { key: "zh:pat_phr", list: ZH_PATTERN_PHRASES, tip: "照樣寫短語 · 獨立思考 +5🪙 / +6 XP" },
+          { key: "zh:fix_typo", list: ZH_FIX_TYPOS, tip: "改錯字挑戰 · 不看答案 +5🪙 / +6 XP" },
+          { key: "zh:zhuyin_hz", list: ZH_ZHUYIN_TO_HANZI, tip: "注音寫國字 · 不看答案 +5🪙 / +6 XP" },
+        ];
+        const chosen = subPools[Math.floor(Math.random() * subPools.length)];
+        const item = drawFromBag(_clozeBags, chosen.key, chosen.list);
+        const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
+        if (item.kind === "cloze") {
+          return {
+            source: "local",
+            npcReply: praise ? `${praise} ${item.q}` : item.q,
+            npcReplyZh: "",
+            mood: "happy",
+            typingGoal: {
+              kind: "cloze",
+              answer: item.answer,
+              sentence: item.answer,
+              zhSub: "",
+              knowledge: item.knowledge || "",
+              focusChars: [],
+            },
+            bonusTip: chosen.tip,
+          };
+        }
+        return {
+          source: "local",
+          npcReply: praise ? `${praise} ${item.q}` : item.q,
+          npcReplyZh: "",
+          mood: "happy",
+          typingGoal: {
+            kind: "scenario",
+            sentence: item.sample,
+            zhSub: "",
+            keywords: item.keywords || [],
+            hintWords: item.hintWords || "",
+            knowledge: item.knowledge || "",
+            focusChars: [],
+          },
+          bonusTip: chosen.tip,
         };
       }
       if (useScenario && EDU_SCENARIOS_ZH[landmark.key]?.length) {
@@ -1785,6 +1836,27 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
   }
 
   if (useCloze) {
+    // 3 年級國語也穿插「改錯字／注音寫國字」基礎題型！
+    if (Math.random() < 0.32) {
+      const pickTypo = Math.random() < 0.5;
+      const item = drawFromBag(_clozeBags, pickTypo ? "zh:g3_typo" : "zh:g3_zy", pickTypo ? ZH_FIX_TYPOS : ZH_ZHUYIN_TO_HANZI);
+      const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
+      return {
+        source: "local",
+        npcReply: praise ? `${praise} ${item.q}` : item.q,
+        npcReplyZh: "",
+        mood: "happy",
+        typingGoal: {
+          kind: "cloze",
+          answer: item.answer,
+          sentence: item.answer,
+          zhSub: "",
+          knowledge: item.knowledge || "",
+          focusChars: weakChars.slice(0, 2),
+        },
+        bonusTip: `${pickTypo ? "改錯字" : "注音寫國字"} · +${meta.baseCoins} 🪙`,
+      };
+    }
     const clozePoolZh = getClozePoolForShop(g, landmark.key, false);
     if (clozePoolZh.length) {
       const item = drawFromBag(_clozeBags, `${landmark.key}:${g}:zh`, clozePoolZh);
