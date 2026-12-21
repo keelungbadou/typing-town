@@ -4039,7 +4039,30 @@ function bindEvents() {
     renderHud();
   });
 
+function enterAppFullscreen() {
+  try {
+    const el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (el.requestFullscreen) {
+      el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    }
+  } catch {}
+}
+
+async function exitAppFullscreen() {
+  try {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      await document.exitFullscreen().catch(() => {});
+    } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  } catch {}
+}
+
   $("btnLogout").addEventListener("click", async () => {
+    await exitAppFullscreen();
     await signOutPlayer();
     location.reload();
   });
@@ -4194,6 +4217,7 @@ function bindEvents() {
           errEl.classList.remove("hidden");
           return;
         }
+        enterAppFullscreen();
         const gp = await loginAsGuest(nick);
         await enterTownWithProfile(gp);
         return;
@@ -4211,10 +4235,12 @@ function bindEvents() {
         errEl.classList.remove("hidden");
         return;
       }
+      if (authTab === "login") enterAppFullscreen();
       const res = authTab === "register"
         ? await registerWithEmail(em, pw, nm)
         : await loginWithEmail(em, pw);
       if (res && res.pending) {
+        exitAppFullscreen();
         errEl.textContent = `✅ ${res.message || "註冊成功！請等待管理員核准後登入。"}`;
         errEl.style.background = "#e8f4ee";
         errEl.style.color = "#286149";
@@ -4222,8 +4248,10 @@ function bindEvents() {
         $("authPassword").value = "";
         return;
       }
+      enterAppFullscreen();
       await enterTownWithProfile(res);
     } catch (err) {
+      exitAppFullscreen();
       errEl.textContent = err?.message || "登入失敗";
       errEl.classList.remove("hidden");
     }
