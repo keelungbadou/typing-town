@@ -1,6 +1,10 @@
 // 紙雕小鎮：打字物語 — 商店老闆（伴讀動態立繪）、真實建築座標、道具、任務與分級句庫
 // 座標對齊 js/default_plaza_scene.json（會考網管理員預設佈局）
-import { TEXTBOOK_CLOZE_ZH, TEXTBOOK_CLOZE_EN } from "./textbook_cloze_db.js";
+import {
+  getClozePoolForShop,
+  buildZhClozeGoal,
+  buildEnClozeGoal,
+} from "./textbook_cloze_db.js";
 
 export const DIFFICULTY_META = {
   1: { label: "L1 入門", desc: "2～3 字生活單詞", baseCoins: 8, baseXp: 7, energyCost: 4 },
@@ -1609,17 +1613,22 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
   const useCloze = !quick && Math.random() < 0.35;
 
   if (isEn) {
-    if (useCloze && TEXTBOOK_CLOZE_EN[g]?.length) {
-      const item = drawFromBag(_clozeBags, `${g}:en`, TEXTBOOK_CLOZE_EN[g]);
-      const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
-      return {
-        source: "local",
-        npcReply: praise ? `${praise} ${item.npcEn}` : item.npcEn,
-        npcReplyZh: praise ? `太棒了！${item.npcZh}` : item.npcZh,
-        mood: "happy",
-        typingGoal: { sentence: item.goalEn, zhSub: item.goalZh, focusChars: weakChars.slice(0, 2) },
-        bonusTip: `${g}年級英語填空 · +${Math.round(meta.baseCoins * 1.5)} 🪙（×1.5）`,
-      };
+    if (useCloze) {
+      const clozePoolEn = getClozePoolForShop(g, landmark.key, true);
+      if (clozePoolEn.length) {
+        const item = drawFromBag(_clozeBags, `${landmark.key}:${g}:en`, clozePoolEn);
+        const goalText = buildEnClozeGoal(item.rawEn, item.goalEn, lv);
+        const modeTag = lv <= 1 ? "Type the word" : "Fill & type";
+        const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
+        return {
+          source: "local",
+          npcReply: praise ? `${praise} ${item.npcEn}` : item.npcEn,
+          npcReplyZh: praise ? `太棒了！${item.npcZh}` : item.npcZh,
+          mood: "happy",
+          typingGoal: { sentence: goalText, zhSub: lv <= 1 ? item.goalZh : `把「${item.goalZh}」填進去一起打！`, focusChars: weakChars.slice(0, 2) },
+          bonusTip: `${item.grade}年級主題填空 · ${meta.label} · ${modeTag} · +${Math.round(meta.baseCoins * 1.5)} 🪙（×1.5）`,
+        };
+      }
     }
     const poolEn = getPairedPoolForLevel(PAIRED_EDU_EN, PAIRED_EDU_EN_TIERS, landmark.key, lv);
     const pair = drawFromBag(_pairedBags, `${landmark.key}:en:${lv}`, poolEn);
@@ -1636,17 +1645,22 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
     };
   }
 
-  if (useCloze && TEXTBOOK_CLOZE_ZH[g]?.length) {
-    const item = drawFromBag(_clozeBags, `${g}:zh`, TEXTBOOK_CLOZE_ZH[g]);
-    const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
-    return {
-      source: "local",
-      npcReply: praise ? `${praise} ${item.npc}` : item.npc,
-      npcReplyZh: "",
-      mood: "happy",
-      typingGoal: { sentence: item.goal, zhSub: "", focusChars: weakChars.slice(0, 2) },
-      bonusTip: `${g}年級國語填空 · +${meta.baseCoins} 🪙`,
-    };
+  if (useCloze) {
+    const clozePoolZh = getClozePoolForShop(g, landmark.key, false);
+    if (clozePoolZh.length) {
+      const item = drawFromBag(_clozeBags, `${landmark.key}:${g}:zh`, clozePoolZh);
+      const goalText = buildZhClozeGoal(item.rawSent, item.goal, lv);
+      const tipTail = lv <= 1 ? "打出空格裡的詞" : "把答案填進去打出來";
+      const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
+      return {
+        source: "local",
+        npcReply: praise ? `${praise} ${item.npc}` : item.npc,
+        npcReplyZh: "",
+        mood: "happy",
+        typingGoal: { sentence: goalText, zhSub: "", focusChars: weakChars.slice(0, 2) },
+        bonusTip: `${item.grade}年級主題填空 · ${meta.label} · ${tipTail} · +${meta.baseCoins} 🪙`,
+      };
+    }
   }
   const poolZh = getPairedPoolForLevel(PAIRED_EDU_ZH, PAIRED_EDU_ZH_TIERS, landmark.key, lv);
   const pair = drawFromBag(_pairedBags, `${landmark.key}:zh:${lv}`, poolZh);
