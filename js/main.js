@@ -466,11 +466,18 @@ function resolveTurnLang(turnIdx = 0) {
   if (mode === "en_only") return "en";
   if (profile?.lang === "en") return "en";
   const grade = resolveStudentGrade(profile?.className);
-  // 依年段調整中英文出題比重（5 年級 ~56%、6 年級 ~67%，皆超過 50%）
+  // 依年段調整中英文出題比重（5 年級 ~56%、6 年級 ~67%，皆超過 50%，且 5～6 年級第 1 題即為英文！）
   if (grade === 3) return (turnIdx % 4 === 3) ? "en" : "zh";
   if (grade === 4) return [1, 4].includes(turnIdx % 5) ? "en" : "zh";
   if (grade === 5) return [0, 2, 4, 6, 8].includes(turnIdx % 9) ? "en" : "zh";
-  return (turnIdx % 3 !== 0) ? "en" : "zh";
+  return (turnIdx % 3 !== 2) ? "en" : "zh";
+}
+
+function rollLangByGrade() {
+  const mode = townSettings?.classLangMode || "free";
+  if (mode === "en_only" || profile?.lang === "en") return "en";
+  const grade = resolveStudentGrade(profile?.className);
+  return Math.random() < getEnRatioByGrade(grade) ? "en" : "zh";
 }
 
 function syncDlgAiUi() {
@@ -1422,7 +1429,7 @@ function renderGoalSentence(typed = "") {
       charsEl.innerHTML = `<span class="tt-goal-mask">${lang === "en" ? "✍️ Answer in your own words!" : "✍️ 請用自己的話回答喔！"}</span><span class="tt-goal-mask-sub">${escapeHtml(sub)}</span>`;
     }
     $("metricAcc").textContent = "思考作答";
-    const showZhSub = lang === "en" && currentGoal.zhSub && goalHintLevel >= 1;
+    const showZhSub = lang === "en" && currentGoal.zhSub && (kind !== "cloze" || goalHintLevel >= 1);
     if (showZhSub) {
       zhSubEl.textContent = currentGoal.zhSub;
       zhSubEl.classList.remove("hidden");
@@ -2490,16 +2497,19 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
 
   // 若學生卡關想跳過目前題目，可打「換一句／換一題／跳過」直接換新題（AI 全開時也由 AI 出題！）
   if (val === "換一句" || val === "換一題" || val === "跳過") {
+    const nextSkipLang = rollLangByGrade();
     const nextPayload = (profile?.aiMode && !isGuestProfile(profile))
-      ? await fetchNpcDialogue(activeLandmark, "", lang)
+      ? await fetchNpcDialogue(activeLandmark, "", nextSkipLang)
       : buildLocalFallbackReply({
           landmark: activeLandmark,
-          lang,
+          lang: nextSkipLang,
           difficulty: lv,
           grade: resolveStudentGrade(profile?.className),
           weakChars: getTopWeakChars(3),
         });
     if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
+    activeChatLang = nextSkipLang;
+    syncDlgLangUi();
     applyDialoguePayload(nextPayload);
     setFeedback("已幫你換一題新的囉！");
     return;
@@ -3945,16 +3955,19 @@ function bindEvents() {
   $("btnSkipGoal")?.addEventListener("click", async () => {
     if (!activeLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS) return;
     const reqLm = activeLandmark;
+    const nextSkipLang = rollLangByGrade();
     const nextPayload = (profile?.aiMode && !isGuestProfile(profile))
-      ? await fetchNpcDialogue(reqLm, "", activeChatLang || profile?.lang || "zh")
+      ? await fetchNpcDialogue(reqLm, "", nextSkipLang)
       : buildLocalFallbackReply({
           landmark: reqLm,
-          lang: activeChatLang || profile?.lang || "zh",
+          lang: nextSkipLang,
           difficulty: getAutoDifficulty(),
           grade: resolveStudentGrade(profile?.className),
           weakChars: getTopWeakChars(3),
         });
     if (!panelOpen || activeLandmark !== reqLm) return;
+    activeChatLang = nextSkipLang;
+    syncDlgLangUi();
     applyDialoguePayload(nextPayload);
     if ($("typingInput")) $("typingInput").value = "";
     setFeedback("已幫你換一題新的囉！");

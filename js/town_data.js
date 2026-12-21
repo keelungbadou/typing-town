@@ -1587,7 +1587,10 @@ function matchLocalQuickReply(userText, landmark, lang = "zh") {
 export function resolveStudentGrade(className) {
   const s = String(className || "").trim();
   const m = s.match(/([3-6])/);
-  return m ? Number(m[1]) : 3;
+  if (m) return Number(m[1]);
+  const zhMap = { "三": 3, "四": 4, "五": 5, "六": 6 };
+  const zm = s.match(/([三四五六])/);
+  return zm ? zhMap[zm[1]] : 3;
 }
 
 // 課本 660 題（國語 360 詞＋英語 300 詞）已獨立維護於 ./textbook_cloze_db.js
