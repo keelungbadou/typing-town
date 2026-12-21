@@ -68,7 +68,7 @@ export async function saveTownSettings(raw) {
 
 export function canViewerSeePlayer(viewer, target, settings) {
   if (!target) return false;
-  if (!viewer) return true; // Guest preview sees non-hidden public board
+  if (!viewer) return !settings?.sandboxes?.enabled; // 沙盒啟用時，未登入／試玩不曝光全校學生名單
   if (viewer.role === "admin") return true;
   if (viewer.uid && target.uid && viewer.uid === target.uid) return true;
   if (target.role === "admin") return true;
