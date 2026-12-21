@@ -701,6 +701,41 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
 .tt-board-rank { width: 26px; font-weight: 800; color: #5b5248; }
 .tt-board-stats { font-size: 0.8rem; color: #5f5951; text-align: right; }
 
+/* In-App Confirm / Alert Modal (preserves fullscreen mode) */
+.tt-confirm-backdrop {
+  z-index: 2680;
+  background: rgba(28, 22, 18, 0.54);
+}
+.tt-confirm-card {
+  width: min(400px, calc(100vw - 32px));
+  padding: 20px 22px 18px;
+  border-radius: 20px;
+}
+.tt-confirm-title {
+  margin: 0 0 8px;
+  font-size: 1.08rem;
+  color: #3d352d;
+}
+.tt-confirm-msg {
+  margin: 0 0 18px;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: #5a5046;
+  white-space: pre-line;
+}
+.tt-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+.tt-btn-danger {
+  background: #c94638;
+  color: #fffdf8;
+  border-color: transparent;
+}
+.tt-btn-danger:hover { background: #b1392d; }
+
 /* Toast (above modals/wardrobe/godzilla, top-center under HUD so it never blocks inputs!) */
 .tt-toast {
   position: fixed;

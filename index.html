@@ -630,6 +630,18 @@
     <iframe id="adminOverlayFrame" class="tt-admin-overlay-frame" title="紙雕小鎮管理後台" data-src="admin.html" src="about:blank"></iframe>
   </div>
 
+  <!-- In-App Confirm / Alert Modal (replaces native alert/confirm so fullscreen never exits) -->
+  <div id="appConfirmModal" class="tt-modal-backdrop tt-confirm-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmMessage">
+    <div class="tt-modal-card tt-confirm-card">
+      <h3 id="appConfirmTitle" class="tt-confirm-title">確認操作</h3>
+      <p id="appConfirmMessage" class="tt-confirm-msg"></p>
+      <div class="tt-confirm-actions">
+        <button type="button" id="btnAppConfirmCancel" class="tt-pill tt-btn tt-btn-sm">取消</button>
+        <button type="button" id="btnAppConfirmOk" class="tt-btn-primary tt-btn-sm">確定</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="tt-toast hidden"></div>
   <!-- HUD Metric Tooltip (hover on desktop / long-press on mobile) -->

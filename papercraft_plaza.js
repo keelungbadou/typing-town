@@ -6691,14 +6691,18 @@
         const defBtn = e.target.closest("[data-set-default-scene]");
         if (defBtn) {
           e.stopPropagation();
-          if (!window.confirm("確定要將目前編好的小鎮佈置設為全站預設場景嗎？")) return;
+          const ok = window.ttConfirm
+            ? await window.ttConfirm("確定要將目前編好的小鎮佈置設為全站預設場景嗎？", { title: "設為預設場景", okText: "確定設定", cancelText: "取消" })
+            : window.confirm("確定要將目前編好的小鎮佈置設為全站預設場景嗎？");
+          if (!ok) return;
           defBtn.disabled = true;
           defBtn.textContent = "⏳ 儲存中...";
           try {
             const saved = await opts.onSetDefaultScene(sceneEdits);
             opts.defaultSceneEdits = saved || normalizeSceneEdits(sceneEdits);
           } catch (err) {
-            window.alert(err?.message || "設為預設場景失敗");
+            if (window.ttAlert) await window.ttAlert(err?.message || "設為預設場景失敗", { title: "儲存失敗" });
+            else window.alert(err?.message || "設為預設場景失敗");
           } finally {
             defBtn.disabled = false;
             defBtn.textContent = "📌 設為預設場景";
@@ -6882,13 +6886,16 @@
     if (edRotateBtn) edRotateBtn.addEventListener("click", (e) => { e.stopPropagation(); rotateSelectedProp(); });
     if (edDeleteBtn) edDeleteBtn.addEventListener("click", (e) => { e.stopPropagation(); deleteSelectedProp(); });
     if (edResetBtn) {
-      edResetBtn.addEventListener("click", (e) => {
+      edResetBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
         if (isGameMode) {
           setPreviewFullDefault(!previewFullDefault);
           return;
         }
-        if (!window.confirm("確定要還原小鎮為預設佈置嗎？自訂新增與移動的物件將會清除。")) return;
+        const ok = window.ttConfirm
+          ? await window.ttConfirm("確定要還原小鎮為預設佈置嗎？自訂新增與移動的物件將會清除。", { title: "還原預設佈置", okText: "確定還原", cancelText: "取消", danger: true })
+          : window.confirm("確定要還原小鎮為預設佈置嗎？自訂新增與移動的物件將會清除。");
+        if (!ok) return;
         try { localStorage.removeItem(SCENE_EDITS_KEY); } catch {}
         sceneEdits = { moved: {}, deleted: [], added: [] };
         if (typeof opts.onSaveSceneEdits === "function") opts.onSaveSceneEdits(null);
@@ -6906,10 +6913,13 @@
     }
     if (edClearBtn) {
       if (isGameMode && !isPlazaAdmin) edClearBtn.style.display = "none";
-      edClearBtn.addEventListener("click", (e) => {
+      edClearBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
         if (isGameMode && !isPlazaAdmin) return;
-        if (!window.confirm("確定要清空目前廣場的所有物件嗎？（之後可隨時點「預設」還原）")) return;
+        const ok = window.ttConfirm
+          ? await window.ttConfirm("確定要清空目前廣場的所有物件嗎？（之後可隨時點「預設」還原）", { title: "清空廣場物件", okText: "確定清空", cancelText: "取消", danger: true })
+          : window.confirm("確定要清空目前廣場的所有物件嗎？（之後可隨時點「預設」還原）");
+        if (!ok) return;
         for (const [id, rec] of editableProps.entries()) {
           world.remove(rec.group);
           if (rec.obstacle) {

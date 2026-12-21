@@ -480,6 +480,7 @@ function startGodzillaMinigame() {
     if (godzillaSecLeft <= 0) {
       clearInterval(godzillaTimer);
       godzillaTimer = 0;
+      closeAppConfirm(false);
       modal.classList.add("hidden");
       plaza?.setPlayerMoveLock?.(false);
       plaza?.resolveGodzilla?.(false);
@@ -4089,6 +4090,64 @@ async function exitAppFullscreen() {
   } catch {}
 }
 
+let _appConfirmResolver = null;
+function closeAppConfirm(result = false) {
+  const modal = $("appConfirmModal");
+  if (modal) modal.classList.add("hidden");
+  if (_appConfirmResolver) {
+    const fn = _appConfirmResolver;
+    _appConfirmResolver = null;
+    fn(Boolean(result));
+  }
+}
+function showAppConfirm(message, { title = "確認操作", okText = "確定", cancelText = "取消", danger = false, isAlert = false } = {}) {
+  const modal = $("appConfirmModal");
+  const titleEl = $("appConfirmTitle");
+  const msgEl = $("appConfirmMessage");
+  const okBtn = $("btnAppConfirmOk");
+  const cancelBtn = $("btnAppConfirmCancel");
+  if (!modal || !msgEl || !okBtn || !cancelBtn) {
+    return Promise.resolve(isAlert ? (window.alert(message), true) : window.confirm(message));
+  }
+  if (_appConfirmResolver) closeAppConfirm(false);
+  if (titleEl) titleEl.textContent = title;
+  msgEl.textContent = String(message || "");
+  okBtn.textContent = okText;
+  okBtn.classList.toggle("tt-btn-danger", Boolean(danger));
+  cancelBtn.textContent = cancelText;
+  cancelBtn.classList.toggle("hidden", Boolean(isAlert));
+  modal.classList.remove("hidden");
+  setTimeout(() => (isAlert ? okBtn : cancelBtn)?.focus?.(), 20);
+  return new Promise((resolve) => {
+    _appConfirmResolver = resolve;
+  });
+}
+window.ttConfirm = showAppConfirm;
+window.ttAlert = (message, opts = {}) => showAppConfirm(message, { title: "提示", ...opts, isAlert: true });
+
+function wireAppConfirmModal() {
+  const modal = $("appConfirmModal");
+  if (!modal || modal._wired) return;
+  modal._wired = true;
+  $("btnAppConfirmOk")?.addEventListener("click", () => closeAppConfirm(true));
+  $("btnAppConfirmCancel")?.addEventListener("click", () => closeAppConfirm(false));
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeAppConfirm(false);
+  });
+  window.addEventListener("keydown", (e) => {
+    if (modal.classList.contains("hidden")) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeAppConfirm(false);
+    } else if (e.key === "Enter" && document.activeElement !== $("btnAppConfirmCancel")) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeAppConfirm(true);
+    }
+  }, true);
+}
+
   $("btnLogout").addEventListener("click", async () => {
     await exitAppFullscreen();
     await signOutPlayer();
@@ -4098,8 +4157,19 @@ async function exitAppFullscreen() {
   $("btnSkipGodzilla")?.addEventListener("click", () => {
     plaza?.skipGodzillaToTyping?.();
   });
-  $("btnCloseGodzilla")?.addEventListener("click", () => {
-    if (!window.confirm("確定要放棄嗎？放棄的話吉古拉可能會破壞東西或偷吃作物喔！")) return;
+  wireAppConfirmModal();
+  $("btnCloseGodzilla")?.addEventListener("click", async () => {
+    const ok = await showAppConfirm("確定要放棄嗎？放棄的話吉古拉可能會破壞東西或偷吃作物喔！", {
+      title: "🦖 放棄趕走吉古拉？",
+      okText: "確定放棄",
+      cancelText: "繼續打字",
+      danger: true,
+    });
+    if ($("godzillaModal")?.classList.contains("hidden")) return;
+    if (!ok) {
+      setTimeout(() => $("godzillaInput")?.focus(), 20);
+      return;
+    }
     if (godzillaTimer) { clearInterval(godzillaTimer); godzillaTimer = 0; }
     $("godzillaModal")?.classList.add("hidden");
     plaza?.setPlayerMoveLock?.(false);
@@ -4225,8 +4295,14 @@ async function exitAppFullscreen() {
   $("tabLogin").addEventListener("click", () => setAuthTabUi("login"));
   $("tabRegister").addEventListener("click", () => setAuthTabUi("register"));
   $("tabGuest")?.addEventListener("click", () => setAuthTabUi("guest"));
-  $("btnClearGuestSaves")?.addEventListener("click", () => {
-    if (!window.confirm("確定要清除這台電腦上的所有試玩存檔嗎？（不影響正式學生帳號）")) return;
+  $("btnClearGuestSaves")?.addEventListener("click", async () => {
+    const ok = await showAppConfirm("確定要清除這台電腦上的所有試玩存檔嗎？（不影響正式學生帳號）", {
+      title: "清除試玩存檔",
+      okText: "確定清除",
+      cancelText: "取消",
+      danger: true,
+    });
+    if (!ok) return;
     clearGuestSaves();
     if ($("guestNickname")) $("guestNickname").value = "";
     showToast("已清除本機試玩存檔！");
