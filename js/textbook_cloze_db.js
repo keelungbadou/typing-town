@@ -731,72 +731,34 @@ function cleanZhLen(s) {
   return String(s || "").replace(/[，。！？、：「」\s]/g, "").length;
 }
 
-// 依等級產生與「L1～L5 打字難度」嚴格匹配的填空目標字串
+// 依等級產生與「L1～L5 打字難度」匹配且絕不斷詞的填空目標字串
 export function buildZhClozeGoal(rawSent, word, lv) {
   const sent = String(rawSent || "").trim();
   const filled = sent.replace("＿＿", word);
-  if (lv <= 1) return word;
-  if (lv === 2) {
-    if (cleanZhLen(word) >= 4) return word;
-    // 取包含目標詞的 4～6 字自然片段
-    const clauses = filled.split(/[，。！？、]/).filter((c) => c.includes(word));
-    const c = clauses[0] || filled;
-    const len = cleanZhLen(c);
-    if (len >= 4 && len <= 6) return c.trim();
-    const pos = c.indexOf(word);
-    const start = Math.max(0, Math.min(c.length - 5, pos - 2));
-    return c.slice(start, Math.min(c.length, start + 5)).trim() || word;
-  }
+  // L1–L2：直接練習填空詞本身（零斷詞，完全對齊上方空格！）
+  if (lv <= 2) return word;
+  // L3：回傳包含目標詞的「完整分句」（只依標點切分，絕不腰斬詞語！）
   if (lv === 3) {
-    const clauses = filled.split(/[，。！？]/).filter((c) => c.includes(word));
-    const c = (clauses[0] || filled).replace(/[。！？]$/, "").trim();
-    if (cleanZhLen(c) <= 10) return c;
-    const pos = c.indexOf(word);
-    const start = Math.max(0, Math.min(c.length - 9, pos - 3));
-    return c.slice(start, Math.min(c.length, start + 9)).trim();
+    const clauses = filled.split(/[，。！？]/).map((s) => s.trim()).filter((c) => c.includes(word));
+    return (clauses[0] || filled).replace(/[。！？]$/, "").trim();
   }
-  if (lv === 4) {
-    const parts = filled.split(/(?<=[，。！？])/).map((s) => s.trim()).filter(Boolean);
-    const idx = parts.findIndex((p) => p.includes(word));
-    if (idx >= 0) {
-      let out = parts[idx];
-      if (cleanZhLen(out) < 11 && parts[idx + 1]) out = out + parts[idx + 1];
-      if (cleanZhLen(out) < 11 && parts[idx - 1]) out = parts[idx - 1] + out;
-      out = out.replace(/[，。！？]$/, "");
-      if (cleanZhLen(out) <= 16) return out;
-    }
-    const cleanFull = filled.replace(/[。！？]$/, "");
-    if (cleanZhLen(cleanFull) <= 18) return cleanFull;
-    const pos = cleanFull.indexOf(word);
-    const start = Math.max(0, Math.min(cleanFull.length - 15, pos - 4));
-    return cleanFull.slice(start, Math.min(cleanFull.length, start + 15)).replace(/^[，、]+|[，、]+$/g, "");
-  }
-  return filled; // L5: 完整填入答案後的長句（含標點）
+  // L4–L5：回傳「完整填入後的整句」
+  return lv === 4 ? filled.replace(/[。！？]$/, "").trim() : filled;
 }
 
 export function buildEnClozeGoal(rawEn, word, lv) {
   const filled = String(rawEn || "").replace("___", word).trim();
-  const tokens = filled.split(/\s+/).filter(Boolean);
-  const wordIdx = Math.max(0, tokens.findIndex((t) => t.toLowerCase().replace(/[^a-z']/g, "") === word.toLowerCase()));
-  if (lv <= 1) return word;
-  if (lv === 2) {
-    const start = wordIdx > 0 ? wordIdx - 1 : 0;
-    return tokens.slice(start, start + 2).join(" ").replace(/[.,!?]+$/, "");
-  }
+  // L1–L2：直接練習目標單字本身（零斷詞，完全對齊上方空格！）
+  if (lv <= 2) return word;
+  // L3–L5：回傳完整分句／整句（只依標點切分，絕不切掉半句！）
   if (lv === 3) {
-    const want = Math.min(tokens.length, 4);
-    const start = Math.max(0, Math.min(tokens.length - want, wordIdx - 1));
-    return tokens.slice(start, start + want).join(" ").replace(/[,.;:]+$/, "");
+    const clauses = filled.split(/[,.!?]/).map((s) => s.trim()).filter((c) => c.toLowerCase().includes(word.toLowerCase()));
+    return (clauses[0] || filled).trim();
   }
-  if (lv === 4) {
-    const want = Math.min(tokens.length, 6);
-    const start = Math.max(0, Math.min(tokens.length - want, wordIdx - 2));
-    return tokens.slice(start, start + want).join(" ").replace(/[,]+$/, "");
-  }
-  return filled; // L5: 完整英文例句
+  return filled;
 }
 
-// 轉換為統一格式並預先標註 shop 主題
+// 轉換為統一格式並預先標註 shop 主題（不加「幾年級填空」標籤，對話更自然）
 export const TEXTBOOK_CLOZE_ZH = Object.fromEntries(
   Object.entries(TEXTBOOK_CLOZE_ZH_RAW).map(([g, list]) => [
     g,
@@ -806,7 +768,7 @@ export const TEXTBOOK_CLOZE_ZH = Object.fromEntries(
         rawSent: sent,
         grade: Number(g),
         shop,
-        npc: `【${{ 3: "三", 4: "四", 5: "五", 6: "六" }[g] || "三"}年級填空】${sent}（提示：${hint}）`,
+        npc: `${sent}（提示：${hint}）`,
         goal,
       };
     }),
@@ -822,7 +784,7 @@ export const TEXTBOOK_CLOZE_EN = Object.fromEntries(
         rawEn: en,
         grade: Number(g),
         shop,
-        npcEn: `[G${g} Fill-in] ${en}`,
+        npcEn: en,
         npcZh: `${zh}（提示：${goalZh}）`,
         goalEn,
         goalZh,

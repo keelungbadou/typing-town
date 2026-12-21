@@ -1618,15 +1618,15 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
       if (clozePoolEn.length) {
         const item = drawFromBag(_clozeBags, `${landmark.key}:${g}:en`, clozePoolEn);
         const goalText = buildEnClozeGoal(item.rawEn, item.goalEn, lv);
-        const modeTag = lv <= 1 ? "Type the word" : "Fill & type";
+        const modeTag = lv <= 2 ? "Type the word" : "Fill & type";
         const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
         return {
           source: "local",
           npcReply: praise ? `${praise} ${item.npcEn}` : item.npcEn,
           npcReplyZh: praise ? `太棒了！${item.npcZh}` : item.npcZh,
           mood: "happy",
-          typingGoal: { sentence: goalText, zhSub: lv <= 1 ? item.goalZh : `把「${item.goalZh}」填進去一起打！`, focusChars: weakChars.slice(0, 2) },
-          bonusTip: `${item.grade}年級主題填空 · ${meta.label} · ${modeTag} · +${Math.round(meta.baseCoins * 1.5)} 🪙（×1.5）`,
+          typingGoal: { sentence: goalText, zhSub: lv <= 2 ? item.goalZh : `把「${item.goalZh}」填進去一起打！`, focusChars: weakChars.slice(0, 2) },
+          bonusTip: `${meta.label} · ${modeTag} · +${Math.round(meta.baseCoins * 1.5)} 🪙（×1.5）`,
         };
       }
     }
@@ -1650,7 +1650,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
     if (clozePoolZh.length) {
       const item = drawFromBag(_clozeBags, `${landmark.key}:${g}:zh`, clozePoolZh);
       const goalText = buildZhClozeGoal(item.rawSent, item.goal, lv);
-      const tipTail = lv <= 1 ? "打出空格裡的詞" : "把答案填進去打出來";
+      const tipTail = lv <= 2 ? "打出空格裡的詞" : "把答案填進去打出來";
       const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
       return {
         source: "local",
@@ -1658,7 +1658,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
         npcReplyZh: "",
         mood: "happy",
         typingGoal: { sentence: goalText, zhSub: "", focusChars: weakChars.slice(0, 2) },
-        bonusTip: `${item.grade}年級主題填空 · ${meta.label} · ${tipTail} · +${meta.baseCoins} 🪙`,
+        bonusTip: `${meta.label} · ${tipTail} · +${meta.baseCoins} 🪙`,
       };
     }
   }
