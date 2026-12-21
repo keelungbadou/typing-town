@@ -4095,3 +4095,12 @@ body.zhuyin-on .tt-goal-chars.is-long {
   border: none;
   background: #f5efe6;
 }
+
+/* Clean multi-line formatting for focused resident speech bubbles */
+.plaza-bubble.is-urgent {
+  white-space: pre-line !important;
+  width: max-content !important;
+  max-width: min(320px, 86vw) !important;
+  line-height: 1.5 !important;
+  text-align: center !important;
+}

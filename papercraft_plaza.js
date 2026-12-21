@@ -6361,11 +6361,13 @@
       d.isHoverBubble = false;
       d.emoteType = "spin_joy"; d.emoteTimer = 2.0; d.isSlacking = false;
       if (d.jobProp) d.jobProp.visible = true;
-      const bubbleMsg = idx === myIndex
-        ? `✨ 我在這裡！${d.item.label}・【${d.item.nobilityTitle || "平民"}】`
-        : d.item.isChampion
-          ? `👑 王者 ${d.item.label} 在此！`
-          : `✨ 我在這裡！${d.item.label}・【${d.item.nobilityTitle || "平民"}】`;
+      const xpNum = Number(d.item?.xp || 0).toLocaleString();
+      const coinsNum = Number(d.item?.coins ?? 0).toLocaleString();
+      const titleTxt = d.item?.nobilityTitle || "平民";
+      const headLine = d.item?.isChampion
+        ? `👑 王者 ${d.item.label}`
+        : `✨ 我在這裡！${d.item.label}`;
+      const bubbleMsg = `${headLine}\n【${titleTxt}】· ${xpNum} XP · ${coinsNum} 🪙`;
       showSpeechBubble(d, bubbleMsg, 4.0, true);
       rallyWave.position.set(d.root.position.x, d.root.position.y + 0.15, d.root.position.z);
       rallyWaveTimer = 1.1;

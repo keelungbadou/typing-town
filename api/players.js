@@ -152,6 +152,7 @@ export default async function handler(req, res) {
         seatNo: String(p.seatNo || ""),
         role: p.role || "student",
         xp: Number(p.xp || 0),
+        coins: Number(p.coins || 0),
         bestCpm: Number(p.bestCpm || 0),
         bestWpm: Number(p.bestWpm || 0),
         avgAccuracy: Number(p.avgAccuracy ?? 100),
