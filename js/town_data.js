@@ -1580,7 +1580,7 @@ function matchLocalQuickReply(userText, landmark, lang = "zh") {
     return "再見啦！下次再來找我聊天喔！";
   }
   if (/金幣|賺錢|多少錢/.test(t)) {
-    return "打字練句子就能賺金幣，切換英文還有 1.5 倍獎勵喔！";
+    return "打字練句子就能賺金幣，遇到英文題還有 1.2 倍獎勵喔！";
   }
   if (/能量|累了|沒力/.test(t)) {
     return "能量不夠可以去麵包店買點心，或吃農田收成的作物補能量！";
@@ -1648,7 +1648,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
             knowledge: sc.knowledge || "",
             focusChars: [],
           },
-          bonusTip: `用英文回答 · 獨立思考 +5🪙 / +6 XP（×1.5）`,
+          bonusTip: `用英文回答 · 獨立思考 +5🪙 / +6 XP（英文 ×1.2）`,
         };
       }
       const clozePoolEn = getClozePoolForShop(g, landmark.key, true);
@@ -1669,7 +1669,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
             knowledge: `完整例句：${filled}`,
             focusChars: [],
           },
-          bonusTip: `想出空格單字 · 不看答案 +5🪙 / +6 XP（×1.5）`,
+          bonusTip: `想出空格單字 · 不看答案 +5🪙 / +6 XP（英文 ×1.2）`,
         };
       }
     } else {
@@ -1817,7 +1817,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
           npcReplyZh: praise ? `太棒了！${item.npcZh}` : item.npcZh,
           mood: "happy",
           typingGoal: { sentence: goalText, zhSub: lv <= 2 ? item.goalZh : `把「${item.goalZh}」填進去一起打！`, focusChars: weakChars.slice(0, 2) },
-          bonusTip: `${meta.label} · ${modeTag} · +${Math.round(meta.baseCoins * 1.5)} 🪙（×1.5）`,
+          bonusTip: `${meta.label} · ${modeTag} · +${Math.round(meta.baseCoins * 1.2)} 🪙（英文 ×1.2）`,
         };
       }
     }
@@ -1832,7 +1832,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
       npcReplyZh: leadZh ? `${leadZh}${pair.npcZh}` : pair.npcZh,
       mood: "happy",
       typingGoal: { sentence: pair.goalEn, zhSub: pair.goalZh, focusChars: weakChars.slice(0, 2) },
-      bonusTip: `${meta.label} · +${Math.round(meta.baseCoins * 1.5)} 🪙（英文 ×1.5）`,
+      bonusTip: `${meta.label} · +${Math.round(meta.baseCoins * 1.2)} 🪙（英文 ×1.2）`,
     };
   }
 

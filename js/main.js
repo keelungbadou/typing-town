@@ -395,12 +395,14 @@ function renderHud() {
   if ($("btnFarm")) $("btnFarm").innerHTML = readyCropCount > 0 ? `🌱 農田 ${redDot}` : "🌱 農田";
   $("hudMenuBadge").innerHTML = (hasClaimable || readyCropCount > 0) ? `☰ ${redDot}` : "☰";
 
+  const isAdmin = profile.role === "admin";
+  $("btnLangToggle")?.classList.toggle("hidden", !isAdmin);
   const effectiveLang = townSettings?.classLangMode === "en_only" ? "en" : (profile.lang || "zh");
   $("langToggleLabel").textContent = townSettings?.classLangMode === "en_only"
     ? "🔒 語言(強制英)"
     : (effectiveLang === "en" ? "🌐 語言(英)" : "🌐 語言(中)");
   $("btnLangToggle")?.classList.toggle("active", effectiveLang === "en");
-  if ($("btnLangToggle")) $("btnLangToggle").title = effectiveLang === "en" ? "目前：英文＋中譯（×1.5 獎勵）" : "目前：中文（切英文享 ×1.5 獎勵！）";
+  if ($("btnLangToggle")) $("btnLangToggle").title = effectiveLang === "en" ? "目前：英文＋中譯（×1.2 獎勵）" : "目前：中文（英文題享 ×1.2 獎勵）";
   syncDlgLangUi();
   const lockNoZhuyin = profile.role === "student" && resolveStudentGrade(profile.className) >= 4;
   const zOn = lockNoZhuyin ? false : (profile.zhuyin !== false);
@@ -516,8 +518,11 @@ function syncDlgLangUi() {
   if (!btn || !badge) return;
   const mode = townSettings?.classLangMode || "free";
   const lang = activeChatLang === "en" ? "en" : "zh";
+  const isAdmin = profile?.role === "admin";
   const today = getTodayDateKey();
   const enFirstDone = profile?.dailyFirstWin?.en === today;
+  // 學生端依年段自動按比例出中英文題，不再顯示手動切換鈕（管理員保留測試切換）
+  btn.classList.toggle("hidden", !isAdmin);
   btn.classList.toggle("is-en", lang === "en");
   btn.classList.toggle("is-locked", mode === "en_only");
   if (mode === "en_only") {
@@ -525,21 +530,21 @@ function syncDlgLangUi() {
     btn.title = "老師已開啟本堂強制英文模式";
   } else if (lang === "en") {
     btn.textContent = "EN ⇄ 中";
-    btn.title = "點一下切回中文練習";
+    btn.title = "管理員切換回中文練習";
   } else {
     btn.textContent = "中 ⇄ EN";
-    btn.title = "點一下切換英文練習（×1.5 獎勵！）";
+    btn.title = "管理員切換英文練習（×1.2 獎勵）";
   }
 
-  badge.classList.remove("hidden");
+  // 只在「目前真的是英文題」或「強制英文」模式時才顯示徽章，中文題不掛英文徽章！
   if (lang === "en") {
-    badge.textContent = enFirstDone ? "英文 ×1.5" : "首勝 +15🪙 · ×1.5";
-  } else if (mode === "bilingual") {
-    badge.textContent = "第3句出英文";
-  } else if (!enFirstDone) {
-    badge.textContent = "切英文首勝 +15🪙";
+    badge.classList.remove("hidden");
+    badge.textContent = enFirstDone ? "英文 ×1.2" : "首勝 +15🪙 · ×1.2";
+  } else if (mode === "en_only") {
+    badge.classList.remove("hidden");
+    badge.textContent = "🔒 強制英文";
   } else {
-    badge.textContent = "英文 ×1.5";
+    badge.classList.add("hidden");
   }
 }
 
@@ -568,7 +573,7 @@ function startGodzillaMinigame() {
   }
   $("godzillaTimerBadge").textContent = `${godzillaSecLeft} 秒`;
   $("godzillaInput").value = "";
-  $("godzillaFeedback").textContent = godzillaChantLang === "en" ? "🇬🇧 英文挑戰！趕跑可拿 1.5 倍獎勵（+38🪙 / +30 XP）" : "";
+  $("godzillaFeedback").textContent = godzillaChantLang === "en" ? "🇬🇧 英文挑戰！趕跑可拿 1.2 倍獎勵（+30🪙 / +24 XP）" : "";
   $("godzillaFeedback").classList.remove("is-err");
   modal.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
@@ -602,14 +607,14 @@ async function handleGodzillaSubmit(rawVal) {
   $("godzillaModal").classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
   plaza?.resolveGodzilla?.(true);
-  const cGain = godzillaChantLang === "en" ? 38 : 25;
-  const xGain = godzillaChantLang === "en" ? 30 : 20;
+  const cGain = godzillaChantLang === "en" ? 30 : 25;
+  const xGain = godzillaChantLang === "en" ? 24 : 20;
   profile.coins = (profile.coins || 0) + cGain;
   profile.xp = (profile.xp || 0) + xGain;
   await saveProfile(profile);
   renderHud();
   plaza?.triggerPlayerEmote?.("cheer_jump", 1.2);
-  showToast(`🎉 成功趕跑吉古拉！獲得 +${cGain} 🪙、+${xGain} XP${godzillaChantLang === "en" ? "（英文 ×1.5！）" : ""}！`, 4200);
+  showToast(`🎉 成功趕跑吉古拉！獲得 +${cGain} 🪙、+${xGain} XP${godzillaChantLang === "en" ? "（英文 ×1.2！）" : ""}！`, 4200);
 }
 
 function handleDailyCheckIn() {
@@ -1231,9 +1236,9 @@ function renderRentModal() {
     const pool = rentGoalLang === "en" ? RENT_TYPING_SENTENCES_EN : RENT_TYPING_SENTENCES;
     rentGoalSentence = pool[Math.floor(Math.random() * pool.length)] || "謝謝客人光臨小店！";
   }
-  const rentBonus = rentGoalLang === "en" ? 1.5 : 1;
+  const rentBonus = rentGoalLang === "en" ? 1.2 : 1;
   bodyEl.innerHTML = `
-    <div class="tt-field-status"><span>${rentGoalLang === "en" ? "🇬🇧 英文收租（×1.5！）" : "💰 可領租金"}</span><span style="color:#246f53; font-weight:800;">+${Math.round(info.rent * rentBonus)} 🪙 · +${Math.round(info.xp * rentBonus)} XP</span></div>
+    <div class="tt-field-status"><span>${rentGoalLang === "en" ? "🇬🇧 英文收租（×1.2！）" : "💰 可領租金"}</span><span style="color:#246f53; font-weight:800;">+${Math.round(info.rent * rentBonus)} 🪙 · +${Math.round(info.xp * rentBonus)} XP</span></div>
     <div class="tt-field-goal">${escapeHtml(rentGoalSentence)}</div>
     ${rentGoalLang === "en" ? `<div class="tt-wa-box tt-wa-compact tt-wa-center">${buildGlossColsHtml(buildEnGlossPairs(rentGoalSentence))}</div>` : ""}
   `;
@@ -1274,7 +1279,7 @@ async function handleRentTypingSubmit(rawValue) {
     }
     return;
   }
-  const rentMult = rentGoalLang === "en" ? 1.5 : 1;
+  const rentMult = rentGoalLang === "en" ? 1.2 : 1;
   const rentCoins = Math.round(info.rent * rentMult);
   const rentXp = Math.round(info.xp * rentMult);
   if (!profile.rentCollectedAt || typeof profile.rentCollectedAt !== "object") profile.rentCollectedAt = {};
@@ -1285,7 +1290,7 @@ async function handleRentTypingSubmit(rawValue) {
   renderHud();
   if ($("rentTypingInput")) $("rentTypingInput").value = "";
   if (fb) {
-    fb.textContent = `🎉 收租成功！獲得 +${rentCoins} 🪙、+${rentXp} XP${rentGoalLang === "en" ? "（英文 ×1.5！）" : ""}！`;
+    fb.textContent = `🎉 收租成功！獲得 +${rentCoins} 🪙、+${rentXp} XP${rentGoalLang === "en" ? "（英文 ×1.2！）" : ""}！`;
     fb.classList.remove("is-err");
   }
   showToast(`💰 ${info.nameZh}收租 +${rentCoins} 🪙、+${rentXp} XP！`, 2800);
@@ -2852,7 +2857,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       if (profile.bonusCoinRounds > 0) profile.bonusCoinRounds -= 1;
       if (saveEnergy) profile.energySaveRounds -= 1;
 
-      const enBonusMult = lang === "en" ? 1.5 : 1;
+      const enBonusMult = lang === "en" ? 1.2 : 1;
       const comboBonus = (!isFreeTyping && acc >= (lang === "en" ? 75 : 85)) ? Math.min(12, (profile.combo || 0) * 2) : 0;
       const thinkXp = eduIndependentBonus ? 6 : 0;
       const thinkCoins = eduIndependentBonus ? 5 : 0;
@@ -2915,7 +2920,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       renderHud();
 
       const bonusParts = [];
-      if (lang === "en") bonusParts.push("英文×1.5");
+      if (lang === "en") bonusParts.push("英文×1.2");
       if (eduIndependentBonus) bonusParts.push("獨立思考+5🪙");
       if (xpMult > 1 || coinMult > 1) bonusParts.push("道具加成");
       const buffNote = (bonusParts.length || firstWinNote) ? `（${bonusParts.join(" · ")}${firstWinNote}）` : "";
@@ -3634,7 +3639,7 @@ const GUIDE_STOPS = [
   {
     title: "🏘️ 歡迎來到紙雕小鎮！",
     tag: "預設場景導覽",
-    desc: "電腦按 WASD／方向鍵散步、Enter 進店；手機可用左下虛擬搖桿和互動鈕喔！進店後點「中 ⇄ EN」切英文，獎勵變 1.5 倍還有每日首勝 +15🪙！",
+    desc: "電腦按 WASD／方向鍵散步、Enter 進店；手機可用左下虛擬搖桿和互動鈕喔！題目會依年段自動穿插中英文，英文題獎勵 1.2 倍還有每日首勝 +15🪙！",
     cam: [0, 4.0, -4.0, 92],
   },
   stopGuideLandmark("townhall", "🏛️ 市政廳", "小鎮市政廳｜熊博士", "在這裡跟熊博士聊天學生活禮儀，也能看每日任務領金幣喔！", 38),
@@ -3876,7 +3881,7 @@ async function openStatsModal() {
         const note = loading
           ? ""
           : eScore === null
-            ? "英文評分尚未建立，切換「中 ⇄ EN」練習英文就能拿到完整分數與 ×1.5 獎勵喔！"
+            ? "英文評分尚未建立，多練習幾題英文就能拿到完整分數與 ×1.2 獎勵喔！"
             : zScore === null
               ? "中文評分尚未建立，切換中文練習幾句就能拿到完整分數喔！"
               : "已同時達成中英文雙語練習，非常棒！";
@@ -4619,7 +4624,7 @@ function bindEvents() {
         grade: resolveStudentGrade(profile?.className),
         weakChars: getTopWeakChars(3),
       }));
-      if (activeChatLang === "en") showToast("🇬🇧 已切換英文模式：金幣／XP ×1.5 加成！", 2400);
+      if (activeChatLang === "en") showToast("🇬🇧 已切換英文模式：金幣／XP ×1.2 加成！", 2400);
     }
   };
   $("btnLangToggle").addEventListener("click", handleToggleLanguage);
