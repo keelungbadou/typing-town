@@ -2688,13 +2688,20 @@
 
     // Wide Night Paper Stars (strictly behind far snow mountains at z = -114..-122!)
     const starGroup = new THREE.Group();
+    starGroup.visible = false; // Hidden during daytime (saves 64 draw calls + transparent sort!)
     const starMat = new THREE.MeshBasicMaterial({ color: "#fff8d6", transparent: true, opacity: 0 });
+    const sharedStarGeo = new THREE.OctahedronGeometry(0.4, 0);
     const starR = P2.rng(999);
     for (let i = 0; i < 64; i++) {
-      const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.32 + starR() * 0.24, 0), starMat);
+      const st = new THREE.Mesh(sharedStarGeo, starMat);
       st.position.set(-165 + starR() * 330, 19 + starR() * 19, -114 - starR() * 8);
+      st.scale.setScalar(0.8 + starR() * 0.6);
+      st.matrixAutoUpdate = false;
+      st.updateMatrix();
       starGroup.add(st);
     }
+    starGroup.matrixAutoUpdate = false;
+    starGroup.updateMatrix();
     world.add(starGroup);
 
     // 10 Drifting Layered Cardstock Clouds across the wide panoramic sky!
@@ -5937,6 +5944,7 @@
       P3.PAPER_LIGHT.leak.value.copy(cLeak);
       P3.PAPER_LIGHT.trans.value = 0.26 * (1 - nightAmt * 0.7);
       starMat.opacity = Math.max(0, (nightAmt - 0.35) / 0.65);
+      starGroup.visible = starMat.opacity > 0.01;
 
       const windowGlow = 0.22 + nightAmt * 1.45 + sunsetAmt * 0.65;
       for (let i = 0; i < glowMeshes.length; i++) glowMeshes[i]?.userData?.setGlow?.(windowGlow);
@@ -10994,11 +11002,17 @@
 
     const getPerfMode = () => perfTier;
     const getRenderFps = () => measuredRenderFps;
+    const getRenderStats = () => ({
+      calls: renderer.info?.render?.calls || 0,
+      tris: renderer.info?.render?.triangles || 0,
+      geos: renderer.info?.memory?.geometries || 0,
+      texs: renderer.info?.memory?.textures || 0,
+    });
 
     _activeInstance = {
       dispose, wake, triggerSummonRally, dismissRally, triggerWardCuddle, dismissWardRally,
       focusOnDoll, focusDollByUid, summonAlienVisitor, triggerGodzilla, triggerTheater, applyTimeOfDay,
-      updateDollAppearance, getDollLiveStatus, myIndex, getPerfMode, getRenderFps,
+      updateDollAppearance, getDollLiveStatus, myIndex, getPerfMode, getRenderFps, getRenderStats,
       // Typing Town Game Mode API
       setPlayerMoveInput, setPlayerMoveLock, setGameCameraFollow,
       getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos,

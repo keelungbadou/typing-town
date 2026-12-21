@@ -534,8 +534,10 @@ function syncAdminFpsMeter() {
   adminFpsRaf = setInterval(() => {
     const fps = plaza?.getRenderFps?.() || 0;
     const pm = plaza?.getPerfMode?.();
+    const st = plaza?.getRenderStats?.();
     const modeTag = pm === "high" ? " · 高畫質" : pm === "smooth" ? " · 流暢" : pm === "standard" ? " · 標準" : "";
-    el.textContent = `${fps} FPS${modeTag}`;
+    el.textContent = st ? `${fps} FPS${modeTag} · ${st.calls}c` : `${fps} FPS${modeTag}`;
+    if (st) el.title = `Draw Calls: ${st.calls} | Tris: ${Math.round(st.tris / 1000)}k | Geo: ${st.geos} | Tex: ${st.texs}`;
     el.style.background = fps >= 28
       ? "rgba(36, 99, 70, 0.88)"
       : fps >= 20
