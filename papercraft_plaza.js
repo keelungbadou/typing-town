@@ -2232,6 +2232,7 @@
         gameMoveX = lx / Math.max(1, len);
         gameMoveZ = lz / Math.max(1, len);
         gameMoveActive = true;
+        gameCameraFollow = true;
       } else {
         gameMoveX = 0;
         gameMoveZ = 0;
@@ -6352,17 +6353,32 @@
     const focusOnDoll = (idx) => {
       const d = dolls[idx];
       if (!d) return;
+      if (isGameMode && idx !== myIndex) gameCameraFollow = false;
+      else if (isGameMode && idx === myIndex) gameCameraFollow = true;
       targetFocus.set(d.root.position.x, 1.8, d.root.position.z);
       targetDist = 36;
       pinnedIdx = idx; hoveredIdx = idx;
       d.isHoverBubble = false;
       d.emoteType = "spin_joy"; d.emoteTimer = 2.0; d.isSlacking = false;
       if (d.jobProp) d.jobProp.visible = true;
-      showSpeechBubble(d, idx === myIndex ? `✨ 我在這裡！${d.occ.name}・【${d.item.nobilityTitle}】` : `👑 王者 ${d.item.label} 在此！`, 4.0, true);
+      const bubbleMsg = idx === myIndex
+        ? `✨ 我在這裡！${d.item.label}・【${d.item.nobilityTitle || "平民"}】`
+        : d.item.isChampion
+          ? `👑 王者 ${d.item.label} 在此！`
+          : `✨ 我在這裡！${d.item.label}・【${d.item.nobilityTitle || "平民"}】`;
+      showSpeechBubble(d, bubbleMsg, 4.0, true);
       rallyWave.position.set(d.root.position.x, d.root.position.y + 0.15, d.root.position.z);
       rallyWaveTimer = 1.1;
       updateSelectedSummonBtn(idx);
       syncHighlight(idx);
+    };
+
+    const focusDollByUid = (uid) => {
+      if (!uid) return false;
+      const idx = dolls.findIndex((dd) => dd.item?.uid === uid);
+      if (idx < 0) return false;
+      focusOnDoll(idx);
+      return true;
     };
 
     // Live hot-swap of customized Paper-Doll wardrobe right inside the 3D Town Plaza!
@@ -10954,7 +10970,7 @@
 
     _activeInstance = {
       dispose, wake, triggerSummonRally, dismissRally, triggerWardCuddle, dismissWardRally,
-      focusOnDoll, summonAlienVisitor, triggerGodzilla, triggerTheater, applyTimeOfDay,
+      focusOnDoll, focusDollByUid, summonAlienVisitor, triggerGodzilla, triggerTheater, applyTimeOfDay,
       updateDollAppearance, getDollLiveStatus, myIndex, getPerfMode, getRenderFps,
       // Typing Town Game Mode API
       setPlayerMoveInput, setPlayerMoveLock, setGameCameraFollow,

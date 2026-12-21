@@ -578,6 +578,7 @@ async function mountTown(visitTown = null) {
   // 自己 + 排行榜前 16 名同學（依後端沙盒分組與顯示設定過濾）
   const myLabel = getTownDollLabel(profile);
   const items = [{
+    uid: profile.uid,
     rank: 1,
     label: myLabel,
     fullName: myLabel,
@@ -600,6 +601,7 @@ async function mountTown(visitTown = null) {
       peerRank += 1;
       const lbl = getTownDollLabel(p);
       items.push({
+        uid: p.uid,
         rank: peerRank,
         label: lbl,
         fullName: lbl,
@@ -2910,16 +2912,21 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
           return;
         }
       }
-      if (!targetUid || targetUid === profile.uid) {
+      // Ranks 1-16 (and self): locate & focus that character right on the plaza!
+      if (!targetUid) return;
+      drawer.classList.add("hidden");
+      $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+      if (targetUid === profile.uid) {
         if (visitingPlayer) exitVisitMode();
+        else plaza?.focusDollByUid?.(profile.uid);
         return;
       }
-      if ((profile.visitTickets || 0) <= 0) {
-        showToast("🚉 想參觀同學小鎮嗎？請先去「小鎮車站」買車票（區間車／自強號／觀光列車／高鐵）喔！", 3200);
-        return;
+      const found = plaza?.focusDollByUid?.(targetUid);
+      if (found) {
+        showToast(`🎯 已找到「${targetName}」！移動角色會拉回視角喔～`, 2600);
+      } else {
+        showToast(`目前廣場上還沒看到「${targetName}」，可以去小鎮車站搭車拜訪喔！`, 3000);
       }
-      if (!window.confirm(`確定要花 1 張車票（剩餘 ${profile.visitTickets} 次）搭車參觀「${targetName}」的小鎮嗎？`)) return;
-      enterVisitMode(targetUid, targetName, true);
     });
   });
 }
@@ -3075,7 +3082,7 @@ const GUIDE_STOPS = [
   {
     title: "📋 下方榜單與廣場同學",
     tag: "介面亮點",
-    desc: "榜單就在畫面下方！前 16 名會直接在廣場上散步，點第 17 名後的同學還會呼叫外星飛碟抓來放風喔；有車票也能從榜單出發參觀。",
+    desc: "榜單就在畫面下方！點前 16 名會直接在廣場上找到該角色，點第 17 名後會呼叫外星飛碟抓來放風；想參觀同學小鎮可到「小鎮車站」買車票喔。",
     cam: [0, 4.0, -4.0, 92],
     spotlight: "#btnLeaderboard",
   },
