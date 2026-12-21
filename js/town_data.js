@@ -1634,7 +1634,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
           typingGoal: {
             kind: "scenario",
             sentence: sc.sample,
-            zhSub: sc.hintWords ? `思考提示：${sc.hintWords}` : "",
+            zhSub: "",
             keywords: sc.keywords || [],
             hintWords: sc.hintWords || "",
             knowledge: sc.knowledge || "",

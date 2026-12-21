@@ -1414,6 +1414,7 @@ function renderGoalSentence(typed = "") {
     hintBtn.classList.toggle("hidden", !isEduTask || goalHintLevel >= 2);
     hintBtn.textContent = goalHintLevel === 0 ? "💡 提示" : "💡 看參考答案";
   }
+  const inputEl = $("typingInput");
   if (isEduTask && goalHintLevel < 2) {
     if (kind === "cloze") {
       const ans = String(currentGoal.answer || tgt).trim();
@@ -1421,12 +1422,14 @@ function renderGoalSentence(typed = "") {
       const lenNote = lang === "en" ? `${ans.replace(/\s+/g, "").length} 個字母` : `${ans.length} 個字`;
       const lead = goalHintLevel === 0 ? "填入空格答案" : `首字提示（共 ${lenNote}）`;
       charsEl.innerHTML = `<span class="tt-goal-mask">${escapeHtml(masked)}</span><span class="tt-goal-mask-sub">${escapeHtml(lead)}・直接輸入答案送出</span>`;
+      if (inputEl) inputEl.placeholder = lang === "en" ? "輸入空格裡的英文單字…" : "輸入空格裡的詞彙…";
     } else {
       const hw = currentGoal.hintWords || "";
       const sub = goalHintLevel === 0
         ? (hw ? `關鍵提示：${hw}` : "請用自己的話想想看再送出")
-        : (hw ? `思考方向：${hw}（點再一次可看參考說法）` : "試著寫出一句完整想法（點再一次可看參考說法）");
-      charsEl.innerHTML = `<span class="tt-goal-mask">${lang === "en" ? "✍️ Answer in your own words!" : "✍️ 請用自己的話回答喔！"}</span><span class="tt-goal-mask-sub">${escapeHtml(sub)}</span>`;
+        : (hw ? `提示句型／詞語：${hw}（再點一次可看參考說法）` : "試著寫出一句完整想法（再點一次可看參考說法）");
+      charsEl.innerHTML = `<span class="tt-goal-mask">${lang === "en" ? "✍️ 試著用簡單英文回答喔！" : "✍️ 請用自己的話回答喔！"}</span><span class="tt-goal-mask-sub">${escapeHtml(sub)}</span>`;
+      if (inputEl) inputEl.placeholder = lang === "en" ? "用簡單英文回答（例如：I like...）…" : "輸入你的回答或造句…";
     }
     $("metricAcc").textContent = "思考作答";
     const showZhSub = lang === "en" && currentGoal.zhSub && (kind !== "cloze" || goalHintLevel >= 1);
@@ -1438,6 +1441,7 @@ function renderGoalSentence(typed = "") {
     }
     return;
   }
+  if (inputEl) inputEl.placeholder = "照著上面的句子打出來…";
 
   const trimmed = String(typed || "").trim();
 
