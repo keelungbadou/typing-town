@@ -444,6 +444,7 @@ function renderHud() {
   $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
   const perfOverride = localStorage.getItem("tt_admin_perf_tier") || "auto";
   if ($("adminPerfRow")) $("adminPerfRow").classList.toggle("hidden", !isAdmin);
+  if ($("btnAdminPerfPanel")) $("btnAdminPerfPanel").classList.toggle("hidden", !isAdmin);
   if ($("selAdminPerf") && $("selAdminPerf").value !== perfOverride) $("selAdminPerf").value = perfOverride;
   if ($("adminGradeRow")) $("adminGradeRow").classList.toggle("hidden", !isAdmin);
   if ($("selAdminGrade")) {
@@ -4564,6 +4565,100 @@ function bindEvents() {
       renderHud();
     }).catch(() => {});
   };
+  let perfPanelTimer = 0;
+  const readPerfForm = () => ({
+    dpr: Number($("pfDpr")?.value || 1),
+    defaultDist: Number($("pfDist")?.value || 50),
+    shadows: Boolean($("pfShadows")?.checked),
+    shadowStep: Number($("pfShadowStep")?.value || 90),
+    postEnabled: Boolean($("pfPost")?.checked),
+    ao: Number($("pfAo")?.value || 0),
+    maxBlur: Number($("pfBlur")?.value || 0),
+    edgeLine: Number($("pfEdge")?.value || 0.42),
+    sharpen: Number($("pfSharp")?.value || 0.18),
+    taps: Number($("pfTaps")?.value || 3),
+    cardPerfMode: Boolean($("pfCardPerf")?.checked),
+    mapSize: Number($("pfMapSize")?.value || 1024),
+    samples: Number($("pfSamples")?.value || 0),
+  });
+  const syncPerfLabels = (cfg) => {
+    if ($("pvDpr")) $("pvDpr").textContent = Number(cfg.dpr).toFixed(2);
+    if ($("pvDist")) $("pvDist").textContent = String(Math.round(cfg.defaultDist));
+    if ($("pvShadowStep")) $("pvShadowStep").textContent = String(Math.round(cfg.shadowStep));
+    if ($("pvAo")) $("pvAo").textContent = Number(cfg.ao).toFixed(2);
+    if ($("pvBlur")) $("pvBlur").textContent = Number(cfg.maxBlur).toFixed(1);
+    if ($("pvEdge")) $("pvEdge").textContent = Number(cfg.edgeLine).toFixed(2);
+    if ($("pvSharp")) $("pvSharp").textContent = Number(cfg.sharpen).toFixed(2);
+  };
+  const updatePerfLiveStats = () => {
+    const el = $("perfLiveStats");
+    if (!el || !plaza) return;
+    const fps = plaza.getRenderFps?.() || 0;
+    const st = plaza.getRenderStats?.() || {};
+    el.textContent = `FPS ${fps || "--"} · ${Number(st.calls || 0).toLocaleString()} calls · ${Math.round((st.tris || 0) / 1000)}K tris · DPR ${st.dpr ?? "--"}`;
+  };
+  const openPerfPanel = () => {
+    if (!profile || profile.role !== "admin") return;
+    closePlayerMenu();
+    const cfg = plaza?.getCurrentPerfConfig?.() || {};
+    if ($("pfDpr")) $("pfDpr").value = String(cfg.dpr ?? 1);
+    if ($("pfDist")) $("pfDist").value = String(cfg.defaultDist ?? 50);
+    if ($("pfShadows")) $("pfShadows").checked = cfg.shadows !== false;
+    if ($("pfShadowStep")) $("pfShadowStep").value = String(cfg.shadowStep ?? 90);
+    if ($("pfPost")) $("pfPost").checked = cfg.postEnabled !== false;
+    if ($("pfAo")) $("pfAo").value = String(cfg.ao ?? 0);
+    if ($("pfBlur")) $("pfBlur").value = String(cfg.maxBlur ?? 0);
+    if ($("pfEdge")) $("pfEdge").value = String(cfg.edgeLine ?? 0.42);
+    if ($("pfSharp")) $("pfSharp").value = String(cfg.sharpen ?? 0.18);
+    if ($("pfTaps")) $("pfTaps").value = String(cfg.taps ?? 3);
+    if ($("pfCardPerf")) $("pfCardPerf").checked = cfg.cardPerfMode !== false;
+    if ($("pfMapSize")) $("pfMapSize").value = String(cfg.mapSize ?? 1024);
+    if ($("pfSamples")) $("pfSamples").value = String(cfg.samples ?? 0);
+    syncPerfLabels(readPerfForm());
+    $("adminPerfPanel")?.classList.remove("hidden");
+    updatePerfLiveStats();
+    clearInterval(perfPanelTimer);
+    perfPanelTimer = setInterval(updatePerfLiveStats, 500);
+  };
+  const closePerfPanel = () => {
+    $("adminPerfPanel")?.classList.add("hidden");
+    clearInterval(perfPanelTimer);
+    perfPanelTimer = 0;
+  };
+  $("btnAdminPerfPanel")?.addEventListener("click", openPerfPanel);
+  $("btnClosePerfPanel")?.addEventListener("click", closePerfPanel);
+  ["pfDpr", "pfDist", "pfShadows", "pfShadowStep", "pfPost", "pfAo", "pfBlur", "pfEdge", "pfSharp", "pfTaps"].forEach((id) => {
+    $(id)?.addEventListener("input", () => {
+      const cfg = readPerfForm();
+      syncPerfLabels(cfg);
+      plaza?.applyCustomPerfConfig?.(cfg);
+    });
+    $(id)?.addEventListener("change", () => {
+      const cfg = readPerfForm();
+      syncPerfLabels(cfg);
+      plaza?.applyCustomPerfConfig?.(cfg);
+    });
+  });
+  $("btnSavePerfCfg")?.addEventListener("click", () => {
+    if (!profile || profile.role !== "admin") return;
+    const cfg = readPerfForm();
+    try {
+      localStorage.setItem("tt_admin_perf_cfg", JSON.stringify(cfg));
+      sessionStorage.setItem("tt_reenter_fs", "1");
+    } catch {}
+    showToast("💾 已儲存效能參數，正在重新載入套用全部效果…", 1800);
+    setTimeout(() => location.reload(), 250);
+  });
+  $("btnResetPerfCfg")?.addEventListener("click", () => {
+    if (!profile || profile.role !== "admin") return;
+    try {
+      localStorage.removeItem("tt_admin_perf_cfg");
+      sessionStorage.setItem("tt_reenter_fs", "1");
+    } catch {}
+    showToast("↩ 已恢復預設效能設定，正在重新載入…", 1800);
+    setTimeout(() => location.reload(), 250);
+  });
+
   $("selAdminPerf")?.addEventListener("change", (e) => {
     if (!profile || profile.role !== "admin") return;
     const labels = { auto: "自動", smooth: "流暢", standard: "標準", high: "高畫質" };

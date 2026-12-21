@@ -126,6 +126,7 @@
               <option value="high">高畫質</option>
             </select>
           </div>
+          <button type="button" id="btnAdminPerfPanel" class="tt-pop-item hidden" style="grid-column:1 / -1;">🎛️ 效能微調面板</button>
           <div id="adminGradeRow" class="tt-pop-select-row hidden" style="grid-column:1 / -1;">
             <label for="selAdminGrade">🎒 年段</label>
             <select id="selAdminGrade" class="tt-pop-select">
@@ -688,6 +689,35 @@
         <div id="guideDots" class="tt-guide-dots"></div>
         <button type="button" id="btnGuideNext" class="tt-btn-primary tt-btn-sm">下一站 ›</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Admin Live Performance Tuning Panel -->
+  <div id="adminPerfPanel" class="tt-perf-panel hidden" role="dialog" aria-label="管理員效能微調面板">
+    <div class="tt-perf-head">
+      <strong>🎛️ 效能微調面板</strong>
+      <button type="button" id="btnClosePerfPanel" class="tt-icon-btn" aria-label="關閉">✕</button>
+    </div>
+    <div id="perfLiveStats" class="tt-perf-stats">FPS -- · -- calls · -- tris</div>
+    <div class="tt-perf-body">
+      <label class="tt-perf-row"><span>解析度 DPR <b id="pvDpr">1.00</b></span><input id="pfDpr" type="range" min="0.5" max="1.5" step="0.05" /></label>
+      <label class="tt-perf-row"><span>相機視距 <b id="pvDist">50</b></span><input id="pfDist" type="range" min="35" max="96" step="1" /></label>
+      <label class="tt-perf-row tt-perf-chk"><span>即時陰影 (Shadows)</span><input id="pfShadows" type="checkbox" /></label>
+      <label class="tt-perf-row"><span>陰影更新間隔 <b id="pvShadowStep">90</b> 幀</span><input id="pfShadowStep" type="range" min="15" max="240" step="15" /></label>
+      <label class="tt-perf-row tt-perf-chk"><span>PaperPost 後製渲染</span><input id="pfPost" type="checkbox" /></label>
+      <label class="tt-perf-row"><span>AO 環境遮蔽 <b id="pvAo">0.00</b></span><input id="pfAo" type="range" min="0" max="0.5" step="0.02" /></label>
+      <label class="tt-perf-row"><span>景深模糊 <b id="pvBlur">0.0</b></span><input id="pfBlur" type="range" min="0" max="3" step="0.1" /></label>
+      <label class="tt-perf-row"><span>紙邊高光線 <b id="pvEdge">0.42</b></span><input id="pfEdge" type="range" min="0" max="0.8" step="0.02" /></label>
+      <label class="tt-perf-row"><span>銳化強度 <b id="pvSharp">0.18</b></span><input id="pfSharp" type="range" min="0" max="0.5" step="0.02" /></label>
+      <label class="tt-perf-row"><span>後製採樣 Taps</span><select id="pfTaps" class="tt-pop-select"><option value="1">1</option><option value="3">3</option><option value="5">5</option></select></label>
+      <div class="tt-perf-sep">↻ 需點下方「儲存重載」生效</div>
+      <label class="tt-perf-row tt-perf-chk"><span>單面紙卡優化 (省一半 draw)</span><input id="pfCardPerf" type="checkbox" /></label>
+      <label class="tt-perf-row"><span>陰影貼圖尺寸</span><select id="pfMapSize" class="tt-pop-select"><option value="512">512</option><option value="768">768</option><option value="1024">1024</option><option value="1536">1536</option><option value="2048">2048</option></select></label>
+      <label class="tt-perf-row"><span>MSAA 反鋸齒</span><select id="pfSamples" class="tt-pop-select"><option value="0">0 (關)</option><option value="2">2x</option><option value="4">4x</option></select></label>
+    </div>
+    <div class="tt-perf-foot">
+      <button type="button" id="btnResetPerfCfg" class="tt-pill tt-btn tt-btn-sm">↩ 恢復預設</button>
+      <button type="button" id="btnSavePerfCfg" class="tt-btn-primary tt-btn-sm">💾 儲存並重載</button>
     </div>
   </div>
 

@@ -2434,9 +2434,17 @@
       return "standard";
     };
     let perfTier = detectPerfTier(); // "smooth" | "standard" | "high"
+    let customPerfCfg = null;
+    try {
+      const rawCfg = localStorage.getItem("tt_admin_perf_cfg");
+      if (rawCfg) customPerfCfg = JSON.parse(rawCfg);
+    } catch {}
     let autoSmoothMode = perfTier === "smooth";
     // Use 1-draw-call DoubleSide makeCard on BOTH smooth & standard (slashes ~2,778 calls -> ~1,100 & halves textures!)
-    P3.setCardPerfMode?.(perfTier !== "high");
+    const initCardPerf = customPerfCfg && typeof customPerfCfg.cardPerfMode === "boolean"
+      ? customPerfCfg.cardPerfMode
+      : (perfTier !== "high");
+    P3.setCardPerfMode?.(initCardPerf);
     let smoothProbeFrames = 0;
     let smoothProbeStartMs = performance.now();
     let smoothLowWindows = 0;
@@ -2444,8 +2452,13 @@
     const maxW = perfTier === "high" ? 2200 : (perfTier === "smooth" ? 1180 : 1480);
     const maxDpr = perfTier === "high" ? 1.5 : 1.0;
     const gameDprCap = window.innerWidth > maxW ? (maxW / window.innerWidth) : maxDpr;
-    renderer.setPixelRatio(isGameMode ? Math.min(rawDpr, gameDprCap) : Math.min(rawDpr, isMobile ? 1.25 : 1.5));
-    renderer.shadowMap.enabled = true;
+    const initDpr = (customPerfCfg && Number.isFinite(Number(customPerfCfg.dpr)))
+      ? Math.max(0.4, Math.min(2.0, Number(customPerfCfg.dpr)))
+      : (isGameMode ? Math.min(rawDpr, gameDprCap) : Math.min(rawDpr, isMobile ? 1.25 : 1.5));
+    let customPostEnabled = customPerfCfg && typeof customPerfCfg.postEnabled === "boolean" ? customPerfCfg.postEnabled : null;
+    let customShadowStep = customPerfCfg && Number.isFinite(Number(customPerfCfg.shadowStep)) ? Math.max(5, Math.min(300, Number(customPerfCfg.shadowStep))) : null;
+    renderer.setPixelRatio(initDpr);
+    renderer.shadowMap.enabled = (customPerfCfg && typeof customPerfCfg.shadows === "boolean") ? customPerfCfg.shadows : true;
     // P3.enableSoftShadows() patches THREE.BasicShadowMap into PCSS — using PCFShadowMap double-filters and wastes GPU taps!
     renderer.shadowMap.type = THREE.BasicShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -2487,7 +2500,9 @@
       skyIntensity: 0.52,
       target: focusPoint,
       shadowExtent: 64,
-      mapSize: (isMobile || autoSmoothMode) ? 768 : (perfTier === "high" ? 1536 : 1024),
+      mapSize: (customPerfCfg && Number.isFinite(Number(customPerfCfg.mapSize)))
+        ? Math.max(256, Math.min(2048, Number(customPerfCfg.mapSize)))
+        : ((isMobile || autoSmoothMode) ? 768 : (perfTier === "high" ? 1536 : 1024)),
       distance: 115,
     });
     P3.enableSoftShadows(lights.key, {
@@ -4791,10 +4806,12 @@
       },
     });
     const waterDisc = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.38, 2.38, 0.14, 8),
+      new THREE.CylinderGeometry(2.60, 2.60, 0.14, 8),
       P3.paperMaterial({ color: "#82c5d4", normalMap: paper.normalMap, normalScale: 0.16 })
     );
     waterDisc.position.set(0, 0.78, 0);
+    // P2.shape.ngon(8, r) 預設 phase = Math.PI / 8，需同步旋轉水面八角柱才與石框八條邊完美對齊！
+    waterDisc.rotation.y = Math.PI / 8;
     waterDisc.receiveShadow = true;
 
     const waterRippleMat = new THREE.MeshBasicMaterial({
@@ -6265,21 +6282,29 @@
     camera.updateProjectionMatrix();
 
     const isHighTier = !isGameMode || perfTier === "high";
-    const post = autoSmoothMode ? null : new P3.PaperPost(renderer, scene, camera, {
-      samples: isHighTier && !isMobile ? 2 : 0,
+    const post = (autoSmoothMode && customPostEnabled !== true) ? null : new P3.PaperPost(renderer, scene, camera, {
+      samples: (customPerfCfg && Number.isFinite(Number(customPerfCfg.samples)))
+        ? Math.max(0, Math.min(4, Number(customPerfCfg.samples)))
+        : (isHighTier && !isMobile ? 2 : 0),
       focusBand: 0.72,
       ramp: 0.32,
-      maxBlur: isHighTier ? (isMobile ? 1.2 : 1.6) : 0,
+      maxBlur: (customPerfCfg && Number.isFinite(Number(customPerfCfg.maxBlur)))
+        ? Number(customPerfCfg.maxBlur)
+        : (isHighTier ? (isMobile ? 1.2 : 1.6) : 0),
       nearGain: 0.85,
       farGain: 0.55,
       depthWeight: 0.65,
       falloff: 0.04,
       falloffTint: 0.02,
-      ao: isHighTier && !isMobile ? 0.14 : 0,
+      ao: (customPerfCfg && Number.isFinite(Number(customPerfCfg.ao)))
+        ? Number(customPerfCfg.ao)
+        : (isHighTier && !isMobile ? 0.14 : 0),
       aoRadius: 1.05,
       aoBias: 0.09,
       aoTint: "#7c6054",
-      edgeLine: isHighTier ? 0.45 : 0.42,
+      edgeLine: (customPerfCfg && Number.isFinite(Number(customPerfCfg.edgeLine)))
+        ? Number(customPerfCfg.edgeLine)
+        : (isHighTier ? 0.45 : 0.42),
       edgeLineColor: "#f3e7d2",
       edgeLinePx: 1.5,
       exposure: 0.98,
@@ -6297,8 +6322,12 @@
       vignetteColor: "#3a302a",
       grain: 0,
       chroma: 0,
-      sharpen: isHighTier ? 0.28 : (isGameMode ? 0.18 : 0.22),
-      taps: isHighTier ? 5 : (isGameMode ? 3 : 5),
+      sharpen: (customPerfCfg && Number.isFinite(Number(customPerfCfg.sharpen)))
+        ? Number(customPerfCfg.sharpen)
+        : (isHighTier ? 0.28 : (isGameMode ? 0.18 : 0.22)),
+      taps: (customPerfCfg && Number.isFinite(Number(customPerfCfg.taps)))
+        ? Number(customPerfCfg.taps)
+        : (isHighTier ? 5 : (isGameMode ? 3 : 5)),
     });
     if (post) post.focus.copy(focusPoint);
     applyTimeOfDay(simHour);
@@ -9402,14 +9431,15 @@
       updateCamera();
       shadowFrameCounter++;
       const pausedGame = isGameMode && typeof opts.isPaused === "function" && opts.isPaused();
-      const shadowStep = perfTier === "high" ? 30 : 90;
+      const shadowStep = customShadowStep || (perfTier === "high" ? 30 : 90);
       // In smooth mode, static shadows only rebuild when dirty (time-of-day / editor change); moving dolls already have live ground shadows!
-      if (shadowForceDirty || (!isGameMode && shadowFrameCounter % 3 === 0) || (!autoSmoothMode && isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % shadowStep === 0)) {
+      if (renderer.shadowMap.enabled && (shadowForceDirty || (!isGameMode && shadowFrameCounter % 3 === 0) || (!autoSmoothMode && isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % shadowStep === 0))) {
         renderer.shadowMap.needsUpdate = true;
         shadowForceDirty = false;
       }
       if (!pausedGame || (shadowFrameCounter % 10 === 0)) {
-        if (autoSmoothMode || !post) {
+        const useDirectRender = (customPostEnabled === false) || (customPostEnabled !== true && autoSmoothMode) || !post;
+        if (useDirectRender) {
           renderer.render(scene, camera);
         } else {
           post.focus.copy(focusPoint);
@@ -11044,16 +11074,65 @@
     const getPerfMode = () => perfTier;
     const getRenderFps = () => measuredRenderFps;
     const getRenderStats = () => ({
-      calls: (post && post.sceneCalls) ? post.sceneCalls : (renderer.info?.render?.calls || 0),
-      tris: (post && post.sceneTris) ? post.sceneTris : (renderer.info?.render?.triangles || 0),
+      calls: (post && customPostEnabled !== false && post.sceneCalls) ? post.sceneCalls : (renderer.info?.render?.calls || 0),
+      tris: (post && customPostEnabled !== false && post.sceneTris) ? post.sceneTris : (renderer.info?.render?.triangles || 0),
       geos: renderer.info?.memory?.geometries || 0,
       texs: renderer.info?.memory?.textures || 0,
+      dpr: Number(renderer.getPixelRatio().toFixed(2)),
     });
+    const getCurrentPerfConfig = () => ({
+      dpr: Number(renderer.getPixelRatio().toFixed(2)),
+      shadows: Boolean(renderer.shadowMap.enabled),
+      shadowStep: customShadowStep || (perfTier === "high" ? 30 : 90),
+      postEnabled: customPostEnabled !== null ? customPostEnabled : (!autoSmoothMode && Boolean(post)),
+      ao: post ? Number(post.o.ao || 0) : 0,
+      maxBlur: post ? Number(post.o.maxBlur || 0) : 0,
+      edgeLine: post ? Number(post.o.edgeLine || 0) : 0,
+      sharpen: post ? Number(post.o.sharpen || 0) : 0,
+      taps: post ? Number(post.o.taps || 3) : 3,
+      defaultDist: Math.round(targetDist || DEFAULT_DIST),
+      cardPerfMode: customPerfCfg && typeof customPerfCfg.cardPerfMode === "boolean" ? customPerfCfg.cardPerfMode : (perfTier !== "high"),
+      mapSize: (customPerfCfg && Number(customPerfCfg.mapSize)) || ((isMobile || autoSmoothMode) ? 768 : (perfTier === "high" ? 1536 : 1024)),
+      samples: (customPerfCfg && Number.isFinite(Number(customPerfCfg.samples))) ? Number(customPerfCfg.samples) : (post ? Number(post.o.samples || 0) : 0),
+    });
+    const applyCustomPerfConfig = (cfg = {}) => {
+      customPerfCfg = { ...(customPerfCfg || {}), ...cfg };
+      if (Number.isFinite(Number(cfg.dpr))) {
+        const d = Math.max(0.4, Math.min(2.0, Number(cfg.dpr)));
+        renderer.setPixelRatio(d);
+        renderer.setSize(stageW, stageH, false);
+        post?.resize?.(stageW, stageH);
+      }
+      if (typeof cfg.shadows === "boolean") {
+        renderer.shadowMap.enabled = cfg.shadows;
+        lights.key.castShadow = cfg.shadows;
+        shadowForceDirty = true;
+      }
+      if (Number.isFinite(Number(cfg.shadowStep))) {
+        customShadowStep = Math.max(5, Math.min(300, Number(cfg.shadowStep)));
+      }
+      if (typeof cfg.postEnabled === "boolean") {
+        customPostEnabled = cfg.postEnabled;
+      }
+      if (post && post.o) {
+        if (Number.isFinite(Number(cfg.ao))) post.o.ao = Number(cfg.ao);
+        if (Number.isFinite(Number(cfg.maxBlur))) post.o.maxBlur = Number(cfg.maxBlur);
+        if (Number.isFinite(Number(cfg.edgeLine))) post.o.edgeLine = Number(cfg.edgeLine);
+        if (Number.isFinite(Number(cfg.sharpen))) post.o.sharpen = Number(cfg.sharpen);
+        if (Number.isFinite(Number(cfg.taps))) post.o.taps = Number(cfg.taps);
+        post.apply?.();
+      }
+      if (Number.isFinite(Number(cfg.defaultDist))) {
+        targetDist = Math.max(32, Math.min(96, Number(cfg.defaultDist)));
+      }
+      wake();
+    };
 
     _activeInstance = {
       dispose, wake, triggerSummonRally, dismissRally, triggerWardCuddle, dismissWardRally,
       focusOnDoll, focusDollByUid, summonAlienVisitor, triggerGodzilla, triggerTheater, applyTimeOfDay,
       updateDollAppearance, getDollLiveStatus, myIndex, getPerfMode, getRenderFps, getRenderStats,
+      getCurrentPerfConfig, applyCustomPerfConfig,
       // Typing Town Game Mode API
       setPlayerMoveInput, setPlayerMoveLock, setGameCameraFollow,
       getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos,
