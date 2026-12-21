@@ -8659,7 +8659,7 @@
     let renderFpsFrames = 0;
     let renderFpsLastMs = performance.now();
     let measuredRenderFps = 0;
-    const TARGET_FRAME_MS = 1000 / 30;
+    const TARGET_FRAME_MS = window.innerWidth <= 768 ? (1000 / 30) : (1000 / 60);
     const tick = (nowMs) => {
       if (!canRunLoop()) {
         rafId = 0;
@@ -8667,7 +8667,7 @@
         return;
       }
       rafId = requestAnimationFrame(tick);
-      if (isGameMode && lastFramePacedMs > 0 && (nowMs - lastFramePacedMs) < (TARGET_FRAME_MS - 1.5)) {
+      if (isGameMode && lastFramePacedMs > 0 && (nowMs - lastFramePacedMs) < (TARGET_FRAME_MS - 4.5)) {
         return;
       }
       lastFramePacedMs = nowMs;
