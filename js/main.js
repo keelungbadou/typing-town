@@ -4572,6 +4572,7 @@ function bindEvents() {
     shadows: Boolean($("pfShadows")?.checked),
     shadowStep: Number($("pfShadowStep")?.value || 90),
     postEnabled: Boolean($("pfPost")?.checked),
+    exposure: Number($("pfExposure")?.value || 0.92),
     ao: Number($("pfAo")?.value || 0),
     maxBlur: Number($("pfBlur")?.value || 0),
     edgeLine: Number($("pfEdge")?.value || 0.42),
@@ -4585,6 +4586,7 @@ function bindEvents() {
     if ($("pvDpr")) $("pvDpr").textContent = Number(cfg.dpr).toFixed(2);
     if ($("pvDist")) $("pvDist").textContent = String(Math.round(cfg.defaultDist));
     if ($("pvShadowStep")) $("pvShadowStep").textContent = String(Math.round(cfg.shadowStep));
+    if ($("pvExposure")) $("pvExposure").textContent = Number(cfg.exposure).toFixed(2);
     if ($("pvAo")) $("pvAo").textContent = Number(cfg.ao).toFixed(2);
     if ($("pvBlur")) $("pvBlur").textContent = Number(cfg.maxBlur).toFixed(1);
     if ($("pvEdge")) $("pvEdge").textContent = Number(cfg.edgeLine).toFixed(2);
@@ -4606,6 +4608,7 @@ function bindEvents() {
     if ($("pfShadows")) $("pfShadows").checked = cfg.shadows !== false;
     if ($("pfShadowStep")) $("pfShadowStep").value = String(cfg.shadowStep ?? 90);
     if ($("pfPost")) $("pfPost").checked = cfg.postEnabled !== false;
+    if ($("pfExposure")) $("pfExposure").value = String(cfg.exposure ?? 0.92);
     if ($("pfAo")) $("pfAo").value = String(cfg.ao ?? 0);
     if ($("pfBlur")) $("pfBlur").value = String(cfg.maxBlur ?? 0);
     if ($("pfEdge")) $("pfEdge").value = String(cfg.edgeLine ?? 0.42);
@@ -4627,7 +4630,7 @@ function bindEvents() {
   };
   $("btnAdminPerfPanel")?.addEventListener("click", openPerfPanel);
   $("btnClosePerfPanel")?.addEventListener("click", closePerfPanel);
-  ["pfDpr", "pfDist", "pfShadows", "pfShadowStep", "pfPost", "pfAo", "pfBlur", "pfEdge", "pfSharp", "pfTaps"].forEach((id) => {
+  ["pfDpr", "pfDist", "pfShadows", "pfShadowStep", "pfPost", "pfExposure", "pfAo", "pfBlur", "pfEdge", "pfSharp", "pfTaps"].forEach((id) => {
     $(id)?.addEventListener("input", () => {
       const cfg = readPerfForm();
       syncPerfLabels(cfg);

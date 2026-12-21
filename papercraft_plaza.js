@@ -2399,7 +2399,7 @@
 
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: "high-performance" });
     } catch (err) {
       console.warn("WebGL init failed, falling back:", err);
       if (typeof opts.onFallback === "function") opts.onFallback();
@@ -2456,6 +2456,7 @@
       ? Math.max(0.4, Math.min(2.0, Number(customPerfCfg.dpr)))
       : (isGameMode ? Math.min(rawDpr, gameDprCap) : Math.min(rawDpr, isMobile ? 1.25 : 1.5));
     let customPostEnabled = customPerfCfg && typeof customPerfCfg.postEnabled === "boolean" ? customPerfCfg.postEnabled : null;
+    let customExposure = (customPerfCfg && Number.isFinite(Number(customPerfCfg.exposure))) ? Math.max(0.4, Math.min(1.6, Number(customPerfCfg.exposure))) : 0.92;
     let customShadowStep = customPerfCfg && Number.isFinite(Number(customPerfCfg.shadowStep)) ? Math.max(5, Math.min(300, Number(customPerfCfg.shadowStep))) : null;
     renderer.setPixelRatio(initDpr);
     renderer.shadowMap.enabled = (customPerfCfg && typeof customPerfCfg.shadows === "boolean") ? customPerfCfg.shadows : true;
@@ -2469,10 +2470,14 @@
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#dbe8f2");
     const applySmoothLook = () => {
-      if (!isGameMode) return;
-      if (autoSmoothMode) {
+      const useDirect = (customPostEnabled === false) || (customPostEnabled !== true && autoSmoothMode);
+      if (useDirect) {
         scene.fog = new THREE.Fog("#f2efe6", 95, 225);
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = customExposure;
+      } else {
+        scene.fog = null;
+        renderer.toneMapping = THREE.NoToneMapping;
         renderer.toneMappingExposure = 1.0;
       }
     };
@@ -5675,7 +5680,7 @@
 
     const sharedCache = {
       maxAniso: autoSmoothMode ? 4 : Math.min(8, renderer.capabilities.getMaxAnisotropy() || 8),
-      skipPostAlphaTag: Boolean(autoSmoothMode),
+      skipPostAlphaTag: Boolean(autoSmoothMode || customPostEnabled === false),
     };
     const maxDolls = Math.min(items.length, 28);
     const dolls = [];
@@ -6330,6 +6335,8 @@
         : (isHighTier ? 5 : (isGameMode ? 3 : 5)),
     });
     if (post) post.focus.copy(focusPoint);
+    // 若使用者手動關閉 PaperPost，建構完後要立即把 toneMapping 恢復成 ACES（避免變白！）
+    applySmoothLook();
     applyTimeOfDay(simHour);
 
     let roRaf = 0;
@@ -11085,6 +11092,7 @@
       shadows: Boolean(renderer.shadowMap.enabled),
       shadowStep: customShadowStep || (perfTier === "high" ? 30 : 90),
       postEnabled: customPostEnabled !== null ? customPostEnabled : (!autoSmoothMode && Boolean(post)),
+      exposure: Number(customExposure.toFixed(2)),
       ao: post ? Number(post.o.ao || 0) : 0,
       maxBlur: post ? Number(post.o.maxBlur || 0) : 0,
       edgeLine: post ? Number(post.o.edgeLine || 0) : 0,
@@ -11114,7 +11122,12 @@
       if (typeof cfg.postEnabled === "boolean") {
         customPostEnabled = cfg.postEnabled;
       }
+      if (Number.isFinite(Number(cfg.exposure))) {
+        customExposure = Math.max(0.4, Math.min(1.6, Number(cfg.exposure)));
+      }
+      applySmoothLook();
       if (post && post.o) {
+        if (Number.isFinite(Number(cfg.exposure))) post.o.exposure = Math.max(0.4, Math.min(1.6, Number(cfg.exposure)));
         if (Number.isFinite(Number(cfg.ao))) post.o.ao = Number(cfg.ao);
         if (Number.isFinite(Number(cfg.maxBlur))) post.o.maxBlur = Number(cfg.maxBlur);
         if (Number.isFinite(Number(cfg.edgeLine))) post.o.edgeLine = Number(cfg.edgeLine);
