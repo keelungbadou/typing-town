@@ -55,12 +55,12 @@ import {
 import { containsProfanity } from "./profanity_filter.js";
 
 const AI_CFG_KEY = "typing_town_ai_cfg_v1";
-const TIME_MODES = ["morning", "day", "sunset", "night"];
-const TIME_LABELS = { morning: "🌅 早晨", day: "☀️ 正午", sunset: "🌇 黃昏", night: "🌙 星空" };
+const TIME_MODES = ["realtime", "morning", "day", "sunset", "night"];
+const TIME_LABELS = { realtime: "🕒 即時天色", morning: "🌅 早晨", day: "☀️ 正午", sunset: "🌇 黃昏", night: "🌙 星空" };
 
 let profile = null;
 let plaza = null;
-let timeIdx = 1;
+let timeIdx = 0;
 let authTab = "guest";
 let visitingPlayer = null; // { uid, displayName, role, sceneEdits, ... }
 let unreadMailCount = 0;
