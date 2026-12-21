@@ -15,6 +15,7 @@ import {
   ZH_PATTERN_PHRASES,
   ZH_FIX_TYPOS,
   ZH_ZHUYIN_TO_HANZI,
+  getZhPracticePool,
 } from "./zh_practice_db.js";
 
 export const DIFFICULTY_META = {
@@ -1713,10 +1714,10 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
       }
       if (zhPick < (g >= 5 ? 0.58 : 0.42)) {
         const subPools = [
-          { key: "zh:pat_sent", list: ZH_PATTERN_SENTENCES, tip: "照樣造句 · 獨立思考 +5🪙 / +6 XP" },
-          { key: "zh:pat_phr", list: ZH_PATTERN_PHRASES, tip: "照樣寫短語 · 獨立思考 +5🪙 / +6 XP" },
-          { key: "zh:fix_typo", list: ZH_FIX_TYPOS, tip: "改錯字挑戰 · 不看答案 +5🪙 / +6 XP" },
-          { key: "zh:zhuyin_hz", list: ZH_ZHUYIN_TO_HANZI, tip: "注音寫國字 · 不看答案 +5🪙 / +6 XP" },
+          { key: `zh:pat_sent:${g}`, list: getZhPracticePool(ZH_PATTERN_SENTENCES, g), tip: "照樣造句 · 獨立思考 +5🪙 / +6 XP" },
+          { key: `zh:pat_phr:${g}`, list: getZhPracticePool(ZH_PATTERN_PHRASES, g), tip: "照樣寫短語 · 獨立思考 +5🪙 / +6 XP" },
+          { key: `zh:fix_typo:${g}`, list: getZhPracticePool(ZH_FIX_TYPOS, g), tip: "改錯字挑戰 · 不看答案 +5🪙 / +6 XP" },
+          { key: `zh:zhuyin_hz:${g}`, list: getZhPracticePool(ZH_ZHUYIN_TO_HANZI, g), tip: "注音寫國字 · 不看答案 +5🪙 / +6 XP" },
         ];
         const chosen = subPools[Math.floor(Math.random() * subPools.length)];
         const item = drawFromBag(_clozeBags, chosen.key, chosen.list);
@@ -1836,25 +1837,48 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
   }
 
   if (useCloze) {
-    // 3 年級國語也穿插「改錯字／注音寫國字」基礎題型！
-    if (Math.random() < 0.32) {
-      const pickTypo = Math.random() < 0.5;
-      const item = drawFromBag(_clozeBags, pickTypo ? "zh:g3_typo" : "zh:g3_zy", pickTypo ? ZH_FIX_TYPOS : ZH_ZHUYIN_TO_HANZI);
+    // 3 年級國語也穿插符合年段的「改錯字／注音寫國字／基礎短語」！
+    if (Math.random() < 0.36) {
+      const r3 = Math.random();
+      const chosen3 = r3 < 0.4
+        ? { key: "zh:g3_typo", list: getZhPracticePool(ZH_FIX_TYPOS, g), tip: "改錯字" }
+        : r3 < 0.8
+          ? { key: "zh:g3_zy", list: getZhPracticePool(ZH_ZHUYIN_TO_HANZI, g), tip: "注音寫國字" }
+          : { key: "zh:g3_phr", list: getZhPracticePool(ZH_PATTERN_PHRASES, g), tip: "照樣寫短語" };
+      const item = drawFromBag(_clozeBags, chosen3.key, chosen3.list);
       const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
+      if (item.kind === "cloze") {
+        return {
+          source: "local",
+          npcReply: praise ? `${praise} ${item.q}` : item.q,
+          npcReplyZh: "",
+          mood: "happy",
+          typingGoal: {
+            kind: "cloze",
+            answer: item.answer,
+            sentence: item.answer,
+            zhSub: "",
+            knowledge: item.knowledge || "",
+            focusChars: weakChars.slice(0, 2),
+          },
+          bonusTip: `${chosen3.tip} · +${meta.baseCoins} 🪙`,
+        };
+      }
       return {
         source: "local",
         npcReply: praise ? `${praise} ${item.q}` : item.q,
         npcReplyZh: "",
         mood: "happy",
         typingGoal: {
-          kind: "cloze",
-          answer: item.answer,
-          sentence: item.answer,
+          kind: "scenario",
+          sentence: item.sample,
           zhSub: "",
+          keywords: item.keywords || [],
+          hintWords: item.hintWords || "",
           knowledge: item.knowledge || "",
           focusChars: weakChars.slice(0, 2),
         },
-        bonusTip: `${pickTypo ? "改錯字" : "注音寫國字"} · +${meta.baseCoins} 🪙`,
+        bonusTip: `${chosen3.tip} · +${meta.baseCoins} 🪙`,
       };
     }
     const clozePoolZh = getClozePoolForShop(g, landmark.key, false);
