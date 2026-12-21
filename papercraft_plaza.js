@@ -5892,8 +5892,24 @@
       positionTimePopover();
     }
 
-    const applyTimeOfDay = (hour) => {
-      const h = ((hour % 24) + 24) % 24;
+    const applyTimeOfDay = (hourOrMode) => {
+      let hour = hourOrMode;
+      if (typeof hourOrMode === "string") {
+        const key = hourOrMode.trim().toLowerCase();
+        const foundIdx = TIME_MODES.findIndex((m) => m.id === key);
+        if (foundIdx >= 0) {
+          timeModeIdx = foundIdx;
+          const tm = TIME_MODES[foundIdx];
+          hour = tm.id === "realtime" ? getRealHour() : (tm.hour ?? simHour);
+        } else {
+          const parsed = Number(key);
+          hour = Number.isFinite(parsed) ? parsed : simHour;
+        }
+        simHour = hour;
+        shadowForceDirty = true;
+      }
+      if (!Number.isFinite(Number(hour))) return;
+      const h = ((Number(hour) % 24) + 24) % 24;
       // Sun angle: rises at 6:00 (0), peaks at 12:00 (PI/2), sets at 18:00 (PI)
       const sunAng = ((h - 6) / 12) * Math.PI;
       const sunUp = Math.sin(sunAng);
