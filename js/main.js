@@ -3403,6 +3403,70 @@ function preloadNpcImages() {
   })));
 }
 
+function enterAppFullscreen() {
+  try {
+    const el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      return Promise.resolve(true);
+    }
+    if (el.requestFullscreen) {
+      return el.requestFullscreen({ navigationUI: "hide" }).then(() => true).catch(() => false);
+    }
+    if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+      return Promise.resolve(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
+    }
+  } catch {}
+  return Promise.resolve(false);
+}
+
+async function exitAppFullscreen() {
+  try {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      await document.exitFullscreen().catch(() => {});
+    } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  } catch {}
+}
+
+let _reenterFsCleanup = null;
+function armReenterFullscreen() {
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  if (_reenterFsCleanup) return;
+  let active = true;
+  const cleanup = () => {
+    if (!active) return;
+    active = false;
+    window.removeEventListener("click", onGesture, true);
+    window.removeEventListener("touchend", onGesture, true);
+    window.removeEventListener("keydown", onGesture, true);
+    document.removeEventListener("fullscreenchange", onFsChange);
+    document.removeEventListener("webkitfullscreenchange", onFsChange);
+    _reenterFsCleanup = null;
+  };
+  const onFsChange = () => {
+    if (document.fullscreenElement || document.webkitFullscreenElement) cleanup();
+  };
+  const onGesture = (e) => {
+    if (!active) return;
+    if (e.type === "keydown" && e.key === "Escape") return;
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      cleanup();
+      return;
+    }
+    enterAppFullscreen().then((ok) => {
+      if (ok) cleanup();
+    });
+  };
+  _reenterFsCleanup = cleanup;
+  window.addEventListener("click", onGesture, true);
+  window.addEventListener("touchend", onGesture, true);
+  window.addEventListener("keydown", onGesture, true);
+  document.addEventListener("fullscreenchange", onFsChange);
+  document.addEventListener("webkitfullscreenchange", onFsChange);
+}
+
 async function enterTownWithProfile(p) {
   profile = ensureProfileDefaults(p);
   visitingPlayer = null;
@@ -3455,14 +3519,10 @@ async function enterTownWithProfile(p) {
   }, 650);
   if (sessionStorage.getItem("tt_reenter_fs") === "1") {
     try { sessionStorage.removeItem("tt_reenter_fs"); } catch {}
-    showToast("✅ 已更新至最新版！點一下畫面即可恢復全螢幕", 4000);
-    const reenterOnce = () => {
-      enterAppFullscreen();
-      window.removeEventListener("pointerdown", reenterOnce, true);
-      window.removeEventListener("keydown", reenterOnce, true);
-    };
-    window.addEventListener("pointerdown", reenterOnce, { once: true, capture: true });
-    window.addEventListener("keydown", reenterOnce, { once: true, capture: true });
+    if (!(document.fullscreenElement || document.webkitFullscreenElement)) {
+      showToast("✅ 已更新至最新版！點一下畫面即可恢復全螢幕", 4000);
+      armReenterFullscreen();
+    }
   }
 }
 
@@ -4513,28 +4573,6 @@ function bindEvents() {
     plaza?.applyTimeOfDay?.(TIME_MODES[timeIdx]);
     renderHud();
   });
-
-function enterAppFullscreen() {
-  try {
-    const el = document.documentElement;
-    if (document.fullscreenElement || document.webkitFullscreenElement) return;
-    if (el.requestFullscreen) {
-      el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
-    } else if (el.webkitRequestFullscreen) {
-      el.webkitRequestFullscreen();
-    }
-  } catch {}
-}
-
-async function exitAppFullscreen() {
-  try {
-    if (document.fullscreenElement && document.exitFullscreen) {
-      await document.exitFullscreen().catch(() => {});
-    } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
-      document.webkitExitFullscreen();
-    }
-  } catch {}
-}
 
 let _appConfirmResolver = null;
 function closeAppConfirm(result = false) {
