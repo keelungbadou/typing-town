@@ -211,7 +211,7 @@ export function defaultPlayer(uid, displayName, email = "", role = "student") {
     role,
     status: role === "admin" ? "approved" : "approved",
     xp: 0,
-    coins: 120,
+    coins: 80,
     energy: 100,
     maxEnergy: 100,
     xpBuffRounds: 0,

@@ -108,20 +108,24 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: false, fallback: true, error: "PROFANITY_FILTERED" });
     }
     const weakChars = Array.isArray(body.weakChars) ? body.weakChars.slice(0, 4).map(String) : [];
-    const difficulty = [1, 2, 3].includes(Number(body.difficulty)) ? Number(body.difficulty) : 1;
+    const difficulty = [1, 2, 3, 4, 5].includes(Number(body.difficulty)) ? Number(body.difficulty) : 1;
     const worldContext = String(body.worldContext || "").trim().slice(0, 420);
     const lessonTheme = String(body.lessonTheme || "生活小常識").trim().slice(0, 120);
     const recentGoals = Array.isArray(body.recentGoals) ? body.recentGoals.slice(-6).map((s) => String(s).trim()).filter(Boolean) : [];
 
     const diffDescZh = {
-      1: "L1 簡單（4～8字短詞或生活短句，國小三年級常用字）",
-      2: "L2 普通（8～14字生活短句，國小三年級輕鬆讀懂）",
-      3: "L3 挑戰（14～20字完整短句，最多兩行內、避免生僻字）",
+      1: "L1 入門（2～3個字的生活單詞或禮貌詞，例如「謝謝」「斑馬線」「句號」，不要句子）",
+      2: "L2 基礎（4～6字簡單詞組，國小三年級輕鬆打出，不加句號）",
+      3: "L3 進階（7～10字生活短句，國小三年級輕鬆讀懂）",
+      4: "L4 熟練（11～15字完整生活句，避免生僻字）",
+      5: "L5 大師（16～22字完整敘述句，可含逗號與句號，最多兩行內）",
     }[difficulty];
     const diffDescEn = {
-      1: "L1 Easy (2-4 simple English words)",
-      2: "L2 Medium (4-7 simple English words)",
-      3: "L3 Challenge (6-9 friendly English words, max 46 chars)",
+      1: "L1 Starter (EXACTLY 1 simple English word, e.g., Milk, Smile, Book)",
+      2: "L2 Basic (2 simple English words, e.g., Drink water, Say hi)",
+      3: "L3 Intermediate (3-4 simple English words)",
+      4: "L4 Skilled (5-6 friendly English words)",
+      5: "L5 Master (7-9 friendly English words, max 48 chars)",
     }[difficulty];
 
     const historyArr = Array.isArray(body.history) ? body.history.slice(-6) : [];

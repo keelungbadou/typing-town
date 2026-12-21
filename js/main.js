@@ -191,7 +191,7 @@ function ensureProfileDefaults(p) {
   if (p.visitTickets === undefined) p.visitTickets = 0;
   p.visitTickets = Math.max(0, Number(p.visitTickets) || 0);
   if (p.zhuyin === undefined) p.zhuyin = true;
-  if (![1, 2, 3].includes(Number(p.difficulty))) p.difficulty = 1;
+  if (![1, 2, 3, 4, 5].includes(Number(p.difficulty))) p.difficulty = 1;
   if (!p.weakChars) p.weakChars = {};
   if (!p.affinity) p.affinity = {};
   if (!p.typingStats || typeof p.typingStats !== "object") p.typingStats = {};
@@ -227,8 +227,10 @@ function isPlotUnlocked(idx, p = profile) {
 
 function getAutoDifficulty() {
   const { level } = calcLevelFromXp(profile?.xp || 0);
-  if (level >= 5) return 3;
-  if (level >= 3) return 2;
+  if (level >= 7) return 5;
+  if (level >= 5) return 4;
+  if (level >= 3) return 3;
+  if (level >= 2) return 2;
   return 1;
 }
 
@@ -406,7 +408,7 @@ function applyGodzillaFailurePenalty(isGiveUp = false) {
     targets.push("crop");
   }
   if (targets.length === 0) {
-    showToast(isGiveUp ? "🦖 你放棄趕走吉古拉，牠吼了一聲跑掉了！下次快打字賺 +40 🪙、+30 XP！" : "🦖 吉古拉吼了一聲跑掉了！下次快打字趕跑牠賺 +40 🪙、+30 XP！", 4500);
+    showToast(isGiveUp ? "🦖 你放棄趕走吉古拉，牠吼了一聲跑掉了！下次快打字賺 +25 🪙、+20 XP！" : "🦖 吉古拉吼了一聲跑掉了！下次快打字趕跑牠賺 +25 🪙、+20 XP！", 4500);
     return;
   }
   const pick = targets[Math.floor(Math.random() * targets.length)];
@@ -485,7 +487,7 @@ function startGodzillaMinigame() {
   $("godzillaTarget").textContent = godzillaChant;
   $("godzillaTimerBadge").textContent = `${godzillaSecLeft} 秒`;
   $("godzillaInput").value = "";
-  $("godzillaFeedback").textContent = godzillaChantLang === "en" ? "🇬🇧 英文挑戰！趕跑可拿 1.5 倍獎勵（+60🪙 / +45 XP）" : "";
+  $("godzillaFeedback").textContent = godzillaChantLang === "en" ? "🇬🇧 英文挑戰！趕跑可拿 1.5 倍獎勵（+38🪙 / +30 XP）" : "";
   $("godzillaFeedback").classList.remove("is-err");
   modal.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
@@ -519,8 +521,8 @@ async function handleGodzillaSubmit(rawVal) {
   $("godzillaModal").classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
   plaza?.resolveGodzilla?.(true);
-  const cGain = godzillaChantLang === "en" ? 60 : 40;
-  const xGain = godzillaChantLang === "en" ? 45 : 30;
+  const cGain = godzillaChantLang === "en" ? 38 : 25;
+  const xGain = godzillaChantLang === "en" ? 30 : 20;
   profile.coins = (profile.coins || 0) + cGain;
   profile.xp = (profile.xp || 0) + xGain;
   await saveProfile(profile);
@@ -1868,8 +1870,8 @@ async function handleFieldTypingSubmit(rawValue) {
   const intent = classifyTypingIntent(fieldGoalSentence, val, { lang: "zh" });
   if (intent.mode === "exact") {
     slot.bonusPct = Math.min(100, Number(slot.bonusPct || 0) + info.boostPct);
-    profile.coins = (profile.coins || 0) + 10;
-    profile.xp = (profile.xp || 0) + 12;
+    profile.coins = (profile.coins || 0) + 6;
+    profile.xp = (profile.xp || 0) + 6;
     const afterInfo = getCropGrowthInfo(slot);
     fieldGoalSentence = pickRandomFarmSentence();
     await saveProfile(profile);
@@ -1879,7 +1881,7 @@ async function handleFieldTypingSubmit(rawValue) {
     $("fieldTypingInput").value = "";
     fb.textContent = afterInfo.ready
       ? `🎉 +${info.boostPct}%！作物成熟囉，快打「收成」！`
-      : `💧 太棒啦！成長 +${info.boostPct}%（目前 ${afterInfo.pct}%），獎勵 +10🪙、+12XP！`;
+      : `💧 太棒啦！成長 +${info.boostPct}%（目前 ${afterInfo.pct}%），獎勵 +6🪙、+6XP！`;
     fb.classList.remove("is-err");
     renderFieldPlotModal();
     return;
@@ -2436,9 +2438,9 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       if (saveEnergy) profile.energySaveRounds -= 1;
 
       const enBonusMult = lang === "en" ? 1.5 : 1;
-      const comboBonus = (!isFreeTyping && acc >= (lang === "en" ? 75 : 85)) ? Math.min(20, (profile.combo || 0) * 3) : 0;
-      const rawXp = meta.baseXp + (isGoalExact ? 12 : 0) + (activeLandmark.bonusType === "xp" ? 15 : 0);
-      const rawCoins = meta.baseCoins + (isGoalExact ? 10 : 0) + comboBonus + (activeLandmark.bonusType === "coins" ? 14 : 0);
+      const comboBonus = (!isFreeTyping && acc >= (lang === "en" ? 75 : 85)) ? Math.min(12, (profile.combo || 0) * 2) : 0;
+      const rawXp = meta.baseXp + (isGoalExact ? 3 : 0) + (activeLandmark.bonusType === "xp" ? 5 : 0);
+      const rawCoins = meta.baseCoins + (isGoalExact ? 4 : 0) + comboBonus + (activeLandmark.bonusType === "coins" ? 6 : 0);
       xpGain = Math.round(rawXp * xpMult * enBonusMult);
       coinGain = Math.round(rawCoins * coinMult * enBonusMult) + extraFlatCoins;
 
@@ -2447,9 +2449,9 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       if (!profile.dailyFirstWin || typeof profile.dailyFirstWin !== "object") profile.dailyFirstWin = { zh: "", en: "" };
       if (profile.dailyFirstWin[lang] !== todayKey) {
         profile.dailyFirstWin[lang] = todayKey;
-        coinGain += 20;
-        xpGain += 25;
-        firstWinNote = lang === "en" ? " · 英文首勝+20🪙" : " · 中文首勝+20🪙";
+        coinGain += 15;
+        xpGain += 15;
+        firstWinNote = lang === "en" ? " · 英文首勝+15🪙" : " · 中文首勝+15🪙";
       }
 
       const energySpend = saveEnergy ? Math.max(1, Math.ceil(meta.energyCost / 2)) : meta.energyCost;
@@ -3704,18 +3706,18 @@ function bindEvents() {
           };
     }
     const combo = profile?.combo || 0;
-    const bonus = Math.min(20, combo * 3);
+    const bonus = Math.min(12, combo * 2);
     return isEn
       ? {
           title: "🔥 Typing Combo",
           val: `Combo ${combo}${bonus > 0 ? ` (+${bonus} 🪙)` : ""}`,
-          desc: "Finish practice sentences with ≥ 80% accuracy in a row to build your combo and earn bonus coins (up to +20 🪙). Also counts toward the \"3-Combo\" quest!",
+          desc: "Finish practice sentences with ≥ 70% accuracy in a row to build your combo and earn bonus coins (up to +12 🪙). Also counts toward the \"3-Combo\" quest!",
           hint: "Tap anywhere to close",
         }
       : {
           title: "🔥 打字連擊數 Combo",
           val: `${combo} 連擊${bonus > 0 ? `（+${bonus} 🪙）` : ""}`,
-          desc: "連續打對練習句（正確率 ≥ 80%）會累計，連擊越高額外獎勵金幣越多（上限 +20 🪙），也對應任務「達成 3 次連擊」。",
+          desc: "連續打對練習句（正確率 ≥ 80%）會累計，連擊越高額外獎勵金幣越多（上限 +12 🪙），也對應任務「達成 3 次連擊」。",
           hint: "點一下空白處可關閉",
         };
   };

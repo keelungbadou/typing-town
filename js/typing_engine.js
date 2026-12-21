@@ -264,11 +264,11 @@ export function calcSpeedMetric(charCount, elapsedSec, lang = "zh") {
 export function calcLevelFromXp(xp) {
   let lv = 1;
   let rem = Math.max(0, Number(xp) || 0);
-  let req = 100;
+  let req = 150;
   while (rem >= req) {
     rem -= req;
     lv++;
-    req = 100 + (lv - 1) * 40;
+    req = 150 + (lv - 1) * 100;
   }
   return { level: lv, rem, req };
 }

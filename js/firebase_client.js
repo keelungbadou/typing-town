@@ -51,7 +51,7 @@ export function defaultProfile(uid, displayName, email = "", role = "student") {
     email,
     role,
     xp: 0,
-    coins: 120,
+    coins: 80,
     energy: 100,
     maxEnergy: 100,
     xpBuffRounds: 0,
