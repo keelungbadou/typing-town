@@ -160,6 +160,31 @@ function saveAiConfig(cfg) {
   } catch {}
 }
 
+function getAdminPreviewGrade() {
+  if (profile?.role !== "admin") return 0;
+  try {
+    const g = Number(localStorage.getItem("tt_admin_preview_grade") || 0);
+    return [3, 4, 5, 6].includes(g) ? g : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function getEffectiveGrade(targetProfile = profile) {
+  if (targetProfile?.role === "admin") {
+    const pg = getAdminPreviewGrade();
+    if (pg) return pg;
+  }
+  return resolveStudentGrade(targetProfile?.className);
+}
+
+function isZhuyinLockedForProfile(targetProfile = profile) {
+  if (!targetProfile) return false;
+  if (targetProfile.role === "student") return resolveStudentGrade(targetProfile.className) >= 4;
+  if (targetProfile.role === "admin") return getAdminPreviewGrade() >= 4;
+  return false;
+}
+
 function ensureProfileDefaults(p) {
   if (p.energy === undefined) p.energy = 100;
   if (!p.maxEnergy) p.maxEnergy = 100;
@@ -193,8 +218,8 @@ function ensureProfileDefaults(p) {
   p.unlockedFarmPlots = p.unlockedPlots.filter(Boolean).length;
   if (p.visitTickets === undefined) p.visitTickets = 0;
   p.visitTickets = Math.max(0, Number(p.visitTickets) || 0);
-  const stuGrade = resolveStudentGrade(p.className);
-  const lockNoZhuyin = p.role === "student" && stuGrade >= 4;
+  const stuGrade = getEffectiveGrade(p);
+  const lockNoZhuyin = isZhuyinLockedForProfile(p);
   if (lockNoZhuyin) {
     // 4 年級以上學生一律強制關閉注音（使用 Noto Serif TC）
     p.zhuyin = false;
@@ -404,7 +429,7 @@ function renderHud() {
   $("btnLangToggle")?.classList.toggle("active", effectiveLang === "en");
   if ($("btnLangToggle")) $("btnLangToggle").title = effectiveLang === "en" ? "目前：英文＋中譯（×1.2 獎勵）" : "目前：中文（英文題享 ×1.2 獎勵）";
   syncDlgLangUi();
-  const lockNoZhuyin = profile.role === "student" && resolveStudentGrade(profile.className) >= 4;
+  const lockNoZhuyin = isZhuyinLockedForProfile(profile);
   const zOn = lockNoZhuyin ? false : (profile.zhuyin !== false);
   document.body.classList.toggle("zhuyin-on", zOn);
   document.body.classList.toggle("serif-tc", !zOn);
@@ -422,6 +447,11 @@ function renderHud() {
   if ($("btnAdminPerfToggle")) {
     $("btnAdminPerfToggle").classList.toggle("hidden", profile.role !== "admin");
     $("btnAdminPerfToggle").textContent = `🎨 畫質：${perfLabels[perfOverride] || "自動"}`;
+  }
+  if ($("btnAdminGradeToggle")) {
+    const pg = getAdminPreviewGrade();
+    $("btnAdminGradeToggle").classList.toggle("hidden", profile.role !== "admin");
+    $("btnAdminGradeToggle").textContent = pg ? `🎒 年段身分：${pg} 年級` : "🎒 年段身分：預設";
   }
   $("btnAdminPanelLink")?.classList.toggle("hidden", profile.role !== "admin");
   $("versionBadge")?.classList.toggle("hidden", profile.role !== "admin");
@@ -488,7 +518,7 @@ function resolveTurnLang(turnIdx = 0) {
   const mode = townSettings?.classLangMode || "free";
   if (mode === "en_only") return "en";
   if (profile?.lang === "en") return "en";
-  const grade = resolveStudentGrade(profile?.className);
+  const grade = getEffectiveGrade();
   // 依年段調整中英文出題比重（5 年級 ~56%、6 年級 ~67%，皆超過 50%，且 5～6 年級第 1 題即為英文！）
   if (grade === 3) return (turnIdx % 4 === 3) ? "en" : "zh";
   if (grade === 4) return [1, 4].includes(turnIdx % 5) ? "en" : "zh";
@@ -499,7 +529,7 @@ function resolveTurnLang(turnIdx = 0) {
 function rollLangByGrade() {
   const mode = townSettings?.classLangMode || "free";
   if (mode === "en_only" || profile?.lang === "en") return "en";
-  const grade = resolveStudentGrade(profile?.className);
+  const grade = getEffectiveGrade();
   return Math.random() < getEnRatioByGrade(grade) ? "en" : "zh";
 }
 
@@ -561,7 +591,7 @@ function startGodzillaMinigame() {
   if (!modal || !modal.classList.contains("hidden")) return;
   if (panelOpen) closeTypingPanel();
   const mode = townSettings?.classLangMode || "free";
-  const enRatio = getEnRatioByGrade(resolveStudentGrade(profile?.className));
+  const enRatio = getEnRatioByGrade(getEffectiveGrade());
   godzillaChantLang = (mode === "en_only" || Math.random() < enRatio) ? "en" : "zh";
   const pool = godzillaChantLang === "en" ? GODZILLA_CHANTS_EN : GODZILLA_CHANTS;
   godzillaChant = pool[Math.floor(Math.random() * pool.length)] || (godzillaChantLang === "en" ? "Go home monster" : "吉古拉快回家");
@@ -1371,7 +1401,7 @@ function setFeedback(text, isErr = false) {
 async function fetchNpcDialogue(landmark, userText = "", langOverride = "", opts = {}) {
   const lang = langOverride || activeChatLang || profile?.lang || "zh";
   const difficulty = getAutoDifficulty();
-  const grade = resolveStudentGrade(profile?.className);
+  const grade = getEffectiveGrade();
   const tod = TIME_MODES[timeIdx];
   const weakChars = getTopWeakChars(3);
   const allowAiCall = !isGuestProfile(profile) && (isFullAiModeActive() || Boolean(opts.autoFallbackJudge));
@@ -2544,7 +2574,7 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   // 開店一開始直接使用內建句庫與預設練習句，不消耗 AI 額度且零延遲！
   activeChatLang = resolveTurnLang(0);
   syncDlgLangUi();
-  const openGrade = resolveStudentGrade(profile?.className);
+  const openGrade = getEffectiveGrade();
   if (isFullAiModeActive()) {
     $("npcReplyText").textContent = "✨ 導師正在準備題目…";
     $("goalBox")?.classList.add("hidden");
@@ -2650,7 +2680,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
           landmark: activeLandmark,
           lang: nextSkipLang,
           difficulty: lv,
-          grade: resolveStudentGrade(profile?.className),
+          grade: getEffectiveGrade(),
           weakChars: getTopWeakChars(3),
         });
     if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
@@ -2668,7 +2698,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   let eduIndependentBonus = false;
   let eduKnowledgeNote = "";
   let preloadedAiPayload = null;
-  const stuGradeNow = resolveStudentGrade(profile?.className);
+  const stuGradeNow = getEffectiveGrade();
   const taskKind = currentGoal?.kind || "copy";
   const isEduTask = (taskKind === "cloze" || taskKind === "scenario");
   const canCallAiNow = !isGuestProfile(profile) && !isGibberish && !containsProfanity(val);
@@ -2992,7 +3022,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       landmark: reqLandmark,
       lang: nextTurnLang,
       difficulty: lv,
-      grade: resolveStudentGrade(profile?.className),
+      grade: getEffectiveGrade(),
       weakChars: getTopWeakChars(3),
       isExactMatch: !isFreeTyping,
     });
@@ -4172,7 +4202,7 @@ function bindEvents() {
           landmark: reqLm,
           lang: nextSkipLang,
           difficulty: getAutoDifficulty(),
-          grade: resolveStudentGrade(profile?.className),
+          grade: getEffectiveGrade(),
           weakChars: getTopWeakChars(3),
         });
     if (!panelOpen || activeLandmark !== reqLm) return;
@@ -4517,6 +4547,26 @@ function bindEvents() {
     showToast(`🎨 已切換為「${labels[next]}」模式，正在重新載入套用…`, 1800);
     setTimeout(() => location.reload(), 350);
   });
+  $("btnAdminGradeToggle")?.addEventListener("click", () => {
+    if (!profile || profile.role !== "admin") return;
+    const order = [0, 3, 4, 5, 6];
+    const cur = getAdminPreviewGrade();
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    try {
+      if (next === 0) localStorage.removeItem("tt_admin_preview_grade");
+      else localStorage.setItem("tt_admin_preview_grade", String(next));
+    } catch {}
+    if (next >= 4) profile.zhuyin = false;
+    else if (next === 0 || next === 3) profile.zhuyin = true;
+    renderHud();
+    if (next === 0) {
+      showToast("🎒 已恢復「管理員預設」身分", 2600);
+    } else {
+      const pct = Math.round(getEnRatioByGrade(next) * 100);
+      const modeDesc = next >= 4 ? "襯線體・禁開注音・教學模式" : "可開注音・照打模式";
+      showToast(`🎒 已切換「${next} 年級」預覽：${modeDesc}・英文約 ${pct}%`, 3200);
+    }
+  });
   $("btnAdminPanelLink")?.addEventListener("click", openAdminOverlay);
   $("btnCloseAdminOverlay")?.addEventListener("click", closeAdminOverlay);
   window.addEventListener("message", (e) => {
@@ -4648,7 +4698,7 @@ function bindEvents() {
         landmark: activeLandmark,
         lang: activeChatLang,
         difficulty: getAutoDifficulty(),
-        grade: resolveStudentGrade(profile?.className),
+        grade: getEffectiveGrade(),
         weakChars: getTopWeakChars(3),
       }));
       if (activeChatLang === "en") showToast("🇬🇧 已切換英文模式：金幣／XP ×1.2 加成！", 2400);
@@ -4659,7 +4709,7 @@ function bindEvents() {
 
   $("btnZhuyinToggle").addEventListener("click", async () => {
     if (!profile) return;
-    if (profile.role === "student" && resolveStudentGrade(profile.className) >= 4) {
+    if (isZhuyinLockedForProfile(profile)) {
       profile.zhuyin = false;
       renderHud();
       showToast("四年級以上已停用注音字體（使用 Noto Serif TC）");
