@@ -3466,7 +3466,10 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
     $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
   });
   drawer.querySelectorAll("[data-lb-page]").forEach((btn) => {
-    btn.addEventListener("click", () => renderLeaderboardDrawer(Number(btn.getAttribute("data-lb-page"))));
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      renderLeaderboardDrawer(Number(btn.getAttribute("data-lb-page")));
+    });
   });
   drawer.querySelectorAll("[data-visit-uid]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -4881,10 +4884,10 @@ function wireAppConfirmModal() {
 
   document.addEventListener("click", (e) => {
     const menuAnchor = $("playerMenuAnchor");
-    if (menuAnchor && !menuAnchor.contains(e.target)) closePlayerMenu();
+    if (menuAnchor && e.target?.isConnected && !menuAnchor.contains(e.target)) closePlayerMenu();
     const anchor = $("lbDrawerAnchor");
     const drawer = $("leaderboardListDrawer");
-    if (anchor && drawer && !drawer.classList.contains("hidden") && !anchor.contains(e.target) && !e.target.closest("#btnLeaderboard")) {
+    if (anchor && drawer && !drawer.classList.contains("hidden") && e.target?.isConnected && !anchor.contains(e.target) && !e.target.closest("#btnLeaderboard")) {
       drawer.classList.add("hidden");
       $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
     }
