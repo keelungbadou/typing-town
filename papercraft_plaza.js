@@ -1437,7 +1437,16 @@
     const registerCarGlow = (node) => {
       node.traverse((o) => { if (o.userData?.setGlow) glowMeshes.push(o); });
     };
-    const pMat = (color, ns = 0.22) => P3.paperMaterial({ color, normalMap: paper.normalMap, normalScale: ns });
+    const _pMatCache = new Map();
+    const pMat = (color, ns = 0.22) => {
+      const k = `${String(color).toLowerCase()}|${ns}`;
+      let m = _pMatCache.get(k);
+      if (!m) {
+        m = P3.paperMaterial({ color, normalMap: paper.normalMap, normalScale: ns });
+        _pMatCache.set(k, m);
+      }
+      return m;
+    };
 
     // Detailed 3D bogie frames + wheels centered on z = -1.15
     const addBogies = (parent, xOff, xs, rad = 0.4, wheelCol = "#594c44", frameCol = "#4a3f38") => {
@@ -4472,7 +4481,16 @@
     addEditableProp("def_ema", "signpost", "🎋 繪馬架", buildEma3D(), 26.2, 16.5, -0.45, 0.08, 0, 0.22, 2.0);
 
     // === TRUE 3D PAPERCRAFT BUILDERS (Market Stall, Bench, Streetlamp, Farmland!) ===
-    const smMat = (c, ns = 0.22) => P3.paperMaterial({ color: c, normalMap: paper.normalMap, normalScale: ns });
+    const _smMatCache = new Map();
+    const smMat = (c, ns = 0.22) => {
+      const k = `${String(c).toLowerCase()}|${ns}`;
+      let m = _smMatCache.get(k);
+      if (!m) {
+        m = P3.paperMaterial({ color: c, normalMap: paper.normalMap, normalScale: ns });
+        _smMatCache.set(k, m);
+      }
+      return m;
+    };
 
     const buildMarketStall3D = (stripeCol = "#db7c6e", seed = 401) => {
       const grp = new THREE.Group();
@@ -7421,13 +7439,15 @@
 
     // === 10. ANIMATION LOOP (Train, Clouds, Birds, Day-Night Cycle, Residents!) ===
     let isVisible = true;
+    let stageInLayout = true;
     const projVec = new THREE.Vector3();
     let rafId = 0, disposed = false;
     const startMs = performance.now();
     let prevMs = startMs;
     let lastTimeUpdate = 0;
-    const canRunLoop = () => !disposed && isVisible && !document.hidden && stageEl.offsetParent !== null;
+    const canRunLoop = () => !disposed && isVisible && stageInLayout && !document.hidden;
     const resumeLoop = () => {
+      stageInLayout = stageEl.offsetParent !== null;
       if (!rafId && canRunLoop()) {
         prevMs = performance.now();
         rafId = requestAnimationFrame(tick);
@@ -7436,6 +7456,7 @@
     const io = typeof IntersectionObserver !== "undefined"
       ? new IntersectionObserver((entries) => {
           isVisible = entries.some((en) => en.isIntersecting);
+          stageInLayout = stageEl.offsetParent !== null;
           if (isVisible) resumeLoop();
         }, { threshold: 0.02 })
       : null;
@@ -8716,9 +8737,12 @@
         }
       }
 
-      // Hinges & breeze
+      // Hinges & breeze (skip idle sway in smooth mode to keep static building matrices frozen!)
       for (let i = 0; i < hinges.length; i++) {
         const hg = hinges[i];
+        if (autoSmoothMode && isGameMode && !hg.pending && Math.abs((hg.spring?.v) || 0) < 0.002 && Math.abs(((hg.spring?.x) ?? hg.open) - hg.open) < 0.002) {
+          continue;
+        }
         const sw = P3.windSway(elapsed, hg.group.position.x, hg.group.position.z);
         hg.sway = (Number.isFinite(sw) ? sw : 0) * 0.01;
         hg.update(dt);
@@ -9333,8 +9357,9 @@
       updateCamera();
       shadowFrameCounter++;
       const pausedGame = isGameMode && typeof opts.isPaused === "function" && opts.isPaused();
-      const shadowStep = perfTier === "high" ? 12 : (perfTier === "smooth" ? 45 : 22);
-      if (shadowForceDirty || (!isGameMode && shadowFrameCounter % 3 === 0) || (isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % shadowStep === 0)) {
+      const shadowStep = perfTier === "high" ? 12 : 22;
+      // In smooth mode, static shadows only rebuild when dirty (time-of-day / editor change); moving dolls already have live ground shadows!
+      if (shadowForceDirty || (!isGameMode && shadowFrameCounter % 3 === 0) || (!autoSmoothMode && isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % shadowStep === 0)) {
         renderer.shadowMap.needsUpdate = true;
         shadowForceDirty = false;
       }
