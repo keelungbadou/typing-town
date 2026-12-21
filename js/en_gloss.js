@@ -585,6 +585,11 @@ export function buildEnGlossPairs(sentence, opts = {}) {
       i += 1;
       continue;
     }
+    if (w === "clean" && isSentStart && ["your", "the", "up", "out", "it", "this", "my"].includes(next)) {
+      out.push({ en: raw, zh: "清潔" });
+      i += 1;
+      continue;
+    }
 
     // 5e. so：後接形容詞／副詞翻「這麼」，連接子句才翻「所以」
     if (w === "so") {

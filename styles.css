@@ -4261,6 +4261,21 @@ body.zhuyin-on .tt-goal-chars.is-long {
 .tt-wa-center {
   justify-content: center;
 }
+.tt-wa-goal {
+  gap: 8px 12px;
+  padding: 0;
+}
+.tt-wa-goal-en {
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: 1.25;
+  letter-spacing: inherit;
+}
+.tt-wa-inline .tt-wa-en {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
 .tt-dlg-lang-btn.is-locked {
   opacity: 0.85;
   cursor: not-allowed;

@@ -566,16 +566,14 @@ function startGodzillaMinigame() {
   const pool = godzillaChantLang === "en" ? GODZILLA_CHANTS_EN : GODZILLA_CHANTS;
   godzillaChant = pool[Math.floor(Math.random() * pool.length)] || (godzillaChantLang === "en" ? "Go home monster" : "吉古拉快回家");
   godzillaSecLeft = 45;
-  $("godzillaTarget").textContent = godzillaChant;
+  const gzTarget = $("godzillaTarget");
   const gzGloss = $("godzillaGlossBox");
-  if (gzGloss) {
-    if (godzillaChantLang === "en") {
-      gzGloss.innerHTML = buildGlossColsHtml(buildEnGlossPairs(godzillaChant));
-      gzGloss.classList.remove("hidden");
-    } else {
-      gzGloss.classList.add("hidden");
-      gzGloss.innerHTML = "";
-    }
+  if (godzillaChantLang === "en") {
+    if (gzTarget) gzTarget.innerHTML = `<div class="tt-wa-box tt-wa-center tt-wa-inline">${buildGlossColsHtml(buildEnGlossPairs(godzillaChant))}</div>`;
+    if (gzGloss) { gzGloss.classList.add("hidden"); gzGloss.innerHTML = ""; }
+  } else {
+    if (gzTarget) gzTarget.textContent = godzillaChant;
+    if (gzGloss) { gzGloss.classList.add("hidden"); gzGloss.innerHTML = ""; }
   }
   $("godzillaTimerBadge").textContent = `${godzillaSecLeft} 秒`;
   $("godzillaInput").value = "";
@@ -1245,8 +1243,9 @@ function renderRentModal() {
   const rentBonus = rentGoalLang === "en" ? 1.2 : 1;
   bodyEl.innerHTML = `
     <div class="tt-field-status"><span>${rentGoalLang === "en" ? "🇬🇧 英文收租（×1.2！）" : "💰 可領租金"}</span><span style="color:#246f53; font-weight:800;">+${Math.round(info.rent * rentBonus)} 🪙 · +${Math.round(info.xp * rentBonus)} XP</span></div>
-    <div class="tt-field-goal">${escapeHtml(rentGoalSentence)}</div>
-    ${rentGoalLang === "en" ? `<div class="tt-wa-box tt-wa-compact tt-wa-center">${buildGlossColsHtml(buildEnGlossPairs(rentGoalSentence))}</div>` : ""}
+    ${rentGoalLang === "en"
+      ? `<div class="tt-field-goal"><div class="tt-wa-box tt-wa-center tt-wa-inline">${buildGlossColsHtml(buildEnGlossPairs(rentGoalSentence))}</div></div>`
+      : `<div class="tt-field-goal">${escapeHtml(rentGoalSentence)}</div>`}
   `;
 }
 
@@ -1500,20 +1499,45 @@ function renderGoalSentence(typed = "") {
   const overlapRatio = normCur.length > 0 ? shared / normCur.length : 0;
   const isFreeTyping = normCur.length > 0 && firstTgt && firstTgt !== firstTyped && !(normCur.length >= 2 && overlapRatio >= 0.45);
 
+  const isMultiWordEn = lang === "en" && /[A-Za-z]/.test(tgt) && tgt.trim().split(/\s+/).length >= 2;
+  const showInlineGoalGloss = isMultiWordEn && (kind === "copy" || goalHintLevel >= 2);
+  let charStates = null;
   if (isFreeTyping || !trimmed) {
-    charsEl.innerHTML = [...tgt].map((ch) => `<span class="tt-ch-pending">${escapeHtml(ch)}</span>`).join("");
     $("metricAcc").textContent = isFreeTyping ? "自由輸入" : "100%";
   } else {
     const cmp = compareTypingProgress(tgt, typed, { loose: true, lang });
-    charsEl.innerHTML = [...tgt].map((ch, i) => {
-      const st = cmp.states[i] || "pending";
-      const cls = st === "ok" ? "tt-ch-ok" : st === "err" ? "tt-ch-err" : "tt-ch-pending";
-      return `<span class="${cls}">${escapeHtml(ch)}</span>`;
-    }).join("");
+    charStates = cmp.states || [];
     $("metricAcc").textContent = `${cmp.accuracy}%`;
   }
 
-  const isMultiWordEn = lang === "en" && /[A-Za-z]/.test(tgt) && tgt.trim().split(/\s+/).length >= 2;
+  if (showInlineGoalGloss) {
+    const pairs = buildEnGlossPairs(tgt);
+    let cursor = 0;
+    const colsHtml = pairs.map(({ en, zh, isBlank }) => {
+      const startAt = tgt.indexOf(en, cursor);
+      const safeStart = startAt >= 0 ? startAt : cursor;
+      const charsHtml = [...en].map((ch, k) => {
+        const st = charStates ? (charStates[safeStart + k] || "pending") : "pending";
+        const cls = st === "ok" ? "tt-ch-ok" : st === "err" ? "tt-ch-err" : "tt-ch-pending";
+        return `<span class="${cls}">${escapeHtml(ch)}</span>`;
+      }).join("");
+      cursor = safeStart + en.length;
+      const g = String(zh || "").trim().replace(/[？?！!。，]+$/, "");
+      const zCls = g ? (isBlank ? " is-blank" : "") : " is-empty";
+      return `<div class="tt-wa-col"><span class="tt-wa-en tt-wa-goal-en">${charsHtml}</span><span class="tt-wa-zh${zCls}">${escapeHtml(g || "　")}</span></div>`;
+    }).join("");
+    charsEl.innerHTML = `<div class="tt-wa-box tt-wa-goal">${colsHtml}</div>`;
+    zhSubEl.classList.add("hidden");
+    zhSubEl.innerHTML = "";
+    return;
+  }
+
+  charsEl.innerHTML = [...tgt].map((ch, i) => {
+    const st = charStates ? (charStates[i] || "pending") : "pending";
+    const cls = st === "ok" ? "tt-ch-ok" : st === "err" ? "tt-ch-err" : "tt-ch-pending";
+    return `<span class="${cls}">${escapeHtml(ch)}</span>`;
+  }).join("");
+
   const cleanZhSub = String(currentGoal.zhSub || "").trim();
   const hasDistinctZhSub = cleanZhSub && cleanZhSub.toLowerCase() !== tgt.trim().toLowerCase();
   if (lang === "en" && (kind === "cloze" || !isMultiWordEn)) {
@@ -1527,9 +1551,6 @@ function renderGoalSentence(typed = "") {
       zhSubEl.classList.add("hidden");
       zhSubEl.innerHTML = "";
     }
-  } else if (isMultiWordEn && (kind === "copy" || goalHintLevel >= 2)) {
-    zhSubEl.innerHTML = `<div class="tt-wa-box tt-wa-compact">${buildGlossColsHtml(buildEnGlossPairs(tgt))}</div>`;
-    zhSubEl.classList.remove("hidden");
   } else if (lang === "en" && hasDistinctZhSub) {
     zhSubEl.textContent = cleanZhSub;
     zhSubEl.classList.remove("hidden");
