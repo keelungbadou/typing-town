@@ -216,7 +216,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "Hi! How are you today?",
       zhSub: "嗨！你今天好嗎？",
-      wordAlign: { en: ["Hi!", "How", "are", "you", "today?"], zh: ["嗨！", "你", "今天", "好嗎？"], pairs: [[0, 0], [1, 3], [3, 1], [4, 2]] },
+      wordAlign: { en: ["Hi!", "How", "are", "you", "today?"], zh: ["嗨", "好嗎", "你", "今天"], pairs: [[0, 0], [1, 1], [3, 2], [4, 3]] },
       hintWords: "I am happy. / I am fine.",
       keywords: ["happy", "fine", "good", "great", "ok", "tired", "sad", "i am", "i'm"],
       sample: "I am happy today.",
@@ -236,7 +236,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "What do you want to eat?",
       zhSub: "你想要吃什麼？",
-      wordAlign: { en: ["What", "do", "you", "want", "to eat?"], zh: ["你", "想要", "吃", "什麼？"], pairs: [[0, 3], [2, 0], [3, 1], [4, 2]] },
+      wordAlign: { en: ["What", "do", "you", "want to", "eat?"], zh: ["你", "想", "吃", "什麼"], pairs: [[0, 3], [2, 0], [3, 1], [4, 2]] },
       hintWords: "I want bread. / I want cake.",
       keywords: ["want", "bread", "cake", "apple", "egg", "rice", "soup", "milk", "pizza", "cookie", "banana"],
       sample: "I want some bread.",
@@ -305,7 +305,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "Who do you want to write a card to?",
       zhSub: "你想寫卡片給誰呢？",
-      wordAlign: { en: ["Who", "do", "you", "want to", "write", "a card", "to?"], zh: ["你", "想", "寫", "卡片", "給", "誰呢？"], pairs: [[0, 5], [2, 0], [3, 1], [4, 2], [5, 3], [6, 4]] },
+      wordAlign: { en: ["Who", "do", "you", "want to", "write", "a card", "to?"], zh: ["你", "想", "寫", "卡片", "給", "誰"], pairs: [[0, 5], [2, 0], [3, 1], [4, 2], [5, 3], [6, 4]] },
       hintWords: "my mom / my dad / my friend",
       keywords: ["mom", "dad", "friend", "teacher", "sister", "brother", "grandma", "grandpa", "to"],
       sample: "I want to write to my mom.",
@@ -325,7 +325,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "Can you swim or run fast?",
       zhSub: "你會游泳或跑很快嗎？",
-      wordAlign: { en: ["Can", "you", "swim", "or", "run", "fast?"], zh: ["你", "會", "游泳", "或", "跑", "很快", "嗎？"], pairs: [[0, 1], [1, 0], [2, 2], [3, 3], [4, 4], [5, 5]] },
+      wordAlign: { en: ["Can", "you", "swim", "or", "run", "fast?"], zh: ["你", "會", "游泳", "或", "跑", "很快"], pairs: [[0, 1], [1, 0], [2, 2], [3, 3], [4, 4], [5, 5]] },
       hintWords: "Yes, I can. / I can run fast.",
       keywords: ["yes", "no", "can", "can't", "swim", "run", "jump", "dance", "sing"],
       sample: "Yes, I can run fast.",

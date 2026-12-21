@@ -4216,6 +4216,22 @@ body.zhuyin-on .tt-goal-chars.is-long {
   border-color: transparent;
   background: transparent;
 }
+.tt-wa-compact {
+  gap: 5px 8px;
+  padding: 4px 0 0;
+}
+.tt-wa-compact .tt-wa-en {
+  font-size: 0.92rem;
+  color: #46505e;
+}
+.tt-wa-compact .tt-wa-zh {
+  font-size: 0.72rem;
+  padding: 0 7px;
+  min-height: 1.28em;
+}
+.tt-wa-center {
+  justify-content: center;
+}
 .tt-dlg-lang-btn.is-locked {
   opacity: 0.85;
   cursor: not-allowed;

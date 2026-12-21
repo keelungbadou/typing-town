@@ -21,6 +21,7 @@ import {
   resolveStudentGrade,
   buildLocalFallbackReply,
 } from "./town_data.js";
+import { buildEnGlossPairs } from "./en_gloss.js";
 import {
   compareTypingProgress,
   classifyTypingIntent,
@@ -536,6 +537,16 @@ function startGodzillaMinigame() {
   godzillaChant = pool[Math.floor(Math.random() * pool.length)] || (godzillaChantLang === "en" ? "Go home monster" : "吉古拉快回家");
   godzillaSecLeft = 45;
   $("godzillaTarget").textContent = godzillaChant;
+  const gzGloss = $("godzillaGlossBox");
+  if (gzGloss) {
+    if (godzillaChantLang === "en") {
+      gzGloss.innerHTML = buildGlossColsHtml(buildEnGlossPairs(godzillaChant));
+      gzGloss.classList.remove("hidden");
+    } else {
+      gzGloss.classList.add("hidden");
+      gzGloss.innerHTML = "";
+    }
+  }
   $("godzillaTimerBadge").textContent = `${godzillaSecLeft} 秒`;
   $("godzillaInput").value = "";
   $("godzillaFeedback").textContent = godzillaChantLang === "en" ? "🇬🇧 英文挑戰！趕跑可拿 1.5 倍獎勵（+38🪙 / +30 XP）" : "";
@@ -1205,6 +1216,7 @@ function renderRentModal() {
   bodyEl.innerHTML = `
     <div class="tt-field-status"><span>${rentGoalLang === "en" ? "🇬🇧 英文收租（×1.5！）" : "💰 可領租金"}</span><span style="color:#246f53; font-weight:800;">+${Math.round(info.rent * rentBonus)} 🪙 · +${Math.round(info.xp * rentBonus)} XP</span></div>
     <div class="tt-field-goal">${escapeHtml(rentGoalSentence)}</div>
+    ${rentGoalLang === "en" ? `<div class="tt-wa-box tt-wa-compact tt-wa-center">${buildGlossColsHtml(buildEnGlossPairs(rentGoalSentence))}</div>` : ""}
   `;
 }
 
@@ -1471,43 +1483,71 @@ function renderGoalSentence(typed = "") {
     $("metricAcc").textContent = `${cmp.accuracy}%`;
   }
 
-  const showZhSub = lang === "en" && currentGoal.zhSub && currentGoal.zhSub.trim().toLowerCase() !== tgt.trim().toLowerCase();
+  const showZhSub = lang === "en" && currentGoal.sentence && /[A-Za-z]/.test(tgt) && (kind === "copy" || goalHintLevel >= 2);
   if (showZhSub) {
+    zhSubEl.innerHTML = `<div class="tt-wa-box tt-wa-compact">${buildGlossColsHtml(buildEnGlossPairs(tgt))}</div>`;
+    zhSubEl.classList.remove("hidden");
+  } else if (lang === "en" && currentGoal.zhSub && kind !== "cloze" && currentGoal.zhSub.trim().toLowerCase() !== tgt.trim().toLowerCase()) {
     zhSubEl.textContent = currentGoal.zhSub;
     zhSubEl.classList.remove("hidden");
   } else {
     zhSubEl.classList.add("hidden");
+    zhSubEl.innerHTML = "";
   }
 }
 
-function renderWordAlign(wa) {
+function buildGlossColsHtml(pairs) {
+  return (pairs || []).map(({ en, zh }) => {
+    const g = String(zh || "").trim().replace(/[？?！!。，]+$/, "");
+    return `<div class="tt-wa-col"><span class="tt-wa-en">${escapeHtml(en)}</span><span class="tt-wa-zh${g ? "" : " is-empty"}">${escapeHtml(g || "　")}</span></div>`;
+  }).join("");
+}
+
+function renderWordAlign(wa, fullText = "") {
   const box = $("npcWordAlignBox");
   if (!box) return false;
-  if (!wa || !Array.isArray(wa.en) || !Array.isArray(wa.zh) || !Array.isArray(wa.pairs) || !wa.pairs.length) {
-    box.classList.add("hidden");
-    box.innerHTML = "";
-    return false;
+  const cleanFull = String(fullText || "").trim();
+  const hasCurated = wa && Array.isArray(wa.en) && Array.isArray(wa.zh) && Array.isArray(wa.pairs) && wa.pairs.length;
+  if (hasCurated) {
+    const waText = wa.en.join(" ").replace(/\s+/g, " ").trim().toLowerCase();
+    const cmpFull = cleanFull.replace(/\s+/g, " ").trim().toLowerCase();
+    if (!cmpFull || waText === cmpFull) {
+      const enToZh = new Map();
+      wa.pairs.forEach(([ei, zi]) => {
+        const raw = String(wa.zh[zi] || "").trim().replace(/[？?！!。，]+$/, "");
+        if (raw) enToZh.set(ei, raw);
+      });
+      box.innerHTML = buildGlossColsHtml(wa.en.map((w, i) => ({ en: w, zh: enToZh.get(i) || "" })));
+      box.classList.remove("hidden");
+      return true;
+    }
   }
-  const enToZh = new Map();
-  wa.pairs.forEach(([ei, zi]) => {
-    const raw = String(wa.zh[zi] || "").trim().replace(/[？?！!。，]+$/, "");
-    if (raw) enToZh.set(ei, raw);
-  });
-  box.innerHTML = wa.en.map((w, i) => {
-    const gloss = enToZh.get(i) || "";
-    return `<div class="tt-wa-col"><span class="tt-wa-en">${escapeHtml(w)}</span><span class="tt-wa-zh${gloss ? "" : " is-empty"}">${escapeHtml(gloss || "　")}</span></div>`;
-  }).join("");
-  box.classList.remove("hidden");
-  return true;
+  if (cleanFull && /[A-Za-z]/.test(cleanFull)) {
+    const autoPairs = buildEnGlossPairs(cleanFull);
+    if (autoPairs.length) {
+      box.innerHTML = buildGlossColsHtml(autoPairs);
+      box.classList.remove("hidden");
+      return true;
+    }
+  }
+  box.classList.add("hidden");
+  box.innerHTML = "";
+  return false;
+}
+
+function renderNpcReplyLine(text, wordAlign = null, lang = activeChatLang) {
+  const mainReply = String(text || "");
+  const replyEl = $("npcReplyText");
+  if (replyEl) replyEl.textContent = mainReply;
+  const hasWordAlign = lang === "en" && renderWordAlign(wordAlign, mainReply);
+  if (replyEl) replyEl.classList.toggle("hidden", hasWordAlign);
+  return hasWordAlign;
 }
 
 function applyDialoguePayload(data) {
   const mainReply = String(data.npcReply || "");
-  const replyEl = $("npcReplyText");
   const zhEl = $("npcReplyZh");
-  replyEl.textContent = mainReply;
-  const hasWordAlign = activeChatLang === "en" && renderWordAlign(data.wordAlign);
-  replyEl.classList.toggle("hidden", hasWordAlign);
+  const hasWordAlign = renderNpcReplyLine(mainReply, data.wordAlign, activeChatLang);
   const showReplyZh = !hasWordAlign && activeChatLang === "en" && data.npcReplyZh && String(data.npcReplyZh).trim().toLowerCase() !== mainReply.trim().toLowerCase();
   if (showReplyZh) {
     zhEl.textContent = data.npcReplyZh;
@@ -2566,9 +2606,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
     preloadedAiPayload = await fetchNpcDialogue(reqLandmark, val, nextTurnLangTry, { questionText: prevQuestionText });
     if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
     if (preloadedAiPayload?.pass === false) {
-      renderWordAlign(null);
-      $("npcReplyText").classList.remove("hidden");
-      $("npcReplyText").textContent = String(preloadedAiPayload.npcReply || "再多想一下喔！");
+      renderNpcReplyLine(String(preloadedAiPayload.npcReply || "再多想一下喔！"), null, lang);
       setFeedback(preloadedAiPayload.hint ? `💡 提示：${preloadedAiPayload.hint}` : "再試著修正或補充想法送出看看喔！", true);
       renderPortrait(reqLandmark, "think");
       return;
@@ -2604,9 +2642,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
         if (aiRes?.source !== "local") {
           if (aiRes?.pass === false) {
-            renderWordAlign(null);
-            $("npcReplyText").classList.remove("hidden");
-            $("npcReplyText").textContent = String(aiRes.npcReply || "再想一想空格裡應該填什麼喔！");
+            renderNpcReplyLine(String(aiRes.npcReply || "再想一想空格裡應該填什麼喔！"), null, lang);
             setFeedback(aiRes.hint ? `💡 提示：${aiRes.hint}` : "再試一次或點「💡 提示」喔！", true);
             renderPortrait(reqLandmark, "think");
             return;
@@ -2664,9 +2700,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
         if (aiRes?.source !== "local") {
           if (aiRes?.pass === false) {
-            renderWordAlign(null);
-            $("npcReplyText").classList.remove("hidden");
-            $("npcReplyText").textContent = String(aiRes.npcReply || "再多想一下喔！");
+            renderNpcReplyLine(String(aiRes.npcReply || "再多想一下喔！"), null, lang);
             setFeedback(aiRes.hint ? `💡 提示：${aiRes.hint}` : "再試著修正或補充想法送出看看喔！", true);
             renderPortrait(reqLandmark, "think");
             return;
