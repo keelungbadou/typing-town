@@ -10661,6 +10661,14 @@
       const d = dolls[myIndex];
       const b = ZONE_BOUNDS[zoneKey];
       if (!d || !b) return false;
+      if (zoneKey === "dais" || (d.item?.isChampion && zoneKey === "plaza")) {
+        d.root.position.set(0, 1.0, -5.2);
+        d.target = new THREE.Vector3(0, 1.0, -5.2);
+        targetFocus.set(0, 4.0, -5.6);
+        d.hopBoost = 0.6;
+        wake();
+        return true;
+      }
       const spot = findClearNear(b.cx, b.cz, 10) || new THREE.Vector3(b.cx, 0, b.cz);
       d.root.position.set(spot.x, bridgeHeightAt(spot.x, spot.z), spot.z);
       targetFocus.set(

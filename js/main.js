@@ -191,7 +191,16 @@ function ensureProfileDefaults(p) {
   p.unlockedFarmPlots = p.unlockedPlots.filter(Boolean).length;
   if (p.visitTickets === undefined) p.visitTickets = 0;
   p.visitTickets = Math.max(0, Number(p.visitTickets) || 0);
-  if (p.zhuyin === undefined) p.zhuyin = true;
+  const stuGrade = resolveStudentGrade(p.className);
+  if (p.zhuyin === undefined) {
+    p.zhuyin = !(p.role === "student" && stuGrade >= 4);
+    if (p.role === "student" && stuGrade >= 4) p.zhuyinGradeAutoMigrated = true;
+  } else if (!p.zhuyinGradeAutoMigrated && p.role === "student" && stuGrade >= 4) {
+    // 4 年級以上自動切換為非注音（Noto Serif TC），後續學生仍可手動切回
+    p.zhuyin = false;
+    p.zhuyinGradeAutoMigrated = true;
+  }
+  if (p.aiMode === undefined) p.aiMode = false;
   if (![1, 2, 3, 4, 5].includes(Number(p.difficulty))) p.difficulty = 1;
   if (!p.weakChars) p.weakChars = {};
   if (!p.affinity) p.affinity = {};
@@ -369,8 +378,13 @@ function renderHud() {
   syncDlgLangUi();
   const zOn = profile.zhuyin !== false;
   document.body.classList.toggle("zhuyin-on", zOn);
+  document.body.classList.toggle("serif-tc", !zOn);
   $("btnZhuyinToggle").classList.toggle("active", zOn);
   $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音：開" : "ㄅ 注音：關";
+  const aiOn = Boolean(profile.aiMode) && !isGuestProfile(profile);
+  $("btnAiModeToggle")?.classList.toggle("active", aiOn);
+  if ($("aiModeToggleLabel")) $("aiModeToggleLabel").textContent = aiOn ? "🤖 AI：開" : "🤖 AI：關";
+  syncDlgAiUi();
   $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
   const perfOverride = localStorage.getItem("tt_admin_perf_tier") || "auto";
   const perfLabels = { auto: "自動", smooth: "流暢", standard: "標準", high: "高畫質" };
@@ -434,11 +448,31 @@ function getTodayDateKey() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+function getEnRatioByGrade(grade = 3) {
+  const g = [3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3;
+  return { 3: 0.25, 4: 0.4, 5: 0.56, 6: 0.67 }[g];
+}
+
 function resolveTurnLang(turnIdx = 0) {
   const mode = townSettings?.classLangMode || "free";
   if (mode === "en_only") return "en";
-  if (mode === "bilingual" && turnIdx >= 2) return "en";
-  return profile?.lang === "en" ? "en" : "zh";
+  if (profile?.lang === "en") return "en";
+  const grade = resolveStudentGrade(profile?.className);
+  // 依年段調整中英文出題比重（5 年級 ~56%、6 年級 ~67%，皆超過 50%）
+  if (grade === 3) return (turnIdx % 4 === 3) ? "en" : "zh";
+  if (grade === 4) return [1, 4].includes(turnIdx % 5) ? "en" : "zh";
+  if (grade === 5) return [0, 2, 4, 6, 8].includes(turnIdx % 9) ? "en" : "zh";
+  return (turnIdx % 3 !== 0) ? "en" : "zh";
+}
+
+function syncDlgAiUi() {
+  const btn = $("btnDlgAiToggle");
+  if (!btn) return;
+  const isGuest = isGuestProfile(profile);
+  const aiOn = Boolean(profile?.aiMode) && !isGuest;
+  btn.classList.toggle("is-on", aiOn);
+  btn.classList.toggle("is-locked", isGuest);
+  btn.textContent = isGuest ? "🤖 AI：試玩關" : (aiOn ? "🤖 AI：開" : "🤖 AI：關");
 }
 
 function syncDlgLangUi() {
@@ -481,7 +515,8 @@ function startGodzillaMinigame() {
   if (!modal || !modal.classList.contains("hidden")) return;
   if (panelOpen) closeTypingPanel();
   const mode = townSettings?.classLangMode || "free";
-  godzillaChantLang = (mode === "en_only" || Math.random() < 0.35) ? "en" : "zh";
+  const enRatio = getEnRatioByGrade(resolveStudentGrade(profile?.className));
+  godzillaChantLang = (mode === "en_only" || Math.random() < enRatio) ? "en" : "zh";
   const pool = godzillaChantLang === "en" ? GODZILLA_CHANTS_EN : GODZILLA_CHANTS;
   godzillaChant = pool[Math.floor(Math.random() * pool.length)] || (godzillaChantLang === "en" ? "Go home monster" : "吉古拉快回家");
   godzillaSecLeft = 45;
@@ -732,7 +767,11 @@ async function mountTown(visitTown = null) {
 
   if (plaza) {
     plaza.applyTimeOfDay?.(TIME_MODES[timeIdx]);
-    plaza.teleportPlayerToZone?.("plaza");
+    if (items[0]?.isChampion) {
+      plaza.teleportPlayerToZone?.("dais");
+    } else {
+      plaza.teleportPlayerToZone?.("plaza");
+    }
     if (!isVisiting) plaza.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
     else plaza.setFarmPlotsVisual?.(visitTown.farmPlots || [null, null, null, null, null], getUnlockedPlots(visitTown));
     buildBuildingMarkers();
@@ -1280,8 +1319,8 @@ async function fetchNpcDialogue(landmark, userText = "", langOverride = "") {
   const tod = TIME_MODES[timeIdx];
   const weakChars = getTopWeakChars(3);
 
-  // 試玩模式絕不連線 AI，一律使用內建豐富句庫！
-  if (isGuestProfile(profile)) {
+  // 試玩模式或關閉 AI 模式時，一律使用內建豐富教學題庫（零延遲且不耗 AI 額度）！
+  if (isGuestProfile(profile) || !profile?.aiMode) {
     return buildLocalFallbackReply({ landmark, lang, difficulty, grade, userText, weakChars });
   }
 
@@ -2554,7 +2593,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const nextTurnIdx = shopChatTurns + 1;
   const nextTurnLang = resolveTurnLang(nextTurnIdx);
   let payload;
-  if (isFreeTyping && !isGuestProfile(profile) && !containsProfanity(val)) {
+  if (isFreeTyping && !isGuestProfile(profile) && profile?.aiMode && !containsProfanity(val)) {
     // 只有正式帳號、通過安全檢查且學生打出「非預設句子」時才呼叫 AI 回應！
     setFeedback("✨ 店長正在接話…");
     renderPortrait(reqLandmark, "think");
@@ -3138,6 +3177,17 @@ async function enterTownWithProfile(p) {
     if (!profile.seenGuide) openGuideModal(0);
     else handleDailyCheckIn();
   }, 650);
+  if (sessionStorage.getItem("tt_reenter_fs") === "1") {
+    try { sessionStorage.removeItem("tt_reenter_fs"); } catch {}
+    showToast("✅ 已更新至最新版！點一下畫面即可恢復全螢幕", 4000);
+    const reenterOnce = () => {
+      enterAppFullscreen();
+      window.removeEventListener("pointerdown", reenterOnce, true);
+      window.removeEventListener("keydown", reenterOnce, true);
+    };
+    window.addEventListener("pointerdown", reenterOnce, { once: true, capture: true });
+    window.addEventListener("keydown", reenterOnce, { once: true, capture: true });
+  }
 }
 
 let guideIdx = 0;
@@ -4129,6 +4179,7 @@ function bindEvents() {
         landmark: activeLandmark,
         lang: activeChatLang,
         difficulty: getAutoDifficulty(),
+        grade: resolveStudentGrade(profile?.className),
         weakChars: getTopWeakChars(3),
       }));
       if (activeChatLang === "en") showToast("🇬🇧 已切換英文模式：金幣／XP ×1.5 加成！", 2400);
@@ -4140,9 +4191,25 @@ function bindEvents() {
   $("btnZhuyinToggle").addEventListener("click", async () => {
     if (!profile) return;
     profile.zhuyin = profile.zhuyin === false;
+    profile.zhuyinGradeAutoMigrated = true;
     await saveProfile(profile);
     renderHud();
+    if (panelOpen) renderGoalSentence($("typingInput").value);
+    showToast(profile.zhuyin ? "已開啟注音字體（Bpmf Huninn）" : "已切換為 Noto Serif TC 字體");
   });
+  const handleToggleAiMode = async () => {
+    if (!profile) return;
+    if (isGuestProfile(profile)) {
+      showToast("🤖 試玩模式使用內建題庫，登入正式帳號即可切換 AI 模式！");
+      return;
+    }
+    profile.aiMode = !profile.aiMode;
+    await saveProfile(profile);
+    renderHud();
+    showToast(profile.aiMode ? "🤖 已開啟 AI 對話模式（自由發問會呼叫 AI）" : "📚 已關閉 AI 模式（使用內建 1,145 題教學題庫）");
+  };
+  $("btnAiModeToggle")?.addEventListener("click", handleToggleAiMode);
+  $("btnDlgAiToggle")?.addEventListener("click", handleToggleAiMode);
 
   $("btnTimeCycle").addEventListener("click", () => {
     timeIdx = (timeIdx + 1) % TIME_MODES.length;
@@ -4275,6 +4342,7 @@ function wireAppConfirmModal() {
     } catch {}
     const url = new URL(location.href);
     url.searchParams.set("refresh", String(Date.now()));
+    try { sessionStorage.setItem("tt_reenter_fs", "1"); } catch {}
     location.replace(url.toString());
   });
 

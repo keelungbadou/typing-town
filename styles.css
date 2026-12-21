@@ -147,6 +147,21 @@ html, body.tt-body {
 .tt-bonus-tip { font-size: 0.9rem; }
 .tt-coin-reward { font-size: 0.98rem; }
 
+body.serif-tc,
+body.serif-tc *:not(#versionBadge):not(#adminFpsBadge):not(code):not(pre) {
+  font-family: 'Noto Serif TC', 'Noto Sans TC', serif !important;
+}
+body.serif-tc input::placeholder,
+body.serif-tc textarea::placeholder {
+  font-family: 'Noto Serif TC', 'Noto Sans TC', serif !important;
+}
+body.serif-tc .tt-npc-reply {
+  line-height: 1.75;
+}
+body.serif-tc .tt-goal-chars {
+  letter-spacing: 0.04em;
+}
+
 body.zhuyin-on,
 body.zhuyin-on *:not(#versionBadge):not(#adminFpsBadge):not(code):not(pre) {
   font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
@@ -4131,6 +4146,11 @@ body.zhuyin-on .tt-goal-chars.is-long {
   background: #1f5c4e;
   color: #fffdf8;
   border-color: #1f5c4e;
+}
+.tt-dlg-ai-btn.is-on {
+  background: #4f5e9a;
+  color: #fffdf8;
+  border-color: #4f5e9a;
 }
 .tt-dlg-lang-btn.is-locked {
   opacity: 0.85;
