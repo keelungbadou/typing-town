@@ -1552,7 +1552,7 @@ function renderNpcReplyLine(text, wordAlign = null, lang = activeChatLang) {
   const mainReply = String(text || "");
   const replyEl = $("npcReplyText");
   if (replyEl) replyEl.textContent = mainReply;
-  const hasWordAlign = lang === "en" && renderWordAlign(wordAlign, mainReply);
+  const hasWordAlign = lang === "en" ? renderWordAlign(wordAlign, mainReply) : (renderWordAlign(null), false);
   if (replyEl) replyEl.classList.toggle("hidden", hasWordAlign);
   return hasWordAlign;
 }
@@ -2473,6 +2473,8 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
 
   $("npcPlace").textContent = `${landmark.icon} ${landmark.nameZh}`;
   $("npcReplyZh").classList.add("hidden");
+  renderWordAlign(null);
+  $("npcReplyText")?.classList.remove("hidden");
   $("npcBonusTip").classList.add("hidden");
   setFeedback("");
 
