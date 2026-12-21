@@ -559,7 +559,7 @@ function bindEvents() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ action: "logout" }),
+      body: JSON.stringify({ action: "logout", scope: "admin" }),
     }).catch(() => {});
     location.reload();
   });

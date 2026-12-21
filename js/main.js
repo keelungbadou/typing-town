@@ -3377,6 +3377,34 @@ function toggleLeaderboardDrawer() {
   renderLeaderboardDrawer(0);
 }
 
+function filterBoardForAdminPreview(rawList) {
+  const list = Array.isArray(rawList) ? rawList : [];
+  const pg = getAdminPreviewGrade();
+  if (!pg || profile?.role !== "admin") return { list, previewGrade: 0 };
+  const normCls = (c) => {
+    const s = String(c || "").trim();
+    const m = s.match(/^(\d+)\s*年\s*(\d+)\s*班?$/);
+    if (m) return `${m[1]}${String(m[2]).padStart(2, "0")}`;
+    return s;
+  };
+  const sb = townSettings?.sandboxes;
+  if (sb?.enabled && Array.isArray(sb.groups) && sb.groups.length) {
+    const matchedGroups = sb.groups.filter((g) => Array.isArray(g.classes) && g.classes.some((c) => String(c).startsWith(String(pg))));
+    if (matchedGroups.length) {
+      const allowed = new Set();
+      matchedGroups.forEach((g) => g.classes.forEach((c) => allowed.add(normCls(c))));
+      return {
+        list: list.filter((p) => p && allowed.has(normCls(p.className))),
+        previewGrade: pg,
+      };
+    }
+  }
+  return {
+    list: list.filter((p) => p && normCls(p.className).startsWith(String(pg))),
+    previewGrade: pg,
+  };
+}
+
 // 完全比照國中會考複習網排行榜樣式（分頁、獎牌、階級徽章、我標籤）
 async function renderLeaderboardDrawer(pageOverride = 0) {
   const drawer = $("leaderboardListDrawer");
@@ -3384,11 +3412,12 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
   if (!drawer._lbCache) {
     drawer.innerHTML = `<div class="lb-drawer-head"><span>🏆 努力值排行榜</span></div><div class="lb-drawer-empty">載入中…</div>`;
   }
-  const allList = await fetchLeaderboard(profile);
-  if (Array.isArray(allList)) {
-    lastLeaderboardCache = allList;
-    if (syncSelfFromServerBoard(allList)) renderHud();
+  const fetchedList = await fetchLeaderboard(profile);
+  if (Array.isArray(fetchedList)) {
+    lastLeaderboardCache = fetchedList;
+    if (syncSelfFromServerBoard(fetchedList)) renderHud();
   }
+  const { list: allList, previewGrade } = filterBoardForAdminPreview(fetchedList);
   const { map: lbRankMap, total: lbTotal } = buildStandingRankMap(allList);
   drawer._lbCache = allList;
   const PAGE_SIZE = 8;
@@ -3401,7 +3430,7 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
 
   drawer.innerHTML = `
     <div class="lb-drawer-head">
-      <span>🏆 努力值排行榜（共 ${allList.length} 人）</span>
+      <span>🏆 努力值排行榜（${previewGrade ? `預覽 ${previewGrade} 年級 · ` : ""}共 ${allList.length} 人）</span>
       <button type="button" class="tt-icon-btn" id="btnCloseLbDrawer" aria-label="關閉">✕</button>
     </div>
     <div class="lb-drawer-body">
@@ -4554,6 +4583,9 @@ function bindEvents() {
     if (next >= 4) profile.zhuyin = false;
     else if (next === 0 || next === 3) profile.zhuyin = true;
     renderHud();
+    if ($("leaderboardListDrawer") && !$("leaderboardListDrawer").classList.contains("hidden")) {
+      renderLeaderboardDrawer(0);
+    }
     if (next === 0) {
       showToast("🎒 已恢復「管理員預設」身分", 2600);
     } else {

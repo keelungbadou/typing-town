@@ -2,9 +2,11 @@
 import crypto from "node:crypto";
 import {
   clearSessionCookie,
+  clearAdminSessionCookie,
   defaultPlayer,
   getAdminCredentials,
   getSession,
+  getAdminSession,
   hashPassword,
   isRtdbConfigured,
   rtdbGet,
@@ -12,6 +14,7 @@ import {
   safeEqualStr,
   sanitizePublicPlayer,
   setSessionCookie,
+  setAdminSessionCookie,
   signSession,
   verifyPassword,
 } from "./_firebase.js";
@@ -62,7 +65,17 @@ export default async function handler(req, res) {
   const action = String(body.action || "");
 
   if (action === "logout") {
-    clearSessionCookie(res);
+    const scope = String(body.scope || "");
+    if (scope === "admin") {
+      clearAdminSessionCookie(res);
+    } else if (scope === "all") {
+      clearSessionCookie(res);
+      clearAdminSessionCookie(res);
+    } else {
+      const cur = getSession(req);
+      clearSessionCookie(res);
+      if (cur?.role === "admin" || !cur) clearAdminSessionCookie(res);
+    }
     return res.status(200).json({ ok: true });
   }
 
@@ -83,7 +96,8 @@ export default async function handler(req, res) {
       if (existing) profile = { ...profile, ...existing, role: "admin" };
       else await rtdbSet(`players/${uid}`, profile).catch(() => {});
     }
-    setSessionCookie(res, signSession({ uid, role: "admin", displayName: profile.displayName }));
+    // 管理後台登入寫入獨立的 tt_admin_session Cookie，不覆蓋前台測試中的學生帳號！
+    setAdminSessionCookie(res, signSession({ uid, role: "admin", displayName: profile.displayName }));
     return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(profile) });
   }
 
@@ -110,7 +124,9 @@ export default async function handler(req, res) {
       const existing = await rtdbGet(`players/${uid}`, null).catch(() => null);
       if (existing) profile = { ...profile, ...existing, role: "admin" };
       else await rtdbSet(`players/${uid}`, profile);
-      setSessionCookie(res, signSession({ uid, role: "admin", displayName: profile.displayName }));
+      // 前台直接以管理員登入時，清掉可能殘留的學生 Cookie，並寫入獨立管理員 Cookie
+      clearSessionCookie(res);
+      setAdminSessionCookie(res, signSession({ uid, role: "admin", displayName: profile.displayName }));
       return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(profile) });
     }
 

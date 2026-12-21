@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import {
   defaultPlayer,
   getSession,
+  getAdminSession,
   hashPassword,
   isRtdbConfigured,
   isValidUid,
@@ -118,7 +119,8 @@ export default async function handler(req, res) {
 
       if (url.searchParams.get("backup") === "1") {
         res.setHeader("Cache-Control", "private, no-store");
-        if (!sess || sess.role !== "admin") {
+        const adm = getAdminSession(req);
+        if (!adm) {
           return res.status(403).json({ ok: false, error: "需要管理員權限" });
         }
         const rawPlayers = (await rtdbGet("players", {})) || {};
@@ -135,7 +137,8 @@ export default async function handler(req, res) {
 
       if (wantAdmin) {
         res.setHeader("Cache-Control", "private, no-store");
-        if (!sess || sess.role !== "admin") {
+        const adm = getAdminSession(req);
+        if (!adm) {
           return res.status(403).json({ ok: false, error: "需要管理員權限" });
         }
         return res.status(200).json({ ok: true, players: list, settings });
@@ -183,10 +186,10 @@ export default async function handler(req, res) {
     }
 
     if (req.method === "POST") {
-      const sess = getSession(req);
-      if (!sess) return res.status(401).json({ ok: false, error: "尚未登入" });
       const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
       const action = String(body.action || "save_self");
+      const sess = action.startsWith("admin_") ? (getAdminSession(req) || getSession(req)) : getSession(req);
+      if (!sess) return res.status(401).json({ ok: false, error: "尚未登入" });
 
       if (action === "admin_save_settings") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });

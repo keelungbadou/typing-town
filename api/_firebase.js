@@ -3,6 +3,7 @@
 import crypto from "node:crypto";
 
 const COOKIE_NAME = "tt_session";
+const ADMIN_COOKIE_NAME = "tt_admin_session";
 let _cachedToken = { accessToken: "", expiresAt: 0 };
 let _inFlight = null;
 let _cachedCreds = null;
@@ -165,32 +166,61 @@ export function verifySession(token) {
   }
 }
 
-export function getSession(req) {
+function readCookieToken(req, name) {
   const raw = req?.headers?.cookie || "";
-  let token = "";
   for (const part of raw.split(";")) {
     const i = part.indexOf("=");
-    if (i > -1 && part.slice(0, i).trim() === COOKIE_NAME) {
-      try { token = decodeURIComponent(part.slice(i + 1).trim()); } catch { token = part.slice(i + 1).trim(); }
-      break;
+    if (i > -1 && part.slice(0, i).trim() === name) {
+      try { return decodeURIComponent(part.slice(i + 1).trim()); } catch { return part.slice(i + 1).trim(); }
     }
   }
-  return verifySession(token);
+  return "";
+}
+
+function appendSetCookie(res, cookieStr) {
+  const prev = res.getHeader("Set-Cookie");
+  if (!prev) res.setHeader("Set-Cookie", cookieStr);
+  else if (Array.isArray(prev)) res.setHeader("Set-Cookie", [...prev, cookieStr]);
+  else res.setHeader("Set-Cookie", [String(prev), cookieStr]);
+}
+
+function buildCookieHeader(name, value, maxAge = null) {
+  const isProd = process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
+  const parts = [`${name}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax"];
+  if (maxAge !== null) parts.push(`Max-Age=${maxAge}`);
+  if (isProd) parts.push("Secure");
+  return parts.join("; ");
+}
+
+export function getSession(req) {
+  // 學生分頁優先讀 tt_session，若無則讀 tt_admin_session（避免開管理後台時蓋掉學生測試沙盒）
+  const stu = verifySession(readCookieToken(req, COOKIE_NAME));
+  if (stu) return stu;
+  return verifySession(readCookieToken(req, ADMIN_COOKIE_NAME));
+}
+
+export function getAdminSession(req) {
+  // 管理後台 API 優先讀 tt_admin_session（讓後台與前台學生測試分頁可同時運作互不覆蓋）
+  const adm = verifySession(readCookieToken(req, ADMIN_COOKIE_NAME));
+  if (adm && adm.role === "admin") return adm;
+  const main = verifySession(readCookieToken(req, COOKIE_NAME));
+  return main && main.role === "admin" ? main : null;
 }
 
 export function setSessionCookie(res, token) {
-  const isProd = process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
-  // Session cookie（不設 Max-Age）：關閉視窗／瀏覽器即失效，避免共用電腦下一節誤用上一位帳號
-  const parts = [`${COOKIE_NAME}=${encodeURIComponent(token)}`, "Path=/", "HttpOnly", "SameSite=Lax"];
-  if (isProd) parts.push("Secure");
-  res.setHeader("Set-Cookie", parts.join("; "));
+  appendSetCookie(res, buildCookieHeader(COOKIE_NAME, encodeURIComponent(token)));
+}
+
+export function setAdminSessionCookie(res, token) {
+  appendSetCookie(res, buildCookieHeader(ADMIN_COOKIE_NAME, encodeURIComponent(token)));
 }
 
 export function clearSessionCookie(res) {
-  const isProd = process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
-  const parts = [`${COOKIE_NAME}=`, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"];
-  if (isProd) parts.push("Secure");
-  res.setHeader("Set-Cookie", parts.join("; "));
+  appendSetCookie(res, buildCookieHeader(COOKIE_NAME, "", 0));
+}
+
+export function clearAdminSessionCookie(res) {
+  appendSetCookie(res, buildCookieHeader(ADMIN_COOKIE_NAME, "", 0));
 }
 
 export function isValidUid(uid) {
