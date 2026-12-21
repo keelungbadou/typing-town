@@ -1483,12 +1483,25 @@ function renderGoalSentence(typed = "") {
     $("metricAcc").textContent = `${cmp.accuracy}%`;
   }
 
-  const showZhSub = lang === "en" && currentGoal.sentence && /[A-Za-z]/.test(tgt) && (kind === "copy" || goalHintLevel >= 2);
-  if (showZhSub) {
+  const isMultiWordEn = lang === "en" && /[A-Za-z]/.test(tgt) && tgt.trim().split(/\s+/).length >= 2;
+  const cleanZhSub = String(currentGoal.zhSub || "").trim();
+  const hasDistinctZhSub = cleanZhSub && cleanZhSub.toLowerCase() !== tgt.trim().toLowerCase();
+  if (lang === "en" && (kind === "cloze" || !isMultiWordEn)) {
+    const zhMeaning = hasDistinctZhSub
+      ? cleanZhSub
+      : (buildEnGlossPairs(tgt).find((p) => p.zh)?.zh || "");
+    if (zhMeaning) {
+      zhSubEl.innerHTML = `<span class="tt-wa-zh">中文：${escapeHtml(zhMeaning)}</span>`;
+      zhSubEl.classList.remove("hidden");
+    } else {
+      zhSubEl.classList.add("hidden");
+      zhSubEl.innerHTML = "";
+    }
+  } else if (isMultiWordEn && (kind === "copy" || goalHintLevel >= 2)) {
     zhSubEl.innerHTML = `<div class="tt-wa-box tt-wa-compact">${buildGlossColsHtml(buildEnGlossPairs(tgt))}</div>`;
     zhSubEl.classList.remove("hidden");
-  } else if (lang === "en" && currentGoal.zhSub && kind !== "cloze" && currentGoal.zhSub.trim().toLowerCase() !== tgt.trim().toLowerCase()) {
-    zhSubEl.textContent = currentGoal.zhSub;
+  } else if (lang === "en" && hasDistinctZhSub) {
+    zhSubEl.textContent = cleanZhSub;
     zhSubEl.classList.remove("hidden");
   } else {
     zhSubEl.classList.add("hidden");
