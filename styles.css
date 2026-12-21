@@ -4152,6 +4152,29 @@ body.zhuyin-on .tt-goal-chars.is-long {
   color: #fffdf8;
   border-color: #4f5e9a;
 }
+.tt-goal-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.tt-goal-hint-btn {
+  background: #fff5d8 !important;
+  border-color: rgba(210, 152, 48, 0.5) !important;
+  color: #7c4d0f !important;
+}
+.tt-goal-hint-btn:hover { background: #ffebc0 !important; }
+.tt-goal-mask {
+  color: #6b5b49;
+  letter-spacing: 0.08em;
+  font-size: 1.18rem;
+}
+.tt-goal-mask-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.9rem;
+  color: #5b6d66;
+}
 .tt-dlg-lang-btn.is-locked {
   opacity: 0.85;
   cursor: not-allowed;

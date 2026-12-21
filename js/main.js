@@ -86,6 +86,7 @@ let townSettings = {
 };
 let activeChatLang = "zh";
 let rentGoalLang = "zh";
+let goalHintLevel = 0;
 
 const keysDown = new Set();
 const hasCoarsePrimary = Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
@@ -200,6 +201,12 @@ function ensureProfileDefaults(p) {
     p.zhuyin = true;
   }
   if (p.aiMode === undefined) p.aiMode = false;
+  if (!p.eduStats || typeof p.eduStats !== "object") {
+    p.eduStats = { independentHits: 0, hintedHits: 0, enExpressHits: 0 };
+  }
+  p.eduStats.independentHits = Number(p.eduStats.independentHits || 0);
+  p.eduStats.hintedHits = Number(p.eduStats.hintedHits || 0);
+  p.eduStats.enExpressHits = Number(p.eduStats.enExpressHits || 0);
   if (![1, 2, 3, 4, 5].includes(Number(p.difficulty))) p.difficulty = 1;
   if (!p.weakChars) p.weakChars = {};
   if (!p.affinity) p.affinity = {};
@@ -1364,17 +1371,65 @@ async function fetchNpcDialogue(landmark, userText = "", langOverride = "") {
   return buildLocalFallbackReply({ landmark, lang, difficulty, grade, userText, weakChars });
 }
 
+function buildMaskedClozeLabel(answer, lang, hintLevel) {
+  const s = String(answer || "").trim();
+  if (!s) return "";
+  if (lang === "en") {
+    const chars = [...s];
+    if (hintLevel <= 0) return chars.map((c) => (/[a-zA-Z]/.test(c) ? "_" : c)).join(" ");
+    return chars.map((c, idx) => (idx === 0 || !/[a-zA-Z]/.test(c) ? c : "_")).join(" ");
+  }
+  const chars = [...s];
+  if (hintLevel <= 0) return chars.map(() => "＿").join(" ");
+  return chars.map((c, idx) => (idx === 0 ? c : "＿")).join(" ");
+}
+
 function renderGoalSentence(typed = "") {
   const box = $("goalBox");
   const charsEl = $("goalChars");
   const zhSubEl = $("goalZhSub");
+  const hintBtn = $("btnGoalHint");
   if (!currentGoal || !currentGoal.sentence) {
     box.classList.add("hidden");
+    hintBtn?.classList.add("hidden");
     return;
   }
   box.classList.remove("hidden");
   const lang = activeChatLang || profile?.lang || "zh";
   const tgt = currentGoal.sentence;
+  const kind = currentGoal.kind || "copy";
+  const isEduTask = kind === "cloze" || kind === "scenario";
+
+  // 4～6 年級教學模式：未點兩次「提示」前，不直接印出完整答案！
+  if (hintBtn) {
+    hintBtn.classList.toggle("hidden", !isEduTask || goalHintLevel >= 2);
+    hintBtn.textContent = goalHintLevel === 0 ? "💡 提示" : "💡 看參考答案";
+  }
+  if (isEduTask && goalHintLevel < 2) {
+    if (kind === "cloze") {
+      const ans = String(currentGoal.answer || tgt).trim();
+      const masked = buildMaskedClozeLabel(ans, lang, goalHintLevel);
+      const lenNote = lang === "en" ? `${ans.replace(/\s+/g, "").length} 個字母` : `${ans.length} 個字`;
+      const lead = goalHintLevel === 0 ? "填入空格答案" : `首字提示（共 ${lenNote}）`;
+      charsEl.innerHTML = `<span class="tt-goal-mask">${escapeHtml(masked)}</span><span class="tt-goal-mask-sub">${escapeHtml(lead)}・直接輸入答案送出</span>`;
+    } else {
+      const hw = currentGoal.hintWords || "";
+      const sub = goalHintLevel === 0
+        ? (hw ? `關鍵提示：${hw}` : "請用自己的話想想看再送出")
+        : (hw ? `思考方向：${hw}（點再一次可看參考說法）` : "試著寫出一句完整想法（點再一次可看參考說法）");
+      charsEl.innerHTML = `<span class="tt-goal-mask">${lang === "en" ? "✍️ Answer in your own words!" : "✍️ 請用自己的話回答喔！"}</span><span class="tt-goal-mask-sub">${escapeHtml(sub)}</span>`;
+    }
+    $("metricAcc").textContent = "思考作答";
+    const showZhSub = lang === "en" && currentGoal.zhSub && goalHintLevel >= 1;
+    if (showZhSub) {
+      zhSubEl.textContent = currentGoal.zhSub;
+      zhSubEl.classList.remove("hidden");
+    } else {
+      zhSubEl.classList.add("hidden");
+    }
+    return;
+  }
+
   const trimmed = String(typed || "").trim();
 
   // 如果學生正在自由輸入「完全不同」的句子（第一個字不同且重疊度低），就不把上方建議句刷紅！
@@ -1433,6 +1488,7 @@ function applyDialoguePayload(data) {
   }
 
   currentGoal = data.typingGoal || null;
+  goalHintLevel = 0;
   if (activeLandmark && currentGoal?.sentence) {
     const gk = activeLandmark.key;
     if (!recentGoalsByZone[gk]) recentGoalsByZone[gk] = [];
@@ -2419,16 +2475,17 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const lang = activeChatLang || profile.lang || "zh";
   const hasGoal = Boolean(currentGoal && currentGoal.sentence);
 
-  // 若學生卡關想跳過目前預設句，可打「換一句」或「跳過」直接換新的內建句子（不叫 AI、不扣能量）
-  if (val === "換一句" || val === "跳過") {
+  // 若學生卡關想跳過目前預設句，可打「換一句／換一題／跳過」直接換新題（不叫 AI、不扣能量）
+  if (val === "換一句" || val === "換一題" || val === "跳過") {
     const nextPayload = buildLocalFallbackReply({
       landmark: activeLandmark,
       lang,
       difficulty: lv,
+      grade: resolveStudentGrade(profile?.className),
       weakChars: getTopWeakChars(3),
     });
     applyDialoguePayload(nextPayload);
-    setFeedback("已幫你換一句新的練習句囉！");
+    setFeedback("已幫你換一題新的囉！");
     return;
   }
 
@@ -2436,8 +2493,72 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const charCount = val.length;
   let isGoalExact = false;
   let isFreeTyping = false;
+  let eduIndependentBonus = false;
+  let eduKnowledgeNote = "";
+  const stuGradeNow = resolveStudentGrade(profile?.className);
+  const taskKind = currentGoal?.kind || "copy";
+  const isEduTask = (taskKind === "cloze" || taskKind === "scenario");
 
-  if (hasGoal) {
+  if (hasGoal && isEduTask) {
+    const normVal = normalizeText(val, { loose: true, lang });
+    if (taskKind === "cloze") {
+      const ans = String(currentGoal.answer || currentGoal.sentence || "").trim();
+      const normAns = normalizeText(ans, { loose: true, lang });
+      const matched = normAns && (normVal === normAns || normVal.includes(normAns));
+      if (!matched && !isGibberish) {
+        if (profile.aiMode && !isGuestProfile(profile)) {
+          isFreeTyping = true;
+        } else {
+          setFeedback(
+            goalHintLevel === 0
+              ? "再想一想空格裡應該填哪個詞喔！卡住可以點「💡 提示」～"
+              : `差一點點！可以再點一次「💡 看參考答案」或換個詞試試看～`,
+            true
+          );
+          renderPortrait(activeLandmark, "think");
+          return;
+        }
+      } else if (matched) {
+        acc = 100;
+        isGoalExact = true;
+        eduIndependentBonus = goalHintLevel < 2;
+        eduKnowledgeNote = currentGoal.knowledge || "";
+        if (!profile.eduStats) profile.eduStats = { independentHits: 0, hintedHits: 0, enExpressHits: 0 };
+        if (eduIndependentBonus) profile.eduStats.independentHits += 1;
+        else profile.eduStats.hintedHits += 1;
+        if (lang === "en") profile.eduStats.enExpressHits += 1;
+      }
+    } else if (taskKind === "scenario") {
+      const kws = Array.isArray(currentGoal.keywords) ? currentGoal.keywords : [];
+      const valLower = val.toLowerCase();
+      const hitKw = kws.some((k) => k && valLower.includes(String(k).toLowerCase()));
+      const wordCnt = lang === "en" ? val.trim().split(/\s+/).filter(Boolean).length : normVal.length;
+      const enoughLen = lang === "en" ? wordCnt >= 3 : wordCnt >= 6;
+      if (profile.aiMode && !isGuestProfile(profile)) {
+        // 開啟 AI 時，情境問答一律送交 AI 蘇格拉底導師針對性講評！
+        isFreeTyping = true;
+        eduIndependentBonus = goalHintLevel < 2;
+      } else if (!isGibberish && (hitKw || enoughLen)) {
+        acc = 100;
+        isGoalExact = true;
+        eduIndependentBonus = goalHintLevel < 2;
+        eduKnowledgeNote = currentGoal.knowledge || `參考說法：${currentGoal.sentence}`;
+        if (!profile.eduStats) profile.eduStats = { independentHits: 0, hintedHits: 0, enExpressHits: 0 };
+        if (eduIndependentBonus) profile.eduStats.independentHits += 1;
+        else profile.eduStats.hintedHits += 1;
+        if (lang === "en") profile.eduStats.enExpressHits += 1;
+      } else {
+        setFeedback(
+          lang === "en"
+            ? "試著用至少 3 個英文單字說出你的想法，或點「💡 提示」看看關鍵詞喔！"
+            : "試著多寫一點理由或想法（至少 6 個字），也可以點「💡 提示」找靈感喔！",
+          true
+        );
+        renderPortrait(activeLandmark, "think");
+        return;
+      }
+    }
+  } else if (hasGoal) {
     const intent = classifyTypingIntent(currentGoal.sentence, val, { lang });
     if (intent.mode === "typo") {
       // 判定為打預設練習句但有錯字/漏字/多字 → 不叫 AI，標出錯字讓學生修正，也不算一回合！
@@ -2510,8 +2631,10 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
 
       const enBonusMult = lang === "en" ? 1.5 : 1;
       const comboBonus = (!isFreeTyping && acc >= (lang === "en" ? 75 : 85)) ? Math.min(12, (profile.combo || 0) * 2) : 0;
-      const rawXp = meta.baseXp + (isGoalExact ? 3 : 0) + (activeLandmark.bonusType === "xp" ? 5 : 0);
-      const rawCoins = meta.baseCoins + (isGoalExact ? 4 : 0) + comboBonus + (activeLandmark.bonusType === "coins" ? 6 : 0);
+      const thinkXp = eduIndependentBonus ? 6 : 0;
+      const thinkCoins = eduIndependentBonus ? 5 : 0;
+      const rawXp = meta.baseXp + (isGoalExact ? 3 : 0) + thinkXp + (activeLandmark.bonusType === "xp" ? 5 : 0);
+      const rawCoins = meta.baseCoins + (isGoalExact ? 4 : 0) + thinkCoins + comboBonus + (activeLandmark.bonusType === "coins" ? 6 : 0);
       xpGain = Math.round(rawXp * xpMult * enBonusMult);
       coinGain = Math.round(rawCoins * coinMult * enBonusMult) + extraFlatCoins;
 
@@ -2570,11 +2693,17 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
 
       const bonusParts = [];
       if (lang === "en") bonusParts.push("英文×1.5");
+      if (eduIndependentBonus) bonusParts.push("獨立思考+5🪙");
       if (xpMult > 1 || coinMult > 1) bonusParts.push("道具加成");
       const buffNote = (bonusParts.length || firstWinNote) ? `（${bonusParts.join(" · ")}${firstWinNote}）` : "";
       $("coinRewardText").textContent = `🎉 +${coinGain} 🪙、+${xpGain} XP${buffNote}｜目前 ${profile.coins} 🪙`;
       $("coinRewardBar")?.classList.remove("hidden");
-      showToast(`🎉 +${coinGain} 🪙 · +${xpGain} XP${buffNote}（${speed.value} ${speed.unit}${isFreeTyping ? "" : ` / ${acc}%`}）`);
+      showToast(
+        eduKnowledgeNote
+          ? `🎉 +${coinGain} 🪙 · +${xpGain} XP｜${eduKnowledgeNote}`
+          : `🎉 +${coinGain} 🪙 · +${xpGain} XP${buffNote}（${speed.value} ${speed.unit}${isFreeTyping ? "" : ` / ${acc}%`}）`,
+        eduKnowledgeNote ? 4800 : 3000
+      );
     }
   } else {
     const why = isGibberish
@@ -2595,10 +2724,26 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const nextTurnLang = resolveTurnLang(nextTurnIdx);
   let payload;
   if (isFreeTyping && !isGuestProfile(profile) && profile?.aiMode && !containsProfanity(val)) {
-    // 只有正式帳號、通過安全檢查且學生打出「非預設句子」時才呼叫 AI 回應！
-    setFeedback("✨ 店長正在接話…");
+    // 只有正式帳號、開啟 AI 模式、通過安全檢查時才呼叫 AI 回應！
+    setFeedback("✨ 導師正在思考回饋…");
     renderPortrait(reqLandmark, "think");
     payload = await fetchNpcDialogue(reqLandmark, val, nextTurnLang);
+    if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
+    if (payload?.pass === false && stuGradeNow >= 4) {
+      // AI 導師判斷回答敷衍或偏題 → 保留回合、溫柔給提示引導重答！
+      $("npcReplyText").textContent = String(payload.npcReply || "再多想一下喔！");
+      if (payload.hint) setFeedback(`💡 提示：${payload.hint}`, true);
+      else setFeedback("再試著補充一點想法送出看看喔！", true);
+      renderPortrait(reqLandmark, "think");
+      return;
+    }
+    if (stuGradeNow >= 4 && payload?.pass !== false) {
+      if (!profile.eduStats) profile.eduStats = { independentHits: 0, hintedHits: 0, enExpressHits: 0 };
+      if (eduIndependentBonus) profile.eduStats.independentHits += 1;
+      else profile.eduStats.hintedHits += 1;
+      if (lang === "en") profile.eduStats.enExpressHits += 1;
+      saveProfile(profile).catch(() => {});
+    }
   } else {
     // 打對預設練習句或試玩模式 → 使用內建稱讚＋下一組預設句，零延遲且不耗 AI 額度！
     payload = buildLocalFallbackReply({
@@ -3703,17 +3848,26 @@ function bindEvents() {
   $("btnSubmitBag")?.addEventListener("click", () => handleBagTypingSubmit($("bagTypingInput")?.value || ""));
   $("btnSubmitField")?.addEventListener("click", () => handleFieldTypingSubmit($("fieldTypingInput")?.value || ""));
   $("btnSubmitGodzilla")?.addEventListener("click", () => handleGodzillaSubmit($("godzillaInput")?.value || ""));
+  $("btnGoalHint")?.addEventListener("click", () => {
+    if (!currentGoal || !activeLandmark) return;
+    goalHintLevel = Math.min(2, goalHintLevel + 1);
+    renderGoalSentence($("typingInput")?.value || "");
+    if (goalHintLevel === 1) setFeedback("💡 已給你第一個提示囉！再想一想試試看～");
+    else setFeedback("💡 已顯示參考答案，打完一樣可以過關喔！");
+    if (!isTouchDevice) $("typingInput")?.focus();
+  });
   $("btnSkipGoal")?.addEventListener("click", () => {
     if (!activeLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS) return;
     const nextPayload = buildLocalFallbackReply({
       landmark: activeLandmark,
       lang: activeChatLang || profile?.lang || "zh",
       difficulty: getAutoDifficulty(),
+      grade: resolveStudentGrade(profile?.className),
       weakChars: getTopWeakChars(3),
     });
     applyDialoguePayload(nextPayload);
     if ($("typingInput")) $("typingInput").value = "";
-    setFeedback("已幫你換一句新的練習句囉！");
+    setFeedback("已幫你換一題新的囉！");
   });
   $("btnDoneToShop")?.addEventListener("click", () => switchDlgTab("shop"));
   $("btnDoneClose")?.addEventListener("click", closeTypingPanel);

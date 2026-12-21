@@ -5,6 +5,10 @@ import {
   buildZhClozeGoal,
   buildEnClozeGoal,
 } from "./textbook_cloze_db.js";
+import {
+  EDU_SCENARIOS_ZH,
+  EDU_SCENARIOS_EN,
+} from "./edu_scenarios_g46.js";
 
 export const DIFFICULTY_META = {
   1: { label: "L1 入門", desc: "2～3 字生活單詞", baseCoins: 8, baseXp: 7, energyCost: 4 },
@@ -1606,10 +1610,102 @@ function drawFromBag(bags, key, list) {
 export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1, grade = 3, userText = "", weakChars = [], isExactMatch = false }) {
   const lv = [1, 2, 3, 4, 5].includes(Number(difficulty)) ? Number(difficulty) : 1;
   const g = [3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3;
+  const isEduMode = g >= 4;
   const meta = DIFFICULTY_META[lv] || DIFFICULTY_META[1];
   const isEn = lang === "en";
   const quick = !isExactMatch ? matchLocalQuickReply(userText, landmark, lang) : null;
-  // 非自由提問時約 35% 機率穿插該年級國語／英文課本填空詞挑戰！
+
+  // === 4～6 年級：教學導向模式（真填空＋開放式情境思辨，不再以照抄句型為目標！）===
+  if (isEduMode && !quick) {
+    const useScenario = Math.random() < 0.5;
+    if (isEn) {
+      if (useScenario && EDU_SCENARIOS_EN[landmark.key]?.length) {
+        const sc = drawFromBag(_clozeBags, `sc:${landmark.key}:en`, EDU_SCENARIOS_EN[landmark.key]);
+        const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
+        return {
+          source: "local",
+          npcReply: praise ? `${praise} ${sc.q}` : sc.q,
+          npcReplyZh: praise ? `很棒！${sc.zhSub}` : sc.zhSub,
+          mood: "happy",
+          typingGoal: {
+            kind: "scenario",
+            sentence: sc.sample,
+            zhSub: sc.hintWords ? `思考提示：${sc.hintWords}` : "",
+            keywords: sc.keywords || [],
+            hintWords: sc.hintWords || "",
+            knowledge: sc.knowledge || "",
+            focusChars: [],
+          },
+          bonusTip: `用英文回答 · 獨立思考 +5🪙 / +6 XP（×1.5）`,
+        };
+      }
+      const clozePoolEn = getClozePoolForShop(g, landmark.key, true);
+      if (clozePoolEn.length) {
+        const item = drawFromBag(_clozeBags, `${landmark.key}:${g}:en`, clozePoolEn);
+        const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
+        const filled = String(item.rawEn || "").replace("___", item.goalEn).trim();
+        return {
+          source: "local",
+          npcReply: praise ? `${praise} ${item.npcEn}` : item.npcEn,
+          npcReplyZh: praise ? `很棒！${item.npcZh}` : item.npcZh,
+          mood: "happy",
+          typingGoal: {
+            kind: "cloze",
+            answer: item.goalEn,
+            sentence: item.goalEn,
+            zhSub: item.goalZh,
+            knowledge: `完整例句：${filled}`,
+            focusChars: [],
+          },
+          bonusTip: `想出空格單字 · 不看答案 +5🪙 / +6 XP（×1.5）`,
+        };
+      }
+    } else {
+      if (useScenario && EDU_SCENARIOS_ZH[landmark.key]?.length) {
+        const sc = drawFromBag(_clozeBags, `sc:${landmark.key}:zh`, EDU_SCENARIOS_ZH[landmark.key]);
+        const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
+        return {
+          source: "local",
+          npcReply: praise ? `${praise} ${sc.q}` : sc.q,
+          npcReplyZh: "",
+          mood: "happy",
+          typingGoal: {
+            kind: "scenario",
+            sentence: sc.sample,
+            zhSub: "",
+            keywords: sc.keywords || [],
+            hintWords: sc.hintWords || "",
+            knowledge: sc.knowledge || "",
+            focusChars: [],
+          },
+          bonusTip: `用自己的話回答 · 獨立思考 +5🪙 / +6 XP`,
+        };
+      }
+      const clozePoolZh = getClozePoolForShop(g, landmark.key, false);
+      if (clozePoolZh.length) {
+        const item = drawFromBag(_clozeBags, `${landmark.key}:${g}:zh`, clozePoolZh);
+        const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
+        const filled = String(item.rawSent || "").replace("＿＿", item.goal).trim();
+        return {
+          source: "local",
+          npcReply: praise ? `${praise} ${item.npc}` : item.npc,
+          npcReplyZh: "",
+          mood: "happy",
+          typingGoal: {
+            kind: "cloze",
+            answer: item.goal,
+            sentence: item.goal,
+            zhSub: "",
+            knowledge: `完整例句：${filled}`,
+            focusChars: [],
+          },
+          bonusTip: `想出空格詞彙 · 不看答案 +5🪙 / +6 XP`,
+        };
+      }
+    }
+  }
+
+  // 非自由提問時約 35% 機率穿插該年級國語／英文課本填空詞挑戰（3 年級照打模式）
   const useCloze = !quick && Math.random() < 0.35;
 
   if (isEn) {

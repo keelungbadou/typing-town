@@ -42,7 +42,7 @@ const ALLOWED_SELF_FIELDS = [
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
   "typingStats",
   "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "unlockedPlots", "visitTickets", "rentCollectedAt",
-  "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin", "seenGuide", "dailyFirstWin",
+  "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin", "aiMode", "eduStats", "seenGuide", "dailyFirstWin",
 ];
 
 export default async function handler(req, res) {

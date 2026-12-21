@@ -275,6 +275,7 @@ function renderUsersList() {
               <span style="white-space:nowrap;">${Number(u.bestCpm) || 0} 字/分</span>
               <span style="white-space:nowrap;">${Number(u.avgAccuracy ?? 100)}%</span>
               <span style="white-space:nowrap;">常錯字：${weak}</span>
+              ${(u.eduStats && (u.eduStats.independentHits || u.eduStats.hintedHits || u.eduStats.enExpressHits)) ? `<span style="white-space:nowrap; color:#2b6c5a; font-weight:600;">獨立 ${Number(u.eduStats.independentHits || 0)} · 提示 ${Number(u.eduStats.hintedHits || 0)} · 英答 ${Number(u.eduStats.enExpressHits || 0)}</span>` : ""}
             </span>
           </div>
           <div class="tt-uc-fields">
