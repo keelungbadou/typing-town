@@ -285,25 +285,27 @@ export const RANK_TIERS = [
 ];
 
 /**
- * 依排名百分比決定 8 階稱號（第 1 名固定為唯一王者，站在中央高台）
- * - total < 10（小人數沙盒）：依名次線性分散至 8 階
- * - total >= 10：#1 王者 / #2–#3 或前 6% 宗師 / 前 18% 賢者 / 前 32% 菁英 / 前 48% 先鋒 / 前 65% 新星 / 前 83% 學徒 / 其餘平民
+ * 依排名決定 8 階稱號（第 1 名固定為唯一王者，且前 16 名永遠不含平民）
+ * - #1 王者
+ * - #2–#3 或前 4% 宗師
+ * - #4–#5 或前 12% 賢者
+ * - #6–#8 或前 24% 菁英
+ * - #9–#11 或前 38% 先鋒
+ * - #12–#14 或前 54% 新星
+ * - #15–#16 或前 72% 學徒
+ * - #17 以後且超過 72% 才為平民
  */
 export function getRankByStanding(rank1Based, totalCount) {
   const r = Math.max(1, Math.floor(Number(rank1Based) || 1));
   const total = Math.max(r, Math.floor(Number(totalCount) || r));
   if (r === 1) return RANK_TIERS[0];
-  if (total < 10) {
-    const idx = Math.min(7, Math.max(1, Math.ceil(((r - 1) / Math.max(1, total - 1)) * 7)));
-    return RANK_TIERS[idx];
-  }
   const pct = r / total;
-  if (r <= 3 || pct <= 0.06) return RANK_TIERS[1];
-  if (pct <= 0.18) return RANK_TIERS[2];
-  if (pct <= 0.32) return RANK_TIERS[3];
-  if (pct <= 0.48) return RANK_TIERS[4];
-  if (pct <= 0.65) return RANK_TIERS[5];
-  if (pct <= 0.83) return RANK_TIERS[6];
+  if (r <= 3 || pct <= 0.04) return RANK_TIERS[1];
+  if (r <= 5 || pct <= 0.12) return RANK_TIERS[2];
+  if (r <= 8 || pct <= 0.24) return RANK_TIERS[3];
+  if (r <= 11 || pct <= 0.38) return RANK_TIERS[4];
+  if (r <= 14 || pct <= 0.54) return RANK_TIERS[5];
+  if (r <= 16 || pct <= 0.72) return RANK_TIERS[6];
   return RANK_TIERS[7];
 }
 
