@@ -340,6 +340,25 @@ function renderPortrait(landmark, pose = "idle") {
   }
 }
 
+let _lastProfileSyncAt = 0;
+function syncSelfFromServerBoard(board) {
+  if (!profile || !Array.isArray(board) || isGuestProfile(profile)) return false;
+  const me = board.find((x) => x && x.uid === profile.uid);
+  if (!me) return false;
+  const srvAt = Number(me.updatedAt || 0);
+  const locAt = Number(profile.updatedAt || 0);
+  const srvXp = Number(me.xp || 0);
+  const locXp = Number(profile.xp || 0);
+  const isNewer = (srvAt > 0 && srvAt > locAt) || (srvAt === 0 && srvXp > locXp);
+  if (!isNewer) return false;
+  let changed = false;
+  if (srvXp !== locXp) { profile.xp = srvXp; changed = true; }
+  const srvCoins = Number(me.coins ?? profile.coins);
+  if (Number.isFinite(srvCoins) && srvCoins !== Number(profile.coins || 0)) { profile.coins = srvCoins; changed = true; }
+  if (srvAt > locAt) profile.updatedAt = srvAt;
+  return changed;
+}
+
 function renderHud() {
   if (!profile) return;
   const rank = getPlayerStanding(profile.uid);
@@ -3307,7 +3326,10 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
     drawer.innerHTML = `<div class="lb-drawer-head"><span>🏆 努力值排行榜</span></div><div class="lb-drawer-empty">載入中…</div>`;
   }
   const allList = await fetchLeaderboard(profile);
-  if (Array.isArray(allList)) lastLeaderboardCache = allList;
+  if (Array.isArray(allList)) {
+    lastLeaderboardCache = allList;
+    if (syncSelfFromServerBoard(allList)) renderHud();
+  }
   const { map: lbRankMap, total: lbTotal } = buildStandingRankMap(allList);
   drawer._lbCache = allList;
   const PAGE_SIZE = 8;
@@ -3550,6 +3572,7 @@ async function enterTownWithProfile(p) {
       if (Array.isArray(board)) {
         lastLeaderboardCache = board;
         mailRecipientsCache = board.filter((x) => x.uid && x.uid !== profile.uid);
+        syncSelfFromServerBoard(board);
       }
     }).catch(() => {}),
     refreshUnreadMailCount().catch(() => {}),
@@ -4445,6 +4468,7 @@ function bindEvents() {
       if (Array.isArray(board)) {
         lastLeaderboardCache = board;
         mailRecipientsCache = board.filter((x) => x.uid && x.uid !== profile.uid);
+        syncSelfFromServerBoard(board);
       }
       renderHud();
     }).catch(() => {});
@@ -4922,6 +4946,16 @@ async function init() {
     .catch(() => {});
   const existing = await getCurrentSessionProfile();
   if (existing) await enterTownWithProfile(existing);
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible" || !profile || isGuestProfile(profile)) return;
+    if (Date.now() - _lastProfileSyncAt < 15_000) return;
+    _lastProfileSyncAt = Date.now();
+    const fresh = await getCurrentSessionProfile();
+    if (fresh && fresh.uid === profile.uid && Number(fresh.updatedAt || 0) > Number(profile.updatedAt || 0)) {
+      profile = ensureProfileDefaults(fresh);
+      renderHud();
+    }
+  });
 }
 
 init();
