@@ -192,13 +192,12 @@ function ensureProfileDefaults(p) {
   if (p.visitTickets === undefined) p.visitTickets = 0;
   p.visitTickets = Math.max(0, Number(p.visitTickets) || 0);
   const stuGrade = resolveStudentGrade(p.className);
-  if (p.zhuyin === undefined) {
-    p.zhuyin = !(p.role === "student" && stuGrade >= 4);
-    if (p.role === "student" && stuGrade >= 4) p.zhuyinGradeAutoMigrated = true;
-  } else if (!p.zhuyinGradeAutoMigrated && p.role === "student" && stuGrade >= 4) {
-    // 4 年級以上自動切換為非注音（Noto Serif TC），後續學生仍可手動切回
+  const lockNoZhuyin = p.role === "student" && stuGrade >= 4;
+  if (lockNoZhuyin) {
+    // 4 年級以上學生一律強制關閉注音（使用 Noto Serif TC）
     p.zhuyin = false;
-    p.zhuyinGradeAutoMigrated = true;
+  } else if (p.zhuyin === undefined) {
+    p.zhuyin = true;
   }
   if (p.aiMode === undefined) p.aiMode = false;
   if (![1, 2, 3, 4, 5].includes(Number(p.difficulty))) p.difficulty = 1;
@@ -376,11 +375,13 @@ function renderHud() {
   $("btnLangToggle")?.classList.toggle("active", effectiveLang === "en");
   if ($("btnLangToggle")) $("btnLangToggle").title = effectiveLang === "en" ? "目前：英文＋中譯（×1.5 獎勵）" : "目前：中文（切英文享 ×1.5 獎勵！）";
   syncDlgLangUi();
-  const zOn = profile.zhuyin !== false;
+  const lockNoZhuyin = profile.role === "student" && resolveStudentGrade(profile.className) >= 4;
+  const zOn = lockNoZhuyin ? false : (profile.zhuyin !== false);
   document.body.classList.toggle("zhuyin-on", zOn);
   document.body.classList.toggle("serif-tc", !zOn);
-  $("btnZhuyinToggle").classList.toggle("active", zOn);
-  $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音：開" : "ㄅ 注音：關";
+  $("btnZhuyinToggle")?.classList.toggle("hidden", lockNoZhuyin);
+  $("btnZhuyinToggle")?.classList.toggle("active", zOn);
+  if ($("zhuyinToggleLabel")) $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音：開" : "ㄅ 注音：關";
   const aiOn = Boolean(profile.aiMode) && !isGuestProfile(profile);
   $("btnAiModeToggle")?.classList.toggle("active", aiOn);
   if ($("aiModeToggleLabel")) $("aiModeToggleLabel").textContent = aiOn ? "🤖 AI：開" : "🤖 AI：關";
@@ -4190,8 +4191,13 @@ function bindEvents() {
 
   $("btnZhuyinToggle").addEventListener("click", async () => {
     if (!profile) return;
+    if (profile.role === "student" && resolveStudentGrade(profile.className) >= 4) {
+      profile.zhuyin = false;
+      renderHud();
+      showToast("四年級以上已停用注音字體（使用 Noto Serif TC）");
+      return;
+    }
     profile.zhuyin = profile.zhuyin === false;
-    profile.zhuyinGradeAutoMigrated = true;
     await saveProfile(profile);
     renderHud();
     if (panelOpen) renderGoalSentence($("typingInput").value);
