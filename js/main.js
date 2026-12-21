@@ -4849,9 +4849,19 @@ function wireAppConfirmModal() {
     const isGuest = tab === "guest";
     $("authDisplayName").classList.toggle("hidden", tab !== "register");
     $("authEmail").classList.toggle("hidden", isGuest);
-    $("authPassword").classList.toggle("hidden", isGuest);
+    ($("authPasswordWrap") || $("authPassword")).classList.toggle("hidden", isGuest);
     $("authEmail").required = !isGuest;
     $("authPassword").required = !isGuest;
+    // 切換分頁時重置為隱藏密碼狀態（眼睛按鈕永遠保留，不會因送出失敗消失）
+    const pwElReset = $("authPassword");
+    const pwBtnReset = $("btnToggleAuthPw");
+    if (pwElReset && pwBtnReset) {
+      pwElReset.type = "password";
+      pwBtnReset.setAttribute("aria-pressed", "false");
+      pwBtnReset.setAttribute("aria-label", "顯示密碼");
+      pwBtnReset.querySelector(".tt-eye-open")?.classList.remove("hidden");
+      pwBtnReset.querySelector(".tt-eye-off")?.classList.add("hidden");
+    }
     $("guestBox")?.classList.toggle("hidden", !isGuest);
     $("authError").classList.add("hidden");
     if (isGuest) {
@@ -4877,6 +4887,19 @@ function wireAppConfirmModal() {
     if ($("guestNickname")) $("guestNickname").value = "";
     showToast("已清除本機試玩存檔！");
   });
+  $("btnToggleAuthPw")?.addEventListener("click", () => {
+    const pwEl = $("authPassword");
+    const btn = $("btnToggleAuthPw");
+    if (!pwEl || !btn) return;
+    const show = pwEl.type === "password";
+    pwEl.type = show ? "text" : "password";
+    btn.setAttribute("aria-pressed", show ? "true" : "false");
+    btn.setAttribute("aria-label", show ? "隱藏密碼" : "顯示密碼");
+    btn.querySelector(".tt-eye-open")?.classList.toggle("hidden", show);
+    btn.querySelector(".tt-eye-off")?.classList.toggle("hidden", !show);
+    pwEl.focus();
+  });
+
   $("authForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const errEl = $("authError");

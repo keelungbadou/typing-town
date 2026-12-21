@@ -702,6 +702,29 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
 }
 .tt-tab.active { background: #3d7a6e; border-color: #3d7a6e; color: #fff; }
 .tt-form { display: flex; flex-direction: column; gap: 8px; }
+.tt-pw-wrap { position: relative; display: flex; align-items: center; width: 100%; }
+.tt-pw-wrap input { padding-right: 42px; }
+.tt-pw-wrap input::-ms-reveal,
+.tt-pw-wrap input::-ms-clear { display: none; }
+.tt-pw-eye-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b6358;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.tt-pw-eye-btn:hover { background: rgba(61, 122, 110, 0.1); color: #2e5f55; }
+.tt-pw-eye-btn .hidden { display: none; }
 .tt-form label { font-size: 0.8rem; font-weight: 600; color: #544c43; }
 .tt-form-error { font-size: 0.8rem; color: #c04e4e; background: #fae8e8; padding: 6px 10px; border-radius: 8px; }
 .tt-btn-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
