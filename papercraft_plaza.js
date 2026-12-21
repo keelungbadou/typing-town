@@ -2426,7 +2426,7 @@
     let smoothProbeStartMs = performance.now();
     let smoothLowWindows = 0;
     const rawDpr = window.devicePixelRatio || 1;
-    const maxW = perfTier === "high" ? 2200 : (perfTier === "smooth" ? 1360 : 1600);
+    const maxW = perfTier === "high" ? 2200 : (perfTier === "smooth" ? 1180 : 1600);
     const maxDpr = perfTier === "high" ? 1.5 : 1.0;
     const gameDprCap = window.innerWidth > maxW ? (maxW / window.innerWidth) : maxDpr;
     renderer.setPixelRatio(isGameMode ? Math.min(rawDpr, gameDprCap) : Math.min(rawDpr, isMobile ? 1.25 : 1.5));
@@ -2471,7 +2471,7 @@
       skyIntensity: 0.52,
       target: focusPoint,
       shadowExtent: 64,
-      mapSize: isMobile ? 768 : 1536,
+      mapSize: (isMobile || autoSmoothMode) ? 768 : 1536,
       distance: 115,
     });
     P3.enableSoftShadows(lights.key, {
@@ -5623,7 +5623,7 @@
     };
 
     const sharedCache = {
-      maxAniso: Math.min(16, renderer.capabilities.getMaxAnisotropy() || 8),
+      maxAniso: autoSmoothMode ? 4 : Math.min(8, renderer.capabilities.getMaxAnisotropy() || 8),
       skipPostAlphaTag: Boolean(autoSmoothMode),
     };
     const maxDolls = Math.min(items.length, 28);
@@ -9333,7 +9333,7 @@
       updateCamera();
       shadowFrameCounter++;
       const pausedGame = isGameMode && typeof opts.isPaused === "function" && opts.isPaused();
-      const shadowStep = perfTier === "high" ? 12 : (perfTier === "smooth" ? 30 : 22);
+      const shadowStep = perfTier === "high" ? 12 : (perfTier === "smooth" ? 45 : 22);
       if (shadowForceDirty || (!isGameMode && shadowFrameCounter % 3 === 0) || (isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % shadowStep === 0)) {
         renderer.shadowMap.needsUpdate = true;
         shadowForceDirty = false;
