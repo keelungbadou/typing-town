@@ -352,6 +352,12 @@ function renderHud() {
   $("btnZhuyinToggle").classList.toggle("active", zOn);
   $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音：開" : "ㄅ 注音：關";
   $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
+  const perfOverride = localStorage.getItem("tt_admin_perf_tier") || "auto";
+  const perfLabels = { auto: "自動", smooth: "流暢", standard: "標準", high: "高畫質" };
+  if ($("btnAdminPerfToggle")) {
+    $("btnAdminPerfToggle").classList.toggle("hidden", profile.role !== "admin");
+    $("btnAdminPerfToggle").textContent = `🎨 畫質：${perfLabels[perfOverride] || "自動"}`;
+  }
   $("btnAdminPanelLink")?.classList.toggle("hidden", profile.role !== "admin");
   $("versionBadge")?.classList.toggle("hidden", profile.role !== "admin");
   const logoutSpan = document.querySelector("#btnLogout span");
@@ -537,7 +543,11 @@ function syncAdminFpsMeter() {
     const st = plaza?.getRenderStats?.();
     const modeTag = pm === "high" ? " · 高畫質" : pm === "smooth" ? " · 流暢" : pm === "standard" ? " · 標準" : "";
     el.textContent = st ? `${fps} FPS${modeTag} · ${st.calls}c` : `${fps} FPS${modeTag}`;
-    if (st) el.title = `Draw Calls: ${st.calls} | Tris: ${Math.round(st.tris / 1000)}k | Geo: ${st.geos} | Tex: ${st.texs}`;
+    if (st) {
+      const detail = `Calls: ${st.calls} | Tris: ${Math.round(st.tris / 1000)}k | Geo: ${st.geos} | Tex: ${st.texs}`;
+      el.title = detail;
+      el.setAttribute("data-stats", detail);
+    }
     el.style.background = fps >= 28
       ? "rgba(36, 99, 70, 0.88)"
       : fps >= 20
@@ -645,6 +655,7 @@ async function mountTown(visitTown = null) {
     keepOnlyCoreBuildings: keepOnlyCore,
     isEditorFree: false,
     isPlazaAdmin: isAdmin,
+    forcePerfTier: profile.role === "admin" ? (localStorage.getItem("tt_admin_perf_tier") || "") : "",
     propPriceMap,
     propRentMap,
     playerSpeed: 8.8,
@@ -3889,6 +3900,18 @@ function bindEvents() {
       renderHud();
     }).catch(() => {});
   };
+  $("btnAdminPerfToggle")?.addEventListener("click", () => {
+    if (!profile || profile.role !== "admin") return;
+    const order = ["auto", "smooth", "standard", "high"];
+    const labels = { auto: "自動", smooth: "流暢", standard: "標準", high: "高畫質" };
+    const cur = localStorage.getItem("tt_admin_perf_tier") || "auto";
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    if (next === "auto") localStorage.removeItem("tt_admin_perf_tier");
+    else localStorage.setItem("tt_admin_perf_tier", next);
+    $("btnAdminPerfToggle").textContent = `🎨 畫質：${labels[next]}`;
+    showToast(`🎨 已切換為「${labels[next]}」模式，正在重新載入套用…`, 1800);
+    setTimeout(() => location.reload(), 350);
+  });
   $("btnAdminPanelLink")?.addEventListener("click", openAdminOverlay);
   $("btnCloseAdminOverlay")?.addEventListener("click", closeAdminOverlay);
   window.addEventListener("message", (e) => {

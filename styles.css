@@ -1552,8 +1552,25 @@ body.zhuyin-on .tt-pop-logout {
   font-size: 0.76rem;
   font-weight: 700 !important;
   letter-spacing: 0.03em;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: help;
   user-select: none;
+}
+.tt-fps-badge[data-stats]:hover::after {
+  content: attr(data-stats);
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(24, 32, 30, 0.94);
+  color: #fffdf8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 0.72rem;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
 }
 .tt-version-badge {
   position: fixed;
@@ -2486,8 +2503,25 @@ body.zhuyin-on .tt-num-inline {
   font-size: 0.76rem;
   font-weight: 700 !important;
   letter-spacing: 0.03em;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: help;
   user-select: none;
+}
+.tt-fps-badge[data-stats]:hover::after {
+  content: attr(data-stats);
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(24, 32, 30, 0.94);
+  color: #fffdf8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 0.72rem;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
 }
 /* === Comprehensive Anti-Weird-Linebreak Rules (Bpmf Huninn Safe!) === */
 body.tt-body {

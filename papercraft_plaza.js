@@ -2407,8 +2407,10 @@
     }
 
     const isMobile = window.innerWidth <= 640;
+    const forcedPerfTier = (isGameMode && ["smooth", "standard", "high"].includes(opts.forcePerfTier)) ? opts.forcePerfTier : "";
     const detectPerfTier = () => {
       if (!isGameMode) return "standard";
+      if (forcedPerfTier) return forcedPerfTier;
       try {
         if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return "smooth";
         if (navigator.deviceMemory && navigator.deviceMemory <= 4) return "smooth";
@@ -9377,8 +9379,8 @@
         } else {
           post.focus.copy(focusPoint);
           post.render(0); // static time=0 -> ZERO 60Hz grain flicker!
-          // Auto-switch to Smooth Mode if FPS stays below target during first 30s (30 FPS cap aware!)
-          if (isGameMode && !pausedGame && elapsed > 2 && elapsed < 30) {
+          // Auto-switch to Smooth Mode if FPS stays below target during first 30s (skipped when admin forces a tier!)
+          if (isGameMode && !forcedPerfTier && !pausedGame && elapsed > 2 && elapsed < 30) {
             smoothProbeFrames++;
             const span = nowMs - smoothProbeStartMs;
             if (span >= 1000) {
