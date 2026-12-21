@@ -1,7 +1,7 @@
 // 《紙雕小鎮：打字物語》輕量 PWA Service Worker
 // 策略：/api/* 一律走網路；圖片/字型/vendor 獨立長效快取（推版號不重抓）；HTML/JS/CSS/JSON 網路優先確保即時更新
-const CACHE_NAME = "typing-town-app-v62";
-const STATIC_CACHE = "typing-town-static-v2";
+const CACHE_NAME = "typing-town-app-v63";
+const STATIC_CACHE = "typing-town-static-v3";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -44,7 +44,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
 
   const isHeavyStatic = url.pathname.startsWith("/assets/")
-    || url.pathname.startsWith("/vendor/")
+    || url.pathname.startsWith("/vendor/three/")
     || /\.(png|jpg|jpeg|webp|svg|ico|woff2|ttf)$/i.test(url.pathname);
 
   if (isHeavyStatic) {
