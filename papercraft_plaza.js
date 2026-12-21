@@ -6207,7 +6207,7 @@
     const DEFAULT_YAW = 0.0;
     const DEFAULT_PITCH = 0.38;
     const MIN_DIST = 22, MAX_DIST = 96;
-    const DEFAULT_DIST = MAX_DIST;
+    const DEFAULT_DIST = isGameMode ? 50 : MAX_DIST;
     let targetDist = DEFAULT_DIST;
     let curYaw = DEFAULT_YAW, curPitch = DEFAULT_PITCH, curDist = DEFAULT_DIST;
     let tourMode = false, savedTourDist = DEFAULT_DIST;
