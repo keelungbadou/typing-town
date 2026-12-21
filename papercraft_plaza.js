@@ -2112,7 +2112,8 @@
       const m = new THREE.Mesh(geo, mat);
       m.position.set(opts.x || 0, opts.y || 0, opts.z || 0);
       if (opts.rz) m.rotation.z = opts.rz;
-      m.castShadow = true;
+      // 角色已有超輕量手繪腳底投影（shadowMesh/contactShadow），關閉角色即時 shadow-map 投影可省下 ~280 個陰影 draw calls！
+      m.castShadow = false;
       m.receiveShadow = false; // prevents thin stacked hair/hat planes from casting dark self-shadow stripes onto the face!
       (opts.parent || body).add(m);
       return m;
@@ -2449,15 +2450,20 @@
     let smoothProbeStartMs = performance.now();
     let smoothLowWindows = 0;
     const rawDpr = window.devicePixelRatio || 1;
-    const maxW = perfTier === "high" ? 2200 : (perfTier === "smooth" ? 1180 : 1480);
+    const maxW = perfTier === "high" ? 2200 : (perfTier === "smooth" ? 1180 : 9999);
     const maxDpr = perfTier === "high" ? 1.5 : 1.0;
     const gameDprCap = window.innerWidth > maxW ? (maxW / window.innerWidth) : maxDpr;
     const initDpr = (customPerfCfg && Number.isFinite(Number(customPerfCfg.dpr)))
       ? Math.max(0.4, Math.min(2.0, Number(customPerfCfg.dpr)))
       : (isGameMode ? Math.min(rawDpr, gameDprCap) : Math.min(rawDpr, isMobile ? 1.25 : 1.5));
-    let customPostEnabled = customPerfCfg && typeof customPerfCfg.postEnabled === "boolean" ? customPerfCfg.postEnabled : null;
+    // 標準預設檔：關閉 PaperPost、DPR 1.0、陰影更新 240 幀、陰影貼圖 512、關閉角色 castShadow
+    let customPostEnabled = customPerfCfg && typeof customPerfCfg.postEnabled === "boolean"
+      ? customPerfCfg.postEnabled
+      : (isGameMode && perfTier !== "high" ? false : null);
     let customExposure = (customPerfCfg && Number.isFinite(Number(customPerfCfg.exposure))) ? Math.max(0.4, Math.min(1.6, Number(customPerfCfg.exposure))) : 0.92;
-    let customShadowStep = customPerfCfg && Number.isFinite(Number(customPerfCfg.shadowStep)) ? Math.max(5, Math.min(300, Number(customPerfCfg.shadowStep))) : null;
+    let customShadowStep = customPerfCfg && Number.isFinite(Number(customPerfCfg.shadowStep))
+      ? Math.max(5, Math.min(300, Number(customPerfCfg.shadowStep)))
+      : (isGameMode && perfTier !== "high" ? 240 : null);
     renderer.setPixelRatio(initDpr);
     renderer.shadowMap.enabled = (customPerfCfg && typeof customPerfCfg.shadows === "boolean") ? customPerfCfg.shadows : true;
     // P3.enableSoftShadows() patches THREE.BasicShadowMap into PCSS — using PCFShadowMap double-filters and wastes GPU taps!
@@ -2507,7 +2513,7 @@
       shadowExtent: 64,
       mapSize: (customPerfCfg && Number.isFinite(Number(customPerfCfg.mapSize)))
         ? Math.max(256, Math.min(2048, Number(customPerfCfg.mapSize)))
-        : ((isMobile || autoSmoothMode) ? 768 : (perfTier === "high" ? 1536 : 1024)),
+        : (perfTier === "high" ? 1536 : 512),
       distance: 115,
     });
     P3.enableSoftShadows(lights.key, {
@@ -6287,7 +6293,7 @@
     camera.updateProjectionMatrix();
 
     const isHighTier = !isGameMode || perfTier === "high";
-    const post = (autoSmoothMode && customPostEnabled !== true) ? null : new P3.PaperPost(renderer, scene, camera, {
+    const post = (customPostEnabled === false || (autoSmoothMode && customPostEnabled !== true)) ? null : new P3.PaperPost(renderer, scene, camera, {
       samples: (customPerfCfg && Number.isFinite(Number(customPerfCfg.samples)))
         ? Math.max(0, Math.min(4, Number(customPerfCfg.samples)))
         : (isHighTier && !isMobile ? 2 : 0),
@@ -11100,7 +11106,7 @@
       taps: post ? Number(post.o.taps || 3) : 3,
       defaultDist: Math.round(targetDist || DEFAULT_DIST),
       cardPerfMode: customPerfCfg && typeof customPerfCfg.cardPerfMode === "boolean" ? customPerfCfg.cardPerfMode : (perfTier !== "high"),
-      mapSize: (customPerfCfg && Number(customPerfCfg.mapSize)) || ((isMobile || autoSmoothMode) ? 768 : (perfTier === "high" ? 1536 : 1024)),
+      mapSize: (customPerfCfg && Number(customPerfCfg.mapSize)) || (perfTier === "high" ? 1536 : 512),
       samples: (customPerfCfg && Number.isFinite(Number(customPerfCfg.samples))) ? Number(customPerfCfg.samples) : (post ? Number(post.o.samples || 0) : 0),
     });
     const applyCustomPerfConfig = (cfg = {}) => {
