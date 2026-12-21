@@ -4216,6 +4216,12 @@ body.zhuyin-on .tt-goal-chars.is-long {
   border-color: transparent;
   background: transparent;
 }
+.tt-wa-zh.is-blank {
+  border-color: rgba(45, 118, 90, 0.38);
+  background: rgba(232, 246, 239, 0.96);
+  color: #215942;
+  font-weight: 600;
+}
 .tt-wa-compact {
   gap: 5px 8px;
   padding: 4px 0 0;

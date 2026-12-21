@@ -1510,13 +1510,14 @@ function renderGoalSentence(typed = "") {
 }
 
 function buildGlossColsHtml(pairs) {
-  return (pairs || []).map(({ en, zh }) => {
+  return (pairs || []).map(({ en, zh, isBlank }) => {
     const g = String(zh || "").trim().replace(/[？?！!。，]+$/, "");
-    return `<div class="tt-wa-col"><span class="tt-wa-en">${escapeHtml(en)}</span><span class="tt-wa-zh${g ? "" : " is-empty"}">${escapeHtml(g || "　")}</span></div>`;
+    const cls = g ? (isBlank ? " is-blank" : "") : " is-empty";
+    return `<div class="tt-wa-col"><span class="tt-wa-en">${escapeHtml(en)}</span><span class="tt-wa-zh${cls}">${escapeHtml(g || "　")}</span></div>`;
   }).join("");
 }
 
-function renderWordAlign(wa, fullText = "") {
+function renderWordAlign(wa, fullText = "", opts = {}) {
   const box = $("npcWordAlignBox");
   if (!box) return false;
   const cleanFull = String(fullText || "").trim();
@@ -1536,7 +1537,7 @@ function renderWordAlign(wa, fullText = "") {
     }
   }
   if (cleanFull && /[A-Za-z]/.test(cleanFull)) {
-    const autoPairs = buildEnGlossPairs(cleanFull);
+    const autoPairs = buildEnGlossPairs(cleanFull, opts);
     if (autoPairs.length) {
       box.innerHTML = buildGlossColsHtml(autoPairs);
       box.classList.remove("hidden");
@@ -1548,19 +1549,30 @@ function renderWordAlign(wa, fullText = "") {
   return false;
 }
 
-function renderNpcReplyLine(text, wordAlign = null, lang = activeChatLang) {
+function renderNpcReplyLine(text, wordAlign = null, lang = activeChatLang, opts = {}) {
   const mainReply = String(text || "");
   const replyEl = $("npcReplyText");
   if (replyEl) replyEl.textContent = mainReply;
-  const hasWordAlign = lang === "en" ? renderWordAlign(wordAlign, mainReply) : (renderWordAlign(null), false);
+  const hasWordAlign = lang === "en" ? renderWordAlign(wordAlign, mainReply, opts) : (renderWordAlign(null), false);
   if (replyEl) replyEl.classList.toggle("hidden", hasWordAlign);
   return hasWordAlign;
+}
+
+function resolveBlankGlossZh(mainReply, typingGoal) {
+  if (!/_{2,}|＿{2,}/.test(String(mainReply || ""))) return "";
+  const raw = String(typingGoal?.zhSub || "").trim();
+  if (!raw) return "";
+  const m = raw.match(/把「([^」]+)」/);
+  if (m) return m[1].trim();
+  if (typingGoal?.kind === "cloze" || raw.length <= 10) return raw;
+  return "";
 }
 
 function applyDialoguePayload(data) {
   const mainReply = String(data.npcReply || "");
   const zhEl = $("npcReplyZh");
-  const hasWordAlign = renderNpcReplyLine(mainReply, data.wordAlign, activeChatLang);
+  const blankGloss = resolveBlankGlossZh(mainReply, data.typingGoal);
+  const hasWordAlign = renderNpcReplyLine(mainReply, data.wordAlign, activeChatLang, { blankGloss });
   const showReplyZh = !hasWordAlign && activeChatLang === "en" && data.npcReplyZh && String(data.npcReplyZh).trim().toLowerCase() !== mainReply.trim().toLowerCase();
   if (showReplyZh) {
     zhEl.textContent = data.npcReplyZh;

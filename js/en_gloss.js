@@ -109,6 +109,25 @@ const EN_PHRASES = [
   [["do", "not"], "不要"],
   [["ice", "cream"], "冰淇淋"],
   [["post", "office"], "郵局"],
+  [["zip", "code"], "郵遞區號"],
+  [["on", "board"], "上車"],
+  [["make", "up"], "和好"],
+  [["loosen", "up"], "放鬆"],
+  [["left", "and", "right"], "左和右"],
+  [["turn", "left"], "左轉"],
+  [["turn", "right"], "右轉"],
+  [["your", "change"], "你的零錢"],
+  [["after", "class"], "下課後"],
+  [["in", "class"], "上課時"],
+  [["music", "class"], "音樂課"],
+  [["english", "class"], "英文課"],
+  [["art", "class"], "美術課"],
+  [["math", "class"], "數學課"],
+  [["pe", "class"], "體育課"],
+  [["gym", "class"], "體育課"],
+  [["science", "class"], "自然課"],
+  [["social", "class"], "社會課"],
+  [["chinese", "class"], "國語課"],
 ];
 
 // 用來判斷單獨的 `to` 是否為不定詞記號（後接原形動詞 → 留白，不翻成「給」）
@@ -429,11 +448,12 @@ function lookupWord(rawKey) {
 }
 
 /**
- * 將任意英文句子轉成 `[{ en, zh }, ...]` 逐詞／片語中文膠囊對照陣列。
+ * 將任意英文句子轉成 `[{ en, zh, isBlank? }, ...]` 逐詞／片語中文膠囊對照陣列。
  */
-export function buildEnGlossPairs(sentence) {
+export function buildEnGlossPairs(sentence, opts = {}) {
   const text = String(sentence || "").trim();
   if (!text) return [];
+  const blankGloss = String(opts?.blankGloss || "").trim().replace(/[？?！!。，]+$/, "");
   const rawTokens = text.split(/\s+/).filter(Boolean);
   if (!rawTokens.length) return [];
 
@@ -476,9 +496,9 @@ export function buildEnGlossPairs(sentence) {
     const next = i + 1 < lowerTokens.length ? lowerTokens[i + 1] : "";
     const isSentStart = i === 0 || /[.!?。！？]$/.test(rawTokens[i - 1]);
 
-    // 2. 填空底線留白
+    // 2. 填空底線：若有提供該單字中文翻譯，直接顯示在底線正下方！
     if (/^[_＿]+[.!?,;:"']*$/.test(raw)) {
-      out.push({ en: raw, zh: "" });
+      out.push({ en: raw, zh: blankGloss, isBlank: Boolean(blankGloss) });
       i += 1;
       continue;
     }
@@ -512,10 +532,72 @@ export function buildEnGlossPairs(sentence) {
       continue;
     }
 
-    // 5. 助動詞 do / does / did：僅在單純 Yes/No 問句句首翻「嗎」
+    // 5. 助動詞 vs 實義動詞 do / does / did
     if (AUX_DO.has(w)) {
-      const gloss = isSentStart && endsWithQ && !hasWh && !hasOr ? "嗎" : "";
-      out.push({ en: raw, zh: gloss });
+      const auxNextSet = new Set(["you", "we", "they", "he", "she", "it", "i", "not"]);
+      const isMainDo = !isSentStart && (
+        (["you", "we", "they", "i", "should", "can", "will", "would"].includes(prev) && !auxNextSet.has(next))
+        || /^[_＿]+/.test(rawTokens[i + 1] || "")
+      );
+      if (isMainDo) {
+        out.push({ en: raw, zh: "做" });
+      } else {
+        const gloss = isSentStart && endsWithQ && !hasWh && !hasOr ? "嗎" : "";
+        out.push({ en: raw, zh: gloss });
+      }
+      i += 1;
+      continue;
+    }
+
+    // 5b. 連詞 when（「當」）vs 疑問詞 when（「什麼時候」）
+    if (w === "when") {
+      const isQuestionWhen = isSentStart && endsWithQ && ["do", "does", "did", "is", "am", "are", "was", "were", "can", "will", "would", "should"].includes(next);
+      out.push({ en: raw, zh: isQuestionWhen ? "什麼時候" : "當" });
+      i += 1;
+      continue;
+    }
+
+    // 5c. 介系詞 like（「像」）vs 動詞 like（「喜歡」）
+    if (w === "like") {
+      const subjLike = new Set(["i", "you", "we", "they", "don't", "do", "doesn't", "did", "to", "also", "really", "very", "would", "he", "she", "it"]);
+      const prevIsBlank = /^[_＿]+/.test(rawTokens[i - 1] || "");
+      const isPrepLike = (next === "a" || next === "an") && (prevIsBlank || (prev && !subjLike.has(prev)));
+      if (isPrepLike) {
+        out.push({ en: raw, zh: "像" });
+        i += 1;
+        continue;
+      }
+    }
+
+    // 5d. light（關燈／電燈語境）& class（科目＿＿課）& left/right（方向）
+    if (w === "light" && (prev === "the" || prev === "green" || prev === "red")) {
+      out.push({ en: raw, zh: "燈" });
+      i += 1;
+      continue;
+    }
+    if (w === "class" && (/^[_＿]+/.test(rawTokens[i - 1] || ""))) {
+      out.push({ en: raw, zh: "課" });
+      i += 1;
+      continue;
+    }
+    if (w === "right" && prev === "your") {
+      out.push({ en: raw, zh: "右邊" });
+      i += 1;
+      continue;
+    }
+
+    // 5e. so：後接形容詞／副詞翻「這麼」，連接子句才翻「所以」
+    if (w === "so") {
+      const soAdjAdv = new Set([
+        "pretty", "cute", "good", "nice", "happy", "glad", "sad", "big", "small",
+        "fast", "slow", "cold", "hot", "warm", "cool", "fun", "funny", "yummy",
+        "sweet", "tall", "short", "kind", "easy", "hard", "much", "many",
+        "helpful", "brave", "bright", "clean", "dirty", "loud", "quiet", "safe",
+        "tired", "hungry", "thirsty", "smart", "strong", "soft", "fresh", "high",
+        "early", "busy", "proud", "warm", "chilly", "far", "near", "long",
+        "healthy", "polite", "gentle", "wonderful", "great", "tiny", "huge",
+      ]);
+      out.push({ en: raw, zh: soAdjAdv.has(next) ? "這麼" : "所以" });
       i += 1;
       continue;
     }
