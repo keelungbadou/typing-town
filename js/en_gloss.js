@@ -108,6 +108,7 @@ const EN_PHRASES = [
   [["at", "school"], "在學校"],
   [["do", "not"], "不要"],
   [["ice", "cream"], "冰淇淋"],
+  [["post", "office"], "郵局"],
 ];
 
 // 用來判斷單獨的 `to` 是否為不定詞記號（後接原形動詞 → 留白，不翻成「給」）
@@ -370,6 +371,27 @@ const EN_DICT = {
   wheat: "小麥", wind: "風", windmill: "風車", windmills: "風車",
   wool: "羊毛", word: "單字", words: "單字", world: "世界", worms: "蟲子",
   wrists: "手腕", year: "年", zoo: "動物園",
+  // 國小 300 核心補充（涵蓋 G3～G6 全部課本填空字彙）
+  chinese: "國語", pe: "體育", "t-shirt": "T恤", taipei: "臺北",
+  autumn: "秋天", winter: "冬天", noon: "中午", seven: "七", nine: "九", twelve: "十二",
+  ball: "球", banana: "香蕉", baseball: "棒球", basket: "籃子",
+  bathroom: "浴室", bedroom: "臥室", kitchen: "廚房",
+  bear: "熊", giraffe: "長頸鹿", monkey: "猴子", panda: "熊貓",
+  pig: "豬", cow: "乳牛", duck: "鴨子", rabbit: "兔子", sheep: "綿羊", tiger: "老虎",
+  berry: "莓果", pear: "水梨", pizza: "披薩", cookie: "餅乾", cake: "蛋糕",
+  egg: "蛋", hamburger: "漢堡", coffee: "咖啡", tea: "茶",
+  fork: "叉子", plate: "盤子", spoon: "湯匙",
+  beside: "旁邊", boat: "船", brown: "棕色", gray: "灰色",
+  call: "打電話", ceiling: "天花板", cheap: "便宜", clap: "拍手",
+  clock: "時鐘", cloud: "雲", doctor: "醫生", nurse: "護理師", vet: "獸醫",
+  dress: "洋裝", glasses: "眼鏡", shirt: "襯衫", sock: "襪子", watch: "手錶",
+  eraser: "橡皮擦", notebook: "筆記本", ruler: "尺",
+  face: "臉", tail: "尾巴", fly: "飛", glad: "高興",
+  hungry: "餓", thirsty: "口渴", sad: "難過",
+  lamp: "檯燈", map: "地圖", office: "辦公室", post: "郵政",
+  rainy: "下雨的", windy: "多風的", raise: "舉起",
+  running: "跑步", sister: "姊妹", station: "車站",
+  toy: "玩具", umbrella: "雨傘", wall: "牆壁", window: "窗戶",
 };
 
 function cleanWord(tok) {
@@ -513,8 +535,10 @@ export function buildEnGlossPairs(sentence) {
     // 7. 獨立的 `to`（核心原則！）
     if (w === "to") {
       const recentFrom = lowerTokens.slice(Math.max(0, i - 5), i).includes("from");
+      const nextAfterArt = (ARTICLES.has(next) && i + 2 < lowerTokens.length) ? lowerTokens[i + 2] : next;
+      const toDest = new Set(["work", "school", "home", "bed", "class", "town", "park", "zoo", "page", "ten", "lake", "sea", "shop", "market", "library", "station"]);
       let gloss = "給";
-      if (recentFrom) {
+      if (recentFrom || (prev === "one" && next === "ten") || next === "page") {
         gloss = "到";
       } else if (/^[_＿]+/.test(rawTokens[i + 1] || "")) {
         const objPrev = new Set(["say", "send", "give", "write", "talk", "speak", "listen", "kind", "nice", "friendly", "read"]);
@@ -522,7 +546,7 @@ export function buildEnGlossPairs(sentence) {
       } else if (next && INFINITIVE_NEXT_VERBS.has(next)) {
         // 不定詞記號：不單獨翻
         gloss = "";
-      } else if (!/\?\s*$/.test(raw) && (DIRECTION_PREV_WORDS.has(prev) || ["work", "school", "home", "bed", "class", "town", "park", "zoo"].includes(next))) {
+      } else if (!/\?\s*$/.test(raw) && (DIRECTION_PREV_WORDS.has(prev) || toDest.has(nextAfterArt))) {
         gloss = "到";
       }
       out.push({ en: raw, zh: gloss });
