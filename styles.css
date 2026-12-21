@@ -199,6 +199,14 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   cursor: pointer;
   padding: 10px 14px;
   font-size: 0.96rem;
+  grid-template-columns: 34px auto minmax(0, 1fr) minmax(92px, auto);
+  gap: 8px 10px;
+}
+.tt-hud .lb-dr-xp {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  min-width: 84px;
 }
 .tt-hud .lb-drawer-row:hover {
   background: #f2ece0;
@@ -3174,23 +3182,15 @@ body.has-touch .tt-move-hint-bar {
     right: max(10px, env(safe-area-inset-right, 0px)) !important;
   }
   .lb-drawer-row {
-    grid-template-columns: 28px minmax(0, 1fr) auto !important;
-    grid-template-areas: "rank name xp" "rank badge meta" !important;
+    grid-template-columns: 28px minmax(0, 1fr) minmax(82px, auto) !important;
+    grid-template-areas: "rank name xp" "rank badge xp" !important;
     gap: 2px 8px !important;
     padding: 8px 10px !important;
   }
   .lb-dr-rank { grid-area: rank; }
   .lb-dr-name { grid-area: name; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .lb-dr-xp { grid-area: xp; white-space: nowrap; }
+  .lb-dr-xp { grid-area: xp; white-space: nowrap; text-align: right; align-self: center; font-variant-numeric: tabular-nums; }
   .lb-dr-badge { grid-area: badge; justify-self: start; }
-  .lb-dr-meta {
-    display: block !important;
-    grid-area: meta;
-    font-size: 0.74rem;
-    color: #7c6d5c;
-    text-align: right;
-    white-space: nowrap;
-  }
   .tt-visit-banner {
     padding: 5px 10px !important;
     font-size: 0.82rem !important;

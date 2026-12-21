@@ -2926,7 +2926,6 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
             <span class="lb-dr-rank">${medal}</span>
             <span class="lb-dr-badge" style="background:${st.bg};border-color:${st.border};color:${st.color};">${escapeHtml(rk.title)}</span>
             <span class="lb-dr-name"><span class="lb-dr-name-txt">${escapeHtml(it.displayName || "小鎮居民")}</span>${isMe ? '<em class="lb-dr-me-tag">我</em>' : ""}${isAlienPick ? '<em class="lb-dr-alien-tag" title="點我呼叫外星飛碟抓來放風！">🛸</em>' : ""}</span>
-            <span class="lb-dr-meta">${it.bestCpm || 0}字/分・${it.avgAccuracy || 100}%</span>
             <span class="lb-dr-xp">${Number(it.xp || 0).toLocaleString()} XP</span>
           </button>
         `;
