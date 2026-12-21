@@ -216,6 +216,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "Hi! How are you today?",
       zhSub: "嗨！你今天好嗎？",
+      wordAlign: { en: ["Hi!", "How", "are", "you", "today?"], zh: ["嗨！", "你", "今天", "好嗎？"], pairs: [[0, 0], [1, 3], [3, 1], [4, 2]] },
       hintWords: "I am happy. / I am fine.",
       keywords: ["happy", "fine", "good", "great", "ok", "tired", "sad", "i am", "i'm"],
       sample: "I am happy today.",
@@ -224,6 +225,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "What do you do after school?",
       zhSub: "你放學後會做什麼？",
+      wordAlign: { en: ["What", "do", "you", "do", "after school?"], zh: ["你", "放學後", "會做", "什麼？"], pairs: [[0, 3], [2, 0], [3, 2], [4, 1]] },
       hintWords: "I play... / I read... / I do homework.",
       keywords: ["play", "read", "homework", "sleep", "eat", "walk", "study", "draw", "run"],
       sample: "I read a book after school.",
@@ -233,7 +235,8 @@ export const EDU_SCENARIOS_EN = {
   bakery: [
     {
       q: "What do you want to eat?",
-      zhSub: "你想要吃什麼？（108 課綱基本點餐句型）",
+      zhSub: "你想要吃什麼？",
+      wordAlign: { en: ["What", "do", "you", "want", "to eat?"], zh: ["你", "想要", "吃", "什麼？"], pairs: [[0, 3], [2, 0], [3, 1], [4, 2]] },
       hintWords: "I want bread. / I want cake.",
       keywords: ["want", "bread", "cake", "apple", "egg", "rice", "soup", "milk", "pizza", "cookie", "banana"],
       sample: "I want some bread.",
@@ -242,6 +245,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "Do you like milk or juice?",
       zhSub: "你喜歡牛奶還是果汁？",
+      wordAlign: { en: ["Do", "you", "like", "milk", "or", "juice?"], zh: ["你", "喜歡", "牛奶", "還是", "果汁？"], pairs: [[1, 0], [2, 1], [3, 2], [4, 3], [5, 4]] },
       hintWords: "I like milk. / I like juice.",
       keywords: ["like", "milk", "juice", "water", "both"],
       sample: "I like milk.",
@@ -252,6 +256,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "What color is your book?",
       zhSub: "你的書是什麼顏色？",
+      wordAlign: { en: ["What color", "is", "your", "book?"], zh: ["你的", "書", "是", "什麼顏色？"], pairs: [[0, 3], [1, 2], [2, 0], [3, 1]] },
       hintWords: "It is blue. / It is red.",
       keywords: ["red", "blue", "green", "yellow", "pink", "black", "white", "orange", "it is", "it's"],
       sample: "It is blue.",
@@ -260,6 +265,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "Do you like reading books?",
       zhSub: "你喜歡看書嗎？",
+      wordAlign: { en: ["Do", "you", "like", "reading", "books?"], zh: ["你", "喜歡", "看", "書", "嗎？"], pairs: [[0, 4], [1, 0], [2, 1], [3, 2], [4, 3]] },
       hintWords: "Yes, I do. / No, I don't.",
       keywords: ["yes", "no", "do", "don't", "like", "read", "love"],
       sample: "Yes, I do.",
@@ -269,7 +275,8 @@ export const EDU_SCENARIOS_EN = {
   market: [
     {
       q: "How much is this bag?",
-      zhSub: "這個袋子多少錢？（簡單數字練習）",
+      zhSub: "這個袋子多少錢？",
+      wordAlign: { en: ["How much", "is", "this", "bag?"], zh: ["這個", "袋子", "多少錢？"], pairs: [[0, 2], [2, 0], [3, 1]] },
       hintWords: "It is fifty dollars. / It is ten dollars.",
       keywords: ["dollar", "dollars", "ten", "twenty", "thirty", "forty", "fifty", "it is", "it's", "0", "1", "2", "3", "4", "5"],
       sample: "It is fifty dollars.",
@@ -278,6 +285,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "What fruit do you like?",
       zhSub: "你喜歡什麼水果？",
+      wordAlign: { en: ["What", "fruit", "do", "you", "like?"], zh: ["你", "喜歡", "什麼", "水果？"], pairs: [[0, 2], [1, 3], [3, 0], [4, 1]] },
       hintWords: "I like apples. / I like bananas.",
       keywords: ["apple", "apples", "banana", "bananas", "orange", "pear", "berry", "fruit", "like"],
       sample: "I like apples.",
@@ -287,7 +295,8 @@ export const EDU_SCENARIOS_EN = {
   postoffice: [
     {
       q: "Where is your pencil?",
-      zhSub: "你的鉛筆在哪裡？（方位介系詞練習）",
+      zhSub: "你的鉛筆在哪裡？",
+      wordAlign: { en: ["Where", "is", "your", "pencil?"], zh: ["你的", "鉛筆", "在", "哪裡？"], pairs: [[0, 3], [1, 2], [2, 0], [3, 1]] },
       hintWords: "in my bag / on my desk",
       keywords: ["in", "on", "under", "bag", "desk", "box", "chair", "here", "my"],
       sample: "It is in my bag.",
@@ -296,6 +305,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "Who do you want to write a card to?",
       zhSub: "你想寫卡片給誰呢？",
+      wordAlign: { en: ["Who", "do", "you", "want to", "write", "a card", "to?"], zh: ["你", "想", "寫", "卡片", "給", "誰呢？"], pairs: [[0, 5], [2, 0], [3, 1], [4, 2], [5, 3], [6, 4]] },
       hintWords: "my mom / my dad / my friend",
       keywords: ["mom", "dad", "friend", "teacher", "sister", "brother", "grandma", "grandpa", "to"],
       sample: "I want to write to my mom.",
@@ -305,7 +315,8 @@ export const EDU_SCENARIOS_EN = {
   gazebo: [
     {
       q: "What's the weather like today?",
-      zhSub: "今天天氣怎麼樣？（108 課綱核心天氣句型）",
+      zhSub: "今天天氣怎麼樣？",
+      wordAlign: { en: ["What's", "the weather", "like", "today?"], zh: ["今天", "天氣", "怎麼樣？"], pairs: [[0, 2], [1, 1], [3, 0]] },
       hintWords: "It's sunny. / It's rainy. / It's windy.",
       keywords: ["sunny", "rainy", "windy", "cloudy", "hot", "cold", "warm", "cool", "it's", "it is"],
       sample: "It is sunny today.",
@@ -314,6 +325,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "Can you swim or run fast?",
       zhSub: "你會游泳或跑很快嗎？",
+      wordAlign: { en: ["Can", "you", "swim", "or", "run", "fast?"], zh: ["你", "會", "游泳", "或", "跑", "很快", "嗎？"], pairs: [[0, 1], [1, 0], [2, 2], [3, 3], [4, 4], [5, 5]] },
       hintWords: "Yes, I can. / I can run fast.",
       keywords: ["yes", "no", "can", "can't", "swim", "run", "jump", "dance", "sing"],
       sample: "Yes, I can run fast.",
@@ -324,6 +336,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "What do you see in the park?",
       zhSub: "你在公園裡看到什麼？",
+      wordAlign: { en: ["What", "do", "you", "see", "in", "the park?"], zh: ["你", "在", "公園裡", "看到", "什麼？"], pairs: [[0, 4], [2, 0], [3, 3], [4, 1], [5, 2]] },
       hintWords: "I see a tree. / I see fish.",
       keywords: ["see", "tree", "trees", "flower", "flowers", "fish", "bird", "dog", "cat", "park", "water"],
       sample: "I see a big tree.",
@@ -332,6 +345,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "What animal do you like?",
       zhSub: "你喜歡什麼動物？",
+      wordAlign: { en: ["What", "animal", "do", "you", "like?"], zh: ["你", "喜歡", "什麼", "動物？"], pairs: [[0, 2], [1, 3], [3, 0], [4, 1]] },
       hintWords: "I like dogs. / I like cats.",
       keywords: ["dog", "dogs", "cat", "cats", "panda", "bear", "rabbit", "fish", "bird", "tiger", "monkey", "like"],
       sample: "I like dogs.",
@@ -341,7 +355,8 @@ export const EDU_SCENARIOS_EN = {
   farm: [
     {
       q: "What do plants need?",
-      zhSub: "植物需要什麼？（簡單單字回答）",
+      zhSub: "植物需要什麼？",
+      wordAlign: { en: ["What", "do", "plants", "need?"], zh: ["植物", "需要", "什麼？"], pairs: [[0, 2], [2, 0], [3, 1]] },
       hintWords: "water / sun / air",
       keywords: ["water", "sun", "air", "rain", "light", "soil", "need"],
       sample: "Plants need sun and water.",
@@ -350,6 +365,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "What color is the sun?",
       zhSub: "太陽是什麼顏色？",
+      wordAlign: { en: ["What color", "is", "the sun?"], zh: ["太陽", "是", "什麼顏色？"], pairs: [[0, 2], [1, 1], [2, 0]] },
       hintWords: "It is yellow. / It is orange.",
       keywords: ["yellow", "orange", "red", "bright", "hot", "it is", "it's"],
       sample: "It is yellow.",
@@ -359,7 +375,8 @@ export const EDU_SCENARIOS_EN = {
   station: [
     {
       q: "How do you go to school?",
-      zhSub: "你怎麼去上學？（108 課綱交通工具句型）",
+      zhSub: "你怎麼去上學？",
+      wordAlign: { en: ["How", "do", "you", "go to", "school?"], zh: ["你", "怎麼", "去", "上學？"], pairs: [[0, 1], [2, 0], [3, 2], [4, 3]] },
       hintWords: "by bus / by bike / on foot",
       keywords: ["bus", "car", "bike", "train", "walk", "foot", "by", "on", "school"],
       sample: "I go to school by bus.",
@@ -368,6 +385,7 @@ export const EDU_SCENARIOS_EN = {
     {
       q: "Where do you want to go?",
       zhSub: "你想要去哪裡玩？",
+      wordAlign: { en: ["Where", "do", "you", "want to", "go?"], zh: ["你", "想要", "去", "哪裡？"], pairs: [[0, 3], [2, 0], [3, 1], [4, 2]] },
       hintWords: "to the park / to the zoo",
       keywords: ["park", "zoo", "library", "home", "beach", "school", "market", "go", "want"],
       sample: "I want to go to the park.",

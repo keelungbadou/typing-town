@@ -1630,6 +1630,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
           source: "local",
           npcReply: praise ? `${praise} ${sc.q}` : sc.q,
           npcReplyZh: praise ? `很棒！${sc.zhSub}` : sc.zhSub,
+          wordAlign: sc.wordAlign || null,
           mood: "happy",
           typingGoal: {
             kind: "scenario",

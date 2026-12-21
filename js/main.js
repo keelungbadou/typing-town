@@ -1480,11 +1480,95 @@ function renderGoalSentence(typed = "") {
   }
 }
 
+const WA_STROKE_COLORS = ["#c88a24", "#3c8a66", "#3d7ab5", "#b55674", "#7354b8", "#bd6832"];
+let _activeWordAlignData = null;
+
+function drawWordAlignLines() {
+  const box = $("npcWordAlignBox");
+  const svg = box?.querySelector(".tt-wa-svg");
+  if (!box || !svg || !_activeWordAlignData || box.classList.contains("hidden")) return;
+  const boxRect = box.getBoundingClientRect();
+  if (!boxRect.width || !boxRect.height) return;
+  svg.setAttribute("viewBox", `0 0 ${boxRect.width} ${boxRect.height}`);
+  const enChips = box.querySelectorAll(".tt-wa-row.is-en .tt-wa-chip");
+  const zhChips = box.querySelectorAll(".tt-wa-row.is-zh .tt-wa-chip");
+  const pairs = _activeWordAlignData.pairs || [];
+  svg.innerHTML = pairs.map(([ei, zi], pIdx) => {
+    const eEl = enChips[ei];
+    const zEl = zhChips[zi];
+    if (!eEl || !zEl) return "";
+    const er = eEl.getBoundingClientRect();
+    const zr = zEl.getBoundingClientRect();
+    const x1 = er.left + er.width / 2 - boxRect.left;
+    const y1 = er.bottom - boxRect.top;
+    const x2 = zr.left + zr.width / 2 - boxRect.left;
+    const y2 = zr.top - boxRect.top;
+    const dy = Math.max(10, (y2 - y1) * 0.55);
+    const col = WA_STROKE_COLORS[pIdx % WA_STROKE_COLORS.length];
+    return `<path class="tt-wa-line" data-p="${pIdx}" d="M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${(y1 + dy).toFixed(1)}, ${x2.toFixed(1)} ${(y2 - dy).toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}" stroke="${col}" />`;
+  }).join("");
+}
+
+function renderWordAlign(wa) {
+  const box = $("npcWordAlignBox");
+  if (!box) return false;
+  if (!wa || !Array.isArray(wa.en) || !Array.isArray(wa.zh) || !Array.isArray(wa.pairs) || !wa.pairs.length) {
+    _activeWordAlignData = null;
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return false;
+  }
+  _activeWordAlignData = wa;
+  const enPairMap = new Map();
+  const zhPairMap = new Map();
+  wa.pairs.forEach(([ei, zi], pIdx) => { enPairMap.set(ei, pIdx); zhPairMap.set(zi, pIdx); });
+
+  const enHtml = wa.en.map((w, i) => {
+    const pIdx = enPairMap.get(i);
+    const cls = pIdx !== undefined ? `tt-wa-chip tt-wa-p${pIdx % 6}` : "tt-wa-chip is-aux";
+    return `<span class="${cls}"${pIdx !== undefined ? ` data-p="${pIdx}"` : ""}>${escapeHtml(w)}</span>`;
+  }).join("");
+  const zhHtml = wa.zh.map((w, i) => {
+    const pIdx = zhPairMap.get(i);
+    const cls = pIdx !== undefined ? `tt-wa-chip tt-wa-p${pIdx % 6}` : "tt-wa-chip is-aux";
+    return `<span class="${cls}"${pIdx !== undefined ? ` data-p="${pIdx}"` : ""}>${escapeHtml(w)}</span>`;
+  }).join("");
+
+  box.innerHTML = `<svg class="tt-wa-svg" aria-hidden="true"></svg><div class="tt-wa-row is-en">${enHtml}</div><div class="tt-wa-row is-zh">${zhHtml}</div>`;
+  box.classList.remove("has-hi", "hidden");
+
+  const setHi = (pAttr) => {
+    if (pAttr === null) {
+      box.classList.remove("has-hi");
+      box.querySelectorAll(".is-hi").forEach((el) => el.classList.remove("is-hi"));
+      return;
+    }
+    box.classList.add("has-hi");
+    box.querySelectorAll("[data-p]").forEach((el) => el.classList.toggle("is-hi", el.getAttribute("data-p") === pAttr));
+  };
+  box.querySelectorAll(".tt-wa-chip[data-p]").forEach((chip) => {
+    const pid = chip.getAttribute("data-p");
+    chip.addEventListener("mouseenter", () => setHi(pid));
+    chip.addEventListener("mouseleave", () => setHi(null));
+    chip.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const already = box.classList.contains("has-hi") && chip.classList.contains("is-hi");
+      setHi(already ? null : pid);
+    });
+  });
+  requestAnimationFrame(() => requestAnimationFrame(drawWordAlignLines));
+  return true;
+}
+window.addEventListener("resize", () => { if (_activeWordAlignData) requestAnimationFrame(drawWordAlignLines); });
+
 function applyDialoguePayload(data) {
   const mainReply = String(data.npcReply || "");
-  $("npcReplyText").textContent = mainReply;
+  const replyEl = $("npcReplyText");
   const zhEl = $("npcReplyZh");
-  const showReplyZh = activeChatLang === "en" && data.npcReplyZh && String(data.npcReplyZh).trim().toLowerCase() !== mainReply.trim().toLowerCase();
+  replyEl.textContent = mainReply;
+  const hasWordAlign = activeChatLang === "en" && renderWordAlign(data.wordAlign);
+  replyEl.classList.toggle("hidden", hasWordAlign);
+  const showReplyZh = !hasWordAlign && activeChatLang === "en" && data.npcReplyZh && String(data.npcReplyZh).trim().toLowerCase() !== mainReply.trim().toLowerCase();
   if (showReplyZh) {
     zhEl.textContent = data.npcReplyZh;
     zhEl.classList.remove("hidden");
@@ -2542,6 +2626,8 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
     preloadedAiPayload = await fetchNpcDialogue(reqLandmark, val, nextTurnLangTry, { questionText: prevQuestionText });
     if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
     if (preloadedAiPayload?.pass === false) {
+      renderWordAlign(null);
+      $("npcReplyText").classList.remove("hidden");
       $("npcReplyText").textContent = String(preloadedAiPayload.npcReply || "再多想一下喔！");
       setFeedback(preloadedAiPayload.hint ? `💡 提示：${preloadedAiPayload.hint}` : "再試著修正或補充想法送出看看喔！", true);
       renderPortrait(reqLandmark, "think");
@@ -2578,6 +2664,8 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
         if (aiRes?.source !== "local") {
           if (aiRes?.pass === false) {
+            renderWordAlign(null);
+            $("npcReplyText").classList.remove("hidden");
             $("npcReplyText").textContent = String(aiRes.npcReply || "再想一想空格裡應該填什麼喔！");
             setFeedback(aiRes.hint ? `💡 提示：${aiRes.hint}` : "再試一次或點「💡 提示」喔！", true);
             renderPortrait(reqLandmark, "think");
@@ -2636,6 +2724,8 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
         if (aiRes?.source !== "local") {
           if (aiRes?.pass === false) {
+            renderWordAlign(null);
+            $("npcReplyText").classList.remove("hidden");
             $("npcReplyText").textContent = String(aiRes.npcReply || "再多想一下喔！");
             setFeedback(aiRes.hint ? `💡 提示：${aiRes.hint}` : "再試著修正或補充想法送出看看喔！", true);
             renderPortrait(reqLandmark, "think");
