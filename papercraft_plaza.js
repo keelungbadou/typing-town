@@ -4691,7 +4691,8 @@
     ].forEach(([fx, fz, fw, fh, cType, rot]) => {
       const f3d = buildFarmland3D(fw, fh, cType);
       f3d.position.set(fx, 0, fz);
-      f3d.rotation.y = rot;
+      // 2D Canvas g.rotate(+rot) 是俯視順時針，Three.js rotation.y 正值為逆時針，需取負號才與白底框完美貼合
+      f3d.rotation.y = -rot;
       world.add(f3d);
     });
 
