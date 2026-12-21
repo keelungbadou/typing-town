@@ -143,6 +143,10 @@ export function printScale() { return PRINT_SCALE; }
  *  contact    darkening toward the fold line { amount 0.1-0.14, height in units }: the card visibly touches the page
  *  back       'kraft' (55 % front colour + 45 % kraft), 'mirror' (same print mirrored, like a real die-cut) or a paint fn
  */
+let _smoothCardMode = false;
+const _sideMatCache = new Map();
+export function setCardPerfMode(smooth) { _smoothCardMode = Boolean(smooth); }
+
 export function makeCard(pts, { paint = null, paper, thickness = 0.08, edgeWidth = 0.06, edgeColor = 'auto', ink = '#3a291c', keyline = false, contact = { amount: 0.12, height: 0.4 }, pxPerUnit = 64, backRes = 0.5, seed = 1, back = 'kraft', tone = 0.04, geomPts = null, materials = null, folds = ['bottom'], rimLight = [-0.55, 0.83], glowColor = '#ffc45a', glow = 2.2, effects = 1, holes = null } = {}) {
   // effects: 0 = print the layers flat (pieces the lens blurs: far rows, big foreground cards); builds much faster
   // rimLight: direction toward the key in the print (x right, y up): the side of the cut edge that gets the pale
@@ -166,7 +170,8 @@ export function makeCard(pts, { paint = null, paper, thickness = 0.08, edgeWidth
     geo.addGroup(sides.start, sides.count, 1);
   };
   if (materials) {
-    if (materials.length > 2) splitLids();
+    if (Array.isArray(materials) && materials.length > 2) splitLids();
+    else if (!Array.isArray(materials)) geo.clearGroups();
     const m = new THREE.Mesh(geo, materials); m.castShadow = m.receiveShadow = true;
     m.userData.card = { thickness, outline: geomPts || pts };
     return m;
@@ -192,14 +197,14 @@ export function makeCard(pts, { paint = null, paper, thickness = 0.08, edgeWidth
   const avg = front.mean;
   const k = 1 + (r() * 2 - 1) * tone; // per-sheet tone: "the same colour" from slightly different sheets
   const tint = new THREE.Color().setRGB(k * (1 + (k - 1) * 0.35), k, k * (1 - (k - 1) * 0.5));
-  const faceMat = (print, flip) => {
+  const faceMat = (print, flip, side = THREE.FrontSide) => {
     const tex = new THREE.CanvasTexture(print.canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = paper.map.anisotropy;
     const { x0, y0, w, h } = front.box;
     tex.repeat.set((flip ? -1 : 1) / w, 1 / h);
     tex.offset.set(flip ? front.box.x1 / w : -x0 / w, -y0 / h);
-    const m = paperMaterial({ map: tex, normalMap: paper.normalMap, normalScale: 0.7 }); // fibre you can see at 1-3 px
+    const m = paperMaterial({ map: tex, normalMap: paper.normalMap, normalScale: 0.7, side }); // fibre you can see at 1-3 px
     m.color.copy(tint);
     if (print.glow && !flip) { // lit panes: an emissive map; HDR values > 1 turn into bokeh discs in the lens blur
       const e = new THREE.CanvasTexture(print.glow); e.colorSpace = THREE.SRGBColorSpace;
@@ -208,7 +213,23 @@ export function makeCard(pts, { paint = null, paper, thickness = 0.08, edgeWidth
     }
     return m;
   };
-  const sideMat = paperMaterial({ color: edgeColorFor(avg), map: paper.map, normalMap: paper.normalMap, normalScale: 0.25 });
+  if (_smoothCardMode) {
+    // Smooth/iGPU mode: 1 single DoubleSide draw call & 1 texture per card instead of 3 calls & 2 textures!
+    geo.clearGroups();
+    const fMat = faceMat(front, false, THREE.DoubleSide);
+    const mesh = new THREE.Mesh(geo, fMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.userData.card = { thickness, box: front.box, color: avg, outline: geomPts || pts };
+    mesh.userData.setGlow = (v) => { if (fMat.emissiveMap) fMat.emissiveIntensity = v; };
+    return mesh;
+  }
+  const sideCol = edgeColorFor(avg);
+  let sideMat = _sideMatCache.get(sideCol);
+  if (!sideMat) {
+    sideMat = paperMaterial({ color: sideCol, map: paper.map, normalMap: paper.normalMap, normalScale: 0.25 });
+    _sideMatCache.set(sideCol, sideMat);
+  }
   const mats = [faceMat(front, false), sideMat];
   if (back === 'mirror') {      // a die-cut printed on both sides: the back shows the same print, mirrored (no second print)
     mats.push(faceMat({ ...front, glow: null }, true));
@@ -394,13 +415,13 @@ export function crossCard(pts, opts = {}) {
   const bs = bOpts.scale ?? 1, bPts = own ? (bOpts.pts || pts).map(([x, y]) => [x * bs, y * bs]) : pts;   // scale < 1: the half hides inside A's silhouette
   const t = opts.thickness ?? 0.08;
   const sides = opts.halves === 'front' ? [1] : opts.halves === 'back' ? [-1] : [1, -1];
-  let shared = own ? null : a.material.map((mat) => { const c = cloneMaterial(mat); c.color.multiplyScalar(0.92); return c; });
-  const setGlow = (v) => { if (shared && shared[0].emissiveMap) shared[0].emissiveIntensity = v; };
+  let shared = own ? null : [].concat(a.material).map((mat) => { const c = cloneMaterial(mat); c.color.multiplyScalar(0.92); return c; });
+  const setGlow = (v) => { if (shared && shared[0]?.emissiveMap) shared[0].emissiveIntensity = v; };
   const halves = sides.map((side) => {
     let geom = clipHalf(bPts, side);
     if (bOpts.ymax != null) geom = clipBelow(geom, own ? bOpts.ymax : bOpts.ymax / bs);
-    const m = makeCard(bPts, { ...bOpts, geomPts: geom, materials: shared });  // a second half reuses the first half's print
-    if (!shared) { shared = m.material; for (const mat of shared) mat.color.multiplyScalar(0.92); }
+    const m = makeCard(bPts, { ...bOpts, geomPts: geom, materials: shared && shared.length === 1 ? shared[0] : shared });  // a second half reuses the first half's print
+    if (!shared) { shared = [].concat(m.material); for (const mat of shared) mat.color.multiplyScalar(0.92); }
     if (!own) m.scale.set(bs, bs, 1);                       // A's print at A's scale, the cut card scaled (UVs stay in A's units)
     m.userData.setGlow = setGlow;                            // lit panes on the second plane switch with the first
     const pivot = new THREE.Group();
@@ -1412,6 +1433,8 @@ export class PaperPost {
     g.uTime.value = time;
     renderer.setRenderTarget(this.rtScene);
     renderer.render(scene, camera);
+    this.sceneCalls = renderer.info.render.calls;
+    this.sceneTris = renderer.info.render.triangles;
     if (this.view === 1) { this.quad.material = this.debug; renderer.setRenderTarget(null); renderer.render(this.quad, this.quadCam); return; }
     this.quad.material = this.dof;
     renderer.setRenderTarget(this.rtDof);

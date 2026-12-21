@@ -2433,6 +2433,7 @@
     };
     let perfTier = detectPerfTier(); // "smooth" | "standard" | "high"
     let autoSmoothMode = perfTier === "smooth";
+    P3.setCardPerfMode?.(autoSmoothMode);
     let smoothProbeFrames = 0;
     let smoothProbeStartMs = performance.now();
     let smoothLowWindows = 0;
@@ -11005,8 +11006,8 @@
     const getPerfMode = () => perfTier;
     const getRenderFps = () => measuredRenderFps;
     const getRenderStats = () => ({
-      calls: renderer.info?.render?.calls || 0,
-      tris: renderer.info?.render?.triangles || 0,
+      calls: (post && post.sceneCalls) ? post.sceneCalls : (renderer.info?.render?.calls || 0),
+      tris: (post && post.sceneTris) ? post.sceneTris : (renderer.info?.render?.triangles || 0),
       geos: renderer.info?.memory?.geometries || 0,
       texs: renderer.info?.memory?.textures || 0,
     });
