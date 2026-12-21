@@ -4176,85 +4176,46 @@ body.zhuyin-on .tt-goal-chars.is-long {
   color: #5b6d66;
 }
 
-/* EN <-> ZH word-aligned chip diagram with dashed SVG connectors */
+/* EN sentence with per-word interlinear Chinese gloss pills (no boxes on EN, no lines!) */
 .tt-wa-box {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  padding: 6px 2px 4px;
-  user-select: none;
-}
-.tt-wa-row {
-  position: relative;
-  z-index: 2;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px 10px;
+  padding: 2px 0;
 }
-.tt-wa-chip {
+.tt-wa-col {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.tt-wa-en {
+  font-size: 1.12rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #2e3440;
+  white-space: nowrap;
+}
+.tt-wa-zh {
   display: inline-flex;
   align-items: center;
-  padding: 4px 11px;
-  border-radius: 10px;
-  border: 1.5px solid rgba(124, 108, 92, 0.28);
-  background: #fffdf8;
-  color: #342f2a;
-  font-size: 1.02rem;
-  font-weight: 600;
+  justify-content: center;
+  padding: 1px 8px;
+  min-height: 1.35em;
+  border-radius: 999px;
+  border: 1px solid rgba(124, 108, 92, 0.24);
+  background: rgba(255, 253, 248, 0.92);
+  color: #5e5448;
+  font-size: 0.78rem;
   line-height: 1.35;
-  cursor: pointer;
-  transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease, border-color 0.14s ease;
+  white-space: nowrap;
 }
-.tt-wa-row.is-zh .tt-wa-chip {
-  font-size: 0.96rem;
-  font-weight: 500;
+.tt-wa-zh.is-empty {
+  visibility: hidden;
+  border-color: transparent;
+  background: transparent;
 }
-.tt-wa-chip.is-aux {
-  opacity: 0.72;
-  background: rgba(244, 239, 228, 0.8);
-  border-style: dashed;
-  cursor: default;
-}
-.tt-wa-chip.is-hi {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 10px rgba(42, 34, 24, 0.16);
-}
-.tt-wa-box.has-hi .tt-wa-chip:not(.is-hi) {
-  opacity: 0.42;
-}
-.tt-wa-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1;
-  overflow: visible;
-}
-.tt-wa-line {
-  fill: none;
-  stroke-width: 1.8;
-  stroke-dasharray: 4 3;
-  stroke-linecap: round;
-  opacity: 0.72;
-  transition: opacity 0.14s ease, stroke-width 0.14s ease;
-}
-.tt-wa-box.has-hi .tt-wa-line:not(.is-hi) {
-  opacity: 0.18;
-}
-.tt-wa-line.is-hi {
-  opacity: 1;
-  stroke-width: 2.6;
-}
-/* 6 soft pastel pair palettes */
-.tt-wa-p0 { background: #fff4df; border-color: #dfad55; color: #704505; }
-.tt-wa-p1 { background: #e8f5ee; border-color: #5ca582; color: #19533a; }
-.tt-wa-p2 { background: #e7f1fc; border-color: #5e96cc; color: #1c4c78; }
-.tt-wa-p3 { background: #fcebf0; border-color: #cf7692; color: #742840; }
-.tt-wa-p4 { background: #f0ebfc; border-color: #9376d1; color: #472d80; }
-.tt-wa-p5 { background: #fef0e6; border-color: #d98855; color: #783a14; }
 .tt-dlg-lang-btn.is-locked {
   opacity: 0.85;
   cursor: not-allowed;
