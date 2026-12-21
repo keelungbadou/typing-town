@@ -1320,15 +1320,16 @@ function setFeedback(text, isErr = false) {
   el.classList.toggle("is-err", isErr);
 }
 
-async function fetchNpcDialogue(landmark, userText = "", langOverride = "") {
+async function fetchNpcDialogue(landmark, userText = "", langOverride = "", opts = {}) {
   const lang = langOverride || activeChatLang || profile?.lang || "zh";
   const difficulty = getAutoDifficulty();
   const grade = resolveStudentGrade(profile?.className);
   const tod = TIME_MODES[timeIdx];
   const weakChars = getTopWeakChars(3);
+  const allowAiCall = !isGuestProfile(profile) && (Boolean(profile?.aiMode) || Boolean(opts.autoFallbackJudge));
 
-  // 試玩模式或關閉 AI 模式時，一律使用內建豐富教學題庫（零延遲且不耗 AI 額度）！
-  if (isGuestProfile(profile) || !profile?.aiMode) {
+  // 試玩模式或未觸發 AI（關閉 AI 且非自動批改）時，一律使用內建豐富教學題庫！
+  if (!allowAiCall) {
     return buildLocalFallbackReply({ landmark, lang, difficulty, grade, userText, weakChars });
   }
 
@@ -1354,6 +1355,7 @@ async function fetchNpcDialogue(landmark, userText = "", langOverride = "") {
         timeOfDay: tod,
         lessonTheme: landmark.lessonTheme || "生活小常識",
         userText,
+        questionText: String(opts.questionText || "").trim().slice(0, 200),
         weakChars,
         recentGoals: (recentGoalsByZone[landmark.key] || []).slice(-6),
         worldContext,
@@ -2389,13 +2391,24 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   // 開店一開始直接使用內建句庫與預設練習句，不消耗 AI 額度且零延遲！
   activeChatLang = resolveTurnLang(0);
   syncDlgLangUi();
-  const payload = buildLocalFallbackReply({
-    landmark,
-    lang: activeChatLang,
-    difficulty: getAutoDifficulty(),
-    weakChars: getTopWeakChars(3),
-  });
-  applyDialoguePayload(payload);
+  const openGrade = resolveStudentGrade(profile?.className);
+  if (profile?.aiMode && !isGuestProfile(profile)) {
+    $("npcReplyText").textContent = "✨ 導師正在準備題目…";
+    $("goalBox")?.classList.add("hidden");
+    renderPortrait(landmark, "think");
+    const aiPayload = await fetchNpcDialogue(landmark, "", activeChatLang);
+    if (!panelOpen || activeLandmark !== landmark) return;
+    applyDialoguePayload(aiPayload);
+  } else {
+    const payload = buildLocalFallbackReply({
+      landmark,
+      lang: activeChatLang,
+      difficulty: getAutoDifficulty(),
+      grade: openGrade,
+      weakChars: getTopWeakChars(3),
+    });
+    applyDialoguePayload(payload);
+  }
   renderPortrait(landmark, "happy");
   if (autoTab === "chat" && !isTouchDevice) setTimeout(() => $("typingInput")?.focus(), 40);
 }
@@ -2475,15 +2488,18 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const lang = activeChatLang || profile.lang || "zh";
   const hasGoal = Boolean(currentGoal && currentGoal.sentence);
 
-  // 若學生卡關想跳過目前預設句，可打「換一句／換一題／跳過」直接換新題（不叫 AI、不扣能量）
+  // 若學生卡關想跳過目前題目，可打「換一句／換一題／跳過」直接換新題（AI 全開時也由 AI 出題！）
   if (val === "換一句" || val === "換一題" || val === "跳過") {
-    const nextPayload = buildLocalFallbackReply({
-      landmark: activeLandmark,
-      lang,
-      difficulty: lv,
-      grade: resolveStudentGrade(profile?.className),
-      weakChars: getTopWeakChars(3),
-    });
+    const nextPayload = (profile?.aiMode && !isGuestProfile(profile))
+      ? await fetchNpcDialogue(activeLandmark, "", lang)
+      : buildLocalFallbackReply({
+          landmark: activeLandmark,
+          lang,
+          difficulty: lv,
+          grade: resolveStudentGrade(profile?.className),
+          weakChars: getTopWeakChars(3),
+        });
+    if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
     applyDialoguePayload(nextPayload);
     setFeedback("已幫你換一題新的囉！");
     return;
@@ -2495,30 +2511,43 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   let isFreeTyping = false;
   let eduIndependentBonus = false;
   let eduKnowledgeNote = "";
+  let preloadedAiPayload = null;
   const stuGradeNow = resolveStudentGrade(profile?.className);
   const taskKind = currentGoal?.kind || "copy";
   const isEduTask = (taskKind === "cloze" || taskKind === "scenario");
+  const canCallAiNow = !isGuestProfile(profile) && !isGibberish && !containsProfanity(val);
+  const prevQuestionText = String($("npcReplyText")?.textContent || "").trim();
 
-  if (hasGoal && isEduTask) {
+  if (profile?.aiMode && canCallAiNow) {
+    // 手動開啟 AI 模式：題目與批改一律交由 AI 處理（且先判斷 pass，答錯不發獎也不扣回合！）
+    isFreeTyping = true;
+    eduIndependentBonus = isEduTask && goalHintLevel < 2;
+    setFeedback("✨ 導師正在批改回答…");
+    renderPortrait(reqLandmark, "think");
+    const nextTurnLangTry = resolveTurnLang(shopChatTurns + 1);
+    preloadedAiPayload = await fetchNpcDialogue(reqLandmark, val, nextTurnLangTry, { questionText: prevQuestionText });
+    if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
+    if (preloadedAiPayload?.pass === false) {
+      $("npcReplyText").textContent = String(preloadedAiPayload.npcReply || "再多想一下喔！");
+      setFeedback(preloadedAiPayload.hint ? `💡 提示：${preloadedAiPayload.hint}` : "再試著修正或補充想法送出看看喔！", true);
+      renderPortrait(reqLandmark, "think");
+      return;
+    }
+    if (isEduTask && stuGradeNow >= 4 && preloadedAiPayload?.source !== "local") {
+      eduKnowledgeNote = preloadedAiPayload.knowledgeTip || "";
+      if (!profile.eduStats) profile.eduStats = { independentHits: 0, hintedHits: 0, enExpressHits: 0 };
+      if (eduIndependentBonus) profile.eduStats.independentHits += 1;
+      else profile.eduStats.hintedHits += 1;
+      if (lang === "en") profile.eduStats.enExpressHits += 1;
+    }
+  } else if (hasGoal && isEduTask) {
+    // 混合模式（AI：關）：先比對標準答案／參考句／關鍵詞；比對不到且非亂打 → 自動呼叫 AI 批改！
     const normVal = normalizeText(val, { loose: true, lang });
     if (taskKind === "cloze") {
       const ans = String(currentGoal.answer || currentGoal.sentence || "").trim();
       const normAns = normalizeText(ans, { loose: true, lang });
       const matched = normAns && (normVal === normAns || normVal.includes(normAns));
-      if (!matched && !isGibberish) {
-        if (profile.aiMode && !isGuestProfile(profile)) {
-          isFreeTyping = true;
-        } else {
-          setFeedback(
-            goalHintLevel === 0
-              ? "再想一想空格裡應該填哪個詞喔！卡住可以點「💡 提示」～"
-              : `差一點點！可以再點一次「💡 看參考答案」或換個詞試試看～`,
-            true
-          );
-          renderPortrait(activeLandmark, "think");
-          return;
-        }
-      } else if (matched) {
+      if (matched) {
         acc = 100;
         isGoalExact = true;
         eduIndependentBonus = goalHintLevel < 2;
@@ -2527,18 +2556,55 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (eduIndependentBonus) profile.eduStats.independentHits += 1;
         else profile.eduStats.hintedHits += 1;
         if (lang === "en") profile.eduStats.enExpressHits += 1;
+      } else if (canCallAiNow) {
+        setFeedback("✨ 比對不到標準答案，自動請 AI 老師幫你批改…");
+        renderPortrait(reqLandmark, "think");
+        const nextTurnLangTry = resolveTurnLang(shopChatTurns + 1);
+        const aiRes = await fetchNpcDialogue(reqLandmark, val, nextTurnLangTry, { autoFallbackJudge: true, questionText: prevQuestionText });
+        if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
+        if (aiRes?.source !== "local") {
+          if (aiRes?.pass === false) {
+            $("npcReplyText").textContent = String(aiRes.npcReply || "再想一想空格裡應該填什麼喔！");
+            setFeedback(aiRes.hint ? `💡 提示：${aiRes.hint}` : "再試一次或點「💡 提示」喔！", true);
+            renderPortrait(reqLandmark, "think");
+            return;
+          }
+          preloadedAiPayload = aiRes;
+          isFreeTyping = true;
+          eduIndependentBonus = goalHintLevel < 2;
+          eduKnowledgeNote = aiRes.knowledgeTip || currentGoal.knowledge || "";
+          if (!profile.eduStats) profile.eduStats = { independentHits: 0, hintedHits: 0, enExpressHits: 0 };
+          if (eduIndependentBonus) profile.eduStats.independentHits += 1;
+          else profile.eduStats.hintedHits += 1;
+          if (lang === "en") profile.eduStats.enExpressHits += 1;
+        } else {
+          setFeedback(
+            goalHintLevel === 0
+              ? "再想一想空格裡應該填哪個詞喔！卡住可以點「💡 提示」～"
+              : "差一點點！可以再點一次「💡 看參考答案」或換個詞試試看～",
+            true
+          );
+          renderPortrait(reqLandmark, "think");
+          return;
+        }
+      } else {
+        setFeedback(
+          goalHintLevel === 0
+            ? "再想一想空格裡應該填哪個詞喔！卡住可以點「💡 提示」～"
+            : "差一點點！可以再點一次「💡 看參考答案」或換個詞試試看～",
+          true
+        );
+        renderPortrait(reqLandmark, "think");
+        return;
       }
     } else if (taskKind === "scenario") {
+      const normSample = normalizeText(currentGoal.sentence || "", { loose: true, lang });
+      const exactSample = normSample && normVal === normSample;
       const kws = Array.isArray(currentGoal.keywords) ? currentGoal.keywords : [];
       const valLower = val.toLowerCase();
       const hitKw = kws.some((k) => k && valLower.includes(String(k).toLowerCase()));
-      const wordCnt = lang === "en" ? val.trim().split(/\s+/).filter(Boolean).length : normVal.length;
-      const enoughLen = lang === "en" ? wordCnt >= 3 : wordCnt >= 6;
-      if (profile.aiMode && !isGuestProfile(profile)) {
-        // 開啟 AI 時，情境問答一律送交 AI 蘇格拉底導師針對性講評！
-        isFreeTyping = true;
-        eduIndependentBonus = goalHintLevel < 2;
-      } else if (!isGibberish && (hitKw || enoughLen)) {
+      if (!isGibberish && (exactSample || (hitKw && (lang === "en" ? val.trim().split(/\s+/).length >= 2 : normVal.length >= 4)))) {
+        // 命中參考句或關鍵詞且有一定完整度 → 零延遲直接過關！
         acc = 100;
         isGoalExact = true;
         eduIndependentBonus = goalHintLevel < 2;
@@ -2547,14 +2613,47 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (eduIndependentBonus) profile.eduStats.independentHits += 1;
         else profile.eduStats.hintedHits += 1;
         if (lang === "en") profile.eduStats.enExpressHits += 1;
+      } else if (canCallAiNow) {
+        // 比對不到標準答案／關鍵詞 → 自動請 AI 批改是不是真的答對／用到修辭！
+        setFeedback("✨ 自動請 AI 老師幫你批改這題…");
+        renderPortrait(reqLandmark, "think");
+        const nextTurnLangTry = resolveTurnLang(shopChatTurns + 1);
+        const aiRes = await fetchNpcDialogue(reqLandmark, val, nextTurnLangTry, { autoFallbackJudge: true, questionText: prevQuestionText });
+        if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
+        if (aiRes?.source !== "local") {
+          if (aiRes?.pass === false) {
+            $("npcReplyText").textContent = String(aiRes.npcReply || "再多想一下喔！");
+            setFeedback(aiRes.hint ? `💡 提示：${aiRes.hint}` : "再試著修正或補充想法送出看看喔！", true);
+            renderPortrait(reqLandmark, "think");
+            return;
+          }
+          preloadedAiPayload = aiRes;
+          isFreeTyping = true;
+          eduIndependentBonus = goalHintLevel < 2;
+          eduKnowledgeNote = aiRes.knowledgeTip || currentGoal.knowledge || "";
+          if (!profile.eduStats) profile.eduStats = { independentHits: 0, hintedHits: 0, enExpressHits: 0 };
+          if (eduIndependentBonus) profile.eduStats.independentHits += 1;
+          else profile.eduStats.hintedHits += 1;
+          if (lang === "en") profile.eduStats.enExpressHits += 1;
+        } else {
+          // 離線或 AI 不可用時，不讓隨便湊字混過關，溫柔提醒使用提示詞
+          setFeedback(
+            currentGoal.hintWords
+              ? `再檢查一下是否扣住題目喔！可參考提示詞「${currentGoal.hintWords}」或點「💡 提示」`
+              : "再多寫一點符合題目的想法，或點「💡 提示」看參考方向喔！",
+            true
+          );
+          renderPortrait(reqLandmark, "think");
+          return;
+        }
       } else {
         setFeedback(
-          lang === "en"
-            ? "試著用至少 3 個英文單字說出你的想法，或點「💡 提示」看看關鍵詞喔！"
-            : "試著多寫一點理由或想法（至少 6 個字），也可以點「💡 提示」找靈感喔！",
+          currentGoal.hintWords
+            ? `試著用自己的話回答喔！可參考提示詞「${currentGoal.hintWords}」`
+            : "試著多寫一點符合題目的想法，或點「💡 提示」看看喔！",
           true
         );
-        renderPortrait(activeLandmark, "think");
+        renderPortrait(reqLandmark, "think");
         return;
       }
     }
@@ -2723,29 +2822,16 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const nextTurnIdx = shopChatTurns + 1;
   const nextTurnLang = resolveTurnLang(nextTurnIdx);
   let payload;
-  if (isFreeTyping && !isGuestProfile(profile) && profile?.aiMode && !containsProfanity(val)) {
-    // 只有正式帳號、開啟 AI 模式、通過安全檢查時才呼叫 AI 回應！
+  if (preloadedAiPayload) {
+    payload = preloadedAiPayload;
+  } else if (isFreeTyping && canCallAiNow) {
+    // 3 年級等純打字模式若學生自由發問且通過檢查 → 自動呼叫 AI 接話！
     setFeedback("✨ 導師正在思考回饋…");
     renderPortrait(reqLandmark, "think");
-    payload = await fetchNpcDialogue(reqLandmark, val, nextTurnLang);
+    payload = await fetchNpcDialogue(reqLandmark, val, nextTurnLang, { autoFallbackJudge: true, questionText: prevQuestionText });
     if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
-    if (payload?.pass === false && stuGradeNow >= 4) {
-      // AI 導師判斷回答敷衍或偏題 → 保留回合、溫柔給提示引導重答！
-      $("npcReplyText").textContent = String(payload.npcReply || "再多想一下喔！");
-      if (payload.hint) setFeedback(`💡 提示：${payload.hint}`, true);
-      else setFeedback("再試著補充一點想法送出看看喔！", true);
-      renderPortrait(reqLandmark, "think");
-      return;
-    }
-    if (stuGradeNow >= 4 && payload?.pass !== false) {
-      if (!profile.eduStats) profile.eduStats = { independentHits: 0, hintedHits: 0, enExpressHits: 0 };
-      if (eduIndependentBonus) profile.eduStats.independentHits += 1;
-      else profile.eduStats.hintedHits += 1;
-      if (lang === "en") profile.eduStats.enExpressHits += 1;
-      saveProfile(profile).catch(() => {});
-    }
   } else {
-    // 打對預設練習句或試玩模式 → 使用內建稱讚＋下一組預設句，零延遲且不耗 AI 額度！
+    // 比對到標準答案或試玩模式 → 使用內建稱讚＋下一題，零延遲且不耗 AI 額度！
     payload = buildLocalFallbackReply({
       landmark: reqLandmark,
       lang: nextTurnLang,
@@ -3856,15 +3942,19 @@ function bindEvents() {
     else setFeedback("💡 已顯示參考答案，打完一樣可以過關喔！");
     if (!isTouchDevice) $("typingInput")?.focus();
   });
-  $("btnSkipGoal")?.addEventListener("click", () => {
+  $("btnSkipGoal")?.addEventListener("click", async () => {
     if (!activeLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS) return;
-    const nextPayload = buildLocalFallbackReply({
-      landmark: activeLandmark,
-      lang: activeChatLang || profile?.lang || "zh",
-      difficulty: getAutoDifficulty(),
-      grade: resolveStudentGrade(profile?.className),
-      weakChars: getTopWeakChars(3),
-    });
+    const reqLm = activeLandmark;
+    const nextPayload = (profile?.aiMode && !isGuestProfile(profile))
+      ? await fetchNpcDialogue(reqLm, "", activeChatLang || profile?.lang || "zh")
+      : buildLocalFallbackReply({
+          landmark: reqLm,
+          lang: activeChatLang || profile?.lang || "zh",
+          difficulty: getAutoDifficulty(),
+          grade: resolveStudentGrade(profile?.className),
+          weakChars: getTopWeakChars(3),
+        });
+    if (!panelOpen || activeLandmark !== reqLm) return;
     applyDialoguePayload(nextPayload);
     if ($("typingInput")) $("typingInput").value = "";
     setFeedback("已幫你換一題新的囉！");

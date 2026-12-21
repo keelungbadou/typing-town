@@ -207,10 +207,17 @@ export default async function handler(req, res) {
         content: String(m.text).slice(0, 160),
       });
     }
+    const questionText = String(body.questionText || "").trim().slice(0, 200);
     messages.push({
       role: "user",
       content: userText
-        ? (lang === "en" ? `The student just typed: "${userText}". Answer warmly and briefly!` : `學生剛剛打字說：「${userText}」。請簡短直接回答並自然接話！`)
+        ? (lang === "en"
+            ? (questionText
+                ? `Current question shown to student: "${questionText}". Student answered: "${userText}". Judge honestly whether their answer matches or satisfies the question (pass: true/false), give brief helpful feedback, and if pass=true provide the next fresh question!`
+                : `The student just typed: "${userText}". Answer warmly and briefly!`)
+            : (questionText
+                ? `目前題目：「${questionText}」。學生回答：「${userText}」。請誠實判斷學生的回答是否正確或符合題目要求（pass: true/false；例如修辭造句必須真的有用到該修辭法！），給予簡短具體講評；若 pass=true 再出下一題！`
+                : `學生剛剛打字說：「${userText}」。請簡短直接回答並自然接話！`))
         : (lang === "en" ? "The student just walked in. Greet briefly!" : "學生剛走進你的店裡，請簡短打招呼並帶一句教學引導！"),
     });
 
