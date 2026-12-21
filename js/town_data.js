@@ -8,6 +8,7 @@ import {
 import {
   EDU_SCENARIOS_ZH,
   EDU_SCENARIOS_EN,
+  EDU_RHETORIC_G56,
 } from "./edu_scenarios_g46.js";
 
 export const DIFFICULTY_META = {
@@ -1661,6 +1662,44 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
         };
       }
     } else {
+      // 5～6 年級國語約 30% 機率穿插「修辭法」專題練習（判斷修辭＋造句應用）
+      if (g >= 5 && EDU_RHETORIC_G56.length && Math.random() < 0.3) {
+        const rh = drawFromBag(_clozeBags, "rhetoric:g56:zh", EDU_RHETORIC_G56);
+        const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
+        if (rh.kind === "cloze") {
+          return {
+            source: "local",
+            npcReply: praise ? `${praise} ${rh.q}` : rh.q,
+            npcReplyZh: "",
+            mood: "happy",
+            typingGoal: {
+              kind: "cloze",
+              answer: rh.answer,
+              sentence: rh.answer,
+              zhSub: "",
+              knowledge: rh.knowledge || "",
+              focusChars: [],
+            },
+            bonusTip: `修辭小挑戰 · 不看答案 +5🪙 / +6 XP`,
+          };
+        }
+        return {
+          source: "local",
+          npcReply: praise ? `${praise} ${rh.q}` : rh.q,
+          npcReplyZh: "",
+          mood: "happy",
+          typingGoal: {
+            kind: "scenario",
+            sentence: rh.sample,
+            zhSub: "",
+            keywords: rh.keywords || [],
+            hintWords: rh.hintWords || "",
+            knowledge: rh.knowledge || "",
+            focusChars: [],
+          },
+          bonusTip: `修辭造句挑戰 · 獨立思考 +5🪙 / +6 XP`,
+        };
+      }
       if (useScenario && EDU_SCENARIOS_ZH[landmark.key]?.length) {
         const sc = drawFromBag(_clozeBags, `sc:${landmark.key}:zh`, EDU_SCENARIOS_ZH[landmark.key]);
         const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
