@@ -27,7 +27,8 @@ import {
   attachImeSafeInput,
   calcSpeedMetric,
   calcLevelFromXp,
-  getRankTitle,
+  getRankByStanding,
+  buildStandingRankMap,
   computeClassTypingScore,
 } from "./typing_engine.js";
 import {
@@ -63,6 +64,7 @@ let visitingPlayer = null; // { uid, displayName, role, sceneEdits, ... }
 let unreadMailCount = 0;
 let mailSelectedUid = "";
 let mailRecipientsCache = [];
+let lastLeaderboardCache = [];
 let inboxCache = [];
 let stationPage = 0;
 let stationSearchQuery = "";
@@ -261,12 +263,27 @@ function getPlayerNickname(p = profile) {
   return getTownDollLabel(p);
 }
 
+function getPlayerStanding(targetUid = profile?.uid, board = lastLeaderboardCache) {
+  const src = Array.isArray(board) ? board : [];
+  const merged = src.map((p) => (
+    profile && p && p.uid === profile.uid
+      ? { ...p, xp: Number(profile.xp || 0), bestCpm: Number(profile.bestCpm || p.bestCpm || 0) }
+      : p
+  )).filter((p) => p && p.uid);
+  if (profile && targetUid === profile.uid && !merged.some((p) => p.uid === profile.uid)) {
+    merged.push({ uid: profile.uid, xp: Number(profile.xp || 0), bestCpm: Number(profile.bestCpm || 0) });
+  }
+  if (!merged.length) return { rank: 1, total: 1, ...getRankByStanding(1, 1) };
+  const { map, total } = buildStandingRankMap(merged);
+  return map.get(targetUid) || { rank: total, total, ...getRankByStanding(total, total) };
+}
+
 function syncPlayerNameplate() {
   const lbl = document.querySelector(".plaza-label.is-me");
   if (!lbl || !profile) return;
   const rkEl = lbl.querySelector(".pl-rank-tag, .pl-crown-pill > span:last-child");
   const nmEl = lbl.querySelector(".pl-name");
-  if (rkEl) rkEl.textContent = getRankTitle(profile.xp || 0).title;
+  if (rkEl) rkEl.textContent = getPlayerStanding(profile.uid).title;
   if (nmEl) nmEl.textContent = getPlayerNickname(profile);
 }
 
@@ -306,7 +323,7 @@ function renderPortrait(landmark, pose = "idle") {
 
 function renderHud() {
   if (!profile) return;
-  const rank = getRankTitle(profile.xp);
+  const rank = getPlayerStanding(profile.uid);
   const { level } = calcLevelFromXp(profile.xp);
   $("hudRankIcon").textContent = rank.icon;
   const hudLabel = getPlayerNickname(profile);
@@ -588,49 +605,71 @@ async function mountTown(visitTown = null) {
     return;
   }
   const isVisiting = Boolean(visitTown);
-  // 自己 + 排行榜前 16 名同學（依後端沙盒分組與顯示設定過濾）
+  // 自己 + 排行榜前 16 名同學（依後端沙盒分組與顯示設定過濾），並依名次決定階級與中央高台王者
+  let board = [];
+  try {
+    board = await fetchLeaderboard(profile);
+    if (Array.isArray(board)) lastLeaderboardCache = board;
+  } catch {
+    board = Array.isArray(lastLeaderboardCache) ? lastLeaderboardCache : [];
+  }
+  const mergedForRank = board.map((p) => (
+    p && p.uid === profile.uid
+      ? { ...p, xp: Number(profile.xp || 0), bestCpm: Number(profile.bestCpm || p.bestCpm || 0) }
+      : p
+  )).filter((p) => p && p.uid);
+  if (!mergedForRank.some((p) => p.uid === profile.uid)) {
+    mergedForRank.push({
+      uid: profile.uid,
+      xp: Number(profile.xp || 0),
+      coins: Number(profile.coins || 0),
+      bestCpm: Number(profile.bestCpm || 0),
+      role: profile.role || "student",
+    });
+  }
+  const { sorted: rankedList, total: totalRanked, map: rankMap } = buildStandingRankMap(mergedForRank);
+  const champUid = rankedList[0]?.uid || profile.uid;
+  const myStanding = rankMap.get(profile.uid) || { rank: totalRanked, title: getRankByStanding(totalRanked, totalRanked).title };
+
   const myLabel = getTownDollLabel(profile);
   const items = [{
     uid: profile.uid,
-    rank: 1,
+    rank: myStanding.rank,
     label: myLabel,
     fullName: myLabel,
-    nobilityTitle: getRankTitle(profile.xp || 0).title,
+    nobilityTitle: myStanding.title,
     xp: Number(profile.xp || 0),
     coins: Number(profile.coins || 0),
     isMe: true,
-    isChampion: false,
+    isChampion: profile.uid === champUid,
     role: profile.role || "student",
     paperDoll: profile.paperDoll || null,
     ownedWardrobe: profile.ownedWardrobe || [],
   }];
 
-  try {
-    const board = await fetchLeaderboard(profile);
-    const seen = new Set([profile.uid]);
-    let peerRank = 0;
-    for (const p of (Array.isArray(board) ? board : [])) {
-      if (!p || !p.uid || seen.has(p.uid)) continue;
-      seen.add(p.uid);
-      peerRank += 1;
-      const lbl = getTownDollLabel(p);
-      items.push({
-        uid: p.uid,
-        rank: peerRank,
-        label: lbl,
-        fullName: lbl,
-        nobilityTitle: getRankTitle(p.xp || 0).title,
-        xp: Number(p.xp || 0),
-        coins: Number(p.coins || 0),
-        isMe: false,
-        isChampion: false,
-        role: p.role || "student",
-        paperDoll: p.paperDoll || null,
-        ownedWardrobe: [],
-      });
-      if (items.length >= 17) break;
-    }
-  } catch {}
+  const seen = new Set([profile.uid]);
+  for (const p of rankedList) {
+    if (!p || !p.uid || seen.has(p.uid)) continue;
+    if (!board.some((b) => b && b.uid === p.uid)) continue;
+    seen.add(p.uid);
+    const lbl = getTownDollLabel(p);
+    const st = rankMap.get(p.uid) || { rank: totalRanked, title: getRankByStanding(totalRanked, totalRanked).title };
+    items.push({
+      uid: p.uid,
+      rank: st.rank,
+      label: lbl,
+      fullName: lbl,
+      nobilityTitle: st.title,
+      xp: Number(p.xp || 0),
+      coins: Number(p.coins || 0),
+      isMe: false,
+      isChampion: p.uid === champUid,
+      role: p.role || "student",
+      paperDoll: p.paperDoll || null,
+      ownedWardrobe: [],
+    });
+    if (items.length >= 17) break;
+  }
 
   if (!_defaultSceneCache) {
     try {
@@ -651,6 +690,7 @@ async function mountTown(visitTown = null) {
 
   plaza = await window.mountPapercraftMiiPlaza($("plazaMount"), items, {
     gameMode: true,
+    controlsRoot: document.body,
     playerUid: isVisiting ? visitTown.uid : profile.uid,
     readOnly: isVisiting,
     keepOnlyCoreBuildings: keepOnlyCore,
@@ -2800,7 +2840,7 @@ function openWardrobeModal() {
     ownedIds: profile.ownedWardrobe || [],
     currentConfig: profile.paperDoll || null,
     displayName: profile.displayName || "小鎮旅人",
-    nobilityTitle: getRankTitle(profile.xp || 0).title,
+    nobilityTitle: getPlayerStanding(profile.uid).title,
     onPurchase: (toBuy, totalCost) => {
       if ((profile.coins || 0) < totalCost) return { ok: false };
       profile.coins -= totalCost;
@@ -2857,6 +2897,8 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
     drawer.innerHTML = `<div class="lb-drawer-head"><span>🏆 努力值排行榜</span></div><div class="lb-drawer-empty">載入中…</div>`;
   }
   const allList = await fetchLeaderboard(profile);
+  if (Array.isArray(allList)) lastLeaderboardCache = allList;
+  const { map: lbRankMap, total: lbTotal } = buildStandingRankMap(allList);
   drawer._lbCache = allList;
   const PAGE_SIZE = 8;
   const totalPages = Math.max(1, Math.ceil(allList.length / PAGE_SIZE));
@@ -2875,7 +2917,7 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
       ${pageItems.map((it, localIdx) => {
         const idx = startIdx + localIdx;
         const isMe = it.uid === profile.uid;
-        const rk = getRankTitle(it.xp || 0);
+        const rk = lbRankMap.get(it.uid) || getRankByStanding(idx + 1, lbTotal);
         const st = getTierBadgeStyle(rk.title);
         const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
         const isAlienPick = idx >= 16;
@@ -3032,7 +3074,10 @@ async function enterTownWithProfile(p) {
   await Promise.all([
     fetchLeaderboard(profile).then((board) => {
       townSettings = getCachedTownSettings();
-      if (Array.isArray(board)) mailRecipientsCache = board.filter((x) => x.uid && x.uid !== profile.uid);
+      if (Array.isArray(board)) {
+        lastLeaderboardCache = board;
+        mailRecipientsCache = board.filter((x) => x.uid && x.uid !== profile.uid);
+      }
     }).catch(() => {}),
     refreshUnreadMailCount().catch(() => {}),
     (!_defaultSceneCache ? fetch("./js/default_plaza_scene.json").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) _defaultSceneCache = j; }).catch(() => {}) : Promise.resolve()),
@@ -3900,7 +3945,10 @@ function bindEvents() {
     // Refresh classroom settings & leaderboard silently in case admin edited them
     fetchLeaderboard(profile, true).then((board) => {
       townSettings = getCachedTownSettings();
-      if (Array.isArray(board)) mailRecipientsCache = board.filter((x) => x.uid && x.uid !== profile.uid);
+      if (Array.isArray(board)) {
+        lastLeaderboardCache = board;
+        mailRecipientsCache = board.filter((x) => x.uid && x.uid !== profile.uid);
+      }
       renderHud();
     }).catch(() => {});
   };

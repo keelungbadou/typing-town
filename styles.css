@@ -1385,7 +1385,25 @@ body.zhuyin-on .tt-decor-card {
   color: #fffdf8 !important;
   border-color: #3d7a6e !important;
 }
-body.zhuyin-on .tt-scenic-btn {
+.tt-summon-btn {
+  font-size: 0.98rem !important;
+  padding: 10px 14px !important;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(255, 244, 214, 0.96) !important;
+  border-color: rgba(210, 152, 48, 0.55) !important;
+  color: #7c4d0f !important;
+}
+.tt-summon-btn:hover {
+  background: rgba(255, 236, 186, 0.98) !important;
+}
+.tt-summon-btn.is-dismiss {
+  background: #3d7a6e !important;
+  border-color: #3d7a6e !important;
+  color: #fffdf8 !important;
+}
+body.zhuyin-on .tt-scenic-btn,
+body.zhuyin-on .tt-summon-btn {
   font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;
   font-weight: 400 !important;
 }
@@ -3598,9 +3616,10 @@ body.has-touch .tt-move-hint-bar {
     display: flex !important;
   }
   .tt-hud-left-group .tt-lb-trigger,
-  .tt-hud-left-group .tt-scenic-btn {
-    padding: 8px 13px !important;
-    font-size: 0.85rem !important;
+  .tt-hud-left-group .tt-scenic-btn,
+  .tt-hud-left-group .tt-summon-btn {
+    padding: 8px 11px !important;
+    font-size: 0.82rem !important;
     white-space: nowrap !important;
     background: transparent !important;
     border: none !important;
@@ -3609,18 +3628,33 @@ body.has-touch .tt-move-hint-bar {
   }
   .tt-hud-left-group .tt-lb-trigger {
     border-radius: 999px 0 0 999px !important;
-    padding-left: 15px !important;
+    padding-left: 13px !important;
   }
   .tt-hud-left-group .tt-scenic-btn {
+    border-radius: 0 !important;
+    border-left: 1.5px solid rgba(124, 108, 92, 0.2) !important;
+  }
+  .tt-hud-left-group .tt-scenic-btn:last-child,
+  .tt-hud-left-group .tt-scenic-btn:has(+ .tt-summon-btn.hidden) {
+    border-radius: 0 999px 999px 0 !important;
+    padding-right: 13px !important;
+  }
+  .tt-hud-left-group .tt-summon-btn {
     border-radius: 0 999px 999px 0 !important;
     border-left: 1.5px solid rgba(124, 108, 92, 0.2) !important;
-    padding-right: 15px !important;
+    padding-right: 13px !important;
+    color: #7c4d0f !important;
+  }
+  .tt-hud-left-group .tt-summon-btn.is-dismiss {
+    background: rgba(61, 122, 110, 0.16) !important;
+    color: #285c52 !important;
   }
   .tt-hud-left-group .tt-scenic-btn[aria-pressed="true"] {
     background: rgba(61, 122, 110, 0.14) !important;
   }
   .tt-hud-left-group .tt-lb-trigger:active,
-  .tt-hud-left-group .tt-scenic-btn:active {
+  .tt-hud-left-group .tt-scenic-btn:active,
+  .tt-hud-left-group .tt-summon-btn:active {
     background: rgba(124, 108, 92, 0.12) !important;
   }
   /* Lift virtual joystick & action button above the bottom leaderboard/scenic bar */

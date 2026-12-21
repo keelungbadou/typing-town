@@ -811,7 +811,7 @@
     "先鋒": "✉️ 先鋒傳令！新星以下先停手過來集合！",
     "新星": "🌱 新星呼叫！學徒與平民先來集合一下！",
     "學徒": "📚 學徒號召！平民朋友們先放下工具集合！",
-    "平民": "🧹 目前是起步階級，快去刷題升階就能號令全鎮啦！",
+    "平民": "🧹 目前是起步階級，快去打字衝名次就能號令全鎮啦！",
   };
 
   // Rich Town Occupations played by residents across the whole valley!
@@ -5827,7 +5827,7 @@
     let godzillaEvent = null;
     let theaterEvent = null;
     let nextTheaterIdx = Math.floor(Math.random() * THEATER_CATALOG.length);
-    let nextGodzillaAt = performance.now() * 0.001 + 180 + Math.random() * 120;
+    let nextGodzillaAt = performance.now() * 0.001 + 480 + Math.random() * 240;
     let lastCountdownSec = -1;
     const isPlazaAdmin = Boolean(opts.isAdmin || opts.currentRole === "admin");
     const timePopoverEl = timeBtn ? document.createElement("div") : null;
@@ -6974,7 +6974,7 @@
     const projectCleanDrop = (d, gx, gz) => {
       let nx = Math.max(-50, Math.min(50, gx));
       let nz = Math.max(-38.5, Math.min(24.5, gz));
-      if (d.item.isChampion && Math.hypot(nx, nz + 5.2) < 4.2) {
+      if (d.item.isChampion && !(isGameMode && d.item.isMe) && Math.hypot(nx, nz + 5.2) < 4.2) {
         const rad = Math.min(1.5, Math.hypot(nx, nz + 5.2));
         const ang = Math.atan2(nz + 5.2, nx);
         return { x: Math.cos(ang) * rad, y: 1.0, z: -5.2 + Math.sin(ang) * rad * 0.85 };
@@ -8089,7 +8089,7 @@
       }
       theaterEvent = null;
       nextTheaterIdx = (THEATER_CATALOG.findIndex((c) => c.id === tv.id) + 1 + Math.floor(Math.random() * (THEATER_CATALOG.length - 1))) % THEATER_CATALOG.length;
-      nextGodzillaAt = performance.now() * 0.001 + 220 + Math.random() * 160;
+      nextGodzillaAt = performance.now() * 0.001 + 600 + Math.random() * 300;
       syncTimeCountdownTitle();
     };
 
@@ -8569,7 +8569,7 @@
       });
       godzillaEvent = null;
       nextTheaterIdx = (1 + Math.floor(Math.random() * (THEATER_CATALOG.length - 1))) % THEATER_CATALOG.length;
-      nextGodzillaAt = performance.now() * 0.001 + 240 + Math.random() * 180;
+      nextGodzillaAt = performance.now() * 0.001 + 600 + Math.random() * 300;
       if (isGameMode && typeof opts.onGodzillaTheaterState === "function") {
         try { opts.onGodzillaTheaterState("idle"); } catch {}
       }
@@ -8734,7 +8734,7 @@
         if (isGameMode && typeof opts.isPaused === "function" && opts.isPaused()) {
           nextGodzillaAt = nowMs * 0.001 + 12;
         } else if (isGameMode) {
-          nextGodzillaAt = nowMs * 0.001 + 240 + Math.random() * 180;
+          nextGodzillaAt = nowMs * 0.001 + 600 + Math.random() * 300;
           triggerGodzilla();
         } else {
           triggerTheater();
@@ -9031,7 +9031,8 @@
                 d.root.position.z = nz;
               }
               const moved = Math.hypot(d.root.position.x - px, d.root.position.z - pz);
-              d.root.position.y = bridgeHeightAt(d.root.position.x, d.root.position.z);
+              const onDais = Math.hypot(d.root.position.x, d.root.position.z + 5.2) < 3.6;
+              d.root.position.y = onDais ? 1.0 : bridgeHeightAt(d.root.position.x, d.root.position.z);
               if (moved > 0.002) {
                 // Clamp facing to ±45° relative to camera so flat paper-doll never turns into a thin line!
                 let relAng = Math.atan2(wx, wz) - curYaw;

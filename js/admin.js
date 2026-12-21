@@ -1,5 +1,5 @@
 // 《紙雕小鎮：打字物語》管理後台邏輯（帳號審核與學生進度管理）
-import { calcLevelFromXp, getRankTitle, computeClassTypingScore } from "./typing_engine.js";
+import { calcLevelFromXp, buildStandingRankMap, computeClassTypingScore } from "./typing_engine.js";
 
 const LOCAL_PROFILE_KEY = "typing_town_profile_v1";
 const LOCAL_USERS_KEY = "typing_town_local_users_v1";
@@ -239,12 +239,15 @@ function renderUsersList() {
     peersByCls.get(key).push(s);
   }
 
+  const rankedPool = allStudents.filter((s) => s.role !== "admin" && s.status !== "pending" && s.status !== "rejected" && s.hideFromPublic !== true);
+  const { map: rankMap } = buildStandingRankMap(rankedPool);
+
   box.innerHTML = list.map((u) => {
     const st = u.status || "approved";
     const isAdmin = u.role === "admin";
     const checked = selectedUids.has(u.uid);
     const { level } = calcLevelFromXp(u.xp || 0);
-    const rk = getRankTitle(u.xp || 0);
+    const rk = isAdmin ? { title: "管理員" } : (rankMap.get(u.uid) || { title: "未列榜" });
     const clsPeers = peersByCls.get(String(u.className || "").trim()) || [u];
     const zhScore = computeClassTypingScore(u, clsPeers, "zh")?.score ?? null;
     const enScore = computeClassTypingScore(u, clsPeers, "en")?.score ?? null;
@@ -492,13 +495,16 @@ function safeCsvCell(v) {
 
 function exportCsv() {
   const header = ["姓名", "帳號", "班級", "座號", "狀態", "等級", "階級", "XP", "金幣", "能量", "最高字速", "平均正確率", "中文評分", "英文評分"];
+  const rankedPool = allStudents.filter((s) => s.role !== "admin" && s.status !== "pending" && s.status !== "rejected" && s.hideFromPublic !== true);
+  const { map: rankMap } = buildStandingRankMap(rankedPool);
   const rows = allStudents.map((u) => {
     const { level } = calcLevelFromXp(u.xp || 0);
     const zhScore = computeClassTypingScore(u, allStudents, "zh")?.score;
     const enScore = computeClassTypingScore(u, allStudents, "en")?.score;
+    const rkTitle = u.role === "admin" ? "管理員" : (rankMap.get(u.uid)?.title || "未列榜");
     return [
       u.displayName || "", u.email || "", u.className || "", u.seatNo || "", u.status || "approved",
-      level, getRankTitle(u.xp || 0).title, Number(u.xp) || 0, Number(u.coins) || 0, Number(u.energy ?? 100),
+      level, rkTitle, Number(u.xp) || 0, Number(u.coins) || 0, Number(u.energy ?? 100),
       Number(u.bestCpm) || 0, Number(u.avgAccuracy ?? 100),
       zhScore == null ? "" : zhScore,
       enScore == null ? "" : enScore,

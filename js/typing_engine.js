@@ -273,16 +273,59 @@ export function calcLevelFromXp(xp) {
   return { level: lv, rem, req };
 }
 
-export function getRankTitle(xp) {
-  const n = Number(xp) || 0;
-  if (n >= 6000) return { title: "王者", icon: "👑" };
-  if (n >= 3500) return { title: "宗師", icon: "⚔️" };
-  if (n >= 1800) return { title: "賢者", icon: "🔭" };
-  if (n >= 900) return { title: "菁英", icon: "🚩" };
-  if (n >= 400) return { title: "先鋒", icon: "✉️" };
-  if (n >= 180) return { title: "新星", icon: "🌟" };
-  if (n >= 60) return { title: "學徒", icon: "📘" };
-  return { title: "平民", icon: "🌱" };
+export const RANK_TIERS = [
+  { title: "王者", icon: "👑" },
+  { title: "宗師", icon: "⚔️" },
+  { title: "賢者", icon: "🔭" },
+  { title: "菁英", icon: "🚩" },
+  { title: "先鋒", icon: "✉️" },
+  { title: "新星", icon: "🌟" },
+  { title: "學徒", icon: "📘" },
+  { title: "平民", icon: "🌱" },
+];
+
+/**
+ * 依排名百分比決定 8 階稱號（第 1 名固定為唯一王者，站在中央高台）
+ * - total < 10（小人數沙盒）：依名次線性分散至 8 階
+ * - total >= 10：#1 王者 / #2–#3 或前 6% 宗師 / 前 18% 賢者 / 前 32% 菁英 / 前 48% 先鋒 / 前 65% 新星 / 前 83% 學徒 / 其餘平民
+ */
+export function getRankByStanding(rank1Based, totalCount) {
+  const r = Math.max(1, Math.floor(Number(rank1Based) || 1));
+  const total = Math.max(r, Math.floor(Number(totalCount) || r));
+  if (r === 1) return RANK_TIERS[0];
+  if (total < 10) {
+    const idx = Math.min(7, Math.max(1, Math.ceil(((r - 1) / Math.max(1, total - 1)) * 7)));
+    return RANK_TIERS[idx];
+  }
+  const pct = r / total;
+  if (r <= 3 || pct <= 0.06) return RANK_TIERS[1];
+  if (pct <= 0.18) return RANK_TIERS[2];
+  if (pct <= 0.32) return RANK_TIERS[3];
+  if (pct <= 0.48) return RANK_TIERS[4];
+  if (pct <= 0.65) return RANK_TIERS[5];
+  if (pct <= 0.83) return RANK_TIERS[6];
+  return RANK_TIERS[7];
+}
+
+export function buildStandingRankMap(players) {
+  const sorted = [...(Array.isArray(players) ? players : [])]
+    .filter((p) => p && p.uid)
+    .sort((a, b) => (Number(b.xp || 0) - Number(a.xp || 0))
+      || (Number(b.bestCpm || 0) - Number(a.bestCpm || 0))
+      || String(a.uid).localeCompare(String(b.uid)));
+  const total = sorted.length;
+  const map = new Map();
+  sorted.forEach((p, i) => {
+    const rank = i + 1;
+    const tier = getRankByStanding(rank, total);
+    map.set(p.uid, { rank, total, title: tier.title, icon: tier.icon });
+  });
+  return { sorted, total, map };
+}
+
+// 舊介面相容（未帶榜單時預設平民）
+export function getRankTitle() {
+  return RANK_TIERS[7];
 }
 
 /**
