@@ -443,15 +443,12 @@ function renderHud() {
   syncDlgAiUi();
   $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
   const perfOverride = localStorage.getItem("tt_admin_perf_tier") || "auto";
-  const perfLabels = { auto: "自動", smooth: "流暢", standard: "標準", high: "高畫質" };
-  if ($("btnAdminPerfToggle")) {
-    $("btnAdminPerfToggle").classList.toggle("hidden", profile.role !== "admin");
-    $("btnAdminPerfToggle").textContent = `🎨 畫質：${perfLabels[perfOverride] || "自動"}`;
-  }
-  if ($("btnAdminGradeToggle")) {
-    const pg = getAdminPreviewGrade();
-    $("btnAdminGradeToggle").classList.toggle("hidden", profile.role !== "admin");
-    $("btnAdminGradeToggle").textContent = pg ? `🎒 年段身分：${pg} 年級` : "🎒 年段身分：預設";
+  if ($("adminPerfRow")) $("adminPerfRow").classList.toggle("hidden", !isAdmin);
+  if ($("selAdminPerf") && $("selAdminPerf").value !== perfOverride) $("selAdminPerf").value = perfOverride;
+  if ($("adminGradeRow")) $("adminGradeRow").classList.toggle("hidden", !isAdmin);
+  if ($("selAdminGrade")) {
+    const pgStr = String(getAdminPreviewGrade());
+    if ($("selAdminGrade").value !== pgStr) $("selAdminGrade").value = pgStr;
   }
   $("btnAdminPanelLink")?.classList.toggle("hidden", profile.role !== "admin");
   $("versionBadge")?.classList.toggle("hidden", profile.role !== "admin");
@@ -4535,23 +4532,21 @@ function bindEvents() {
       renderHud();
     }).catch(() => {});
   };
-  $("btnAdminPerfToggle")?.addEventListener("click", () => {
+  $("selAdminPerf")?.addEventListener("change", (e) => {
     if (!profile || profile.role !== "admin") return;
-    const order = ["auto", "smooth", "standard", "high"];
     const labels = { auto: "自動", smooth: "流暢", standard: "標準", high: "高畫質" };
+    const next = String(e.target?.value || "auto");
     const cur = localStorage.getItem("tt_admin_perf_tier") || "auto";
-    const next = order[(order.indexOf(cur) + 1) % order.length];
+    if (next === cur) return;
     if (next === "auto") localStorage.removeItem("tt_admin_perf_tier");
     else localStorage.setItem("tt_admin_perf_tier", next);
-    $("btnAdminPerfToggle").textContent = `🎨 畫質：${labels[next]}`;
-    showToast(`🎨 已切換為「${labels[next]}」模式，正在重新載入套用…`, 1800);
-    setTimeout(() => location.reload(), 350);
+    try { sessionStorage.setItem("tt_reenter_fs", "1"); } catch {}
+    showToast(`🎨 已切換為「${labels[next] || next}」模式，正在重新載入套用…`, 1800);
+    setTimeout(() => location.reload(), 250);
   });
-  $("btnAdminGradeToggle")?.addEventListener("click", () => {
+  $("selAdminGrade")?.addEventListener("change", (e) => {
     if (!profile || profile.role !== "admin") return;
-    const order = [0, 3, 4, 5, 6];
-    const cur = getAdminPreviewGrade();
-    const next = order[(order.indexOf(cur) + 1) % order.length];
+    const next = Number(e.target?.value || 0);
     try {
       if (next === 0) localStorage.removeItem("tt_admin_preview_grade");
       else localStorage.setItem("tt_admin_preview_grade", String(next));

@@ -117,8 +117,25 @@
           <button type="button" id="btnRefreshCache" class="tt-pop-item" title="如果畫面怪怪的，點這裡重新載入最新遊戲"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg> 更新遊戲</button>
           <button type="button" id="btnStats" class="tt-pop-item" style="grid-column:1 / -1;">📊 我的打字成績</button>
           <button type="button" id="btnProfileEdit" class="tt-pop-item" style="grid-column:1 / -1;">⚙️ 個人設定（暱稱／密碼）</button>
-          <button type="button" id="btnAdminPerfToggle" class="tt-pop-item hidden" style="grid-column:1 / -1;">🎨 畫質：自動</button>
-          <button type="button" id="btnAdminGradeToggle" class="tt-pop-item hidden" style="grid-column:1 / -1;">🎒 年段身分：預設</button>
+          <div id="adminPerfRow" class="tt-pop-select-row hidden" style="grid-column:1 / -1;">
+            <label for="selAdminPerf">🎨 畫質</label>
+            <select id="selAdminPerf" class="tt-pop-select">
+              <option value="auto">自動</option>
+              <option value="smooth">流暢</option>
+              <option value="standard">標準</option>
+              <option value="high">高畫質</option>
+            </select>
+          </div>
+          <div id="adminGradeRow" class="tt-pop-select-row hidden" style="grid-column:1 / -1;">
+            <label for="selAdminGrade">🎒 年段</label>
+            <select id="selAdminGrade" class="tt-pop-select">
+              <option value="0">預設</option>
+              <option value="3">3 年級</option>
+              <option value="4">4 年級</option>
+              <option value="5">5 年級</option>
+              <option value="6">6 年級</option>
+            </select>
+          </div>
           <button type="button" id="btnAdminPanelLink" class="tt-pop-item tt-pop-admin hidden" style="grid-column:1 / -1;">🛠️ 管理後台</button>
         </div>
         <div class="tt-pop-foot">

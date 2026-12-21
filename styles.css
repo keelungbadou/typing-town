@@ -1411,6 +1411,34 @@ body.zhuyin-on .tt-decor-card {
   border-color: rgba(200, 138, 59, 0.5);
   color: #8a5614;
 }
+.tt-pop-select-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid #dfd7c7;
+  background: #faf7f0;
+  font-size: 0.9rem;
+  color: #3d3730;
+}
+.tt-pop-select-row label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tt-pop-select {
+  flex: 1;
+  min-width: 0;
+  max-width: 140px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid #cfc6b5;
+  background: #fff;
+  color: #2f2a24;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
 .tt-pop-foot {
   margin-top: 10px;
   padding-top: 10px;
