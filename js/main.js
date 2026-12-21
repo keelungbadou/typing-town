@@ -411,7 +411,8 @@ function renderHud() {
   $("btnZhuyinToggle")?.classList.toggle("hidden", lockNoZhuyin);
   $("btnZhuyinToggle")?.classList.toggle("active", zOn);
   if ($("zhuyinToggleLabel")) $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音：開" : "ㄅ 注音：關";
-  const aiOn = Boolean(profile.aiMode) && !isGuestProfile(profile);
+  const aiOn = isFullAiModeActive();
+  $("btnAiModeToggle")?.classList.toggle("hidden", !isAdmin);
   $("btnAiModeToggle")?.classList.toggle("active", aiOn);
   if ($("aiModeToggleLabel")) $("aiModeToggleLabel").textContent = aiOn ? "🤖 AI：開" : "🤖 AI：關";
   syncDlgAiUi();
@@ -502,14 +503,19 @@ function rollLangByGrade() {
   return Math.random() < getEnRatioByGrade(grade) ? "en" : "zh";
 }
 
+function isFullAiModeActive() {
+  return profile?.role === "admin" && Boolean(profile?.aiMode) && !isGuestProfile(profile);
+}
+
 function syncDlgAiUi() {
   const btn = $("btnDlgAiToggle");
   if (!btn) return;
-  const isGuest = isGuestProfile(profile);
-  const aiOn = Boolean(profile?.aiMode) && !isGuest;
+  const isAdmin = profile?.role === "admin";
+  const aiOn = isFullAiModeActive();
+  btn.classList.toggle("hidden", !isAdmin);
   btn.classList.toggle("is-on", aiOn);
-  btn.classList.toggle("is-locked", isGuest);
-  btn.textContent = isGuest ? "🤖 AI：試玩關" : (aiOn ? "🤖 AI：開" : "🤖 AI：關");
+  btn.classList.toggle("is-locked", false);
+  btn.textContent = aiOn ? "🤖 AI：開" : "🤖 AI：關";
 }
 
 function syncDlgLangUi() {
@@ -1369,7 +1375,7 @@ async function fetchNpcDialogue(landmark, userText = "", langOverride = "", opts
   const grade = resolveStudentGrade(profile?.className);
   const tod = TIME_MODES[timeIdx];
   const weakChars = getTopWeakChars(3);
-  const allowAiCall = !isGuestProfile(profile) && (Boolean(profile?.aiMode) || Boolean(opts.autoFallbackJudge));
+  const allowAiCall = !isGuestProfile(profile) && (isFullAiModeActive() || Boolean(opts.autoFallbackJudge));
 
   // 試玩模式或未觸發 AI（關閉 AI 且非自動批改）時，一律使用內建豐富教學題庫！
   if (!allowAiCall) {
@@ -2518,7 +2524,7 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   activeChatLang = resolveTurnLang(0);
   syncDlgLangUi();
   const openGrade = resolveStudentGrade(profile?.className);
-  if (profile?.aiMode && !isGuestProfile(profile)) {
+  if (isFullAiModeActive()) {
     $("npcReplyText").textContent = "✨ 導師正在準備題目…";
     $("goalBox")?.classList.add("hidden");
     renderPortrait(landmark, "think");
@@ -2617,7 +2623,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   // 若學生卡關想跳過目前題目，可打「換一句／換一題／跳過」直接換新題（AI 全開時也由 AI 出題！）
   if (val === "換一句" || val === "換一題" || val === "跳過") {
     const nextSkipLang = rollLangByGrade();
-    const nextPayload = (profile?.aiMode && !isGuestProfile(profile))
+    const nextPayload = isFullAiModeActive()
       ? await fetchNpcDialogue(activeLandmark, "", nextSkipLang)
       : buildLocalFallbackReply({
           landmark: activeLandmark,
@@ -2647,7 +2653,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const canCallAiNow = !isGuestProfile(profile) && !isGibberish && !containsProfanity(val);
   const prevQuestionText = String($("npcReplyText")?.textContent || "").trim();
 
-  if (profile?.aiMode && canCallAiNow) {
+  if (isFullAiModeActive() && canCallAiNow) {
     // 手動開啟 AI 模式：題目與批改一律交由 AI 處理（且先判斷 pass，答錯不發獎也不扣回合！）
     isFreeTyping = true;
     eduIndependentBonus = isEduTask && goalHintLevel < 2;
@@ -4139,7 +4145,7 @@ function bindEvents() {
     if (!activeLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS) return;
     const reqLm = activeLandmark;
     const nextSkipLang = rollLangByGrade();
-    const nextPayload = (profile?.aiMode && !isGuestProfile(profile))
+    const nextPayload = isFullAiModeActive()
       ? await fetchNpcDialogue(reqLm, "", nextSkipLang)
       : buildLocalFallbackReply({
           landmark: reqLm,
