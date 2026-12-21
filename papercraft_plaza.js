@@ -2407,43 +2407,47 @@
     }
 
     const isMobile = window.innerWidth <= 640;
+    const isDesktopViewport = window.innerWidth > 768;
     const forcedPerfTier = (isGameMode && ["smooth", "standard", "high"].includes(opts.forcePerfTier)) ? opts.forcePerfTier : "";
     const detectPerfTier = () => {
       if (!isGameMode) return "standard";
       if (forcedPerfTier) return forcedPerfTier;
       try {
-        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return "smooth";
-        if (navigator.deviceMemory && navigator.deviceMemory <= 4) return "smooth";
-        if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return "smooth";
-        if (window.innerWidth <= 768) return "smooth";
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return isDesktopViewport ? "standard" : "smooth";
         const gl = renderer.getContext();
         const ext = gl?.getExtension?.("WEBGL_debug_renderer_info");
         let gpu = "";
         if (ext) gpu = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "").toLowerCase();
-        if (/swiftshader|llvmpipe|software|intel\(r\)\s*(?:hd|uhd)|intel\s+(?:hd|uhd)|intel\(r\)\s*graphics|mali-[4t]|adreno\s*[345]/.test(gpu)) {
-          return "smooth";
-        }
+        // Software renderers always use smooth mode
+        if (/swiftshader|llvmpipe|software/.test(gpu)) return "smooth";
+        // Mobile / narrow tablets / low-memory devices default to smooth
+        if (!isDesktopViewport) return "smooth";
+        if (navigator.deviceMemory && navigator.deviceMemory <= 4) return "standard";
+        if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return "standard";
         const isStrongGpu = /nvidia|geforce|\brtx\b|\bgtx\b|radeon\s*rx|apple\s*m[1-9]|arc\s*a\d/i.test(gpu);
         const hasGoodSpecs = (!navigator.deviceMemory || navigator.deviceMemory >= 8)
           && (!navigator.hardwareConcurrency || navigator.hardwareConcurrency >= 8)
           && window.innerWidth >= 1024;
         if (isStrongGpu && hasGoodSpecs) return "high";
       } catch {}
+      // Desktop minimum default tier is always "standard" (keeps crisp PaperPost visual look!)
       return "standard";
     };
     let perfTier = detectPerfTier(); // "smooth" | "standard" | "high"
     let autoSmoothMode = perfTier === "smooth";
-    P3.setCardPerfMode?.(autoSmoothMode);
+    // Use 1-draw-call DoubleSide makeCard on BOTH smooth & standard (slashes ~2,778 calls -> ~1,100 & halves textures!)
+    P3.setCardPerfMode?.(perfTier !== "high");
     let smoothProbeFrames = 0;
     let smoothProbeStartMs = performance.now();
     let smoothLowWindows = 0;
     const rawDpr = window.devicePixelRatio || 1;
-    const maxW = perfTier === "high" ? 2200 : (perfTier === "smooth" ? 1180 : 1600);
+    const maxW = perfTier === "high" ? 2200 : (perfTier === "smooth" ? 1180 : 1480);
     const maxDpr = perfTier === "high" ? 1.5 : 1.0;
     const gameDprCap = window.innerWidth > maxW ? (maxW / window.innerWidth) : maxDpr;
     renderer.setPixelRatio(isGameMode ? Math.min(rawDpr, gameDprCap) : Math.min(rawDpr, isMobile ? 1.25 : 1.5));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = autoSmoothMode ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+    // P3.enableSoftShadows() patches THREE.BasicShadowMap into PCSS — using PCFShadowMap double-filters and wastes GPU taps!
+    renderer.shadowMap.type = THREE.BasicShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     let shadowForceDirty = true;
@@ -2483,7 +2487,7 @@
       skyIntensity: 0.52,
       target: focusPoint,
       shadowExtent: 64,
-      mapSize: (isMobile || autoSmoothMode) ? 768 : 1536,
+      mapSize: (isMobile || autoSmoothMode) ? 768 : (perfTier === "high" ? 1536 : 1024),
       distance: 115,
     });
     P3.enableSoftShadows(lights.key, {
@@ -9368,7 +9372,7 @@
       updateCamera();
       shadowFrameCounter++;
       const pausedGame = isGameMode && typeof opts.isPaused === "function" && opts.isPaused();
-      const shadowStep = perfTier === "high" ? 12 : 22;
+      const shadowStep = perfTier === "high" ? 30 : 90;
       // In smooth mode, static shadows only rebuild when dirty (time-of-day / editor change); moving dolls already have live ground shadows!
       if (shadowForceDirty || (!isGameMode && shadowFrameCounter % 3 === 0) || (!autoSmoothMode && isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % shadowStep === 0)) {
         renderer.shadowMap.needsUpdate = true;
@@ -9380,7 +9384,7 @@
         } else {
           post.focus.copy(focusPoint);
           post.render(0); // static time=0 -> ZERO 60Hz grain flicker!
-          // Auto-switch to Smooth Mode if FPS stays below target during first 30s (skipped when admin forces a tier!)
+          // Auto-downgrade if FPS stays below target during first 30s (desktop floors at "standard", skipped when admin forces a tier!)
           if (isGameMode && !forcedPerfTier && !pausedGame && elapsed > 2 && elapsed < 30) {
             smoothProbeFrames++;
             const span = nowMs - smoothProbeStartMs;
@@ -9388,7 +9392,7 @@
               const probeFps = (smoothProbeFrames * 1000) / span;
               smoothProbeFrames = 0;
               smoothProbeStartMs = nowMs;
-              const minFps = perfTier === "high" ? 26 : 22;
+              const minFps = perfTier === "high" ? 26 : 20;
               if (probeFps < minFps) {
                 smoothLowWindows++;
                 if (smoothLowWindows >= 2) {
@@ -9400,15 +9404,11 @@
                     post.o.taps = 3;
                     post.o.sharpen = 0.18;
                     post.apply();
-                  } else {
+                  } else if (!isDesktopViewport) {
                     perfTier = "smooth";
                     autoSmoothMode = true;
                     sharedCache.skipPostAlphaTag = true;
-                    Object.values(sharedCache.mats || {}).forEach((m) => {
-                      m.onBeforeCompile = () => {};
-                      m.customProgramCacheKey = () => "papercraft-doll-smooth-v1";
-                      m.needsUpdate = true;
-                    });
+                    // Rebuild doll shader cleanly WITH vivid watercolor boost preserved (do NOT wipe onBeforeCompile!)
                     renderer.shadowMap.type = THREE.BasicShadowMap;
                     applySmoothLook();
                   }

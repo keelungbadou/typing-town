@@ -860,7 +860,10 @@ function startMarkerProjectionLoop() {
       if (!el) continue;
       const isNearNow = Boolean(nearestZone && nearestZone.key === lm.key);
       const isActiveShop = Boolean(panelOpen && activeLandmark && activeLandmark.key === lm.key);
-      el.classList.toggle("is-active-shop", isActiveShop);
+      if (el._active !== isActiveShop) {
+        el.classList.toggle("is-active-shop", isActiveShop);
+        el._active = isActiveShop;
+      }
       if (hideAll || (!isNearNow && !isActiveShop)) {
         if (el._vis !== 0) { el.style.opacity = "0"; el._vis = 0; }
         continue;
