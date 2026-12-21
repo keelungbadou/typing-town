@@ -2409,7 +2409,7 @@
         const ext = gl?.getExtension?.("WEBGL_debug_renderer_info");
         let gpu = "";
         if (ext) gpu = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "").toLowerCase();
-        if (/swiftshader|llvmpipe|software|intel\(r\)\s*hd|intel\s+hd|intel\(r\)\s*uhd\s*6\d\d|mali-[4t]|adreno\s*[345]/.test(gpu)) {
+        if (/swiftshader|llvmpipe|software|intel\(r\)\s*(?:hd|uhd)|intel\s+(?:hd|uhd)|intel\(r\)\s*graphics|mali-[4t]|adreno\s*[345]/.test(gpu)) {
           return "smooth";
         }
         const isStrongGpu = /nvidia|geforce|\brtx\b|\bgtx\b|radeon\s*rx|apple\s*m[1-9]|arc\s*a\d/i.test(gpu);
@@ -9333,7 +9333,7 @@
       updateCamera();
       shadowFrameCounter++;
       const pausedGame = isGameMode && typeof opts.isPaused === "function" && opts.isPaused();
-      const shadowStep = perfTier === "high" ? 10 : 20;
+      const shadowStep = perfTier === "high" ? 12 : (perfTier === "smooth" ? 30 : 22);
       if (shadowForceDirty || (!isGameMode && shadowFrameCounter % 3 === 0) || (isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % shadowStep === 0)) {
         renderer.shadowMap.needsUpdate = true;
         shadowForceDirty = false;
@@ -9344,15 +9344,15 @@
         } else {
           post.focus.copy(focusPoint);
           post.render(0); // static time=0 -> ZERO 60Hz grain flicker!
-          // Auto-switch to Smooth Mode if FPS stays below 28 during first 12s
-          if (isGameMode && !pausedGame && elapsed > 2 && elapsed < 14) {
+          // Auto-switch to Smooth Mode if FPS stays below target during first 30s (30 FPS cap aware!)
+          if (isGameMode && !pausedGame && elapsed > 2 && elapsed < 30) {
             smoothProbeFrames++;
             const span = nowMs - smoothProbeStartMs;
             if (span >= 1000) {
               const probeFps = (smoothProbeFrames * 1000) / span;
               smoothProbeFrames = 0;
               smoothProbeStartMs = nowMs;
-              const minFps = perfTier === "high" ? 36 : 28;
+              const minFps = perfTier === "high" ? 26 : 22;
               if (probeFps < minFps) {
                 smoothLowWindows++;
                 if (smoothLowWindows >= 2) {

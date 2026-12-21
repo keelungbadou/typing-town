@@ -2,9 +2,14 @@
   "name": "紙雕小鎮：打字物語",
   "short_name": "紙雕小鎮",
   "description": "用打字探索 3D 紙雕小鎮、對話學習與經營農田！",
+  "id": "./",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "handle_links": "preferred",
+  "launch_handler": {
+    "client_mode": ["focus-existing", "auto"]
+  },
   "orientation": "any",
   "background_color": "#ede6d6",
   "theme_color": "#3d7a6e",
