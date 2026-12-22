@@ -2112,8 +2112,8 @@
       const m = new THREE.Mesh(geo, mat);
       m.position.set(opts.x || 0, opts.y || 0, opts.z || 0);
       if (opts.rz) m.rotation.z = opts.rz;
-      // 角色已有超輕量手繪腳底投影（shadowMesh/contactShadow），關閉角色即時 shadow-map 投影可省下 ~280 個陰影 draw calls！
-      m.castShadow = false;
+      // 標準／流暢檔關閉角色即時 shadow-map 投影省 draw calls；高畫質檔全開！
+      m.castShadow = Boolean(sharedCache.dollCastShadow);
       m.receiveShadow = false; // prevents thin stacked hair/hat planes from casting dark self-shadow stripes onto the face!
       (opts.parent || body).add(m);
       return m;
@@ -2450,8 +2450,8 @@
     let smoothProbeStartMs = performance.now();
     let smoothLowWindows = 0;
     const rawDpr = window.devicePixelRatio || 1;
-    const maxW = perfTier === "high" ? 2200 : (perfTier === "smooth" ? 1180 : 9999);
-    const maxDpr = perfTier === "high" ? 1.5 : 1.0;
+    const maxW = perfTier === "high" ? 3840 : (perfTier === "smooth" ? 1180 : 9999);
+    const maxDpr = perfTier === "high" ? 2.0 : 1.0;
     const gameDprCap = window.innerWidth > maxW ? (maxW / window.innerWidth) : maxDpr;
     const initDpr = (customPerfCfg && Number.isFinite(Number(customPerfCfg.dpr)))
       ? Math.max(0.4, Math.min(2.0, Number(customPerfCfg.dpr)))
@@ -2463,7 +2463,7 @@
     let customExposure = (customPerfCfg && Number.isFinite(Number(customPerfCfg.exposure))) ? Math.max(0.4, Math.min(1.6, Number(customPerfCfg.exposure))) : 0.7;
     let customShadowStep = customPerfCfg && Number.isFinite(Number(customPerfCfg.shadowStep))
       ? Math.max(5, Math.min(300, Number(customPerfCfg.shadowStep)))
-      : (isGameMode && perfTier !== "high" ? 240 : null);
+      : (isGameMode && perfTier !== "high" ? 240 : (perfTier === "high" ? 15 : null));
     renderer.setPixelRatio(initDpr);
     renderer.shadowMap.enabled = (customPerfCfg && typeof customPerfCfg.shadows === "boolean") ? customPerfCfg.shadows : true;
     // P3.enableSoftShadows() patches THREE.BasicShadowMap into PCSS — using PCFShadowMap double-filters and wastes GPU taps!
@@ -2513,14 +2513,14 @@
       shadowExtent: 64,
       mapSize: (customPerfCfg && Number.isFinite(Number(customPerfCfg.mapSize)))
         ? Math.max(256, Math.min(2048, Number(customPerfCfg.mapSize)))
-        : (perfTier === "high" ? 1536 : 512),
+        : (perfTier === "high" ? 2048 : 512),
       distance: 115,
     });
     P3.enableSoftShadows(lights.key, {
-      softness: 0.26,
-      maxPenumbra: 1.2,
-      blockerSamples: isMobile ? 3 : 4,
-      filterSamples: isMobile ? 4 : 5,
+      softness: perfTier === "high" ? 0.3 : 0.26,
+      maxPenumbra: perfTier === "high" ? 1.6 : 1.2,
+      blockerSamples: perfTier === "high" ? 6 : (isMobile ? 3 : 4),
+      filterSamples: perfTier === "high" ? 8 : (isMobile ? 4 : 5),
     });
 
     const paper = P3.paperTextures(renderer, { color: "#faf5ea", unitsPerTile: 6, mottle: 0.04 });
@@ -5687,6 +5687,7 @@
     const sharedCache = {
       maxAniso: autoSmoothMode ? 4 : Math.min(8, renderer.capabilities.getMaxAnisotropy() || 8),
       skipPostAlphaTag: Boolean(autoSmoothMode || customPostEnabled === false),
+      dollCastShadow: perfTier === "high",
     };
     const maxDolls = Math.min(items.length, 28);
     const dolls = [];
@@ -6296,46 +6297,46 @@
     const post = (customPostEnabled === false || (autoSmoothMode && customPostEnabled !== true)) ? null : new P3.PaperPost(renderer, scene, camera, {
       samples: (customPerfCfg && Number.isFinite(Number(customPerfCfg.samples)))
         ? Math.max(0, Math.min(4, Number(customPerfCfg.samples)))
-        : (isHighTier && !isMobile ? 2 : 0),
+        : (isHighTier && !isMobile ? 4 : 0),
       focusBand: 0.72,
       ramp: 0.32,
       maxBlur: (customPerfCfg && Number.isFinite(Number(customPerfCfg.maxBlur)))
         ? Number(customPerfCfg.maxBlur)
-        : (isHighTier ? (isMobile ? 1.2 : 1.6) : 0),
+        : (isHighTier ? (isMobile ? 1.4 : 2.2) : 0),
       nearGain: 0.85,
       farGain: 0.55,
       depthWeight: 0.65,
-      falloff: 0.04,
-      falloffTint: 0.02,
+      falloff: isHighTier ? 0.08 : 0.04,
+      falloffTint: isHighTier ? 0.04 : 0.02,
       ao: (customPerfCfg && Number.isFinite(Number(customPerfCfg.ao)))
         ? Number(customPerfCfg.ao)
-        : (isHighTier && !isMobile ? 0.14 : 0),
+        : (isHighTier && !isMobile ? 0.28 : 0),
       aoRadius: 1.05,
       aoBias: 0.09,
       aoTint: "#7c6054",
       edgeLine: (customPerfCfg && Number.isFinite(Number(customPerfCfg.edgeLine)))
         ? Number(customPerfCfg.edgeLine)
-        : (isHighTier ? 0.45 : 0.42),
+        : (isHighTier ? 0.55 : 0.42),
       edgeLineColor: "#f3e7d2",
       edgeLinePx: 1.5,
       exposure: customExposure,
       tint: [1.02, 0.995, 0.975],
-      saturation: isHighTier ? 1.08 : 1.06,
-      contrast: 1.08,
+      saturation: isHighTier ? 1.12 : 1.06,
+      contrast: isHighTier ? 1.1 : 1.08,
       greenDesat: 0.06,
       shadowTint: "#523a32",
       shadowLift: 0.025,
       haze: "#f2efe6",
       hazeStart: 95,
       hazeEnd: 215,
-      hazeAmount: 0.08,
-      vignette: 0.025,
+      hazeAmount: isHighTier ? 0.12 : 0.08,
+      vignette: isHighTier ? 0.04 : 0.025,
       vignetteColor: "#3a302a",
-      grain: 0,
-      chroma: 0,
+      grain: isHighTier ? 0.008 : 0,
+      chroma: isHighTier ? 0.25 : 0,
       sharpen: (customPerfCfg && Number.isFinite(Number(customPerfCfg.sharpen)))
         ? Number(customPerfCfg.sharpen)
-        : (isHighTier ? 0.28 : (isGameMode ? 0.18 : 0.22)),
+        : (isHighTier ? 0.32 : (isGameMode ? 0.18 : 0.22)),
       taps: (customPerfCfg && Number.isFinite(Number(customPerfCfg.taps)))
         ? Number(customPerfCfg.taps)
         : (isHighTier ? 5 : (isGameMode ? 3 : 5)),
@@ -11106,7 +11107,7 @@
       taps: post ? Number(post.o.taps || 3) : 3,
       defaultDist: Math.round(targetDist || DEFAULT_DIST),
       cardPerfMode: customPerfCfg && typeof customPerfCfg.cardPerfMode === "boolean" ? customPerfCfg.cardPerfMode : (perfTier !== "high"),
-      mapSize: (customPerfCfg && Number(customPerfCfg.mapSize)) || (perfTier === "high" ? 1536 : 512),
+      mapSize: (customPerfCfg && Number(customPerfCfg.mapSize)) || (perfTier === "high" ? 2048 : 512),
       samples: (customPerfCfg && Number.isFinite(Number(customPerfCfg.samples))) ? Number(customPerfCfg.samples) : (post ? Number(post.o.samples || 0) : 0),
     });
     const applyCustomPerfConfig = (cfg = {}) => {
