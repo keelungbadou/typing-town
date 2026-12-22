@@ -2202,6 +2202,7 @@
     return {
       root, bodyPivot: body, headGroup,
       leftArm, rightArm,
+      leftHandLocalY: L.hand.lY - L.lCuff.y,
       leftFoot: leftHip, rightFoot: rightHip,
       capeMesh: capeCard, meRing, jobProp, shadowPivot, shadowMesh, contactShadow, dollScale,
       headWorldOffset: (L.topY + 0.45) * dollScale,
@@ -8100,24 +8101,119 @@
     };
 
     const createWhipMesh = () => {
+      // IMPORTANT: fromDrawing() uses x in [-w/2, +w/2] and y in [0, h] (all y must be >= 0!).
+      const gripX = 4.3;
+      const gripY = 2.35;
       const piece = P2.drawnPiece((gg, ink) => {
-        // Leather grip at right (origin near Champion's hand)
-        gg.fillStyle = ink("#6e4526");
-        P2.draw2.rect(gg, 4.8, -0.32, 2.2, 0.64, 0.16);
-        // Sweeping thick braided golden-brown paper whip lash toward left (-7.2)
-        gg.fillStyle = ink("#c87d32");
+        // Tapered S-curved braided golden-brown paper whip lash from brass collar (3.55) to tip (-4.45)
+        const steps = 18;
+        const upper = [];
+        const lower = [];
+        const centerPts = [];
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = 3.55 + (-4.45 - 3.55) * t;
+          const y = gripY + Math.sin(t * Math.PI * 2.1) * (0.32 + t * 0.48) + t * 0.08;
+          const halfW = 0.25 * (1 - t) + 0.068 * t;
+          centerPts.push([x, y]);
+          upper.push([x, y + halfW]);
+          lower.push([x, y - halfW]);
+        }
+        // Solid outer braided leather silhouette (y strictly inside [1.0, 3.6])
+        gg.fillStyle = ink("#9c5a21");
+        P2.draw2.poly(gg, upper.concat(lower.reverse()));
+        // Lighter golden highlight braid along the whip body (flat printed detail)
+        gg.strokeStyle = ink("#e8a94d", "print");
+        gg.lineWidth = 0.14;
+        gg.lineCap = "round";
+        gg.lineJoin = "round";
+        gg.beginPath();
+        centerPts.forEach(([x, y], idx) => {
+          if (idx === 0) gg.moveTo(x, y);
+          else gg.lineTo(x, y);
+        });
+        gg.stroke();
+        // Crimson tassel / cracker at the whip tip (cut layer so it stays intact)
+        const [tx, ty] = centerPts[centerPts.length - 1];
+        gg.fillStyle = ink("#d94f30");
         P2.draw2.poly(gg, [
-          [5.0, 0.24], [2.2, 1.55], [-1.4, -0.85], [-4.8, 1.25], [-6.8, 0.2],
-          [-6.8, -0.18], [-4.8, 0.68], [-1.4, -1.42], [2.2, 0.92], [5.0, -0.22],
+          [tx + 0.08, ty + 0.08],
+          [tx - 0.68, ty + 0.26],
+          [tx - 0.56, ty + 0.02],
+          [tx - 0.72, ty - 0.22],
+          [tx + 0.08, ty - 0.08],
         ]);
-        // Bright snap-impact starburst at the whip tip
-        gg.fillStyle = ink("#fde047", "print");
-        P2.draw2.ell(gg, -6.9, 0.02, 0.72, 0.72);
+        // Leather grip handle at right end centered on (gripX, gripY)
+        gg.fillStyle = ink("#5a3418");
+        P2.draw2.rect(gg, 3.55, gripY - 0.24, 1.48, 0.48, 0.18);
+        // Pommel cap at handle end
+        gg.fillStyle = ink("#d4a24c");
+        P2.draw2.ell(gg, 5.04, gripY, 0.24, 0.29);
+        // Brass guard ring connecting handle and lash
+        gg.fillStyle = ink("#e2b44e");
+        P2.draw2.rect(gg, 3.42, gripY - 0.30, 0.24, 0.60, 0.09);
+        // Subtle grip wrap stripes (print detail)
+        gg.fillStyle = ink("#8b5a34", "print");
+        for (let k = 0; k < 3; k++) {
+          P2.draw2.rect(gg, 3.82 + k * 0.36, gripY - 0.22, 0.12, 0.44, 0.04);
+        }
+      }, { w: 11.4, h: 4.8, res: 40, name: "whip" });
+      const card = P3.makeCard(piece[0], { paint: piece[1], paper, thickness: 0.13, ink: "#3a2416", pxPerUnit: 24, seed: 997, back: "mirror" });
+      // Wrap card inside a pivot group centered EXACTLY at the leather grip (gripX, gripY)
+      const pivot = new THREE.Group();
+      card.position.set(-gripX, -gripY, 0);
+      pivot.add(card);
+      // Separate snap-impact starburst at whip tip (only shown during whip strike!)
+      const starPiece = P2.drawnPiece((gg, ink) => {
+        const pts = [];
+        const spikes = 8;
+        for (let i = 0; i < spikes * 2; i++) {
+          const ang = (i / (spikes * 2)) * Math.PI * 2;
+          const r = i % 2 === 0 ? 1.15 : 0.46;
+          pts.push([Math.cos(ang) * r, 1.5 + Math.sin(ang) * r]);
+        }
+        gg.fillStyle = ink("#fde047");
+        P2.draw2.poly(gg, pts);
         gg.fillStyle = ink("#f97316", "print");
-        P2.draw2.ell(gg, -6.9, 0.02, 0.36, 0.36);
-      }, { w: 15.4, h: 4.2, res: 40, name: "whip" });
-      const card = P3.makeCard(piece[0], { paint: piece[1], paper, thickness: 0.14, ink: "#3a2416", pxPerUnit: 24, seed: 997, back: "mirror" });
-      return card;
+        P2.draw2.ell(gg, 0, 1.5, 0.36, 0.36);
+      }, { w: 3.0, h: 3.0, res: 36, name: "whip_star" });
+      const snapStarCard = P3.makeCard(starPiece[0], { paint: starPiece[1], paper, thickness: 0.08, ink: "#b45309", pxPerUnit: 22, seed: 998, back: "mirror" });
+      snapStarCard.position.set(0, -1.5, 0);
+      const snapStar = new THREE.Group();
+      snapStar.add(snapStarCard);
+      snapStar.position.set(-8.82, 0.33, 0.14);
+      snapStar.visible = false;
+      pivot.add(snapStar);
+      pivot.userData.card = card;
+      pivot.userData.snapStar = snapStar;
+      return pivot;
+    };
+
+    const whipHandWorldPos = new THREE.Vector3();
+    const attachWhipToChampionHand = (gv, whipRotZ, armRotZ = -0.58, scaleX = 1.0, showStar = false, starScale = 1.0) => {
+      const ch = gv?.champ;
+      const whip = gv?.whipMesh;
+      if (!ch || !whip) return;
+      if (ch.leftArm) ch.leftArm.rotation.set(0, 0, armRotZ);
+      ch.root.updateMatrixWorld(true);
+      const handY = Number.isFinite(ch.leftHandLocalY) ? ch.leftHandLocalY : -0.18;
+      if (ch.leftArm) {
+        whipHandWorldPos.set(-0.04, handY, 0.14);
+        ch.leftArm.localToWorld(whipHandWorldPos);
+      } else {
+        whipHandWorldPos.set(ch.root.position.x - 1.6, ch.root.position.y + 3.0, ch.root.position.z + 0.3);
+      }
+      whip.position.copy(whipHandWorldPos);
+      whip.rotation.set(0, 0, whipRotZ);
+      whip.scale.set(scaleX, 1, 1);
+      const star = whip.userData?.snapStar;
+      if (star) {
+        star.visible = Boolean(showStar);
+        if (showStar) {
+          star.scale.setScalar(starScale);
+          star.rotation.z += 0.25;
+        }
+      }
     };
 
     syncTimeCountdownTitle();
@@ -8618,6 +8714,8 @@
         gv.champ.root.scale.setScalar(gv.champOrigScale);
         gv.champ.bodyPivot.position.y = 0;
         gv.champ.bodyPivot.rotation.z = 0;
+        if (gv.champ.leftArm) gv.champ.leftArm.rotation.set(0, 0, 0);
+        if (gv.champ.rightArm) gv.champ.rightArm.rotation.set(0, 0, 0);
       }
       // Restore all residents
       gv.evacStates.forEach((st) => {
@@ -10168,16 +10266,15 @@
           if (p >= 1) {
             gv.phase = "act4_declare"; gv.t = 0; gv.duelStep = 0;
             gv.whipMesh.visible = true;
-            gv.whipMesh.position.set(ch.root.position.x - 1.5, 5.2, 3.5);
-            gv.whipMesh.rotation.z = -0.85;
+            attachWhipToChampionHand(gv, -0.22, -0.62, 1.0, false);
             showSpeechBubble(ch, pickGzLine("declare", GODZILLA_DECLARE_LINES), 2.2, true);
             setTheaterCam(-1.0, 4.0, 3.2, 76);
             playPaperSfx("whip");
           }
         } else if (gv.phase === "act4_declare") {
-          // Act 4: 亮鞭宣告台詞 (4.4s)
-          gv.whipMesh.position.set(ch.root.position.x - 2.0, 5.0 + Math.sin(gv.t * 4) * 0.2, 3.5);
-          gv.whipMesh.rotation.z = -0.75 + Math.sin(gv.t * 4) * 0.1;
+          // Act 4: 亮鞭宣告台詞 (4.4s) — 握柄鎖在左手，鞭尖微揚朝吉古拉
+          const sway = Math.sin(gv.t * 4);
+          attachWhipToChampionHand(gv, -0.20 + sway * 0.08, -0.60 + sway * 0.08, 1.0, false);
           if (gv.t >= 2.3 && gv.duelStep === 0) {
             gv.duelStep = 1;
             setGzLine(pickGzLine("scaredWhip", GODZILLA_SCARED_WHIP_LINES));
@@ -10198,11 +10295,10 @@
           const whipWave = Math.sin(gv.t * 9.5);
           const lunge = Math.max(0, whipWave);
           if (p < 0.4) {
-            // Miss & stumble!
+            // Miss & stumble! (負 rotZ = 鞭尖上揚蓄力，正 rotZ = 鞭尖下抽)
             ch.root.position.x = 7.5 - Math.sin(gv.t * 7) * 0.8;
-            ch.bodyPivot.rotation.z = Math.sin(gv.t * 10) * 0.22;
-            gv.whipMesh.position.set(ch.root.position.x - 3.6, 3.5 + whipWave * 1.4, 3.6);
-            gv.whipMesh.rotation.z = whipWave * 0.55;
+            ch.bodyPivot.rotation.z = Math.sin(gv.t * 10) * 0.16;
+            attachWhipToChampionHand(gv, -0.18 + whipWave * 0.46, -0.62 - whipWave * 0.32, 1.0 + lunge * 0.08, false);
           } else {
             if (gv.duelStep === 0) {
               gv.duelStep = 1;
@@ -10217,9 +10313,9 @@
               setGzLine(pickGzLine("hitGz", GODZILLA_HIT_GZ_LINES));
             }
             ch.root.position.x = 7.5 - lunge * 2.0;
-            ch.bodyPivot.rotation.z = lunge * 0.14;
-            gv.whipMesh.position.set(ch.root.position.x - 4.8 - lunge * 1.6, 4.2 + whipWave * 1.0, 3.6);
-            gv.whipMesh.rotation.z = whipWave * 0.42;
+            ch.bodyPivot.rotation.z = lunge * 0.12;
+            const hitFlash = lunge > 0.65;
+            attachWhipToChampionHand(gv, -0.22 + whipWave * 0.40, -0.68 - whipWave * 0.28, 1.06 + lunge * 0.14, hitFlash, 0.85 + lunge * 0.35);
             gz.position.x = -10.5 - lunge * 1.8;
             gz.rotation.z = -lunge * 0.2 + Math.sin(gv.t * 16) * 0.06;
             gz.position.y = lunge * 0.45;
@@ -10228,6 +10324,7 @@
             if (isGameMode && typeof opts.onGodzillaStart === "function") {
               gv.phase = "act5_typing_wait"; gv.t = 0; gv.duelStep = 0;
               gv.whipMesh.visible = true;
+              attachWhipToChampionHand(gv, -0.18, -0.58, 1.0, false);
               gv.gzFlags.aura = false;
               setGzLine(pickGzLine("standoff", GODZILLA_STANDOFF_LINES));
               setTheaterCam(-1.0, 3.6, 3.2, 72);
@@ -10238,6 +10335,7 @@
             } else {
               gv.phase = "act6_retreat"; gv.t = 0; gv.duelStep = 0;
               gv.whipMesh.visible = false; gv.gzFlags.aura = false;
+              if (ch.leftArm) ch.leftArm.rotation.set(0, 0, 0);
               ch.bodyPivot.rotation.z = 0;
               gv.scaleDrop.visible = true; gv.scaleDrop.position.set(-8.5, 0.2, 3.5);
               setGzLine(pickGzLine("defeated", GODZILLA_DEFEATED_LINES));
@@ -10258,8 +10356,8 @@
           gz.rotation.z = Math.sin(gv.t * 6.5) * 0.08;
           shakePropNear(gz.position.x, gz.position.z, 22, 0.65);
           ch.bodyPivot.position.y = Math.abs(Math.sin(gv.t * 4.0)) * 0.14;
-          gv.whipMesh.position.set(ch.root.position.x - 2.2, 4.8 + Math.sin(gv.t * 5) * 0.2, 3.5);
-          gv.whipMesh.rotation.z = -0.65 + Math.sin(gv.t * 5) * 0.12;
+          const waitSway = Math.sin(gv.t * 5);
+          attachWhipToChampionHand(gv, -0.16 + waitSway * 0.09, -0.56 + waitSway * 0.08, 1.0, false);
         } else if (gv.phase === "act6_retreat") {
           const p = Math.min(1, gv.t / 6.4);
           if (gz.visible) {
@@ -11014,8 +11112,7 @@
       ch.bodyPivot.position.y = 0;
       ch.bodyPivot.rotation.z = 0;
       gv.whipMesh.visible = true;
-      gv.whipMesh.position.set(ch.root.position.x - 2.2, 4.8, 3.5);
-      gv.whipMesh.rotation.z = -0.65;
+      attachWhipToChampionHand(gv, -0.16, -0.56, 1.0, false);
       gv.gzFlags.npc = false;
       gv.gzFlags.aura = false;
       if (trainState === "evac_in" || trainState === "evac_wait") {
@@ -11050,6 +11147,7 @@
       gv.whipMesh.visible = false;
       gv.gzFlags.aura = false;
       if (ch?.bodyPivot) ch.bodyPivot.rotation.z = 0;
+      if (ch?.leftArm) ch.leftArm.rotation.set(0, 0, 0);
       gv.propSnapshots.forEach((snap, rec) => { rec.group.position.x = snap.px; rec.group.rotation.z = 0; });
       if (defeated) {
         gv.scaleDrop.visible = true;
