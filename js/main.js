@@ -56,7 +56,7 @@ import { containsProfanity } from "./profanity_filter.js";
 
 const AI_CFG_KEY = "typing_town_ai_cfg_v1";
 const TIME_MODES = ["realtime", "morning", "day", "sunset", "night"];
-const TIME_LABELS = { realtime: "🕒 即時天色", morning: "🌅 早晨", day: "☀️ 正午", sunset: "🌇 黃昏", night: "🌙 星空" };
+const TIME_LABELS = { realtime: "🕒 即時", morning: "🌅 早晨", day: "☀️ 正午", sunset: "🌇 黃昏", night: "🌙 星空" };
 
 let profile = null;
 let plaza = null;
@@ -443,6 +443,7 @@ function renderHud() {
   syncDlgAiUi();
   $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
   const perfOverride = localStorage.getItem("tt_admin_perf_tier") || "auto";
+  $("adminToolsSection")?.classList.toggle("hidden", !isAdmin);
   if ($("adminPerfRow")) $("adminPerfRow").classList.toggle("hidden", !isAdmin);
   if ($("btnAdminPerfPanel")) $("btnAdminPerfPanel").classList.toggle("hidden", !isAdmin);
   if ($("selAdminPerf") && $("selAdminPerf").value !== perfOverride) $("selAdminPerf").value = perfOverride;
