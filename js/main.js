@@ -816,6 +816,7 @@ async function mountTown(visitTown = null) {
     readOnly: isVisiting,
     keepOnlyCoreBuildings: keepOnlyCore,
     isEditorFree: false,
+    isAdmin,
     isPlazaAdmin: isAdmin,
     forcePerfTier: profile.role === "admin" ? (localStorage.getItem("tt_admin_perf_tier") || "") : "",
     propPriceMap,
@@ -832,6 +833,10 @@ async function mountTown(visitTown = null) {
     },
     onRequestBuyProp: (type, def) => {
       if (isVisiting) return false;
+      if (isAdmin) {
+        showToast(`🛠️ 管理員免金幣擺放 ${def?.label || type}！可拖曳擺放，按「完成離開」返回`);
+        return true;
+      }
       const price = Number(propPriceMap[type] || 80);
       if ((profile.coins || 0) < price) {
         showToast(`🪙 金幣不夠喔！需要 ${price} 金幣（目前 ${profile.coins || 0}）`);
@@ -2107,13 +2112,14 @@ async function handleFieldTypingSubmit(rawValue) {
 
   if (!unlockedArr[activeFieldPlotIdx]) {
     if (val === "買農地" || val === "開墾" || val === "買地") {
+      const isAdmin = profile.role === "admin";
       const price = FARM_PLOT_PRICES[ownedCount] || 280;
-      if ((profile.coins || 0) < price) {
+      if (!isAdmin && (profile.coins || 0) < price) {
         fb.textContent = `金幣不夠喔！需要 ${price} 🪙（目前 ${profile.coins || 0}）。`;
         fb.classList.add("is-err");
         return;
       }
-      profile.coins -= price;
+      if (!isAdmin) profile.coins -= price;
       unlockedArr[activeFieldPlotIdx] = true;
       profile.unlockedPlots = unlockedArr;
       profile.unlockedFarmPlots = unlockedArr.filter(Boolean).length;
@@ -2293,13 +2299,14 @@ async function handleFarmTypingSubmit(rawValue) {
       fb.classList.add("is-err");
       return;
     }
+    const isAdmin = profile.role === "admin";
     const price = FARM_PLOT_PRICES[unlocked];
-    if ((profile.coins || 0) < price) {
+    if (!isAdmin && (profile.coins || 0) < price) {
       fb.textContent = `金幣不夠買第 ${unlocked + 1} 塊農地喔！需要 ${price} 🪙（目前 ${profile.coins || 0}）。`;
       fb.classList.add("is-err");
       return;
     }
-    profile.coins -= price;
+    if (!isAdmin) profile.coins -= price;
     profile.unlockedFarmPlots = unlocked + 1;
     if (!Array.isArray(profile.unlockedPlots) || profile.unlockedPlots.length !== 5) {
       profile.unlockedPlots = Array.from({ length: 5 }, (_, idx) => idx < profile.unlockedFarmPlots);
@@ -2312,7 +2319,7 @@ async function handleFarmTypingSubmit(rawValue) {
     renderHud();
     plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
     $("farmTypingInput").value = "";
-    fb.textContent = `🎉 已買下第 ${profile.unlockedFarmPlots} 塊農地！（-${price} 🪙）快放種子種下去吧！`;
+    fb.textContent = `🎉 已買下第 ${profile.unlockedFarmPlots} 塊農地！（${isAdmin ? "管理員免費" : `-${price} 🪙`}）快放種子種下去吧！`;
     fb.classList.remove("is-err");
     showToast(`🌾 已開墾第 ${profile.unlockedFarmPlots} 塊農地！`);
     renderFarmPlots("");
@@ -2427,7 +2434,8 @@ async function handleDecorTypingSubmit(rawValue) {
     fb.classList.add("is-err");
     return;
   }
-  if ((profile.coins || 0) < item.price) {
+  const isAdmin = profile.role === "admin";
+  if (!isAdmin && (profile.coins || 0) < item.price) {
     fb.textContent = `金幣還差 ${item.price - (profile.coins || 0)} 🪙，多聊天賺金幣吧！`;
     fb.classList.add("is-err");
     return;
@@ -2438,7 +2446,7 @@ async function handleDecorTypingSubmit(rawValue) {
     fb.classList.add("is-err");
     return;
   }
-  profile.coins -= item.price;
+  if (!isAdmin) profile.coins -= item.price;
   await saveProfile(profile);
   renderHud();
   $("decorTypingInput").value = "";
@@ -2486,12 +2494,13 @@ async function handleShopTypingSubmit(rawValue) {
     fb.classList.add("is-err");
     return;
   }
-  if ((profile.coins || 0) < item.price) {
+  const isAdmin = profile.role === "admin";
+  if (!isAdmin && (profile.coins || 0) < item.price) {
     fb.textContent = `金幣不夠喔！還差 ${item.price - profile.coins} 🪙，先去聊天打字賺金幣吧！`;
     fb.classList.add("is-err");
     return;
   }
-  profile.coins -= item.price;
+  if (!isAdmin) profile.coins -= item.price;
   if (item.visits) {
     profile.visitTickets = (profile.visitTickets || 0) + Number(item.visits || 1);
     await saveProfile(profile);
@@ -3323,8 +3332,10 @@ function openWardrobeModal() {
     showToast("衣櫥系統尚未載入");
     return;
   }
+  const isAdmin = profile.role === "admin";
   window.openPaperDollWardrobe({
     typingOnly: false,
+    isAdmin,
     xp: profile.xp || 0,
     coins: profile.coins || 0,
     ownedIds: profile.ownedWardrobe || [],
@@ -3332,8 +3343,8 @@ function openWardrobeModal() {
     displayName: profile.displayName || "小鎮旅人",
     nobilityTitle: getPlayerStanding(profile.uid).title,
     onPurchase: (toBuy, totalCost) => {
-      if ((profile.coins || 0) < totalCost) return { ok: false };
-      profile.coins -= totalCost;
+      if (!isAdmin && (profile.coins || 0) < totalCost) return { ok: false };
+      if (!isAdmin) profile.coins -= totalCost;
       const set = new Set(profile.ownedWardrobe || []);
       toBuy.forEach((it) => set.add(it.id));
       profile.ownedWardrobe = [...set];

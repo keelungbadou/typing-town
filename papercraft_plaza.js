@@ -5875,7 +5875,7 @@
     let nextTheaterIdx = Math.floor(Math.random() * THEATER_CATALOG.length);
     let nextGodzillaAt = performance.now() * 0.001 + 480 + Math.random() * 240;
     let lastCountdownSec = -1;
-    const isPlazaAdmin = Boolean(opts.isAdmin || opts.currentRole === "admin");
+    const isPlazaAdmin = Boolean(opts.isAdmin || opts.isPlazaAdmin || opts.currentRole === "admin");
     const timePopoverEl = timeBtn ? document.createElement("div") : null;
     if (timePopoverEl) {
       timePopoverEl.className = `plaza-time-popover hidden${isPlazaAdmin ? " is-admin" : ""}`;
