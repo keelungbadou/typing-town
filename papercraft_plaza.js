@@ -2552,20 +2552,34 @@
       added: Array.isArray(src?.added) ? src.added : [],
     });
     const loadSceneEdits = () => {
+      let base = null;
       if (opts.sceneEdits && typeof opts.sceneEdits === "object") {
-        return normalizeSceneEdits(opts.sceneEdits);
-      }
-      // In gameMode never leak another account's localStorage edits into a fresh/visited town!
-      if (!isGameMode) {
+        base = normalizeSceneEdits(opts.sceneEdits);
+      } else if (!isGameMode) {
+        // In gameMode never leak another account's localStorage edits into a fresh/visited town!
         try {
           const raw = localStorage.getItem(SCENE_EDITS_KEY);
-          if (raw) return normalizeSceneEdits(JSON.parse(raw));
+          if (raw) base = normalizeSceneEdits(JSON.parse(raw));
         } catch {}
       }
-      if (opts.defaultSceneEdits && typeof opts.defaultSceneEdits === "object") {
-        return normalizeSceneEdits(opts.defaultSceneEdits);
+      if (!base && opts.defaultSceneEdits && typeof opts.defaultSceneEdits === "object") {
+        base = normalizeSceneEdits(opts.defaultSceneEdits);
       }
-      return { moved: {}, deleted: [], added: [] };
+      if (!base) base = { moved: {}, deleted: [], added: [] };
+      // Ensure admin-only default buildings (e.g. cafe & teahouse) stay present for admins
+      // even when profile.sceneEdits already exists or was previously stripped/damaged.
+      const defaultAdded = opts.defaultSceneEdits?.added;
+      if (!opts.keepOnlyCoreBuildings && Array.isArray(defaultAdded)) {
+        const existingIds = new Set(base.added.map((a) => a?.id).filter(Boolean));
+        const deletedIds = new Set(base.deleted);
+        for (const entry of defaultAdded) {
+          if (entry?.adminOnly && entry.id && !existingIds.has(entry.id) && !deletedIds.has(entry.id)) {
+            base.added.push({ ...entry });
+            existingIds.add(entry.id);
+          }
+        }
+      }
+      return base;
     };
     let sceneEdits = loadSceneEdits();
     const saveSceneEdits = () => {
@@ -6642,6 +6656,7 @@
       if (rec.isUserAdded) {
         sceneEdits.added = sceneEdits.added.filter((a) => a.id !== selectedPropId);
       } else {
+        sceneEdits.added = sceneEdits.added.filter((a) => a.id !== selectedPropId);
         delete sceneEdits.moved[selectedPropId];
         if (!sceneEdits.deleted.includes(selectedPropId)) sceneEdits.deleted.push(selectedPropId);
       }
@@ -10876,7 +10891,13 @@
 
     const removeRandomUserProp = () => {
       if (!sceneEdits || !Array.isArray(sceneEdits.added) || sceneEdits.added.length === 0) return null;
-      const idx = Math.floor(Math.random() * sceneEdits.added.length);
+      // Never let Godzilla destroy adminOnly default buildings (cafe / teahouse)!
+      const userIndices = [];
+      for (let i = 0; i < sceneEdits.added.length; i++) {
+        if (sceneEdits.added[i] && !sceneEdits.added[i].adminOnly) userIndices.push(i);
+      }
+      if (userIndices.length === 0) return null;
+      const idx = userIndices[Math.floor(Math.random() * userIndices.length)];
       const item = sceneEdits.added[idx];
       const rec = editableProps.get(item.id);
       if (rec) {

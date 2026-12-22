@@ -475,7 +475,7 @@ function applyGodzillaFailurePenalty(isGiveUp = false) {
   if (!profile) return;
   const verb = isGiveUp ? "你放棄趕走吉古拉，牠" : "吉古拉沒趕走，";
   const targets = [];
-  if (Array.isArray(profile.sceneEdits?.added) && profile.sceneEdits.added.length > 0) {
+  if (Array.isArray(profile.sceneEdits?.added) && profile.sceneEdits.added.some((a) => a && !a.adminOnly)) {
     targets.push("prop");
   }
   const plantedIndices = (profile.farmPlots || []).map((s, i) => (s && isPlotUnlocked(i) ? i : -1)).filter((i) => i >= 0);
