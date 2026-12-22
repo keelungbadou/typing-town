@@ -4572,7 +4572,7 @@ function bindEvents() {
     shadows: Boolean($("pfShadows")?.checked),
     shadowStep: Number($("pfShadowStep")?.value || 90),
     postEnabled: Boolean($("pfPost")?.checked),
-    exposure: Number($("pfExposure")?.value || 0.92),
+    exposure: Number($("pfExposure")?.value || 0.7),
     ao: Number($("pfAo")?.value || 0),
     maxBlur: Number($("pfBlur")?.value || 0),
     edgeLine: Number($("pfEdge")?.value || 0.42),
@@ -4608,7 +4608,7 @@ function bindEvents() {
     if ($("pfShadows")) $("pfShadows").checked = cfg.shadows !== false;
     if ($("pfShadowStep")) $("pfShadowStep").value = String(cfg.shadowStep ?? 90);
     if ($("pfPost")) $("pfPost").checked = cfg.postEnabled !== false;
-    if ($("pfExposure")) $("pfExposure").value = String(cfg.exposure ?? 0.92);
+    if ($("pfExposure")) $("pfExposure").value = String(cfg.exposure ?? 0.7);
     if ($("pfAo")) $("pfAo").value = String(cfg.ao ?? 0);
     if ($("pfBlur")) $("pfBlur").value = String(cfg.maxBlur ?? 0);
     if ($("pfEdge")) $("pfEdge").value = String(cfg.edgeLine ?? 0.42);

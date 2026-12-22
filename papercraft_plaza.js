@@ -2460,7 +2460,7 @@
     let customPostEnabled = customPerfCfg && typeof customPerfCfg.postEnabled === "boolean"
       ? customPerfCfg.postEnabled
       : (isGameMode && perfTier !== "high" ? false : null);
-    let customExposure = (customPerfCfg && Number.isFinite(Number(customPerfCfg.exposure))) ? Math.max(0.4, Math.min(1.6, Number(customPerfCfg.exposure))) : 0.92;
+    let customExposure = (customPerfCfg && Number.isFinite(Number(customPerfCfg.exposure))) ? Math.max(0.4, Math.min(1.6, Number(customPerfCfg.exposure))) : 0.7;
     let customShadowStep = customPerfCfg && Number.isFinite(Number(customPerfCfg.shadowStep))
       ? Math.max(5, Math.min(300, Number(customPerfCfg.shadowStep)))
       : (isGameMode && perfTier !== "high" ? 240 : null);
@@ -6004,7 +6004,7 @@
 
       if (typeof post !== "undefined" && post) {
         post.o.haze = `#${cHaze.getHexString()}`;
-        post.o.exposure = 0.94 - nightAmt * 0.16;
+        post.o.exposure = Math.max(0.45, customExposure - nightAmt * 0.16);
         post.o.edgeLineColor = nightAmt > 0.55 ? "#e9e5da" : "#fffef9";
         post.apply();
       } else if (scene.fog) {
@@ -6318,7 +6318,7 @@
         : (isHighTier ? 0.45 : 0.42),
       edgeLineColor: "#f3e7d2",
       edgeLinePx: 1.5,
-      exposure: 0.98,
+      exposure: customExposure,
       tint: [1.02, 0.995, 0.975],
       saturation: isHighTier ? 1.08 : 1.06,
       contrast: 1.08,
