@@ -5553,13 +5553,13 @@
     [[-14.5, 14.5, 0.2], [16.5, 14.2, -0.2], [6.5, -14.5, -0.18]].forEach(([x, z, yaw], i) => {
       addEditableProp(`def_rabbit_${i}`, "rabbit", "🐰 小兔子", makeAnimalCard(rabbitPiece, 0.05, rabbitMat, 1.35), x, z, yaw, 0.08, 0, 0.14);
     });
-    [[-23.5, -15.6, 0.25], [23.5, -15.4, -0.25]].forEach(([x, z, yaw], i) => {
+    [[-34.0, -35.8, 0.2], [34.0, -35.8, -0.2]].forEach(([x, z, yaw], i) => {
       addEditableProp(`def_fox_${i}`, "fox", "🦊 小紅狐", makeAnimalCard(foxPiece, 0.05, foxMat, 1.5), x, z, yaw, 0.08, 0, 0.15);
     });
-    [[-26.5, 15.2, 0.15], [-42.5, 19.8, -0.18]].forEach(([x, z, yaw], i) => {
+    [[-34.5, 16.2, 0.15], [-46.5, 20.8, -0.18]].forEach(([x, z, yaw], i) => {
       addEditableProp(`def_sheep_${i}`, "sheep", "🐑 綿羊", makeAnimalCard(sheepPiece, 0.06, sheepMat, 1.85), x, z, yaw, 0.07, 0, 0.15);
     });
-    [[28.5, -12.5, -0.28], [-35.5, -27.5, 0.28]].forEach(([x, z, yaw], i) => {
+    [[-40.5, 21.5, -0.2], [-29.0, 17.8, 0.22]].forEach(([x, z, yaw], i) => {
       addEditableProp(`def_deer_${i}`, "deer", "🦌 小鹿", makeAnimalCard(deerPiece, 0.06, deerMat, 1.5), x, z, yaw, 0.07, 0, 0.16);
     });
 
@@ -5745,6 +5745,55 @@
     turnGuide.add(turnRing, turnArrow);
     turnGuide.visible = false;
     world.add(turnGuide);
+
+    // Zero-extra-draw-call zone-based roaming AI for paper animals
+    const ANIMAL_TYPES = new Set(["cat", "dog", "rabbit", "fox", "sheep", "deer"]);
+    const roamingAnimals = [];
+    const pickAnimalTarget = (a) => {
+      const pickClear = (x0, x1, z0, z1) => {
+        for (let k = 0; k < 14; k++) {
+          const tx = x0 + Math.random() * (x1 - x0);
+          const tz = z0 + Math.random() * (z1 - z0);
+          if (isPointClear(tx, tz, 0.45)) return { tx, tz };
+        }
+        return { tx: a.rec.group.position.x, tz: a.rec.group.position.z };
+      };
+      if (a.type === "dog" || a.type === "cat") {
+        // Dogs & cats roam playfully all around the plaza
+        return pickClear(-22, 22, -13, 21);
+      }
+      if (a.type === "fox") {
+        // Foxes patrol the north railway forest strips (safely clear of train track z = -32.15)
+        const westSide = a.homeX < 0;
+        return westSide ? pickClear(-46, -10, -37.8, -34.2) : pickClear(16, 46, -37.8, -34.2);
+      }
+      if (a.type === "sheep" || a.type === "deer") {
+        // Sheep & deer stroll leisurely around the farm & windmill meadow
+        return pickClear(-50, -23, 10.5, 23.2);
+      }
+      // Rabbits hop cheerfully around their home spot
+      return pickClear(Math.max(-50, a.homeX - 5.0), Math.min(50, a.homeX + 5.0), Math.max(-37.8, a.homeZ - 3.6), Math.min(23.2, a.homeZ + 3.6));
+    };
+    const registerRoamingAnimal = (rec) => {
+      if (!rec || rec.isCoreHidden || !ANIMAL_TYPES.has(rec.type)) return;
+      const a = {
+        rec,
+        type: rec.type,
+        homeX: rec.group.position.x,
+        homeZ: rec.group.position.z,
+        tx: rec.group.position.x,
+        tz: rec.group.position.z,
+        speed: rec.type === "dog" ? 3.8 : rec.type === "cat" ? 3.0 : rec.type === "fox" ? 2.3 : rec.type === "rabbit" ? 2.2 : rec.type === "deer" ? 1.85 : 1.35,
+        hopAmp: rec.type === "rabbit" ? 0.36 : (rec.type === "dog" || rec.type === "cat") ? 0.16 : rec.type === "fox" ? 0.11 : 0.08,
+        hopFreq: rec.type === "rabbit" ? 9.5 : (rec.type === "dog" || rec.type === "cat") ? 11.0 : 6.2,
+        state: "idle",
+        timer: 0.2 + Math.random() * 1.2,
+        phase: Math.random() * Math.PI * 2,
+        facing: 1,
+      };
+      roamingAnimals.push(a);
+    };
+    editableProps.forEach((rec) => registerRoamingAnimal(rec));
 
     // === 5. OBSTACLE COLLISION MAP & WIDELY SCATTERED RESIDENTS ===
     const DOLL_RADIUS = 0.85;
@@ -9346,6 +9395,54 @@
         dk.mesh.position.z = dk.cz + Math.cos(t * 0.7) * 0.45;
         dk.mesh.position.y = 0.08 + Math.sin(elapsed * 2.2 + dk.phase) * 0.04;
       });
+      if (!editMode && roamingAnimals.length > 0) {
+        for (let i = 0; i < roamingAnimals.length; i++) {
+          const a = roamingAnimals[i];
+          const rec = a.rec;
+          if (!editableProps.has(rec.id) || !rec.group?.visible) continue;
+          const pos = rec.group.position;
+          const node = rec.node;
+          const absS = Math.abs(node.scale.y || rec.baseScale || 1);
+          a.timer -= dt;
+          if (a.state === "idle") {
+            // Cute idle breathing / grazing tilt
+            node.position.y = 0;
+            if (a.type === "sheep" || a.type === "deer") {
+              node.rotation.z = Math.sin(elapsed * 1.8 + a.phase) * 0.07;
+            } else {
+              node.rotation.z = Math.sin(elapsed * 3.0 + a.phase) * 0.03;
+            }
+            if (a.timer <= 0) {
+              const next = pickAnimalTarget(a);
+              a.tx = next.tx; a.tz = next.tz;
+              a.state = "walk";
+              a.timer = (a.type === "dog" || a.type === "cat") ? (3.5 + Math.random() * 4.0) : (4.5 + Math.random() * 4.5);
+            }
+          } else {
+            const dx = a.tx - pos.x;
+            const dz = a.tz - pos.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 0.35 || a.timer <= 0) {
+              a.state = "idle";
+              a.timer = (a.type === "dog" || a.type === "cat") ? (0.6 + Math.random() * 1.5) : (1.6 + Math.random() * 2.8);
+            } else {
+              const step = Math.min(dist, a.speed * dt);
+              const nx = pos.x + (dx / dist) * step;
+              const nz = pos.z + (dz / dist) * step;
+              if (isPointClear(nx, nz, 0.25)) {
+                pos.x = nx; pos.z = nz;
+              } else {
+                const alt = pickAnimalTarget(a);
+                a.tx = alt.tx; a.tz = alt.tz;
+              }
+              if (Math.abs(dx) > 0.08) a.facing = dx >= 0 ? 1 : -1;
+              node.scale.x = absS * a.facing;
+              node.position.y = Math.abs(Math.sin(elapsed * a.hopFreq + a.phase)) * a.hopAmp;
+              node.rotation.z = Math.sin(elapsed * a.hopFreq + a.phase) * 0.05;
+            }
+          }
+        }
+      }
       fallingLeaves.forEach((lf) => {
         const fall = (elapsed * lf.speed + lf.phase) % 10.5;
         lf.mesh.position.y = 10.5 - fall;
