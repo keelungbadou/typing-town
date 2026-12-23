@@ -3665,7 +3665,12 @@ async function startLoading3DBench(currentProfile) {
   }
   const tierLabel = { high: "高畫質", standard: "標準", smooth: "流暢" };
   const adminForced = currentProfile?.role === "admin" ? (localStorage.getItem("tt_admin_perf_tier") || "") : "";
-  if (tagEl) tagEl.textContent = adminForced ? `🎨 管理員畫質：${tierLabel[adminForced] || adminForced}` : "✨ 偵測畫質中…";
+  const hasAdminCfg = Boolean(currentProfile?.role === "admin" && localStorage.getItem("tt_admin_perf_cfg"));
+  if (tagEl) {
+    tagEl.textContent = hasAdminCfg
+      ? "🎛️ 管理員自訂效能設定中"
+      : (adminForced ? `🎨 管理員畫質：${tierLabel[adminForced] || adminForced}` : "✨ 偵測畫質中…");
+  }
 
   let disposed = false;
   let rafId = 0;
@@ -3794,6 +3799,11 @@ async function startLoading3DBench(currentProfile) {
         depthBuffer: true,
         stencilBuffer: false,
       });
+      const rtPost = new THREE.WebGLRenderTarget(bw, bh, {
+        type: isWgl2 ? THREE.HalfFloatType : THREE.UnsignedByteType,
+        depthBuffer: false,
+        stencilBuffer: false,
+      });
       const rtSync = new THREE.WebGLRenderTarget(4, 4, {
         type: THREE.UnsignedByteType,
         depthBuffer: false,
@@ -3875,6 +3885,11 @@ async function startLoading3DBench(currentProfile) {
       });
       postScene.add(new THREE.Mesh(pGeo, postMat));
 
+      // Stage 3: tiny downsample copy to UnsignedByte target so readPixels() is legal in WebGL2 and forces true sync
+      const copyScene = new THREE.Scene();
+      const copyMat = new THREE.MeshBasicMaterial({ map: rtPost.texture, depthWrite: false, depthTest: false });
+      copyScene.add(new THREE.Mesh(pGeo, copyMat));
+
       const syncBuf = new Uint8Array(4);
       const prevTarget = renderer.getRenderTarget();
       const prevAutoClear = renderer.autoClear;
@@ -3884,8 +3899,10 @@ async function startLoading3DBench(currentProfile) {
         for (let w = 0; w < 2; w++) {
           renderer.setRenderTarget(rtScene);
           renderer.render(bScene, bCam);
-          renderer.setRenderTarget(rtSync);
+          renderer.setRenderTarget(rtPost);
           renderer.render(postScene, postCam);
+          renderer.setRenderTarget(rtSync);
+          renderer.render(copyScene, postCam);
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncBuf);
         }
         const frames = 8;
@@ -3896,9 +3913,11 @@ async function startLoading3DBench(currentProfile) {
           postMat.uniforms.uPhase.value = (f + 1) * 0.4;
           renderer.setRenderTarget(rtScene);
           renderer.render(bScene, bCam);
-          renderer.setRenderTarget(rtSync);
+          renderer.setRenderTarget(rtPost);
           renderer.render(postScene, postCam);
-          // True hardware sync: CPU blocks until GPU actually finishes writing pixel
+          renderer.setRenderTarget(rtSync);
+          renderer.render(copyScene, postCam);
+          // True hardware sync: CPU blocks until GPU actually finishes writing full 960x540 post pass
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncBuf);
           times.push(performance.now() - t0);
         }
@@ -3910,7 +3929,7 @@ async function startLoading3DBench(currentProfile) {
         const viewPx = Math.max(1, window.innerWidth * window.innerHeight * Math.min(window.devicePixelRatio || 1, 1.5) ** 2);
         const pxFactor = Math.pow(Math.max(0.5, Math.min(3.5, viewPx / (1920 * 1080))), 0.6);
         const effFps = rawFps / pxFactor;
-        const tier = effFps >= 95 ? "high" : (effFps >= 28 ? "standard" : "smooth");
+        const tier = effFps >= 90 ? "high" : (effFps >= 24 ? "standard" : "smooth");
         console.info(`[LoadingBench] ${avgMs.toFixed(2)}ms/f (~${Math.round(rawFps)} fps, eff ~${Math.round(effFps)} fps, px×${pxFactor.toFixed(2)}) -> ${tier}`);
         return { tier, rawFps, effFps, avgMs };
       } catch {
@@ -3922,7 +3941,9 @@ async function startLoading3DBench(currentProfile) {
         pGeo.dispose();
         pMat.dispose();
         postMat.dispose();
+        copyMat.dispose();
         rtScene.dispose();
+        rtPost.dispose();
         rtSync.dispose();
       }
     };
@@ -3943,9 +3964,9 @@ async function startLoading3DBench(currentProfile) {
         benched = true;
         const res = runBenchPass();
         if (res && !disposed) {
-          if (!adminForced) {
+          if (!adminForced && !hasAdminCfg) {
             try {
-              localStorage.setItem("tt_auto_perf_tier_v3", JSON.stringify({
+              localStorage.setItem("tt_auto_perf_tier_v4", JSON.stringify({
                 tier: res.tier,
                 fps: Math.round(res.effFps),
                 fromProbe: res.tier === "high",

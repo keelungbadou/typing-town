@@ -2413,7 +2413,7 @@
     const isDesktopViewport = window.innerWidth > 768;
     const rawDpr = window.devicePixelRatio || 1;
     const forcedPerfTier = (isGameMode && ["smooth", "standard", "high"].includes(opts.forcePerfTier)) ? opts.forcePerfTier : "";
-    const AUTO_PERF_KEY = "tt_auto_perf_tier_v3";
+    const AUTO_PERF_KEY = "tt_auto_perf_tier_v4";
     const AUTO_PERF_TTL_MS = 14 * 24 * 60 * 60 * 1000;
     const readAutoPerfCache = () => {
       try {
@@ -2448,6 +2448,11 @@
       const rtScene = new THREE.WebGLRenderTarget(bw, bh, {
         type: isWgl2 ? THREE.HalfFloatType : THREE.UnsignedByteType,
         depthBuffer: true,
+        stencilBuffer: false,
+      });
+      const rtPost = new THREE.WebGLRenderTarget(bw, bh, {
+        type: isWgl2 ? THREE.HalfFloatType : THREE.UnsignedByteType,
+        depthBuffer: false,
         stencilBuffer: false,
       });
       const rtSync = new THREE.WebGLRenderTarget(4, 4, {
@@ -2527,6 +2532,10 @@
       });
       postScene.add(new THREE.Mesh(geo, postMat));
 
+      const copyScene = new THREE.Scene();
+      const copyMat = new THREE.MeshBasicMaterial({ map: rtPost.texture, depthWrite: false, depthTest: false });
+      copyScene.add(new THREE.Mesh(geo, copyMat));
+
       const syncBuf = new Uint8Array(4);
       const prevTarget = renderer.getRenderTarget();
       const prevAutoClear = renderer.autoClear;
@@ -2535,8 +2544,10 @@
         for (let w = 0; w < 2; w++) {
           renderer.setRenderTarget(rtScene);
           renderer.render(bScene, bCam);
-          renderer.setRenderTarget(rtSync);
+          renderer.setRenderTarget(rtPost);
           renderer.render(postScene, postCam);
+          renderer.setRenderTarget(rtSync);
+          renderer.render(copyScene, postCam);
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncBuf);
         }
         const frames = 8;
@@ -2547,8 +2558,10 @@
           postMat.uniforms.uPhase.value = (f + 1) * 0.4;
           renderer.setRenderTarget(rtScene);
           renderer.render(bScene, bCam);
-          renderer.setRenderTarget(rtSync);
+          renderer.setRenderTarget(rtPost);
           renderer.render(postScene, postCam);
+          renderer.setRenderTarget(rtSync);
+          renderer.render(copyScene, postCam);
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncBuf);
           times.push(performance.now() - t0);
         }
@@ -2559,7 +2572,7 @@
         const viewPx = Math.max(1, window.innerWidth * window.innerHeight * Math.min(rawDpr, 1.5) ** 2);
         const pxFactor = Math.pow(Math.max(0.5, Math.min(3.5, viewPx / (1920 * 1080))), 0.6);
         const effFps = rawFps / pxFactor;
-        const tier = effFps >= 95 ? "high" : (effFps >= 28 ? "standard" : "smooth");
+        const tier = effFps >= 90 ? "high" : (effFps >= 24 ? "standard" : "smooth");
         console.info(`[PerfBench] ${avgMs.toFixed(2)}ms/f (~${Math.round(rawFps)} fps, eff ~${Math.round(effFps)} fps, px×${pxFactor.toFixed(2)}) -> ${tier}`);
         return { avgMs, rawFps, effFps, tier };
       } catch (err) {
@@ -2572,7 +2585,9 @@
         geo.dispose();
         mat.dispose();
         postMat.dispose();
+        copyMat.dispose();
         rtScene.dispose();
+        rtPost.dispose();
         rtSync.dispose();
       }
     };
