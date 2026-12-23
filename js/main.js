@@ -4964,7 +4964,12 @@ function bindEvents() {
   const openPerfPanel = () => {
     if (!profile || profile.role !== "admin") return;
     closePlayerMenu();
-    const cfg = plaza?.getCurrentPerfConfig?.() || {};
+    let saved = null;
+    try {
+      const raw = localStorage.getItem("tt_admin_perf_cfg");
+      if (raw) saved = JSON.parse(raw);
+    } catch {}
+    const cfg = { ...(plaza?.getCurrentPerfConfig?.() || {}), ...(saved && typeof saved === "object" ? saved : {}) };
     if ($("pfDpr")) $("pfDpr").value = String(cfg.dpr ?? 1);
     if ($("pfDist")) $("pfDist").value = String(cfg.defaultDist ?? 50);
     if ($("pfShadows")) $("pfShadows").checked = cfg.shadows !== false;
@@ -4986,6 +4991,9 @@ function bindEvents() {
     clearInterval(perfPanelTimer);
     perfPanelTimer = setInterval(updatePerfLiveStats, 500);
   };
+  const persistPerfCfg = (cfg) => {
+    try { localStorage.setItem("tt_admin_perf_cfg", JSON.stringify(cfg)); } catch {}
+  };
   const closePerfPanel = () => {
     $("adminPerfPanel")?.classList.add("hidden");
     clearInterval(perfPanelTimer);
@@ -4994,15 +5002,20 @@ function bindEvents() {
   $("btnAdminPerfPanel")?.addEventListener("click", openPerfPanel);
   $("btnClosePerfPanel")?.addEventListener("click", closePerfPanel);
   ["pfDpr", "pfDist", "pfShadows", "pfShadowStep", "pfPost", "pfExposure", "pfAo", "pfBlur", "pfEdge", "pfSharp", "pfTaps", "pfAniso"].forEach((id) => {
-    $(id)?.addEventListener("input", () => {
+    const onLiveChange = () => {
       const cfg = readPerfForm();
       syncPerfLabels(cfg);
+      persistPerfCfg(cfg);
       plaza?.applyCustomPerfConfig?.(cfg);
-    });
+    };
+    $(id)?.addEventListener("input", onLiveChange);
+    $(id)?.addEventListener("change", onLiveChange);
+  });
+  ["pfCardPerf", "pfMapSize", "pfSamples"].forEach((id) => {
     $(id)?.addEventListener("change", () => {
       const cfg = readPerfForm();
-      syncPerfLabels(cfg);
-      plaza?.applyCustomPerfConfig?.(cfg);
+      persistPerfCfg(cfg);
+      showToast("💾 已自動記錄，點「儲存並重載」套用此選項", 1800);
     });
   });
   $("btnSavePerfCfg")?.addEventListener("click", () => {

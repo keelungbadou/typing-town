@@ -2707,6 +2707,7 @@
         : (perfTier === "high" ? 2048 : 512),
       distance: 115,
     });
+    lights.key.castShadow = renderer.shadowMap.enabled;
     P3.enableSoftShadows(lights.key, {
       softness: perfTier === "high" ? 0.3 : 0.26,
       maxPenumbra: perfTier === "high" ? 1.6 : 1.2,
@@ -6463,7 +6464,9 @@
     const DEFAULT_YAW = 0.0;
     const DEFAULT_PITCH = 0.38;
     const MIN_DIST = 22, MAX_DIST = 96;
-    const DEFAULT_DIST = isGameMode ? 50 : MAX_DIST;
+    const DEFAULT_DIST = (customPerfCfg && Number.isFinite(Number(customPerfCfg.defaultDist)))
+      ? Math.max(32, Math.min(96, Number(customPerfCfg.defaultDist)))
+      : (isGameMode ? 50 : MAX_DIST);
     let targetDist = DEFAULT_DIST;
     let curYaw = DEFAULT_YAW, curPitch = DEFAULT_PITCH, curDist = DEFAULT_DIST;
     let tourMode = false, savedTourDist = DEFAULT_DIST;
@@ -11467,16 +11470,16 @@
       dpr: Number(renderer.getPixelRatio().toFixed(2)),
     });
     const getCurrentPerfConfig = () => ({
-      dpr: Number(renderer.getPixelRatio().toFixed(2)),
-      shadows: Boolean(renderer.shadowMap.enabled),
+      dpr: (customPerfCfg && Number.isFinite(Number(customPerfCfg.dpr))) ? Number(customPerfCfg.dpr) : Number(renderer.getPixelRatio().toFixed(2)),
+      shadows: (customPerfCfg && typeof customPerfCfg.shadows === "boolean") ? customPerfCfg.shadows : Boolean(renderer.shadowMap.enabled),
       shadowStep: customShadowStep || (perfTier === "high" ? 30 : 90),
       postEnabled: customPostEnabled !== null ? customPostEnabled : (!autoSmoothMode && Boolean(post)),
       exposure: Number(customExposure.toFixed(2)),
-      ao: post ? Number(post.o.ao || 0) : 0,
-      maxBlur: post ? Number(post.o.maxBlur || 0) : 0,
-      edgeLine: post ? Number(post.o.edgeLine || 0) : 0,
-      sharpen: post ? Number(post.o.sharpen || 0) : 0,
-      taps: post ? Number(post.o.taps || 3) : 3,
+      ao: (customPerfCfg && Number.isFinite(Number(customPerfCfg.ao))) ? Number(customPerfCfg.ao) : (post ? Number(post.o.ao || 0) : 0),
+      maxBlur: (customPerfCfg && Number.isFinite(Number(customPerfCfg.maxBlur))) ? Number(customPerfCfg.maxBlur) : (post ? Number(post.o.maxBlur || 0) : 0),
+      edgeLine: (customPerfCfg && Number.isFinite(Number(customPerfCfg.edgeLine))) ? Number(customPerfCfg.edgeLine) : (post ? Number(post.o.edgeLine || 0) : 0.42),
+      sharpen: (customPerfCfg && Number.isFinite(Number(customPerfCfg.sharpen))) ? Number(customPerfCfg.sharpen) : (post ? Number(post.o.sharpen || 0) : 0.18),
+      taps: (customPerfCfg && Number.isFinite(Number(customPerfCfg.taps))) ? Number(customPerfCfg.taps) : (post ? Number(post.o.taps || 3) : 3),
       anisotropy: customAniso,
       defaultDist: Math.round(targetDist || DEFAULT_DIST),
       cardPerfMode: customPerfCfg && typeof customPerfCfg.cardPerfMode === "boolean" ? customPerfCfg.cardPerfMode : (perfTier !== "high"),
