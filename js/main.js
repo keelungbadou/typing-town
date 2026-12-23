@@ -926,7 +926,7 @@ function updateVisitUi() {
 
 async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = false) {
   if (!targetUid || !profile || targetUid === profile.uid) return;
-  if (spendTicket) {
+  if (spendTicket && profile.role !== "admin") {
     if ((profile.visitTickets || 0) <= 0) {
       showToast("🚉 沒有車票喔！請先去「小鎮車站」買車票再搭車參訪！", 3000);
       return;
@@ -952,7 +952,7 @@ async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = 
     nearestZone = null;
     updateVisitUi();
     await mountTown(town);
-    if (spendTicket) {
+    if (spendTicket && profile.role !== "admin") {
       profile.visitTickets = Math.max(0, (profile.visitTickets || 0) - 1);
       await saveProfile(profile);
       renderHud();
@@ -1787,9 +1787,12 @@ async function prepareStationView(filterText = "") {
   const fb = $("stationFeedback");
   if (banner) {
     const tk = profile?.visitTickets || 0;
-    banner.textContent = tk > 0
-      ? `🎫 剩餘參訪次數：${tk} 次（打「搭車 1」或姓名即可出發！）`
-      : "🎫 剩餘參訪次數：0 次（請先到「🛍️ 商店」打字買車票！）";
+    const isAdmin = profile?.role === "admin";
+    banner.textContent = isAdmin
+      ? "🎫 管理員免車票：直接點同學名字就能搭車出發！"
+      : tk > 0
+        ? `🎫 剩餘參訪次數：${tk} 次（直接點同學名字就能搭車出發！）`
+        : "🎫 剩餘參訪次數：0 次（請先到「🛍️ 商店」打字買車票！）";
   }
   if (fb) { fb.textContent = ""; fb.classList.remove("is-err"); }
   const dir = await fetchDirectory(profile);
@@ -1824,7 +1827,8 @@ function renderStationFriends(typedVal = "") {
     listEl.innerHTML = slice.map((p, idx) => {
       const num = idx + 1;
       const isMatch = norm && (String(p.displayName || "").toLowerCase().startsWith(norm) || norm === String(num) || norm === `搭車 ${num}`);
-      return `<span class="tt-mail-chip is-hint${isMatch ? " active" : ""}"><b>${num}.</b> ${escapeHtml(p.displayName || "小鎮同學")}</span>`;
+      const nm = String(p.displayName || "小鎮同學");
+      return `<button type="button" class="tt-mail-chip is-hint tt-station-btn${isMatch ? " active" : ""}" data-visit-uid="${escapeHtml(p.uid)}" data-visit-name="${escapeHtml(nm)}"><b>${num}.</b> ${escapeHtml(nm)}</button>`;
     }).join("");
   }
   if (pager && pageInfo) {
@@ -1839,7 +1843,7 @@ async function handleStationTypingSubmit(rawValue) {
   const val = String(rawValue || "").trim();
   const fb = $("stationFeedback");
   if (!val || !fb) return;
-  if ((profile.visitTickets || 0) <= 0) {
+  if (profile.role !== "admin" && (profile.visitTickets || 0) <= 0) {
     fb.textContent = "🎫 還沒買車票喔！請切到「🛍️ 商店」打出車票名稱（如：區間車票）！";
     fb.classList.add("is-err");
     return;
@@ -4638,6 +4642,24 @@ function bindEvents() {
     stationSearchQuery = e.target.value || "";
     stationPage = 0;
     renderStationFriends($("stationTypingInput")?.value || "");
+  });
+  $("stationFriendsList")?.addEventListener("click", async (e) => {
+    const btn = e.target?.closest?.("[data-visit-uid]");
+    if (!btn) return;
+    e.stopPropagation();
+    const uid = btn.getAttribute("data-visit-uid");
+    const name = btn.getAttribute("data-visit-name") || "同學";
+    if (!uid) return;
+    const fb = $("stationFeedback");
+    if (profile.role !== "admin" && (profile.visitTickets || 0) <= 0) {
+      if (fb) {
+        fb.textContent = "🎫 還沒買車票喔！請切到「🛍️ 商店」打字買車票（如：區間車票）！";
+        fb.classList.add("is-err");
+      }
+      showToast("🎫 請先到商店打字買車票再搭車喔！", 2600);
+      return;
+    }
+    await enterVisitMode(uid, name, true);
   });
   $("btnStationPrev")?.addEventListener("click", () => { stationPage = Math.max(0, stationPage - 1); renderStationFriends($("stationTypingInput")?.value || ""); });
   $("btnStationNext")?.addEventListener("click", () => { stationPage += 1; renderStationFriends($("stationTypingInput")?.value || ""); });
