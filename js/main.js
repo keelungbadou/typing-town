@@ -3799,14 +3799,7 @@ async function startLoading3DBench(currentProfile) {
     blades.add(b1, b2, hub);
     model.add(blades);
 
-    // Floating warm paper halo ring + sparkles
-    const halo = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(1.95, 0.03, 6, 36)),
-      trackMat(new THREE.MeshBasicMaterial({ color: 0xffe4a3, transparent: true, opacity: 0.55 }))
-    );
-    halo.rotation.x = Math.PI / 2 - 0.22;
-    halo.position.y = 1.05;
-    scene.add(halo);
+    // (Clean windmill silhouette — no outer halo ring)
 
     // Realistic GPU benchmark (bypasses 60Hz VSync & Chromium GPU-IPC caching):
     // 1) Textured overdraw pass (depthWrite:false defeats Early-Z)
@@ -3988,7 +3981,6 @@ async function startLoading3DBench(currentProfile) {
       model.rotation.y = t * 1.15;
       model.position.y = Math.sin(t * 2.6) * 0.09;
       blades.rotation.z = -t * 2.8;
-      halo.rotation.z = t * 0.9;
       renderer.render(scene, camera);
       framesDrawn++;
       if (!benched && framesDrawn >= 6) {
@@ -4009,6 +4001,11 @@ async function startLoading3DBench(currentProfile) {
               }));
             } catch {}
             if (tagEl) tagEl.textContent = `✨ 自動畫質：${tierLabel[res.tier]}（~${Math.round(res.effFps)} FPS）`;
+          } else if (tagEl) {
+            const fpsTxt = `~${Math.round(res.effFps)} FPS`;
+            tagEl.textContent = hasAdminCfg
+              ? `🎛️ 自訂效能（${fpsTxt}）`
+              : `🎨 ${tierLabel[adminForced] || adminForced}（${fpsTxt}）`;
           }
           resolveBench(res);
         } else {
