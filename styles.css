@@ -1550,6 +1550,20 @@ body.zhuyin-on .tt-decor-card {
   justify-content: space-between;
   gap: 8px;
 }
+.tt-perf-row.is-disabled {
+  opacity: 0.4;
+  filter: grayscale(0.8);
+  pointer-events: none;
+}
+.tt-perf-hint {
+  font-size: 0.72rem;
+  color: #9c6216;
+  background: #fff6db;
+  border: 1px solid rgba(156, 98, 22, 0.22);
+  border-radius: 8px;
+  padding: 4px 8px;
+  line-height: 1.35;
+}
 .tt-perf-row span {
   white-space: nowrap;
   flex-shrink: 0;

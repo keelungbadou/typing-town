@@ -21,7 +21,7 @@
       _kitPromise = Promise.all([
         import("three"),
         import("./vendor/papercraft/paperkit-2d.js"),
-        import("./vendor/papercraft/paperkit-3d.js?v=20261223b"),
+        import("./vendor/papercraft/paperkit-3d.js?v=20261223c"),
       ]).then(([THREE, P2, P3]) => ({ THREE, P2, P3 }));
     }
     return _kitPromise;

@@ -5282,6 +5282,12 @@ function bindEvents() {
     if ($("pvBlur")) $("pvBlur").textContent = Number(cfg.maxBlur).toFixed(1);
     if ($("pvEdge")) $("pvEdge").textContent = Number(cfg.edgeLine).toFixed(2);
     if ($("pvSharp")) $("pvSharp").textContent = Number(cfg.sharpen).toFixed(2);
+    const postOn = Boolean(cfg.postEnabled);
+    $("pfPostHint")?.classList.toggle("hidden", postOn);
+    document.querySelectorAll('#adminPerfPanel [data-post-only="1"]').forEach((row) => {
+      row.classList.toggle("is-disabled", !postOn);
+      row.querySelectorAll("input, select").forEach((ctrl) => { ctrl.disabled = !postOn; });
+    });
   };
   const updatePerfLiveStats = () => {
     const el = $("perfLiveStats");

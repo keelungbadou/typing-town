@@ -1202,31 +1202,44 @@ void main() {
     for ( int k = 0; k < 6; k ++ ) { float a = float( k ) * 1.0471976 + 0.5; sm += texture2D( tColor, vUv + vec2( cos( a ), sin( a ) ) * rr * texel ).rgb; }
     col = mix( col, sm / 7.0, smoothstep( 2.0, 5.0, c ) );
   }
-  // in focus: a light unsharp mask (the bite of a macro lens)
+  // in focus: AMD FSR 1 RCAS (Robust Contrast-Adaptive Sharpening) — halo-free edge sharpening in a single 5-tap pass
   if ( c < 0.6 && uSharpen > 0.0 ) {
-    vec3 n = texture2D( tSharp, vUv + vec2( texel.x, 0.0 ) ).rgb + texture2D( tSharp, vUv - vec2( texel.x, 0.0 ) ).rgb
-           + texture2D( tSharp, vUv + vec2( 0.0, texel.y ) ).rgb + texture2D( tSharp, vUv - vec2( 0.0, texel.y ) ).rgb;
-    col += clamp( ( col - n * 0.25 ) * uSharpen, -0.6, 0.6 ) * ( 1.0 - c / 0.6 );
+    vec3 b = max( texture2D( tSharp, vUv + vec2( 0.0, -texel.y ) ).rgb, vec3( 0.0 ) );
+    vec3 d = max( texture2D( tSharp, vUv + vec2( -texel.x, 0.0 ) ).rgb, vec3( 0.0 ) );
+    vec3 e = max( col, vec3( 0.0 ) );
+    vec3 f = max( texture2D( tSharp, vUv + vec2( texel.x, 0.0 ) ).rgb, vec3( 0.0 ) );
+    vec3 h = max( texture2D( tSharp, vUv + vec2( 0.0, texel.y ) ).rgb, vec3( 0.0 ) );
+    vec3 mnRGB = min( min( min( d, e ), min( f, b ) ), h );
+    vec3 mxRGB = max( max( max( d, e ), max( f, b ) ), h );
+    vec3 hitMin = min( mnRGB, e ) / ( 4.0 * mxRGB + 1e-4 );
+    vec3 hitMax = ( 1.0 - max( mxRGB, e ) ) / min( 4.0 * mnRGB - 4.0, -1e-4 );
+    vec3 lobeRGB = max( -hitMin, hitMax );
+    float lobeBase = max( -0.1875, min( max( lobeRGB.r, max( lobeRGB.g, lobeRGB.b ) ), 0.0 ) );
+    float lobe = clamp( lobeBase * ( 0.65 * clamp( uSharpen, 0.0, 2.0 ) ), -0.215, 0.0 ) * ( 1.0 - c / 0.6 );
+    col = clamp( ( lobe * ( b + d + f + h ) + e ) / max( 4.0 * lobe + 1.0, 0.14 ), 0.0, 1.0 );
   }
   vec4 sharpSample = textureLod( tSharp, vUv, 0.0 );
   bool isChar = sharpSample.a < 0.6;
   if ( isChar ) {
     // Bypass tilt-shift DOF blur & chromatic aberration so every character stays razor-sharp anywhere in town!
     col = sharpSample.rgb;
-    // Character-masked micro unsharp mask sharpens watercolor ink details without haloing outer edges!
-    vec4 sL = textureLod( tSharp, vUv - vec2( texel.x, 0.0 ), 0.0 );
-    vec4 sR = textureLod( tSharp, vUv + vec2( texel.x, 0.0 ), 0.0 );
-    vec4 sU = textureLod( tSharp, vUv - vec2( 0.0, texel.y ), 0.0 );
-    vec4 sD = textureLod( tSharp, vUv + vec2( 0.0, texel.y ), 0.0 );
-    vec3 nSum = vec3( 0.0 );
-    float nW = 0.0;
-    if ( sL.a < 0.6 ) { nSum += sL.rgb; nW += 1.0; }
-    if ( sR.a < 0.6 ) { nSum += sR.rgb; nW += 1.0; }
-    if ( sU.a < 0.6 ) { nSum += sU.rgb; nW += 1.0; }
-    if ( sD.a < 0.6 ) { nSum += sD.rgb; nW += 1.0; }
-    if ( nW > 0.5 ) {
-      vec3 hi = col - ( nSum / nW );
-      col = max( col + clamp( hi * 0.48, -0.15, 0.15 ), vec3( 0.0 ) );
+    // Character-masked RCAS-style adaptive micro sharpen (scales with uSharpen, 0 disables completely)
+    if ( uSharpen > 0.0 ) {
+      vec4 sL = textureLod( tSharp, vUv - vec2( texel.x, 0.0 ), 0.0 );
+      vec4 sR = textureLod( tSharp, vUv + vec2( texel.x, 0.0 ), 0.0 );
+      vec4 sU = textureLod( tSharp, vUv - vec2( 0.0, texel.y ), 0.0 );
+      vec4 sD = textureLod( tSharp, vUv + vec2( 0.0, texel.y ), 0.0 );
+      vec3 nSum = vec3( 0.0 );
+      float nW = 0.0;
+      if ( sL.a < 0.6 ) { nSum += sL.rgb; nW += 1.0; }
+      if ( sR.a < 0.6 ) { nSum += sR.rgb; nW += 1.0; }
+      if ( sU.a < 0.6 ) { nSum += sU.rgb; nW += 1.0; }
+      if ( sD.a < 0.6 ) { nSum += sD.rgb; nW += 1.0; }
+      if ( nW > 0.5 ) {
+        vec3 hi = col - ( nSum / nW );
+        float cs = clamp( uSharpen * 1.5, 0.0, 0.72 );
+        col = max( col + clamp( hi * cs, -0.18, 0.18 ), vec3( 0.0 ) );
+      }
     }
   }
   // Lightweight sub-pixel FXAA edge smoothing on scenery silhouettes to eliminate jagged edges!
