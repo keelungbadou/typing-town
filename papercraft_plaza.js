@@ -29,25 +29,25 @@
 
   // === JAPANESE HAND-PAINTED TRANSPARENT WATERCOLOR PAPER-DOLL ATLASES (208+ PARTS + HANDS) ===
   const WC_ATLAS_URLS = {
-    faces_a:       "/assets/paper_doll/faces_a.webp?v=1kopt",
-    faces_b:       "/assets/paper_doll/faces_b.webp?v=1kopt",
-    faces_c:       "/assets/paper_doll/faces_c.webp?v=1kopt",
+    faces_a:       "/assets/paper_doll/faces_a.webp?v=1kclean",
+    faces_b:       "/assets/paper_doll/faces_b.webp?v=1kclean",
+    faces_c:       "/assets/paper_doll/faces_c.webp?v=1kclean",
     hairs_back:    "/assets/paper_doll/hairs_back.webp?v=1kclean",
     hairs_front:   "/assets/paper_doll/hairs_front.webp?v=1kclean",
     hairs:         "/assets/paper_doll/hairs.webp?v=1kclean",
     hairs_m_back:  "/assets/paper_doll/hairs_m_back.webp?v=1kclean",
     hairs_m_front: "/assets/paper_doll/hairs_m_front.webp?v=1kclean",
     hairs_m:       "/assets/paper_doll/hairs_m_back.webp?v=1kclean",
-    outfits:       "/assets/paper_doll/outfits.webp?v=1k",
-    outfits_m:     "/assets/paper_doll/outfits_m.webp?v=1k",
-    legs:          "/assets/paper_doll/legs.webp?v=1k",
-    legs_m:        "/assets/paper_doll/legs_m.webp?v=1k",
-    hats:          "/assets/paper_doll/hats.webp?v=1k",
-    hats_m:        "/assets/paper_doll/hats_m.webp?v=1k",
-    props:         "/assets/paper_doll/props.webp?v=1k",
-    props_m:       "/assets/paper_doll/props_m.webp?v=1k",
-    hands:         "/assets/paper_doll/hands.webp?v=2k",
-    neck:          "/assets/paper_doll/neck.webp?v=2k",
+    outfits:       "/assets/paper_doll/outfits.webp?v=1kclean",
+    outfits_m:     "/assets/paper_doll/outfits_m.webp?v=1kclean",
+    legs:          "/assets/paper_doll/legs.webp?v=1kclean",
+    legs_m:        "/assets/paper_doll/legs_m.webp?v=1kclean",
+    hats:          "/assets/paper_doll/hats.webp?v=1kclean",
+    hats_m:        "/assets/paper_doll/hats_m.webp?v=1kclean",
+    props:         "/assets/paper_doll/props.webp?v=1kclean",
+    props_m:       "/assets/paper_doll/props_m.webp?v=1kclean",
+    hands:         "/assets/paper_doll/hands.webp?v=1kclean",
+    neck:          "/assets/paper_doll/neck.webp?v=1kclean",
   };
   // === MULTI-POINT OPAQUE-BOUNDS & SEMANTIC SOCKET RIG (ALL 211 ITEMS, 0..256 NORMALIZED SPACE) ===
   // faces_*  (5 sockets): [w, h, cx, y0(top), y1(chin), skullW, eyeY, earY]
