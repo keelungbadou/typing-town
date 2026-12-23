@@ -3485,11 +3485,15 @@ function openWardrobeModal() {
 function getTierBadgeStyle(title) {
   const map = {
     "王者": { bg: "#fff0c2", border: "#d9a23b", color: "#8c5600" },
+    "領主": { bg: "#ffe8cc", border: "#d9822b", color: "#8a4200" },
     "宗師": { bg: "#efe5ff", border: "#9a74d6", color: "#4f2d87" },
+    "導師": { bg: "#e8e7fb", border: "#7b78c9", color: "#34307d" },
     "賢者": { bg: "#e2f0fb", border: "#5b96c7", color: "#1f5380" },
+    "騎士": { bg: "#dff3f2", border: "#4c9ea3", color: "#18595e" },
     "菁英": { bg: "#e5f6ed", border: "#4a9e74", color: "#1e6340" },
     "先鋒": { bg: "#fff1e0", border: "#cf8b49", color: "#82480d" },
     "新星": { bg: "#f9ecee", border: "#c97782", color: "#7d2c37" },
+    "旅者": { bg: "#f0f2e1", border: "#8f9b54", color: "#4a541d" },
     "學徒": { bg: "#edf2f7", border: "#9aa8b8", color: "#3d4d5e" },
     "平民": { bg: "#f3f0e8", border: "#bfb5a4", color: "#5c5346" },
   };

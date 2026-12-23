@@ -399,10 +399,11 @@
       .replace(/"/g, "&quot;");
   }
 
-  // 8-Tier Gender-Neutral Competitive Hierarchy (for Summon Rally authority)
+  // 12-Tier Gender-Neutral Competitive Hierarchy (for Summon Rally authority)
   const RANK_TIER_MAP = {
-    "王者": 0, "宗師": 1, "賢者": 2, "菁英": 3,
-    "先鋒": 4, "新星": 5, "學徒": 6, "平民": 7,
+    "王者": 0, "領主": 1, "宗師": 2, "導師": 3,
+    "賢者": 4, "騎士": 5, "菁英": 6, "先鋒": 7,
+    "新星": 8, "旅者": 9, "學徒": 10, "平民": 11,
   };
 
   // === XP-INTEGRATED JAPANESE WATERCOLOR PAPER-DOLL WARDROBE (208+ REAL FLOW ASSETS!) ===
@@ -805,12 +806,16 @@
 
   const RANK_SUMMON_LINES = {
     "王者": "👑 眾將聽令！不管在砍樹種田還是摸魚，全部放下工作廣場集合！",
-    "宗師": "📜 各位鎮民先停下手邊工作，過來一起開讀書會集合！",
+    "領主": "🏆 領主召集！全鎮夥伴先停下手邊工作，馬上過來報到！",
+    "宗師": "⚔️ 宗師點將！各位鎮民先停手，過來一起開讀書會集合！",
+    "導師": "📜 導師開講！賢者以下先停下手邊工作，集合交流啦！",
     "賢者": "🔭 賢者召集！下面階級先停手過來集合討論！",
+    "騎士": "🛡️ 騎士集結！菁英以下先放下工具，過來報到集合！",
     "菁英": "🚩 菁英點名！先鋒以下立刻過來報到，不准摸魚！",
     "先鋒": "✉️ 先鋒傳令！新星以下先停手過來集合！",
-    "新星": "🌱 新星呼叫！學徒與平民先來集合一下！",
-    "學徒": "📚 學徒號召！平民朋友們先放下工具集合！",
+    "新星": "🌟 新星呼叫！旅者、學徒與平民先來集合一下！",
+    "旅者": "🧭 旅者號召！學徒與平民夥伴們，集合分享見聞啦！",
+    "學徒": "📘 學徒號召！平民朋友們先放下工具集合！",
     "平民": "🧹 目前是起步階級，快去打字衝名次就能號令全鎮啦！",
   };
 
@@ -938,7 +943,7 @@
   ];
 
   function getRankTier(title) {
-    return RANK_TIER_MAP[title] ?? 7;
+    return RANK_TIER_MAP[title] ?? 11;
   }
 
   function getOccupationFor(item, idx) {

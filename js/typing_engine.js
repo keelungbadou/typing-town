@@ -289,39 +289,40 @@ export function calcLevelFromXp(xp) {
 }
 
 export const RANK_TIERS = [
-  { title: "王者", icon: "👑" },
-  { title: "宗師", icon: "⚔️" },
-  { title: "賢者", icon: "🔭" },
-  { title: "菁英", icon: "🚩" },
-  { title: "先鋒", icon: "✉️" },
-  { title: "新星", icon: "🌟" },
-  { title: "學徒", icon: "📘" },
-  { title: "平民", icon: "🌱" },
+  { title: "王者", icon: "👑" }, // #1 (唯一站高台)
+  { title: "領主", icon: "🏆" }, // #2
+  { title: "宗師", icon: "⚔️" }, // #3
+  { title: "導師", icon: "📜" }, // #4
+  { title: "賢者", icon: "🔭" }, // #5
+  { title: "騎士", icon: "🛡️" }, // #6–#7
+  { title: "菁英", icon: "🚩" }, // #8–#9
+  { title: "先鋒", icon: "✉️" }, // #10–#11
+  { title: "新星", icon: "🌟" }, // #12–#13
+  { title: "旅者", icon: "🧭" }, // #14–#15
+  { title: "學徒", icon: "📘" }, // #16
+  { title: "平民", icon: "🌱" }, // #17+
 ];
 
 /**
- * 依排名決定 8 階稱號（第 1 名固定為唯一王者，且前 16 名永遠不含平民）
- * - #1 王者
- * - #2–#3 或前 4% 宗師
- * - #4–#5 或前 12% 賢者
- * - #6–#8 或前 24% 菁英
- * - #9–#11 或前 38% 先鋒
- * - #12–#14 或前 54% 新星
- * - #15–#16 或前 72% 學徒
- * - #17 以後且超過 72% 才為平民
+ * 依絕對名次決定 12 階稱號（不再用百分比拉寬，避免全校人數多時整排撞稱號、叫不到下屬；前 16 名永遠不含平民）
+ * - #1 王者 / #2 領主 / #3 宗師 / #4 導師 / #5 賢者
+ * - #6–#7 騎士 / #8–#9 菁英 / #10–#11 先鋒 / #12–#13 新星 / #14–#15 旅者 / #16 學徒
+ * - #17 以後為平民
  */
 export function getRankByStanding(rank1Based, totalCount) {
   const r = Math.max(1, Math.floor(Number(rank1Based) || 1));
-  const total = Math.max(r, Math.floor(Number(totalCount) || r));
   if (r === 1) return RANK_TIERS[0];
-  const pct = r / total;
-  if (r <= 3 || pct <= 0.04) return RANK_TIERS[1];
-  if (r <= 5 || pct <= 0.12) return RANK_TIERS[2];
-  if (r <= 8 || pct <= 0.24) return RANK_TIERS[3];
-  if (r <= 11 || pct <= 0.38) return RANK_TIERS[4];
-  if (r <= 14 || pct <= 0.54) return RANK_TIERS[5];
-  if (r <= 16 || pct <= 0.72) return RANK_TIERS[6];
-  return RANK_TIERS[7];
+  if (r === 2) return RANK_TIERS[1];
+  if (r === 3) return RANK_TIERS[2];
+  if (r === 4) return RANK_TIERS[3];
+  if (r === 5) return RANK_TIERS[4];
+  if (r <= 7) return RANK_TIERS[5];
+  if (r <= 9) return RANK_TIERS[6];
+  if (r <= 11) return RANK_TIERS[7];
+  if (r <= 13) return RANK_TIERS[8];
+  if (r <= 15) return RANK_TIERS[9];
+  if (r === 16) return RANK_TIERS[10];
+  return RANK_TIERS[11];
 }
 
 export function buildStandingRankMap(players) {
@@ -342,7 +343,7 @@ export function buildStandingRankMap(players) {
 
 // 舊介面相容（未帶榜單時預設平民）
 export function getRankTitle() {
-  return RANK_TIERS[7];
+  return RANK_TIERS[11];
 }
 
 /**
