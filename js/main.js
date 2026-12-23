@@ -3717,19 +3717,7 @@ function preloadNpcImages() {
 }
 
 function enterAppFullscreen() {
-  try {
-    const el = document.documentElement;
-    if (document.fullscreenElement || document.webkitFullscreenElement) {
-      return Promise.resolve(true);
-    }
-    if (el.requestFullscreen) {
-      return el.requestFullscreen({ navigationUI: "hide" }).then(() => true).catch(() => false);
-    }
-    if (el.webkitRequestFullscreen) {
-      el.webkitRequestFullscreen();
-      return Promise.resolve(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
-    }
-  } catch {}
+  // Auto-fullscreen disabled (avoids white-character rendering bugs on iPad / Chromebook)
   return Promise.resolve(false);
 }
 
@@ -4179,10 +4167,7 @@ async function enterTownWithProfile(p) {
   }, 650);
   if (sessionStorage.getItem("tt_reenter_fs") === "1") {
     try { sessionStorage.removeItem("tt_reenter_fs"); } catch {}
-    if (!(document.fullscreenElement || document.webkitFullscreenElement)) {
-      showToast("✅ 已更新至最新版！點一下畫面即可恢復全螢幕", 4000);
-      armReenterFullscreen();
-    }
+    showToast("✅ 已更新至最新版！", 2600);
   }
 }
 
@@ -5155,7 +5140,6 @@ function bindEvents() {
     const cfg = readPerfForm();
     try {
       localStorage.setItem("tt_admin_perf_cfg", JSON.stringify(cfg));
-      sessionStorage.setItem("tt_reenter_fs", "1");
     } catch {}
     showToast("💾 已儲存效能參數，正在重新載入套用全部效果…", 1800);
     setTimeout(() => location.reload(), 250);
@@ -5164,7 +5148,6 @@ function bindEvents() {
     if (!profile || profile.role !== "admin") return;
     try {
       localStorage.removeItem("tt_admin_perf_cfg");
-      sessionStorage.setItem("tt_reenter_fs", "1");
     } catch {}
     showToast("↩ 已恢復該檔預設設定（雲端預設優先），正在重新載入…", 1800);
     setTimeout(() => location.reload(), 250);
@@ -5179,7 +5162,6 @@ function bindEvents() {
       if (next === "auto") localStorage.removeItem("tt_admin_perf_tier");
       else localStorage.setItem("tt_admin_perf_tier", next);
       localStorage.removeItem("tt_admin_perf_cfg");
-      sessionStorage.setItem("tt_reenter_fs", "1");
     } catch {}
     showToast(`🎨 已切換為「${TIER_LABELS_ZH[next] || next}」Profile，正在重新載入…`, 1800);
     setTimeout(() => location.reload(), 250);
@@ -5534,7 +5516,6 @@ function wireAppConfirmModal() {
     } catch {}
     const url = new URL(location.href);
     url.searchParams.set("refresh", String(Date.now()));
-    try { sessionStorage.setItem("tt_reenter_fs", "1"); } catch {}
     location.replace(url.toString());
   });
 
@@ -5732,7 +5713,6 @@ function wireAppConfirmModal() {
           errEl.classList.remove("hidden");
           return;
         }
-        enterAppFullscreen();
         const gp = await loginAsGuest(nick);
         await enterTownWithProfile(gp);
         return;
@@ -5750,7 +5730,6 @@ function wireAppConfirmModal() {
         errEl.classList.remove("hidden");
         return;
       }
-      if (authTab === "login") enterAppFullscreen();
       const res = authTab === "register"
         ? await registerWithEmail(em, pw, nm)
         : await loginWithEmail(em, pw);
@@ -5763,7 +5742,6 @@ function wireAppConfirmModal() {
         $("authPassword").value = "";
         return;
       }
-      enterAppFullscreen();
       await enterTownWithProfile(res);
     } catch (err) {
       exitAppFullscreen();
