@@ -215,28 +215,103 @@ export function matchChoiceByTyping(choices, typed, { lang = "zh" } = {}) {
 }
 
 /**
- * 建立 IME 安全的輸入綁定器
+ * 建立 IME 安全的輸入綁定器（內建防貼上／防拖放／防語音輸入按鍵比對）
  */
-export function attachImeSafeInput(inputEl, { onProgress, onSubmit, onCancel }) {
+export function attachImeSafeInput(inputEl, { onProgress, onSubmit, onCancel, isExempt, onBlocked, strictAntiVoice = false }) {
   let composing = false;
   let startedAt = 0;
+  let prevVal = String(inputEl?.value || "");
+  let keyCount = 0;
+  let compCount = 0;
+  let keysSinceInput = 0;
+  let lastCompAt = 0;
 
-  const resetTimer = () => { startedAt = 0; };
+  const isBypassed = () => Boolean(typeof isExempt === "function" && isExempt());
+  const countCleanChars = (s) => String(s || "").replace(/[\s\u3000，。！？、；：「」『』（）(),.!?;:'"~～—…·]/g, "").length;
+  const resetCounters = () => {
+    startedAt = 0;
+    keyCount = 0;
+    compCount = 0;
+    keysSinceInput = 0;
+    prevVal = String(inputEl?.value || "");
+  };
+  const resetTimer = () => { resetCounters(); };
   const getElapsedSec = () => (startedAt > 0 ? Math.max(0.4, (performance.now() - startedAt) / 1000) : 0);
 
-  const handleCompStart = () => { composing = true; };
+  const checkAntiCheat = (val = inputEl?.value || "") => {
+    if (isBypassed() || !strictAntiVoice) return { ok: true, reason: "" };
+    const len = countCleanChars(val);
+    if (len < 4) return { ok: true, reason: "" };
+    const minEvents = Math.max(2, Math.floor(len * 0.45));
+    if ((keyCount + compCount) < minEvents) {
+      return { ok: false, reason: "voice" };
+    }
+    return { ok: true, reason: "" };
+  };
+
+  const handlePaste = (e) => {
+    if (isBypassed()) return;
+    e.preventDefault();
+    onBlocked?.("paste");
+  };
+  const handleDrop = (e) => {
+    if (isBypassed()) return;
+    e.preventDefault();
+    onBlocked?.("paste");
+  };
+  const handleCompStart = () => {
+    composing = true;
+    lastCompAt = Date.now();
+  };
+  const handleCompUpdate = () => {
+    compCount += 1;
+    lastCompAt = Date.now();
+  };
   const handleCompEnd = () => {
     composing = false;
+    compCount += 1;
+    lastCompAt = Date.now();
+    prevVal = String(inputEl.value || "");
+    keysSinceInput = 0;
     if (!startedAt && inputEl.value.trim().length > 0) startedAt = performance.now();
     onProgress?.(inputEl.value, false);
   };
-  const handleInput = () => {
+  const handleInput = (e) => {
+    const curVal = String(inputEl.value || "");
+    const inputType = String(e?.inputType || "");
+    if (!isBypassed()) {
+      if (inputType === "insertFromPaste" || inputType === "insertFromDrop" || inputType === "insertFromPasteAsQuotation") {
+        inputEl.value = prevVal;
+        onBlocked?.("paste");
+        return;
+      }
+      if (inputType === "insertFromDictation") {
+        inputEl.value = prevVal;
+        onBlocked?.("voice");
+        return;
+      }
+      const deltaLen = countCleanChars(curVal) - countCleanChars(prevVal);
+      const fromRecentComp = (Date.now() - lastCompAt) <= 500;
+      if (!composing && !fromRecentComp && deltaLen >= 4 && keysSinceInput <= 1) {
+        inputEl.value = prevVal;
+        keysSinceInput = 0;
+        onBlocked?.("voice");
+        return;
+      }
+    }
+    prevVal = curVal;
+    keysSinceInput = 0;
+    if (!curVal) {
+      keyCount = 0;
+      compCount = 0;
+      startedAt = 0;
+    }
     if (composing) {
-      onProgress?.(inputEl.value, true);
+      onProgress?.(curVal, true);
       return;
     }
-    if (!startedAt && inputEl.value.trim().length > 0) startedAt = performance.now();
-    onProgress?.(inputEl.value, false);
+    if (!startedAt && curVal.trim().length > 0) startedAt = performance.now();
+    onProgress?.(curVal, false);
   };
   const handleKeyDown = (e) => {
     if (e.key === "Escape") {
@@ -246,11 +321,29 @@ export function attachImeSafeInput(inputEl, { onProgress, onSubmit, onCancel }) 
     }
     if (e.key === "Enter" && !composing && !e.isComposing) {
       e.preventDefault();
+      const chk = checkAntiCheat(inputEl.value);
+      if (!chk.ok) {
+        onBlocked?.(chk.reason);
+        return;
+      }
       onSubmit?.(inputEl.value, getElapsedSec());
+      setTimeout(() => {
+        if (!String(inputEl.value || "").trim()) resetCounters();
+      }, 0);
+      return;
+    }
+    const ignoreKey = e.ctrlKey || e.metaKey || e.altKey
+      || ["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key);
+    if (!ignoreKey) {
+      keyCount += 1;
+      keysSinceInput += 1;
     }
   };
 
+  inputEl.addEventListener("paste", handlePaste);
+  inputEl.addEventListener("drop", handleDrop);
   inputEl.addEventListener("compositionstart", handleCompStart);
+  inputEl.addEventListener("compositionupdate", handleCompUpdate);
   inputEl.addEventListener("compositionend", handleCompEnd);
   inputEl.addEventListener("input", handleInput);
   inputEl.addEventListener("keydown", handleKeyDown);
@@ -258,9 +351,13 @@ export function attachImeSafeInput(inputEl, { onProgress, onSubmit, onCancel }) 
   return {
     resetTimer,
     getElapsedSec,
+    checkAntiCheat,
     isComposing: () => composing,
     destroy: () => {
+      inputEl.removeEventListener("paste", handlePaste);
+      inputEl.removeEventListener("drop", handleDrop);
       inputEl.removeEventListener("compositionstart", handleCompStart);
+      inputEl.removeEventListener("compositionupdate", handleCompUpdate);
       inputEl.removeEventListener("compositionend", handleCompEnd);
       inputEl.removeEventListener("input", handleInput);
       inputEl.removeEventListener("keydown", handleKeyDown);

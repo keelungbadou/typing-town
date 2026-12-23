@@ -4570,7 +4570,23 @@ function bindEvents() {
     else if (nearestFarmPlot) openFieldPlotModal(nearestFarmPlot.idx);
     else if (nearestRentProp) openRentModal(nearestRentProp);
   });
+  let lastAntiCheatToastAt = 0;
+  const antiCheatOpts = (strict = false) => ({
+    isExempt: () => profile?.role === "admin",
+    strictAntiVoice: strict,
+    onBlocked: (reason) => {
+      const now = Date.now();
+      if (now - lastAntiCheatToastAt < 1800) return;
+      lastAntiCheatToastAt = now;
+      if (reason === "paste") {
+        showToast("🚫 請親手打字練習喔，不能複製貼上！", 2400);
+      } else {
+        showToast("🚫 偵測到疑似語音或非手打輸入，請親手打字喔！", 2600);
+      }
+    },
+  });
   imeBinding = attachImeSafeInput($("typingInput"), {
+    ...antiCheatOpts(true),
     onProgress: (val, isComposing) => {
       if (!panelOpen || isComposing || !currentGoal) return;
       renderGoalSentence(val);
@@ -4580,12 +4596,14 @@ function bindEvents() {
   });
 
   attachImeSafeInput($("shopTypingInput"), {
+    ...antiCheatOpts(false),
     onProgress: (val) => renderShopItems(val),
     onSubmit: (val) => handleShopTypingSubmit(val),
     onCancel: () => switchDlgTab("chat"),
   });
 
   attachImeSafeInput($("bagTypingInput"), {
+    ...antiCheatOpts(false),
     onProgress: (val) => openBagModal(val),
     onSubmit: (val) => handleBagTypingSubmit(val),
     onCancel: () => $("bagModal").classList.add("hidden"),
@@ -4594,19 +4612,26 @@ function bindEvents() {
   $("tabBagSell")?.addEventListener("click", () => { bagActionMode = "sell"; $("bagTypingInput").value = ""; openBagModal(""); });
 
   $("btnCloseFieldPlot")?.addEventListener("click", closeFieldPlotModal);
-  attachImeSafeInput($("fieldTypingInput"), {
+  const fieldImeBinding = attachImeSafeInput($("fieldTypingInput"), {
+    ...antiCheatOpts(true),
     onSubmit: (val) => handleFieldTypingSubmit(val),
     onCancel: closeFieldPlotModal,
   });
 
   $("btnCloseRent")?.addEventListener("click", closeRentModal);
-  $("btnSubmitRent")?.addEventListener("click", () => handleRentTypingSubmit($("rentTypingInput")?.value || ""));
-  attachImeSafeInput($("rentTypingInput"), {
+  const rentImeBinding = attachImeSafeInput($("rentTypingInput"), {
+    ...antiCheatOpts(true),
     onSubmit: (val) => handleRentTypingSubmit(val),
     onCancel: closeRentModal,
   });
+  $("btnSubmitRent")?.addEventListener("click", () => {
+    const chk = rentImeBinding?.checkAntiCheat?.($("rentTypingInput")?.value || "");
+    if (chk && !chk.ok) { antiCheatOpts(true).onBlocked(chk.reason); return; }
+    handleRentTypingSubmit($("rentTypingInput")?.value || "");
+  });
 
   attachImeSafeInput($("questTypingInput"), {
+    ...antiCheatOpts(false),
     onProgress: (val) => openQuestsModal(val),
     onSubmit: (val) => handleQuestTypingSubmit(val),
     onCancel: () => $("questsModal").classList.add("hidden"),
@@ -4616,12 +4641,14 @@ function bindEvents() {
   $("btnBagNext")?.addEventListener("click", () => { bagPage += 1; openBagModal($("bagTypingInput")?.value || ""); });
 
   attachImeSafeInput($("farmTypingInput"), {
+    ...antiCheatOpts(false),
     onProgress: (val) => renderFarmPlots(val),
     onSubmit: (val) => handleFarmTypingSubmit(val),
     onCancel: () => switchDlgTab("chat"),
   });
 
   attachImeSafeInput($("stationTypingInput"), {
+    ...antiCheatOpts(false),
     onProgress: (val) => renderStationFriends(val),
     onSubmit: (val) => handleStationTypingSubmit(val),
     onCancel: () => switchDlgTab("chat"),
@@ -4653,7 +4680,8 @@ function bindEvents() {
   $("btnStationPrev")?.addEventListener("click", () => { stationPage = Math.max(0, stationPage - 1); renderStationFriends($("stationTypingInput")?.value || ""); });
   $("btnStationNext")?.addEventListener("click", () => { stationPage += 1; renderStationFriends($("stationTypingInput")?.value || ""); });
 
-  attachImeSafeInput($("godzillaInput"), {
+  const godzillaImeBinding = attachImeSafeInput($("godzillaInput"), {
+    ...antiCheatOpts(true),
     onSubmit: (val) => handleGodzillaSubmit(val),
     onCancel: () => {},
   });
@@ -4683,24 +4711,40 @@ function bindEvents() {
       fb.classList.add("is-err");
     }
   };
-  attachImeSafeInput($("mailInboxCmdInput"), { onSubmit: runMailInboxCmd });
+  attachImeSafeInput($("mailInboxCmdInput"), { ...antiCheatOpts(false), onSubmit: runMailInboxCmd });
   $("btnSubmitMailInbox")?.addEventListener("click", () => runMailInboxCmd($("mailInboxCmdInput")?.value || ""));
 
   attachImeSafeInput($("decorTypingInput"), {
+    ...antiCheatOpts(false),
     onProgress: (val) => openDecorModal(val),
     onSubmit: (val) => handleDecorTypingSubmit(val),
     onCancel: () => $("decorModal").classList.add("hidden"),
   });
 
-  $("btnSubmitTyping").addEventListener("click", () => handleTypingSubmit($("typingInput").value, imeBinding?.getElapsedSec?.() || 1));
+  $("btnSubmitTyping").addEventListener("click", () => {
+    const val = $("typingInput").value;
+    const chk = imeBinding?.checkAntiCheat?.(val);
+    if (chk && !chk.ok) { antiCheatOpts(true).onBlocked(chk.reason); return; }
+    handleTypingSubmit(val, imeBinding?.getElapsedSec?.() || 1);
+  });
   $("btnSubmitShop")?.addEventListener("click", () => handleShopTypingSubmit($("shopTypingInput")?.value || ""));
   $("btnSubmitFarm")?.addEventListener("click", () => handleFarmTypingSubmit($("farmTypingInput")?.value || ""));
   $("btnSubmitStation")?.addEventListener("click", () => handleStationTypingSubmit($("stationTypingInput")?.value || ""));
   $("btnSubmitDecor")?.addEventListener("click", () => handleDecorTypingSubmit($("decorTypingInput")?.value || ""));
   $("btnSubmitQuest")?.addEventListener("click", () => handleQuestTypingSubmit($("questTypingInput")?.value || ""));
   $("btnSubmitBag")?.addEventListener("click", () => handleBagTypingSubmit($("bagTypingInput")?.value || ""));
-  $("btnSubmitField")?.addEventListener("click", () => handleFieldTypingSubmit($("fieldTypingInput")?.value || ""));
-  $("btnSubmitGodzilla")?.addEventListener("click", () => handleGodzillaSubmit($("godzillaInput")?.value || ""));
+  $("btnSubmitField")?.addEventListener("click", () => {
+    const val = $("fieldTypingInput")?.value || "";
+    const chk = fieldImeBinding?.checkAntiCheat?.(val);
+    if (chk && !chk.ok) { antiCheatOpts(true).onBlocked(chk.reason); return; }
+    handleFieldTypingSubmit(val);
+  });
+  $("btnSubmitGodzilla")?.addEventListener("click", () => {
+    const val = $("godzillaInput")?.value || "";
+    const chk = godzillaImeBinding?.checkAntiCheat?.(val);
+    if (chk && !chk.ok) { antiCheatOpts(true).onBlocked(chk.reason); return; }
+    handleGodzillaSubmit(val);
+  });
   $("btnGoalHint")?.addEventListener("click", () => {
     if (!currentGoal || !activeLandmark) return;
     goalHintLevel = Math.min(2, goalHintLevel + 1);
