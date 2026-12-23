@@ -130,17 +130,8 @@
           <div class="tt-pop-sec-label tt-pop-sec-admin">🛠️ 管理員工具</div>
           <button type="button" id="btnAdminPanelLink" class="tt-pop-item tt-pop-admin tt-pop-full hidden">🛠️ 開啟管理後台</button>
           <div class="tt-pop-grid tt-pop-select-grid">
-            <div id="adminPerfRow" class="tt-pop-select-col hidden">
-              <label for="selAdminPerf">🎨 畫質</label>
-              <select id="selAdminPerf" class="tt-pop-select">
-                <option value="auto">自動</option>
-                <option value="smooth">流暢</option>
-                <option value="standard">標準</option>
-                <option value="high">高畫質</option>
-              </select>
-            </div>
-            <div id="adminGradeRow" class="tt-pop-select-col hidden">
-              <label for="selAdminGrade">🎒 年段</label>
+            <div id="adminGradeRow" class="tt-pop-select-col tt-pop-full hidden">
+              <label for="selAdminGrade">🎒 預覽年段</label>
               <select id="selAdminGrade" class="tt-pop-select">
                 <option value="0">預設</option>
                 <option value="3">3 年級</option>
@@ -723,6 +714,16 @@
       <button type="button" id="btnClosePerfPanel" class="tt-icon-btn" aria-label="關閉">✕</button>
     </div>
     <div id="perfLiveStats" class="tt-perf-stats">FPS -- · -- calls · -- tris</div>
+    <div class="tt-perf-preset-row tt-perf-profile-bar">
+      <label class="tt-perf-preset-lbl" for="pfPresetTier">🎨 Profile</label>
+      <select id="pfPresetTier" class="tt-pop-select" aria-label="切換或覆寫畫質 Profile">
+        <option value="auto">自動</option>
+        <option value="smooth">流暢</option>
+        <option value="standard">標準</option>
+        <option value="high">高畫質</option>
+      </select>
+      <button type="button" id="btnClearPerfPreset" class="tt-pill tt-btn tt-btn-sm" title="清除此 Profile 的雲端預設，改回內建值">清除</button>
+    </div>
     <div class="tt-perf-body">
       <label class="tt-perf-row"><span>解析度 DPR <b id="pvDpr">1.00</b></span><input id="pfDpr" type="range" min="0.5" max="2.0" step="0.05" /></label>
       <label class="tt-perf-row"><span>相機視距 <b id="pvDist">50</b></span><input id="pfDist" type="range" min="35" max="96" step="1" /></label>
@@ -743,17 +744,8 @@
     </div>
     <div class="tt-perf-foot">
       <button type="button" id="btnResetPerfCfg" class="tt-pill tt-btn tt-btn-sm">↩ 恢復預設</button>
-      <button type="button" id="btnSavePerfCfg" class="tt-btn-primary tt-btn-sm">💾 儲存並重載</button>
-    </div>
-    <div class="tt-perf-preset-row">
-      <span class="tt-perf-preset-lbl">☁️</span>
-      <select id="pfPresetTier" class="tt-pop-select" aria-label="選擇要覆寫的畫質檔位">
-        <option value="smooth">流暢</option>
-        <option value="standard" selected>標準</option>
-        <option value="high">高畫質</option>
-      </select>
-      <button type="button" id="btnSavePerfPreset" class="tt-pill tt-btn tt-btn-sm">📌 存為預設</button>
-      <button type="button" id="btnClearPerfPreset" class="tt-pill tt-btn tt-btn-sm" title="清除雲端預設，改回內建值">清除</button>
+      <button type="button" id="btnSavePerfCfg" class="tt-pill tt-btn tt-btn-sm">💾 試看重載</button>
+      <button type="button" id="btnSavePerfPreset" class="tt-btn-primary tt-btn-sm">📌 取代 Profile</button>
     </div>
   </div>
 

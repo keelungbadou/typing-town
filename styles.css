@@ -1588,6 +1588,19 @@ body.zhuyin-on .tt-decor-card {
   border-top: 1px dashed #dcd4c4;
   flex-wrap: nowrap;
 }
+.tt-perf-profile-bar {
+  padding: 6px 0 8px;
+  border-top: none;
+  border-bottom: 1px solid #e6dfd1;
+}
+.tt-perf-profile-bar .tt-pop-select {
+  flex: 1;
+}
+.tt-perf-foot .tt-btn-sm {
+  padding: 5px 8px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
 .tt-perf-preset-lbl {
   font-size: 0.78rem;
   font-weight: 600;

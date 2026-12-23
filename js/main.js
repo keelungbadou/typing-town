@@ -450,9 +450,8 @@ function renderHud() {
   $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
   const perfOverride = localStorage.getItem("tt_admin_perf_tier") || "auto";
   $("adminToolsSection")?.classList.toggle("hidden", !isAdmin);
-  if ($("adminPerfRow")) $("adminPerfRow").classList.toggle("hidden", !isAdmin);
   if ($("btnAdminPerfPanel")) $("btnAdminPerfPanel").classList.toggle("hidden", !isAdmin);
-  if ($("selAdminPerf") && $("selAdminPerf").value !== perfOverride) $("selAdminPerf").value = perfOverride;
+  if ($("pfPresetTier") && $("pfPresetTier").value !== perfOverride) $("pfPresetTier").value = perfOverride;
   if ($("adminGradeRow")) $("adminGradeRow").classList.toggle("hidden", !isAdmin);
   if ($("selAdminGrade")) {
     const pgStr = String(getAdminPreviewGrade());
@@ -5117,6 +5116,7 @@ function bindEvents() {
     if ($("pfCardPerf")) $("pfCardPerf").checked = cfg.cardPerfMode !== false;
     if ($("pfMapSize")) $("pfMapSize").value = String(cfg.mapSize ?? 1024);
     if ($("pfSamples")) $("pfSamples").value = String(cfg.samples ?? 0);
+    if ($("pfPresetTier")) $("pfPresetTier").value = localStorage.getItem("tt_admin_perf_tier") || "auto";
     syncPerfLabels(readPerfForm());
     $("adminPerfPanel")?.classList.remove("hidden");
     updatePerfLiveStats();
@@ -5164,17 +5164,42 @@ function bindEvents() {
     showToast("↩ 已恢復該檔預設設定（雲端預設優先），正在重新載入…", 1800);
     setTimeout(() => location.reload(), 250);
   });
-  const TIER_LABELS_ZH = { smooth: "流暢", standard: "標準", high: "高畫質" };
+  const TIER_LABELS_ZH = { auto: "自動", smooth: "流暢", standard: "標準", high: "高畫質" };
+  $("pfPresetTier")?.addEventListener("change", (e) => {
+    if (!profile || profile.role !== "admin") return;
+    const next = String(e.target?.value || "auto");
+    const cur = localStorage.getItem("tt_admin_perf_tier") || "auto";
+    if (next === cur) return;
+    try {
+      if (next === "auto") localStorage.removeItem("tt_admin_perf_tier");
+      else localStorage.setItem("tt_admin_perf_tier", next);
+      localStorage.removeItem("tt_admin_perf_cfg");
+      sessionStorage.setItem("tt_reenter_fs", "1");
+    } catch {}
+    showToast(`🎨 已切換為「${TIER_LABELS_ZH[next] || next}」Profile，正在重新載入…`, 1800);
+    setTimeout(() => location.reload(), 250);
+  });
   $("btnSavePerfPreset")?.addEventListener("click", async () => {
     if (!profile || profile.role !== "admin") return;
-    const tier = String($("pfPresetTier")?.value || "standard");
+    const tier = String($("pfPresetTier")?.value || "auto");
+    if (tier === "auto") {
+      showToast("⚠️ 請先在上方 Profile 下拉選擇「流暢」「標準」或「高畫質」再儲存！", 2800);
+      return;
+    }
+    const label = TIER_LABELS_ZH[tier] || tier;
+    const ok = await showAppConfirm(
+      `確定要以目前的效能參數覆寫並取代原有的「${label}」Profile 預設值嗎？\n所有判定為「${label}」的裝置下次進入都會套用這組設定。`,
+      { title: `取代「${label}」Profile？`, okText: "確定取代", cancelText: "取消", danger: true }
+    );
+    if (!ok) return;
     const cfg = readPerfForm();
     const btn = $("btnSavePerfPreset");
     if (btn) btn.disabled = true;
     try {
       const nextSettings = await savePerfProfilePreset(tier, cfg);
       if (nextSettings) townSettings = nextSettings;
-      showToast(`☁️ 已儲存為全校「${TIER_LABELS_ZH[tier] || tier}」預設值！所有裝置下次進入將自動套用`, 2800);
+      try { localStorage.removeItem("tt_admin_perf_cfg"); } catch {}
+      showToast(`✅ 已取代「${label}」Profile 預設值！`, 2800);
     } catch (err) {
       showToast(`⚠️ 儲存失敗：${err?.message || "請確認已登入管理員"}`, 2800);
     } finally {
@@ -5183,31 +5208,28 @@ function bindEvents() {
   });
   $("btnClearPerfPreset")?.addEventListener("click", async () => {
     if (!profile || profile.role !== "admin") return;
-    const tier = String($("pfPresetTier")?.value || "standard");
+    const tier = String($("pfPresetTier")?.value || "auto");
+    if (tier === "auto") {
+      showToast("⚠️ 請先選擇要清除預設值的 Profile（「流暢」「標準」或「高畫質」）！", 2600);
+      return;
+    }
+    const label = TIER_LABELS_ZH[tier] || tier;
+    const ok = await showAppConfirm(
+      `確定要清除「${label}」的雲端預設值，恢復為系統內建參數嗎？`,
+      { title: `清除「${label}」預設？`, okText: "確定清除", cancelText: "取消", danger: true }
+    );
+    if (!ok) return;
     const btn = $("btnClearPerfPreset");
     if (btn) btn.disabled = true;
     try {
       const nextSettings = await savePerfProfilePreset(tier, null);
       if (nextSettings) townSettings = nextSettings;
-      showToast(`🗑️ 已清除「${TIER_LABELS_ZH[tier] || tier}」雲端預設，改回內建值`, 2400);
+      showToast(`🗑️ 已清除「${label}」雲端預設，改回內建值`, 2400);
     } catch (err) {
       showToast(`⚠️ 清除失敗：${err?.message || "請確認已登入管理員"}`, 2800);
     } finally {
       if (btn) btn.disabled = false;
     }
-  });
-
-  $("selAdminPerf")?.addEventListener("change", (e) => {
-    if (!profile || profile.role !== "admin") return;
-    const labels = { auto: "自動", smooth: "流暢", standard: "標準", high: "高畫質" };
-    const next = String(e.target?.value || "auto");
-    const cur = localStorage.getItem("tt_admin_perf_tier") || "auto";
-    if (next === cur) return;
-    if (next === "auto") localStorage.removeItem("tt_admin_perf_tier");
-    else localStorage.setItem("tt_admin_perf_tier", next);
-    try { sessionStorage.setItem("tt_reenter_fs", "1"); } catch {}
-    showToast(`🎨 已切換為「${labels[next] || next}」模式，正在重新載入套用…`, 1800);
-    setTimeout(() => location.reload(), 250);
   });
   $("selAdminGrade")?.addEventListener("change", (e) => {
     if (!profile || profile.role !== "admin") return;
