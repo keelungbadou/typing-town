@@ -698,16 +698,61 @@ export const ALL_SHOP_ITEMS = [
   ...CROP_ITEMS,
 ];
 
-// 自己蓋的建築可定期打字收租（5 分鐘冷卻，同種建築最多前 2 棟可收租，避免通膨！）
-export const RENT_COOLDOWN_SEC = 300;
+// 自己蓋的建築採「打字推進營業進度＋每日每棟遞減收益」（比照種田模式，避免躺賺與狂刷金幣）
+export const RENT_COOLDOWN_SEC = 300; // 相容保留
 export const RENT_MAX_PER_TYPE = 2;
+export const RENT_DIMINISH_TIERS = [
+  { tier: "full", rentMult: 1.0, xpMult: 1.0, minCoins: 0, minXp: 0, label: "滿額 100%" },
+  { tier: "half", rentMult: 0.5, xpMult: 1.0, minCoins: 0, minXp: 0, label: "半額 50%" },
+  { tier: "low", rentMult: 0.15, xpMult: 0.5, minCoins: 4, minXp: 5, label: "鼓勵獎" },
+];
 export const BUILDING_RENT_MAP = {
-  cart: { nameZh: "花車", emoji: "🛒", rent: 16, xp: 6 },
-  house: { nameZh: "木屋", emoji: "🪵", rent: 28, xp: 8 },
-  teahouse: { nameZh: "茶屋", emoji: "🍵", rent: 32, xp: 9 },
-  cafe: { nameZh: "咖啡館", emoji: "☕", rent: 36, xp: 10 },
-  observatory: { nameZh: "觀星塔", emoji: "🔭", rent: 44, xp: 11 },
-  church: { nameZh: "教堂", emoji: "⛪", rent: 48, xp: 12 },
+  cart: { nameZh: "花車", emoji: "🛒", rent: 16, xp: 6, steps: 2 },
+  house: { nameZh: "木屋", emoji: "🪵", rent: 28, xp: 8, steps: 3 },
+  teahouse: { nameZh: "茶屋", emoji: "🍵", rent: 32, xp: 9, steps: 3 },
+  cafe: { nameZh: "咖啡館", emoji: "☕", rent: 36, xp: 10, steps: 3 },
+  observatory: { nameZh: "觀星塔", emoji: "🔭", rent: 44, xp: 11, steps: 4 },
+  church: { nameZh: "教堂", emoji: "⛪", rent: 48, xp: 12, steps: 4 },
+};
+export const RENT_TASK_TERMS = {
+  cart: [
+    "整理花束", "插花擺盤", "修剪花莖", "噴水保鮮", "招呼路人", "綁上緞帶",
+    "挑選花材", "包裝禮花", "擦拭推車", "更新價牌", "排列盆栽", "點綴滿天星",
+    "檢查花瓣", "補滿清水", "整理包裝紙", "微笑結帳",
+  ],
+  house: [
+    "清掃地板", "擦亮窗戶", "整理床鋪", "更換花瓶", "檢查門鎖", "晾曬棉被",
+    "澆花除草", "修補木籬", "準備拖鞋", "點亮玄關", "通風換氣", "整理玄關",
+    "擦拭桌椅", "鋪平桌布", "歡迎入住", "收好鑰匙",
+  ],
+  teahouse: [
+    "溫壺燙杯", "挑選茶葉", "沖泡烏龍", "奉茶招待", "準備茶點", "擦拭茶几",
+    "擺放茶具", "添水續壺", "調整水溫", "介紹茶香", "整理坐墊", "微笑送客",
+    "補充熱水", "清洗茶杯", "檢查茶罐", "點燃茶香",
+  ],
+  cafe: [
+    "研磨豆子", "沖泡拿鐵", "拉花出杯", "擦亮吧台", "烘焙甜點", "打包外帶",
+    "清潔濾杯", "預熱機器", "補齊紙杯", "手寫黑板", "調整音樂", "親切結帳",
+    "打發奶泡", "補充糖包", "擺放餐巾", "整理菜單",
+  ],
+  observatory: [
+    "擦拭鏡片", "校準星圖", "打開天窗", "紀錄星象", "調整焦距", "檢查電源",
+    "導覽星座", "準備講義", "清理階梯", "迎接遊客", "關燈觀星", "對準北極星",
+    "檢查腳架", "記錄座標", "整理星盤", "核對星表",
+  ],
+  church: [
+    "敲響鐘聲", "整理長椅", "擦亮彩窗", "擺放花籃", "清掃廣場", "調整音響",
+    "準備歌譜", "點亮燭台", "打開大門", "引導座位", "檢查鐘擺", "微笑問候",
+    "擦拭講台", "拉開布幔", "灑掃石階", "點燃暖燈",
+  ],
+};
+export const RENT_TASK_TERMS_EN = {
+  cart: ["fresh flowers", "tie a ribbon", "water the roses", "clean the cart", "nice smile", "flower shop"],
+  house: ["clean the room", "open the window", "make the bed", "sweep the floor", "water the plants", "welcome home"],
+  teahouse: ["make hot tea", "warm the cup", "clean the table", "serve sweet cake", "fresh green tea", "thank you"],
+  cafe: ["make a latte", "bake fresh cake", "wipe the bar", "fresh hot coffee", "pack to go", "have a nice day"],
+  observatory: ["clean the lens", "look at stars", "open the roof", "check the map", "bright night sky", "find the moon"],
+  church: ["ring the bell", "clean the bench", "open the door", "bright glass", "welcome friends", "sweep the yard"],
 };
 export const RENT_TYPING_SENTENCES = [
   "謝謝客人光臨小店，祝你今天開心！",

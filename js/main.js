@@ -10,9 +10,11 @@ import {
   TOWN_LANDMARKS,
   ALL_SHOP_ITEMS,
   DECOR_SHOP_ITEMS,
-  RENT_COOLDOWN_SEC,
   RENT_MAX_PER_TYPE,
+  RENT_DIMINISH_TIERS,
   BUILDING_RENT_MAP,
+  RENT_TASK_TERMS,
+  RENT_TASK_TERMS_EN,
   RENT_TYPING_SENTENCES,
   RENT_TYPING_SENTENCES_EN,
   TOWN_QUESTS,
@@ -199,6 +201,7 @@ function ensureProfileDefaults(p) {
   if (p.bonusCoinRounds === undefined) p.bonusCoinRounds = 0;
   if (!p.bonusCoinAmt) p.bonusCoinAmt = 12;
   if (!p.rentCollectedAt || typeof p.rentCollectedAt !== "object") p.rentCollectedAt = {};
+  ensureRentDailyState(p);
   if (!p.inventory || typeof p.inventory !== "object") p.inventory = {};
   if (!p.questStats || typeof p.questStats !== "object") {
     p.questStats = { rounds: 0, en_rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 };
@@ -840,9 +843,8 @@ async function mountTown(visitTown = null) {
   const isAdmin = !isVisiting && profile.role === "admin";
   const keepOnlyCore = isVisiting ? (targetRole !== "admin") : (profile.role !== "admin");
   const propPriceMap = Object.fromEntries(DECOR_SHOP_ITEMS.map((d) => [d.type, d.price]));
-  const rentMins = Math.max(1, Math.round((RENT_COOLDOWN_SEC || 300) / 60));
   const propRentMap = Object.fromEntries(
-    Object.entries(BUILDING_RENT_MAP).map(([t, info]) => [t, { rent: info.rent, xp: info.xp, mins: rentMins }])
+    Object.entries(BUILDING_RENT_MAP).map(([t, info]) => [t, { rent: info.rent, xp: info.xp, steps: info.steps || 3 }])
   );
 
   plaza = await window.mountPapercraftMiiPlaza($("plazaMount"), items, {
@@ -1167,11 +1169,12 @@ function startMarkerProjectionLoop() {
         rentMarkerEl.classList.add("hidden");
       } else {
         const actWord = isTouchDevice ? "點我" : "Enter ";
-        const txt = info.ready
-          ? `💰 ${info.nameZh} +${info.rent} 🪙 · ${actWord}收租`
-          : `⏳ ${info.nameZh} · ${fmtRentCountdown(info.remainSec)} 後收租`;
+        const tierShort = info.isAdmin ? "測試" : info.tier === "full" ? "滿額" : info.tier === "half" ? "半額" : "鼓勵";
+        const txt = info.stepDone > 0
+          ? `${info.emoji} ${info.nameZh} ${info.stepDone}/${info.steps} · ${actWord}繼續營業`
+          : `💰 ${info.nameZh}（${tierShort} +${info.estCoins}🪙）· ${actWord}營業`;
         rentMarkerEl.innerHTML = `<span class="tt-farm-marker-pill">${escapeHtml(txt)}</span>`;
-        rentMarkerEl.classList.toggle("is-ready", info.ready);
+        rentMarkerEl.classList.toggle("is-ready", info.tier === "full" || info.stepDone > 0);
         rentMarkerEl.classList.remove("hidden");
         const safeRx = Math.max(115, Math.min(window.innerWidth - 115, Math.round(pr.x)));
         const safeRy = Math.max(112, Math.min(window.innerHeight - 18, Math.round(pr.y)));
@@ -1238,30 +1241,130 @@ function syncTouchControls() {
     btn.classList.toggle("is-ready", ready);
   } else if (nearestRentProp) {
     const info = getBuildingRentInfo(nearestRentProp);
-    ico.textContent = info?.ready ? "💰" : "⏳";
-    txt.textContent = info?.ready ? "收租" : "冷卻中";
+    ico.textContent = info?.stepDone > 0 ? (info?.emoji || "🏪") : "💰";
+    txt.textContent = info?.stepDone > 0 ? `營業 ${info.stepDone}/${info.steps}` : "營業";
     btn.classList.remove("hidden");
-    btn.classList.toggle("is-ready", Boolean(info?.ready));
+    btn.classList.toggle("is-ready", Boolean(info && (info.tier === "full" || info.stepDone > 0)));
   } else {
     btn.classList.add("hidden");
   }
 }
 
-function getBuildingRentInfo(prop, now = Date.now()) {
+const _rentTermBags = {};
+
+function ensureRentDailyState(p) {
+  const today = getTodayDateKey();
+  if (!p) return { date: today, counts: {}, progress: {} };
+  if (!p.rentDaily || typeof p.rentDaily !== "object" || p.rentDaily.date !== today) {
+    p.rentDaily = { date: today, counts: {}, progress: {} };
+  }
+  if (!p.rentDaily.counts || typeof p.rentDaily.counts !== "object") p.rentDaily.counts = {};
+  if (!p.rentDaily.progress || typeof p.rentDaily.progress !== "object") p.rentDaily.progress = {};
+  return p.rentDaily;
+}
+
+function getRentTierMeta(doneToday, isAdmin) {
+  const tiers = Array.isArray(RENT_DIMINISH_TIERS) && RENT_DIMINISH_TIERS.length
+    ? RENT_DIMINISH_TIERS
+    : [
+        { tier: "full", rentMult: 1.0, xpMult: 1.0, minCoins: 0, minXp: 0, label: "滿額 100%" },
+        { tier: "half", rentMult: 0.5, xpMult: 1.0, minCoins: 0, minXp: 0, label: "半額 50%" },
+        { tier: "low", rentMult: 0.15, xpMult: 0.5, minCoins: 4, minXp: 5, label: "鼓勵獎" },
+      ];
+  if (isAdmin) return { ...tiers[0], label: "管理員不遞減" };
+  const idx = Math.max(0, Math.min(tiers.length - 1, Math.floor(Number(doneToday) || 0)));
+  return tiers[idx];
+}
+
+function computeRentReward(meta, tierMeta, enHits, steps) {
+  const safeSteps = Math.max(1, Number(steps || meta?.steps || 3));
+  const enRatio = Math.max(0, Math.min(1, Number(enHits || 0) / safeSteps));
+  const enMult = 1 + 0.2 * enRatio;
+  const rawCoins = Math.round((meta?.rent || 16) * (tierMeta?.rentMult ?? 1));
+  const rawXp = Math.round((meta?.xp || 6) * (tierMeta?.xpMult ?? 1));
+  const baseCoins = Math.max(Number(tierMeta?.minCoins || 0), rawCoins);
+  const baseXp = Math.max(Number(tierMeta?.minXp || 0), rawXp);
+  return {
+    coins: Math.round(baseCoins * enMult),
+    xp: Math.round(baseXp * enMult),
+    baseCoins,
+    baseXp,
+    enHits: Number(enHits || 0),
+    enMult,
+  };
+}
+
+function pickRentTaskTerm(type, lang, prevTerm = "") {
+  const map = lang === "en" ? RENT_TASK_TERMS_EN : RENT_TASK_TERMS;
+  const fallback = lang === "en" ? RENT_TYPING_SENTENCES_EN : ["整理店面", "微笑結帳", "擦亮桌椅", "歡迎光臨"];
+  const src = Array.isArray(map?.[type]) && map[type].length ? map[type] : fallback;
+  const bagKey = `${type}:${lang}`;
+  if (!Array.isArray(_rentTermBags[bagKey]) || _rentTermBags[bagKey].length === 0) {
+    const arr = src.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    if (arr.length > 1 && prevTerm && arr[arr.length - 1] === prevTerm) {
+      [arr[0], arr[arr.length - 1]] = [arr[arr.length - 1], arr[0]];
+    }
+    _rentTermBags[bagKey] = arr;
+  }
+  return _rentTermBags[bagKey].pop() || src[0] || "整理店面";
+}
+
+function getBuildingRentInfo(prop) {
   if (!prop) return null;
   const meta = BUILDING_RENT_MAP[prop.type];
   if (!meta) return null;
-  const lastAt = Number(profile?.rentCollectedAt?.[prop.id] || 0);
-  const elapsedSec = lastAt > 0 ? Math.floor((now - lastAt) / 1000) : RENT_COOLDOWN_SEC;
-  const remainSec = Math.max(0, RENT_COOLDOWN_SEC - elapsedSec);
-  return { ...meta, ready: remainSec <= 0, remainSec };
+  const rd = ensureRentDailyState(profile);
+  const isAdmin = profile?.role === "admin";
+  const doneToday = Math.max(0, Math.floor(Number(rd.counts?.[prop.id] || 0)));
+  const steps = Math.max(1, Number(meta.steps || 3));
+  const prog = rd.progress?.[prop.id] || null;
+  const stepDone = Math.max(0, Math.min(steps - 1, Math.floor(Number(prog?.done || 0))));
+  const enHits = Math.max(0, Math.min(steps, Math.floor(Number(prog?.enHits || 0))));
+  const tierMeta = getRentTierMeta(doneToday, isAdmin);
+  const est = computeRentReward(meta, tierMeta, enHits, steps);
+  const pct = Math.round((stepDone / steps) * 100);
+  return {
+    ...meta,
+    isAdmin,
+    doneToday,
+    roundNum: doneToday + 1,
+    steps,
+    stepDone,
+    enHits,
+    pct,
+    tier: tierMeta.tier,
+    tierLabel: tierMeta.label,
+    tierMeta,
+    estCoins: est.coins,
+    estXp: est.xp,
+    baseCoins: est.baseCoins,
+    baseXp: est.baseXp,
+    ready: true,
+    prog,
+  };
 }
 
-function fmtRentCountdown(sec) {
-  const s = Math.max(0, Math.ceil(Number(sec) || 0));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${m}:${String(r).padStart(2, "0")}`;
+function ensureActiveRentPrompt(prop) {
+  if (!prop || !profile) return { lang: "zh", term: "整理店面" };
+  const rd = ensureRentDailyState(profile);
+  let prog = rd.progress[prop.id];
+  if (!prog || typeof prog !== "object") {
+    prog = { done: 0, enHits: 0, term: "", lang: "zh" };
+    rd.progress[prop.id] = prog;
+  }
+  if (!prog.term) {
+    const mode = townSettings?.classLangMode || "free";
+    const lang = (mode === "en_only" || Math.random() < 0.35) ? "en" : "zh";
+    prog.lang = lang;
+    prog.term = pickRentTaskTerm(prop.type, lang, "");
+  }
+  rentGoalLang = prog.lang === "en" ? "en" : "zh";
+  rentGoalSentence = prog.term;
+  return prog;
 }
 
 function resolveRentPropByPos(px, pz) {
@@ -1294,52 +1397,52 @@ function closeRentModal() {
 function renderRentModal() {
   if (!activeRentProp) return;
   const info = getBuildingRentInfo(activeRentProp);
+  const prog = ensureActiveRentPrompt(activeRentProp);
   const titleEl = $("rentModalTitle");
   const bodyEl = $("rentModalBody");
   const wrapEl = $("rentTypingWrap");
+  const inputEl = $("rentTypingInput");
+  const btnEl = $("btnSubmitRent");
   if (!info || !bodyEl) return;
-  if (titleEl) titleEl.textContent = `${info.emoji} ${info.nameZh}收租`;
-  if (!info.ready) {
-    bodyEl.innerHTML = `
-      <div class="tt-field-status"><span>⏳ 租客還在整理中</span><span style="color:#9c6216;">剩 ${fmtRentCountdown(info.remainSec)}</span></div>
-      <p class="muted" style="margin:6px 0 0;">每 5 分鐘可以打字收租一次，賺 <b>+${info.rent} 🪙</b> 與 <b>+${info.xp} XP</b> 喔！（同種建築最多 2 棟可收租）</p>
-    `;
-    wrapEl?.classList.add("hidden");
-    return;
-  }
+  if (titleEl) titleEl.textContent = `${info.emoji} ${info.nameZh}營業收租`;
   wrapEl?.classList.remove("hidden");
-  if (!rentGoalSentence) {
-    const pool = rentGoalLang === "en" ? RENT_TYPING_SENTENCES_EN : RENT_TYPING_SENTENCES;
-    rentGoalSentence = pool[Math.floor(Math.random() * pool.length)] || "謝謝客人光臨小店！";
-  }
-  const rentBonus = rentGoalLang === "en" ? 1.2 : 1;
+  const isFinalStep = info.stepDone + 1 >= info.steps;
+  const tierColor = info.tier === "full" ? "#246f53" : info.tier === "half" ? "#9c6216" : "#6b7280";
+  const roundTag = info.isAdmin
+    ? `管理員測試（不遞減）`
+    : `今日第 ${info.roundNum} 輪 · ${info.tierLabel}`;
+  const enHint = rentGoalLang === "en" ? " · 🇬🇧 英文加分" : (info.enHits > 0 ? ` · 含英文 ${info.enHits} 題` : "");
   bodyEl.innerHTML = `
-    <div class="tt-field-status"><span>${rentGoalLang === "en" ? "🇬🇧 英文收租（×1.2！）" : "💰 可領租金"}</span><span style="color:#246f53; font-weight:800;">+${Math.round(info.rent * rentBonus)} 🪙 · +${Math.round(info.xp * rentBonus)} XP</span></div>
+    <div class="tt-field-status">
+      <span style="color:${tierColor}; font-weight:800;">${escapeHtml(roundTag)}</span>
+      <span style="color:#3d7a6e; font-weight:700;">營業 ${info.stepDone}/${info.steps}（${info.pct}%）</span>
+    </div>
+    <div class="tt-field-bar"><div class="tt-field-fill" style="width:${info.pct}%;"></div></div>
+    <div class="tt-field-status" style="margin-top:2px; font-size:0.9rem;">
+      <span>結算獎勵${escapeHtml(enHint)}</span>
+      <span style="color:${tierColor}; font-weight:800;">+${info.estCoins} 🪙 · +${info.estXp} XP</span>
+    </div>
     ${rentGoalLang === "en"
-      ? `<div class="tt-field-goal"><div class="tt-wa-box tt-wa-center tt-wa-inline">${buildGlossColsHtml(buildEnGlossPairs(rentGoalSentence))}</div></div>`
-      : `<div class="tt-field-goal">${escapeHtml(rentGoalSentence)}</div>`}
+      ? `<div class="tt-field-goal"><div class="tt-wa-box tt-wa-center tt-wa-inline">${buildGlossColsHtml(buildEnGlossPairs(prog.term))}</div></div>`
+      : `<div class="tt-field-goal">${escapeHtml(prog.term)}</div>`}
+    <p class="muted" style="margin:2px 0 0; font-size:0.8rem;">每棟每日第 1 輪滿額、第 2 輪半額、第 3 輪起為鼓勵獎（同種最多 2 棟）。</p>
   `;
+  if (inputEl) inputEl.placeholder = `打出「${prog.term}」推進營業…`;
+  if (btnEl) btnEl.textContent = isFinalStep ? "結算" : "推進";
 }
 
 function openRentModal(prop) {
   if (!prop || !profile || visitingPlayer) return;
-  if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能收租！"); return; }
+  if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能營業收租！"); return; }
   activeRentProp = prop;
-  const mode = townSettings?.classLangMode || "free";
-  rentGoalLang = (mode === "en_only" || Math.random() < 0.35) ? "en" : "zh";
-  const pool = rentGoalLang === "en" ? RENT_TYPING_SENTENCES_EN : RENT_TYPING_SENTENCES;
-  rentGoalSentence = pool[Math.floor(Math.random() * pool.length)] || "謝謝客人光臨小店！";
+  ensureActiveRentPrompt(prop);
   const fb = $("rentModalFeedback");
   if (fb) { fb.textContent = ""; fb.classList.remove("is-err"); }
   if ($("rentTypingInput")) $("rentTypingInput").value = "";
   renderRentModal();
   $("rentModal")?.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
-  if (rentTickTimer) clearInterval(rentTickTimer);
-  rentTickTimer = setInterval(() => {
-    if (!activeRentProp) return;
-    renderRentModal();
-  }, 1000);
+  if (rentTickTimer) { clearInterval(rentTickTimer); rentTickTimer = 0; }
   if (!isTouchDevice) setTimeout(() => $("rentTypingInput")?.focus(), 40);
 }
 
@@ -1348,31 +1451,65 @@ async function handleRentTypingSubmit(rawValue) {
   const val = String(rawValue || "").trim();
   const fb = $("rentModalFeedback");
   const info = getBuildingRentInfo(activeRentProp);
-  if (!info || !info.ready || !val) return;
-  if (normalizeText(val, { loose: true, lang: rentGoalLang }) !== normalizeText(rentGoalSentence, { loose: true, lang: rentGoalLang })) {
+  const prog = ensureActiveRentPrompt(activeRentProp);
+  if (!info || !val) return;
+  if (normalizeText(val, { loose: true, lang: rentGoalLang }) !== normalizeText(prog.term, { loose: true, lang: rentGoalLang })) {
     if (fb) {
-      fb.textContent = "差一點點喔！對照上面的句子再檢查一次吧～";
+      fb.textContent = "差一點點喔！對照上面的字詞再檢查一次吧～";
       fb.classList.add("is-err");
     }
     return;
   }
-  const rentMult = rentGoalLang === "en" ? 1.2 : 1;
-  const rentCoins = Math.round(info.rent * rentMult);
-  const rentXp = Math.round(info.xp * rentMult);
+
+  const rd = ensureRentDailyState(profile);
+  const prevTerm = prog.term;
+  const wasEn = rentGoalLang === "en";
+  const nextDone = info.stepDone + 1;
+  const nextEnHits = info.enHits + (wasEn ? 1 : 0);
+
+  if (nextDone < info.steps) {
+    const mode = townSettings?.classLangMode || "free";
+    const nextLang = (mode === "en_only" || Math.random() < 0.35) ? "en" : "zh";
+    rd.progress[activeRentProp.id] = {
+      done: nextDone,
+      enHits: nextEnHits,
+      lang: nextLang,
+      term: pickRentTaskTerm(activeRentProp.type, nextLang, prevTerm),
+    };
+    const nextPct = Math.round((nextDone / info.steps) * 100);
+    await saveProfile(profile);
+    if ($("rentTypingInput")) $("rentTypingInput").value = "";
+    if (fb) {
+      fb.textContent = `✅ 營業進度 ${nextDone}/${info.steps}（${nextPct}%）！再打 ${info.steps - nextDone} 詞就結算租金～`;
+      fb.classList.remove("is-err");
+    }
+    renderRentModal();
+    if (!isTouchDevice) setTimeout(() => $("rentTypingInput")?.focus(), 20);
+    return;
+  }
+
+  // 完成本輪營業：結算租金與 XP，並依每日每棟次數遞減
+  const reward = computeRentReward(info, info.tierMeta, nextEnHits, info.steps);
+  rd.counts[activeRentProp.id] = info.doneToday + 1;
+  delete rd.progress[activeRentProp.id];
   if (!profile.rentCollectedAt || typeof profile.rentCollectedAt !== "object") profile.rentCollectedAt = {};
   profile.rentCollectedAt[activeRentProp.id] = Date.now();
-  profile.coins = (profile.coins || 0) + rentCoins;
-  profile.xp = (profile.xp || 0) + rentXp;
+  profile.coins = (profile.coins || 0) + reward.coins;
+  profile.xp = (profile.xp || 0) + reward.xp;
   await saveProfile(profile);
   renderHud();
   if ($("rentTypingInput")) $("rentTypingInput").value = "";
+  const nextTier = getRentTierMeta(rd.counts[activeRentProp.id], info.isAdmin);
+  const enNote = nextEnHits > 0 ? `（含英文加成！）` : "";
+  const tierNote = info.isAdmin ? "" : `，下一輪為「${nextTier.label}」`;
   if (fb) {
-    fb.textContent = `🎉 收租成功！獲得 +${rentCoins} 🪙、+${rentXp} XP${rentGoalLang === "en" ? "（英文 ×1.2！）" : ""}！`;
+    fb.textContent = `🎉 結算成功！+${reward.coins} 🪙、+${reward.xp} XP${enNote}${tierNote}`;
     fb.classList.remove("is-err");
   }
-  showToast(`💰 ${info.nameZh}收租 +${rentCoins} 🪙、+${rentXp} XP！`, 2800);
+  showToast(`💰 ${info.nameZh}營業結算 +${reward.coins} 🪙、+${reward.xp} XP！`, 2800);
   plaza?.triggerPlayerEmote?.("cheer_jump", 1.0);
   renderRentModal();
+  if (!isTouchDevice) setTimeout(() => $("rentTypingInput")?.focus(), 20);
 }
 
 // 嚴格依玩家真實座標與預設佈局建築位置判斷（走到哪一棟門口才出現！）
@@ -4236,7 +4373,7 @@ const GUIDE_STOPS = [
   {
     title: "🧭 右上角個人選單",
     tag: "功能都在這",
-    desc: "任務、背包、佈置（蓋建築每 5 分鐘可打字收租！）、衣櫥、雙語成績與改暱稱／密碼都在這；移過或長按 🎫／🔥 可看說明，遇見吉古拉記得打字趕跑牠！",
+    desc: "任務、背包、佈置（蓋建築可打字營業收租，每日每棟首輪滿額、續輪遞減！）、衣櫥、雙語成績與改暱稱／密碼都在這；移過或長按 🎫／🔥 可看說明，遇見吉古拉記得打字趕跑牠！",
     cam: [0, 4.0, -4.0, 92],
     spotlight: "#playerMenuAnchor",
     openMenu: true,

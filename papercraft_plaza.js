@@ -7059,8 +7059,8 @@
           const price = Number(priceMap[type] || 80);
           const priceTag = isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`;
           const ri = rentMap[type];
-          const rentTag = ri ? `<span class="plaza-ed-rent">租+${ri.rent}/${ri.mins}分</span>` : "";
-          return `<button type="button" class="plaza-ed-add-btn" data-add-prop="${type}" title="新增${name}${ri ? `（每${ri.mins}分鐘收租+${ri.rent}金幣、+${ri.xp}XP）` : ""}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}${rentTag}</button>`;
+          const rentTag = ri ? `<span class="plaza-ed-rent">租+${ri.rent}/${ri.steps || 3}詞</span>` : "";
+          return `<button type="button" class="plaza-ed-add-btn" data-add-prop="${type}" title="新增${name}${ri ? `（打字 ${ri.steps || 3} 詞結算，首輪 +${ri.rent} 金幣、+${ri.xp} XP，每日每棟遞減）` : ""}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}${rentTag}</button>`;
         }).join("");
       }
     };
