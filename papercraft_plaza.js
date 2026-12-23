@@ -2411,6 +2411,31 @@
     const isMobile = window.innerWidth <= 640;
     const isDesktopViewport = window.innerWidth > 768;
     const forcedPerfTier = (isGameMode && ["smooth", "standard", "high"].includes(opts.forcePerfTier)) ? opts.forcePerfTier : "";
+    const AUTO_PERF_KEY = "tt_auto_perf_tier_v1";
+    const AUTO_PERF_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+    const readAutoPerfCache = () => {
+      try {
+        const raw = localStorage.getItem(AUTO_PERF_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !["smooth", "standard", "high"].includes(parsed.tier)) return null;
+        if (!Number.isFinite(Number(parsed.ts)) || (Date.now() - Number(parsed.ts)) > AUTO_PERF_TTL_MS) return null;
+        return parsed;
+      } catch {
+        return null;
+      }
+    };
+    const writeAutoPerfCache = (tier, fps, fromProbe = false) => {
+      try {
+        localStorage.setItem(AUTO_PERF_KEY, JSON.stringify({
+          tier,
+          fps: Math.round(Number(fps) || 0),
+          fromProbe: Boolean(fromProbe),
+          ts: Date.now(),
+        }));
+      } catch {}
+    };
+    const autoPerfCache = isGameMode ? readAutoPerfCache() : null;
     const detectPerfTier = () => {
       if (!isGameMode) return "standard";
       if (forcedPerfTier) return forcedPerfTier;
@@ -2418,21 +2443,15 @@
         if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return isDesktopViewport ? "standard" : "smooth";
         const gl = renderer.getContext();
         const ext = gl?.getExtension?.("WEBGL_debug_renderer_info");
-        let gpu = "";
-        if (ext) gpu = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "").toLowerCase();
+        const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "").toLowerCase() : "";
         // Software renderers always use smooth mode
         if (/swiftshader|llvmpipe|software/.test(gpu)) return "smooth";
-        // Mobile / narrow tablets / low-memory devices default to smooth
+        // Mobile / narrow tablets always default to smooth
         if (!isDesktopViewport) return "smooth";
-        if (navigator.deviceMemory && navigator.deviceMemory <= 4) return "standard";
-        if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return "standard";
-        const isStrongGpu = /nvidia|geforce|\brtx\b|\bgtx\b|radeon\s*rx|apple\s*m[1-9]|arc\s*a\d/i.test(gpu);
-        const hasGoodSpecs = (!navigator.deviceMemory || navigator.deviceMemory >= 8)
-          && (!navigator.hardwareConcurrency || navigator.hardwareConcurrency >= 8)
-          && window.innerWidth >= 1024;
-        if (isStrongGpu && hasGoodSpecs) return "high";
+        // Use measured FPS cache instead of brittle GPU name regexes!
+        if (autoPerfCache?.tier) return autoPerfCache.tier;
       } catch {}
-      // Desktop minimum default tier is always "standard" (keeps crisp PaperPost visual look!)
+      // Unbenchmarked desktops always start safely at "standard" and auto-promote/demote via real FPS probe.
       return "standard";
     };
     let perfTier = detectPerfTier(); // "smooth" | "standard" | "high"
@@ -2448,8 +2467,11 @@
       : (perfTier !== "high");
     P3.setCardPerfMode?.(initCardPerf);
     let smoothProbeFrames = 0;
-    let smoothProbeStartMs = performance.now();
+    let smoothProbeStartMs = 0;
     let smoothLowWindows = 0;
+    let autoPerfOkWindows = 0;
+    let autoPerfSamples = [];
+    let autoPerfDone = !isGameMode || Boolean(forcedPerfTier) || Boolean(customPerfCfg) || perfTier === "smooth";
     const rawDpr = window.devicePixelRatio || 1;
     const maxW = perfTier === "high" ? 3840 : (perfTier === "smooth" ? 1180 : 9999);
     const maxDpr = perfTier === "high" ? 2.0 : 1.0;
@@ -9571,37 +9593,96 @@
         } else {
           post.focus.copy(focusPoint);
           post.render(0); // static time=0 -> ZERO 60Hz grain flicker!
-          // Auto-downgrade if FPS stays below target during first 30s (desktop floors at "standard", skipped when admin forces a tier!)
-          if (isGameMode && !forcedPerfTier && !pausedGame && elapsed > 2 && elapsed < 30) {
+        }
+        // Real FPS auto-tiering (works for BOTH PaperPost and direct render; never relies on GPU name guesses!)
+        if (!autoPerfDone && isGameMode && !forcedPerfTier && !customPerfCfg && !pausedGame && elapsed >= 2.5) {
+          if (dt > 0.25) {
+            // Reset current window after tab switch or OS stall
+            smoothProbeFrames = 0;
+            smoothProbeStartMs = nowMs;
+          } else {
+            if (smoothProbeStartMs <= 0) smoothProbeStartMs = nowMs;
             smoothProbeFrames++;
             const span = nowMs - smoothProbeStartMs;
-            if (span >= 1000) {
+            if (span >= 1200) {
               const probeFps = (smoothProbeFrames * 1000) / span;
               smoothProbeFrames = 0;
               smoothProbeStartMs = nowMs;
-              const minFps = perfTier === "high" ? 26 : 20;
-              if (probeFps < minFps) {
-                smoothLowWindows++;
-                if (smoothLowWindows >= 2) {
-                  smoothLowWindows = 0;
-                  if (perfTier === "high" && post) {
+              if (perfTier === "high") {
+                if (probeFps < 38) {
+                  smoothLowWindows++;
+                  autoPerfOkWindows = 0;
+                  if (smoothLowWindows >= 2) {
+                    // Genuine downgrade to lightweight "standard" (turns off PaperPost, lowers DPR & doll shadows)
                     perfTier = "standard";
-                    post.o.ao = 0;
-                    post.o.maxBlur = 0;
-                    post.o.taps = 3;
-                    post.o.sharpen = 0.18;
-                    post.apply();
-                  } else if (!isDesktopViewport) {
-                    perfTier = "smooth";
-                    autoSmoothMode = true;
+                    customPostEnabled = false;
+                    customShadowStep = 240;
+                    sharedCache.dollCastShadow = false;
                     sharedCache.skipPostAlphaTag = true;
-                    // Rebuild doll shader cleanly WITH vivid watercolor boost preserved (do NOT wipe onBeforeCompile!)
-                    renderer.shadowMap.type = THREE.BasicShadowMap;
+                    dolls.forEach((d) => d.root.traverse((o) => { if (o.isMesh) o.castShadow = false; }));
+                    renderer.setPixelRatio(Math.min(rawDpr, 1.0));
+                    renderer.setSize(stageW, stageH, false);
                     applySmoothLook();
+                    shadowForceDirty = true;
+                    writeAutoPerfCache("standard", probeFps, false);
+                    autoPerfDone = true;
+                  }
+                } else {
+                  smoothLowWindows = 0;
+                  autoPerfOkWindows++;
+                  if (autoPerfOkWindows >= 2) {
+                    if (autoPerfCache?.fromProbe) writeAutoPerfCache("high", probeFps, false);
+                    autoPerfDone = true;
                   }
                 }
+                if (elapsed > 22 && !autoPerfDone) autoPerfDone = true;
+              } else if (perfTier === "standard") {
+                if (!autoPerfCache) {
+                  // First run on this device: collect 2 clean windows (~2.4s) to classify
+                  autoPerfSamples.push(probeFps);
+                  if (autoPerfSamples.length >= 2) {
+                    const avgFps = autoPerfSamples.reduce((a, b) => a + b, 0) / autoPerfSamples.length;
+                    if (avgFps < 24) {
+                      perfTier = "smooth";
+                      autoSmoothMode = true;
+                      customPostEnabled = false;
+                      sharedCache.skipPostAlphaTag = true;
+                      renderer.setPixelRatio(Math.min(rawDpr, 0.85));
+                      renderer.setSize(stageW, stageH, false);
+                      applySmoothLook();
+                      shadowForceDirty = true;
+                      writeAutoPerfCache("smooth", avgFps, false);
+                    } else if (avgFps >= 54) {
+                      // Strong FPS headroom: flag to try "high" on next reload (no mid-game shader stall)
+                      writeAutoPerfCache("high", avgFps, true);
+                    } else {
+                      writeAutoPerfCache("standard", avgFps, false);
+                    }
+                    autoPerfDone = true;
+                  }
+                } else {
+                  // Cached "standard": only protect against severe drops in the first 25s
+                  if (probeFps < 20) {
+                    smoothLowWindows++;
+                    if (smoothLowWindows >= 2) {
+                      perfTier = "smooth";
+                      autoSmoothMode = true;
+                      customPostEnabled = false;
+                      sharedCache.skipPostAlphaTag = true;
+                      renderer.setPixelRatio(Math.min(rawDpr, 0.85));
+                      renderer.setSize(stageW, stageH, false);
+                      applySmoothLook();
+                      shadowForceDirty = true;
+                      writeAutoPerfCache("smooth", probeFps, false);
+                      autoPerfDone = true;
+                    }
+                  } else {
+                    smoothLowWindows = 0;
+                  }
+                  if (elapsed > 25 && !autoPerfDone) autoPerfDone = true;
+                }
               } else {
-                smoothLowWindows = 0;
+                autoPerfDone = true;
               }
             }
           }
