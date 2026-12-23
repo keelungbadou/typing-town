@@ -29,6 +29,53 @@ function getGeminiPool() {
   )];
 }
 
+// Safe Simplified -> Traditional post-processor for AI responses (excludes ambiguous Taiwan-valid chars like 制/准/刮/泄/台/才/里/后/面/干)
+const S2T_PAIRS =
+  "万萬与與专專业業丛叢东東丝絲丢丟两兩严嚴丧喪个個丰豐临臨为為丽麗举舉义義乌烏乐樂乔喬习習乡鄉书書买買乱亂亏虧亚亞产產亲親亵褻亿億仅僅仑侖仓倉仪儀们們价價优優会會伞傘伟偉传傳伤傷伦倫伪偽体體佣傭侠俠侣侶侦偵侧側侨僑俩倆倾傾债債偿償储儲儿兒兑兌党黨兰蘭关關兴興养養兽獸冈岡册冊写寫军軍农農冲衝决決况況冻凍净淨凉涼减減凑湊几幾凤鳳凭憑凯凱击擊凿鑿划劃则則刚剛创創删刪别別剂劑剑劍剧劇劝勸办辦务務动動助助努努劫劫励勵劲勁劳勞势勢" +
+  "区區医醫华華协協单單卖賣卢盧卫衛却卻厅廳历歷厉厲压壓厌厭厕廁厢廂县縣参參双雙发發变變叙敘叠疊叹嘆吁籲吓嚇吕呂吗嗎听聽启啟吴吳呐吶呜嗚咏詠响響哑啞哗嘩哟喲员員" +
+  "团團园園围圍国國图圖圆圓圣聖场場坏壞块塊坚堅坛壇坝壩坞塢坟墳坠墜垒壘垦墾垫墊墙牆增增声聲壳殼壶壺处處备備复復够夠头頭夸誇夹夾夺奪奋奮奖獎奥奧妇婦妈媽婴嬰孙孫学學宝寶实實宠寵审審宪憲宫宮宽寬宾賓对對寻尋导導寿壽将將尔爾尘塵尝嘗尽盡层層届屆属屬岁歲岂豈岗崗岛島币幣帅帥师師帐帳帘簾帜幟带帶帮幫" +
+  "广廣庄莊庆慶库庫应應庙廟庞龐废廢开開异異弃棄张張弥彌弯彎弹彈强強归歸当當录錄彻徹征徵径徑" +
+  "忆憶忧憂怀懷态態总總恋戀恶惡恼惱悦悅悬懸悯憫惊驚惧懼惨慘惩懲惯慣慌慌愿願懒懶戏戲战戰" +
+  "执執扩擴扫掃扬揚扰擾抚撫抛拋抢搶护護报報担擔拟擬拥擁拦攔拨撥择擇挂掛挡擋挣掙挤擠挥揮捞撈损損捡撿换換据據摇搖摊攤撑撐敌敵敛斂数數断斷无無旧舊时時旷曠显顯晋晉晓曉暂暫术術杀殺杂雜权權条條来來杨楊极極构構枣棗枪槍枫楓柜櫃柠檸标標栈棧栏欄树樹栖棲样樣档檔桥橋桨槳桩樁梦夢检檢椭橢楼樓樱櫻欢歡欧歐残殘毁毀毕畢气氣汇匯汉漢汤湯汹洶沟溝沪滬浅淺泼潑洁潔洒灑浊濁测測济濟浑渾浓濃涂塗涨漲涌湧润潤涧澗涩澀淀澱渊淵渐漸渔漁渗滲温溫湿濕溃潰溅濺滚滾滞滯滤濾滥濫滨濱滩灘" +
+  "灭滅灯燈灵靈灶灶灾災灿燦炉爐炼煉烂爛烃烴烦煩烧燒烫燙热熱焕煥焖燜焰焰烟煙爱愛爷爺牵牽牺犧犹猶状狀独獨狭狹狮獅猎獵猪豬猫貓献獻环環现現琐瑣琼瓊产產亩畝画畫畅暢畴疇" +
+  "没沒间間湾灣宁寧" +
+  "疗療疟瘧疯瘋痒癢瘫癱盐鹽监監盖蓋盘盤睁睜睑瞼瞒瞞瞩矚矫矯码碼砖磚确確碱鹼礼禮祷禱祸禍禅禪离離秃禿积積称稱秽穢税稅稳穩穷窮窃竊窑窯窝窩竞競笔筆筑築筛篩筹籌签簽简簡箫簫箩籮篮籃篱籬" +
+  "类類粮糧紧緊红紅约約纪紀纯純纳納纵縱纷紛纸紙纹紋纽紐线線练練组組绅紳细細织織终終绊絆绍紹经經绑綁结結绕繞绘繪给給络絡绝絕绞絞统統绢絹绣繡继繼绩績绪緒续續绰綽绳繩维維绵綿绷繃绸綢综綜绿綠缀綴缓緩缅緬缆纜缘緣编編缠纏缝縫缩縮缴繳罗羅罢罷罚罰翘翹" +
+  "耻恥聋聾职職联聯聪聰肃肅肠腸肤膚肾腎肿腫胀脹胁脅胶膠脉脈脏臟脐臍脑腦脚腳脱脫脸臉腊臘腻膩腾騰舆輿舰艦舱艙艰艱艳艷艺藝节節芦蘆苍蒼苏蘇茧繭荆荊荐薦荡蕩荣榮荤葷荧熒药藥莱萊莲蓮获獲莹瑩营營萧蕭萨薩蓝藍蕴蘊葱蔥蒋蔣蓝藍藏藏虚虛" +
+  "虫蟲虽雖虾蝦蚁蟻蚕蠶蝇蠅蝉蟬蜡蠟蜗蝸众眾补補衬襯装裝裤褲袜襪袭襲见見观觀规規视視览覽觉覺誉譽" +
+  "计計订訂认認讨討让讓训訓议議讯訊记記讲講讳諱讶訝许許论論设設访訪证證评評识識诈詐诉訴词詞译譯试試诗詩诚誠话話诞誕诡詭询詢详詳语語误誤诱誘说說请請诸諸诺諾读讀课課谁誰调調谅諒谈談谊誼谋謀谓謂谜謎谢謝谣謠谦謙谨謹谱譜谴譴" +
+  "贝貝贞貞负負贡貢财財责責贤賢败敗账賬货貨质質贩販贪貧购購贮貯贯貫贱賤贴貼贵貴贷貸贸貿费費贺賀贼賊贾賈贿賄资資赋賦赌賭赏賞赐賜赔賠赖賴赚賺赛賽赞贊赠贈赢贏赶趕趋趨践踐踪蹤踊湧跃躍" +
+  "车車轨軌转轉轮輪软軟轰轟轻輕载載较較辅輔辆輛辈輩辉輝辑輯输輸辞辭辩辯达達迁遷过過迈邁运運返返还還这這进進远遠违違连連迟遲迹跡适適选選逊遜递遞逻邏遗遺遥遙邓鄧郑鄭邻鄰邮郵乡鄉邹鄒" +
+  "酱醬酿釀释釋鉴鑑针針钉釘钓釣钙鈣钟鐘钢鋼钥鑰钦欽钩鉤钮鈕钱錢钳鉗钻鑽铁鐵铃鈴铅鉛银銀铸鑄铺鋪链鏈销銷锁鎖锅鍋锈鏽锋鋒锐銳错錯锡錫锣鑼锤錘锦錦锭錠键鍵锯鋸镇鎮镜鏡" +
+  "长長门門闪閃闭閉问問闯闖闲閒闷悶闸閘闹鬧闻聞阁閣阀閥阅閱阔闊队隊阳陽阴陰阵陣阶階际際陆陸陈陳陋陋陕陝陨隕险險陪陪隐隱隔隔难難雏雛雾霧霉霉韧韌韩韓" +
+  "页頁顶頂顷頃项項顺順须須顽頑顾顧顿頓颁頒颂頌预預领領颇頗颈頸频頻颗顆题題额額颠顛风風飘飄飞飛饥飢饭飯饮飲饰飾饱飽饲飼饼餅饿餓馆館马馬驱驅驳駁驶駛驻駐驼駝驾駕骂罵骄驕验驗骑騎骗騙骚騷骤驟鲜鮮鸿鴻鸽鴿鹅鵝鸡雞鸣鳴鸭鴨鸦鴉鹊鵲鹏鵬鹤鶴鹰鷹麦麥齐齊齿齒龄齡龙龍龟龜";
+const S2T_MAP = new Map();
+for (let i = 0; i + 1 < S2T_PAIRS.length; i += 2) {
+  const s = S2T_PAIRS[i], t = S2T_PAIRS[i + 1];
+  if (s !== t) S2T_MAP.set(s, t);
+}
+function toTraditionalZh(val) {
+  if (typeof val !== "string" || !val) return val;
+  let out = "";
+  for (let i = 0; i < val.length; i++) {
+    const ch = val[i];
+    out += S2T_MAP.get(ch) || ch;
+  }
+  return out.replace(/面包/g, "麵包").replace(/里面/g, "裡面").replace(/头发/g, "頭髮").replace(/以后/g, "以後");
+}
+function enforceTraditionalPayload(obj) {
+  if (!obj || typeof obj !== "object") return obj;
+  for (const k of ["npcReply", "npcReplyZh", "knowledgeTip", "hint", "bonusTip"]) {
+    if (typeof obj[k] === "string") obj[k] = toTraditionalZh(obj[k]);
+  }
+  if (obj.typingGoal && typeof obj.typingGoal === "object") {
+    for (const k of ["sentence", "zhSub", "knowledge", "hintWords"]) {
+      if (typeof obj.typingGoal[k] === "string") obj.typingGoal[k] = toTraditionalZh(obj.typingGoal[k]);
+    }
+  }
+  return obj;
+}
+
 function parseJsonLoose(raw) {
   const txt = String(raw || "").trim();
   const fenced = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -149,7 +196,7 @@ export default async function handler(req, res) {
               `Topic: ${lessonTheme}. STRICT 108-CURRICULUM LEVEL: Use ONLY simple Grade-3-to-6 core words (~300 basic words) and short everyday patterns (e.g., "What do you want to eat?", "Where is the...?", "What's the weather like?", "Do you like...?", "Can you...?"). NEVER ask complex essay questions or use hard words like "fake", "scary", "pollination", or future-conditional debates!`,
               worldContext ? `Live facts (only mention if asked): ${worldContext}` : "",
               "TEACHING FLOW: (1) Give specific, encouraging feedback on what the student actually wrote (no generic 'Great job!'). (2) If their answer is gibberish/lazy ('idk','ok','123') or clearly off-topic, set pass=false, gently coach them with a hint and let them try again. (3) If reasonable (even with small grammar errors), set pass=true, add one short knowledgeTip (natural English phrasing or fact), and ask a fresh thought-provoking question OR a ___ fill-in-the-blank!",
-              "Keep npcReply short (<=24 words). Traditional Chinese (繁體中文、臺灣用語) ONLY for npcReplyZh/zhSub/knowledgeTip. Safe for kids.",
+              "Keep npcReply short (<=24 words). Traditional Chinese (繁體中文、臺灣用語) ONLY for npcReplyZh/zhSub/knowledgeTip; NEVER output Simplified Chinese anywhere. Safe for kids.",
               "Respond ONLY with valid JSON:",
               `{"pass":true,"npcReply":"specific feedback + next thinking question or ___ blank (<=24 words)","npcReplyZh":"簡短繁中翻譯","knowledgeTip":"一句道地英文用法或知識延伸（繁中）","hint":"一句思考或字義提示（繁中）","mood":"happy","typingGoal":{"kind":"scenario","sentence":"a model short answer or blank word (<=48 chars)","zhSub":"簡短提示詞（繁中）"},"bonusTip":"一句超短小提示（<=18字）"}`,
             ].filter(Boolean).join("\n")
@@ -244,7 +291,7 @@ export default async function handler(req, res) {
           max_tokens: pool.max_tokens,
           timeoutMs: pool.timeoutMs,
         });
-        const parsed = parseJsonLoose(aiRes.content) || {};
+        const parsed = enforceTraditionalPayload(parseJsonLoose(aiRes.content) || {});
         if (parsed.pass === false && isEduG46) {
           return res.status(200).json({ ok: true, source: aiRes.source, model: aiRes.model, data: parsed });
         }
@@ -257,10 +304,10 @@ export default async function handler(req, res) {
           throw new Error("AI typingGoal.sentence too long (>2 lines)");
         }
         if (isEduG46 && parsed.knowledgeTip && parsed.typingGoal) {
-          parsed.typingGoal.knowledge = String(parsed.knowledgeTip).trim();
+          parsed.typingGoal.knowledge = toTraditionalZh(String(parsed.knowledgeTip).trim());
         }
         if (isEduG46 && parsed.hint && parsed.typingGoal && !parsed.typingGoal.hintWords) {
-          parsed.typingGoal.hintWords = String(parsed.hint).trim();
+          parsed.typingGoal.hintWords = toTraditionalZh(String(parsed.hint).trim());
         }
         if (lang === "zh") {
           parsed.npcReplyZh = "";
