@@ -745,6 +745,16 @@
       <button type="button" id="btnResetPerfCfg" class="tt-pill tt-btn tt-btn-sm">↩ 恢復預設</button>
       <button type="button" id="btnSavePerfCfg" class="tt-btn-primary tt-btn-sm">💾 儲存並重載</button>
     </div>
+    <div class="tt-perf-preset-row">
+      <span class="tt-perf-preset-lbl">☁️ 全校預設</span>
+      <select id="pfPresetTier" class="tt-pop-select" aria-label="選擇要覆寫的畫質檔位">
+        <option value="smooth">流暢</option>
+        <option value="standard" selected>標準</option>
+        <option value="high">高畫質</option>
+      </select>
+      <button type="button" id="btnSavePerfPreset" class="tt-pill tt-btn tt-btn-sm">📌 存為預設</button>
+      <button type="button" id="btnClearPerfPreset" class="tt-pill tt-btn tt-btn-sm" title="清除雲端預設，改回內建值">清除</button>
+    </div>
   </div>
 
   <!-- Full-Width In-App Admin Modal (PWA friendly — keeps 3D town mounted underneath!) -->

@@ -8,7 +8,42 @@ export const DEFAULT_SETTINGS = {
     unassignedMode: "own_class", // "own_class" | "all_unassigned" | "global"
     groups: [],
   },
+  perfProfiles: {}, // optional admin-saved cloud defaults per tier: { smooth?, standard?, high? }
 };
+
+const clampNum = (v, min, max, fallback = null) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+};
+
+export function sanitizePerfProfile(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const out = {};
+  const dpr = clampNum(raw.dpr, 0.4, 2.0);
+  if (dpr !== null) out.dpr = Number(dpr.toFixed(2));
+  const defaultDist = clampNum(raw.defaultDist, 32, 96);
+  if (defaultDist !== null) out.defaultDist = Math.round(defaultDist);
+  if (typeof raw.shadows === "boolean") out.shadows = raw.shadows;
+  const shadowStep = clampNum(raw.shadowStep, 5, 300);
+  if (shadowStep !== null) out.shadowStep = Math.round(shadowStep);
+  if (typeof raw.postEnabled === "boolean") out.postEnabled = raw.postEnabled;
+  const exposure = clampNum(raw.exposure, 0.4, 1.6);
+  if (exposure !== null) out.exposure = Number(exposure.toFixed(2));
+  const ao = clampNum(raw.ao, 0, 2.0);
+  if (ao !== null) out.ao = Number(ao.toFixed(2));
+  const maxBlur = clampNum(raw.maxBlur, 0, 3.0);
+  if (maxBlur !== null) out.maxBlur = Number(maxBlur.toFixed(1));
+  const edgeLine = clampNum(raw.edgeLine, 0, 2.0);
+  if (edgeLine !== null) out.edgeLine = Number(edgeLine.toFixed(2));
+  const sharpen = clampNum(raw.sharpen, 0, 2.0);
+  if (sharpen !== null) out.sharpen = Number(sharpen.toFixed(2));
+  if ([1, 3, 5].includes(Number(raw.taps))) out.taps = Number(raw.taps);
+  if ([1, 2, 4, 8, 16].includes(Number(raw.anisotropy))) out.anisotropy = Number(raw.anisotropy);
+  if (typeof raw.cardPerfMode === "boolean") out.cardPerfMode = raw.cardPerfMode;
+  if ([256, 512, 768, 1024, 1536, 2048].includes(Number(raw.mapSize))) out.mapSize = Number(raw.mapSize);
+  if ([0, 2, 4].includes(Number(raw.samples))) out.samples = Number(raw.samples);
+  return Object.keys(out).length > 0 ? out : null;
+}
 
 export function normalizeClassKey(raw) {
   const s = String(raw || "").trim();
@@ -45,6 +80,13 @@ export function sanitizeSettings(raw) {
     const classes = [...new Set(clsList.map(normalizeClassKey).filter(Boolean))].slice(0, 60);
     groups.push({ id, name, classes });
   }
+  const perfProfiles = {};
+  if (src.perfProfiles && typeof src.perfProfiles === "object") {
+    for (const tier of ["smooth", "standard", "high"]) {
+      const cleaned = sanitizePerfProfile(src.perfProfiles[tier]);
+      if (cleaned) perfProfiles[tier] = cleaned;
+    }
+  }
   return {
     classLangMode,
     sandboxes: {
@@ -52,6 +94,7 @@ export function sanitizeSettings(raw) {
       unassignedMode,
       groups,
     },
+    perfProfiles,
   };
 }
 

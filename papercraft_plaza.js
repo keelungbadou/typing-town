@@ -2624,11 +2624,18 @@
       return "standard";
     };
     let perfTier = detectPerfTier(); // "smooth" | "standard" | "high"
-    let customPerfCfg = null;
+    const cloudTierPreset = (opts.defaultPerfProfiles && typeof opts.defaultPerfProfiles === "object")
+      ? (opts.defaultPerfProfiles[perfTier] || null)
+      : null;
+    let localAdminPerfCfg = null;
     try {
       const rawCfg = localStorage.getItem("tt_admin_perf_cfg");
-      if (rawCfg) customPerfCfg = JSON.parse(rawCfg);
+      if (rawCfg) localAdminPerfCfg = JSON.parse(rawCfg);
     } catch {}
+    // Priority: local admin override > cloud tier preset (shared across school) > built-in defaults
+    let customPerfCfg = (cloudTierPreset || localAdminPerfCfg)
+      ? { ...(cloudTierPreset || {}), ...(localAdminPerfCfg || {}) }
+      : null;
     let autoSmoothMode = perfTier === "smooth";
     // Use 1-draw-call DoubleSide makeCard on BOTH smooth & standard (slashes ~2,778 calls -> ~1,100 & halves textures!)
     const initCardPerf = customPerfCfg && typeof customPerfCfg.cardPerfMode === "boolean"
@@ -2640,7 +2647,8 @@
     let smoothLowWindows = 0;
     let autoPerfOkWindows = 0;
     let autoPerfSamples = [];
-    let autoPerfDone = !isGameMode || Boolean(forcedPerfTier) || Boolean(customPerfCfg) || perfTier === "smooth";
+    // Never disable FPS safety net just because a cloud preset exists (only skip when admin manually overrides locally)
+    let autoPerfDone = !isGameMode || Boolean(forcedPerfTier) || Boolean(localAdminPerfCfg) || perfTier === "smooth";
     const maxW = perfTier === "high" ? 3840 : (perfTier === "smooth" ? 1180 : 9999);
     const maxDpr = perfTier === "high" ? 2.0 : 1.0;
     const gameDprCap = window.innerWidth > maxW ? (maxW / window.innerWidth) : maxDpr;
@@ -9774,7 +9782,7 @@
           post.render(0); // static time=0 -> ZERO 60Hz grain flicker!
         }
         // Real FPS auto-tiering (works for BOTH PaperPost and direct render; never relies on GPU name guesses!)
-        if (!autoPerfDone && isGameMode && !forcedPerfTier && !customPerfCfg && !pausedGame && elapsed >= 2.5) {
+        if (!autoPerfDone && isGameMode && !forcedPerfTier && !localAdminPerfCfg && !pausedGame && elapsed >= 2.5) {
           if (dt > 0.25) {
             // Reset current window after tab switch or OS stall
             smoothProbeFrames = 0;

@@ -193,7 +193,26 @@ export default async function handler(req, res) {
 
       if (action === "admin_save_settings") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
-        const saved = await saveTownSettings(body.settings || {});
+        const incoming = body.settings && typeof body.settings === "object" ? { ...body.settings } : {};
+        if (!("perfProfiles" in incoming)) {
+          const cur = await getTownSettings();
+          if (cur.perfProfiles && Object.keys(cur.perfProfiles).length > 0) incoming.perfProfiles = cur.perfProfiles;
+        }
+        const saved = await saveTownSettings(incoming);
+        return res.status(200).json({ ok: true, settings: saved });
+      }
+
+      if (action === "admin_save_perf_profile") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const tier = String(body.tier || "").trim();
+        if (!["smooth", "standard", "high"].includes(tier)) {
+          return res.status(400).json({ ok: false, error: "無效的畫質檔位" });
+        }
+        const cur = await getTownSettings();
+        const nextProfiles = { ...(cur.perfProfiles || {}) };
+        if (body.profile === null) delete nextProfiles[tier];
+        else nextProfiles[tier] = body.profile;
+        const saved = await saveTownSettings({ ...cur, perfProfiles: nextProfiles });
         return res.status(200).json({ ok: true, settings: saved });
       }
 

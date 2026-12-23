@@ -1580,6 +1580,30 @@ body.zhuyin-on .tt-decor-card {
   padding-top: 6px;
   border-top: 1px solid #e6dfd1;
 }
+.tt-perf-preset-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #dcd4c4;
+  flex-wrap: nowrap;
+}
+.tt-perf-preset-lbl {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #5c5346;
+  white-space: nowrap;
+}
+.tt-perf-preset-row .tt-pop-select {
+  min-width: 70px;
+  padding: 4px 6px;
+  font-size: 0.78rem;
+}
+.tt-perf-preset-row .tt-btn-sm {
+  padding: 4px 8px;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
 .tt-pop-foot {
   margin-top: 10px;
   padding-top: 10px;

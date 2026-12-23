@@ -309,6 +309,24 @@ export async function fetchTownSettings() {
   return getCachedTownSettings();
 }
 
+export async function savePerfProfilePreset(tier, profileCfg) {
+  const resp = await fetch("/api/players", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "admin_save_perf_profile", tier, profile: profileCfg }),
+  });
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok || !json.ok) {
+    throw new Error(json.error || "儲存預設檔失敗");
+  }
+  if (json.settings) {
+    _settingsCache = json.settings;
+    writeLocal(LOCAL_SETTINGS_KEY, json.settings);
+  }
+  return json.settings;
+}
+
 export async function fetchDirectory(currentProfile) {
   const board = await fetchLeaderboard(currentProfile);
   if (Array.isArray(board) && board.length > 0) return board;

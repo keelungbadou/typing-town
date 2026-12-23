@@ -45,6 +45,7 @@ import {
   fetchDirectory,
   fetchTownSettings,
   getCachedTownSettings,
+  savePerfProfilePreset,
   fetchPlayerTown,
   fetchInbox,
   sendTownMail,
@@ -848,6 +849,7 @@ async function mountTown(visitTown = null) {
     isAdmin,
     isPlazaAdmin: isAdmin,
     forcePerfTier: profile.role === "admin" ? (localStorage.getItem("tt_admin_perf_tier") || "") : "",
+    defaultPerfProfiles: townSettings?.perfProfiles || getCachedTownSettings()?.perfProfiles || null,
     propPriceMap,
     propRentMap,
     playerSpeed: 8.8,
@@ -5052,8 +5054,40 @@ function bindEvents() {
       localStorage.removeItem("tt_admin_perf_cfg");
       sessionStorage.setItem("tt_reenter_fs", "1");
     } catch {}
-    showToast("↩ 已恢復預設效能設定，正在重新載入…", 1800);
+    showToast("↩ 已恢復該檔預設設定（雲端預設優先），正在重新載入…", 1800);
     setTimeout(() => location.reload(), 250);
+  });
+  const TIER_LABELS_ZH = { smooth: "流暢", standard: "標準", high: "高畫質" };
+  $("btnSavePerfPreset")?.addEventListener("click", async () => {
+    if (!profile || profile.role !== "admin") return;
+    const tier = String($("pfPresetTier")?.value || "standard");
+    const cfg = readPerfForm();
+    const btn = $("btnSavePerfPreset");
+    if (btn) btn.disabled = true;
+    try {
+      const nextSettings = await savePerfProfilePreset(tier, cfg);
+      if (nextSettings) townSettings = nextSettings;
+      showToast(`☁️ 已儲存為全校「${TIER_LABELS_ZH[tier] || tier}」預設值！所有裝置下次進入將自動套用`, 2800);
+    } catch (err) {
+      showToast(`⚠️ 儲存失敗：${err?.message || "請確認已登入管理員"}`, 2800);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+  $("btnClearPerfPreset")?.addEventListener("click", async () => {
+    if (!profile || profile.role !== "admin") return;
+    const tier = String($("pfPresetTier")?.value || "standard");
+    const btn = $("btnClearPerfPreset");
+    if (btn) btn.disabled = true;
+    try {
+      const nextSettings = await savePerfProfilePreset(tier, null);
+      if (nextSettings) townSettings = nextSettings;
+      showToast(`🗑️ 已清除「${TIER_LABELS_ZH[tier] || tier}」雲端預設，改回內建值`, 2400);
+    } catch (err) {
+      showToast(`⚠️ 清除失敗：${err?.message || "請確認已登入管理員"}`, 2800);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   });
 
   $("selAdminPerf")?.addEventListener("change", (e) => {
