@@ -400,7 +400,7 @@ function renderHud() {
   $("hudCoins").textContent = `🪙 ${profile.coins || 0}`;
   $("hudEnergy").textContent = `⚡ ${profile.energy}/${profile.maxEnergy}`;
   if ($("hudTickets")) $("hudTickets").textContent = `🎫 ${profile.visitTickets || 0}`;
-  $("hudCombo").textContent = `🔥 ${profile.combo || 0}`;
+  if ($("hudCombo")) $("hudCombo").textContent = `🔥 ${profile.combo || 0}`;
 
   // Active Buff pills
   const buffRow = $("hudBuffRow");
