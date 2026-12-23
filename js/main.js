@@ -5678,19 +5678,34 @@ function wireAppConfirmModal() {
   document.addEventListener("focusin", (e) => refreshImeWarn(e.target), true);
   document.addEventListener("focusout", () => { imeWarnEl?.classList.add("hidden"); }, true);
 
-  // Mobile/Tablet soft keyboard detection: hide shopkeeper portrait & hint bubble, keep dialogue above keyboard
+  // Mobile/Tablet soft keyboard detection: hide shopkeeper portrait & hint bubble ONLY while keyboard is actually open
+  let kbBaseW = window.innerWidth;
+  let kbBaseH = Math.max(window.innerHeight, window.visualViewport ? window.visualViewport.height : 0);
   const syncSoftKeyboardUi = () => {
     const active = document.activeElement;
     const inTypingPanel = Boolean(active && active.closest?.("#typingPanel") && (active.tagName === "INPUT" || active.tagName === "TEXTAREA"));
+    const curW = window.innerWidth;
     const vv = window.visualViewport;
     const vvH = vv ? vv.height : window.innerHeight;
     const vvTop = vv ? vv.offsetTop : 0;
-    const kbBottom = Math.max(0, window.innerHeight - vvH - vvTop);
-    const kbLooksOpen = vv ? (vvH < window.innerHeight * 0.80 || kbBottom > 90) : (isTouchDevice && window.innerWidth <= 768);
-    const showCompact = Boolean(isTouchDevice && inTypingPanel && (kbLooksOpen || window.innerWidth <= 768));
+    // Reset baseline when device rotates or width changes significantly
+    if (Math.abs(curW - kbBaseW) > 60) {
+      kbBaseW = curW;
+      kbBaseH = Math.max(window.innerHeight, vvH);
+    } else if (!inTypingPanel) {
+      // Refresh baseline whenever no typing input is active
+      kbBaseH = Math.max(kbBaseH, window.innerHeight, vvH);
+    } else if (vvH > kbBaseH) {
+      kbBaseH = vvH;
+    }
+    const kbBottom = Math.max(0, kbBaseH - vvH - vvTop);
+    const kbShrink = kbBaseH - vvH;
+    const kbLooksOpen = kbShrink > 110 || vvH < kbBaseH * 0.82;
+    const showCompact = Boolean(isTouchDevice && inTypingPanel && kbLooksOpen);
     document.body.classList.toggle("is-kbd-open", showCompact);
     if (showCompact) {
-      document.documentElement.style.setProperty("--vv-bottom", `${Math.round(kbBottom)}px`);
+      const bottomOffset = Math.max(0, window.innerHeight - vvH - vvTop);
+      document.documentElement.style.setProperty("--vv-bottom", `${Math.round(bottomOffset)}px`);
       document.documentElement.style.setProperty("--vv-height", `${Math.round(vvH)}px`);
     } else {
       document.documentElement.style.removeProperty("--vv-bottom");
@@ -5701,8 +5716,9 @@ function wireAppConfirmModal() {
     window.visualViewport.addEventListener("resize", syncSoftKeyboardUi);
     window.visualViewport.addEventListener("scroll", syncSoftKeyboardUi);
   }
-  document.addEventListener("focusin", () => setTimeout(syncSoftKeyboardUi, 60), true);
-  document.addEventListener("focusout", () => setTimeout(syncSoftKeyboardUi, 140), true);
+  window.addEventListener("resize", syncSoftKeyboardUi);
+  document.addEventListener("focusin", () => { setTimeout(syncSoftKeyboardUi, 80); setTimeout(syncSoftKeyboardUi, 300); }, true);
+  document.addEventListener("focusout", () => { setTimeout(syncSoftKeyboardUi, 140); setTimeout(syncSoftKeyboardUi, 350); }, true);
 
   $("aiProvider").addEventListener("change", syncAiBaseUrlField);
   $("btnSaveAiKey").addEventListener("click", () => {
