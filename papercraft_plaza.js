@@ -2412,7 +2412,7 @@
     const isDesktopViewport = window.innerWidth > 768;
     const rawDpr = window.devicePixelRatio || 1;
     const forcedPerfTier = (isGameMode && ["smooth", "standard", "high"].includes(opts.forcePerfTier)) ? opts.forcePerfTier : "";
-    const AUTO_PERF_KEY = "tt_auto_perf_tier_v2";
+    const AUTO_PERF_KEY = "tt_auto_perf_tier_v3";
     const AUTO_PERF_TTL_MS = 14 * 24 * 60 * 60 * 1000;
     const readAutoPerfCache = () => {
       try {
@@ -2437,87 +2437,142 @@
         }));
       } catch {}
     };
-    // Offscreen 3D micro-benchmark (bypasses 60Hz VSync via gl.finish() timing on a 512x512 HalfFloat target)
+    // Realistic offscreen GPU benchmark (textured overdraw + HalfFloat post + UnsignedByte readPixels hard sync)
     const runMiniGpuBench = () => {
       const gl = renderer.getContext();
       if (!gl) return null;
-      const rtSize = 512;
-      const useHalfFloat = Boolean(renderer.capabilities?.isWebGL2);
-      const rt = new THREE.WebGLRenderTarget(rtSize, rtSize, {
-        type: useHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      const isWgl2 = Boolean(renderer.capabilities?.isWebGL2);
+      const bw = 960;
+      const bh = 540;
+      const rtScene = new THREE.WebGLRenderTarget(bw, bh, {
+        type: isWgl2 ? THREE.HalfFloatType : THREE.UnsignedByteType,
         depthBuffer: true,
         stencilBuffer: false,
       });
+      const rtSync = new THREE.WebGLRenderTarget(4, 4, {
+        type: THREE.UnsignedByteType,
+        depthBuffer: false,
+        stencilBuffer: false,
+      });
+      const texCanvas = document.createElement("canvas");
+      texCanvas.width = 512;
+      texCanvas.height = 512;
+      const tctx = texCanvas.getContext("2d");
+      const img = tctx.createImageData(512, 512);
+      const d = img.data;
+      let seed = 1337;
+      for (let i = 0; i < d.length; i += 4) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const v = (seed >>> 24) & 255;
+        d[i] = v;
+        d[i + 1] = (v * 3 + 41) & 255;
+        d[i + 2] = (v * 7 + 89) & 255;
+        d[i + 3] = 220;
+      }
+      tctx.putImageData(img, 0, 0);
+      const noiseTex = new THREE.CanvasTexture(texCanvas);
+      noiseTex.wrapS = THREE.RepeatWrapping;
+      noiseTex.wrapT = THREE.RepeatWrapping;
+
       const bScene = new THREE.Scene();
-      const bCam = new THREE.PerspectiveCamera(45, 1, 0.1, 30);
-      bCam.position.set(0, 0, 5.2);
-      const geo = new THREE.PlaneGeometry(1.4, 1.4);
+      const bCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10);
+      bCam.position.z = 5;
+      const geo = new THREE.PlaneGeometry(2, 2);
       const mat = new THREE.ShaderMaterial({
-        side: THREE.DoubleSide,
-        uniforms: { uTime: { value: 0.5 } },
-        vertexShader: `
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        uniforms: { uTex: { value: noiseTex }, uOff: { value: 0.0 } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
         fragmentShader: `
           varying vec2 vUv;
-          uniform float uTime;
-          void main() {
-            // Simulate paper lighting + multi-tap shadow/filter ALU + overdraw cost
-            float acc = 0.0;
-            vec2 p = vUv - 0.5;
-            for (int i = 0; i < 6; i++) {
-              float fi = float(i) * 1.0472 + uTime;
-              vec2 d = p + vec2(cos(fi), sin(fi)) * 0.08;
-              acc += smoothstep(0.45, 0.05, length(d));
-            }
-            float shade = clamp(acc * 0.24, 0.0, 1.0);
-            vec3 col = mix(vec3(0.32, 0.25, 0.20), vec3(0.95, 0.88, 0.72), shade);
-            gl_FragColor = vec4(col, 1.0);
+          uniform sampler2D uTex;
+          uniform float uOff;
+          void main(){
+            vec4 c1 = texture2D(uTex, vUv + vec2(uOff, uOff * 0.5));
+            vec4 c2 = texture2D(uTex, vUv * 1.7 - vec2(uOff * 0.3, uOff));
+            vec3 rgb = mix(c1.rgb, c2.rgb, 0.5) * vec3(0.95, 0.88, 0.78);
+            gl_FragColor = vec4(rgb, 0.38);
           }
         `,
       });
-      const meshCount = 140;
-      for (let i = 0; i < meshCount; i++) {
+      for (let i = 0; i < 18; i++) {
         const m = new THREE.Mesh(geo, mat);
-        const a = i * 2.39996;
-        const r = Math.sqrt(i / meshCount) * 1.85;
-        m.position.set(Math.cos(a) * r, Math.sin(a) * r, -1.6 + (i % 7) * 0.28);
-        m.rotation.set((i % 5) * 0.14, (i % 3) * 0.18, a);
+        m.position.z = -i * 0.1;
         bScene.add(m);
       }
+      const postScene = new THREE.Scene();
+      const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const postMat = new THREE.ShaderMaterial({
+        depthWrite: false,
+        depthTest: false,
+        uniforms: { uMap: { value: rtScene.texture }, uPx: { value: new THREE.Vector2(1 / bw, 1 / bh) }, uPhase: { value: 0 } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }`,
+        fragmentShader: `
+          varying vec2 vUv;
+          uniform sampler2D uMap;
+          uniform vec2 uPx;
+          uniform float uPhase;
+          void main(){
+            vec3 sum = vec3(0.0);
+            for (int i = 0; i < 12; i++) {
+              float a = float(i) * 0.5236 + uPhase;
+              vec2 o = vec2(cos(a), sin(a)) * uPx * (2.0 + mod(float(i), 4.0) * 1.5);
+              sum += texture2D(uMap, vUv + o).rgb;
+            }
+            gl_FragColor = vec4(sum / 12.0, 1.0);
+          }
+        `,
+      });
+      postScene.add(new THREE.Mesh(geo, postMat));
+
+      const syncBuf = new Uint8Array(4);
       const prevTarget = renderer.getRenderTarget();
+      const prevAutoClear = renderer.autoClear;
       try {
-        renderer.setRenderTarget(rt);
-        // Warm-up frame compiles shader so compile latency never pollutes timing
-        renderer.render(bScene, bCam);
-        gl.finish();
-        const frames = 6;
-        const t0 = performance.now();
-        for (let f = 0; f < frames; f++) {
-          mat.uniforms.uTime.value = f * 0.35;
+        renderer.autoClear = true;
+        for (let w = 0; w < 2; w++) {
+          renderer.setRenderTarget(rtScene);
           renderer.render(bScene, bCam);
+          renderer.setRenderTarget(rtSync);
+          renderer.render(postScene, postCam);
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncBuf);
         }
-        gl.finish();
-        const avgMs = Math.max(0.2, (performance.now() - t0) / frames);
+        const frames = 8;
+        const times = [];
+        for (let f = 0; f < frames; f++) {
+          const t0 = performance.now();
+          mat.uniforms.uOff.value = (f + 1) * 0.031;
+          postMat.uniforms.uPhase.value = (f + 1) * 0.4;
+          renderer.setRenderTarget(rtScene);
+          renderer.render(bScene, bCam);
+          renderer.setRenderTarget(rtSync);
+          renderer.render(postScene, postCam);
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncBuf);
+          times.push(performance.now() - t0);
+        }
+        times.sort((a, b) => a - b);
+        const trimmed = times.slice(1, -1);
+        const avgMs = Math.max(0.5, trimmed.reduce((a, b) => a + b, 0) / trimmed.length);
         const rawFps = 1000 / avgMs;
         const viewPx = Math.max(1, window.innerWidth * window.innerHeight * Math.min(rawDpr, 1.5) ** 2);
-        const pxFactor = Math.pow(Math.max(0.45, Math.min(4.5, viewPx / (1920 * 1080))), 0.55);
+        const pxFactor = Math.pow(Math.max(0.5, Math.min(3.5, viewPx / (1920 * 1080))), 0.6);
         const effFps = rawFps / pxFactor;
-        const tier = effFps >= 140 ? "high" : (effFps >= 55 ? "standard" : "smooth");
-        console.info(`[PerfBench] ${avgMs.toFixed(2)}ms/f (~${Math.round(rawFps)} fps, eff ~${Math.round(effFps)} fps) -> ${tier}`);
+        const tier = effFps >= 95 ? "high" : (effFps >= 28 ? "standard" : "smooth");
+        console.info(`[PerfBench] ${avgMs.toFixed(2)}ms/f (~${Math.round(rawFps)} fps, eff ~${Math.round(effFps)} fps, px×${pxFactor.toFixed(2)}) -> ${tier}`);
         return { avgMs, rawFps, effFps, tier };
       } catch (err) {
         console.warn("[PerfBench] skipped:", err);
         return null;
       } finally {
+        renderer.autoClear = prevAutoClear;
         renderer.setRenderTarget(prevTarget);
+        noiseTex.dispose();
         geo.dispose();
         mat.dispose();
-        rt.dispose();
+        postMat.dispose();
+        rtScene.dispose();
+        rtSync.dispose();
       }
     };
     const autoPerfCache = isGameMode ? readAutoPerfCache() : null;
