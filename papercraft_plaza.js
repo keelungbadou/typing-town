@@ -2045,35 +2045,41 @@
     const getSharedAtlasMat = (atlasKey) => {
       if (sharedCache.mats[atlasKey]) return sharedCache.mats[atlasKey];
       const img = wcAtlases?.[atlasKey];
-      const tex = new THREE.Texture(img || document.createElement("canvas"));
+      const validImg = (img && img.naturalWidth > 0) ? img : null;
+      const tex = new THREE.Texture(validImg || document.createElement("canvas"));
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.generateMipmaps = true;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
       tex.anisotropy = sharedCache.maxAniso || 8;
-      tex.needsUpdate = true;
+      if (validImg) tex.needsUpdate = true;
       const mat = new THREE.MeshBasicMaterial({
         map: tex,
         alphaTest: 0.48,
         transparent: false,
         side: THREE.DoubleSide,
+        toneMapped: true,
       });
-      // Always apply watercolor saturation/contrast boost (negligible cost, prevents pale dolls on smooth/mobile mode).
-      // Only write the custom PaperPost alpha=0.25 tag when PaperPost is actually active to prevent white washout.
+      // Always apply watercolor saturation/contrast boost using pow-free math (100% safe on iPad Metal & Chromebook!).
+      // Keep Three.js native #include <map_fragment> intact in direct mode; only write alpha=0.25 when PaperPost is active!
       const writePostAlpha = !sharedCache.skipPostAlphaTag;
-      const mipBias = writePostAlpha ? "-0.5" : "0.0";
+      mat.userData.atlasKey = atlasKey;
+      mat.userData.writePostAlpha = writePostAlpha;
       mat.onBeforeCompile = (shader) => {
+        const mapStep = writePostAlpha
+          ? `#ifdef USE_MAP
+              vec4 sampledDiffuseColor = texture2D( map, vMapUv, -0.5 );
+              diffuseColor *= sampledDiffuseColor;
+            #endif`
+          : `#include <map_fragment>`;
         shader.fragmentShader = shader.fragmentShader.replace(
           "#include <map_fragment>",
-          `#ifdef USE_MAP
-            vec4 sampledDiffuseColor = texture2D( map, vMapUv, ${mipBias} );
-            diffuseColor *= sampledDiffuseColor;
-          #endif
-          vec3 _wc = diffuseColor.rgb;
-          float _wl = dot(_wc, vec3(0.2126, 0.7152, 0.0722));
-          _wc = mix(vec3(_wl), _wc, 1.35);
-          _wc = pow(max(_wc, vec3(0.0001)), vec3(1.25)) * 0.68;
-          diffuseColor.rgb = clamp(_wc, 0.0, 1.0);`
+          `${mapStep}
+          vec3 _wc = clamp( diffuseColor.rgb, 0.0, 1.0 );
+          float _wl = dot( _wc, vec3( 0.2126, 0.7152, 0.0722 ) );
+          _wc = clamp( mix( vec3( _wl ), _wc, 1.28 ), 0.0, 1.0 );
+          _wc = _wc * mix( vec3( 1.0 ), _wc, 0.22 ) * 0.70;
+          diffuseColor.rgb = _wc;`
         );
         if (writePostAlpha) {
           shader.fragmentShader = shader.fragmentShader.replace(
@@ -2084,8 +2090,8 @@
         }
       };
       mat.customProgramCacheKey = () => writePostAlpha
-        ? "papercraft-doll-unlit-sharp-v5"
-        : "papercraft-doll-unlit-vivid-v2";
+        ? "papercraft-doll-unlit-sharp-v6"
+        : "papercraft-doll-unlit-vivid-v3";
       sharedCache.mats[atlasKey] = mat;
       return mat;
     };
@@ -5965,6 +5971,48 @@
       maxAniso: customAniso,
       skipPostAlphaTag: Boolean(autoSmoothMode || customPostEnabled === false),
       dollCastShadow: perfTier === "high",
+    };
+    const rebuildDollMaterialsForMode = (writePostAlpha) => {
+      const nextSkip = !writePostAlpha;
+      if (sharedCache.skipPostAlphaTag === nextSkip && sharedCache.mats) {
+        const anyMismatch = Object.values(sharedCache.mats).some((m) => Boolean(m?.userData?.writePostAlpha) !== Boolean(writePostAlpha));
+        if (!anyMismatch) return;
+      }
+      sharedCache.skipPostAlphaTag = nextSkip;
+      const mats = sharedCache.mats;
+      if (!mats) return;
+      Object.values(mats).forEach((mat) => {
+        if (!mat || !mat.isMeshBasicMaterial) return;
+        mat.userData.writePostAlpha = Boolean(writePostAlpha);
+        mat.onBeforeCompile = (shader) => {
+          const mapStep = writePostAlpha
+            ? `#ifdef USE_MAP
+                vec4 sampledDiffuseColor = texture2D( map, vMapUv, -0.5 );
+                diffuseColor *= sampledDiffuseColor;
+              #endif`
+            : `#include <map_fragment>`;
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <map_fragment>",
+            `${mapStep}
+            vec3 _wc = clamp( diffuseColor.rgb, 0.0, 1.0 );
+            float _wl = dot( _wc, vec3( 0.2126, 0.7152, 0.0722 ) );
+            _wc = clamp( mix( vec3( _wl ), _wc, 1.28 ), 0.0, 1.0 );
+            _wc = _wc * mix( vec3( 1.0 ), _wc, 0.22 ) * 0.70;
+            diffuseColor.rgb = _wc;`
+          );
+          if (writePostAlpha) {
+            shader.fragmentShader = shader.fragmentShader.replace(
+              "#include <dithering_fragment>",
+              `#include <dithering_fragment>
+              gl_FragColor.a = 0.25;`
+            );
+          }
+        };
+        mat.customProgramCacheKey = () => writePostAlpha
+          ? "papercraft-doll-unlit-sharp-v6"
+          : "papercraft-doll-unlit-vivid-v3";
+        mat.needsUpdate = true;
+      });
     };
     const maxDolls = Math.min(items.length, 28);
     const dolls = [];
@@ -9946,7 +9994,7 @@
                     customPostEnabled = false;
                     customShadowStep = 240;
                     sharedCache.dollCastShadow = false;
-                    sharedCache.skipPostAlphaTag = true;
+                    rebuildDollMaterialsForMode(false);
                     dolls.forEach((d) => d.root.traverse((o) => { if (o.isMesh) o.castShadow = false; }));
                     renderer.setPixelRatio(Math.min(rawDpr, 1.0));
                     renderer.setSize(stageW, stageH, false);
@@ -9974,7 +10022,7 @@
                       perfTier = "smooth";
                       autoSmoothMode = true;
                       customPostEnabled = false;
-                      sharedCache.skipPostAlphaTag = true;
+                      rebuildDollMaterialsForMode(false);
                       renderer.setPixelRatio(Math.min(rawDpr, 0.85));
                       renderer.setSize(stageW, stageH, false);
                       applySmoothLook();
@@ -9996,7 +10044,7 @@
                       perfTier = "smooth";
                       autoSmoothMode = true;
                       customPostEnabled = false;
-                      sharedCache.skipPostAlphaTag = true;
+                      rebuildDollMaterialsForMode(false);
                       renderer.setPixelRatio(Math.min(rawDpr, 0.85));
                       renderer.setSize(stageW, stageH, false);
                       applySmoothLook();
@@ -11660,6 +11708,7 @@
         customExposure = Math.max(0.4, Math.min(1.6, Number(cfg.exposure)));
       }
       applySmoothLook();
+      rebuildDollMaterialsForMode(Boolean(post && customPostEnabled !== false && !autoSmoothMode));
       if (post && post.o) {
         if (Number.isFinite(Number(cfg.exposure))) post.o.exposure = Math.max(0.4, Math.min(1.6, Number(cfg.exposure)));
         if (Number.isFinite(Number(cfg.ao))) post.o.ao = Number(cfg.ao);
