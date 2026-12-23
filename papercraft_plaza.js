@@ -5790,6 +5790,9 @@
         timer: 0.2 + Math.random() * 1.2,
         phase: Math.random() * Math.PI * 2,
         facing: 1,
+        curFacing: 1,
+        flipCooldown: 0,
+        stuckTimer: 0,
       };
       roamingAnimals.push(a);
     };
@@ -8126,11 +8129,15 @@
       spectators.forEach((d, idx) => {
         const ang = (idx / Math.max(1, spectators.length)) * Math.PI * 2 + 0.35;
         const rad = 9.4 + (idx % 3) * 1.45;
-        const tx = Math.max(-46, Math.min(46, spotX + Math.cos(ang) * rad));
-        const tz = Math.max(-15, Math.min(22, spotZ + Math.sin(ang) * rad * 0.85));
+        const rawTx = Math.max(-46, Math.min(46, spotX + Math.cos(ang) * rad));
+        const rawTz = Math.max(-15, Math.min(22, spotZ + Math.sin(ang) * rad * 0.85));
+        // Always snap watchTarget to a walkable clear spot so spectators never jitter against obstacles!
+        const clearPos = findClearNear(rawTx, rawTz, 10);
         d.state = "alien_watch";
         d.isSlacking = false;
-        d.watchTarget = new THREE.Vector3(tx, 0, tz);
+        d.watchArrived = false;
+        d.watchTimer = 0;
+        d.watchTarget = clearPos ? clearPos.clone() : new THREE.Vector3(d.root.position.x, 0, d.root.position.z);
         if (d.jobProp) d.jobProp.visible = false;
       });
 
@@ -9404,7 +9411,12 @@
           const node = rec.node;
           const absS = Math.abs(node.scale.y || rec.baseScale || 1);
           a.timer -= dt;
+          if (a.flipCooldown > 0) a.flipCooldown -= dt;
           if (a.state === "idle") {
+            // Smooth cardstock flip even while idling
+            a.curFacing += (a.facing - a.curFacing) * Math.min(1, dt * 6.5);
+            if (Math.abs(a.curFacing) < 0.08) node.scale.x = absS * (a.facing >= 0 ? 0.08 : -0.08);
+            else node.scale.x = absS * a.curFacing;
             // Cute idle breathing / grazing tilt
             node.position.y = 0;
             if (a.type === "sheep" || a.type === "deer") {
@@ -9415,6 +9427,7 @@
             if (a.timer <= 0) {
               const next = pickAnimalTarget(a);
               a.tx = next.tx; a.tz = next.tz;
+              a.stuckTimer = 0;
               a.state = "walk";
               a.timer = (a.type === "dog" || a.type === "cat") ? (3.5 + Math.random() * 4.0) : (4.5 + Math.random() * 4.5);
             }
@@ -9422,23 +9435,39 @@
             const dx = a.tx - pos.x;
             const dz = a.tz - pos.z;
             const dist = Math.hypot(dx, dz);
-            if (dist < 0.35 || a.timer <= 0) {
+            if (dist < 0.45 || a.timer <= 0) {
               a.state = "idle";
-              a.timer = (a.type === "dog" || a.type === "cat") ? (0.6 + Math.random() * 1.5) : (1.6 + Math.random() * 2.8);
+              a.timer = (a.type === "dog" || a.type === "cat") ? (0.9 + Math.random() * 1.8) : (2.0 + Math.random() * 3.0);
             } else {
               const step = Math.min(dist, a.speed * dt);
               const nx = pos.x + (dx / dist) * step;
               const nz = pos.z + (dz / dist) * step;
-              if (isPointClear(nx, nz, 0.25)) {
+              if (isPointClear(nx, nz, 0.35)) {
                 pos.x = nx; pos.z = nz;
+                a.stuckTimer = 0;
               } else {
-                const alt = pickAnimalTarget(a);
-                a.tx = alt.tx; a.tz = alt.tz;
+                a.stuckTimer += dt;
+                // Pause briefly on obstacle instead of flip-flopping every frame
+                if (a.stuckTimer > 0.25) {
+                  a.stuckTimer = 0;
+                  a.state = "idle";
+                  a.timer = 0.8 + Math.random() * 1.0;
+                }
               }
-              if (Math.abs(dx) > 0.08) a.facing = dx >= 0 ? 1 : -1;
-              node.scale.x = absS * a.facing;
+              // Turn cooldown + horizontal deadzone prevents jittery flip-flopping
+              if (a.flipCooldown <= 0 && Math.abs(dx) > 0.35 && Math.abs(dx) > Math.abs(dz) * 0.28) {
+                const want = dx >= 0 ? 1 : -1;
+                if (want !== a.facing) {
+                  a.facing = want;
+                  a.flipCooldown = 0.65;
+                }
+              }
+              // Smooth paper-cutout horizontal turn (never pops 180° in 1 frame)
+              a.curFacing += (a.facing - a.curFacing) * Math.min(1, dt * 6.5);
+              if (Math.abs(a.curFacing) < 0.08) node.scale.x = absS * (a.facing >= 0 ? 0.08 : -0.08);
+              else node.scale.x = absS * a.curFacing;
               node.position.y = Math.abs(Math.sin(elapsed * a.hopFreq + a.phase)) * a.hopAmp;
-              node.rotation.z = Math.sin(elapsed * a.hopFreq + a.phase) * 0.05;
+              node.rotation.z = Math.sin(elapsed * a.hopFreq + a.phase) * 0.045;
             }
           }
         }
@@ -9649,23 +9678,33 @@
           continue;
         }
         if (d.state === "alien_watch" && d.watchTarget) {
+          d.watchTimer = (d.watchTimer || 0) + dt;
           const dx = d.watchTarget.x - d.root.position.x, dz = d.watchTarget.z - d.root.position.z;
           const dist = Math.hypot(dx, dz);
-          if (dist < 0.7) {
+          // Lock into watching once arrived OR after 3.2s timeout (prevents permanent obstacle jitter!)
+          if (d.watchArrived || dist < 1.15 || d.watchTimer > 3.2) {
+            d.watchArrived = true;
             const lookYaw = Math.max(-0.55, Math.min(0.55, ((alienVisit ? alienVisit.spotX : 0) - d.root.position.x) * 0.06));
-            turnTowards(d, lookYaw, 7, dt);
+            turnTowards(d, lookYaw, 6, dt);
             d.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 3.2 + d.seed)) * 0.08;
             d.leftArm.rotation.x = 0; d.rightArm.rotation.x = 0;
             d.leftFoot.rotation.x = 0; d.rightFoot.rotation.x = 0;
           } else {
             const spd = 10.5;
+            const prevX = d.root.position.x, prevZ = d.root.position.z;
             const actualVx = moveDollSafely(d, d.watchTarget.x, d.watchTarget.z, spd, dt);
-            turnTowards(d, curYaw + Math.max(-0.48, Math.min(0.48, (actualVx / spd) * 0.44)), 10, dt);
-            d.walkPhase += dt * 13;
-            const s = Math.sin(d.walkPhase);
-            d.leftFoot.rotation.x = s * 0.45; d.rightFoot.rotation.x = -s * 0.45;
-            d.leftArm.rotation.x = -s * 0.35; d.rightArm.rotation.x = s * 0.35;
-            d.bodyPivot.position.y = Math.abs(Math.cos(d.walkPhase)) * 0.14;
+            const moved = Math.hypot(d.root.position.x - prevX, d.root.position.z - prevZ);
+            if (moved < spd * dt * 0.12 && d.watchTimer > 0.6) {
+              // Blocked: stop where we stand and watch calmly instead of vibrating
+              d.watchArrived = true;
+            } else {
+              turnTowards(d, curYaw + Math.max(-0.48, Math.min(0.48, (actualVx / spd) * 0.44)), 8, dt);
+              d.walkPhase += dt * 13;
+              const s = Math.sin(d.walkPhase);
+              d.leftFoot.rotation.x = s * 0.45; d.rightFoot.rotation.x = -s * 0.45;
+              d.leftArm.rotation.x = -s * 0.35; d.rightArm.rotation.x = s * 0.35;
+              d.bodyPivot.position.y = Math.abs(Math.cos(d.walkPhase)) * 0.14;
+            }
           }
           continue;
         }
