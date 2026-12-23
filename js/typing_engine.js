@@ -24,7 +24,8 @@ export function compareTypingProgress(target, typed, { loose = true, lang = "zh"
   const normTgt = normalizeText(tgt, { loose, lang });
   const normCur = normalizeText(cur, { loose, lang });
 
-  const isPunct = (ch) => /[\s\u3000，。！？、；：「」『』（）(),.!?;:'"~～—…·]/.test(ch);
+  const isSpace = (ch) => /[\s\u3000]/.test(ch);
+  const isPunct = (ch) => /[，。！？、；：「」『』（）(),.!?;:'"~～—…·]/.test(ch);
 
   const states = [];
   const wrongChars = [];
@@ -34,6 +35,20 @@ export function compareTypingProgress(target, typed, { loose = true, lang = "zh"
 
   for (let i = 0; i < tgt.length; i++) {
     const ch = tgt[i];
+    if (loose && isSpace(ch)) {
+      if (lang === "en") {
+        // normalizeText keeps single spaces in English: consume matching space so words stay aligned!
+        if (j < normCur.length && normCur[j] === " ") {
+          j++;
+          states.push("ok");
+        } else {
+          states.push(j >= normCur.length ? "pending" : "ok");
+        }
+      } else {
+        states.push(j > 0 && j >= normCur.length ? "pending" : "ok");
+      }
+      continue;
+    }
     if (loose && isPunct(ch)) {
       states.push(j > 0 && j >= normCur.length ? "pending" : "ok");
       continue;
