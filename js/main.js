@@ -487,6 +487,7 @@ function closeAllFloatingPanels(except = "") {
   if (except !== "leaderboard") {
     $("leaderboardListDrawer")?.classList.add("hidden");
     $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+    syncTouchControls();
   }
   if (except !== "editor") plaza?.setEditorDockVisible?.(false);
   if (except !== "typing" && panelOpen) closeTypingPanel();
@@ -1186,7 +1187,8 @@ function syncTouchControls() {
   if (!wrap) return;
   const inGame = Boolean(profile && !$("topHud")?.classList.contains("hidden"));
   const editing = Boolean(document.querySelector(".plaza-stage.is-editing"));
-  const showJoy = isTouchDevice && inGame && !panelOpen && !previewFullTownOn && isAnyModalClosed() && !editing;
+  const lbOpen = Boolean($("leaderboardListDrawer") && !$("leaderboardListDrawer").classList.contains("hidden"));
+  const showJoy = isTouchDevice && inGame && !panelOpen && !previewFullTownOn && !lbOpen && isAnyModalClosed() && !editing;
   wrap.classList.toggle("hidden", !showJoy);
   if (!showJoy) {
     if (joyPointerId !== null || joyMoveX !== 0 || joyMoveZ !== 0) {
@@ -3508,11 +3510,13 @@ function toggleLeaderboardDrawer() {
   if (!willOpen) {
     drawer.classList.add("hidden");
     btn?.setAttribute("aria-expanded", "false");
+    syncTouchControls();
     return;
   }
   closeAllFloatingPanels("leaderboard");
   drawer.classList.remove("hidden");
   btn?.setAttribute("aria-expanded", "true");
+  syncTouchControls();
   renderLeaderboardDrawer(0);
 }
 
@@ -5625,6 +5629,7 @@ function wireAppConfirmModal() {
     if (anchor && drawer && !drawer.classList.contains("hidden") && e.target?.isConnected && !anchor.contains(e.target) && !e.target.closest("#btnLeaderboard")) {
       drawer.classList.add("hidden");
       $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+      syncTouchControls();
     }
   });
 
@@ -5672,6 +5677,32 @@ function wireAppConfirmModal() {
   document.addEventListener("input", (e) => refreshImeWarn(e.target), true);
   document.addEventListener("focusin", (e) => refreshImeWarn(e.target), true);
   document.addEventListener("focusout", () => { imeWarnEl?.classList.add("hidden"); }, true);
+
+  // Mobile/Tablet soft keyboard detection: hide shopkeeper portrait & hint bubble, keep dialogue above keyboard
+  const syncSoftKeyboardUi = () => {
+    const active = document.activeElement;
+    const inTypingPanel = Boolean(active && active.closest?.("#typingPanel") && (active.tagName === "INPUT" || active.tagName === "TEXTAREA"));
+    const vv = window.visualViewport;
+    const vvH = vv ? vv.height : window.innerHeight;
+    const vvTop = vv ? vv.offsetTop : 0;
+    const kbBottom = Math.max(0, window.innerHeight - vvH - vvTop);
+    const kbLooksOpen = vv ? (vvH < window.innerHeight * 0.80 || kbBottom > 90) : (isTouchDevice && window.innerWidth <= 768);
+    const showCompact = Boolean(isTouchDevice && inTypingPanel && (kbLooksOpen || window.innerWidth <= 768));
+    document.body.classList.toggle("is-kbd-open", showCompact);
+    if (showCompact) {
+      document.documentElement.style.setProperty("--vv-bottom", `${Math.round(kbBottom)}px`);
+      document.documentElement.style.setProperty("--vv-height", `${Math.round(vvH)}px`);
+    } else {
+      document.documentElement.style.removeProperty("--vv-bottom");
+      document.documentElement.style.removeProperty("--vv-height");
+    }
+  };
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", syncSoftKeyboardUi);
+    window.visualViewport.addEventListener("scroll", syncSoftKeyboardUi);
+  }
+  document.addEventListener("focusin", () => setTimeout(syncSoftKeyboardUi, 60), true);
+  document.addEventListener("focusout", () => setTimeout(syncSoftKeyboardUi, 140), true);
 
   $("aiProvider").addEventListener("change", syncAiBaseUrlField);
   $("btnSaveAiKey").addEventListener("click", () => {

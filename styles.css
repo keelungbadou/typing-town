@@ -42,7 +42,7 @@ html, body.tt-body {
   top: 12px;
   left: 14px;
   right: 14px;
-  z-index: 40;
+  z-index: 48;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -3963,9 +3963,11 @@ body.has-touch .tt-move-hint-bar {
   .tt-touch-action-btn {
     bottom: max(68px, env(safe-area-inset-bottom, 0px) + 58px) !important;
   }
-  /* Open leaderboard drawer neatly above bottom buttons */
+  /* Open leaderboard drawer neatly above bottom buttons (and clear of top player pill) */
   .tt-hud .tt-lb-top-left .lb-list-drawer {
-    bottom: max(62px, env(safe-area-inset-bottom, 0px) + 54px) !important;
+    bottom: max(66px, env(safe-area-inset-bottom, 0px) + 58px) !important;
+    max-height: min(62dvh, calc(100dvh - 132px)) !important;
+    z-index: 70 !important;
   }
 
   /* Item 6: Bag 6-slot compact layout without vertical scrollbar */
@@ -4647,4 +4649,80 @@ body.zhuyin-on .tt-goal-chars.is-long {
 }
 .tt-station-btn:active {
   transform: translateY(0);
+}
+
+/* === iPad Portrait / Mid-Tablet: keep Top HUD strictly on ONE row === */
+@media (min-width: 641px) and (max-width: 1024px) {
+  .tt-hud {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+  .tt-hud-left-group {
+    flex-wrap: nowrap !important;
+    gap: 5px !important;
+    flex-shrink: 1 !important;
+    min-width: 0 !important;
+  }
+  .tt-hud-left-group .tt-lb-trigger,
+  .tt-hud-left-group .tt-scenic-btn,
+  .tt-hud-left-group .tt-summon-btn {
+    padding: 7px 10px !important;
+    font-size: 0.84rem !important;
+    white-space: nowrap !important;
+  }
+  .tt-player-menu-anchor {
+    flex-shrink: 0 !important;
+  }
+  .tt-player-pill {
+    padding: 5px 10px 5px 8px !important;
+    gap: 6px !important;
+    max-width: min(360px, 46vw);
+  }
+  .tt-player-meta {
+    min-width: 0;
+  }
+  .tt-player-name-row {
+    font-size: 0.84rem !important;
+    gap: 4px !important;
+    white-space: nowrap;
+  }
+  #hudName {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tt-player-sub {
+    font-size: 0.72rem !important;
+    gap: 5px !important;
+    white-space: nowrap;
+    flex-wrap: nowrap !important;
+  }
+  .tt-rank-ico {
+    font-size: 1.15rem !important;
+  }
+}
+
+/* === Mobile Soft Keyboard Open: hide shopkeeper portrait & hint bubble, keep dialogue above keyboard === */
+body.is-kbd-open #rpgPortraitWrap,
+body.is-kbd-open #npcBonusTip,
+body.is-kbd-open .tt-move-hint-bar {
+  display: none !important;
+}
+body.is-kbd-open #typingPanel.tt-rpg-overlay {
+  bottom: calc(var(--vv-bottom, 0px) + 6px) !important;
+  max-height: calc(var(--vv-height, 100dvh) - 12px) !important;
+  gap: 0 !important;
+}
+body.is-kbd-open .tt-typing-panel.tt-rpg-box {
+  max-height: calc(var(--vv-height, 100dvh) - 16px) !important;
+  padding: 8px 10px !important;
+  gap: 6px !important;
+}
+body.is-kbd-open .tt-npc-reply-box {
+  padding: 6px 10px !important;
+}
+body.is-kbd-open .tt-goal-box {
+  padding: 6px 10px !important;
 }
