@@ -441,6 +441,7 @@ function renderHud() {
   document.body.classList.toggle("serif-tc", !zOn);
   $("btnZhuyinToggle")?.classList.toggle("hidden", lockNoZhuyin);
   $("btnZhuyinToggle")?.classList.toggle("active", zOn);
+  $("btnGuide")?.classList.toggle("tt-pop-span2", lockNoZhuyin);
   if ($("zhuyinToggleLabel")) $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音：開" : "ㄅ 注音：關";
   const aiOn = isFullAiModeActive();
   $("btnAiModeToggle")?.classList.toggle("hidden", !isAdmin);
