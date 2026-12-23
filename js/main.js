@@ -5419,7 +5419,9 @@ function wireAppConfirmModal() {
     }
   });
 
-  document.addEventListener("contextmenu", (e) => e.preventDefault());
+  document.addEventListener("contextmenu", (e) => {
+    if (profile?.role !== "admin") e.preventDefault();
+  });
 
   $("aiProvider").addEventListener("change", syncAiBaseUrlField);
   $("btnSaveAiKey").addEventListener("click", () => {
