@@ -4273,26 +4273,34 @@ async function enterTownWithProfile(p) {
   renderHud();
   updateVisitUi();
 
-  // Load leaderboard ONCE (also populates townSettings & mail recipients cache!) while NPC sprites warm up in background
+  // Warm NPC sprites, leaderboard, and unread mail in the background so they don't block entering the 3D town
   preloadNpcImages();
-  await Promise.all([
-    fetchLeaderboard(profile).then((board) => {
-      townSettings = getCachedTownSettings();
-      if (Array.isArray(board)) {
-        lastLeaderboardCache = board;
-        mailRecipientsCache = board.filter((x) => x.uid && x.uid !== profile.uid);
-        syncSelfFromServerBoard(board);
-      }
-    }).catch(() => {}),
-    refreshUnreadMailCount().catch(() => {}),
-    (!_defaultSceneCache ? fetch("./js/default_plaza_scene.json").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) _defaultSceneCache = j; }).catch(() => {}) : Promise.resolve()),
-  ]);
-  renderHud();
+  fetchLeaderboard(profile).then((board) => {
+    townSettings = getCachedTownSettings();
+    if (Array.isArray(board)) {
+      lastLeaderboardCache = board;
+      mailRecipientsCache = board.filter((x) => x.uid && x.uid !== profile.uid);
+      syncSelfFromServerBoard(board);
+      renderHud();
+    }
+  }).catch(() => {});
+  refreshUnreadMailCount().catch(() => {});
+
+  if (!_defaultSceneCache) {
+    await fetch("./js/default_plaza_scene.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j) _defaultSceneCache = j; })
+      .catch(() => {});
+  }
 
   setLoadingProgress(Math.max(_loadingPctCur, 60));
   startLoadingTrickle(92, 260);
-  // Wait briefly for the spinning 3D loading benchmark to finish writing tier before mounting town
-  await Promise.race([benchPromise, new Promise((r) => setTimeout(r, 900))]);
+  // Skip blocking on the 3D loading benchmark when this device already has a cached tier
+  let hasCachedPerfTier = false;
+  try { hasCachedPerfTier = Boolean(localStorage.getItem("tt_auto_perf_tier_v4")); } catch {}
+  if (!hasCachedPerfTier) {
+    await Promise.race([benchPromise, new Promise((r) => setTimeout(r, 900))]);
+  }
   await mountTown(null);
 
   stopLoadingTrickle();

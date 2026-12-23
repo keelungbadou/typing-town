@@ -1,12 +1,13 @@
 // 《紙雕小鎮：打字物語》輕量 PWA Service Worker
-// 策略：/api/* 一律走網路；圖片/字型/vendor 獨立長效快取（推版號不重抓）；HTML/JS/CSS/JSON 網路優先確保即時更新
-const CACHE_NAME = "typing-town-app-v150";
+// 策略：/api/* 一律走網路；圖片/字型/vendor/three 獨立長效快取；HTML 網路優先；JS/CSS/JSON 採 stale-while-revalidate（先秒開快取、背景更新）
+const CACHE_NAME = "typing-town-app-v151";
 const STATIC_CACHE = "typing-town-static-v3";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./styles.css",
   "./manifest.webmanifest",
+  "./js/default_plaza_scene.json",
 ];
 const PRECACHE_STATIC_URLS = [
   "./assets/town_bg.jpg",
@@ -64,7 +65,32 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // HTML / JS / CSS / JSON: network-first with cache fallback
+  // App JS / CSS / JSON: stale-while-revalidate (instant boot from cache, refresh in background)
+  const isSwrAsset = /\.(js|css|json)$/i.test(url.pathname) && req.mode !== "navigate";
+  if (isSwrAsset) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          const networkPromise = fetch(req)
+            .then((resp) => {
+              if (resp && resp.status === 200) {
+                cache.put(req, resp.clone()).catch(() => {});
+              }
+              return resp;
+            })
+            .catch(() => null);
+          if (cached) {
+            event.waitUntil(networkPromise);
+            return cached;
+          }
+          return networkPromise.then((resp) => resp || Response.error());
+        })
+      )
+    );
+    return;
+  }
+
+  // HTML / navigations / other: network-first with cache fallback
   event.respondWith(
     fetch(req)
       .then((resp) => {
