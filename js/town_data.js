@@ -776,6 +776,26 @@ export const TOWN_QUESTS = [
   { id: "q_combo_3", titleZh: "達成 3 次連擊", titleEn: "Reach a 3x combo", target: 3, rewardCoins: 20, rewardXp: 22, metric: "combo" },
 ];
 
+// Progressive daily quests: tier 1 = base set; clearing all 6 dispatches tier 2, 3, ... with higher targets & rewards!
+export function buildDailyQuests(tier = 1) {
+  const t = Math.max(1, Math.floor(Number(tier) || 1));
+  const mult = Math.min(2.5, 1 + (t - 1) * 0.25);
+  const talkT = 3 + (t - 1) * 2;
+  const enT = 3 + (t - 1) * 2;
+  const bakeryT = 1 + Math.floor((t - 1) / 2);
+  const bookT = 1 + Math.floor((t - 1) / 2);
+  const charsT = 40 + (t - 1) * 35;
+  const comboT = Math.min(15, 3 + (t - 1) * 2);
+  return [
+    { id: `q_t${t}_talk`,     titleZh: `和 ${talkT} 位店長聊聊天`,   titleEn: `Chat ${talkT} times with shopkeepers`, target: talkT,   rewardCoins: Math.round(18 * mult), rewardXp: Math.round(18 * mult), metric: "rounds" },
+    { id: `q_t${t}_en`,       titleZh: `用英文完成 ${enT} 句對話`,   titleEn: `Complete ${enT} English chats`,        target: enT,     rewardCoins: Math.round(30 * mult), rewardXp: Math.round(32 * mult), metric: "en_rounds" },
+    { id: `q_t${t}_bakery`,   titleZh: `去麵包店買 ${bakeryT} 個麵包`, titleEn: `Buy ${bakeryT} bread at the Bakery`,   target: bakeryT, rewardCoins: Math.round(15 * mult), rewardXp: Math.round(14 * mult), metric: "bought_bakery" },
+    { id: `q_t${t}_bookshop`, titleZh: `去書局買 ${bookT} 本書`,     titleEn: `Buy ${bookT} book at the Bookshop`,    target: bookT,   rewardCoins: Math.round(18 * mult), rewardXp: Math.round(16 * mult), metric: "bought_bookshop" },
+    { id: `q_t${t}_chars`,    titleZh: `累積打出 ${charsT} 個字`,    titleEn: `Type ${charsT} characters`,            target: charsT,  rewardCoins: Math.round(24 * mult), rewardXp: Math.round(28 * mult), metric: "chars" },
+    { id: `q_t${t}_combo`,    titleZh: `達成 ${comboT} 次連擊`,      titleEn: `Reach a ${comboT}x combo`,             target: comboT,  rewardCoins: Math.round(20 * mult), rewardXp: Math.round(22 * mult), metric: "combo" },
+  ];
+}
+
 export function resolveLandmarkByPos(px, pz) {
   let best = null;
   for (const lm of TOWN_LANDMARKS) {

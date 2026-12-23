@@ -15,6 +15,7 @@ import {
   RENT_TYPING_SENTENCES,
   RENT_TYPING_SENTENCES_EN,
   TOWN_QUESTS,
+  buildDailyQuests,
   resolveLandmarkByPos,
   resolveFarmPlotByPos,
   getLandmarkByKey,
@@ -206,6 +207,7 @@ function ensureProfileDefaults(p) {
     p.dailyFirstWin = { zh: "", en: "" };
   }
   if (!Array.isArray(p.claimedQuests)) p.claimedQuests = [];
+  ensureDailyQuestState(p);
   if (!Array.isArray(p.farmPlots)) p.farmPlots = [null, null, null, null, null];
   while (p.farmPlots.length < 5) p.farmPlots.push(null);
   if (p.farmPlots.length > 5) p.farmPlots = p.farmPlots.slice(0, 5);
@@ -414,7 +416,9 @@ function renderHud() {
   }
 
   // Quest claimable dot indicator & Farm ready dot indicator (crisp coral-red dot!)
-  const hasClaimable = TOWN_QUESTS.some((q) => !profile.claimedQuests.includes(q.id) && (profile.questStats[q.metric] || 0) >= q.target);
+  const activeQuests = getActiveQuests(profile);
+  const qs = ensureDailyQuestState(profile);
+  const hasClaimable = activeQuests.some((q) => !qs.claimed.includes(q.id) && getQuestProgress(profile, q) >= q.target);
   const readyCropCount = countReadyCrops();
   const redDot = `<span class="tt-notif-dot" aria-hidden="true"></span>`;
   $("btnQuests").innerHTML = hasClaimable ? `📜 任務 ${redDot}` : "📜 任務";
@@ -1448,9 +1452,10 @@ async function fetchNpcDialogue(landmark, userText = "", langOverride = "", opts
 
   const hist = npcHistory[landmark.key] || [];
 
-  const activeQuestsSummary = TOWN_QUESTS
-    .filter((q) => !profile?.claimedQuests?.includes(q.id))
-    .map((q) => `${q.titleZh}(${Math.min(q.target, profile?.questStats?.[q.metric] || 0)}/${q.target},獎勵${q.rewardCoins}金幣)`)
+  const qsSummary = ensureDailyQuestState(profile);
+  const activeQuestsSummary = getActiveQuests(profile)
+    .filter((q) => !qsSummary.claimed.includes(q.id))
+    .map((q) => `${q.titleZh}(${Math.min(q.target, getQuestProgress(profile, q))}/${q.target},獎勵${q.rewardCoins}金幣)`)
     .join("、");
   const worldContext = `玩家目前金幣:${profile?.coins || 0}、能量:${profile?.energy || 0}/${profile?.maxEnergy || 100}。未完成任務:${activeQuestsSummary || "全部完成"}。商店特色:麵包店(奶霜兔)賣麵包補能量、書局(咕咕博士)賣魔法書加成XP與金幣、市政廳(熊博士)看任務、市集(小龜吉)換裝、郵局(赤尾郵差)寄信、車站(喵喵站長)買車票參訪同學。`;
 
@@ -3012,6 +3017,8 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       if (lang === "en") profile.questStats.en_rounds = (profile.questStats.en_rounds || 0) + 1;
       profile.questStats.chars = (profile.questStats.chars || 0) + charCount;
       profile.questStats.combo = Math.max(profile.questStats.combo || 0, profile.combo);
+      const qsNow = ensureDailyQuestState(profile);
+      qsNow.comboMax = Math.max(qsNow.comboMax || 0, profile.combo);
 
       await saveProfile(profile);
       renderHud();
@@ -3089,16 +3096,64 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   }
 }
 
+function ensureDailyQuestState(p) {
+  if (!p) return { date: getTodayDateKey(), tier: 1, baseStats: {}, comboMax: 0, claimed: [] };
+  if (!p.questStats || typeof p.questStats !== "object") {
+    p.questStats = { rounds: 0, en_rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 };
+  }
+  const today = getTodayDateKey();
+  const qs = p.questState;
+  if (!qs || typeof qs !== "object" || qs.date !== today) {
+    // First-time migration or daily midnight reset: snapshot current cumulative stats & start fresh at Tier 1
+    p.questState = {
+      date: today,
+      tier: 1,
+      baseStats: {
+        rounds: Number(p.questStats.rounds || 0),
+        en_rounds: Number(p.questStats.en_rounds || 0),
+        bought_bakery: Number(p.questStats.bought_bakery || 0),
+        bought_bookshop: Number(p.questStats.bought_bookshop || 0),
+        chars: Number(p.questStats.chars || 0),
+      },
+      comboMax: 0,
+      claimed: [],
+    };
+  } else {
+    if (!Number.isFinite(Number(qs.tier)) || qs.tier < 1) qs.tier = 1;
+    if (!qs.baseStats || typeof qs.baseStats !== "object") qs.baseStats = {};
+    if (!Number.isFinite(Number(qs.comboMax))) qs.comboMax = 0;
+    if (!Array.isArray(qs.claimed)) qs.claimed = [];
+  }
+  return p.questState;
+}
+
+function getActiveQuests(p) {
+  const qs = ensureDailyQuestState(p);
+  return buildDailyQuests(qs.tier);
+}
+
+function getQuestProgress(p, q) {
+  const qs = ensureDailyQuestState(p);
+  if (q.metric === "combo") return Math.max(0, Number(qs.comboMax || 0));
+  const cur = Number(p?.questStats?.[q.metric] || 0);
+  const base = Number(qs.baseStats?.[q.metric] || 0);
+  return Math.max(0, cur - base);
+}
+
 function openQuestsModal(typed = "") {
   const modal = $("questsModal");
   const list = $("questsList");
   const fb = $("questFeedback");
   modal.classList.remove("hidden");
+  const qs = ensureDailyQuestState(profile);
+  const quests = getActiveQuests(profile);
+  const badge = $("questsTierBadge");
+  if (badge) badge.textContent = `今日第 ${qs.tier} 輪 · 每日刷新`;
   const norm = String(typed || "").trim();
-  list.innerHTML = TOWN_QUESTS.map((q, idx) => {
-    const cur = Math.min(q.target, profile.questStats[q.metric] || 0);
+  list.innerHTML = quests.map((q, idx) => {
+    const cur = Math.min(q.target, getQuestProgress(profile, q));
     const pct = Math.round((cur / q.target) * 100);
-    const claimed = profile.claimedQuests.includes(q.id);
+    const claimed = qs.claimed.includes(q.id);
     const ready = !claimed && cur >= q.target;
     const isMatch = norm && ready && (q.titleZh.startsWith(norm) || norm === `領取 ${idx + 1}` || norm === String(idx + 1));
     const rewardHtml = `<span class="tt-quest-reward"><span style="white-space:nowrap;">+${q.rewardCoins} 🪙</span><span style="white-space:nowrap;">+${q.rewardXp} XP</span></span>`;
@@ -3138,29 +3193,32 @@ async function handleQuestTypingSubmit(rawValue) {
   const val = String(rawValue || "").trim();
   if (!val) return;
   const fb = $("questFeedback");
-  const readyList = TOWN_QUESTS.filter((q) => !profile.claimedQuests.includes(q.id) && (profile.questStats[q.metric] || 0) >= q.target);
+  const qs = ensureDailyQuestState(profile);
+  const quests = getActiveQuests(profile);
+  const readyList = quests.filter((q) => !qs.claimed.includes(q.id) && getQuestProgress(profile, q) >= q.target);
   let targets = [];
   const numM = val.match(/^(?:領取|領)?\s*(\d+)$/);
   if (val === "領取" || val === "全部領取") {
     targets = readyList;
   } else {
     const hit = numM
-      ? TOWN_QUESTS[Number(numM[1]) - 1]
-      : TOWN_QUESTS.find((q) => q.titleZh === val);
+      ? quests[Number(numM[1]) - 1]
+      : quests.find((q) => q.titleZh === val);
     if (!hit) {
       fb.textContent = "找不到這個任務喔，請打「領取」、「領取 1」或完整任務名稱！";
       fb.classList.add("is-err");
       fb.dataset.keep = "1";
       return;
     }
-    if (profile.claimedQuests.includes(hit.id)) {
+    if (qs.claimed.includes(hit.id)) {
       fb.textContent = `「${hit.titleZh}」已經領過獎勵囉！`;
       fb.classList.add("is-err");
       fb.dataset.keep = "1";
       return;
     }
-    if ((profile.questStats[hit.metric] || 0) < hit.target) {
-      fb.textContent = `「${hit.titleZh}」還沒完成喔（進度 ${profile.questStats[hit.metric] || 0}/${hit.target}）！`;
+    const curHit = getQuestProgress(profile, hit);
+    if (curHit < hit.target) {
+      fb.textContent = `「${hit.titleZh}」還沒完成喔（進度 ${curHit}/${hit.target}）！`;
       fb.classList.add("is-err");
       fb.dataset.keep = "1";
       return;
@@ -3175,19 +3233,39 @@ async function handleQuestTypingSubmit(rawValue) {
   }
   let sumCoins = 0, sumXp = 0;
   for (const q of targets) {
-    profile.claimedQuests.push(q.id);
+    qs.claimed.push(q.id);
     profile.coins += q.rewardCoins;
     profile.xp += q.rewardXp;
     sumCoins += q.rewardCoins;
     sumXp += q.rewardXp;
   }
+  // If every quest in this batch is claimed, immediately dispatch the next higher-difficulty tier!
+  let advancedTier = 0;
+  if (quests.every((q) => qs.claimed.includes(q.id))) {
+    qs.tier += 1;
+    qs.baseStats = {
+      rounds: Number(profile.questStats.rounds || 0),
+      en_rounds: Number(profile.questStats.en_rounds || 0),
+      bought_bakery: Number(profile.questStats.bought_bakery || 0),
+      bought_bookshop: Number(profile.questStats.bought_bookshop || 0),
+      chars: Number(profile.questStats.chars || 0),
+    };
+    qs.comboMax = 0;
+    qs.claimed = [];
+    advancedTier = qs.tier;
+  }
   await saveProfile(profile);
   renderHud();
   $("questTypingInput").value = "";
-  fb.textContent = `🎁 已領取 ${targets.length} 個任務獎勵：+${sumCoins} 🪙、+${sumXp} XP！`;
+  if (advancedTier > 0) {
+    fb.textContent = `🎊 領取 +${sumCoins} 🪙、+${sumXp} XP！全數完成，已派發「第 ${advancedTier} 輪」進階任務（獎勵再升級）！`;
+    showToast(`🎊 全數通關！已派發第 ${advancedTier} 輪進階任務，獎勵升級！`, 4200);
+  } else {
+    fb.textContent = `🎁 已領取 ${targets.length} 個任務獎勵：+${sumCoins} 🪙、+${sumXp} XP！`;
+    showToast(`🎁 任務完成！獲得 +${sumCoins} 🪙 金幣、+${sumXp} XP！`);
+  }
   fb.classList.remove("is-err");
   fb.dataset.keep = "1";
-  showToast(`🎁 任務完成！獲得 +${sumCoins} 🪙 金幣、+${sumXp} XP！`);
   openQuestsModal("");
 }
 
