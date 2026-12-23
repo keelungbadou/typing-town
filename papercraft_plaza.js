@@ -11687,13 +11687,17 @@
     });
     const applyCustomPerfConfig = (cfg = {}) => {
       customPerfCfg = { ...(customPerfCfg || {}), ...cfg };
+      let lookDirty = false;
       if (Number.isFinite(Number(cfg.dpr))) {
         const d = Math.max(0.4, Math.min(2.0, Number(cfg.dpr)));
-        renderer.setPixelRatio(d);
-        renderer.setSize(stageW, stageH, false);
-        post?.resize?.(stageW, stageH);
+        // Only resize framebuffer / HalfFloat render targets when DPR actually changed!
+        if (Math.abs(renderer.getPixelRatio() - d) > 0.005) {
+          renderer.setPixelRatio(d);
+          renderer.setSize(stageW, stageH, false);
+          post?.resize?.(stageW, stageH);
+        }
       }
-      if (typeof cfg.shadows === "boolean") {
+      if (typeof cfg.shadows === "boolean" && renderer.shadowMap.enabled !== cfg.shadows) {
         renderer.shadowMap.enabled = cfg.shadows;
         lights.key.castShadow = cfg.shadows;
         shadowForceDirty = true;
@@ -11701,46 +11705,61 @@
       if (Number.isFinite(Number(cfg.shadowStep))) {
         customShadowStep = Math.max(5, Math.min(300, Number(cfg.shadowStep)));
       }
-      if (typeof cfg.postEnabled === "boolean") {
+      if (typeof cfg.postEnabled === "boolean" && customPostEnabled !== cfg.postEnabled) {
         customPostEnabled = cfg.postEnabled;
+        lookDirty = true;
       }
       if (Number.isFinite(Number(cfg.exposure))) {
-        customExposure = Math.max(0.4, Math.min(1.6, Number(cfg.exposure)));
+        const nextExp = Math.max(0.4, Math.min(1.6, Number(cfg.exposure)));
+        if (Math.abs(customExposure - nextExp) > 0.001) {
+          customExposure = nextExp;
+          lookDirty = true;
+        }
       }
-      applySmoothLook();
-      rebuildDollMaterialsForMode(Boolean(post && customPostEnabled !== false && !autoSmoothMode));
+      if (lookDirty) {
+        applySmoothLook();
+        rebuildDollMaterialsForMode(Boolean(post && customPostEnabled !== false && !autoSmoothMode));
+      }
       if (post && post.o) {
-        if (Number.isFinite(Number(cfg.exposure))) post.o.exposure = Math.max(0.4, Math.min(1.6, Number(cfg.exposure)));
-        if (Number.isFinite(Number(cfg.ao))) post.o.ao = Number(cfg.ao);
-        if (Number.isFinite(Number(cfg.maxBlur))) post.o.maxBlur = Number(cfg.maxBlur);
-        if (Number.isFinite(Number(cfg.edgeLine))) post.o.edgeLine = Number(cfg.edgeLine);
-        if (Number.isFinite(Number(cfg.sharpen))) post.o.sharpen = Number(cfg.sharpen);
-        if (Number.isFinite(Number(cfg.taps))) post.o.taps = Number(cfg.taps);
-        post.apply?.();
+        let postDirty = false;
+        const setOpt = (k, v) => {
+          if (post.o[k] !== v) { post.o[k] = v; postDirty = true; }
+        };
+        if (Number.isFinite(Number(cfg.exposure))) setOpt("exposure", Math.max(0.4, Math.min(1.6, Number(cfg.exposure))));
+        if (Number.isFinite(Number(cfg.ao))) setOpt("ao", Number(cfg.ao));
+        if (Number.isFinite(Number(cfg.maxBlur))) setOpt("maxBlur", Number(cfg.maxBlur));
+        if (Number.isFinite(Number(cfg.edgeLine))) setOpt("edgeLine", Number(cfg.edgeLine));
+        if (Number.isFinite(Number(cfg.sharpen))) setOpt("sharpen", Number(cfg.sharpen));
+        if (Number.isFinite(Number(cfg.taps))) setOpt("taps", Number(cfg.taps));
+        if (postDirty) post.apply?.();
       }
       if (Number.isFinite(Number(cfg.defaultDist))) {
         targetDist = Math.max(32, Math.min(96, Number(cfg.defaultDist)));
       }
       if (Number.isFinite(Number(cfg.anisotropy))) {
-        customAniso = Math.max(1, Math.min(maxHwAniso, Number(cfg.anisotropy)));
-        sharedCache.maxAniso = customAniso;
-        if (paper?.map) { paper.map.anisotropy = customAniso; paper.map.needsUpdate = true; }
-        if (paper?.normalMap) { paper.normalMap.anisotropy = customAniso; paper.normalMap.needsUpdate = true; }
-        const seen = new Set();
-        const upd = (tex) => {
-          if (tex && tex.isTexture && !seen.has(tex)) {
-            seen.add(tex);
-            tex.anisotropy = customAniso;
-            tex.needsUpdate = true;
-          }
-        };
-        scene.traverse((obj) => {
-          const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
-          for (const m of mats) {
-            if (!m) continue;
-            upd(m.map); upd(m.normalMap); upd(m.roughnessMap); upd(m.bumpMap); upd(m.emissiveMap);
-          }
-        });
+        const nextAniso = Math.max(1, Math.min(maxHwAniso, Number(cfg.anisotropy)));
+        // Only traverse scene & re-upload textures when anisotropy actually changed!
+        if (nextAniso !== customAniso) {
+          customAniso = nextAniso;
+          sharedCache.maxAniso = customAniso;
+          if (paper?.map) { paper.map.anisotropy = customAniso; paper.map.needsUpdate = true; }
+          if (paper?.normalMap) { paper.normalMap.anisotropy = customAniso; paper.normalMap.needsUpdate = true; }
+          const seen = new Set();
+          const upd = (tex) => {
+            if (tex && tex.isTexture && !seen.has(tex)) {
+              seen.add(tex);
+              tex.anisotropy = customAniso;
+              tex.needsUpdate = true;
+            }
+          };
+          scene.traverse((obj) => {
+            const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+            for (const m of mats) {
+              if (!m) continue;
+              upd(m.map); upd(m.normalMap); upd(m.roughnessMap); upd(m.bumpMap); upd(m.emissiveMap);
+            }
+          });
+        }
       }
       wake();
     };

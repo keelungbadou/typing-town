@@ -1511,8 +1511,7 @@ body.zhuyin-on .tt-decor-card {
   max-height: calc(100vh - 96px);
   display: flex;
   flex-direction: column;
-  background: rgba(255, 253, 248, 0.96);
-  backdrop-filter: blur(10px);
+  background: rgba(255, 253, 248, 0.985);
   border: 1px solid #d7cebd;
   border-radius: 16px;
   box-shadow: 0 14px 36px rgba(42, 34, 24, 0.22);

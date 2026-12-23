@@ -5172,17 +5172,48 @@ function bindEvents() {
     clearInterval(perfPanelTimer);
     perfPanelTimer = setInterval(updatePerfLiveStats, 500);
   };
-  const persistPerfCfg = (cfg) => {
-    try { localStorage.setItem("tt_admin_perf_cfg", JSON.stringify(cfg)); } catch {}
+  let persistPerfTimer = 0;
+  const persistPerfCfg = (cfg, immediate = false) => {
+    if (persistPerfTimer) { clearTimeout(persistPerfTimer); persistPerfTimer = 0; }
+    const write = () => {
+      try { localStorage.setItem("tt_admin_perf_cfg", JSON.stringify(cfg)); } catch {}
+    };
+    if (immediate) write();
+    else persistPerfTimer = setTimeout(write, 220);
+  };
+  let perfApplyRaf = 0;
+  let pendingPerfPatch = null;
+  const flushPerfPatch = () => {
+    perfApplyRaf = 0;
+    if (!pendingPerfPatch) return;
+    const patch = pendingPerfPatch;
+    pendingPerfPatch = null;
+    plaza?.applyCustomPerfConfig?.(patch);
   };
   $("btnAdminPerfPanel")?.addEventListener("click", openPerfPanel);
   $("btnClosePerfPanel")?.addEventListener("click", closePerfPanel);
-  ["pfDpr", "pfDist", "pfShadows", "pfShadowStep", "pfPost", "pfExposure", "pfAo", "pfBlur", "pfEdge", "pfSharp", "pfTaps", "pfAniso"].forEach((id) => {
-    const onLiveChange = () => {
+  const PERF_ID_KEY = {
+    pfDpr: "dpr",
+    pfDist: "defaultDist",
+    pfShadows: "shadows",
+    pfShadowStep: "shadowStep",
+    pfPost: "postEnabled",
+    pfExposure: "exposure",
+    pfAo: "ao",
+    pfBlur: "maxBlur",
+    pfEdge: "edgeLine",
+    pfSharp: "sharpen",
+    pfTaps: "taps",
+    pfAniso: "anisotropy",
+  };
+  Object.entries(PERF_ID_KEY).forEach(([id, key]) => {
+    const onLiveChange = (e) => {
       const cfg = readPerfForm();
       syncPerfLabels(cfg);
-      persistPerfCfg(cfg);
-      plaza?.applyCustomPerfConfig?.(cfg);
+      persistPerfCfg(cfg, e?.type === "change");
+      // Send only the changed knob coalesced per animation frame!
+      pendingPerfPatch = { ...(pendingPerfPatch || {}), [key]: cfg[key] };
+      if (!perfApplyRaf) perfApplyRaf = requestAnimationFrame(flushPerfPatch);
     };
     $(id)?.addEventListener("input", onLiveChange);
     $(id)?.addEventListener("change", onLiveChange);
@@ -5190,8 +5221,8 @@ function bindEvents() {
   ["pfCardPerf", "pfMapSize", "pfSamples"].forEach((id) => {
     $(id)?.addEventListener("change", () => {
       const cfg = readPerfForm();
-      persistPerfCfg(cfg);
-      showToast("💾 已自動記錄，點「儲存並重載」套用此選項", 1800);
+      persistPerfCfg(cfg, true);
+      showToast("💾 已自動記錄，點「試看重載」套用此選項", 1800);
     });
   });
   $("btnSavePerfCfg")?.addEventListener("click", () => {
