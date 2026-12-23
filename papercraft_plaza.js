@@ -1260,7 +1260,7 @@
     const map = new THREE.Texture(canvas);
     map.needsUpdate = true;
     map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = isMobile ? 2 : 4;
+    map.anisotropy = isMobile ? 2 : 8;
 
     const grp = new THREE.Group();
     const groundMesh = new THREE.Mesh(
@@ -2056,11 +2056,12 @@
       // Always apply watercolor saturation/contrast boost (negligible cost, prevents pale dolls on smooth/mobile mode).
       // Only write the custom PaperPost alpha=0.25 tag when PaperPost is actually active to prevent white washout.
       const writePostAlpha = !sharedCache.skipPostAlphaTag;
+      const mipBias = writePostAlpha ? "-0.5" : "0.0";
       mat.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace(
           "#include <map_fragment>",
           `#ifdef USE_MAP
-            vec4 sampledDiffuseColor = texture2D( map, vMapUv, -0.5 );
+            vec4 sampledDiffuseColor = texture2D( map, vMapUv, ${mipBias} );
             diffuseColor *= sampledDiffuseColor;
           #endif
           vec3 _wc = diffuseColor.rgb;
@@ -2079,7 +2080,7 @@
       };
       mat.customProgramCacheKey = () => writePostAlpha
         ? "papercraft-doll-unlit-sharp-v5"
-        : "papercraft-doll-unlit-vivid-v1";
+        : "papercraft-doll-unlit-vivid-v2";
       sharedCache.mats[atlasKey] = mat;
       return mat;
     };
@@ -2401,7 +2402,7 @@
 
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, premultipliedAlpha: false, powerPreference: "high-performance" });
     } catch (err) {
       console.warn("WebGL init failed, falling back:", err);
       if (typeof opts.onFallback === "function") opts.onFallback();
