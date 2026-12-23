@@ -1183,7 +1183,7 @@ float contactAO( vec2 uv, vec2 texel ) {
     float fall = clamp( 1.0 - dv / ( R * R ), 0.0, 1.0 );
     occ += min( max( dot( v, N ) - uAo.z, 0.0 ) / ( dv + 1e-4 ) * R, 1.6 ) * fall;
   }
-  return clamp( 1.0 - uAo.x * occ / 10.0, 0.0, 1.0 );
+  return clamp( 1.0 - uAo.x * occ / 4.5, 0.0, 1.0 );
 }
 vec3 worldAt( vec2 uv, float depth ) {
   vec4 v = uInvProj * vec4( uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0 );
@@ -1206,7 +1206,7 @@ void main() {
   if ( c < 0.6 && uSharpen > 0.0 ) {
     vec3 n = texture2D( tSharp, vUv + vec2( texel.x, 0.0 ) ).rgb + texture2D( tSharp, vUv - vec2( texel.x, 0.0 ) ).rgb
            + texture2D( tSharp, vUv + vec2( 0.0, texel.y ) ).rgb + texture2D( tSharp, vUv - vec2( 0.0, texel.y ) ).rgb;
-    col += clamp( ( col - n * 0.25 ) * uSharpen, -0.25, 0.25 ) * ( 1.0 - c / 0.6 );
+    col += clamp( ( col - n * 0.25 ) * uSharpen, -0.6, 0.6 ) * ( 1.0 - c / 0.6 );
   }
   vec4 sharpSample = textureLod( tSharp, vUv, 0.0 );
   bool isChar = sharpSample.a < 0.6;
@@ -1283,7 +1283,7 @@ void main() {
   // (replaces hard min() depth step -> ZERO staircases on diagonal stalls/roofs/trees, 5x faster, and excludes MSAA character edges a < 0.98!)
   if ( uFall.z > 0.0 && sharpSample.a >= 0.98 ) {
     float z = depth >= 0.99999 ? uFar : viewDepth( vUv );
-    float r = max( 1.8, uFall.w * 1.15 );
+    float r = max( 1.8, uFall.w * ( 1.15 + max( 0.0, uFall.z - 1.0 ) * 1.4 ) );
     float rIn = r * 0.55;
     float cov = 0.0;
     float wTot = 0.0;

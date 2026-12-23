@@ -21,7 +21,7 @@
       _kitPromise = Promise.all([
         import("three"),
         import("./vendor/papercraft/paperkit-2d.js"),
-        import("./vendor/papercraft/paperkit-3d.js?v=20261223a"),
+        import("./vendor/papercraft/paperkit-3d.js?v=20261223b"),
       ]).then(([THREE, P2, P3]) => ({ THREE, P2, P3 }));
     }
     return _kitPromise;
@@ -2666,8 +2666,10 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#dbe8f2");
+    let postRef = null;
     const applySmoothLook = () => {
-      const useDirect = (customPostEnabled === false) || (customPostEnabled !== true && autoSmoothMode);
+      const hasPost = Boolean(postRef);
+      const useDirect = !hasPost || (customPostEnabled === false) || (customPostEnabled !== true && autoSmoothMode);
       if (useDirect) {
         scene.fog = new THREE.Fog("#f2efe6", 95, 225);
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -6553,6 +6555,8 @@
         ? Number(customPerfCfg.taps)
         : (isHighTier ? 5 : (isGameMode ? 3 : 5)),
     });
+    postRef = post;
+    applySmoothLook();
     if (post) post.focus.copy(focusPoint);
     // 若使用者手動關閉 PaperPost，建構完後要立即把 toneMapping 恢復成 ACES（避免變白！）
     applySmoothLook();
