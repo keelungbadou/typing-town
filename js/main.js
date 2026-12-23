@@ -460,9 +460,38 @@ function renderHud() {
   syncPlayerNameplate();
 }
 
+let perfPanelTimer = 0;
+
+function closePerfPanel() {
+  $("adminPerfPanel")?.classList.add("hidden");
+  if (perfPanelTimer) {
+    clearInterval(perfPanelTimer);
+    perfPanelTimer = 0;
+  }
+}
+
 function closePlayerMenu() {
   $("playerMenuPopover")?.classList.add("hidden");
   $("btnPlayerMenu")?.setAttribute("aria-expanded", "false");
+}
+
+function closeAllFloatingPanels(except = "") {
+  if (except !== "menu") closePlayerMenu();
+  if (except !== "perf") closePerfPanel();
+  if (except !== "leaderboard") {
+    $("leaderboardListDrawer")?.classList.add("hidden");
+    $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+  }
+  if (except !== "editor") plaza?.setEditorDockVisible?.(false);
+  if (except !== "typing" && panelOpen) closeTypingPanel();
+  if (except !== "admin") $("adminOverlayModal")?.classList.add("hidden");
+  if (except !== "modals") {
+    ["questsModal", "bagModal", "decorModal", "statsModal", "profileEditModal", "leaderboardModal", "aiSettingsModal"].forEach((id) => {
+      if (id !== except) $(id)?.classList.add("hidden");
+    });
+    if (except !== "fieldPlotModal" && !$("fieldPlotModal")?.classList.contains("hidden")) closeFieldPlotModal();
+    if (except !== "rentModal" && !$("rentModal")?.classList.contains("hidden")) closeRentModal();
+  }
 }
 
 function handleGodzillaTheaterState(state) {
@@ -2540,6 +2569,7 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
     showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能進店打字！", 2400);
     return;
   }
+  closeAllFloatingPanels("typing");
   activeLandmark = landmark;
   panelOpen = true;
   shopChatTurns = 0;
@@ -3385,6 +3415,7 @@ function toggleLeaderboardDrawer() {
     btn?.setAttribute("aria-expanded", "false");
     return;
   }
+  closeAllFloatingPanels("leaderboard");
   drawer.classList.remove("hidden");
   btn?.setAttribute("aria-expanded", "true");
   renderLeaderboardDrawer(0);
@@ -4832,14 +4863,15 @@ function bindEvents() {
     e.stopPropagation();
     const pop = $("playerMenuPopover");
     const open = pop.classList.contains("hidden");
+    if (open) closeAllFloatingPanels("menu");
     pop.classList.toggle("hidden", !open);
     $("btnPlayerMenu").setAttribute("aria-expanded", String(open));
   });
 
-  $("btnQuests").addEventListener("click", () => { closePlayerMenu(); openQuestsModal(""); });
-  $("btnBag").addEventListener("click", () => { closePlayerMenu(); bagPage = 0; openBagModal(""); });
+  $("btnQuests").addEventListener("click", () => { closeAllFloatingPanels("questsModal"); openQuestsModal(""); });
+  $("btnBag").addEventListener("click", () => { closeAllFloatingPanels("bagModal"); bagPage = 0; openBagModal(""); });
   $("btnFarm")?.addEventListener("click", () => {
-    closePlayerMenu();
+    closeAllFloatingPanels("typing");
     if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能種田！"); return; }
     const readyIdx = (profile?.farmPlots || []).findIndex((sl, i) => isPlotUnlocked(i) && sl && getCropGrowthInfo(sl).ready);
     if (readyIdx >= 0 && FARM_PLOT_COORDS[readyIdx]) {
@@ -4856,12 +4888,7 @@ function bindEvents() {
     const btn = $("btnPreviewFullTown");
     plaza?.setPreviewFullDefault?.(previewFullTownOn);
     if (previewFullTownOn) {
-      if (panelOpen) closeTypingPanel();
-      $("questsModal")?.classList.add("hidden");
-      $("bagModal")?.classList.add("hidden");
-      $("decorModal")?.classList.add("hidden");
-      $("fieldPlotModal")?.classList.add("hidden");
-      $("rentModal")?.classList.add("hidden");
+      closeAllFloatingPanels();
       keysDown.clear();
       plaza?.setPlayerMoveLock?.(true);
       plaza?.setTourCamera?.(0, 4, -4, 92);
@@ -4885,7 +4912,7 @@ function bindEvents() {
     }
   });
   $("btnDecor").addEventListener("click", () => {
-    closePlayerMenu();
+    closeAllFloatingPanels("editor");
     if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能佈置！"); return; }
     if (plaza?.setEditorDockVisible) {
       plaza.setEditorDockVisible(true);
@@ -4894,10 +4921,10 @@ function bindEvents() {
       openDecorModal("");
     }
   });
-  $("btnGuide")?.addEventListener("click", () => { closePlayerMenu(); openGuideModal(0); });
-  $("btnStats")?.addEventListener("click", () => { closePlayerMenu(); openStatsModal(); });
+  $("btnGuide")?.addEventListener("click", () => { closeAllFloatingPanels(); openGuideModal(0); });
+  $("btnStats")?.addEventListener("click", () => { closeAllFloatingPanels("statsModal"); openStatsModal(); });
   const openAdminOverlay = () => {
-    closePlayerMenu();
+    closeAllFloatingPanels("admin");
     const modal = $("adminOverlayModal");
     const frame = $("adminOverlayFrame");
     if (!modal || !frame) return;
@@ -4926,7 +4953,6 @@ function bindEvents() {
       renderHud();
     }).catch(() => {});
   };
-  let perfPanelTimer = 0;
   const readPerfForm = () => ({
     dpr: Number($("pfDpr")?.value || 1),
     defaultDist: Number($("pfDist")?.value || 50),
@@ -4963,7 +4989,7 @@ function bindEvents() {
   };
   const openPerfPanel = () => {
     if (!profile || profile.role !== "admin") return;
-    closePlayerMenu();
+    closeAllFloatingPanels("perf");
     let saved = null;
     try {
       const raw = localStorage.getItem("tt_admin_perf_cfg");
@@ -4993,11 +5019,6 @@ function bindEvents() {
   };
   const persistPerfCfg = (cfg) => {
     try { localStorage.setItem("tt_admin_perf_cfg", JSON.stringify(cfg)); } catch {}
-  };
-  const closePerfPanel = () => {
-    $("adminPerfPanel")?.classList.add("hidden");
-    clearInterval(perfPanelTimer);
-    perfPanelTimer = 0;
   };
   $("btnAdminPerfPanel")?.addEventListener("click", openPerfPanel);
   $("btnClosePerfPanel")?.addEventListener("click", closePerfPanel);
@@ -5182,9 +5203,9 @@ function bindEvents() {
     if (guideIdx >= GUIDE_STOPS.length - 1) closeGuideModal();
     else { guideIdx += 1; renderGuideSlide(); }
   });
-  $("btnWardrobe").addEventListener("click", () => { closePlayerMenu(); openWardrobeModal(); });
-  $("btnRewardWardrobe").addEventListener("click", () => { closeTypingPanel(); openWardrobeModal(); });
-  $("btnLeaderboard").addEventListener("click", () => { closePlayerMenu(); toggleLeaderboardDrawer(); });
+  $("btnWardrobe").addEventListener("click", () => { closeAllFloatingPanels(); openWardrobeModal(); });
+  $("btnRewardWardrobe").addEventListener("click", () => { closeAllFloatingPanels(); openWardrobeModal(); });
+  $("btnLeaderboard").addEventListener("click", () => { toggleLeaderboardDrawer(); });
 
   const handleToggleLanguage = async () => {
     if (!profile) return;
@@ -5392,6 +5413,7 @@ function wireAppConfirmModal() {
       if (!$("guideModal").classList.contains("hidden")) { closeGuideModal(); return; }
       if (!$("bagModal").classList.contains("hidden")) { $("bagModal").classList.add("hidden"); return; }
       if (!$("questsModal").classList.contains("hidden")) { $("questsModal").classList.add("hidden"); return; }
+      if (!$("adminPerfPanel")?.classList.contains("hidden")) { closePerfPanel(); return; }
       if (!$("fieldPlotModal")?.classList.contains("hidden")) { closeFieldPlotModal(); return; }
       if (!$("rentModal")?.classList.contains("hidden")) { closeRentModal(); return; }
       if (!$("decorModal").classList.contains("hidden")) { $("decorModal").classList.add("hidden"); return; }
