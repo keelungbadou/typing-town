@@ -2410,8 +2410,9 @@
 
     const isMobile = window.innerWidth <= 640;
     const isDesktopViewport = window.innerWidth > 768;
+    const rawDpr = window.devicePixelRatio || 1;
     const forcedPerfTier = (isGameMode && ["smooth", "standard", "high"].includes(opts.forcePerfTier)) ? opts.forcePerfTier : "";
-    const AUTO_PERF_KEY = "tt_auto_perf_tier_v1";
+    const AUTO_PERF_KEY = "tt_auto_perf_tier_v2";
     const AUTO_PERF_TTL_MS = 14 * 24 * 60 * 60 * 1000;
     const readAutoPerfCache = () => {
       try {
@@ -2425,17 +2426,102 @@
         return null;
       }
     };
-    const writeAutoPerfCache = (tier, fps, fromProbe = false) => {
+    const writeAutoPerfCache = (tier, fps, fromProbe = false, extra = null) => {
       try {
         localStorage.setItem(AUTO_PERF_KEY, JSON.stringify({
           tier,
           fps: Math.round(Number(fps) || 0),
           fromProbe: Boolean(fromProbe),
+          ...(extra && typeof extra === "object" ? extra : {}),
           ts: Date.now(),
         }));
       } catch {}
     };
+    // Offscreen 3D micro-benchmark (bypasses 60Hz VSync via gl.finish() timing on a 512x512 HalfFloat target)
+    const runMiniGpuBench = () => {
+      const gl = renderer.getContext();
+      if (!gl) return null;
+      const rtSize = 512;
+      const useHalfFloat = Boolean(renderer.capabilities?.isWebGL2);
+      const rt = new THREE.WebGLRenderTarget(rtSize, rtSize, {
+        type: useHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+        depthBuffer: true,
+        stencilBuffer: false,
+      });
+      const bScene = new THREE.Scene();
+      const bCam = new THREE.PerspectiveCamera(45, 1, 0.1, 30);
+      bCam.position.set(0, 0, 5.2);
+      const geo = new THREE.PlaneGeometry(1.4, 1.4);
+      const mat = new THREE.ShaderMaterial({
+        side: THREE.DoubleSide,
+        uniforms: { uTime: { value: 0.5 } },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec2 vUv;
+          uniform float uTime;
+          void main() {
+            // Simulate paper lighting + multi-tap shadow/filter ALU + overdraw cost
+            float acc = 0.0;
+            vec2 p = vUv - 0.5;
+            for (int i = 0; i < 6; i++) {
+              float fi = float(i) * 1.0472 + uTime;
+              vec2 d = p + vec2(cos(fi), sin(fi)) * 0.08;
+              acc += smoothstep(0.45, 0.05, length(d));
+            }
+            float shade = clamp(acc * 0.24, 0.0, 1.0);
+            vec3 col = mix(vec3(0.32, 0.25, 0.20), vec3(0.95, 0.88, 0.72), shade);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+      });
+      const meshCount = 140;
+      for (let i = 0; i < meshCount; i++) {
+        const m = new THREE.Mesh(geo, mat);
+        const a = i * 2.39996;
+        const r = Math.sqrt(i / meshCount) * 1.85;
+        m.position.set(Math.cos(a) * r, Math.sin(a) * r, -1.6 + (i % 7) * 0.28);
+        m.rotation.set((i % 5) * 0.14, (i % 3) * 0.18, a);
+        bScene.add(m);
+      }
+      const prevTarget = renderer.getRenderTarget();
+      try {
+        renderer.setRenderTarget(rt);
+        // Warm-up frame compiles shader so compile latency never pollutes timing
+        renderer.render(bScene, bCam);
+        gl.finish();
+        const frames = 6;
+        const t0 = performance.now();
+        for (let f = 0; f < frames; f++) {
+          mat.uniforms.uTime.value = f * 0.35;
+          renderer.render(bScene, bCam);
+        }
+        gl.finish();
+        const avgMs = Math.max(0.2, (performance.now() - t0) / frames);
+        const rawFps = 1000 / avgMs;
+        const viewPx = Math.max(1, window.innerWidth * window.innerHeight * Math.min(rawDpr, 1.5) ** 2);
+        const pxFactor = Math.pow(Math.max(0.45, Math.min(4.5, viewPx / (1920 * 1080))), 0.55);
+        const effFps = rawFps / pxFactor;
+        const tier = effFps >= 140 ? "high" : (effFps >= 55 ? "standard" : "smooth");
+        console.info(`[PerfBench] ${avgMs.toFixed(2)}ms/f (~${Math.round(rawFps)} fps, eff ~${Math.round(effFps)} fps) -> ${tier}`);
+        return { avgMs, rawFps, effFps, tier };
+      } catch (err) {
+        console.warn("[PerfBench] skipped:", err);
+        return null;
+      } finally {
+        renderer.setRenderTarget(prevTarget);
+        geo.dispose();
+        mat.dispose();
+        rt.dispose();
+      }
+    };
     const autoPerfCache = isGameMode ? readAutoPerfCache() : null;
+    let freshBenchResult = null;
     const detectPerfTier = () => {
       if (!isGameMode) return "standard";
       if (forcedPerfTier) return forcedPerfTier;
@@ -2448,10 +2534,22 @@
         if (/swiftshader|llvmpipe|software/.test(gpu)) return "smooth";
         // Mobile / narrow tablets always default to smooth
         if (!isDesktopViewport) return "smooth";
-        // Use measured FPS cache instead of brittle GPU name regexes!
+        // Use measured benchmark / FPS cache instead of brittle GPU name regexes!
         if (autoPerfCache?.tier) return autoPerfCache.tier;
+        // New device: run quick offscreen 3D micro-benchmark once on load (bypasses 60Hz VSync!)
+        freshBenchResult = runMiniGpuBench();
+        if (freshBenchResult?.tier) {
+          // Mark high as fromProbe so real in-game FPS safety net double-checks it!
+          writeAutoPerfCache(freshBenchResult.tier, freshBenchResult.effFps, freshBenchResult.tier === "high", {
+            benchFps: Math.round(freshBenchResult.rawFps),
+            benchEffFps: Math.round(freshBenchResult.effFps),
+            benchMs: Number(freshBenchResult.avgMs.toFixed(2)),
+            source: "bench",
+          });
+          return freshBenchResult.tier;
+        }
       } catch {}
-      // Unbenchmarked desktops always start safely at "standard" and auto-promote/demote via real FPS probe.
+      // Fallback if benchmark unavailable: start safely at "standard"
       return "standard";
     };
     let perfTier = detectPerfTier(); // "smooth" | "standard" | "high"
@@ -2472,7 +2570,6 @@
     let autoPerfOkWindows = 0;
     let autoPerfSamples = [];
     let autoPerfDone = !isGameMode || Boolean(forcedPerfTier) || Boolean(customPerfCfg) || perfTier === "smooth";
-    const rawDpr = window.devicePixelRatio || 1;
     const maxW = perfTier === "high" ? 3840 : (perfTier === "smooth" ? 1180 : 9999);
     const maxDpr = perfTier === "high" ? 2.0 : 1.0;
     const gameDprCap = window.innerWidth > maxW ? (maxW / window.innerWidth) : maxDpr;
@@ -9637,7 +9734,7 @@
                 }
                 if (elapsed > 22 && !autoPerfDone) autoPerfDone = true;
               } else if (perfTier === "standard") {
-                if (!autoPerfCache) {
+                if (!autoPerfCache && !freshBenchResult) {
                   // First run on this device: collect 2 clean windows (~2.4s) to classify
                   autoPerfSamples.push(probeFps);
                   if (autoPerfSamples.length >= 2) {

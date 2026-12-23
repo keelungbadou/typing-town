@@ -3654,14 +3654,244 @@ function armReenterFullscreen() {
   document.addEventListener("webkitfullscreenchange", onFsChange);
 }
 
+let _loadingBenchHandle = null;
+async function startLoading3DBench(currentProfile) {
+  const canvas = $("loadingBenchCanvas");
+  const tagEl = $("loadingBenchTag");
+  if (!canvas) return null;
+  if (_loadingBenchHandle) {
+    _loadingBenchHandle.dispose();
+    _loadingBenchHandle = null;
+  }
+  const tierLabel = { high: "高畫質", standard: "標準", smooth: "流暢" };
+  const adminForced = currentProfile?.role === "admin" ? (localStorage.getItem("tt_admin_perf_tier") || "") : "";
+  if (tagEl) tagEl.textContent = adminForced ? `🎨 管理員畫質：${tierLabel[adminForced] || adminForced}` : "✨ 偵測畫質中…";
+
+  let disposed = false;
+  let rafId = 0;
+  let renderer = null;
+  let resolveBench = () => {};
+  const donePromise = new Promise((r) => { resolveBench = r; });
+  const disposableGeos = [];
+  const disposableMats = [];
+  const trackGeo = (g) => { disposableGeos.push(g); return g; };
+  const trackMat = (m) => { disposableMats.push(m); return m; };
+
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    disposableGeos.forEach((g) => { try { g.dispose(); } catch {} });
+    disposableMats.forEach((m) => { try { m.dispose(); } catch {} });
+    disposableGeos.length = 0;
+    disposableMats.length = 0;
+    if (renderer) {
+      try { renderer.dispose(); renderer.forceContextLoss?.(); } catch {}
+      renderer = null;
+    }
+    resolveBench(null);
+  };
+
+  const handle = { done: donePromise, dispose };
+  _loadingBenchHandle = handle;
+
+  try {
+    const THREE = await import("three");
+    if (disposed) return handle;
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(132, 132, false);
+    renderer.setClearColor(0x000000, 0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 40);
+    camera.position.set(0, 2.3, 6.2);
+    camera.lookAt(0, 0.75, 0);
+
+    scene.add(new THREE.HemisphereLight(0xfff4dd, 0x7c6a56, 1.35));
+    const sun = new THREE.DirectionalLight(0xffe6b8, 1.7);
+    sun.position.set(4, 6, 5);
+    scene.add(sun);
+
+    // Cute rotating low-poly papercraft windmill cottage
+    const model = new THREE.Group();
+    scene.add(model);
+    const base = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(1.55, 1.72, 0.32, 8)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x84a97d, roughness: 0.92, flatShading: true }))
+    );
+    base.position.y = 0.16;
+    model.add(base);
+
+    const wall = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.82, 0.92, 1.38, 6)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xf7eedc, roughness: 0.88, flatShading: true }))
+    );
+    wall.position.y = 0.98;
+    model.add(wall);
+
+    const roof = new THREE.Mesh(
+      trackGeo(new THREE.ConeGeometry(1.22, 1.15, 6)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xc46652, roughness: 0.82, flatShading: true }))
+    );
+    roof.position.y = 2.2;
+    model.add(roof);
+
+    const winMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffd875, emissive: 0xffb84d, emissiveIntensity: 0.85, roughness: 0.4 }));
+    const winGeo = trackGeo(new THREE.BoxGeometry(0.26, 0.32, 0.08));
+    const win = new THREE.Mesh(winGeo, winMat);
+    win.position.set(0, 1.02, 0.86);
+    model.add(win);
+
+    // Spinning windmill blades
+    const blades = new THREE.Group();
+    blades.position.set(0, 1.48, 0.95);
+    const bladeGeo = trackGeo(new THREE.BoxGeometry(0.18, 1.45, 0.05));
+    const bladeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xebd09e, roughness: 0.85, flatShading: true }));
+    const b1 = new THREE.Mesh(bladeGeo, bladeMat);
+    const b2 = new THREE.Mesh(bladeGeo, bladeMat);
+    b2.rotation.z = Math.PI / 2;
+    const hub = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.12, 0.12, 0.14, 8)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x6e4a2e, roughness: 0.9 }))
+    );
+    hub.rotation.x = Math.PI / 2;
+    blades.add(b1, b2, hub);
+    model.add(blades);
+
+    // Floating warm paper halo ring + sparkles
+    const halo = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(1.95, 0.03, 6, 36)),
+      trackMat(new THREE.MeshBasicMaterial({ color: 0xffe4a3, transparent: true, opacity: 0.55 }))
+    );
+    halo.rotation.x = Math.PI / 2 - 0.22;
+    halo.position.y = 1.05;
+    scene.add(halo);
+
+    // Measure GPU/CPU throughput without 60Hz VSync cap using gl.finish() on a 512x512 HalfFloat offscreen pass
+    const runBenchPass = () => {
+      const gl = renderer?.getContext?.();
+      if (!gl || disposed) return null;
+      const ext = gl.getExtension?.("WEBGL_debug_renderer_info");
+      const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "").toLowerCase() : "";
+      const isSw = /swiftshader|llvmpipe|software/.test(gpu);
+      const isDesktop = window.innerWidth > 768;
+      if (isSw || !isDesktop) {
+        const tier = "smooth";
+        return { tier, rawFps: 30, effFps: 30, avgMs: 33.3 };
+      }
+      const rt = new THREE.WebGLRenderTarget(512, 512, {
+        type: renderer.capabilities?.isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType,
+        depthBuffer: true,
+        stencilBuffer: false,
+      });
+      const bScene = new THREE.Scene();
+      const bCam = new THREE.PerspectiveCamera(45, 1, 0.1, 30);
+      bCam.position.set(0, 0, 5.2);
+      const pGeo = new THREE.PlaneGeometry(1.4, 1.4);
+      const pMat = new THREE.ShaderMaterial({
+        side: THREE.DoubleSide,
+        uniforms: { uTime: { value: 0.5 } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        fragmentShader: `varying vec2 vUv; uniform float uTime; void main(){ float acc=0.0; vec2 p=vUv-0.5; for(int i=0;i<6;i++){ float fi=float(i)*1.0472+uTime; vec2 d=p+vec2(cos(fi),sin(fi))*0.08; acc+=smoothstep(0.45,0.05,length(d)); } float s=clamp(acc*0.24,0.0,1.0); gl_FragColor=vec4(mix(vec3(0.32,0.25,0.20),vec3(0.95,0.88,0.72),s),1.0); }`,
+      });
+      for (let i = 0; i < 140; i++) {
+        const m = new THREE.Mesh(pGeo, pMat);
+        const a = i * 2.39996;
+        const r = Math.sqrt(i / 140) * 1.85;
+        m.position.set(Math.cos(a) * r, Math.sin(a) * r, -1.6 + (i % 7) * 0.28);
+        m.rotation.set((i % 5) * 0.14, (i % 3) * 0.18, a);
+        bScene.add(m);
+      }
+      const prevTarget = renderer.getRenderTarget();
+      try {
+        renderer.setRenderTarget(rt);
+        renderer.render(bScene, bCam);
+        gl.finish();
+        const frames = 6;
+        const t0 = performance.now();
+        for (let f = 0; f < frames; f++) {
+          pMat.uniforms.uTime.value = f * 0.35;
+          renderer.render(bScene, bCam);
+        }
+        gl.finish();
+        const avgMs = Math.max(0.2, (performance.now() - t0) / frames);
+        const rawFps = 1000 / avgMs;
+        const viewPx = Math.max(1, window.innerWidth * window.innerHeight * Math.min(window.devicePixelRatio || 1, 1.5) ** 2);
+        const pxFactor = Math.pow(Math.max(0.45, Math.min(4.5, viewPx / (1920 * 1080))), 0.55);
+        const effFps = rawFps / pxFactor;
+        const tier = effFps >= 140 ? "high" : (effFps >= 55 ? "standard" : "smooth");
+        console.info(`[LoadingBench] ${avgMs.toFixed(2)}ms/f (~${Math.round(rawFps)} fps, eff ~${Math.round(effFps)} fps) -> ${tier}`);
+        return { tier, rawFps, effFps, avgMs };
+      } catch {
+        return null;
+      } finally {
+        renderer.setRenderTarget(prevTarget);
+        pGeo.dispose();
+        pMat.dispose();
+        rt.dispose();
+      }
+    };
+
+    let framesDrawn = 0;
+    let benched = false;
+    const tStart = performance.now();
+    const tick = (now) => {
+      if (disposed || !renderer) return;
+      const t = (now - tStart) * 0.001;
+      model.rotation.y = t * 1.15;
+      model.position.y = Math.sin(t * 2.6) * 0.09;
+      blades.rotation.z = -t * 2.8;
+      halo.rotation.z = t * 0.9;
+      renderer.render(scene, camera);
+      framesDrawn++;
+      if (!benched && framesDrawn >= 6) {
+        benched = true;
+        const res = runBenchPass();
+        if (res && !disposed) {
+          if (!adminForced) {
+            try {
+              localStorage.setItem("tt_auto_perf_tier_v2", JSON.stringify({
+                tier: res.tier,
+                fps: Math.round(res.effFps),
+                fromProbe: res.tier === "high",
+                benchFps: Math.round(res.rawFps),
+                benchEffFps: Math.round(res.effFps),
+                benchMs: Number(res.avgMs.toFixed(2)),
+                source: "loading_bench",
+                ts: Date.now(),
+              }));
+            } catch {}
+            if (tagEl) tagEl.textContent = `✨ 自動畫質：${tierLabel[res.tier]}（~${Math.round(res.effFps)} FPS）`;
+          }
+          resolveBench(res);
+        } else {
+          resolveBench(null);
+        }
+      }
+      if (!disposed) rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  } catch {
+    resolveBench(null);
+  }
+  return handle;
+}
+
 async function enterTownWithProfile(p) {
   profile = ensureProfileDefaults(p);
   visitingPlayer = null;
   const loader = $("loadingOverlay");
+  let benchPromise = Promise.resolve(null);
   if (loader) {
     loader.classList.remove("hidden", "is-fadeout");
     setLoadingProgress(8);
     startLoadingTrickle(56, 220);
+    benchPromise = startLoading3DBench(profile).then((h) => h?.done || null).catch(() => null);
   }
   $("authOverlay").classList.add("hidden");
   $("topHud").classList.add("hidden");
@@ -3686,6 +3916,8 @@ async function enterTownWithProfile(p) {
 
   setLoadingProgress(Math.max(_loadingPctCur, 60));
   startLoadingTrickle(92, 260);
+  // Wait briefly for the spinning 3D loading benchmark to finish writing tier before mounting town
+  await Promise.race([benchPromise, new Promise((r) => setTimeout(r, 900))]);
   await mountTown(null);
 
   stopLoadingTrickle();
@@ -3699,7 +3931,13 @@ async function enterTownWithProfile(p) {
     stopLoadingTrickle();
     setLoadingProgress(100);
     loader.classList.add("is-fadeout");
-    setTimeout(() => loader.classList.add("hidden"), 600);
+    setTimeout(() => {
+      loader.classList.add("hidden");
+      if (_loadingBenchHandle) {
+        _loadingBenchHandle.dispose();
+        _loadingBenchHandle = null;
+      }
+    }, 600);
   }
   setTimeout(() => {
     if (!profile.seenGuide) openGuideModal(0);

@@ -671,14 +671,20 @@
 
   <!-- Full-Screen Minimal Circular Loading Curtain over Admin Default Town Screenshot -->
   <div id="loadingOverlay" class="tt-loading-overlay hidden" role="status" aria-live="polite" aria-label="載入中">
-    <div class="tt-loading-ring-wrap">
-      <div class="tt-loading-orbit" aria-hidden="true"></div>
-      <div class="tt-loading-spark" aria-hidden="true"></div>
-      <svg class="tt-loading-ring" viewBox="0 0 120 120" width="136" height="136" aria-hidden="true">
-        <circle class="tt-ring-track" cx="60" cy="60" r="50" />
-        <circle id="loadingRingProg" class="tt-ring-prog" cx="60" cy="60" r="50" />
-      </svg>
-      <div id="loadingPctText" class="tt-loading-pct">0%</div>
+    <div class="tt-loading-stack">
+      <div class="tt-loading-ring-wrap">
+        <div class="tt-loading-orbit" aria-hidden="true"></div>
+        <div class="tt-loading-spark" aria-hidden="true"></div>
+        <svg class="tt-loading-ring" viewBox="0 0 120 120" width="136" height="136" aria-hidden="true">
+          <circle class="tt-ring-track" cx="60" cy="60" r="50" />
+          <circle id="loadingRingProg" class="tt-ring-prog" cx="60" cy="60" r="50" />
+        </svg>
+        <div id="loadingPctText" class="tt-loading-pct">0%</div>
+      </div>
+      <div class="tt-loading-bench-wrap" aria-hidden="true">
+        <canvas id="loadingBenchCanvas" class="tt-loading-bench-canvas" width="144" height="144"></canvas>
+        <div id="loadingBenchTag" class="tt-loading-bench-tag">✨ 偵測畫質中…</div>
+      </div>
     </div>
   </div>
 
