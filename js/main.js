@@ -5419,6 +5419,8 @@ function wireAppConfirmModal() {
     }
   });
 
+  document.addEventListener("contextmenu", (e) => e.preventDefault());
+
   $("aiProvider").addEventListener("change", syncAiBaseUrlField);
   $("btnSaveAiKey").addEventListener("click", () => {
     saveAiConfig({
