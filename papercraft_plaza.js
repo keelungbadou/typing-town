@@ -21,7 +21,7 @@
       _kitPromise = Promise.all([
         import("three"),
         import("./vendor/papercraft/paperkit-2d.js"),
-        import("./vendor/papercraft/paperkit-3d.js?v=20261221b"),
+        import("./vendor/papercraft/paperkit-3d.js?v=20261223a"),
       ]).then(([THREE, P2, P3]) => ({ THREE, P2, P3 }));
     }
     return _kitPromise;
@@ -2714,7 +2714,11 @@
       filterSamples: perfTier === "high" ? 8 : (isMobile ? 4 : 5),
     });
 
-    const paper = P3.paperTextures(renderer, { color: "#faf5ea", unitsPerTile: 6, mottle: 0.04 });
+    const maxHwAniso = Math.max(1, renderer.capabilities.getMaxAnisotropy() || 8);
+    let customAniso = (customPerfCfg && Number.isFinite(Number(customPerfCfg.anisotropy)))
+      ? Math.max(1, Math.min(maxHwAniso, Number(customPerfCfg.anisotropy)))
+      : (perfTier === "high" ? Math.min(16, maxHwAniso) : (perfTier === "smooth" ? Math.min(4, maxHwAniso) : Math.min(8, maxHwAniso)));
+    const paper = P3.paperTextures(renderer, { color: "#faf5ea", unitsPerTile: 6, mottle: 0.04, anisotropy: customAniso });
     const glowMeshes = [];
     const registerGlow = (node) => {
       node.traverse((o) => { if (o.userData?.setGlow) glowMeshes.push(o); });
@@ -5890,7 +5894,7 @@
     };
 
     const sharedCache = {
-      maxAniso: autoSmoothMode ? 4 : Math.min(8, renderer.capabilities.getMaxAnisotropy() || 8),
+      maxAniso: customAniso,
       skipPostAlphaTag: Boolean(autoSmoothMode || customPostEnabled === false),
       dollCastShadow: perfTier === "high",
     };
@@ -11473,6 +11477,7 @@
       edgeLine: post ? Number(post.o.edgeLine || 0) : 0,
       sharpen: post ? Number(post.o.sharpen || 0) : 0,
       taps: post ? Number(post.o.taps || 3) : 3,
+      anisotropy: customAniso,
       defaultDist: Math.round(targetDist || DEFAULT_DIST),
       cardPerfMode: customPerfCfg && typeof customPerfCfg.cardPerfMode === "boolean" ? customPerfCfg.cardPerfMode : (perfTier !== "high"),
       mapSize: (customPerfCfg && Number(customPerfCfg.mapSize)) || (perfTier === "high" ? 2048 : 512),
@@ -11512,6 +11517,27 @@
       }
       if (Number.isFinite(Number(cfg.defaultDist))) {
         targetDist = Math.max(32, Math.min(96, Number(cfg.defaultDist)));
+      }
+      if (Number.isFinite(Number(cfg.anisotropy))) {
+        customAniso = Math.max(1, Math.min(maxHwAniso, Number(cfg.anisotropy)));
+        sharedCache.maxAniso = customAniso;
+        if (paper?.map) { paper.map.anisotropy = customAniso; paper.map.needsUpdate = true; }
+        if (paper?.normalMap) { paper.normalMap.anisotropy = customAniso; paper.normalMap.needsUpdate = true; }
+        const seen = new Set();
+        const upd = (tex) => {
+          if (tex && tex.isTexture && !seen.has(tex)) {
+            seen.add(tex);
+            tex.anisotropy = customAniso;
+            tex.needsUpdate = true;
+          }
+        };
+        scene.traverse((obj) => {
+          const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+          for (const m of mats) {
+            if (!m) continue;
+            upd(m.map); upd(m.normalMap); upd(m.roughnessMap); upd(m.bumpMap); upd(m.emissiveMap);
+          }
+        });
       }
       wake();
     };

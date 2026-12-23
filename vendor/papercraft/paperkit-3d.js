@@ -20,7 +20,7 @@ export { Spring, FlapSpring, windSway, WalkField };
  * 512 px tile covers. Fibre must stay a few screen pixels wide where it is seen (5-8 cm per tile at macro distance).
  */
 const _paperSheetCache = new Map();
-export function paperTextures(renderer, { color = '#f6efe2', seed = 7, size = 512, unitsPerTile = 6, normalStrength = 2.5, fibres = 1, mottle = 0.05 } = {}) {
+export function paperTextures(renderer, { color = '#f6efe2', seed = 7, size = 512, unitsPerTile = 6, normalStrength = 2.5, fibres = 1, mottle = 0.05, anisotropy = null } = {}) {
   const cacheKey = `${color}|${seed}|${size}|${normalStrength}|${fibres}|${mottle}`;
   let cached = _paperSheetCache.get(cacheKey);
   if (!cached) {
@@ -30,7 +30,8 @@ export function paperTextures(renderer, { color = '#f6efe2', seed = 7, size = 51
     _paperSheetCache.set(cacheKey, cached);
   }
   const { sheet, nrmCanvas } = cached;
-  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const hwMax = renderer.capabilities.getMaxAnisotropy() || 8;
+  const aniso = Number.isFinite(Number(anisotropy)) ? Math.max(1, Math.min(hwMax, Number(anisotropy))) : Math.min(8, hwMax);
   const map = new THREE.CanvasTexture(sheet);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;

@@ -4939,6 +4939,7 @@ function bindEvents() {
     edgeLine: Number($("pfEdge")?.value || 0.42),
     sharpen: Number($("pfSharp")?.value || 0.18),
     taps: Number($("pfTaps")?.value || 3),
+    anisotropy: Number($("pfAniso")?.value || 8),
     cardPerfMode: Boolean($("pfCardPerf")?.checked),
     mapSize: Number($("pfMapSize")?.value || 1024),
     samples: Number($("pfSamples")?.value || 0),
@@ -4975,6 +4976,7 @@ function bindEvents() {
     if ($("pfEdge")) $("pfEdge").value = String(cfg.edgeLine ?? 0.42);
     if ($("pfSharp")) $("pfSharp").value = String(cfg.sharpen ?? 0.18);
     if ($("pfTaps")) $("pfTaps").value = String(cfg.taps ?? 3);
+    if ($("pfAniso")) $("pfAniso").value = String(cfg.anisotropy ?? 8);
     if ($("pfCardPerf")) $("pfCardPerf").checked = cfg.cardPerfMode !== false;
     if ($("pfMapSize")) $("pfMapSize").value = String(cfg.mapSize ?? 1024);
     if ($("pfSamples")) $("pfSamples").value = String(cfg.samples ?? 0);
@@ -4991,7 +4993,7 @@ function bindEvents() {
   };
   $("btnAdminPerfPanel")?.addEventListener("click", openPerfPanel);
   $("btnClosePerfPanel")?.addEventListener("click", closePerfPanel);
-  ["pfDpr", "pfDist", "pfShadows", "pfShadowStep", "pfPost", "pfExposure", "pfAo", "pfBlur", "pfEdge", "pfSharp", "pfTaps"].forEach((id) => {
+  ["pfDpr", "pfDist", "pfShadows", "pfShadowStep", "pfPost", "pfExposure", "pfAo", "pfBlur", "pfEdge", "pfSharp", "pfTaps", "pfAniso"].forEach((id) => {
     $(id)?.addEventListener("input", () => {
       const cfg = readPerfForm();
       syncPerfLabels(cfg);
