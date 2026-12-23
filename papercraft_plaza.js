@@ -11231,10 +11231,8 @@
             if (!slot) stage = 0;
             else {
               cropId = slot.cropId || "wheat_crop";
-              const totalMs = (GROW_SEC_MAP[slot.seedId] || 60) * 1000;
-              const timePct = Math.min(100, (Math.max(0, now - (slot.plantedAt || now)) / totalMs) * 100);
               const bonusPct = Math.max(0, Number(slot.bonusPct || 0));
-              const pct = Math.min(100, Math.round(timePct + bonusPct));
+              const pct = Math.min(100, Math.round(bonusPct));
               stage = pct >= 100 ? 4 : pct >= 65 ? 3 : pct >= 30 ? 2 : 1;
             }
           }

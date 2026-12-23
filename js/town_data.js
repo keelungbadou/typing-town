@@ -531,9 +531,9 @@ export const TOWN_LANDMARKS = [
     bonusType: "combo",
     isFarm: true,
     shopItems: [
-      { id: "wheat_seed", nameZh: "小麥種子", nameEn: "Wheat Seed", price: 20, emoji: "🌾", descZh: "進田每句 +35%｜60秒", isSeed: true, cropId: "wheat_crop", growSec: 60, typingBoostPct: 35 },
-      { id: "corn_seed", nameZh: "玉米種子", nameEn: "Corn Seed", price: 32, emoji: "🌽", descZh: "進田每句 +25%｜90秒", isSeed: true, cropId: "corn_crop", growSec: 90, typingBoostPct: 25 },
-      { id: "berry_seed", nameZh: "草莓種子", nameEn: "Berry Seed", price: 45, emoji: "🍓", descZh: "進田每句 +20%｜120秒", isSeed: true, cropId: "berry_crop", growSec: 120, typingBoostPct: 20 },
+      { id: "wheat_seed", nameZh: "小麥種子", nameEn: "Wheat Seed", price: 20, emoji: "🌾", descZh: "打字照顧每詞 +35%｜3次收成", isSeed: true, cropId: "wheat_crop", growSec: 60, typingBoostPct: 35 },
+      { id: "corn_seed", nameZh: "玉米種子", nameEn: "Corn Seed", price: 32, emoji: "🌽", descZh: "打字照顧每詞 +25%｜4次收成", isSeed: true, cropId: "corn_crop", growSec: 90, typingBoostPct: 25 },
+      { id: "berry_seed", nameZh: "草莓種子", nameEn: "Berry Seed", price: 45, emoji: "🍓", descZh: "打字照顧每詞 +20%｜5次收成", isSeed: true, cropId: "berry_crop", growSec: 120, typingBoostPct: 20 },
     ],
     greetings: {
       zh: {
@@ -765,6 +765,20 @@ export const DECOR_SHOP_ITEMS = [
   { type: "fox", nameZh: "小紅狐", emoji: "🦊", price: 140 },
   { type: "sheep", nameZh: "綿羊", emoji: "🐑", price: 130 },
   { type: "deer", nameZh: "小鹿", emoji: "🦌", price: 150 },
+];
+
+// 農田照顧詞彙庫（純打字推進成長進度，洗牌抽取不重複）
+export const FARM_CARE_TERMS = [
+  "澆水", "灌溉", "鬆土", "除草", "施肥",
+  "捉蟲", "播種", "培土", "修剪", "搭架",
+  "疏果", "透氣", "曬太陽", "覆蓋稻草", "檢查土壤",
+  "補充養分", "均勻灑水", "拔除雜草", "疏通水溝", "細心照料",
+  "晨間澆灌", "傍晚補水", "翻鬆泥土", "整理田埂", "有機堆肥",
+  "預防蟲害", "調整日照", "通風透氣", "滋養根部", "扶正嫩芽",
+  "清除落葉", "保護幼苗", "插立竹竿", "引導藤蔓", "觀察發芽",
+  "測試濕度", "排水防淹", "修剪枯葉", "輕輕覆土", "保持濕潤",
+  "增加日照", "紀錄生長", "除掉枯枝", "細心灌溉", "愛護作物",
+  "鬆開板結", "撒下花肥", "整理菜圃", "拍去蟲卵", "灌溉清泉",
 ];
 
 export const TOWN_QUESTS = [

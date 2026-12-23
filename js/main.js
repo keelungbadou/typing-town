@@ -4,6 +4,7 @@ import {
   DIFFICULTY_META,
   FARM_PLOT_PRICES,
   FARM_PLOT_COORDS,
+  FARM_CARE_TERMS,
   GODZILLA_CHANTS,
   GODZILLA_CHANTS_EN,
   TOWN_LANDMARKS,
@@ -2040,25 +2041,31 @@ async function loadMailInboxView() {
   }
 }
 
-function getCropGrowthInfo(slot, now = Date.now()) {
+function getCropGrowthInfo(slot) {
   const seed = ALL_SHOP_ITEMS.find((x) => x.id === slot?.seedId);
   const crop = ALL_SHOP_ITEMS.find((x) => x.id === slot?.cropId);
-  const totalMs = (seed?.growSec || 60) * 1000;
-  const elapsed = Math.max(0, now - (slot?.plantedAt || now));
-  const timePct = Math.min(100, (elapsed / totalMs) * 100);
   const bonusPct = Math.max(0, Number(slot?.bonusPct || 0));
-  const pct = Math.min(100, Math.round(timePct + bonusPct));
+  const pct = Math.min(100, Math.round(bonusPct));
   const boostPct = Number(seed?.typingBoostPct || 25);
   const remPct = Math.max(0, 100 - pct);
   const ready = pct >= 100;
-  return { seed, crop, totalMs, elapsed, timePct, bonusPct, boostPct, pct, remPct, ready };
+  return { seed, crop, totalMs: 0, elapsed: 0, timePct: 0, bonusPct, boostPct, pct, remPct, ready };
 }
 
+let _farmTermBag = [];
 function pickRandomFarmSentence() {
-  const farmLm = getLandmarkByKey("farm");
-  const lv = getAutoDifficulty();
-  const pool = farmLm?.typingGoals?.zh?.[lv] || farmLm?.typingGoals?.zh?.[1] || ["大風車轉轉"];
-  return pool[Math.floor(Math.random() * pool.length)] || "大風車轉轉";
+  const src = Array.isArray(FARM_CARE_TERMS) && FARM_CARE_TERMS.length ? FARM_CARE_TERMS : ["澆水", "灌溉", "鬆土", "除草", "施肥"];
+  if (_farmTermBag.length === 0) {
+    _farmTermBag = src.slice();
+    for (let i = _farmTermBag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [_farmTermBag[i], _farmTermBag[j]] = [_farmTermBag[j], _farmTermBag[i]];
+    }
+    if (_farmTermBag.length > 1 && _farmTermBag[_farmTermBag.length - 1] === fieldGoalSentence) {
+      [_farmTermBag[0], _farmTermBag[_farmTermBag.length - 1]] = [_farmTermBag[_farmTermBag.length - 1], _farmTermBag[0]];
+    }
+  }
+  return _farmTermBag.pop() || "澆水";
 }
 
 function closeFieldPlotModal() {
@@ -2111,11 +2118,11 @@ function renderFieldPlotModal() {
 
   if (!fieldGoalSentence) fieldGoalSentence = pickRandomFarmSentence();
   bodyEl.innerHTML = `
-    <div class="tt-field-status"><span>${info.crop?.emoji || "🌱"} ${escapeHtml(info.crop?.nameZh || "作物")} 成長中</span><span style="color:#3d7a6e;">${info.pct}%（每句 +${info.boostPct}%）</span></div>
+    <div class="tt-field-status"><span>${info.crop?.emoji || "🌱"} ${escapeHtml(info.crop?.nameZh || "作物")} 成長中</span><span style="color:#3d7a6e;">${info.pct}%（每詞 +${info.boostPct}%）</span></div>
     <div class="tt-field-bar"><div class="tt-field-fill" style="width:${info.pct}%;"></div></div>
     <div class="tt-field-goal">${escapeHtml(fieldGoalSentence)}</div>
   `;
-  if (inputEl) inputEl.placeholder = "打上面的句子加速…";
+  if (inputEl) inputEl.placeholder = `打出「${fieldGoalSentence}」照顧作物…`;
 }
 
 function openFieldPlotModal(idx) {
@@ -2191,7 +2198,7 @@ async function handleFieldTypingSubmit(rawValue) {
     await saveProfile(profile);
     plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
     $("fieldTypingInput").value = "";
-    fb.textContent = `🌱 已種下「${seed.nameZh}」！打出句子就能讓它飛快長大～`;
+    fb.textContent = `🌱 已種下「${seed.nameZh}」！打出農務詞照顧它就會長大～`;
     fb.classList.remove("is-err");
     renderFieldPlotModal();
     return;
@@ -2232,7 +2239,7 @@ async function handleFieldTypingSubmit(rawValue) {
     $("fieldTypingInput").value = "";
     fb.textContent = afterInfo.ready
       ? `🎉 +${info.boostPct}%！作物成熟囉，快打「收成」！`
-      : `💧 太棒啦！成長 +${info.boostPct}%（目前 ${afterInfo.pct}%），獎勵 +6🪙、+6XP！`;
+      : `💧 ${val}成功！成長 +${info.boostPct}%（目前 ${afterInfo.pct}%），獎勵 +6🪙、+6XP！`;
     fb.classList.remove("is-err");
     renderFieldPlotModal();
     return;
@@ -2243,7 +2250,7 @@ async function handleFieldTypingSubmit(rawValue) {
     fb.classList.add("is-err");
     return;
   }
-  fb.textContent = `請打出「${fieldGoalSentence}」就能幫作物加速長大喔！`;
+  fb.textContent = `請打出「${fieldGoalSentence}」照顧作物讓它長大喔！`;
   fb.classList.add("is-err");
 }
 
@@ -2308,7 +2315,7 @@ function renderFarmPlots(typed = "") {
     const stageIco = ready ? (crop?.emoji || "🌾") : pct >= 65 ? "🌿" : pct >= 30 ? "🌱" : "🌰";
     const stageLabel = ready
       ? `<span class="tt-cmd-chip">收成</span>`
-      : `<span>成長 ${pct}%</span><small style="opacity:.75;">田裡打字加速</small>`;
+      : `<span>成長 ${pct}%</span><small style="opacity:.75;">進田打字照顧</small>`;
     const hl = ready && norm && "收成".startsWith(norm);
     cards.push(`
       <div class="tt-farm-card ${ready ? "is-ready" : ""}${hl ? " is-match" : ""}">
@@ -5500,6 +5507,47 @@ function wireAppConfirmModal() {
   document.addEventListener("contextmenu", (e) => {
     if (profile?.role !== "admin") e.preventDefault();
   });
+
+  // Caps Lock & Full-width ASCII/space live typing warning banner
+  let imeWarnEl = document.getElementById("imeWarnBanner");
+  if (!imeWarnEl) {
+    imeWarnEl = document.createElement("div");
+    imeWarnEl.id = "imeWarnBanner";
+    imeWarnEl.className = "tt-ime-warn hidden";
+    imeWarnEl.setAttribute("role", "status");
+    imeWarnEl.setAttribute("aria-live", "polite");
+    document.body.appendChild(imeWarnEl);
+  }
+  const FULLWIDTH_RE = /[\u3000\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]/;
+  let lastCapsOn = false;
+  const isTextInputEl = (el) => Boolean(el && el.tagName === "INPUT" && (el.type === "text" || el.type === "password" || el.type === "search" || !el.type));
+  const refreshImeWarn = (el = document.activeElement) => {
+    if (!imeWarnEl) return;
+    if (!isTextInputEl(el)) {
+      imeWarnEl.classList.add("hidden");
+      return;
+    }
+    const msgs = [];
+    if (lastCapsOn) msgs.push("⚠️ 大寫鎖定（Caps Lock）已開啟，按一下切回小寫");
+    if (el.type !== "password" && FULLWIDTH_RE.test(String(el.value || ""))) {
+      msgs.push("⚠️ 偵測到「全形」英數或空白，按 Shift + Space 切回半形");
+    }
+    if (msgs.length > 0) {
+      imeWarnEl.textContent = msgs.join(" ｜ ");
+      imeWarnEl.classList.remove("hidden");
+    } else {
+      imeWarnEl.classList.add("hidden");
+    }
+  };
+  const onModKey = (e) => {
+    if (typeof e.getModifierState === "function") lastCapsOn = Boolean(e.getModifierState("CapsLock"));
+    refreshImeWarn(document.activeElement);
+  };
+  window.addEventListener("keydown", onModKey, true);
+  window.addEventListener("keyup", onModKey, true);
+  document.addEventListener("input", (e) => refreshImeWarn(e.target), true);
+  document.addEventListener("focusin", (e) => refreshImeWarn(e.target), true);
+  document.addEventListener("focusout", () => { imeWarnEl?.classList.add("hidden"); }, true);
 
   $("aiProvider").addEventListener("change", syncAiBaseUrlField);
   $("btnSaveAiKey").addEventListener("click", () => {
