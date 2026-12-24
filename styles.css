@@ -418,7 +418,7 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   padding: 10px 13px;
   margin-bottom: 10px;
 }
-.tt-npc-reply { margin: 0; font-size: 0.96rem; line-height: 1.55; font-weight: 500; }
+.tt-npc-reply { margin: 0; font-size: 1.16rem; line-height: 1.7; font-weight: 500; }
 .tt-zh-sub {
   margin: 4px 0 0;
   font-size: 0.78rem;

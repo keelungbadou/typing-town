@@ -792,6 +792,7 @@ const PAIRED_EDU_ZH_TIERS = {};
 const PAIRED_EDU_EN_TIERS = {};
 export const SOCIAL_QUIZ_BY_GRADE = {};
 export const SCIENCE_QUIZ_BY_GRADE = {};
+export const SAA_CONCEPT_BANKS = { zh: {}, math: {}, en: {}, science: {} };
 
 function replaceObj(target, src) {
   for (const k of Object.keys(target)) delete target[k];
@@ -819,8 +820,12 @@ export function initQuestionBanks() {
     fetchJson("./questions/town_prompts.json"),
     fetchJson("./questions/social_g36.json"),
     fetchJson("./questions/science_g36.json"),
+    fetchJson("./questions/saa_concepts_zh.json"),
+    fetchJson("./questions/saa_concepts_math.json"),
+    fetchJson("./questions/saa_concepts_en.json"),
+    fetchJson("./questions/saa_concepts_science.json"),
   ])
-    .then(([clozeZh, clozeEn, zhPractice, eduScenarios, paired, prompts, socialG36, scienceG36]) => {
+    .then(([clozeZh, clozeEn, zhPractice, eduScenarios, paired, prompts, socialG36, scienceG36, cZh, cMath, cEn, cSci]) => {
       hydrateTextbookCloze(clozeZh, clozeEn);
       hydrateZhPractice(zhPractice);
       hydrateEduScenarios(eduScenarios);
@@ -838,6 +843,10 @@ export function initQuestionBanks() {
       replaceArr(RENT_TYPING_SENTENCES_EN, prompts?.rentSentencesEn);
       replaceObj(SOCIAL_QUIZ_BY_GRADE, socialG36);
       replaceObj(SCIENCE_QUIZ_BY_GRADE, scienceG36);
+      replaceObj(SAA_CONCEPT_BANKS.zh, cZh);
+      replaceObj(SAA_CONCEPT_BANKS.math, cMath);
+      replaceObj(SAA_CONCEPT_BANKS.en, cEn);
+      replaceObj(SAA_CONCEPT_BANKS.science, cSci);
       return true;
     })
     .catch((err) => {
@@ -962,6 +971,54 @@ function chooseSubjectForShop(shopKey) {
   return Math.random() < 0.5 ? "social" : "science";
 }
 
+function chooseConceptSubjectForShop(shopKey) {
+  if (["market", "station"].includes(shopKey)) return Math.random() < 0.7 ? "math" : "zh";
+  if (["fountain", "farm", "gazebo", "bakery"].includes(shopKey)) return Math.random() < 0.7 ? "science" : "zh";
+  return Math.random() < 0.5 ? "zh" : (Math.random() < 0.5 ? "math" : "science");
+}
+
+function pickConceptQuizReply({ subject, grade, isExactMatch, weakChars, meta, independent }) {
+  const bank = SAA_CONCEPT_BANKS[subject];
+  const gKey = String([3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3);
+  const pool = Array.isArray(bank?.[gKey]) && bank[gKey].length ? bank[gKey] : [];
+  if (!pool.length) return null;
+  const item = drawFromBag(_clozeBags, `concept:${subject}:${gKey}`, pool);
+  const isEnSubj = subject === "en";
+  const praise = isExactMatch ? drawFromBag(_praiseBags, isEnSubj ? "en" : "zh", PRAISE_REPLY_POOL[isEnSubj ? "en" : "zh"]) : "";
+  const labelMap = { zh: "國語概念題", math: "數學概念題", en: "英語概念題", science: "自然概念題" };
+  const prompt = `${item.q}${item.hint ? `（提示：${item.hint}）` : ""}`;
+  if (independent) {
+    return {
+      source: "local",
+      npcReply: praise ? `${praise} ${prompt}` : prompt,
+      npcReplyZh: "",
+      mood: "happy",
+      typingGoal: {
+        kind: "cloze",
+        answer: item.answer,
+        sentence: item.answer,
+        zhSub: "",
+        knowledge: item.knowledge || "",
+        focusChars: [],
+      },
+      bonusTip: `${labelMap[subject] || "概念題"} · 附解析 +5🪙 / +6 XP${isEnSubj ? "（英文 ×1.2）" : ""}`,
+    };
+  }
+  return {
+    source: "local",
+    npcReply: praise ? `${praise} ${prompt}` : prompt,
+    npcReplyZh: "",
+    mood: "happy",
+    typingGoal: {
+      sentence: item.answer,
+      zhSub: "",
+      knowledge: item.knowledge || "",
+      focusChars: weakChars.slice(0, 2),
+    },
+    bonusTip: `${meta.label} · ${labelMap[subject] || "概念題"}（附解析）· +${isEnSubj ? Math.round(meta.baseCoins * 1.2) : meta.baseCoins} 🪙${isEnSubj ? "（英文 ×1.2）" : ""}`,
+  };
+}
+
 function drawFromBag(bags, key, list) {
   if (!bags[key] || bags[key].length === 0) {
     const bag = list.map((_, i) => i);
@@ -986,6 +1043,10 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
   if (isEduMode && !quick) {
     const useScenario = Math.random() < 0.5;
     if (isEn) {
+      if (Math.random() < 0.22) {
+        const cEn = pickConceptQuizReply({ subject: "en", grade: g, isExactMatch, weakChars, meta, independent: true });
+        if (cEn) return cEn;
+      }
       if (useScenario && EDU_SCENARIOS_EN[landmark.key]?.length) {
         const sc = drawFromBag(_clozeBags, `sc:${landmark.key}:en`, EDU_SCENARIOS_EN[landmark.key]);
         const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
@@ -1067,6 +1128,12 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
           },
           bonusTip: `修辭造句挑戰 · 獨立思考 +5🪙 / +6 XP`,
         };
+      }
+      // 約 22% 機率穿插學力檢測概念類似題（附解析：國語／數學／自然）
+      if (Math.random() < 0.22) {
+        const cSubj = chooseConceptSubjectForShop(landmark.key);
+        const cReply = pickConceptQuizReply({ subject: cSubj, grade: g, isExactMatch, weakChars, meta, independent: true });
+        if (cReply) return cReply;
       }
       // 約 28% 機率穿插 108 課綱社會／自然小挑戰（依商店主題加權）
       if (Math.random() < 0.28) {
@@ -1166,6 +1233,10 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
   const useCloze = !quick && Math.random() < 0.35;
 
   if (isEn) {
+    if (!quick && Math.random() < 0.22) {
+      const cEn = pickConceptQuizReply({ subject: "en", grade: g, isExactMatch, weakChars, meta, independent: isEduMode });
+      if (cEn) return cEn;
+    }
     if (useCloze) {
       const clozePoolEn = getClozePoolForShop(g, landmark.key, true);
       if (clozePoolEn.length) {
@@ -1199,6 +1270,12 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
   }
 
   if (useCloze) {
+    // 3 年級也穿插學力檢測概念類似題（附解析：國語／數學／自然）
+    if (Math.random() < 0.22) {
+      const cSubj = chooseConceptSubjectForShop(landmark.key);
+      const cReply = pickConceptQuizReply({ subject: cSubj, grade: g, isExactMatch, weakChars, meta, independent: false });
+      if (cReply) return cReply;
+    }
     // 3 年級也穿插 108 課綱社會／自然小挑戰（短詞輸入友善設計）
     if (Math.random() < 0.28) {
       const subj = chooseSubjectForShop(landmark.key);

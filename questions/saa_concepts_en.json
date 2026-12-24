@@ -1,0 +1,130 @@
+{
+  "3": [
+    {
+      "q": "【英文對話】朋友問你「How are you?」，最有禮貌又常見的回答是？（請打完整英文：I'm fine.）",
+      "answer": "I'm fine.",
+      "hint": "我很好。",
+      "knowledge": "解析：「How are you?」問近況，回答「I'm fine. / I'm great.」都很自然；「I'm ten.」則是回答年齡。"
+    },
+    {
+      "q": "【顏色表達】蘋果通常是紅色的，英文「它是紅色的。」怎麼寫？",
+      "answer": "It's red.",
+      "hint": "It's ___.",
+      "knowledge": "解析：回答「What color is it?」時，用「It's + 顏色.」句型。"
+    },
+    {
+      "q": "【數字拼字】請打出數字 12 的英文單字。",
+      "answer": "twelve",
+      "hint": "tw____",
+      "knowledge": "解析：11 是 eleven、12 是 twelve，這兩個不加 -teen，特別容易考喔！"
+    },
+    {
+      "q": "【日常名詞】「我有一枝鉛筆。」請補上單字：I have a ______.",
+      "answer": "pencil",
+      "hint": "鉛筆",
+      "knowledge": "解析：pencil 是鉛筆，pen 是原子筆，ruler 是尺，eraser 是橡皮擦。"
+    },
+    {
+      "q": "【疑問詞】問別人名字要說「What's your ______?」",
+      "answer": "name",
+      "hint": "名字",
+      "knowledge": "解析：「What's your name?」意思是「你叫什麼名字？」，回答用「My name is ...」。"
+    }
+  ],
+  "4": [
+    {
+      "q": "【數字表達】「Open your book to page ______ .」把課本翻到第 32 頁（請打英文數字）。",
+      "answer": "thirty-two",
+      "hint": "thirty + two",
+      "knowledge": "解析：英文 21～99 的十位與個位中間要加連字號（-），如 thirty-two、twenty-five。"
+    },
+    {
+      "q": "【年齡問答】別人問「How old are you?」，請打出正確的回答句「I'm ten ______ old.」。",
+      "answer": "years",
+      "hint": "記得加 s",
+      "knowledge": "解析：10 歲以上複數要寫 years old（只有 1 歲是 one year old）。"
+    },
+    {
+      "q": "【所有格】「Whose book is it?」如果書是爸爸的，英文怎麼答？（It's Dad's.）",
+      "answer": "It's Dad's.",
+      "hint": "名詞後加 's",
+      "knowledge": "解析：英文中在人名或稱謂後加上「's」表示「……的」，如 Dad's＝爸爸的。"
+    },
+    {
+      "q": "【疑問詞辨析】問「這是誰的雨傘？」開頭要用哪個疑問詞？（Whose／Where）",
+      "answer": "Whose",
+      "hint": "「誰的」",
+      "knowledge": "解析：Whose 問「誰的（所有權）」；Where 問「哪裡（地點）」。"
+    },
+    {
+      "q": "【天氣句型】下雨天想說「今天是雨天。」，請補上形容詞：It's ______ today.",
+      "answer": "rainy",
+      "hint": "rain 加上 y",
+      "knowledge": "解析：sunny（晴朗）、rainy（下雨）、windy（刮風）、cloudy（多雲）都常搭配「It's + 天氣形容詞.」。"
+    }
+  ],
+  "5": [
+    {
+      "q": "【節日文化】「What do you usually do on Halloween?」填入萬聖節活動：trick-or-______.",
+      "answer": "treating",
+      "hint": "不給糖就搗蛋",
+      "knowledge": "解析：go trick-or-treating 是萬聖節活動；立蛋（stand an egg）是端午節；康乃馨（carnations）是母親節！"
+    },
+    {
+      "q": "【日期說法】聖誕節（Christmas）是在 12 月 25 日，英文「December」的意思是幾月？",
+      "answer": "12月",
+      "hint": "一年最後一個月",
+      "knowledge": "解析：December 是十二月（縮寫 Dec.），Christmas 是 December 25th。"
+    },
+    {
+      "q": "【動詞時態】「Yesterday I ______ to the park.」填入 go 的過去式。",
+      "answer": "went",
+      "hint": "不規則變化",
+      "knowledge": "解析：句首有 Yesterday（昨天）代表過去式，go 的過去式是不規則變化 went。"
+    },
+    {
+      "q": "【形容詞比較】「The elephant is ______ than the cat.」填入 big 的比較級。",
+      "answer": "bigger",
+      "hint": "雙寫 g 再加 er",
+      "knowledge": "解析：單音節且字尾為「短母音＋子音」的形容詞（big, hot, thin），字尾要重複一次再加 er。"
+    },
+    {
+      "q": "【頻率副詞】「她每天都吃早餐。」She ______ eats breakfast.",
+      "answer": "always",
+      "hint": "100% 總是",
+      "knowledge": "解析：頻率從高到低為 always（總是）> usually（通常）> often（時常）> sometimes（有時）> never（從不）。"
+    }
+  ],
+  "6": [
+    {
+      "q": "【購物表達】「How ______ is this jacket?」問衣服「多少錢」應該填入什麼字？",
+      "answer": "much",
+      "hint": "How much / How many",
+      "knowledge": "解析：問價格或不可數名詞用 How much；問可數名詞數量用 How many。"
+    },
+    {
+      "q": "【未來計畫】「I am going ______ visit my grandma.」填入正確的介系詞／不定詞符號。",
+      "answer": "to",
+      "hint": "be going ___ + 原形動詞",
+      "knowledge": "解析：「be going to + 原形動詞」表示即將進行的計畫，等同於「will + 原形動詞」。"
+    },
+    {
+      "q": "【介系詞搭配】「We have English class ______ Monday.」星期幾前面要用哪個介系詞？",
+      "answer": "on",
+      "hint": "in / on / at",
+      "knowledge": "解析：時間介系詞口訣：特定日期／星期用 on；月份／季節／年用 in；幾點鐘用 at。"
+    },
+    {
+      "q": "【數量詞】「六百元」的英文怎麼寫？six ______ dollars",
+      "answer": "hundred",
+      "hint": "百",
+      "knowledge": "解析：前面有明確數字時，hundred 不加 s（如 six hundred dollars）。"
+    },
+    {
+      "q": "【閱讀理解】If Peggy has 100 dollars, she wants noodles (45) and soup (35). How much change does she get?",
+      "answer": "20",
+      "hint": "100 − (45 + 35)",
+      "knowledge": "解析：麵 45 ＋ 湯 35 ＝ 80 元；100 − 80 ＝ 20 元（change 在購物語境中意思是「找零」）。"
+    }
+  ]
+}
