@@ -726,8 +726,8 @@ export const DECOR_SHOP_ITEMS = [
   { type: "rock", nameZh: "青苔石", emoji: "🪨", price: 30 },
   { type: "signpost", nameZh: "路標", emoji: "🪧", price: 60 },
   { type: "fence", nameZh: "木柵欄", emoji: "🚧", price: 35 },
-  { type: "hangLantern", nameZh: "吊燈架", emoji: "🏮", price: 75 },
-  { type: "lamp", nameZh: "街燈", emoji: "💡", price: 80 },
+  { type: "hangLantern", nameZh: "吊燈架", emoji: "🏮", price: 75, lightDesc: "夜間中範圍照明" },
+  { type: "lamp", nameZh: "街燈", emoji: "💡", price: 110, lightDesc: "夜間大範圍照明" },
   { type: "beehive", nameZh: "蜂窩", emoji: "🍯", price: 90 },
   // 動物
   { type: "rabbit", nameZh: "小兔子", emoji: "🐰", price: 110 },

@@ -2316,6 +2316,25 @@
     const stageEl = containerEl.querySelector(".plaza-stage");
     const canvas = containerEl.querySelector(".plaza-canvas");
     const labelsLayer = containerEl.querySelector(".plaza-labels-layer");
+    const nightCanvas = document.createElement("canvas");
+    nightCanvas.className = "plaza-night-vision-canvas";
+    nightCanvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none;";
+    if (labelsLayer && labelsLayer.parentNode) {
+      labelsLayer.parentNode.insertBefore(nightCanvas, labelsLayer);
+    } else if (stageEl) {
+      stageEl.appendChild(nightCanvas);
+    }
+    const nightCtx = nightCanvas.getContext("2d");
+    let currentNightAmt = 0;
+    let playerGuideUfo = null; // { phase: "active" | "out", secLeft, t, ufoGroup, beam, ufoWrapEl, ufoMsgEl, exitX, exitZ, dir }
+    let lastDarkGagAt = 0;
+    const DARK_NIGHT_QUIPS = [
+      "🌙 好黑喔…我現在是北宋陸佃在映月讀書嗎？",
+      "🌙 沒裝燈耶！難道要學南齊江泌爬屋頂追月亮？",
+      "🌙 伸手不見五指，快買街燈或吊燈架啦！",
+      "🌙 連螢火蟲都迷路了…還是花錢請外星人照路吧！",
+    ];
+    const LAMP_LIGHT_RADII = { hangLantern: 13.5, lamp: 23.0 };
     const ctrlRoot = opts.controlsRoot || containerEl;
     const resetBtn = ctrlRoot.querySelector("[data-reset-view]") || containerEl.querySelector(".plaza-reset-btn");
     const editBtn = ctrlRoot.querySelector("[data-edit-scene]") || containerEl.querySelector(".plaza-edit-btn");
@@ -6333,16 +6352,18 @@
       }
 
       scene.background.copy(cSky);
+      currentNightAmt = nightAmt;
       lights.key.color.copy(cKey);
-      lights.key.intensity = 2.75 * (1 - nightAmt * 0.6) + sunsetAmt * 0.25;
-      lights.fill.intensity = 0.95 * (1 - nightAmt * 0.58);
-      lights.sky.intensity = 0.52 * (1 - nightAmt * 0.55);
+      lights.key.intensity = 2.75 * (1 - nightAmt * 0.78) + sunsetAmt * 0.25;
+      lights.fill.intensity = 0.95 * (1 - nightAmt * 0.78);
+      lights.sky.intensity = 0.52 * (1 - nightAmt * 0.74);
       updateDynamicSunShadows(h, nightAmt, sunsetAmt);
       shadowForceDirty = true;
       P3.PAPER_LIGHT.leak.value.copy(cLeak);
-      P3.PAPER_LIGHT.trans.value = 0.26 * (1 - nightAmt * 0.7);
+      P3.PAPER_LIGHT.trans.value = 0.26 * (1 - nightAmt * 0.78);
       starMat.opacity = Math.max(0, (nightAmt - 0.35) / 0.65);
       starGroup.visible = starMat.opacity > 0.01;
+      if (typeof notifyNightVisionState === "function") notifyNightVisionState();
 
       const windowGlow = 0.22 + nightAmt * 1.45 + sunsetAmt * 0.65;
       for (let i = 0; i < glowMeshes.length; i++) glowMeshes[i]?.userData?.setGlow?.(windowGlow);
@@ -6997,6 +7018,7 @@
       selectedPropId = "";
       updateEditorUI();
       if (typeof renderEditorPalette === "function") renderEditorPalette();
+      if (typeof notifyNightVisionState === "function") notifyNightVisionState();
     };
 
     const addPropFromCatalog = (type, customPos = null) => {
@@ -7015,6 +7037,7 @@
       saveSceneEdits();
       if (editMode) selectProp(id);
       if (typeof renderEditorPalette === "function") renderEditorPalette();
+      if (typeof notifyNightVisionState === "function") notifyNightVisionState();
       return rec;
     };
 
@@ -7083,7 +7106,9 @@
           const priceTag = ownedBiz
             ? `<span class="plaza-ed-price">已蓋 1/1</span>`
             : (isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`);
-          const rentTag = ri && !ownedBiz ? `<span class="plaza-ed-rent">租+${ri.rent}/${ri.steps || 3}詞</span>` : "";
+          const rentTag = ri && !ownedBiz
+            ? `<span class="plaza-ed-rent">租+${ri.rent}/${ri.steps || 3}詞</span>`
+            : (type === "lamp" ? `<span class="plaza-ed-rent">夜間大照明</span>` : (type === "hangLantern" ? `<span class="plaza-ed-rent">夜間中照明</span>` : ""));
           return `<button type="button" class="plaza-ed-add-btn${ownedBiz ? " is-owned-cap" : ""}" data-add-prop="${type}" title="${ownedBiz ? `${name}（營業建築限蓋 1 間）` : `新增${name}${ri ? `（打字 ${ri.steps || 3} 詞結算，首輪 +${ri.rent} 金幣、+${ri.xp} XP，限蓋 1 間）` : ""}`}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}${rentTag}</button>`;
         }).join("");
       }
@@ -7995,6 +8020,99 @@
       document.body.appendChild(el);
       playerTrainMemorialEl = el;
     };
+    const disposeGuideUfo = () => {
+      if (!playerGuideUfo) return;
+      const gu = playerGuideUfo;
+      playerGuideUfo = null;
+      if (gu.ufoGroup) {
+        world.remove(gu.ufoGroup);
+        gu.ufoGroup.traverse((o) => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) {
+            const ms = Array.isArray(o.material) ? o.material : [o.material];
+            ms.forEach((m) => m.dispose?.());
+          }
+        });
+      }
+      if (gu.ufoWrapEl?.parentNode) gu.ufoWrapEl.parentNode.removeChild(gu.ufoWrapEl);
+      notifyNightVisionState();
+    };
+    const getNightVisionState = () => {
+      let lampCount = 0;
+      let lanternCount = 0;
+      editableProps.forEach((rec) => {
+        if (!rec?.group?.visible) return;
+        if (rec.type === "lamp") lampCount += 1;
+        else if (rec.type === "hangLantern") lanternCount += 1;
+      });
+      const guideUfoSecLeft = (playerGuideUfo && playerGuideUfo.phase === "active")
+        ? Math.max(0, Math.ceil(playerGuideUfo.secLeft))
+        : 0;
+      return {
+        nightAmt: currentNightAmt,
+        isNight: currentNightAmt >= 0.55,
+        lampCount,
+        lanternCount,
+        totalLamps: lampCount + lanternCount,
+        guideUfoSecLeft,
+      };
+    };
+    const notifyNightVisionState = () => {
+      if (typeof opts.onNightStateChange === "function") {
+        try { opts.onNightStateChange(getNightVisionState()); } catch {}
+      }
+    };
+    const activateAlienGuideLight = (durationSec = 90, paidCoins = null) => {
+      const addSec = Math.max(20, Number(durationSec) || 90);
+      const feeNote = (paidCoins !== null && paidCoins > 0) ? `成交 ${paidCoins} 🪙！` : "";
+      if (playerGuideUfo && playerGuideUfo.phase === "active") {
+        playerGuideUfo.secLeft += addSec;
+        if (playerGuideUfo.ufoMsgEl) {
+          playerGuideUfo.ufoMsgEl.textContent = `🔦 ${feeNote}已續時照明！剩 ${Math.ceil(playerGuideUfo.secLeft)} 秒`;
+        }
+        notifyNightVisionState();
+        wake();
+        return getNightVisionState();
+      }
+      disposeGuideUfo();
+      const me = (myIndex >= 0 && dolls[myIndex]) ? dolls[myIndex] : dolls[0];
+      const px = me ? me.root.position.x : 0;
+      const pz = me ? me.root.position.z : 2;
+      const { ufoGroup, beam, cageGroup } = buildAlienUfoAndCage(false);
+      cageGroup.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          const ms = Array.isArray(o.material) ? o.material : [o.material];
+          ms.forEach((m) => m.dispose?.());
+        }
+      });
+      ufoGroup.position.set(px - 18, 15, pz - 4);
+      beam.visible = true;
+      beam.scale.set(1.35, 1.05, 1.35);
+      world.add(ufoGroup);
+      const ufoWrapEl = document.createElement("div");
+      ufoWrapEl.className = "plaza-ufo-wrap";
+      ufoWrapEl.innerHTML = `<div class="plaza-ufo-bubble"><span class="plaza-ufo-badge">🛸 外星導引燈</span><span class="plaza-ufo-msg">🔦 ${feeNote}開燈照路囉！江泌別爬屋頂啦～</span></div>`;
+      labelsLayer.appendChild(ufoWrapEl);
+      playerGuideUfo = {
+        phase: "active",
+        secLeft: addSec,
+        t: 0,
+        lastMsgSec: -1,
+        ufoGroup,
+        beam,
+        ufoWrapEl,
+        ufoMsgEl: ufoWrapEl.querySelector(".plaza-ufo-msg"),
+        exitX: px,
+        exitZ: pz,
+        dir: Math.random() < 0.5 ? 1 : -1,
+      };
+      playPaperSfx("pop");
+      notifyNightVisionState();
+      wake();
+      return getNightVisionState();
+    };
+
     const disposeRescueUfo = () => {
       if (!playerTrainRescueUfo) return;
       const ru = playerTrainRescueUfo;
@@ -11809,6 +11927,177 @@
         }
       }
 
+      // Animate & project Alien Guide Spotlight UFO (hired at night to light the player's path!)
+      if (playerGuideUfo) {
+        const gu = playerGuideUfo;
+        const me = (myIndex >= 0 && dolls[myIndex]) ? dolls[myIndex] : dolls[0];
+        if (gu.phase === "active") {
+          gu.t += dt;
+          gu.secLeft -= dt;
+          const tx = me ? me.root.position.x : gu.exitX;
+          const tz = me ? me.root.position.z : gu.exitZ;
+          gu.exitX = tx;
+          gu.exitZ = tz;
+          const lerpK = Math.min(1, dt * 4.2);
+          gu.ufoGroup.position.x += (tx - gu.ufoGroup.position.x) * lerpK;
+          gu.ufoGroup.position.z += (tz - gu.ufoGroup.position.z) * lerpK;
+          gu.ufoGroup.position.y += ((7.2 + Math.sin(elapsed * 2.8) * 0.22) - gu.ufoGroup.position.y) * Math.min(1, dt * 3.5);
+          gu.ufoGroup.rotation.y += dt * 1.4;
+          gu.ufoGroup.rotation.z = Math.sin(elapsed * 3.2) * 0.06;
+          if (gu.beam?.material) {
+            gu.beam.material.opacity = currentNightAmt >= 0.4 ? (0.28 + Math.sin(elapsed * 8) * 0.05) : 0.14;
+          }
+          const ceilSec = Math.max(0, Math.ceil(gu.secLeft));
+          if (gu.ufoMsgEl && ceilSec !== gu.lastMsgSec) {
+            gu.lastMsgSec = ceilSec;
+            gu.ufoMsgEl.textContent = gu.t < 4.5
+              ? `🔦 導引光線開啟！不用映月讀書啦（${ceilSec} 秒）`
+              : `🔦 外星照路中（剩 ${ceilSec} 秒）`;
+          }
+          if (gu.secLeft <= 0) {
+            gu.phase = "out";
+            gu.t = 0;
+            if (gu.beam) gu.beam.visible = false;
+            if (gu.ufoMsgEl) gu.ufoMsgEl.textContent = "🛸 時間到囉！買幾盞街燈比較省錢喔～";
+            notifyNightVisionState();
+          }
+        } else if (gu.phase === "out") {
+          gu.t += dt;
+          const p = Math.min(1, gu.t / 2.6);
+          const easeIn = p * p;
+          gu.ufoGroup.position.set(
+            gu.exitX + gu.dir * easeIn * 24 + Math.sin(gu.t * 4.8) * 1.1 * (1 - p),
+            7.2 + easeIn * 26,
+            gu.exitZ
+          );
+          gu.ufoGroup.rotation.z = -gu.dir * 0.25 * Math.min(1, p * 2.5);
+          gu.ufoGroup.rotation.y += dt * 2.5;
+          if (p >= 1) disposeGuideUfo();
+        }
+        if (playerGuideUfo) {
+          projVec.set(gu.ufoGroup.position.x, gu.ufoGroup.position.y + 2.35, gu.ufoGroup.position.z);
+          projVec.project(camera);
+          if (projVec.z <= 1) {
+            const padX = Math.min(180, stageW * 0.28);
+            const ux = Math.max(padX, Math.min(stageW - padX, Math.round((projVec.x * 0.5 + 0.5) * stageW * 2) * 0.5));
+            const uy = Math.max(92, Math.min(stageH - 80, Math.round((-projVec.y * 0.5 + 0.5) * stageH * 2) * 0.5));
+            gu.ufoWrapEl.style.opacity = "";
+            gu.ufoWrapEl.style.transform = `translate3d(${ux}px, ${uy}px, 0) translate(-50%, calc(-100% - 14px))`;
+          } else {
+            gu.ufoWrapEl.style.opacity = "0";
+          }
+        }
+      }
+
+      // Night-vision pitch-black darkness mask + perspective-accurate light cutouts for Lamps, Lanterns & Alien Guide Light!
+      if (nightCtx) {
+        if (currentNightAmt < 0.08 || stageW < 10 || stageH < 10) {
+          if (nightCanvas.style.display !== "none") nightCanvas.style.display = "none";
+        } else {
+          if (nightCanvas.style.display !== "block") nightCanvas.style.display = "block";
+          const nw = Math.max(1, Math.round(stageW * 0.5));
+          const nh = Math.max(1, Math.round(stageH * 0.5));
+          if (nightCanvas.width !== nw || nightCanvas.height !== nh) {
+            nightCanvas.width = nw;
+            nightCanvas.height = nh;
+          }
+          const darkFactor = editMode ? 0.44 : 0.90;
+          const baseAlpha = Math.min(0.92, currentNightAmt * darkFactor);
+          nightCtx.globalCompositeOperation = "source-over";
+          nightCtx.clearRect(0, 0, nw, nh);
+          nightCtx.fillStyle = `rgba(6, 10, 24, ${baseAlpha.toFixed(3)})`;
+          nightCtx.fillRect(0, 0, nw, nh);
+
+          const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+          const edgeVec = new THREE.Vector3();
+          const lightsToCut = [];
+          const pushWorldLight = (wx, wy, wz, worldR, strength = 1.0, tint = "") => {
+            projVec.set(wx, wy, wz).project(camera);
+            if (projVec.z > 1.02) return;
+            const sx = (projVec.x * 0.5 + 0.5) * nw;
+            const sy = (-projVec.y * 0.5 + 0.5) * nh;
+            edgeVec.set(wx + camRight.x * worldR, wy + camRight.y * worldR, wz + camRight.z * worldR).project(camera);
+            const ex = (edgeVec.x * 0.5 + 0.5) * nw;
+            const ey = (-edgeVec.y * 0.5 + 0.5) * nh;
+            const sr = Math.max(18, Math.hypot(ex - sx, ey - sy));
+            if (sx + sr < -20 || sx - sr > nw + 20 || sy + sr < -20 || sy - sr > nh + 20) return;
+            lightsToCut.push({ sx, sy, sr, strength, tint });
+          };
+
+          const myDollVis = isGameMode && myIndex >= 0 ? dolls[myIndex] : null;
+          let visibleLamps = 0;
+          editableProps.forEach((rec) => {
+            if (!rec?.group?.visible) return;
+            const rWorld = LAMP_LIGHT_RADII[rec.type];
+            if (!rWorld) return;
+            visibleLamps += 1;
+            const sc = Math.max(0.75, Math.min(1.5, rec.scale || 1));
+            const p = rec.group.position;
+            const tint = rec.type === "lamp" ? "rgba(255, 224, 150, 0.14)" : "rgba(255, 178, 102, 0.16)";
+            pushWorldLight(p.x, 1.8, p.z, rWorld * sc, 1.0, tint);
+          });
+
+          if (playerGuideUfo && playerGuideUfo.phase === "active") {
+            const gp = playerGuideUfo.ufoGroup.position;
+            pushWorldLight(gp.x, 1.2, gp.z, 18.5, 1.0, "rgba(130, 255, 212, 0.15)");
+          }
+
+          // Faint personal moonlight halo around the player (tiny when unlit, just enough to see their feet!)
+          if (myDollVis && myDollVis.root.visible) {
+            const mp = myDollVis.root.position;
+            pushWorldLight(mp.x, mp.y + 1.0, mp.z, 5.2, 0.80, "");
+            // Occasional hilarious historical moonlight-reading quip if pitch black with 0 lamps & no guide UFO!
+            if (
+              isGameMode &&
+              !opts.readOnly &&
+              !editMode &&
+              currentNightAmt >= 0.72 &&
+              visibleLamps === 0 &&
+              !playerGuideUfo &&
+              !playerRiverFall &&
+              !playerTrainLaunch &&
+              myDollVis.bubbleTimer <= 0 &&
+              elapsed - lastDarkGagAt > 18
+            ) {
+              lastDarkGagAt = elapsed;
+              if (myDollVis.bubbleEl) {
+                myDollVis.bubbleEl.textContent = DARK_NIGHT_QUIPS[Math.floor(Math.random() * DARK_NIGHT_QUIPS.length)];
+                myDollVis.bubbleEl.classList.remove("is-urgent", "is-train-scream", "hidden");
+                myDollVis.bubbleTimer = 4.6;
+              }
+            }
+          }
+
+          // Cut soft feathered light pools out of the darkness curtain
+          nightCtx.globalCompositeOperation = "destination-out";
+          for (let li = 0; li < lightsToCut.length; li++) {
+            const L = lightsToCut[li];
+            const g = nightCtx.createRadialGradient(L.sx, L.sy, L.sr * 0.12, L.sx, L.sy, L.sr);
+            g.addColorStop(0, `rgba(0,0,0,${L.strength})`);
+            g.addColorStop(0.55, `rgba(0,0,0,${(L.strength * 0.72).toFixed(3)})`);
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            nightCtx.fillStyle = g;
+            nightCtx.beginPath();
+            nightCtx.arc(L.sx, L.sy, L.sr, 0, Math.PI * 2);
+            nightCtx.fill();
+          }
+
+          // Subtle warm golden / alien-emerald glow tint inside lit pools
+          nightCtx.globalCompositeOperation = "source-over";
+          for (let li = 0; li < lightsToCut.length; li++) {
+            const L = lightsToCut[li];
+            if (!L.tint) continue;
+            const g = nightCtx.createRadialGradient(L.sx, L.sy, 0, L.sx, L.sy, L.sr * 0.85);
+            g.addColorStop(0, L.tint);
+            g.addColorStop(1, "rgba(255,220,140,0)");
+            nightCtx.fillStyle = g;
+            nightCtx.beginPath();
+            nightCtx.arc(L.sx, L.sy, L.sr * 0.85, 0, Math.PI * 2);
+            nightCtx.fill();
+          }
+        }
+      }
+
       // Animate & project Alien Rescue UFO lecturing after landing, then wobbling away to space
       if (playerTrainRescueUfo) {
         const ru = playerTrainRescueUfo;
@@ -11956,6 +12245,8 @@
       if (timePopoverEl?.parentNode) timePopoverEl.parentNode.removeChild(timePopoverEl);
       cleanupGodzilla();
       cleanupTheater();
+      disposeGuideUfo();
+      if (nightCanvas?.parentNode) nightCanvas.parentNode.removeChild(nightCanvas);
       mGagUiL.wrap.remove();
       mGagUiR.wrap.remove();
       document.removeEventListener("click", onDocClick);
@@ -12509,6 +12800,7 @@
       projectWorldToScreen, setPlayerSpeech, setNpcSpeechByZone, triggerPlayerEmote,
       getPropCatalogList, buyAndPlacePropNearPlayer, removeRandomUserProp, setFarmPlotsVisual,
       setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera, resolveGodzilla, skipGodzillaToTyping, resolveRiverFall,
+      getNightVisionState, activateAlienGuideLight,
     };
     return _activeInstance;
   }

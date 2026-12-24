@@ -4844,6 +4844,135 @@ body.zhuyin-on .tt-goal-chars.is-long {
   border: 1.5px dashed rgba(45, 118, 90, 0.4);
   text-align: center;
 }
+.tt-night-banner {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  width: min(680px, 94vw);
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(16, 24, 44, 0.93), rgba(28, 42, 68, 0.92));
+  border: 1.5px solid rgba(253, 230, 138, 0.52);
+  box-shadow: 0 12px 32px rgba(5, 10, 22, 0.45);
+  color: #f8f4e6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  backdrop-filter: blur(8px);
+}
+.tt-night-banner-text {
+  flex: 1 1 280px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: #fef6dc;
+}
+.tt-night-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.tt-night-btn {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(253, 230, 138, 0.55);
+  background: rgba(253, 224, 130, 0.2);
+  color: #fff6d2;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tt-night-btn:hover {
+  background: rgba(253, 224, 130, 0.34);
+}
+.tt-night-btn.is-ufo {
+  border-color: rgba(110, 231, 183, 0.65);
+  background: rgba(16, 185, 129, 0.24);
+  color: #d1fae5;
+}
+.tt-night-btn.is-ufo:hover {
+  background: rgba(16, 185, 129, 0.38);
+}
+.tt-night-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e7eb;
+  font-size: 0.78rem;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+}
+.tt-night-ufo-pill {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  z-index: 25;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(110, 231, 183, 0.68);
+  background: rgba(14, 34, 44, 0.88);
+  color: #d1fae5;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(6, 14, 24, 0.38);
+  backdrop-filter: blur(6px);
+}
+.tt-night-ufo-pill:hover {
+  background: rgba(20, 56, 62, 0.94);
+}
+.tt-decor-light-tag {
+  font-size: 0.72rem;
+  color: #2c6d56;
+  background: rgba(45, 118, 90, 0.12);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.tt-haggle-box {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 250, 235, 0.92);
+  border: 1px dashed rgba(180, 130, 52, 0.45);
+  text-align: left;
+}
+.tt-haggle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: #7c5b28;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+.tt-haggle-left {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(217, 152, 46, 0.18);
+  color: #8a5612;
+  white-space: nowrap;
+}
+.tt-haggle-target {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #fffdf7;
+  border: 1px solid rgba(154, 128, 96, 0.3);
+  color: #2c3e35;
+  font-size: 0.98rem;
+  font-weight: 700;
+  text-align: center;
+}
+.tt-guide-deal-card {
+  border-color: rgba(45, 148, 112, 0.5) !important;
+}
 @keyframes tt-train-chug {
   0% { transform: translateX(-50%) translateY(0); }
   100% { transform: translateX(-50%) translateY(-2.5px); }

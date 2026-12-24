@@ -168,6 +168,17 @@
   <!-- Always-visible kid-friendly move hint bar (desktop bottom-left) -->
   <div id="moveHintPill" class="tt-move-hint-bar hidden">⌨️ 方向鍵 / WASD 走路 · 靠近按 Enter</div>
 
+  <!-- Pitch-Black Night No-Lamp Historical Comedy Banner & Alien Guide Light Trigger -->
+  <div id="nightLampBanner" class="tt-night-banner hidden" role="status" aria-live="polite">
+    <span id="nightLampText" class="tt-night-banner-text">🌙 晚上伸手不見五指！快買街燈或吊燈架照明吧！</span>
+    <div class="tt-night-banner-actions">
+      <button type="button" id="btnNightBuyLamp" class="tt-night-btn">💡 買燈照明</button>
+      <button type="button" id="btnNightHireUfo" class="tt-night-btn is-ufo">🛸 外星人照路 (25🪙)</button>
+      <button type="button" id="btnNightBannerClose" class="tt-night-close" title="收合提示">✕</button>
+    </div>
+  </div>
+  <button type="button" id="btnNightUfoPill" class="tt-night-ufo-pill hidden" title="請外星飛碟跟隨開導引光線 90 秒（可殺價！）">🛸 外星照路 (25🪙)</button>
+
   <!-- Mobile / Tablet Virtual Joystick & Tap-to-Interact Action Button -->
   <div id="touchControls" class="tt-touch-controls hidden" aria-hidden="false">
     <div id="touchJoystick" class="tt-joystick" role="application" aria-label="虛擬搖桿移動角色">
@@ -687,9 +698,46 @@
       </div>
       <div id="riverUfoStage" class="tt-river-ufo-stage hidden">
         <p id="riverUfoPrompt" style="margin:0 0 8px; font-weight:700; color:#2b4a3f;">🛸 外星救援隊已在河面上空待命，需要支付救援費才能吊你上岸喔！</p>
-        <button type="button" id="btnPayRiverUfo" class="tt-btn-primary tt-btn-full">🛸 支付 30 🪙 請外星人救我！</button>
+        <div id="riverHaggleBox" class="tt-haggle-box">
+          <div class="tt-haggle-head">
+            <span>💬 打字試著跟外星人殺價（不一定成功喔！）</span>
+            <span id="riverHaggleLeft" class="tt-haggle-left">剩 2 次</span>
+          </div>
+          <div id="riverHaggleTarget" class="tt-haggle-target">外星大哥算便宜一點啦</div>
+          <div class="tt-input-bar" style="margin-top:6px;">
+            <input type="text" id="riverHaggleInput" class="tt-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="打出上面的殺價話術…" />
+            <button type="button" id="btnRiverHaggle" class="tt-btn-secondary">試著殺價</button>
+          </div>
+        </div>
+        <button type="button" id="btnPayRiverUfo" class="tt-btn-primary tt-btn-full" style="margin-top:8px;">🛸 支付 30 🪙 請外星人救我！</button>
       </div>
       <div id="riverFeedback" class="tt-feedback"></div>
+    </div>
+  </div>
+
+  <!-- Alien Guide Spotlight Bargaining Dock (nighttime paid mobile spotlight) -->
+  <div id="alienGuideDealDock" class="tt-river-dock hidden" role="dialog" aria-modal="false" aria-label="外星導引光線談判">
+    <div class="tt-modal-card tt-river-card tt-guide-deal-card">
+      <div class="tt-modal-head">
+        <h2 class="hand-title">🛸 請外星人開導引光線（90 秒）</h2>
+        <div class="tt-gz-head-right">
+          <span id="guideDealPriceBadge" class="tt-badge">報價 25 🪙</span>
+          <button type="button" id="btnCloseGuideDeal" class="tt-icon-btn" title="取消">✕</button>
+        </div>
+      </div>
+      <div id="guideHaggleBox" class="tt-haggle-box" style="margin-top:6px;">
+        <div class="tt-haggle-head">
+          <span>💬 打字試著跟外星人殺價（有機率失敗喔！）</span>
+          <span id="guideHaggleLeft" class="tt-haggle-left">剩 2 次</span>
+        </div>
+        <div id="guideHaggleTarget" class="tt-haggle-target">外星大哥算便宜一點啦</div>
+        <div class="tt-input-bar" style="margin-top:6px;">
+          <input type="text" id="guideHaggleInput" class="tt-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="打出上面的殺價話術…" />
+          <button type="button" id="btnGuideHaggle" class="tt-btn-secondary">試著殺價</button>
+        </div>
+      </div>
+      <button type="button" id="btnConfirmGuideDeal" class="tt-btn-primary tt-btn-full" style="margin-top:8px;">🛸 成交！支付 25 🪙 開啟導引光線</button>
+      <div id="guideDealFeedback" class="tt-feedback"></div>
     </div>
   </div>
 
