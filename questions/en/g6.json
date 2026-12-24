@@ -1,0 +1,516 @@
+{
+  "cloze": [
+    [
+      "What ___ do you want to read?",
+      "book",
+      "你想看什麼＿＿？",
+      "書"
+    ],
+    [
+      "I go to ___ from Monday to Friday.",
+      "school",
+      "我星期一到五去＿＿。",
+      "學校"
+    ],
+    [
+      "Please ___ to the teacher in class.",
+      "listen",
+      "上課請專心＿＿老師說。",
+      "聽"
+    ],
+    [
+      "Can you ___ this easy word?",
+      "read",
+      "你會＿＿這個簡單單字嗎？",
+      "讀"
+    ],
+    [
+      "Please ___ your hand first.",
+      "raise",
+      "發言前請先＿＿手。",
+      "舉"
+    ],
+    [
+      "I like to ___ pictures at home.",
+      "draw",
+      "我喜歡在家＿＿圖畫。",
+      "畫"
+    ],
+    [
+      "Look at the ___ on the wall.",
+      "map",
+      "看一下牆上的＿＿。",
+      "地圖"
+    ],
+    [
+      "We play a fun ___ after school.",
+      "game",
+      "放學後我們玩有趣的＿＿。",
+      "遊戲"
+    ],
+    [
+      "Put your ___ in your pencil box.",
+      "pencil",
+      "把＿＿放進鉛筆盒。",
+      "鉛筆"
+    ],
+    [
+      "Please ___ the door after class.",
+      "close",
+      "下課後請把門＿＿上。",
+      "關"
+    ],
+    [
+      "Please ___ the window in class.",
+      "open",
+      "上課時請把窗戶＿＿。",
+      "打開"
+    ],
+    [
+      "We have a ___ test today.",
+      "Chinese",
+      "我們今天有＿＿測驗。",
+      "國語"
+    ],
+    [
+      "Who is your favorite ___?",
+      "teacher",
+      "你最喜歡哪位＿＿？",
+      "老師"
+    ],
+    [
+      "My ___ sits next to me.",
+      "friend",
+      "我的＿＿坐在我旁邊。",
+      "朋友"
+    ],
+    [
+      "I want a hot ___ for breakfast.",
+      "hamburger",
+      "我早餐想要一個熱＿＿。",
+      "漢堡"
+    ],
+    [
+      "Do you like sweet ___ or cake?",
+      "ice cream",
+      "你喜歡＿＿還是蛋糕？",
+      "冰淇淋"
+    ],
+    [
+      "She eats a red ___ after lunch.",
+      "banana",
+      "她午餐後吃一根＿＿。",
+      "香蕉"
+    ],
+    [
+      "I drink cold ___ on hot days.",
+      "tea",
+      "熱天我會喝冰＿＿。",
+      "茶"
+    ],
+    [
+      "Mom buys fresh ___ at the shop.",
+      "orange",
+      "媽媽在店裡買新鮮＿＿。",
+      "柳橙"
+    ],
+    [
+      "We eat ___ at noon at school.",
+      "lunch",
+      "我們中午在學校吃＿＿。",
+      "午餐"
+    ],
+    [
+      "I have ___ with my family.",
+      "dinner",
+      "我和家人一起吃＿＿。",
+      "晚餐"
+    ],
+    [
+      "Please wash your ___ before eating.",
+      "hands",
+      "吃飯前請洗＿＿。",
+      "手"
+    ],
+    [
+      "This pizza looks very ___.",
+      "yummy",
+      "這個披薩看起來好＿＿。",
+      "好吃"
+    ],
+    [
+      "Can I have a cup of ___?",
+      "coffee",
+      "可以給我一杯＿＿嗎？",
+      "咖啡"
+    ],
+    [
+      "How much is that ___ bag?",
+      "blue",
+      "那個＿＿色的袋子多少錢？",
+      "藍"
+    ],
+    [
+      "I want to buy a ___ shirt.",
+      "white",
+      "我想買一件＿＿色襯衫。",
+      "白"
+    ],
+    [
+      "Do you have a ___ pencil?",
+      "red",
+      "你有＿＿色的鉛筆嗎？",
+      "紅"
+    ],
+    [
+      "This T-shirt is too ___ for me.",
+      "big",
+      "這件衣服對我太＿＿了。",
+      "大"
+    ],
+    [
+      "That green hat is very ___.",
+      "small",
+      "那頂綠帽子很＿＿。",
+      "小"
+    ],
+    [
+      "I need ___ dollars for the pen.",
+      "ten",
+      "這支筆需要＿＿元。",
+      "十"
+    ],
+    [
+      "The new shoes are very ___.",
+      "nice",
+      "這雙新鞋子很＿＿。",
+      "好看"
+    ],
+    [
+      "Please keep your ___ safe.",
+      "money",
+      "請保管好你的＿＿。",
+      "錢"
+    ],
+    [
+      "Let's go ___ this Sunday.",
+      "shopping",
+      "這個星期天去＿＿吧。",
+      "逛街"
+    ],
+    [
+      "Who do you want to ___ a card to?",
+      "write",
+      "你想＿＿卡片給誰？",
+      "寫"
+    ],
+    [
+      "Please ___ me a short note.",
+      "send",
+      "請＿＿一張短紙條給我。",
+      "寄"
+    ],
+    [
+      "Thank you very ___ for the gift.",
+      "much",
+      "非常＿＿謝你的禮物。",
+      "多(very much)"
+    ],
+    [
+      "Say ___ when you bump someone.",
+      "sorry",
+      "撞到別人要說＿＿。",
+      "對不起"
+    ],
+    [
+      "Please ___ your name clearly.",
+      "say",
+      "請清楚＿＿出你的名字。",
+      "說"
+    ],
+    [
+      "Can you ___ me where the park is?",
+      "tell",
+      "能＿＿我公園在哪裡嗎？",
+      "告訴"
+    ],
+    [
+      "I am happy to ___ you today.",
+      "see",
+      "今天很開心＿＿到你。",
+      "見"
+    ],
+    [
+      "My ___ gives me a birthday card.",
+      "dad",
+      "我＿＿給我一張生日卡。",
+      "爸爸"
+    ],
+    [
+      "I love my ___ and grandpa.",
+      "grandma",
+      "我愛我的＿＿和阿公。",
+      "阿嬤"
+    ],
+    [
+      "Let's play ___ in the park.",
+      "baseball",
+      "我們去公園打＿＿吧。",
+      "棒球"
+    ],
+    [
+      "Can you ride a ___ to the lake?",
+      "bike",
+      "你會騎＿＿去湖邊嗎？",
+      "腳踏車"
+    ],
+    [
+      "She can ___ like a happy bird.",
+      "dance",
+      "她能像快樂小鳥一樣＿＿。",
+      "跳舞"
+    ],
+    [
+      "I feel ___ when it is raining.",
+      "sad",
+      "下雨天我覺得有點＿＿。",
+      "難過"
+    ],
+    [
+      "I am ___ so I eat some bread.",
+      "hungry",
+      "我＿＿了所以吃點麵包。",
+      "餓"
+    ],
+    [
+      "Drink water when you are ___.",
+      "thirsty",
+      "＿＿的時候要喝水。",
+      "口渴"
+    ],
+    [
+      "It is very ___ in summer.",
+      "hot",
+      "夏天非常＿＿。",
+      "熱"
+    ],
+    [
+      "Please wear a jacket when it is ___.",
+      "cold",
+      "天氣＿＿時請穿外套。",
+      "冷"
+    ],
+    [
+      "I go to the ___ to sleep.",
+      "room",
+      "我回到＿＿去睡覺。",
+      "房間"
+    ],
+    [
+      "What ___ do you get up?",
+      "time",
+      "你幾＿＿起床？",
+      "點／時間"
+    ],
+    [
+      "We have a ___ day today.",
+      "good",
+      "我們今天過得很＿＿。",
+      "好"
+    ],
+    [
+      "Look at the ___ sun in the sky.",
+      "yellow",
+      "看天上＿＿色的太陽。",
+      "黃"
+    ],
+    [
+      "The green ___ looks so pretty.",
+      "grass",
+      "綠色的＿＿看起來好美。",
+      "草地"
+    ],
+    [
+      "Let's go to the ___ on Sunday.",
+      "zoo",
+      "星期天我們去＿＿吧。",
+      "動物園"
+    ],
+    [
+      "I see many stars in the ___.",
+      "sky",
+      "我在＿＿看到很多星星。",
+      "天空"
+    ],
+    [
+      "We like to swim in the ___.",
+      "sea",
+      "我們喜歡在＿＿裡游泳。",
+      "海"
+    ],
+    [
+      "Please put the trash in the ___.",
+      "bag",
+      "請把垃圾放進＿＿裡。",
+      "袋子"
+    ],
+    [
+      "Do not waste clean ___.",
+      "water",
+      "請不要浪費乾淨的＿＿。",
+      "水"
+    ],
+    [
+      "Turn off the ___ when you leave.",
+      "light",
+      "離開時請關＿＿。",
+      "燈"
+    ],
+    [
+      "We plant a small ___ every year.",
+      "tree",
+      "我們每年種一棵小＿＿。",
+      "樹"
+    ],
+    [
+      "Look at the cute ___ on the lake.",
+      "boat",
+      "看湖上可愛的＿＿。",
+      "船"
+    ],
+    [
+      "The ___ is big and gray.",
+      "elephant",
+      "＿＿又大又是灰色的。",
+      "大象"
+    ],
+    [
+      "A tall ___ eats green leaves.",
+      "giraffe",
+      "高高的＿＿在吃綠葉。",
+      "長頸鹿"
+    ],
+    [
+      "The orange ___ runs very fast.",
+      "tiger",
+      "橘色的＿＿跑得很快。",
+      "老虎"
+    ],
+    [
+      "I see a cute ___ in the tree.",
+      "monkey",
+      "我看到一隻可愛的＿＿。",
+      "猴子"
+    ],
+    [
+      "The ___ sleeps under the tree.",
+      "lion",
+      "＿＿在樹下睡覺。",
+      "獅子"
+    ],
+    [
+      "My ___ likes to run and play.",
+      "dog",
+      "我的＿＿喜歡跑來跑去。",
+      "狗"
+    ],
+    [
+      "The brown ___ loves fresh fish.",
+      "bear",
+      "棕色的＿＿愛吃新鮮魚。",
+      "熊"
+    ],
+    [
+      "A happy ___ jumps in the water.",
+      "frog",
+      "快樂的＿＿跳進水裡。",
+      "青蛙"
+    ],
+    [
+      "Where is the ___ station?",
+      "train",
+      "＿＿站在哪裡？",
+      "火車"
+    ],
+    [
+      "Go ___ and turn left at the park.",
+      "straight",
+      "直＿＿並在公園左轉。",
+      "直走"
+    ],
+    [
+      "The post office is on your ___.",
+      "right",
+      "郵局在你的＿＿邊。",
+      "右"
+    ],
+    [
+      "Wait at the bus ___ carefully.",
+      "stop",
+      "請在公車＿＿小心等待。",
+      "站"
+    ],
+    [
+      "My mom drives a red ___.",
+      "car",
+      "我媽媽開紅色的＿＿。",
+      "汽車"
+    ],
+    [
+      "Where do you want to ___ today?",
+      "go",
+      "你今天想要＿＿哪裡？",
+      "去"
+    ],
+    [
+      "We love our warm ___ very much.",
+      "family",
+      "我們非常愛自己的＿＿。",
+      "家人"
+    ],
+    [
+      "Please ___ each other at school.",
+      "help",
+      "在學校要互相＿＿。",
+      "幫忙"
+    ],
+    [
+      "Be ___ and safe on the road.",
+      "slow",
+      "在路上請＿＿一點保持安全。",
+      "慢"
+    ]
+  ],
+  "concepts": [
+    {
+      "q": "「How ______ is this jacket?」問衣服「多少錢」應該填入什麼字？",
+      "answer": "much",
+      "hint": "How much / How many",
+      "knowledge": "解析：問價格或不可數名詞用 How much；問可數名詞數量用 How many。"
+    },
+    {
+      "q": "「I am going ______ visit my grandma.」填入正確的介系詞／不定詞符號。",
+      "answer": "to",
+      "hint": "be going ___ + 原形動詞",
+      "knowledge": "解析：「be going to + 原形動詞」表示即將進行的計畫，等同於「will + 原形動詞」。"
+    },
+    {
+      "q": "「We have English class ______ Monday.」星期幾前面要用哪個介系詞？",
+      "answer": "on",
+      "hint": "in / on / at",
+      "knowledge": "解析：時間介系詞口訣：特定日期／星期用 on；月份／季節／年用 in；幾點鐘用 at。"
+    },
+    {
+      "q": "「六百元」的英文怎麼寫？six ______ dollars",
+      "answer": "hundred",
+      "hint": "百",
+      "knowledge": "解析：前面有明確數字時，hundred 不加 s（如 six hundred dollars）。"
+    },
+    {
+      "q": "If Peggy has 100 dollars, she wants noodles (45) and soup (35). How much change does she get?",
+      "answer": "20",
+      "hint": "100 − (45 + 35)",
+      "knowledge": "解析：麵 45 ＋ 湯 35 ＝ 80 元；100 − 80 ＝ 20 元（change 在購物語境中意思是「找零」）。"
+    }
+  ]
+}

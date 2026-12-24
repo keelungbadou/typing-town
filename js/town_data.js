@@ -4,7 +4,7 @@ import {
   getClozePoolForShop,
   buildZhClozeGoal,
   buildEnClozeGoal,
-  hydrateTextbookCloze,
+  hydrateTextbookClozeGrade,
 } from "./textbook_cloze_db.js";
 import {
   EDU_SCENARIOS_ZH,
@@ -792,6 +792,7 @@ const PAIRED_EDU_ZH_TIERS = {};
 const PAIRED_EDU_EN_TIERS = {};
 export const SOCIAL_QUIZ_BY_GRADE = {};
 export const SCIENCE_QUIZ_BY_GRADE = {};
+export const MATH_QUIZ_BY_GRADE = {};
 export const SAA_CONCEPT_BANKS = { zh: {}, math: {}, en: {}, science: {} };
 
 function replaceObj(target, src) {
@@ -803,58 +804,99 @@ function replaceArr(target, src) {
   target.splice(0, target.length, ...(Array.isArray(src) ? src : []));
 }
 
-let _questionBanksPromise = null;
-export function initQuestionBanks() {
-  if (_questionBanksPromise) return _questionBanksPromise;
-  const fetchJson = async (relPath) => {
-    const r = await fetch(relPath);
-    if (!r.ok) throw new Error(`Failed to load ${relPath} (${r.status})`);
-    return r.json();
-  };
-  _questionBanksPromise = Promise.all([
-    fetchJson("./questions/textbook_cloze_zh.json"),
-    fetchJson("./questions/textbook_cloze_en.json"),
-    fetchJson("./questions/zh_practice.json"),
-    fetchJson("./questions/edu_scenarios_g46.json"),
-    fetchJson("./questions/paired_edu.json"),
-    fetchJson("./questions/town_prompts.json"),
-    fetchJson("./questions/social_g36.json"),
-    fetchJson("./questions/science_g36.json"),
-    fetchJson("./questions/saa_concepts_zh.json"),
-    fetchJson("./questions/saa_concepts_math.json"),
-    fetchJson("./questions/saa_concepts_en.json"),
-    fetchJson("./questions/saa_concepts_science.json"),
-  ])
-    .then(([clozeZh, clozeEn, zhPractice, eduScenarios, paired, prompts, socialG36, scienceG36, cZh, cMath, cEn, cSci]) => {
-      hydrateTextbookCloze(clozeZh, clozeEn);
-      hydrateZhPractice(zhPractice);
-      hydrateEduScenarios(eduScenarios);
-      replaceObj(PAIRED_EDU_ZH, paired?.zh);
-      replaceObj(PAIRED_EDU_EN, paired?.en);
-      replaceObj(PRAISE_REPLY_POOL, paired?.praise || { zh: [], en: [] });
-      replaceObj(PAIRED_EDU_ZH_TIERS, paired?.zhTiers);
-      replaceObj(PAIRED_EDU_EN_TIERS, paired?.enTiers);
-      replaceArr(GODZILLA_CHANTS, prompts?.godzillaChantsZh);
-      replaceArr(GODZILLA_CHANTS_EN, prompts?.godzillaChantsEn);
-      replaceArr(FARM_CARE_TERMS, prompts?.farmCareTerms);
-      replaceObj(RENT_TASK_TERMS, prompts?.rentTaskTermsZh);
-      replaceObj(RENT_TASK_TERMS_EN, prompts?.rentTaskTermsEn);
-      replaceArr(RENT_TYPING_SENTENCES, prompts?.rentSentencesZh);
-      replaceArr(RENT_TYPING_SENTENCES_EN, prompts?.rentSentencesEn);
-      replaceObj(SOCIAL_QUIZ_BY_GRADE, socialG36);
-      replaceObj(SCIENCE_QUIZ_BY_GRADE, scienceG36);
-      replaceObj(SAA_CONCEPT_BANKS.zh, cZh);
-      replaceObj(SAA_CONCEPT_BANKS.math, cMath);
-      replaceObj(SAA_CONCEPT_BANKS.en, cEn);
-      replaceObj(SAA_CONCEPT_BANKS.science, cSci);
-      return true;
-    })
-    .catch((err) => {
-      console.error("[questions] 載入題庫 JSON 失敗：", err);
-      _questionBanksPromise = null;
-      return false;
-    });
-  return _questionBanksPromise;
+async function fetchQuestionJson(relPath) {
+  const r = await fetch(relPath);
+  if (!r.ok) throw new Error(`Failed to load ${relPath} (${r.status})`);
+  return r.json();
+}
+
+let _sharedBanksPromise = null;
+let _eduScenariosPromise = null;
+const _gradeBanksPromises = new Map();
+
+export function initQuestionBanks(initialGrade = null) {
+  if (!_sharedBanksPromise) {
+    _sharedBanksPromise = Promise.all([
+      fetchQuestionJson("./questions/shared/paired_edu.json"),
+      fetchQuestionJson("./questions/shared/town_prompts.json"),
+      fetchQuestionJson("./questions/shared/zh_practice.json"),
+    ])
+      .then(([paired, prompts, zhPractice]) => {
+        hydrateZhPractice(zhPractice);
+        replaceObj(PAIRED_EDU_ZH, paired?.zh);
+        replaceObj(PAIRED_EDU_EN, paired?.en);
+        replaceObj(PRAISE_REPLY_POOL, paired?.praise || { zh: [], en: [] });
+        replaceObj(PAIRED_EDU_ZH_TIERS, paired?.zhTiers);
+        replaceObj(PAIRED_EDU_EN_TIERS, paired?.enTiers);
+        replaceArr(GODZILLA_CHANTS, prompts?.godzillaChantsZh);
+        replaceArr(GODZILLA_CHANTS_EN, prompts?.godzillaChantsEn);
+        replaceArr(FARM_CARE_TERMS, prompts?.farmCareTerms);
+        replaceObj(RENT_TASK_TERMS, prompts?.rentTaskTermsZh);
+        replaceObj(RENT_TASK_TERMS_EN, prompts?.rentTaskTermsEn);
+        replaceArr(RENT_TYPING_SENTENCES, prompts?.rentSentencesZh);
+        replaceArr(RENT_TYPING_SENTENCES_EN, prompts?.rentSentencesEn);
+        return true;
+      })
+      .catch((err) => {
+        console.error("[questions] 載入共用題庫 JSON 失敗：", err);
+        _sharedBanksPromise = null;
+        return false;
+      });
+  }
+  if ([3, 4, 5, 6].includes(Number(initialGrade))) {
+    return ensureGradeQuestionBanks(Number(initialGrade));
+  }
+  return _sharedBanksPromise;
+}
+
+export function ensureGradeQuestionBanks(grade = 3) {
+  const gNum = [3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3;
+  const gKey = String(gNum);
+  const sharedP = initQuestionBanks();
+  let gradeP = _gradeBanksPromises.get(gKey);
+  if (!gradeP) {
+    const tasks = [
+      fetchQuestionJson(`./questions/zh/g${gKey}.json`),
+      fetchQuestionJson(`./questions/en/g${gKey}.json`),
+      fetchQuestionJson(`./questions/math/g${gKey}.json`),
+      fetchQuestionJson(`./questions/social/g${gKey}.json`),
+      fetchQuestionJson(`./questions/science/g${gKey}.json`),
+    ];
+    if (gNum >= 4 && !_eduScenariosPromise) {
+      _eduScenariosPromise = fetchQuestionJson("./questions/shared/edu_scenarios_g46.json")
+        .then((eduScenarios) => {
+          hydrateEduScenarios(eduScenarios);
+          return true;
+        })
+        .catch((err) => {
+          console.error("[questions] 載入 4～6 年級情境題庫失敗：", err);
+          _eduScenariosPromise = null;
+          return false;
+        });
+    }
+    gradeP = Promise.all([
+      Promise.all(tasks),
+      gNum >= 4 ? _eduScenariosPromise : Promise.resolve(true),
+    ])
+      .then(([[zhPack, enPack, mathPack, socialPack, sciencePack]]) => {
+        hydrateTextbookClozeGrade(gKey, zhPack?.cloze || [], enPack?.cloze || []);
+        SAA_CONCEPT_BANKS.zh[gKey] = Array.isArray(zhPack?.concepts) ? zhPack.concepts : [];
+        SAA_CONCEPT_BANKS.en[gKey] = Array.isArray(enPack?.concepts) ? enPack.concepts : [];
+        MATH_QUIZ_BY_GRADE[gKey] = Array.isArray(mathPack?.quiz) ? mathPack.quiz : [];
+        SAA_CONCEPT_BANKS.math[gKey] = Array.isArray(mathPack?.concepts) ? mathPack.concepts : [];
+        SOCIAL_QUIZ_BY_GRADE[gKey] = Array.isArray(socialPack?.quiz) ? socialPack.quiz : [];
+        SCIENCE_QUIZ_BY_GRADE[gKey] = Array.isArray(sciencePack?.quiz) ? sciencePack.quiz : [];
+        SAA_CONCEPT_BANKS.science[gKey] = Array.isArray(sciencePack?.concepts) ? sciencePack.concepts : [];
+        return true;
+      })
+      .catch((err) => {
+        console.error(`[questions] 載入 ${gKey} 年級各科題庫失敗：`, err);
+        _gradeBanksPromises.delete(gKey);
+        return false;
+      });
+    _gradeBanksPromises.set(gKey, gradeP);
+  }
+  return Promise.all([sharedP, gradeP]).then(([sOk, gOk]) => Boolean(sOk && gOk));
 }
 
 function getPairedPoolForLevel(tableZhOrEn, extTable, key, lv) {
@@ -923,16 +965,26 @@ const _praiseBags = {};
 const _clozeBags = {};
 
 function pickSubjectQuizReply({ subject, grade, isExactMatch, weakChars, meta, independent }) {
-  const bank = subject === "social" ? SOCIAL_QUIZ_BY_GRADE : SCIENCE_QUIZ_BY_GRADE;
+  const bank = subject === "social"
+    ? SOCIAL_QUIZ_BY_GRADE
+    : (subject === "math" ? MATH_QUIZ_BY_GRADE : SCIENCE_QUIZ_BY_GRADE);
   const gKey = String([3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3);
   const pool = Array.isArray(bank?.[gKey]) && bank[gKey].length ? bank[gKey] : [];
   if (!pool.length) return null;
   const item = drawFromBag(_clozeBags, `${subject}:${gKey}`, pool);
   const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
-  const badge = subject === "social" ? "🏛️ 社會小挑戰" : "🔬 自然小挑戰";
-  const prompt = `${badge}：${item.q}${item.hint ? `（提示：${item.hint}）` : ""}`;
-  const filled = String(item.q || "").replace("＿＿", item.answer).trim();
-  const knowledge = item.knowledge ? `${item.knowledge}（完整句：${filled}）` : `完整句：${filled}`;
+  const badgeMap = { social: "🏛️ 社會小挑戰", science: "🔬 自然小挑戰", math: "🧮 數學小挑戰" };
+  const labelMap = { social: "社會", science: "自然", math: "數學" };
+  const badge = badgeMap[subject] || "🔬 自然小挑戰";
+  const label = labelMap[subject] || "自然";
+  const prompt = independent
+    ? `${badge}：${item.q}`
+    : `${badge}：${item.q}${item.hint ? `（提示：${item.hint}）` : ""}`;
+  const hasBlank = String(item.q || "").includes("＿＿");
+  const filled = hasBlank ? String(item.q || "").replace("＿＿", item.answer).trim() : "";
+  const knowledge = hasBlank
+    ? (item.knowledge ? `${item.knowledge}（完整句：${filled}）` : `完整句：${filled}`)
+    : (item.knowledge || "");
   if (independent) {
     return {
       source: "local",
@@ -943,11 +995,12 @@ function pickSubjectQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
         kind: "cloze",
         answer: item.answer,
         sentence: item.answer,
+        hint: item.hint || "",
         zhSub: "",
         knowledge,
         focusChars: [],
       },
-      bonusTip: `${subject === "social" ? "社會" : "自然"}填空 · 不看答案 +5🪙 / +6 XP`,
+      bonusTip: `${label}${subject === "math" ? "挑戰" : "填空"} · 不看答案 +5🪙 / +6 XP`,
     };
   }
   return {
@@ -961,14 +1014,16 @@ function pickSubjectQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
       knowledge,
       focusChars: weakChars.slice(0, 2),
     },
-    bonusTip: `${meta.label} · ${subject === "social" ? "社會" : "自然"} · +${meta.baseCoins} 🪙`,
+    bonusTip: `${meta.label} · ${label} · +${meta.baseCoins} 🪙`,
   };
 }
 
 function chooseSubjectForShop(shopKey) {
-  if (["townhall", "market", "postoffice", "station"].includes(shopKey)) return Math.random() < 0.8 ? "social" : "science";
-  if (["fountain", "farm", "gazebo", "bakery"].includes(shopKey)) return Math.random() < 0.8 ? "science" : "social";
-  return Math.random() < 0.5 ? "social" : "science";
+  const r = Math.random();
+  if (["market", "station"].includes(shopKey)) return r < 0.6 ? "math" : (r < 0.9 ? "social" : "science");
+  if (["townhall", "postoffice"].includes(shopKey)) return r < 0.6 ? "social" : (r < 0.85 ? "math" : "science");
+  if (["fountain", "farm", "gazebo", "bakery"].includes(shopKey)) return r < 0.65 ? "science" : (r < 0.85 ? "math" : "social");
+  return r < 0.34 ? "math" : (r < 0.67 ? "social" : "science");
 }
 
 function chooseConceptSubjectForShop(shopKey) {
@@ -986,7 +1041,9 @@ function pickConceptQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
   const isEnSubj = subject === "en";
   const praise = isExactMatch ? drawFromBag(_praiseBags, isEnSubj ? "en" : "zh", PRAISE_REPLY_POOL[isEnSubj ? "en" : "zh"]) : "";
   const labelMap = { zh: "國語概念題", math: "數學概念題", en: "英語概念題", science: "自然概念題" };
-  const prompt = `${item.q}${item.hint ? `（提示：${item.hint}）` : ""}`;
+  const prompt = independent
+    ? item.q
+    : `${item.q}${item.hint ? `（提示：${item.hint}）` : ""}`;
   if (independent) {
     return {
       source: "local",
@@ -997,6 +1054,7 @@ function pickConceptQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
         kind: "cloze",
         answer: item.answer,
         sentence: item.answer,
+        hint: item.hint || "",
         zhSub: "",
         knowledge: item.knowledge || "",
         focusChars: [],
@@ -1135,8 +1193,8 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
         const cReply = pickConceptQuizReply({ subject: cSubj, grade: g, isExactMatch, weakChars, meta, independent: true });
         if (cReply) return cReply;
       }
-      // 約 28% 機率穿插 108 課綱社會／自然小挑戰（依商店主題加權）
-      if (Math.random() < 0.28) {
+      // 約 32% 機率穿插 108 課綱數學／社會／自然小挑戰（依商店主題加權）
+      if (Math.random() < 0.32) {
         const subj = chooseSubjectForShop(landmark.key);
         const subjReply = pickSubjectQuizReply({ subject: subj, grade: g, isExactMatch, weakChars, meta, independent: true });
         if (subjReply) return subjReply;
@@ -1276,8 +1334,8 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
       const cReply = pickConceptQuizReply({ subject: cSubj, grade: g, isExactMatch, weakChars, meta, independent: false });
       if (cReply) return cReply;
     }
-    // 3 年級也穿插 108 課綱社會／自然小挑戰（短詞輸入友善設計）
-    if (Math.random() < 0.28) {
+    // 3 年級也穿插 108 課綱數學／社會／自然小挑戰（短詞輸入友善設計）
+    if (Math.random() < 0.32) {
       const subj = chooseSubjectForShop(landmark.key);
       const subjReply = pickSubjectQuizReply({ subject: subj, grade: g, isExactMatch, weakChars, meta, independent: false });
       if (subjReply) return subjReply;

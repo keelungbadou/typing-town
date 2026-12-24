@@ -25,6 +25,7 @@ import {
   resolveStudentGrade,
   buildLocalFallbackReply,
   initQuestionBanks,
+  ensureGradeQuestionBanks,
 } from "./town_data.js";
 import { buildEnGlossPairs } from "./en_gloss.js";
 import {
@@ -52,6 +53,8 @@ import {
   getCachedTownSettings,
   savePerfProfilePreset,
   fetchPlayerTown,
+  visitFarmPlant,
+  visitFarmCare,
   fetchInbox,
   sendTownMail,
   markTownMailRead,
@@ -933,8 +936,8 @@ function updateVisitUi() {
   if (isVisiting) {
     const nm = visitingPlayer.displayName || "同學";
     $("visitBannerText").textContent = isTouchDevice
-      ? `👀 參觀中：${nm}（唯讀）`
-      : `👀 正在參觀「${nm}」的小鎮（只能走動）`;
+      ? `👀 參觀中：${nm}（可幫種田）`
+      : `👀 正在參觀「${nm}」的小鎮（走到農地可幫種植／照顧，收成歸原主人）`;
     if ($("visitTicketsLeft")) $("visitTicketsLeft").textContent = `🎫 剩 ${profile?.visitTickets || 0} 次`;
   }
   ["btnQuests", "btnBag", "btnFarm", "btnDecor", "btnWardrobe"].forEach((id) => {
@@ -968,7 +971,9 @@ async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = 
       showToast("目前無法讀取對方的小鎮資料喔", 2600);
       return;
     }
-    const prevVisit = visitingPlayer;
+    town.farmPlots = normalizeFarmPlots(town.farmPlots);
+    town.unlockedPlots = normalizeUnlockedPlots(town.unlockedPlots, town.unlockedFarmPlots);
+    town.unlockedFarmPlots = town.unlockedPlots.filter(Boolean).length;
     visitingPlayer = town;
     nearestZone = null;
     updateVisitUi();
@@ -978,7 +983,7 @@ async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = 
       await saveProfile(profile);
       renderHud();
     }
-    showToast(`👀 已抵達「${town.displayName}」的小鎮（剩 ${profile.visitTickets || 0} 次參訪）`, 3200);
+    showToast(`👀 已抵達「${town.displayName}」的小鎮！走到農地可以幫忙種田喔（剩 ${profile.visitTickets || 0} 次參訪）`, 3600);
   } catch (err) {
     visitingPlayer = null;
     updateVisitUi();
@@ -988,8 +993,16 @@ async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = 
 
 async function exitVisitMode() {
   if (!visitingPlayer) return;
+  closeFieldPlotModal();
   visitingPlayer = null;
   updateVisitUi();
+  if (profile && !isGuestProfile(profile)) {
+    const fresh = await getCurrentSessionProfile().catch(() => null);
+    if (fresh && fresh.uid === profile.uid && Number(fresh.updatedAt || 0) > Number(profile.updatedAt || 0)) {
+      profile = ensureProfileDefaults(fresh);
+      renderHud();
+    }
+  }
   await mountTown(null);
   refreshUnreadMailCount();
   showToast("🏠 已回到自己的小鎮！", 2200);
@@ -1127,11 +1140,11 @@ function startMarkerProjectionLoop() {
       farmMarkerEl.className = "tt-farm-marker hidden";
       farmMarkerEl.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (!visitingPlayer && !panelOpen && nearestFarmPlot) openFieldPlotModal(nearestFarmPlot.idx);
+        if (!panelOpen && nearestFarmPlot) openFieldPlotModal(nearestFarmPlot.idx);
       });
       document.body.appendChild(farmMarkerEl);
     }
-    const showFarmPrompt = Boolean(!hideAll && !panelOpen && !visitingPlayer && nearestFarmPlot && !nearestZone);
+    const showFarmPrompt = Boolean(!hideAll && !panelOpen && nearestFarmPlot && !nearestZone);
     if (!showFarmPrompt) {
       farmMarkerEl.classList.add("hidden");
     } else {
@@ -1141,18 +1154,26 @@ function startMarkerProjectionLoop() {
         farmMarkerEl.classList.add("hidden");
       } else {
         const actWord = isTouchDevice ? "點我" : "Enter ";
-        const slot = profile?.farmPlots?.[fp.idx];
-        let txt = `🔒 ${fp.label} · ${actWord}購買`;
+        const isVisitFarm = Boolean(visitingPlayer);
+        const farmTarget = isVisitFarm ? visitingPlayer : profile;
+        const unlocked = getUnlockedPlots(farmTarget)[fp.idx];
+        const slot = farmTarget?.farmPlots?.[fp.idx];
+        let txt = isVisitFarm ? `🔒 ${fp.label} · 同學尚未開墾` : `🔒 ${fp.label} · ${actWord}購買`;
         let isReady = false;
-        if (isPlotUnlocked(fp.idx)) {
-          if (!slot) txt = `🟫 ${fp.label} · ${actWord}種植`;
-          else {
+        if (unlocked) {
+          if (!slot) {
+            txt = isVisitFarm ? `🌱 幫同學種植 · ${actWord}放種子` : `🟫 ${fp.label} · ${actWord}種植`;
+          } else {
             const info = getCropGrowthInfo(slot);
             if (info.ready) {
-              txt = `✨ ${info.crop?.nameZh || "作物"} 成熟 · ${actWord}收成`;
+              txt = isVisitFarm
+                ? `✨ ${info.crop?.nameZh || "作物"} 已成熟（留給主人收成）`
+                : `✨ ${info.crop?.nameZh || "作物"} 成熟 · ${actWord}收成`;
               isReady = true;
             } else {
-              txt = `${info.crop?.emoji || "🌱"} ${info.pct}% · ${actWord}打字催熟`;
+              txt = isVisitFarm
+                ? `${info.crop?.emoji || "🌱"} 幫照顧 ${info.pct}% · ${actWord}打字催熟`
+                : `${info.crop?.emoji || "🌱"} ${info.pct}% · ${actWord}打字催熟`;
             }
           }
         }
@@ -1228,6 +1249,31 @@ function syncTouchControls() {
   const txt = $("touchActionText");
   if (!btn || !ico || !txt) return;
   if (visitingPlayer) {
+    if (nearestFarmPlot) {
+      const unlocked = getUnlockedPlots(visitingPlayer)[nearestFarmPlot.idx];
+      const slot = visitingPlayer.farmPlots?.[nearestFarmPlot.idx];
+      let ready = false;
+      if (!unlocked) {
+        ico.textContent = "🔒";
+        txt.textContent = "未開墾";
+      } else if (!slot) {
+        ico.textContent = "🌱";
+        txt.textContent = "幫種植";
+      } else {
+        const info = getCropGrowthInfo(slot);
+        if (info.ready) {
+          ico.textContent = "✨";
+          txt.textContent = "已成熟";
+          ready = true;
+        } else {
+          ico.textContent = info.crop?.emoji || "🌿";
+          txt.textContent = "幫照顧";
+        }
+      }
+      btn.classList.remove("hidden");
+      btn.classList.toggle("is-ready", ready);
+      return;
+    }
     btn.classList.add("hidden");
     return;
   }
@@ -1532,7 +1578,7 @@ async function handleRentTypingSubmit(rawValue) {
 
 // 嚴格依玩家真實座標與預設佈局建築位置判斷（走到哪一棟門口才出現！）
 function updateProximity() {
-  if (!plaza || panelOpen || visitingPlayer || previewFullTownOn) {
+  if (!plaza || panelOpen || previewFullTownOn) {
     nearestZone = null;
     nearestFarmPlot = null;
     nearestRentProp = null;
@@ -1540,6 +1586,13 @@ function updateProximity() {
     return;
   }
   const pos = plaza.getPlayerPos?.();
+  if (visitingPlayer) {
+    nearestZone = null;
+    nearestRentProp = null;
+    nearestFarmPlot = pos ? resolveFarmPlotByPos(pos.x, pos.z) : null;
+    syncTouchControls();
+    return;
+  }
   const hit = pos ? resolveLandmarkByPos(pos.x, pos.z) : null;
   nearestZone = hit;
   nearestFarmPlot = (!hit && pos) ? resolveFarmPlotByPos(pos.x, pos.z) : null;
@@ -1654,8 +1707,8 @@ function buildMaskedClozeLabel(answer, lang, hintLevel) {
   if (!s) return "";
   if (lang === "en") {
     const chars = [...s];
-    if (hintLevel <= 0) return chars.map((c) => (/[a-zA-Z]/.test(c) ? "_" : c)).join(" ");
-    return chars.map((c, idx) => (idx === 0 || !/[a-zA-Z]/.test(c) ? c : "_")).join(" ");
+    if (hintLevel <= 0) return chars.map((c) => (/[a-zA-Z0-9\u4E00-\u9FFF]/.test(c) ? "_" : c)).join(" ");
+    return chars.map((c, idx) => (idx === 0 || !/[a-zA-Z0-9\u4E00-\u9FFF]/.test(c) ? c : "_")).join(" ");
   }
   const chars = [...s];
   if (hintLevel <= 0) return chars.map(() => "＿").join(" ");
@@ -1687,11 +1740,33 @@ function renderGoalSentence(typed = "") {
   if (isEduTask && goalHintLevel < 2) {
     if (kind === "cloze") {
       const ans = String(currentGoal.answer || tgt).trim();
-      const masked = buildMaskedClozeLabel(ans, lang, goalHintLevel);
-      const lenNote = lang === "en" ? `${ans.replace(/\s+/g, "").length} 個字母` : `${ans.length} 個字`;
-      const lead = goalHintLevel === 0 ? "填入空格答案" : `首字提示（共 ${lenNote}）`;
-      charsEl.innerHTML = `<span class="tt-goal-mask">${escapeHtml(masked)}</span><span class="tt-goal-mask-sub">${escapeHtml(lead)}・直接輸入答案送出</span>`;
-      if (inputEl) inputEl.placeholder = lang === "en" ? "輸入空格裡的英文單字…" : "輸入空格裡的詞彙…";
+      const customHint = String(currentGoal.hint || "").trim();
+      const isPureNum = /^[0-9.:/+-]+$/.test(ans);
+      const canRevealFirst = !customHint && !isPureNum && [...ans].length > 1;
+      const maskLevel = (goalHintLevel >= 1 && canRevealFirst) ? 1 : 0;
+      const masked = buildMaskedClozeLabel(ans, lang, maskLevel);
+      const lenNote = lang === "en" ? `${ans.replace(/\s+/g, "").length} 個字母` : `${[...ans].length} 個字`;
+      let mainText;
+      let subText;
+      if (goalHintLevel === 0) {
+        mainText = isPureNum ? "✍️ 算算看，輸入答案！" : masked;
+        subText = isPureNum ? "直接輸入答案送出" : "填入空格答案・直接輸入答案送出";
+      } else if (customHint) {
+        mainText = `💡 提示：${customHint}`;
+        subText = "直接輸入答案送出（再點一次可看參考答案）";
+      } else if (canRevealFirst) {
+        mainText = masked;
+        subText = `首字提示（共 ${lenNote}）・直接輸入答案送出`;
+      } else {
+        mainText = masked;
+        subText = `共 ${lenNote}・再點一次可看參考答案`;
+      }
+      charsEl.innerHTML = `<span class="tt-goal-mask">${escapeHtml(mainText)}</span><span class="tt-goal-mask-sub">${escapeHtml(subText)}</span>`;
+      if (inputEl) {
+        inputEl.placeholder = isPureNum
+          ? "輸入計算後的答案…"
+          : (lang === "en" ? "輸入空格裡的英文單字…" : "輸入空格裡的詞彙…");
+      }
     } else {
       const hw = currentGoal.hintWords || "";
       const sub = goalHintLevel === 0
@@ -1789,10 +1864,11 @@ function renderGoalSentence(typed = "") {
 }
 
 function buildGlossColsHtml(pairs) {
-  return (pairs || []).map(({ en, zh, isBlank }) => {
+  return (pairs || []).map(({ en, zh, isBlank, isCjk }) => {
     const g = String(zh || "").trim().replace(/[？?！!。，]+$/, "");
     const cls = g ? (isBlank ? " is-blank" : "") : " is-empty";
-    return `<div class="tt-wa-col"><span class="tt-wa-en">${escapeHtml(en)}</span><span class="tt-wa-zh${cls}">${escapeHtml(g || "　")}</span></div>`;
+    const colCls = isCjk ? "tt-wa-col is-cjk" : "tt-wa-col";
+    return `<div class="${colCls}"><span class="tt-wa-en">${escapeHtml(en)}</span><span class="tt-wa-zh${cls}">${escapeHtml(g || "　")}</span></div>`;
   }).join("");
 }
 
@@ -2229,9 +2305,13 @@ function pickRandomFarmSentence() {
   return _farmTermBag.pop() || "澆水";
 }
 
+let fieldPlotSubmitting = false;
+
 function closeFieldPlotModal() {
   if (fieldTickTimer) { clearInterval(fieldTickTimer); fieldTickTimer = 0; }
   activeFieldPlotIdx = -1;
+  fieldPlotSubmitting = false;
+  if ($("fieldTypingInput")) $("fieldTypingInput").disabled = false;
   $("fieldPlotModal")?.classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
 }
@@ -2244,51 +2324,110 @@ function renderFieldPlotModal() {
   const inputEl = $("fieldTypingInput");
   const fp = FARM_PLOT_COORDS[activeFieldPlotIdx];
   if (!modal || !titleEl || !bodyEl || !fp) return;
-  const unlockedArr = getUnlockedPlots();
+  const isVisitFarm = Boolean(visitingPlayer);
+  const farmOwner = isVisitFarm ? visitingPlayer : profile;
+  const ownerName = visitingPlayer?.displayName || "同學";
+  const unlockedArr = getUnlockedPlots(farmOwner);
   const ownedCount = unlockedArr.filter(Boolean).length;
-  const slot = profile.farmPlots?.[fp.idx];
-  titleEl.textContent = `🌾 ${fp.label}`;
+  const slot = farmOwner?.farmPlots?.[fp.idx];
+  titleEl.textContent = isVisitFarm ? `🤝 幫 ${ownerName} 顧田 · ${fp.label}` : `🌾 ${fp.label}`;
 
   if (!unlockedArr[fp.idx]) {
+    if (isVisitFarm) {
+      bodyEl.innerHTML = `<div class="tt-field-status"><span>尚未開墾</span><span>🔒 需由主人購買</span></div><p class="muted" style="margin:0;"><strong>${escapeHtml(ownerName)}</strong> 還沒開墾這塊農地喔！只能幫忙在已開墾的田裡放種子或照顧作物。</p>`;
+      if (inputEl) {
+        inputEl.disabled = true;
+        inputEl.placeholder = "同學尚未開墾這塊農地…";
+      }
+      return;
+    }
     const price = FARM_PLOT_PRICES[ownedCount] || 280;
     bodyEl.innerHTML = `<div class="tt-field-status"><span>尚未開墾</span><span>🪙 ${price}</span></div><p class="muted" style="margin:0;">打出「<strong>買農地</strong>」即可開墾這塊真 3D 農田！</p>`;
-    if (inputEl) inputEl.placeholder = "打「買農地」開墾…";
+    if (inputEl) {
+      inputEl.disabled = false;
+      inputEl.placeholder = "打「買農地」開墾…";
+    }
     return;
   }
 
   if (!slot) {
-    const seedsOwned = ALL_SHOP_ITEMS.filter((it) => it.isSeed && (profile.inventory?.[it.id] || 0) > 0);
+    const isAdmin = profile.role === "admin";
+    const seedsOwned = ALL_SHOP_ITEMS.filter((it) => it.isSeed && ((profile.inventory?.[it.id] || 0) > 0 || (isVisitFarm && isAdmin)));
+    if (isVisitFarm) {
+      bodyEl.innerHTML = seedsOwned.length
+        ? `<p class="muted" style="margin:0;">這塊田空著喔！打出你背包裡的種子名稱幫 <strong>${escapeHtml(ownerName)}</strong> 種下去（收成歸原主人）：</p>
+           <div class="tt-field-seeds">${seedsOwned.map((s) => `<span class="tt-field-seed-chip">${s.emoji} ${escapeHtml(s.nameZh)} ×${profile.inventory?.[s.id] || (isAdmin ? "∞" : 0)}</span>`).join("")}</div>`
+        : `<p class="muted" style="margin:0;">你背包裡目前沒有種子喔！回自己小鎮去大風車找<strong>柴柴農夫</strong>買種子，就可以來幫同學種田！</p>`;
+      if (inputEl) {
+        inputEl.disabled = !seedsOwned.length;
+        inputEl.placeholder = seedsOwned.length ? "打出完整種子名稱幫同學種植…" : "背包裡沒有種子…";
+      }
+      return;
+    }
     bodyEl.innerHTML = seedsOwned.length
       ? `<p class="muted" style="margin:0;">這塊田已經鬆好土囉！打出種子名稱直接種進土裡：</p>
          <div class="tt-field-seeds">${seedsOwned.map((s) => `<span class="tt-field-seed-chip">${s.emoji} ${escapeHtml(s.nameZh)} ×${profile.inventory[s.id]}</span>`).join("")}</div>`
       : `<p class="muted" style="margin:0;">背包裡還沒有種子喔！請先去右上角大風車找<strong>柴柴農夫</strong>買種子再來種植。</p>`;
-    if (inputEl) inputEl.placeholder = "打出完整種子名稱種植…";
+    if (inputEl) {
+      inputEl.disabled = false;
+      inputEl.placeholder = "打出完整種子名稱種植…";
+    }
     return;
   }
 
   const info = getCropGrowthInfo(slot);
+  const helperNotes = [];
+  if (slot.plantedBy) helperNotes.push(`🌱 ${slot.plantedBy} 幫忙播種`);
+  if (slot.caredBy) helperNotes.push(`💧 ${slot.caredBy} 幫忙照顧`);
+  const helperHtml = helperNotes.length
+    ? `<p class="muted" style="margin:6px 0 0;font-size:0.84rem;color:#2f6d58;">🤝 ${escapeHtml(helperNotes.join(" · "))}</p>`
+    : "";
+
   if (info.ready) {
+    if (isVisitFarm) {
+      bodyEl.innerHTML = `
+        <div class="tt-field-status"><span>${info.crop?.emoji || "🌾"} ${escapeHtml(info.crop?.nameZh || "作物")} 已成熟！</span><span style="color:#246f53;">100%</span></div>
+        <div class="tt-field-bar"><div class="tt-field-fill" style="width:100%;"></div></div>
+        <p class="muted" style="margin:0;">這是 <strong>${escapeHtml(ownerName)}</strong> 的豐收作物，訪客不能收成喔！留給原主人回來開心收穫吧～</p>
+        ${helperHtml}
+      `;
+      if (inputEl) {
+        inputEl.disabled = true;
+        inputEl.placeholder = "已成熟，收成歸原主人喔！";
+      }
+      return;
+    }
     bodyEl.innerHTML = `
       <div class="tt-field-status"><span>${info.crop?.emoji || "🌾"} ${escapeHtml(info.crop?.nameZh || "作物")} 已成熟！</span><span style="color:#246f53;">100%</span></div>
       <div class="tt-field-bar"><div class="tt-field-fill" style="width:100%;"></div></div>
       <p class="muted" style="margin:0;">打出「<strong>收成</strong>」把它收進背包吧！</p>
+      ${helperHtml}
     `;
-    if (inputEl) inputEl.placeholder = "打「收成」收穫作物…";
+    if (inputEl) {
+      inputEl.disabled = false;
+      inputEl.placeholder = "打「收成」收穫作物…";
+    }
     return;
   }
 
   if (!fieldGoalSentence) fieldGoalSentence = pickRandomFarmSentence();
   bodyEl.innerHTML = `
-    <div class="tt-field-status"><span>${info.crop?.emoji || "🌱"} ${escapeHtml(info.crop?.nameZh || "作物")} 成長中</span><span style="color:#3d7a6e;">${info.pct}%（每詞 +${info.boostPct}%）</span></div>
+    <div class="tt-field-status"><span>${info.crop?.emoji || "🌱"} ${escapeHtml(info.crop?.nameZh || "作物")} ${isVisitFarm ? "幫同學照顧中" : "成長中"}</span><span style="color:#3d7a6e;">${info.pct}%（每詞 +${info.boostPct}%）</span></div>
     <div class="tt-field-bar"><div class="tt-field-fill" style="width:${info.pct}%;"></div></div>
     <div class="tt-field-goal">${escapeHtml(fieldGoalSentence)}</div>
+    ${helperHtml}
   `;
-  if (inputEl) inputEl.placeholder = `打出「${fieldGoalSentence}」照顧作物…`;
+  if (inputEl) {
+    inputEl.disabled = false;
+    inputEl.placeholder = isVisitFarm
+      ? `打出「${fieldGoalSentence}」幫同學照顧作物…`
+      : `打出「${fieldGoalSentence}」照顧作物…`;
+  }
 }
 
 function openFieldPlotModal(idx) {
   if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能種田！"); return; }
-  if (!profile || visitingPlayer) return;
+  if (!profile) return;
   activeFieldPlotIdx = idx;
   fieldGoalSentence = pickRandomFarmSentence();
   const fb = $("fieldPlotFeedback");
@@ -2301,20 +2440,29 @@ function openFieldPlotModal(idx) {
   fieldTickTimer = setInterval(() => {
     if (activeFieldPlotIdx < 0) return;
     renderFieldPlotModal();
-    plaza?.setFarmPlotsVisual?.(profile?.farmPlots || [], getUnlockedPlots());
+    const target = visitingPlayer || profile;
+    plaza?.setFarmPlotsVisual?.(target?.farmPlots || [], getUnlockedPlots(target));
   }, 1500);
-  if (!isTouchDevice) setTimeout(() => $("fieldTypingInput")?.focus(), 40);
+  if (!isTouchDevice && !$("fieldTypingInput")?.disabled) setTimeout(() => $("fieldTypingInput")?.focus(), 40);
 }
 
 async function handleFieldTypingSubmit(rawValue) {
   const val = String(rawValue || "").trim();
   const fb = $("fieldPlotFeedback");
-  if (!val || activeFieldPlotIdx < 0 || !profile || !fb) return;
-  const unlockedArr = getUnlockedPlots();
+  if (!val || activeFieldPlotIdx < 0 || !profile || !fb || fieldPlotSubmitting) return;
+  const isVisitFarm = Boolean(visitingPlayer);
+  const farmOwner = isVisitFarm ? visitingPlayer : profile;
+  const ownerName = visitingPlayer?.displayName || "同學";
+  const unlockedArr = getUnlockedPlots(farmOwner);
   const ownedCount = unlockedArr.filter(Boolean).length;
-  const slot = profile.farmPlots?.[activeFieldPlotIdx];
+  const slot = farmOwner?.farmPlots?.[activeFieldPlotIdx];
 
   if (!unlockedArr[activeFieldPlotIdx]) {
+    if (isVisitFarm) {
+      fb.textContent = `${ownerName} 還沒開墾這塊農地喔，訪客不能幫買地！`;
+      fb.classList.add("is-err");
+      return;
+    }
     if (val === "買農地" || val === "開墾" || val === "買地") {
       const isAdmin = profile.role === "admin";
       const price = FARM_PLOT_PRICES[ownedCount] || 280;
@@ -2348,9 +2496,58 @@ async function handleFieldTypingSubmit(rawValue) {
       fb.classList.add("is-err");
       return;
     }
-    if (!(profile.inventory?.[seed.id] > 0)) {
+    const isAdmin = profile.role === "admin";
+    if (!(profile.inventory?.[seed.id] > 0) && !(isVisitFarm && isAdmin)) {
       fb.textContent = `背包沒有「${seed.nameZh}」，先去大風車找柴柴農夫買吧！`;
       fb.classList.add("is-err");
+      return;
+    }
+    if (isVisitFarm) {
+      if (isGuestProfile(profile)) {
+        fb.textContent = "試玩訪客無法幫同學種田喔，請先登入帳號！";
+        fb.classList.add("is-err");
+        return;
+      }
+      fieldPlotSubmitting = true;
+      try {
+        const res = await visitFarmPlant({
+          targetUid: visitingPlayer.uid,
+          plotIdx: activeFieldPlotIdx,
+          seedId: seed.id,
+        });
+        if (res.fallback) {
+          if ((profile.inventory?.[seed.id] || 0) > 0) profile.inventory[seed.id] -= 1;
+          visitingPlayer.farmPlots[activeFieldPlotIdx] = {
+            seedId: seed.id,
+            cropId: seed.cropId,
+            plantedAt: Date.now(),
+            bonusPct: 0,
+            plantedBy: profile.displayName || "同學",
+          };
+          await saveProfile(profile);
+        } else {
+          visitingPlayer.farmPlots = normalizeFarmPlots(res.farmPlots);
+          if (res.inventory) profile.inventory = res.inventory;
+        }
+        fieldGoalSentence = pickRandomFarmSentence();
+        renderHud();
+        plaza?.setFarmPlotsVisual?.(visitingPlayer.farmPlots, getUnlockedPlots(visitingPlayer));
+        plaza?.triggerPlayerEmote?.("cheer_jump", 0.9);
+        $("fieldTypingInput").value = "";
+        fb.textContent = `🌱 已幫「${ownerName}」種下「${seed.nameZh}」！快打字幫它長大吧（收成歸原主人）～`;
+        fb.classList.remove("is-err");
+        renderFieldPlotModal();
+      } catch (err) {
+        if (err?.farmPlots) {
+          visitingPlayer.farmPlots = normalizeFarmPlots(err.farmPlots);
+          plaza?.setFarmPlotsVisual?.(visitingPlayer.farmPlots, getUnlockedPlots(visitingPlayer));
+          renderFieldPlotModal();
+        }
+        fb.textContent = err?.message || "幫同學種植失敗，請稍後再試";
+        fb.classList.add("is-err");
+      } finally {
+        fieldPlotSubmitting = false;
+      }
       return;
     }
     profile.inventory[seed.id] -= 1;
@@ -2367,6 +2564,11 @@ async function handleFieldTypingSubmit(rawValue) {
 
   const info = getCropGrowthInfo(slot);
   if (info.ready) {
+    if (isVisitFarm) {
+      fb.textContent = `🌾 這是「${ownerName}」的成熟作物，訪客不能收成喔！收成留給原主人～`;
+      fb.classList.add("is-err");
+      return;
+    }
     if (val === "收成") {
       profile.inventory[info.crop.id] = (profile.inventory[info.crop.id] || 0) + 1;
       profile.farmPlots[activeFieldPlotIdx] = null;
@@ -2388,6 +2590,54 @@ async function handleFieldTypingSubmit(rawValue) {
   // Growing: check typing sentence!
   const intent = classifyTypingIntent(fieldGoalSentence, val, { lang: "zh" });
   if (intent.mode === "exact") {
+    if (isVisitFarm) {
+      if (isGuestProfile(profile)) {
+        fb.textContent = "試玩訪客無法幫同學照顧作物喔，請先登入帳號！";
+        fb.classList.add("is-err");
+        return;
+      }
+      fieldPlotSubmitting = true;
+      try {
+        const res = await visitFarmCare({
+          targetUid: visitingPlayer.uid,
+          plotIdx: activeFieldPlotIdx,
+        });
+        if (res.fallback) {
+          slot.bonusPct = Math.min(100, Number(slot.bonusPct || 0) + info.boostPct);
+          slot.caredBy = profile.displayName || "同學";
+          profile.coins = (profile.coins || 0) + 6;
+          profile.xp = (profile.xp || 0) + 6;
+          await saveProfile(profile);
+        } else {
+          visitingPlayer.farmPlots = normalizeFarmPlots(res.farmPlots);
+          if (Number.isFinite(res.coins)) profile.coins = res.coins;
+          if (Number.isFinite(res.xp)) profile.xp = res.xp;
+        }
+        const updatedSlot = visitingPlayer.farmPlots[activeFieldPlotIdx];
+        const afterInfo = updatedSlot ? getCropGrowthInfo(updatedSlot) : { ready: true, pct: 100 };
+        fieldGoalSentence = pickRandomFarmSentence();
+        renderHud();
+        plaza?.setFarmPlotsVisual?.(visitingPlayer.farmPlots, getUnlockedPlots(visitingPlayer));
+        plaza?.triggerPlayerEmote?.("cheer_jump", 0.9);
+        $("fieldTypingInput").value = "";
+        fb.textContent = afterInfo.ready
+          ? `🎉 +${info.boostPct}%！已幫「${ownerName}」把作物照顧成熟囉～收成留給原主人吧！（+6🪙、+6XP）`
+          : `💧 幫「${ownerName}」${val}成功！成長 +${info.boostPct}%（目前 ${afterInfo.pct}%），獎勵 +6🪙、+6XP！`;
+        fb.classList.remove("is-err");
+        renderFieldPlotModal();
+      } catch (err) {
+        if (err?.farmPlots) {
+          visitingPlayer.farmPlots = normalizeFarmPlots(err.farmPlots);
+          plaza?.setFarmPlotsVisual?.(visitingPlayer.farmPlots, getUnlockedPlots(visitingPlayer));
+          renderFieldPlotModal();
+        }
+        fb.textContent = err?.message || "幫同學照顧作物失敗，請稍後再試";
+        fb.classList.add("is-err");
+      } finally {
+        fieldPlotSubmitting = false;
+      }
+      return;
+    }
     slot.bonusPct = Math.min(100, Number(slot.bonusPct || 0) + info.boostPct);
     profile.coins = (profile.coins || 0) + 6;
     profile.xp = (profile.xp || 0) + 6;
@@ -2789,6 +3039,8 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   activeChatLang = resolveTurnLang(0);
   syncDlgLangUi();
   const openGrade = getEffectiveGrade();
+  await ensureGradeQuestionBanks(openGrade).catch(() => false);
+  if (!panelOpen || activeLandmark !== landmark) return;
   if (isFullAiModeActive()) {
     $("npcReplyText").textContent = "✨ 導師正在準備題目…";
     $("goalBox")?.classList.add("hidden");
@@ -4279,6 +4531,8 @@ async function startLoading3DBench(currentProfile) {
 async function enterTownWithProfile(p) {
   profile = ensureProfileDefaults(p);
   visitingPlayer = null;
+  // 依使用者身分／年段，按需載入對應年段的各科題庫（節省流量並加速啟動）
+  const gradeBanksPromise = ensureGradeQuestionBanks(getEffectiveGrade(profile)).catch(() => false);
   const loader = $("loadingOverlay");
   let benchPromise = Promise.resolve(null);
   if (loader) {
@@ -4320,7 +4574,7 @@ async function enterTownWithProfile(p) {
   if (!hasCachedPerfTier) {
     await Promise.race([benchPromise, new Promise((r) => setTimeout(r, 900))]);
   }
-  await mountTown(null);
+  await Promise.all([mountTown(null), gradeBanksPromise]);
 
   stopLoadingTrickle();
   setLoadingProgress(96);
@@ -4748,7 +5002,11 @@ function bindEvents() {
   }
   $("touchActionBtn")?.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (visitingPlayer || panelOpen) return;
+    if (panelOpen) return;
+    if (visitingPlayer) {
+      if (nearestFarmPlot) openFieldPlotModal(nearestFarmPlot.idx);
+      return;
+    }
     if (nearestZone) openLandmarkInteraction(nearestZone);
     else if (nearestFarmPlot) openFieldPlotModal(nearestFarmPlot.idx);
     else if (nearestRentProp) openRentModal(nearestRentProp);
@@ -4932,8 +5190,11 @@ function bindEvents() {
     if (!currentGoal || !activeLandmark) return;
     goalHintLevel = Math.min(2, goalHintLevel + 1);
     renderGoalSentence($("typingInput")?.value || "");
-    if (goalHintLevel === 1) setFeedback("💡 已給你第一個提示囉！再想一想試試看～");
-    else setFeedback("💡 已顯示參考答案，打完一樣可以過關喔！");
+    if (goalHintLevel === 1) {
+      setFeedback(currentGoal.hint ? "💡 已顯示解題提示！再想一想試試看～" : "💡 已給你第一個提示囉！再想一想試試看～");
+    } else {
+      setFeedback("💡 已顯示參考答案，打完一樣可以過關喔！");
+    }
     if (!isTouchDevice) $("typingInput")?.focus();
   });
   $("btnSkipGoal")?.addEventListener("click", async () => {
@@ -5494,6 +5755,7 @@ function bindEvents() {
     } catch {}
     if (next >= 4) profile.zhuyin = false;
     else if (next === 0 || next === 3) profile.zhuyin = true;
+    ensureGradeQuestionBanks(getEffectiveGrade()).catch(() => false);
     renderHud();
     if ($("leaderboardListDrawer") && !$("leaderboardListDrawer").classList.contains("hidden")) {
       renderLeaderboardDrawer(0);

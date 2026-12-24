@@ -1,5 +1,5 @@
 // 4～6 年級開放式情境思辨與修辭題庫載入器
-// 原始題庫資料已獨立存放於 /questions/edu_scenarios_g46.json，方便未來擴充！
+// 原始題庫資料已獨立存放於 /questions/shared/edu_scenarios_g46.json，方便未來擴充！
 
 export const EDU_SCENARIOS_ZH = {};
 export const EDU_SCENARIOS_EN = {};

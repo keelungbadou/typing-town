@@ -1,5 +1,5 @@
 // 國小 3～6 年級國語四大專項練習題庫載入器
-// 原始題庫資料已獨立存放於 /questions/zh_practice.json，方便未來擴充！
+// 原始題庫資料已獨立存放於 /questions/shared/zh_practice.json，方便未來擴充！
 
 export const ZH_PATTERN_SENTENCES = [];
 export const ZH_PATTERN_PHRASES = [];

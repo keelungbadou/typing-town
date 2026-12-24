@@ -7992,6 +7992,8 @@
           d.leftArm.rotation.z = 0.12;
           d.rightArm.rotation.z = -0.12;
           d.bubbleEl?.classList.remove("is-train-scream");
+          d.bubbleEl?.style.removeProperty("--scream-scale");
+          d.bubbleEl?.style.removeProperty("opacity");
         }
       }
       removeMemorialCard();
@@ -9681,14 +9683,30 @@
             const fl = playerTrainLaunch;
             fl.t += dt;
             if (fl.phase === "fly_out") {
-              // Phase 1: Upright launch straight off-screen — NO flipping, giant "啊", cinematic chase cam!
-              const p = Math.min(1, fl.t / 2.00);
-              const ease = p * (1.25 - 0.25 * p);
-              const curX = fl.sx + fl.dir * 68 * ease;
-              const curY = ease * 28;
-              const curZ = fl.sz + ease * 4;
+              // Phase 1: Accelerating parabolic ballistic launch toward the distant horizon — shrinks as distance grows!
+              const dur = 2.25;
+              const t = Math.min(dur, fl.t);
+              const p = t / dur;
+              // Horizontal impulse + outward acceleration (X along train dir, -Z deeper into far sky)
+              const vx0 = 18;
+              const ax = 15;
+              const dx = fl.dir * (vx0 * t + 0.5 * ax * t * t);
+              const vx = vx0 + ax * t;
+              const dz = -(10 * t + 0.5 * 14 * t * t);
+              // True gravitational parabolic arc: y(t) = vy0 * t - 0.5 * g * t^2
+              const vy0 = 43;
+              const g = 37.5;
+              const curY = Math.max(0.2, vy0 * t - 0.5 * g * t * t);
+              const vy = vy0 - g * t;
+              const curX = fl.sx + dx;
+              const curZ = fl.sz + dz;
+              // Shrink smoothly with 3D flight distance so the character becomes tiny in the distance
+              const flyDist = Math.hypot(dx, curY, dz);
+              const dollScale = Math.max(0.12, 1 / (1 + Math.pow(flyDist / 26, 1.45)));
+              const arcTilt = Math.max(-0.42, Math.min(0.42, -fl.dir * Math.atan2(vy, vx) * 0.48));
               d.root.position.set(curX, curY, curZ);
-              d.bodyPivot.rotation.z = 0;
+              d.bodyPivot.scale.setScalar(dollScale);
+              d.bodyPivot.rotation.z = arcTilt;
               d.bodyPivot.position.y = 0;
               d.leftArm.rotation.x = -0.35;
               d.rightArm.rotation.x = -0.35;
@@ -9697,24 +9715,32 @@
               d.leftFoot.rotation.x = 0.25;
               d.rightFoot.rotation.x = -0.25;
               if (d.bubbleEl) {
+                const bubbleScale = Math.max(0.28, 0.25 + 0.75 * dollScale);
+                const bubbleOpacity = p > 0.78 ? Math.max(0, 1 - (p - 0.78) / 0.22) : 1;
                 d.bubbleEl.textContent = "啊";
                 d.bubbleEl.classList.add("is-urgent", "is-train-scream");
+                d.bubbleEl.style.setProperty("--scream-scale", bubbleScale.toFixed(3));
+                d.bubbleEl.style.opacity = bubbleOpacity.toFixed(3);
                 d.bubbleEl.classList.remove("hidden");
-                d.bubbleTimer = 2.6;
+                d.bubbleTimer = 2.8;
               }
               if (!tourMode) {
-                // Cinematic camera pan following the flying character out toward the horizon!
-                const camFollowX = Math.max(-54, Math.min(54, fl.sx + fl.dir * 46 * ease));
-                targetFocus.x += (camFollowX - targetFocus.x) * Math.min(1, dt * 2.8);
-                targetFocus.y += (3.8 + curY * 0.35 - targetFocus.y) * Math.min(1, dt * 2.8);
-                targetFocus.z += (fl.sz + 1.5 - targetFocus.z) * Math.min(1, dt * 2.8);
-                targetDist += (Math.max(fl.prevDist, 68) - targetDist) * Math.min(1, dt * 1.8);
+                // Frame the full sweeping parabola while staying back so the shrinking distance reads clearly!
+                const camFollowX = Math.max(-46, Math.min(46, fl.sx + dx * 0.36));
+                targetFocus.x += (camFollowX - targetFocus.x) * Math.min(1, dt * 2.6);
+                targetFocus.y += (4.2 + curY * 0.32 - targetFocus.y) * Math.min(1, dt * 2.8);
+                targetFocus.z += (fl.sz + 4.5 - targetFocus.z) * Math.min(1, dt * 2.4);
+                targetDist += (Math.max(fl.prevDist, 72) - targetDist) * Math.min(1, dt * 1.8);
               }
               if (p >= 1) {
                 d.root.visible = false;
+                d.bodyPivot.scale.set(1, 1, 1);
+                d.bodyPivot.rotation.z = 0;
                 if (d.bubbleEl) {
                   d.bubbleEl.classList.add("hidden");
                   d.bubbleEl.classList.remove("is-urgent", "is-train-scream");
+                  d.bubbleEl.style.removeProperty("--scream-scale");
+                  d.bubbleEl.style.removeProperty("opacity");
                   d.bubbleTimer = 0;
                 }
                 fl.phase = "return_cam";
@@ -9796,6 +9822,7 @@
                 fl.t = 0;
                 d.root.visible = true;
                 d.root.position.set(fl.ex, 6.0, fl.ez);
+                d.bodyPivot.scale.set(1, 1, 1);
                 d.bodyPivot.rotation.z = 0;
                 d.leftArm.rotation.z = 0.65;
                 d.rightArm.rotation.z = -0.65;

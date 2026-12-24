@@ -18,6 +18,7 @@ const EN_PHRASES = [
   [["at", "the", "same"], "在同一"],
   [["be", "careful", "with"], "小心"],
   [["take", "care", "of"], "照顧"],
+  [["how", "much", "change"], "多少找零"],
   // 2-word infinitive & verb-to phrases (never split `to` alone!)
   [["want", "to"], "想"],
   [["wants", "to"], "想"],
@@ -447,17 +448,36 @@ function lookupWord(rawKey) {
   return "";
 }
 
+const CJK_OR_FW_RE = /[\u3000-\u303F\u4E00-\u9FFF\uFF00-\uFFEF]/;
+const CJK_SPLIT_RE = /([\u3000-\u303F\u4E00-\u9FFF\uFF00-\uFFEF]+)/g;
+
+function tokenizeForGloss(text) {
+  const wsTokens = text.split(/\s+/).filter(Boolean);
+  if (!CJK_OR_FW_RE.test(text)) return wsTokens;
+  const tokens = [];
+  for (const tok of wsTokens) {
+    if (!CJK_OR_FW_RE.test(tok)) {
+      tokens.push(tok);
+      continue;
+    }
+    for (const part of tok.split(CJK_SPLIT_RE)) {
+      if (part) tokens.push(part);
+    }
+  }
+  return tokens;
+}
+
 /**
- * 將任意英文句子轉成 `[{ en, zh, isBlank? }, ...]` 逐詞／片語中文膠囊對照陣列。
+ * 將任意英文句子轉成 `[{ en, zh, isBlank?, isCjk? }, ...]` 逐詞／片語中文膠囊對照陣列。
  */
 export function buildEnGlossPairs(sentence, opts = {}) {
   const text = String(sentence || "").trim();
   if (!text) return [];
   const blankGloss = String(opts?.blankGloss || "").trim().replace(/[？?！!。，]+$/, "");
-  const rawTokens = text.split(/\s+/).filter(Boolean);
+  const rawTokens = tokenizeForGloss(text);
   if (!rawTokens.length) return [];
 
-  const lowerTokens = rawTokens.map(cleanWord);
+  const lowerTokens = rawTokens.map((t) => (CJK_OR_FW_RE.test(t) ? "" : cleanWord(t)));
   const endsWithQ = /\?\s*$/.test(text);
   const hasWh = lowerTokens.some((w) => WH_WORDS.has(w));
   const hasOr = lowerTokens.includes("or");
@@ -469,6 +489,12 @@ export function buildEnGlossPairs(sentence, opts = {}) {
   const out = [];
   let i = 0;
   while (i < rawTokens.length) {
+    if (CJK_OR_FW_RE.test(rawTokens[i])) {
+      out.push({ en: rawTokens[i], zh: "", isCjk: true });
+      i += 1;
+      continue;
+    }
+
     // 1. 優先比對 3 詞、2 詞片語（包含 want to / go to / listen to / what color / after school）
     let matched = false;
     for (const len of [3, 2]) {
@@ -569,7 +595,17 @@ export function buildEnGlossPairs(sentence, opts = {}) {
       }
     }
 
-    // 5d. light（關燈／電燈語境）& class（科目＿＿課）& left/right（方向）
+    // 5d. light（關燈／電燈語境）& class（科目＿＿課）& left/right（方向）& change（購物找零語境）
+    if (w === "change") {
+      const hasMoneyCtx = lowerTokens.some((t) =>
+        ["dollar", "dollars", "coin", "coins", "money", "pay", "paid", "buy", "cost", "price", "shop", "market", "count"].includes(t)
+      );
+      if (hasMoneyCtx || prev === "much" || prev === "get" || prev === "check") {
+        out.push({ en: raw, zh: "找零" });
+        i += 1;
+        continue;
+      }
+    }
     if (w === "light" && (prev === "the" || prev === "green" || prev === "red")) {
       out.push({ en: raw, zh: "燈" });
       i += 1;

@@ -425,6 +425,38 @@ export async function fetchPlayerTown(uid) {
   return null;
 }
 
+export async function visitFarmPlant({ targetUid, plotIdx, seedId }) {
+  const resp = await fetch("/api/players", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ action: "visit_farm_plant", targetUid, plotIdx, seedId }),
+  });
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok || (!json.ok && !json.fallback)) {
+    const err = new Error(json.error || "幫同學種植失敗，請稍後再試");
+    if (json.farmPlots) err.farmPlots = json.farmPlots;
+    throw err;
+  }
+  return json;
+}
+
+export async function visitFarmCare({ targetUid, plotIdx }) {
+  const resp = await fetch("/api/players", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ action: "visit_farm_care", targetUid, plotIdx }),
+  });
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok || (!json.ok && !json.fallback)) {
+    const err = new Error(json.error || "幫同學照顧作物失敗，請稍後再試");
+    if (json.farmPlots) err.farmPlots = json.farmPlots;
+    throw err;
+  }
+  return json;
+}
+
 export async function fetchInbox() {
   try {
     const resp = await fetch("/api/mail", { credentials: "same-origin" });

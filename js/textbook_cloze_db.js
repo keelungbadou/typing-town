@@ -1,5 +1,5 @@
 // 臺灣國小 108 課綱 3～6 年級高頻國語／英語「句中填空」題庫載入器
-// 原始題庫資料已獨立存放於 /questions/textbook_cloze_zh.json 與 /questions/textbook_cloze_en.json，方便未來擴充！
+// 原始題庫資料已依科目／年段獨立存放於 /questions/zh/g{3-6}.json 與 /questions/en/g{3-6}.json！
 
 export const TEXTBOOK_CLOZE_ZH_RAW = {};
 export const TEXTBOOK_CLOZE_EN_RAW = {};
@@ -44,6 +44,46 @@ function replaceObjectKeys(target, nextObj) {
   Object.assign(target, nextObj);
 }
 
+function buildZhEntries(g, list) {
+  return (Array.isArray(list) ? list : []).map(([sent, goal, hint]) => {
+    const shop = inferShopTopic(`${sent} ${goal} ${hint}`, false);
+    return {
+      rawSent: sent,
+      grade: Number(g),
+      shop,
+      npc: `${sent}（提示：${hint}）`,
+      goal,
+    };
+  });
+}
+
+function buildEnEntries(g, list) {
+  return (Array.isArray(list) ? list : []).map(([en, goalEn, zh, goalZh]) => {
+    const shop = inferShopTopic(`${en} ${goalEn}`, true);
+    return {
+      rawEn: en,
+      grade: Number(g),
+      shop,
+      npcEn: en,
+      npcZh: `${zh}（提示：${goalZh}）`,
+      goalEn,
+      goalZh,
+    };
+  });
+}
+
+export function hydrateTextbookClozeGrade(grade, zhList, enList) {
+  const g = String([3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3);
+  if (Array.isArray(zhList)) {
+    TEXTBOOK_CLOZE_ZH_RAW[g] = zhList;
+    TEXTBOOK_CLOZE_ZH[g] = buildZhEntries(g, zhList);
+  }
+  if (Array.isArray(enList)) {
+    TEXTBOOK_CLOZE_EN_RAW[g] = enList;
+    TEXTBOOK_CLOZE_EN[g] = buildEnEntries(g, enList);
+  }
+}
+
 export function hydrateTextbookCloze(zhRaw, enRaw) {
   const nextZhRaw = (zhRaw && typeof zhRaw === "object") ? zhRaw : {};
   const nextEnRaw = (enRaw && typeof enRaw === "object") ? enRaw : {};
@@ -51,36 +91,10 @@ export function hydrateTextbookCloze(zhRaw, enRaw) {
   replaceObjectKeys(TEXTBOOK_CLOZE_EN_RAW, nextEnRaw);
 
   const nextZh = Object.fromEntries(
-    Object.entries(TEXTBOOK_CLOZE_ZH_RAW).map(([g, list]) => [
-      g,
-      (Array.isArray(list) ? list : []).map(([sent, goal, hint]) => {
-        const shop = inferShopTopic(`${sent} ${goal} ${hint}`, false);
-        return {
-          rawSent: sent,
-          grade: Number(g),
-          shop,
-          npc: `${sent}（提示：${hint}）`,
-          goal,
-        };
-      }),
-    ])
+    Object.entries(TEXTBOOK_CLOZE_ZH_RAW).map(([g, list]) => [g, buildZhEntries(g, list)])
   );
   const nextEn = Object.fromEntries(
-    Object.entries(TEXTBOOK_CLOZE_EN_RAW).map(([g, list]) => [
-      g,
-      (Array.isArray(list) ? list : []).map(([en, goalEn, zh, goalZh]) => {
-        const shop = inferShopTopic(`${en} ${goalEn}`, true);
-        return {
-          rawEn: en,
-          grade: Number(g),
-          shop,
-          npcEn: en,
-          npcZh: `${zh}（提示：${goalZh}）`,
-          goalEn,
-          goalZh,
-        };
-      }),
-    ])
+    Object.entries(TEXTBOOK_CLOZE_EN_RAW).map(([g, list]) => [g, buildEnEntries(g, list)])
   );
   replaceObjectKeys(TEXTBOOK_CLOZE_ZH, nextZh);
   replaceObjectKeys(TEXTBOOK_CLOZE_EN, nextEn);

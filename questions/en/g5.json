@@ -1,0 +1,516 @@
+{
+  "cloze": [
+    [
+      "What is your favorite ___?",
+      "class",
+      "你最喜歡什麼＿＿？",
+      "課"
+    ],
+    [
+      "I read a fun ___ at home.",
+      "book",
+      "我在家看有趣的＿＿。",
+      "書"
+    ],
+    [
+      "Please open your ___ to page ten.",
+      "notebook",
+      "請把＿＿翻到第十頁。",
+      "筆記本"
+    ],
+    [
+      "I like ___ class very much.",
+      "English",
+      "我非常喜歡＿＿課。",
+      "英文"
+    ],
+    [
+      "We sing songs in ___ class.",
+      "music",
+      "我們在＿＿課唱歌。",
+      "音樂"
+    ],
+    [
+      "We draw a bird in ___ class.",
+      "art",
+      "我們在＿＿課畫鳥。",
+      "美術"
+    ],
+    [
+      "We run and play in ___ class.",
+      "PE",
+      "我們在＿＿課跑跳玩耍。",
+      "體育"
+    ],
+    [
+      "We count one to ten in ___ class.",
+      "math",
+      "我們在＿＿課數數字。",
+      "數學"
+    ],
+    [
+      "My teacher writes on the ___.",
+      "board",
+      "老師在＿＿上寫字。",
+      "黑板"
+    ],
+    [
+      "I write my name with a ___.",
+      "pen",
+      "我用＿＿寫名字。",
+      "原子筆"
+    ],
+    [
+      "Put your books in your ___.",
+      "bag",
+      "把書放進＿＿裡。",
+      "書包"
+    ],
+    [
+      "Do you have a blue ___?",
+      "eraser",
+      "你有藍色的＿＿嗎？",
+      "橡皮擦"
+    ],
+    [
+      "Please sit down at your ___.",
+      "desk",
+      "請坐在你的＿＿旁。",
+      "書桌"
+    ],
+    [
+      "Let's go to the ___ after school.",
+      "library",
+      "我們放學後去＿＿吧。",
+      "圖書館"
+    ],
+    [
+      "I like to read a short ___.",
+      "story",
+      "我喜歡看簡短的＿＿。",
+      "故事"
+    ],
+    [
+      "I eat ___ for breakfast.",
+      "bread",
+      "我早餐吃＿＿。",
+      "麵包"
+    ],
+    [
+      "She drinks warm ___ every morning.",
+      "milk",
+      "她每天早上喝溫＿＿。",
+      "牛奶"
+    ],
+    [
+      "Do you want some apple ___?",
+      "juice",
+      "你想要喝點蘋果＿＿嗎？",
+      "果汁"
+    ],
+    [
+      "We eat ___ and fish for dinner.",
+      "rice",
+      "我們晚餐吃＿＿和魚。",
+      "米飯"
+    ],
+    [
+      "I like hot ___ on cold days.",
+      "soup",
+      "冷天我喜歡喝熱＿＿。",
+      "湯"
+    ],
+    [
+      "He wants a sweet ___ for lunch.",
+      "apple",
+      "他午餐想要一顆＿＿。",
+      "蘋果"
+    ],
+    [
+      "Mom makes a big ___ for me.",
+      "cake",
+      "媽媽為我做一個大＿＿。",
+      "蛋糕"
+    ],
+    [
+      "I eat an ___ every morning.",
+      "egg",
+      "我每天早上吃一顆＿＿。",
+      "蛋"
+    ],
+    [
+      "Let's have ___ for dinner today.",
+      "noodles",
+      "我們今天晚餐吃＿＿吧。",
+      "麵"
+    ],
+    [
+      "Please drink more ___ every day.",
+      "water",
+      "每天請多喝＿＿。",
+      "水"
+    ],
+    [
+      "How much is this red ___?",
+      "hat",
+      "這頂紅色的＿＿多少錢？",
+      "帽子"
+    ],
+    [
+      "I want to buy a new ___.",
+      "toy",
+      "我想要買一個新＿＿。",
+      "玩具"
+    ],
+    [
+      "It is fifty ___ for the cup.",
+      "dollars",
+      "這個杯子五十＿＿。",
+      "元"
+    ],
+    [
+      "Let's go to the ___ with Mom.",
+      "shop",
+      "我們和媽媽去＿＿吧。",
+      "商店"
+    ],
+    [
+      "I need a small ___ for school.",
+      "box",
+      "上學需要一個小＿＿。",
+      "盒子"
+    ],
+    [
+      "Can I ___ this yellow bag?",
+      "buy",
+      "我可以＿＿這個黃袋子嗎？",
+      "買"
+    ],
+    [
+      "Put the fruit in the ___.",
+      "basket",
+      "把水果放進＿＿裡。",
+      "籃子"
+    ],
+    [
+      "This nice watch is very ___.",
+      "cheap",
+      "這支漂亮手錶很＿＿。",
+      "便宜"
+    ],
+    [
+      "Look at the ___ on the door.",
+      "number",
+      "看一下門上的＿＿。",
+      "號碼"
+    ],
+    [
+      "I write a ___ to my mom.",
+      "card",
+      "我寫一張＿＿給媽媽。",
+      "卡片"
+    ],
+    [
+      "She sends a ___ to Grandma.",
+      "letter",
+      "她寄一封＿＿給阿嬤。",
+      "信"
+    ],
+    [
+      "Please ___ your name here.",
+      "write",
+      "請在這裡＿＿上名字。",
+      "寫"
+    ],
+    [
+      "Who is this ___ for?",
+      "gift",
+      "這個＿＿是要給誰的？",
+      "禮物"
+    ],
+    [
+      "Say ___ to your good friend.",
+      "hi",
+      "對你的好朋友說＿＿。",
+      "嗨"
+    ],
+    [
+      "Please say ___ to your teacher.",
+      "hello",
+      "請對老師說＿＿。",
+      "哈囉"
+    ],
+    [
+      "I can ___ my new friend today.",
+      "call",
+      "我今天可以＿＿新朋友。",
+      "打電話"
+    ],
+    [
+      "Thank you for your kind ___.",
+      "help",
+      "謝謝你熱心的＿＿。",
+      "幫忙"
+    ],
+    [
+      "Let's ___ a happy song together.",
+      "sing",
+      "我們一起＿＿快樂的歌。",
+      "唱"
+    ],
+    [
+      "I feel very ___ today.",
+      "happy",
+      "我今天覺得很＿＿。",
+      "開心"
+    ],
+    [
+      "Are you ___ after running?",
+      "tired",
+      "跑完步你＿＿了嗎？",
+      "累"
+    ],
+    [
+      "I am ___ because it is sunny.",
+      "glad",
+      "天氣晴朗我很＿＿。",
+      "高興"
+    ],
+    [
+      "Do you want to ___ with us?",
+      "play",
+      "你要和我們一起＿＿嗎？",
+      "玩"
+    ],
+    [
+      "He can ___ very fast.",
+      "run",
+      "他可以＿＿得很快。",
+      "跑"
+    ],
+    [
+      "Can your sister ___ in the pool?",
+      "swim",
+      "你妹妹會在泳池＿＿嗎？",
+      "游泳"
+    ],
+    [
+      "Let's ___ up and down ten times.",
+      "jump",
+      "我們上下＿＿十次吧。",
+      "跳"
+    ],
+    [
+      "I like to ___ after dinner.",
+      "walk",
+      "我喜歡晚餐後去＿＿。",
+      "散步"
+    ],
+    [
+      "Please put on your warm ___.",
+      "coat",
+      "請穿上你暖和的＿＿。",
+      "外套"
+    ],
+    [
+      "I go to ___ at nine o'clock.",
+      "bed",
+      "我九點上＿＿睡覺。",
+      "床"
+    ],
+    [
+      "My dog likes to ___ on the sofa.",
+      "sleep",
+      "我的狗喜歡在沙發＿＿。",
+      "睡覺"
+    ],
+    [
+      "Take a short ___ after class.",
+      "rest",
+      "下課後稍微＿＿一下。",
+      "休息"
+    ],
+    [
+      "It is ___ and warm today.",
+      "sunny",
+      "今天天氣＿＿又溫暖。",
+      "晴朗"
+    ],
+    [
+      "Take an umbrella on a ___ day.",
+      "rainy",
+      "＿＿天要記得帶雨傘。",
+      "下雨的"
+    ],
+    [
+      "It is ___ and cool outside.",
+      "windy",
+      "外面風很大很＿＿。",
+      "多風的"
+    ],
+    [
+      "Look at the white ___ in the sky.",
+      "cloud",
+      "看天上白色的＿＿。",
+      "雲"
+    ],
+    [
+      "There is a big ___ in the park.",
+      "tree",
+      "公園裡有一棵大＿＿。",
+      "樹"
+    ],
+    [
+      "I see a red ___ in the garden.",
+      "flower",
+      "我在花園看到一朵紅＿＿。",
+      "花"
+    ],
+    [
+      "Many green ___ swim in the pond.",
+      "fish",
+      "很多＿＿在池塘裡游。",
+      "魚"
+    ],
+    [
+      "A small ___ sings on the tree.",
+      "bird",
+      "一隻小＿＿在樹上唱歌。",
+      "鳥"
+    ],
+    [
+      "Let's play in the ___ today.",
+      "park",
+      "我們今天去＿＿玩吧。",
+      "公園"
+    ],
+    [
+      "The night sky has a bright ___.",
+      "moon",
+      "夜空有一輪明亮的＿＿。",
+      "月亮"
+    ],
+    [
+      "The ___ gives us milk every day.",
+      "cow",
+      "＿＿每天給我們牛奶。",
+      "乳牛"
+    ],
+    [
+      "A white ___ runs on the grass.",
+      "rabbit",
+      "一隻白＿＿在草地跑。",
+      "兔子"
+    ],
+    [
+      "The small ___ eats green leaves.",
+      "sheep",
+      "小＿＿在吃綠色的葉子。",
+      "綿羊"
+    ],
+    [
+      "My cat likes to play with a ___.",
+      "ball",
+      "我的貓喜歡玩＿＿。",
+      "球"
+    ],
+    [
+      "A yellow ___ swims in the lake.",
+      "duck",
+      "一隻黃色小＿＿在湖裡游。",
+      "鴨子"
+    ],
+    [
+      "The big ___ works on the farm.",
+      "pig",
+      "胖嘟嘟的＿＿在農場裡。",
+      "豬"
+    ],
+    [
+      "Plants need sun and ___ to grow.",
+      "rain",
+      "植物長大需要陽光和＿＿。",
+      "雨水"
+    ],
+    [
+      "I go to school by ___.",
+      "bus",
+      "我搭＿＿去上學。",
+      "公車"
+    ],
+    [
+      "My dad rides a ___ to the park.",
+      "bike",
+      "爸爸騎＿＿去公園。",
+      "腳踏車"
+    ],
+    [
+      "We go to Taipei by ___.",
+      "train",
+      "我們搭＿＿去臺北。",
+      "火車"
+    ],
+    [
+      "Please ___ at the red light.",
+      "stop",
+      "遇到紅燈請＿＿下來。",
+      "停"
+    ],
+    [
+      "I wake up at seven in the ___.",
+      "morning",
+      "我＿＿七點起床。",
+      "早上"
+    ],
+    [
+      "Please ___ your desk every day.",
+      "clean",
+      "每天請把書桌＿＿乾淨。",
+      "清潔"
+    ],
+    [
+      "She is very ___ to everyone.",
+      "kind",
+      "她對每個人都很＿＿。",
+      "友善"
+    ],
+    [
+      "My ___ helps me read a book.",
+      "mom",
+      "我的＿＿陪我一起看書。",
+      "媽媽"
+    ]
+  ],
+  "concepts": [
+    {
+      "q": "「What do you usually do on Halloween?」填入萬聖節活動：trick-or-______.",
+      "answer": "treating",
+      "hint": "不給糖就搗蛋",
+      "knowledge": "解析：go trick-or-treating 是萬聖節活動；立蛋（stand an egg）是端午節；康乃馨（carnations）是母親節！"
+    },
+    {
+      "q": "聖誕節（Christmas）是在 12 月 25 日，英文「December」的意思是幾月？",
+      "answer": "12月",
+      "hint": "一年最後一個月",
+      "knowledge": "解析：December 是十二月（縮寫 Dec.），Christmas 是 December 25th。"
+    },
+    {
+      "q": "「Yesterday I ______ to the park.」填入 go 的過去式。",
+      "answer": "went",
+      "hint": "不規則變化",
+      "knowledge": "解析：句首有 Yesterday（昨天）代表過去式，go 的過去式是不規則變化 went。"
+    },
+    {
+      "q": "「The elephant is ______ than the cat.」填入 big 的比較級。",
+      "answer": "bigger",
+      "hint": "雙寫 g 再加 er",
+      "knowledge": "解析：單音節且字尾為「短母音＋子音」的形容詞（big, hot, thin），字尾要重複一次再加 er。"
+    },
+    {
+      "q": "「她每天都吃早餐。」She ______ eats breakfast.",
+      "answer": "always",
+      "hint": "100% 總是",
+      "knowledge": "解析：頻率從高到低為 always（總是）> usually（通常）> often（時常）> sometimes（有時）> never（從不）。"
+    }
+  ]
+}

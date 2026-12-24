@@ -4470,12 +4470,19 @@ body.zhuyin-on .tt-goal-chars.is-long {
   align-items: center;
   gap: 4px;
 }
+.tt-wa-col.is-cjk {
+  max-width: 100%;
+  align-items: flex-start;
+}
 .tt-wa-en {
   font-size: 1.12rem;
   font-weight: 500;
   line-height: 1.3;
   color: #2e3440;
   white-space: nowrap;
+}
+.tt-wa-col.is-cjk .tt-wa-en {
+  white-space: normal;
 }
 .tt-wa-zh {
   display: inline-flex;
@@ -4637,6 +4644,8 @@ body.zhuyin-on .tt-goal-chars.is-long {
   background: linear-gradient(135deg, #fffdf0, #fde68a) !important;
   border: 2.5px solid #dc2626 !important;
   box-shadow: 0 8px 24px rgba(185, 28, 28, 0.28) !important;
+  transform: scale(var(--scream-scale, 1));
+  transform-origin: center bottom;
 }
 .plaza-memorial-card {
   position: fixed;

@@ -38,6 +38,12 @@ function formatPublicLabel(p) {
   return String(p.nickname || p.displayName || "小鎮居民").trim();
 }
 
+const VISIT_SEED_META = {
+  wheat_seed: { cropId: "wheat_crop", growSec: 60, boostPct: 35 },
+  corn_seed: { cropId: "corn_crop", growSec: 90, boostPct: 25 },
+  berry_seed: { cropId: "berry_crop", growSec: 120, boostPct: 20 },
+};
+
 const ALLOWED_SELF_FIELDS = [
   "displayName", "nickname", "xp", "coins", "energy", "maxEnergy",
   "xpBuffRounds", "xpBuffMult", "coinBuffRounds", "coinBuffMult", "energySaveRounds", "bonusCoinRounds", "bonusCoinAmt",
@@ -444,6 +450,98 @@ export default async function handler(req, res) {
           await rtdbSet(`players/${uid}`, { energy: 100, updatedAt: Date.now() }, "PATCH");
         }
         return res.status(200).json({ ok: true });
+      }
+
+      if (action === "visit_farm_plant" || action === "visit_farm_care") {
+        if (sess.role === "guest") {
+          return res.status(403).json({ ok: false, error: "訪客模式無法幫同學種田喔，請先登入帳號！" });
+        }
+        const targetUid = String(body.targetUid || "").trim();
+        const plotIdx = Math.floor(Number(body.plotIdx));
+        if (!targetUid || !isValidUid(targetUid) || targetUid === sess.uid) {
+          return res.status(400).json({ ok: false, error: "無效的參訪目標" });
+        }
+        if (!Number.isInteger(plotIdx) || plotIdx < 0 || plotIdx >= 5) {
+          return res.status(400).json({ ok: false, error: "無效的農地編號" });
+        }
+        const [viewer, target, settings] = await Promise.all([
+          rtdbGet(`players/${sess.uid}`, null),
+          rtdbGet(`players/${targetUid}`, null),
+          getTownSettings(),
+        ]);
+        if (sess.role !== "admin") {
+          if (!viewer || viewer.status !== "approved" || Number(viewer.sessionVer || 0) !== Number(sess.ver || 0)) {
+            return res.status(401).json({ ok: false, error: "登入狀態已失效，請重新登入" });
+          }
+        }
+        if (!target || ((target.status === "pending" || target.status === "rejected" || target.hideFromPublic === true) && sess.role !== "admin")) {
+          return res.status(404).json({ ok: false, error: "找不到這位同學的小鎮" });
+        }
+        if (sess.role !== "admin" && !canViewerSeePlayer(viewer, target, settings)) {
+          return res.status(403).json({ ok: false, error: "你們不在同一個沙盒班級群組喔！" });
+        }
+        const unlocked = normalizeUnlockedPlots(target.unlockedPlots, target.unlockedFarmPlots);
+        if (!unlocked[plotIdx]) {
+          return res.status(400).json({ ok: false, error: "這位同學還沒開墾這塊農地喔！" });
+        }
+        const targetPlots = normalizeFarmPlots(target.farmPlots);
+        const helperName = viewer ? formatPublicLabel(viewer) : "小鎮管理員";
+        const now = Date.now();
+
+        if (action === "visit_farm_plant") {
+          const seedId = String(body.seedId || "").trim();
+          const seedMeta = VISIT_SEED_META[seedId];
+          if (!seedMeta) return res.status(400).json({ ok: false, error: "無效的種子種類" });
+          if (targetPlots[plotIdx]) {
+            return res.status(409).json({ ok: false, error: "這塊農地已經種有作物囉！", farmPlots: targetPlots });
+          }
+          const viewerInv = viewer?.inventory && typeof viewer.inventory === "object" ? { ...viewer.inventory } : {};
+          const ownedQty = Math.max(0, Math.floor(Number(viewerInv[seedId] || 0)));
+          if (ownedQty < 1 && sess.role !== "admin") {
+            return res.status(400).json({ ok: false, error: "你背包裡沒有這種種子喔！" });
+          }
+          if (ownedQty >= 1) viewerInv[seedId] = ownedQty - 1;
+          targetPlots[plotIdx] = {
+            seedId,
+            cropId: seedMeta.cropId,
+            plantedAt: now,
+            bonusPct: 0,
+            plantedBy: helperName,
+          };
+          const writes = [rtdbSet(`players/${targetUid}`, { farmPlots: targetPlots, updatedAt: now }, "PATCH")];
+          if (viewer) writes.push(rtdbSet(`players/${sess.uid}`, { inventory: viewerInv, updatedAt: now }, "PATCH"));
+          await Promise.all(writes);
+          return res.status(200).json({ ok: true, farmPlots: targetPlots, inventory: viewerInv });
+        }
+
+        // action === "visit_farm_care"（只能幫忙成長，絕不可收成！）
+        const slot = targetPlots[plotIdx];
+        if (!slot) {
+          return res.status(409).json({ ok: false, error: "這塊農地目前是空的喔！", farmPlots: targetPlots });
+        }
+        const seedMeta = VISIT_SEED_META[slot.seedId] || { boostPct: 25 };
+        const curPct = Math.min(100, Math.max(0, Math.floor(Number(slot.bonusPct || 0))));
+        if (curPct >= 100) {
+          return res.status(409).json({ ok: false, error: "作物已經成熟囉，留給原主人收成吧！", farmPlots: targetPlots });
+        }
+        const nextPct = Math.min(100, curPct + seedMeta.boostPct);
+        targetPlots[plotIdx] = {
+          ...slot,
+          bonusPct: nextPct,
+          caredBy: helperName,
+        };
+        const nextCoins = Math.max(0, Math.floor(Number(viewer?.coins || 0))) + 6;
+        const nextXp = Math.max(0, Math.floor(Number(viewer?.xp || 0))) + 6;
+        const writes = [rtdbSet(`players/${targetUid}`, { farmPlots: targetPlots, updatedAt: now }, "PATCH")];
+        if (viewer) writes.push(rtdbSet(`players/${sess.uid}`, { coins: nextCoins, xp: nextXp, updatedAt: now }, "PATCH"));
+        await Promise.all(writes);
+        return res.status(200).json({
+          ok: true,
+          farmPlots: targetPlots,
+          coins: nextCoins,
+          xp: nextXp,
+          boostPct: seedMeta.boostPct,
+        });
       }
 
       // save_self — verify account is still active and sanitize numeric/text fields

@@ -1,0 +1,486 @@
+{
+  "cloze": [
+    [
+      "Wash your hands in the ___.",
+      "bathroom",
+      "請去＿＿把手洗乾淨。",
+      "浴室"
+    ],
+    [
+      "It is very ___ today. Wear a hat!",
+      "sunny",
+      "今天很＿＿，記得戴帽子！",
+      "晴朗的"
+    ],
+    [
+      "I go to school by ___ every day.",
+      "bus",
+      "我每天搭＿＿去上學。",
+      "公車"
+    ],
+    [
+      "My brother can ___ very fast!",
+      "run",
+      "我哥哥可以＿＿非常快！",
+      "跑步"
+    ],
+    [
+      "Look at the ___! It is eight.",
+      "clock",
+      "看看＿＿！已經八點了。",
+      "時鐘"
+    ],
+    [
+      "We read stories in the ___.",
+      "library",
+      "我們在＿＿看故事書。",
+      "圖書館"
+    ],
+    [
+      "Wear a warm ___ when it is cold.",
+      "jacket",
+      "天冷時穿上溫暖＿＿。",
+      "外套"
+    ],
+    [
+      "Please keep the classroom ___.",
+      "clean",
+      "請讓教室保持＿＿。",
+      "乾淨的"
+    ],
+    [
+      "I want a bowl of hot ___.",
+      "soup",
+      "我想要一碗熱呼呼的＿＿。",
+      "湯"
+    ],
+    [
+      "Let's eat warm ___ for lunch.",
+      "rice",
+      "我們午餐吃熱熱的＿＿。",
+      "白飯"
+    ],
+    [
+      "I bake sweet ___ with butter.",
+      "bread",
+      "我用奶油烤香香的＿＿。",
+      "麵包"
+    ],
+    [
+      "Do you want a fried ___ for breakfast?",
+      "egg",
+      "早餐想吃一顆＿＿嗎？",
+      "蛋"
+    ],
+    [
+      "She wears a pretty pink ___.",
+      "dress",
+      "她穿著漂亮的粉紅＿＿。",
+      "洋裝"
+    ],
+    [
+      "Put on your new ___ to run.",
+      "shoes",
+      "穿上新＿＿去跑步吧。",
+      "鞋子"
+    ],
+    [
+      "Mom buys a fresh green ___.",
+      "pear",
+      "媽媽買了一顆新鮮＿＿。",
+      "梨子"
+    ],
+    [
+      "Dad drives a blue ___ to work.",
+      "car",
+      "爸爸開藍色＿＿去上班。",
+      "汽車"
+    ],
+    [
+      "I ride my ___ in the park.",
+      "bike",
+      "我在公園騎＿＿。",
+      "腳踏車"
+    ],
+    [
+      "Wait for the green ___ to cross.",
+      "light",
+      "等＿＿亮了再過馬路。",
+      "燈號"
+    ],
+    [
+      "It is ___ outside, grab a coat.",
+      "windy",
+      "外面很＿＿，拿件外套。",
+      "多風的"
+    ],
+    [
+      "I see dark ___ in the sky.",
+      "clouds",
+      "我看到天上有烏＿＿。",
+      "雲"
+    ],
+    [
+      "Bring your boots on a ___ day.",
+      "rainy",
+      "＿＿天記得穿雨鞋。",
+      "下雨的"
+    ],
+    [
+      "We cook dinner in the ___.",
+      "kitchen",
+      "我們在＿＿煮晚餐。",
+      "廚房"
+    ],
+    [
+      "I sleep well in my ___.",
+      "bedroom",
+      "我在＿＿睡得很香。",
+      "臥室"
+    ],
+    [
+      "He watches cartoons in the ___ room.",
+      "living",
+      "他在＿＿看卡通。",
+      "客廳(living)"
+    ],
+    [
+      "Let's brush our ___ after dinner.",
+      "teeth",
+      "晚餐後一起刷＿＿。",
+      "牙齒"
+    ],
+    [
+      "Wash your ___ with clean soap.",
+      "face",
+      "用肥皂把＿＿洗乾淨。",
+      "臉"
+    ],
+    [
+      "Wave your ___ to say goodbye.",
+      "hand",
+      "揮揮你的＿＿說再見。",
+      "手"
+    ],
+    [
+      "The puppy wags its happy ___.",
+      "tail",
+      "小狗開心搖晃＿＿。",
+      "尾巴"
+    ],
+    [
+      "A ___ has a very long neck.",
+      "giraffe",
+      "＿＿有非常長的脖子。",
+      "長頸鹿"
+    ],
+    [
+      "The smart ___ loves to climb.",
+      "monkey",
+      "聰明＿＿喜歡爬樹。",
+      "猴子"
+    ],
+    [
+      "We see a striped ___ at the zoo.",
+      "tiger",
+      "我們在動物園看到＿＿。",
+      "老虎"
+    ],
+    [
+      "A cute ___ hops near the lake.",
+      "frog",
+      "一隻＿＿在湖邊跳。",
+      "青蛙"
+    ],
+    [
+      "I swim like a dolphin in the ___.",
+      "pool",
+      "我在＿＿像海豚一樣游。",
+      "泳池"
+    ],
+    [
+      "He can ___ his kite up high.",
+      "fly",
+      "他會把風箏＿＿很高。",
+      "放飛"
+    ],
+    [
+      "We like to ___ fresh cookies.",
+      "bake",
+      "我們喜歡＿＿香甜餅乾。",
+      "烘烤"
+    ],
+    [
+      "Let's ___ a funny English song.",
+      "read",
+      "我們來＿＿有趣的英文歌。",
+      "讀/朗誦"
+    ],
+    [
+      "Please ___ down your name here.",
+      "write",
+      "請在這裡＿＿下名字。",
+      "寫"
+    ],
+    [
+      "She loves to ___ in art class.",
+      "paint",
+      "她在美術課喜歡＿＿。",
+      "畫/上色"
+    ],
+    [
+      "We ___ TV after homework.",
+      "watch",
+      "寫完功課後我們＿＿電視。",
+      "看"
+    ],
+    [
+      "Can you ___ with me today?",
+      "dance",
+      "你今天能跟我一起＿＿嗎？",
+      "跳舞"
+    ],
+    [
+      "I always ___ to my teacher.",
+      "listen",
+      "我總是專心＿＿老師說話。",
+      "聽"
+    ],
+    [
+      "Please ___ nicely in the line.",
+      "wait",
+      "請在隊伍裡乖乖＿＿。",
+      "等待"
+    ],
+    [
+      "The tortoise walks very ___.",
+      "slowly",
+      "烏龜走得非常＿＿。",
+      "慢慢地"
+    ],
+    [
+      "The hare runs very ___.",
+      "fast",
+      "野兔跑得非常＿＿。",
+      "快"
+    ],
+    [
+      "I feel ___ after gym class.",
+      "tired",
+      "上完體育課我覺得＿＿。",
+      "疲累的"
+    ],
+    [
+      "She is ___ because she skipped lunch.",
+      "hungry",
+      "沒吃午餐她覺得＿＿。",
+      "餓的"
+    ],
+    [
+      "Drink water when you feel ___.",
+      "thirsty",
+      "覺得＿＿時要喝水。",
+      "口渴的"
+    ],
+    [
+      "Today is a very ___ summer day.",
+      "warm",
+      "今天是個＿＿的夏日。",
+      "溫暖的"
+    ],
+    [
+      "Open the fridge for a ___ drink.",
+      "cool",
+      "打開冰箱拿杯＿＿飲料。",
+      "涼爽的"
+    ],
+    [
+      "I have ___ apples in my bag.",
+      "three",
+      "我書包裡有＿＿顆蘋果。",
+      "三"
+    ],
+    [
+      "There are ___ months in one year.",
+      "twelve",
+      "一年有＿＿個月。",
+      "十二"
+    ],
+    [
+      "My birthday is in ___.",
+      "spring",
+      "我的生日在＿＿。",
+      "春天"
+    ],
+    [
+      "We go to the beach in ___.",
+      "summer",
+      "我們在＿＿去海邊。",
+      "夏天"
+    ],
+    [
+      "Red leaves fall in ___.",
+      "autumn",
+      "紅色的葉子在＿＿飄落。",
+      "秋天"
+    ],
+    [
+      "It snows on cold ___ days.",
+      "winter",
+      "寒冷的＿＿會下雪。",
+      "冬天"
+    ],
+    [
+      "I wear ___ to see the board.",
+      "glasses",
+      "我戴＿＿才能看清黑板。",
+      "眼鏡"
+    ],
+    [
+      "Use a ___ when it starts raining.",
+      "umbrella",
+      "開始下雨時要撐＿＿。",
+      "雨傘"
+    ],
+    [
+      "Mom puts food on a clean ___.",
+      "plate",
+      "媽媽把食物放在＿＿上。",
+      "盤子"
+    ],
+    [
+      "I eat noodles with a ___.",
+      "fork",
+      "我用＿＿吃麵。",
+      "叉子"
+    ],
+    [
+      "Use a ___ to drink hot soup.",
+      "spoon",
+      "用＿＿喝熱湯。",
+      "湯匙"
+    ],
+    [
+      "Please turn off the ___ at night.",
+      "lamp",
+      "晚上睡前關掉＿＿。",
+      "檯燈"
+    ],
+    [
+      "Look up at the pretty ___.",
+      "ceiling",
+      "抬頭看看＿＿。",
+      "天花板"
+    ],
+    [
+      "Keep your dirty shoes on the ___.",
+      "floor",
+      "把鞋子放在＿＿上。",
+      "地板"
+    ],
+    [
+      "The dog sits right ___ the door.",
+      "behind",
+      "小狗剛好坐在門＿＿。",
+      "後面"
+    ],
+    [
+      "My book is ___ the desk.",
+      "under",
+      "我的書在桌子＿＿。",
+      "下面"
+    ],
+    [
+      "The cat naps ___ the sofa.",
+      "beside",
+      "小貓在沙發＿＿睡午覺。",
+      "旁邊"
+    ],
+    [
+      "We share snacks with our ___.",
+      "friends",
+      "我們跟＿＿分享點心。",
+      "朋友"
+    ],
+    [
+      "Our kind ___ helps us every day.",
+      "family",
+      "親切的＿＿每天幫我們。",
+      "家人"
+    ],
+    [
+      "The ___ takes care of sick pets.",
+      "vet",
+      "＿＿照顧生病的寵物。",
+      "獸醫"
+    ],
+    [
+      "A ___ works hard on the farm.",
+      "farmer",
+      "＿＿在農田裡努力工作。",
+      "農夫"
+    ],
+    [
+      "The ___ helps us find good books.",
+      "nurse",
+      "＿＿在保健室照顧我們。",
+      "護理師"
+    ],
+    [
+      "She wants to be a ___ someday.",
+      "doctor",
+      "她長大想當一位＿＿。",
+      "醫生"
+    ],
+    [
+      "A brave ___ stops big fires.",
+      "hero",
+      "勇敢的＿＿守護大家。",
+      "英雄"
+    ],
+    [
+      "We eat ___ on a sunny picnic.",
+      "pizza",
+      "我們在野餐時吃＿＿。",
+      "披薩"
+    ],
+    [
+      "I bought a sweet ___ at the fair.",
+      "cookie",
+      "我在園遊會買了＿＿。",
+      "餅乾"
+    ]
+  ],
+  "concepts": [
+    {
+      "q": "「Open your book to page ______ .」把課本翻到第 32 頁（請打英文數字）。",
+      "answer": "thirty-two",
+      "hint": "thirty + two",
+      "knowledge": "解析：英文 21～99 的十位與個位中間要加連字號（-），如 thirty-two、twenty-five。"
+    },
+    {
+      "q": "別人問「How old are you?」，請打出正確的回答句「I'm ten ______ old.」。",
+      "answer": "years",
+      "hint": "記得加 s",
+      "knowledge": "解析：10 歲以上複數要寫 years old（只有 1 歲是 one year old）。"
+    },
+    {
+      "q": "「Whose book is it?」如果書是爸爸的，英文怎麼答？（It's Dad's.）",
+      "answer": "It's Dad's.",
+      "hint": "名詞後加 's",
+      "knowledge": "解析：英文中在人名或稱謂後加上「's」表示「……的」，如 Dad's＝爸爸的。"
+    },
+    {
+      "q": "問「這是誰的雨傘？」開頭要用哪個疑問詞？（Whose／Where）",
+      "answer": "Whose",
+      "hint": "「誰的」",
+      "knowledge": "解析：Whose 問「誰的（所有權）」；Where 問「哪裡（地點）」。"
+    },
+    {
+      "q": "下雨天想說「今天是雨天。」，請補上形容詞：It's ______ today.",
+      "answer": "rainy",
+      "hint": "rain 加上 y",
+      "knowledge": "解析：sunny（晴朗）、rainy（下雨）、windy（刮風）、cloudy（多雲）都常搭配「It's + 天氣形容詞.」。"
+    }
+  ]
+}
