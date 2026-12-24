@@ -9,6 +9,8 @@ import {
   GODZILLA_CHANTS_EN,
   WATER_SAFETY_CHANTS,
   WATER_SAFETY_CHANTS_EN,
+  PRINCIPAL_MATH_BY_GRADE,
+  PRINCIPAL_IDIOM_PUNISHMENTS,
   TOWN_LANDMARKS,
   ALL_SHOP_ITEMS,
   DECOR_SHOP_ITEMS,
@@ -225,6 +227,7 @@ function ensureProfileDefaults(p) {
   p.unlockedFarmPlots = p.unlockedPlots.filter(Boolean).length;
   if (p.visitTickets === undefined) p.visitTickets = 0;
   p.visitTickets = Math.max(0, Number(p.visitTickets) || 0);
+  p.principalPenaltyCount = Math.max(0, Math.min(3, Math.floor(Number(p.principalPenaltyCount) || 0)));
   const stuGrade = getEffectiveGrade(p);
   const lockNoZhuyin = isZhuyinLockedForProfile(p);
   if (lockNoZhuyin) {
@@ -1098,6 +1101,384 @@ function handleRiverHaggleSubmit(rawVal) {
   syncRiverUfoDealUi();
 }
 
+// === Principal Patrol (女校長巡堂): Surprise Math Quiz + Cumulative Idiom Punishment (max 3) + 2nd+ Paid Exemption & Bargaining ===
+const PRINCIPAL_PASS_COINS = 45;
+const PRINCIPAL_PASS_XP = 35;
+const PRINCIPAL_EXIT_PENALTY = 30;
+const PRINCIPAL_PENDING_KEY = "tt_principal_pending_v1";
+const PRINCIPAL_HAGGLE_LINES = [
+  "校長您好漂亮圖書基金算便宜一點",
+  "校長我下次一定滿分請打折吧",
+  "校長大人有大量少收一點金幣啦",
+  "拜託校長給個優良學生折扣價",
+  "我會乖乖算數學圖書費算便宜點",
+];
+const PRINCIPAL_HAGGLE_FAIL_REPLIES = [
+  "👩‍🏫 沒門！校長吃這套就不用當校長了，維持原價！",
+  "👩‍🏫 少拍馬屁！數學沒算對還想殺價，價格不變！",
+  "👩‍🏫 推推眼鏡…這招上屆學長用過了，不降價喔！",
+  "👩‍🏫 圖書室新書很貴的，這次恕不打折！",
+  "👩‍🏫 嘴甜不能當數學分數喔！維持原價～",
+];
+
+let principalExamActive = false;
+let principalExamStage = ""; // "math" | "punish"
+let principalCurrentMath = null;
+let principalCurrentIdiom = null;
+let principalCopiesTotal = 1;
+let principalCopiesDone = 0;
+let principalPayBaseFee = 40;
+let principalPayCurFee = 40;
+let principalPayMinFee = 18;
+let principalHaggleLeft = 2;
+let principalHagglePhrase = "";
+let principalPayBusy = false;
+let principalExitPenaltySent = false;
+
+function markPrincipalPending(p) {
+  if (!p?.uid) return;
+  try {
+    localStorage.setItem(PRINCIPAL_PENDING_KEY, JSON.stringify({
+      uid: p.uid,
+      fee: PRINCIPAL_EXIT_PENALTY,
+      at: Date.now(),
+    }));
+  } catch {}
+}
+
+function clearPrincipalPending() {
+  try { localStorage.removeItem(PRINCIPAL_PENDING_KEY); } catch {}
+}
+
+function applyPrincipalExitPenaltyIfNeeded(p) {
+  if (!p?.uid) return null;
+  let pending = null;
+  try {
+    const raw = localStorage.getItem(PRINCIPAL_PENDING_KEY);
+    if (raw) pending = JSON.parse(raw);
+  } catch {}
+  if (!pending || pending.uid !== p.uid) return null;
+  clearPrincipalPending();
+  if (p.role === "admin") return null;
+  if (pending.serverNotified) {
+    const expected = Math.max(0, Math.floor(Number(pending.expectedCoins || 0)));
+    const cur = Math.max(0, Math.floor(Number(p.coins || 0)));
+    if (cur > expected) {
+      p.coins = expected;
+      saveProfile(p).catch(() => {});
+    }
+    return { feePaid: Math.max(0, Math.floor(Number(pending.feePaid || 0))) };
+  }
+  const cur = Math.max(0, Math.floor(Number(p.coins || 0)));
+  const actualFee = Math.min(cur, Math.max(0, Math.floor(Number(pending.fee || PRINCIPAL_EXIT_PENALTY))));
+  if (actualFee > 0) {
+    p.coins = cur - actualFee;
+    saveProfile(p).catch(() => {});
+  }
+  return { feePaid: actualFee };
+}
+
+function triggerPrincipalExitPenaltyOnUnload() {
+  if (!principalExamActive || principalExitPenaltySent || !profile?.uid) return;
+  principalExitPenaltySent = true;
+  const isAdmin = profile.role === "admin";
+  const cur = Math.max(0, Math.floor(Number(profile.coins || 0)));
+  const actualFee = isAdmin ? 0 : Math.min(cur, PRINCIPAL_EXIT_PENALTY);
+  const expectedCoins = Math.max(0, cur - actualFee);
+  try {
+    localStorage.setItem(PRINCIPAL_PENDING_KEY, JSON.stringify({
+      uid: profile.uid,
+      fee: PRINCIPAL_EXIT_PENALTY,
+      feePaid: actualFee,
+      expectedCoins,
+      serverNotified: true,
+      at: Date.now(),
+    }));
+  } catch {}
+  if (actualFee > 0) {
+    profile.coins = expectedCoins;
+    if (isGuestProfile(profile)) {
+      saveProfile(profile).catch(() => {});
+    } else {
+      try {
+        fetch("/api/players", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          keepalive: true,
+          body: JSON.stringify({ action: "save_self", profile: { coins: expectedCoins } }),
+        }).catch(() => {});
+      } catch {}
+    }
+  }
+}
+
+function pickPrincipalHaggleLine(prev = "") {
+  const pool = PRINCIPAL_HAGGLE_LINES.filter((s) => s !== prev);
+  return pool[Math.floor(Math.random() * pool.length)] || PRINCIPAL_HAGGLE_LINES[0];
+}
+
+// 50% 成功（含 12% 獎學金大折扣），50% 女校長推推眼鏡拒絕降價
+function rollPrincipalHaggle(curPrice, minPrice) {
+  if (curPrice <= minPrice) {
+    return { ok: false, cut: 0, nextPrice: curPrice, msg: `👩‍🏫 已經是圖書基金底價 ${minPrice} 🪙 囉，不能再低了！` };
+  }
+  const r = Math.random();
+  if (r < 0.50) {
+    return {
+      ok: false,
+      cut: 0,
+      nextPrice: curPrice,
+      msg: PRINCIPAL_HAGGLE_FAIL_REPLIES[Math.floor(Math.random() * PRINCIPAL_HAGGLE_FAIL_REPLIES.length)],
+    };
+  }
+  const isCrit = r >= 0.88;
+  const rawCut = isCrit ? (12 + Math.floor(Math.random() * 5)) : (5 + Math.floor(Math.random() * 6));
+  const nextPrice = Math.max(minPrice, curPrice - rawCut);
+  const actualCut = curPrice - nextPrice;
+  const msg = isCrit
+    ? `👩‍🏫 哎呀這孩子真會說話！破例給獎學金折扣 -${actualCut} 🪙，現在只要 ${nextPrice} 🪙！`
+    : `👩‍🏫 哼，嘴巴還挺甜的！圖書基金少收 -${actualCut} 🪙，現在只要 ${nextPrice} 🪙！`;
+  return { ok: true, isCrit, cut: actualCut, nextPrice, msg };
+}
+
+function syncPrincipalPunishPayUi() {
+  const paySec = $("principalPaySection");
+  if (!paySec) return;
+  const canUnlockPay = principalCopiesTotal >= 2;
+  paySec.classList.toggle("hidden", !canUnlockPay);
+  if (!canUnlockPay) return;
+
+  const isAdmin = profile?.role === "admin";
+  const curCoins = Math.max(0, Math.floor(Number(profile?.coins || 0)));
+  const fee = isAdmin ? 0 : principalPayCurFee;
+  const saved = Math.max(0, principalPayBaseFee - principalPayCurFee);
+  if ($("principalPayPrompt")) {
+    $("principalPayPrompt").textContent = isAdmin
+      ? `💰 累積第 ${principalCopiesTotal} 次罰寫已開放「捐圖書基金」免罰寫（管理員免費，仍可測試殺價）！`
+      : `💰 累積第 ${principalCopiesTotal} 次罰寫可捐圖書基金免罰寫：目前 ${principalPayCurFee} 🪙${saved > 0 ? `（原價 ${principalPayBaseFee} 🪙，已省 ${saved} 🪙！）` : ""}（可先殺價！）`;
+  }
+  if ($("btnPayPrincipalExcuse")) {
+    $("btnPayPrincipalExcuse").textContent = isAdmin
+      ? "💰 捐圖書基金免罰寫（管理員免費）"
+      : (curCoins >= fee
+        ? `💰 成交！捐圖書基金 ${fee} 🪙 免罰寫`
+        : `🪙 金幣不足（需 ${fee} 🪙，目前 ${curCoins} 🪙，可試著殺價或繼續罰寫）`);
+  }
+  const canHaggle = principalHaggleLeft > 0 && principalPayCurFee > principalPayMinFee;
+  $("principalHaggleBox")?.classList.toggle("hidden", !canHaggle);
+  if (canHaggle) {
+    if (!principalHagglePhrase) principalHagglePhrase = pickPrincipalHaggleLine();
+    if ($("principalHaggleLeft")) $("principalHaggleLeft").textContent = `剩 ${principalHaggleLeft} 次`;
+    if ($("principalHaggleTarget")) $("principalHaggleTarget").textContent = principalHagglePhrase;
+  }
+}
+
+function startPrincipalExam() {
+  if (!profile || visitingPlayer || previewFullTownOn || principalExamActive) return;
+  const dock = $("principalExamDock");
+  if (!dock) return;
+  if (panelOpen) closeTypingPanel();
+  closeFieldPlotModal();
+  closeRentModal();
+  closePlayerMenu();
+  closeAlienGuideDealDock();
+
+  const gradeKey = String(Math.max(3, Math.min(6, getEffectiveGrade(profile) || 5)));
+  const mathPool = (PRINCIPAL_MATH_BY_GRADE[gradeKey] && PRINCIPAL_MATH_BY_GRADE[gradeKey].length)
+    ? PRINCIPAL_MATH_BY_GRADE[gradeKey]
+    : (PRINCIPAL_MATH_BY_GRADE["5"] || [{ q: "一盒巧克力有 24 顆，小明吃了全部的 3/8，還剩下幾顆？", answer: "15", knowledge: "24 ÷ 8 × 3 = 9，24 − 9 = 15 顆。" }]);
+  principalCurrentMath = mathPool[Math.floor(Math.random() * mathPool.length)];
+  principalExamActive = true;
+  principalExamStage = "math";
+  principalPayBusy = false;
+  principalExitPenaltySent = false;
+  markPrincipalPending(profile);
+
+  if ($("principalExamTitle")) $("principalExamTitle").textContent = "👩‍🏫 校長巡堂・突擊數學抽考！";
+  if ($("principalExamBadge")) $("principalExamBadge").textContent = `答對 +${PRINCIPAL_PASS_COINS} 🪙 / +${PRINCIPAL_PASS_XP} XP`;
+  if ($("principalMathQ")) $("principalMathQ").textContent = principalCurrentMath.q;
+  if ($("principalMathInput")) $("principalMathInput").value = "";
+  if ($("principalFeedback")) {
+    $("principalFeedback").textContent = "💡 只有一次作答機會！直接重整／關閉網頁將扣 30 🪙 曠考費喔！";
+    $("principalFeedback").classList.remove("is-err");
+  }
+  $("principalMathStage")?.classList.remove("hidden");
+  $("principalPunishStage")?.classList.add("hidden");
+  dock.classList.remove("hidden");
+  plaza?.setPlayerMoveLock?.(true);
+  if (!isTouchDevice) setTimeout(() => $("principalMathInput")?.focus(), 40);
+}
+
+async function handlePrincipalMathSubmit(rawVal) {
+  if (!principalExamActive || principalExamStage !== "math" || !principalCurrentMath) return;
+  const val = String(rawVal || "").trim();
+  if (!val) return;
+  const normAns = normalizeText(principalCurrentMath.answer, { loose: true, lang: "zh" });
+  const normVal = normalizeText(val, { loose: true, lang: "zh" });
+  const numericOk = Number.isFinite(Number(val)) && Number.isFinite(Number(principalCurrentMath.answer)) && Number(val) === Number(principalCurrentMath.answer);
+
+  if (normVal === normAns || numericOk) {
+    principalExamActive = false;
+    principalExamStage = "";
+    clearPrincipalPending();
+    $("principalExamDock")?.classList.add("hidden");
+    plaza?.setPlayerMoveLock?.(false);
+    profile.coins = (profile.coins || 0) + PRINCIPAL_PASS_COINS;
+    profile.xp = (profile.xp || 0) + PRINCIPAL_PASS_XP;
+    await saveProfile(profile);
+    renderHud();
+    plaza?.resolvePrincipalPatrol?.("pass");
+    showToast(`🎉 答對校長的進階數學題！獲得 +${PRINCIPAL_PASS_COINS} 🪙、+${PRINCIPAL_PASS_XP} XP！`, 4400);
+    return;
+  }
+
+  // Wrong answer -> cumulative punishment count (1 -> 2 -> 3 max)
+  const prevCount = Math.max(0, Math.min(3, Math.floor(Number(profile.principalPenaltyCount) || 0)));
+  const nextCount = Math.min(3, prevCount + 1);
+  profile.principalPenaltyCount = nextCount;
+  saveProfile(profile).catch(() => {});
+
+  principalCopiesTotal = nextCount;
+  principalCopiesDone = 0;
+  const idiomPool = PRINCIPAL_IDIOM_PUNISHMENTS.length
+    ? PRINCIPAL_IDIOM_PUNISHMENTS
+    : [{ idiom: "專心致志", meaning: "全心全意集中精神" }];
+  principalCurrentIdiom = idiomPool[Math.floor(Math.random() * idiomPool.length)];
+  principalExamStage = "punish";
+
+  // 2nd+ cumulative punishment unlocks paid exemption + probabilistic bargaining!
+  principalPayBaseFee = nextCount >= 3 ? 60 : 40;
+  principalPayCurFee = principalPayBaseFee;
+  principalPayMinFee = nextCount >= 3 ? 26 : 18;
+  principalHaggleLeft = 2;
+  principalHagglePhrase = pickPrincipalHaggleLine();
+
+  if ($("principalExamTitle")) $("principalExamTitle").textContent = "👩‍🏫 答錯啦！請罰寫成語與解釋！";
+  if ($("principalExamBadge")) $("principalExamBadge").textContent = `累計罰寫 ${nextCount} 遍（上限 3）`;
+  if ($("principalMathExplain")) {
+    $("principalMathExplain").textContent = `❌ 正解是「${principalCurrentMath.answer}」。解析：${principalCurrentMath.knowledge || "再多練習一次就懂囉！"}`;
+  }
+  const targetStr = `${principalCurrentIdiom.idiom}：${principalCurrentIdiom.meaning}`;
+  if ($("principalIdiomTarget")) $("principalIdiomTarget").textContent = targetStr;
+  if ($("principalPunishProgress")) $("principalPunishProgress").textContent = `第 1 / ${principalCopiesTotal} 遍`;
+  if ($("principalPunishInput")) $("principalPunishInput").value = "";
+  if ($("principalHaggleInput")) $("principalHaggleInput").value = "";
+  $("principalMathStage")?.classList.add("hidden");
+  $("principalPunishStage")?.classList.remove("hidden");
+  syncPrincipalPunishPayUi();
+  if ($("principalFeedback")) {
+    $("principalFeedback").textContent = nextCount >= 2
+      ? `😤 累計第 ${nextCount} 次答錯，需罰寫 ${nextCount} 遍！也可選擇「捐圖書基金」免罰寫（先打字跟校長殺價看看！）。`
+      : "😤 第 1 次答錯無法花錢消災喔，請乖乖把「成語：解釋」打 1 遍！";
+    $("principalFeedback").classList.add("is-err");
+  }
+  plaza?.resolvePrincipalPatrol?.("punish", `😤 答錯囉！累積第 ${nextCount} 次，請罰寫「${principalCurrentIdiom.idiom}」${nextCount} 遍！`);
+  if (!isTouchDevice) setTimeout(() => $("principalPunishInput")?.focus(), 40);
+}
+
+async function handlePrincipalPunishSubmit(rawVal) {
+  if (!principalExamActive || principalExamStage !== "punish" || !principalCurrentIdiom) return;
+  const val = String(rawVal || "").trim();
+  if (!val) return;
+  const targetStr = `${principalCurrentIdiom.idiom}：${principalCurrentIdiom.meaning}`;
+  const normVal = normalizeText(val, { loose: true, lang: "zh" });
+  const normTgt = normalizeText(targetStr, { loose: true, lang: "zh" });
+  if (normVal !== normTgt) {
+    if ($("principalFeedback")) {
+      $("principalFeedback").textContent = `還差一點喔！請完整打出「${targetStr}」`;
+      $("principalFeedback").classList.add("is-err");
+    }
+    return;
+  }
+  principalCopiesDone += 1;
+  if ($("principalPunishInput")) $("principalPunishInput").value = "";
+  if (principalCopiesDone < principalCopiesTotal) {
+    if ($("principalPunishProgress")) {
+      $("principalPunishProgress").textContent = `第 ${principalCopiesDone + 1} / ${principalCopiesTotal} 遍`;
+    }
+    if ($("principalFeedback")) {
+      $("principalFeedback").textContent = `✅ 完成第 ${principalCopiesDone} 遍！剩下 ${principalCopiesTotal - principalCopiesDone} 遍加油！`;
+      $("principalFeedback").classList.remove("is-err");
+    }
+    if (!isTouchDevice) $("principalPunishInput")?.focus();
+    return;
+  }
+
+  principalExamActive = false;
+  principalExamStage = "";
+  clearPrincipalPending();
+  $("principalExamDock")?.classList.add("hidden");
+  plaza?.setPlayerMoveLock?.(false);
+  profile.xp = (profile.xp || 0) + 12;
+  await saveProfile(profile);
+  renderHud();
+  plaza?.resolvePrincipalPatrol?.("punish_done");
+  showToast(`✍️ 罰寫「${principalCurrentIdiom.idiom}」${principalCopiesTotal} 遍完成！獲得努力獎 +12 XP！`, 4000);
+}
+
+function handlePrincipalHaggleSubmit(rawVal) {
+  if (!principalExamActive || principalExamStage !== "punish" || principalCopiesTotal < 2 || principalHaggleLeft <= 0) return;
+  const val = String(rawVal || "").trim();
+  if (!val) return;
+  if (normalizeText(val, { loose: true, lang: "zh" }) !== normalizeText(principalHagglePhrase, { loose: true, lang: "zh" })) {
+    if ($("principalFeedback")) {
+      $("principalFeedback").textContent = `殺價話術要打對喔！請打「${principalHagglePhrase}」`;
+      $("principalFeedback").classList.add("is-err");
+    }
+    return;
+  }
+  principalHaggleLeft -= 1;
+  const res = rollPrincipalHaggle(principalPayCurFee, principalPayMinFee);
+  principalPayCurFee = res.nextPrice;
+  principalHagglePhrase = pickPrincipalHaggleLine(principalHagglePhrase);
+  if ($("principalHaggleInput")) $("principalHaggleInput").value = "";
+  if ($("principalFeedback")) {
+    $("principalFeedback").textContent = res.msg;
+    $("principalFeedback").classList.toggle("is-err", !res.ok);
+  }
+  syncPrincipalPunishPayUi();
+}
+
+async function handlePrincipalPayExcuse() {
+  if (!principalExamActive || principalExamStage !== "punish" || principalCopiesTotal < 2 || principalPayBusy) return;
+  const isAdmin = profile?.role === "admin";
+  const curCoins = Math.max(0, Math.floor(Number(profile?.coins || 0)));
+  const fee = isAdmin ? 0 : principalPayCurFee;
+  if (!isAdmin && curCoins < fee) {
+    if ($("principalFeedback")) {
+      $("principalFeedback").textContent = `🪙 金幣不夠喔（需要 ${fee} 🪙，目前 ${curCoins} 🪙）！可以試著殺價或繼續罰寫～`;
+      $("principalFeedback").classList.add("is-err");
+    }
+    return;
+  }
+  principalPayBusy = true;
+  try {
+    if (fee > 0) profile.coins = curCoins - fee;
+    principalExamActive = false;
+    principalExamStage = "";
+    clearPrincipalPending();
+    $("principalExamDock")?.classList.add("hidden");
+    plaza?.setPlayerMoveLock?.(false);
+    await saveProfile(profile);
+    renderHud();
+    plaza?.resolvePrincipalPatrol?.(
+      "paid",
+      fee > 0
+        ? `💰 收到 ${fee} 🪙 圖書基金！這次免罰寫，下次巡堂還會再來考你喔！`
+        : "💰 管理員特權免罰寫！下次巡堂還會再來喔！"
+    );
+    showToast(
+      fee > 0
+        ? `💰 已捐贈圖書基金 ${fee} 🪙 免除罰寫，女校長滿意地離開了！`
+        : "💰 管理員免罰寫通關！",
+      3800
+    );
+  } finally {
+    principalPayBusy = false;
+  }
+}
+
 function closeAlienGuideDealDock() {
   guideDealOpen = false;
   $("alienGuideDealDock")?.classList.add("hidden");
@@ -1378,7 +1759,7 @@ async function mountTown(visitTown = null) {
     timeOfDay: TIME_MODES[timeIdx],
     defaultSceneEdits,
     sceneEdits: isVisiting ? (visitTown.sceneEdits || null) : (profile.sceneEdits || null),
-    isPaused: () => panelOpen || previewFullTownOn || (!isAnyModalClosed() && !guideActive && $("godzillaModal").classList.contains("hidden") && ($("riverRescueModal")?.classList.contains("hidden") ?? true) && ($("alienGuideDealDock")?.classList.contains("hidden") ?? true)),
+    isPaused: () => panelOpen || previewFullTownOn || (!isAnyModalClosed() && !guideActive && $("godzillaModal").classList.contains("hidden") && ($("riverRescueModal")?.classList.contains("hidden") ?? true) && ($("alienGuideDealDock")?.classList.contains("hidden") ?? true) && ($("principalExamDock")?.classList.contains("hidden") ?? true)),
     onSaveSceneEdits: (edits) => {
       if (isVisiting) return;
       profile.sceneEdits = edits;
@@ -1410,6 +1791,7 @@ async function mountTown(visitTown = null) {
     onGodzillaStart: isVisiting ? null : startGodzillaMinigame,
     onGodzillaTheaterState: isVisiting ? null : handleGodzillaTheaterState,
     onRiverFallStart: isVisiting ? null : startRiverRescue,
+    onPrincipalQuizStart: isVisiting ? null : startPrincipalExam,
     onNightStateChange: (st) => syncNightLampBanner(st),
   });
 
@@ -2244,6 +2626,7 @@ function isAnyModalClosed() {
     $("godzillaModal").classList.contains("hidden") &&
     ($("riverRescueModal")?.classList.contains("hidden") ?? true) &&
     ($("alienGuideDealDock")?.classList.contains("hidden") ?? true) &&
+    ($("principalExamDock")?.classList.contains("hidden") ?? true) &&
     ($("fieldPlotModal")?.classList.contains("hidden") ?? true) &&
     ($("rentModal")?.classList.contains("hidden") ?? true) &&
     ($("statsModal")?.classList.contains("hidden") ?? true) &&
@@ -5278,6 +5661,7 @@ async function startLoading3DBench(currentProfile) {
 async function enterTownWithProfile(p) {
   profile = ensureProfileDefaults(p);
   const riverExitPenalty = applyRiverExitPenaltyIfNeeded(profile);
+  const principalExitPenalty = applyPrincipalExitPenaltyIfNeeded(profile);
   const localRefund = enforceSingleBusinessBuildingLimit(profile);
   const serverRefund = profile.pendingBuildingRefund && typeof profile.pendingBuildingRefund === "object"
     ? profile.pendingBuildingRefund
@@ -5354,6 +5738,12 @@ async function enterTownWithProfile(p) {
       ? `🛸 上次落水直接關閉／重整網頁，外星救援隊已扣款 ${riverExitPenalty.feePaid} 🪙 把你吊上岸囉！`
       : "🛸 上次落水時直接關閉網頁，外星救援隊已經把你救上岸囉（下次別逃跑啦）！";
     setTimeout(() => showToast(msg, 5200), refundInfo ? 5400 : 200);
+  }
+  if (principalExitPenalty) {
+    const msg = principalExitPenalty.feePaid > 0
+      ? `👩‍🏫 上次校長巡堂直接關閉／重整網頁，已扣除曠考罰款 ${principalExitPenalty.feePaid} 🪙 囉！`
+      : "👩‍🏫 上次校長巡堂直接逃跑了，下次要乖乖作答喔！";
+    setTimeout(() => showToast(msg, 5200), (refundInfo || riverExitPenalty) ? 5600 : 300);
   }
   if (loader) {
     stopLoadingTrickle();
@@ -5913,6 +6303,21 @@ function bindEvents() {
     onSubmit: (val) => handleGuideHaggleSubmit(val),
     onCancel: () => closeAlienGuideDealDock(),
   });
+  const principalMathIme = attachImeSafeInput($("principalMathInput"), {
+    ...antiCheatOpts(true),
+    onSubmit: (val) => handlePrincipalMathSubmit(val),
+    onCancel: () => {},
+  });
+  const principalPunishIme = attachImeSafeInput($("principalPunishInput"), {
+    ...antiCheatOpts(true),
+    onSubmit: (val) => handlePrincipalPunishSubmit(val),
+    onCancel: () => {},
+  });
+  const principalHaggleIme = attachImeSafeInput($("principalHaggleInput"), {
+    ...antiCheatOpts(true),
+    onSubmit: (val) => handlePrincipalHaggleSubmit(val),
+    onCancel: () => {},
+  });
 
   const runMailInboxCmd = async (val) => {
     const cmd = String(val || "").trim();
@@ -5997,12 +6402,33 @@ function bindEvents() {
     if (chk && !chk.ok) { antiCheatOpts(true).onBlocked(chk.reason); return; }
     handleGuideHaggleSubmit(val);
   });
+  $("btnSubmitPrincipalMath")?.addEventListener("click", () => {
+    const val = $("principalMathInput")?.value || "";
+    const chk = principalMathIme?.checkAntiCheat?.(val);
+    if (chk && !chk.ok) { antiCheatOpts(true).onBlocked(chk.reason); return; }
+    handlePrincipalMathSubmit(val);
+  });
+  $("btnSubmitPrincipalPunish")?.addEventListener("click", () => {
+    const val = $("principalPunishInput")?.value || "";
+    const chk = principalPunishIme?.checkAntiCheat?.(val);
+    if (chk && !chk.ok) { antiCheatOpts(true).onBlocked(chk.reason); return; }
+    handlePrincipalPunishSubmit(val);
+  });
+  $("btnPrincipalHaggle")?.addEventListener("click", () => {
+    const val = $("principalHaggleInput")?.value || "";
+    const chk = principalHaggleIme?.checkAntiCheat?.(val);
+    if (chk && !chk.ok) { antiCheatOpts(true).onBlocked(chk.reason); return; }
+    handlePrincipalHaggleSubmit(val);
+  });
+  $("btnPayPrincipalExcuse")?.addEventListener("click", handlePrincipalPayExcuse);
   $("btnNightBannerClose")?.addEventListener("click", () => {
     nightBannerDismissed = true;
     syncNightLampBanner();
   });
   window.addEventListener("pagehide", triggerRiverExitPenaltyOnUnload);
   window.addEventListener("beforeunload", triggerRiverExitPenaltyOnUnload);
+  window.addEventListener("pagehide", triggerPrincipalExitPenaltyOnUnload);
+  window.addEventListener("beforeunload", triggerPrincipalExitPenaltyOnUnload);
   $("btnGoalHint")?.addEventListener("click", () => {
     if (!currentGoal || !activeLandmark) return;
     goalHintLevel = Math.min(2, goalHintLevel + 1);
@@ -6980,6 +7406,7 @@ function wireAppConfirmModal() {
       // Close topmost open overlay/panel cleanly
       if (!$("godzillaModal").classList.contains("hidden")) return;
       if (!$("riverRescueModal")?.classList.contains("hidden")) return;
+      if (!$("principalExamDock")?.classList.contains("hidden")) return;
       if (!$("alienGuideDealDock")?.classList.contains("hidden")) { closeAlienGuideDealDock(); return; }
       if (!$("guideModal").classList.contains("hidden")) { closeGuideModal(); return; }
       if (!$("bagModal").classList.contains("hidden")) { $("bagModal").classList.add("hidden"); return; }

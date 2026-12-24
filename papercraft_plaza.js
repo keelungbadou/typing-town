@@ -6209,17 +6209,24 @@
         }
       };
 
-    const THEATER_CATALOG = [
-      { id: "godzilla", label: "🦖 吉古拉亂入（哥吉拉的弟弟）" },
-      { id: "typhoon", label: "🌪️ 自然｜颱風與中央山脈" },
-      { id: "pythagoras", label: "📐 數學｜畢氏輔助線對決" },
-      { id: "emptycity", label: "📜 國文｜空城計退錯別字" },
-      { id: "supplydemand", label: "🍔 社會｜雞排供需之亂" },
-      { id: "grammar", label: "🔤 英語｜文法糾察隊臨檢" },
-      { id: "earthquake", label: "🌋 自然社｜板塊造山與防震" },
-    ];
+    const THEATER_CATALOG = isGameMode
+      ? [
+          { id: "principal", label: "👩‍🏫 校長巡堂（突擊抽考！）" },
+          { id: "godzilla", label: "🦖 吉古拉亂入（哥吉拉的弟弟）" },
+        ]
+      : [
+          { id: "principal", label: "👩‍🏫 校長巡堂（突擊抽考！）" },
+          { id: "godzilla", label: "🦖 吉古拉亂入（哥吉拉的弟弟）" },
+          { id: "typhoon", label: "🌪️ 自然｜颱風與中央山脈" },
+          { id: "pythagoras", label: "📐 數學｜畢氏輔助線對決" },
+          { id: "emptycity", label: "📜 國文｜空城計退錯別字" },
+          { id: "supplydemand", label: "🍔 社會｜雞排供需之亂" },
+          { id: "grammar", label: "🔤 英語｜文法糾察隊臨檢" },
+          { id: "earthquake", label: "🌋 自然社｜板塊造山與防震" },
+        ];
     let godzillaEvent = null;
     let theaterEvent = null;
+    let principalEvent = null;
     let nextTheaterIdx = Math.floor(Math.random() * THEATER_CATALOG.length);
     let nextGodzillaAt = performance.now() * 0.001 + 480 + Math.random() * 240;
     let lastCountdownSec = -1;
@@ -6241,7 +6248,7 @@
     };
     function syncTimeCountdownTitle(forceRebuild = false) {
       if (theaterSfxBtn) {
-        theaterSfxBtn.style.display = (godzillaEvent || theaterEvent) ? "" : "none";
+        theaterSfxBtn.style.display = (godzillaEvent || theaterEvent || principalEvent) ? "" : "none";
       }
       if (!timeBtn) return;
       const base = timeBtn.dataset.baseTitle || "點擊切換日夜時段";
@@ -6253,11 +6260,17 @@
       const txt = m > 0 ? `${m} 分 ${String(s).padStart(2, "0")} 秒` : `${s} 秒`;
       // Fast-path: update countdown span in place without breaking admin button clicks
       const cdEl = !forceRebuild && timePopoverEl.querySelector(".ptp-cd");
-      if (cdEl && !godzillaEvent && !theaterEvent) {
+      if (cdEl && !godzillaEvent && !theaterEvent && !principalEvent) {
         cdEl.textContent = `⏳ ${txt}`;
         return;
       }
-      if (godzillaEvent) {
+      if (principalEvent) {
+        timePopoverEl.innerHTML = `
+          <div class="ptp-head">🎭 小鎮隨機劇場</div>
+          <div class="ptp-show is-live">👩‍🏫 女校長巡堂・全員裝認真中！</div>
+          <div class="ptp-sub">${escHtml(base)}</div>
+        `;
+      } else if (godzillaEvent) {
         timePopoverEl.innerHTML = `
           <div class="ptp-head">🎭 小鎮隨機劇場</div>
           <div class="ptp-show is-live">🦖 吉古拉（哥吉拉的弟弟）亂入・熱映中！</div>
@@ -8885,11 +8898,297 @@
       syncTimeCountdownTitle();
     };
 
+    const PRINCIPAL_PRETEND_LINES = [
+      "📖 噓！校長來了！火速掏出課本裝認真！",
+      "🤓 嗯嗯這題好深奧…（其實課本拿反了）",
+      "✍️ 沙沙沙～狂抄筆記！（畫的全是塗鴉）",
+      "😅 漫畫快塞進抽屜！我一直都在背單字喔！",
+      "📚 抬頭挺胸、眼神堅定、假裝在心算！",
+      "🧠 1+1=2…快裝成很用功的樣子！",
+      "🫣 別看我別看我，千萬不要點到我！",
+      "📖 校長好！我正在預習下學期的課文！（心虛）",
+    ];
+
+    const createFemalePrincipalMesh = () => {
+      const root = new THREE.Group();
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      const piece = P2.drawnPiece((gg, ink) => {
+        // Neat dark loafers & stockings
+        gg.fillStyle = ink("#2c2220");
+        P2.draw2.poly(gg, [[-0.68, 0.0], [-0.14, 0.0], [-0.18, 0.34], [-0.64, 0.34]]);
+        P2.draw2.poly(gg, [[0.14, 0.0], [0.68, 0.0], [0.64, 0.34], [0.18, 0.34]]);
+        gg.fillStyle = ink("#e8cdb8");
+        P2.draw2.poly(gg, [[-0.56, 0.32], [-0.20, 0.32], [-0.22, 1.38], [-0.54, 1.38]]);
+        P2.draw2.poly(gg, [[0.20, 0.32], [0.56, 0.32], [0.54, 1.38], [0.22, 1.38]]);
+
+        // Tailored navy-charcoal pencil skirt with crisp pleat line
+        gg.fillStyle = ink("#28364c");
+        P2.draw2.poly(gg, [[-0.96, 1.30], [0.96, 1.30], [0.84, 3.02], [-0.84, 3.02]]);
+        gg.fillStyle = ink("#1d283a", "print");
+        P2.draw2.poly(gg, [[-0.08, 1.34], [0.08, 1.34], [0.04, 2.95], [-0.04, 2.95]]);
+
+        // Elegant burgundy-wine principal blazer & cream V-neck blouse
+        gg.fillStyle = ink("#831f3b");
+        P2.draw2.poly(gg, [[-1.12, 2.86], [1.12, 2.86], [1.02, 4.72], [0.46, 4.92], [-0.46, 4.92], [-1.02, 4.72]]);
+        // Cream blouse V-insert
+        gg.fillStyle = ink("#fffaf0", "print");
+        P2.draw2.poly(gg, [[-0.42, 4.86], [0.42, 4.86], [0.0, 3.68]]);
+        // Blazer lapels & gold principal emblem brooch
+        gg.fillStyle = ink("#a32a4c", "print");
+        P2.draw2.poly(gg, [[-0.46, 4.86], [-0.74, 4.32], [-0.14, 3.74], [-0.36, 4.44]]);
+        P2.draw2.poly(gg, [[0.46, 4.86], [0.74, 4.32], [0.14, 3.74], [0.36, 4.44]]);
+        gg.fillStyle = ink("#f5c451", "print");
+        P2.draw2.ell(gg, 0.56, 4.24, 0.14, 0.14);
+        // Pearl necklace
+        gg.fillStyle = ink("#fffdf8", "print");
+        for (let px = -0.34; px <= 0.35; px += 0.17) {
+          P2.draw2.ell(gg, px, 4.66 - Math.abs(px) * 0.28, 0.065, 0.065);
+        }
+
+        // Left arm holding wooden inspection clipboard + quiz sheet
+        gg.fillStyle = ink("#751a34");
+        P2.draw2.poly(gg, [[-1.08, 4.62], [-1.52, 3.55], [-1.18, 3.38], [-0.82, 4.18]]);
+        gg.fillStyle = ink("#b5763e");
+        P2.draw2.poly(gg, [[-1.82, 3.12], [-0.94, 3.24], [-1.04, 4.28], [-1.92, 4.16]]);
+        gg.fillStyle = ink("#fffdf6", "print");
+        P2.draw2.poly(gg, [[-1.74, 3.24], [-1.04, 3.34], [-1.12, 4.16], [-1.82, 4.06]]);
+        gg.fillStyle = ink("#c83349", "print");
+        P2.draw2.poly(gg, [[-1.62, 3.84], [-1.22, 3.90], [-1.24, 3.96], [-1.64, 3.90]]);
+        P2.draw2.poly(gg, [[-1.60, 3.60], [-1.28, 3.64], [-1.30, 3.70], [-1.62, 3.66]]);
+
+        // Right sleeve shoulder (pointer arm is articulated separately)
+        gg.fillStyle = ink("#751a34");
+        P2.draw2.poly(gg, [[0.84, 4.66], [1.28, 3.92], [1.02, 3.74], [0.76, 4.24]]);
+
+        // Neck & high-bun hair silhouette behind head
+        gg.fillStyle = ink("#f3d2b6");
+        P2.draw2.poly(gg, [[-0.22, 4.80], [0.22, 4.80], [0.20, 5.18], [-0.20, 5.18]]);
+        // Classic female principal hair bun + golden hairpin
+        gg.fillStyle = ink("#3a2620");
+        P2.draw2.ell(gg, 0.0, 6.46, 0.44, 0.34);
+        gg.fillStyle = ink("#e5b449", "print");
+        P2.draw2.poly(gg, [[-0.64, 6.34], [0.68, 6.62], [0.65, 6.70], [-0.67, 6.42]]);
+        P2.draw2.ell(gg, 0.68, 6.66, 0.11, 0.11);
+        // Back hair around face
+        gg.fillStyle = ink("#3a2620");
+        P2.draw2.ell(gg, 0.0, 5.74, 0.88, 0.84);
+
+        // Warm oval face
+        gg.fillStyle = ink("#f8dcc4");
+        P2.draw2.ell(gg, 0.0, 5.64, 0.68, 0.72);
+        // Side-swept elegant bangs
+        gg.fillStyle = ink("#3a2620");
+        P2.draw2.poly(gg, [[-0.76, 5.88], [-0.36, 6.38], [0.44, 6.36], [0.76, 5.86], [0.34, 6.08], [-0.22, 5.96]]);
+
+        // Soft rosy cheeks & composed smile
+        gg.fillStyle = ink("#f0a4a4", "print");
+        P2.draw2.ell(gg, -0.38, 5.44, 0.13, 0.08);
+        P2.draw2.ell(gg, 0.38, 5.44, 0.13, 0.08);
+        gg.fillStyle = ink("#b94b5a", "print");
+        P2.draw2.poly(gg, [[-0.18, 5.24], [0.0, 5.16], [0.18, 5.24], [0.0, 5.21]]);
+
+        // Sharp, caring eyes + arched eyebrows
+        gg.fillStyle = ink("#261c19", "print");
+        P2.draw2.ell(gg, -0.26, 5.66, 0.08, 0.09);
+        P2.draw2.ell(gg, 0.26, 5.66, 0.08, 0.09);
+        P2.draw2.poly(gg, [[-0.42, 5.86], [-0.14, 5.91], [-0.14, 5.86], [-0.42, 5.82]]);
+        P2.draw2.poly(gg, [[0.14, 5.91], [0.42, 5.86], [0.42, 5.82], [0.14, 5.86]]);
+
+        // Signature gold glasses (frames + subtle sky lens tint)
+        gg.fillStyle = ink("#dff3ff", "print");
+        P2.draw2.ell(gg, -0.26, 5.64, 0.22, 0.16);
+        P2.draw2.ell(gg, 0.26, 5.64, 0.22, 0.16);
+        gg.fillStyle = ink("#261c19", "print");
+        P2.draw2.ell(gg, -0.26, 5.64, 0.075, 0.085);
+        P2.draw2.ell(gg, 0.26, 5.64, 0.075, 0.085);
+        gg.strokeStyle = ink("#d49228", "print");
+        gg.lineWidth = 0.055;
+        gg.beginPath(); gg.ellipse(-0.26, 5.64, 0.23, 0.17, 0, 0, Math.PI * 2); gg.stroke();
+        gg.beginPath(); gg.ellipse(0.26, 5.64, 0.23, 0.17, 0, 0, Math.PI * 2); gg.stroke();
+        gg.beginPath(); gg.moveTo(-0.03, 5.66); gg.lineTo(0.03, 5.66); gg.stroke();
+      }, { w: 4.4, h: 7.0, res: 46, name: "female_principal" });
+
+      const bodyCard = P3.makeCard(piece[0], { paint: piece[1], paper, thickness: 0.18, ink: "#2d1d22", pxPerUnit: 24, seed: 731, back: "mirror" });
+      bodyCard.castShadow = true;
+      bodyPivot.add(bodyCard);
+
+      // Articulated right hand + wooden teaching pointer stick
+      const pointerPivot = new THREE.Group();
+      pointerPivot.position.set(1.06, 3.84, 0.16);
+      const stickGeo = new THREE.CylinderGeometry(0.045, 0.07, 2.35, 8);
+      const stickMat = new THREE.MeshStandardMaterial({ color: "#b77938", roughness: 0.72 });
+      const stickMesh = new THREE.Mesh(stickGeo, stickMat);
+      stickMesh.position.set(0.85, 0.72, 0);
+      stickMesh.rotation.z = -0.82;
+      stickMesh.castShadow = true;
+      const tipGeo = new THREE.SphereGeometry(0.085, 8, 8);
+      const tipMat = new THREE.MeshStandardMaterial({ color: "#e53e3e", roughness: 0.5 });
+      const tipMesh = new THREE.Mesh(tipGeo, tipMat);
+      tipMesh.position.set(1.72, 1.54, 0);
+      pointerPivot.add(stickMesh, tipMesh);
+      bodyPivot.add(pointerPivot);
+
+      // Soft ground shadow disc
+      const shadowMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(1.18, 20),
+        new THREE.MeshBasicMaterial({ color: "#2b1d17", transparent: true, opacity: 0.34, depthWrite: false })
+      );
+      shadowMesh.rotation.x = -Math.PI / 2;
+      shadowMesh.position.y = 0.03;
+      root.add(shadowMesh);
+
+      root.scale.setScalar(0.78);
+      return { root, bodyPivot, pointerPivot };
+    };
+
+    const cleanupPrincipalPatrol = () => {
+      if (!principalEvent) return;
+      const pv = principalEvent;
+      if (pv.mesh?.root?.parent) pv.mesh.root.parent.remove(pv.mesh.root);
+      if (pv.mesh?.root) {
+        pv.mesh.root.traverse((o) => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) {
+            const ms = Array.isArray(o.material) ? o.material : [o.material];
+            ms.forEach((m) => m.dispose?.());
+          }
+        });
+      }
+      if (pv.wrapEl?.parentNode) pv.wrapEl.parentNode.removeChild(pv.wrapEl);
+      dolls.forEach((d) => {
+        d.bodyPivot.rotation.x = 0;
+        d.bodyPivot.rotation.z = 0;
+        d.bodyPivot.position.y = 0;
+        d.leftArm.rotation.set(0, 0, 0.12);
+        d.rightArm.rotation.set(0, 0, -0.12);
+      });
+      if (!tourMode && Number.isFinite(pv.prevDist)) targetDist = pv.prevDist;
+      principalEvent = null;
+      nextTheaterIdx = (THEATER_CATALOG.findIndex((c) => c.id === "principal") + 1) % THEATER_CATALOG.length;
+      nextGodzillaAt = performance.now() * 0.001 + 540 + Math.random() * 240;
+      syncTimeCountdownTitle(true);
+    };
+
+    const triggerPrincipalPatrol = () => {
+      if (principalEvent || godzillaEvent || theaterEvent || alienVisit || playerRiverFall || playerTrainLaunch || editMode || hideDolls || dolls.length === 0) return;
+      dismissRally(false);
+      dismissWardRally(false);
+      gameMoveActive = false;
+      gameMoveX = 0;
+      gameMoveZ = 0;
+
+      const targetDoll = (isGameMode && myIndex >= 0 && dolls[myIndex])
+        ? dolls[myIndex]
+        : (dolls.find((d) => d.item?.isChampion) || dolls[0]);
+      const tx = targetDoll ? targetDoll.root.position.x : 0;
+      const tz = targetDoll ? targetDoll.root.position.z : 2.0;
+
+      const side = tx > 18 ? -1 : 1;
+      const rawGoalX = tx + side * 3.8;
+      const rawGoalZ = tz + 0.35;
+      const goalSpot = (!isInRiverWater(rawGoalX, rawGoalZ))
+        ? { x: Math.max(-56, Math.min(54, rawGoalX)), z: Math.max(-38, Math.min(40, rawGoalZ)) }
+        : (findClearNear(tx, tz + 2.6, 8) || { x: tx + side * 3.4, z: tz });
+      const startX = Math.max(-62, Math.min(58, goalSpot.x + side * 15.0));
+      const startZ = Math.max(-38, Math.min(40, goalSpot.z + 2.5));
+
+      const mesh = createFemalePrincipalMesh();
+      mesh.root.position.set(startX, bridgeHeightAt(startX, startZ), startZ);
+      world.add(mesh.root);
+
+      const wrapEl = document.createElement("div");
+      wrapEl.className = "plaza-ufo-wrap is-principal-wrap";
+      wrapEl.innerHTML = `<div class="plaza-ufo-bubble is-principal-bubble"><span class="plaza-ufo-badge is-principal-badge">👩‍🏫 女校長</span><span class="plaza-ufo-msg">各位同學早安！校長突擊巡堂囉～</span></div>`;
+      labelsLayer.appendChild(wrapEl);
+      const msgEl = wrapEl.querySelector(".plaza-ufo-msg");
+
+      // Assign staggered pretend-study lines to EVERY resident!
+      const pretendMeta = new Map();
+      dolls.forEach((d, idx) => {
+        const isMe = d === targetDoll;
+        const line = isMe
+          ? "📖 糟了！校長巡堂！火速掏出課本裝認真！"
+          : PRINCIPAL_PRETEND_LINES[idx % PRINCIPAL_PRETEND_LINES.length];
+        pretendMeta.set(d, {
+          delay: isMe ? 0.15 : (0.25 + (idx % 6) * 0.22),
+          shown: false,
+          line,
+        });
+      });
+
+      principalEvent = {
+        phase: "walk_in",
+        t: 0,
+        mesh,
+        wrapEl,
+        msgEl,
+        targetDoll,
+        startX,
+        startZ,
+        goalX: goalSpot.x,
+        goalZ: goalSpot.z,
+        exitX: startX + side * 8.0,
+        exitZ: startZ + 1.5,
+        side,
+        prevDist: targetDist,
+        outcome: "",
+        pretendMeta,
+        quizTriggered: false,
+      };
+      playPaperSfx("alert");
+      syncTimeCountdownTitle(true);
+      wake();
+    };
+
+    const resolvePrincipalPatrol = (outcome, customMsg = "") => {
+      if (!principalEvent) return;
+      const pv = principalEvent;
+      if (outcome === "punish") {
+        pv.phase = "punish";
+        pv.t = 0;
+        if (pv.msgEl) pv.msgEl.textContent = customMsg || "😤 答錯囉！現在立刻罰寫成語和解釋！";
+        if (pv.targetDoll?.bubbleEl) {
+          pv.targetDoll.bubbleEl.textContent = "😭 嗚嗚～認真罰寫成語中…";
+          pv.targetDoll.bubbleEl.classList.add("is-urgent");
+          pv.targetDoll.bubbleEl.classList.remove("hidden");
+          pv.targetDoll.bubbleTimer = 99;
+        }
+        playPaperSfx("alert");
+        wake();
+        return;
+      }
+      pv.outcome = outcome || "pass";
+      pv.phase = "outro";
+      pv.t = 0;
+      if (pv.msgEl) {
+        if (customMsg) pv.msgEl.textContent = customMsg;
+        else if (outcome === "pass") pv.msgEl.textContent = "🎉 太優秀了！算得又快又準，賞你金幣與經驗值！";
+        else if (outcome === "paid") pv.msgEl.textContent = "💰 圖書基金收下了！下次巡堂還會再來考你喔！";
+        else pv.msgEl.textContent = "👏 罰寫完畢！知錯能改，下次數學一定進步！";
+      }
+      if (pv.targetDoll) {
+        if (outcome === "pass") pv.targetDoll.hopBoost = 0.72;
+        if (pv.targetDoll.bubbleEl) {
+          pv.targetDoll.bubbleEl.classList.remove("is-urgent");
+          pv.targetDoll.bubbleEl.textContent = outcome === "pass"
+            ? "🥳 耶！答對校長的數學難題！"
+            : (outcome === "paid" ? "😮‍💨 呼～破財消災，下次一定先練數學！" : "✍️ 終於罰寫完了，成語背得滾瓜爛熟！");
+          pv.targetDoll.bubbleEl.classList.remove("hidden");
+          pv.targetDoll.bubbleTimer = 3.8;
+        }
+      }
+      playPaperSfx(outcome === "pass" ? "coin" : "pop");
+      wake();
+    };
+
     const triggerTheater = (id) => {
-      if (isGameMode) return;
-      if (!id) id = THEATER_CATALOG[nextTheaterIdx]?.id || "godzilla";
+      if (!id) id = THEATER_CATALOG[nextTheaterIdx]?.id || (isGameMode ? "principal" : "godzilla");
+      if (id === "principal") { triggerPrincipalPatrol(); return; }
       if (id === "godzilla") { triggerGodzilla(); return; }
-      if (godzillaEvent || theaterEvent || alienVisit || editMode || hideDolls || dolls.length === 0) return;
+      if (isGameMode) return;
+      if (principalEvent || godzillaEvent || theaterEvent || alienVisit || editMode || hideDolls || dolls.length === 0) return;
       dismissRally(false);
       dismissWardRally(false);
 
@@ -9524,12 +9823,12 @@
 
       if (activeRally && nowMs >= activeRally.endTime) dismissRally(false);
       if (activeWardRally && nowMs >= activeWardRally.endTime) dismissWardRally(false);
-      if (!godzillaEvent && !theaterEvent && !alienVisit && !editMode && !hideDolls && !tourMode && nowMs * 0.001 >= nextGodzillaAt && elapsed > 45) {
+      if (!principalEvent && !godzillaEvent && !theaterEvent && !alienVisit && !playerRiverFall && !playerTrainLaunch && !editMode && !hideDolls && !tourMode && nowMs * 0.001 >= nextGodzillaAt && elapsed > 45) {
         if (isGameMode && typeof opts.isPaused === "function" && opts.isPaused()) {
           nextGodzillaAt = nowMs * 0.001 + 12;
         } else if (isGameMode) {
-          nextGodzillaAt = nowMs * 0.001 + 600 + Math.random() * 300;
-          triggerGodzilla();
+          nextGodzillaAt = nowMs * 0.001 + 540 + Math.random() * 240;
+          triggerTheater();
         } else {
           triggerTheater();
         }
@@ -9862,6 +10161,41 @@
         if (d.hopBoost > 0) d.hopBoost = Math.max(0, d.hopBoost - dt * 1.8);
         if (d.capeMesh) d.capeMesh.rotation.x = 0.34 + Math.sin(elapsed * 3.2 + i) * 0.05;
 
+        if (principalEvent) {
+          // ALL residents (and player!) must frantically pretend to study diligently!
+          const pv = principalEvent;
+          const isMePunish = (pv.phase === "punish" && d === pv.targetDoll);
+          turnTowards(d, curYaw, 10, dt);
+          d.leftFoot.rotation.x = 0;
+          d.rightFoot.rotation.x = 0;
+          if (isMePunish) {
+            // Frantic punishment writing motion
+            d.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 7.5)) * 0.05;
+            d.bodyPivot.rotation.x = 0.24 + Math.sin(elapsed * 9.0) * 0.05;
+            d.bodyPivot.rotation.z = Math.sin(elapsed * 12.0) * 0.04;
+            d.leftArm.rotation.x = -0.78;
+            d.leftArm.rotation.z = 0.22;
+            d.rightArm.rotation.x = -0.88 + Math.sin(elapsed * 18.0) * 0.24;
+            d.rightArm.rotation.z = -0.24 + Math.cos(elapsed * 18.0) * 0.18;
+          } else if (pv.phase === "outro" && pv.outcome === "pass" && d === pv.targetDoll) {
+            d.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 11)) * 0.36;
+            d.bodyPivot.rotation.x = 0;
+            d.bodyPivot.rotation.z = Math.sin(elapsed * 11) * 0.1;
+            d.leftArm.rotation.x = -0.2; d.rightArm.rotation.x = -0.2;
+            d.leftArm.rotation.z = 2.4; d.rightArm.rotation.z = -2.4;
+          } else {
+            // Upright "holding invisible textbook & nodding intently" pose!
+            const nod = Math.sin(elapsed * 4.2 + i * 1.1);
+            d.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 3.0 + i)) * 0.03;
+            d.bodyPivot.rotation.x = 0.14 + nod * 0.06;
+            d.bodyPivot.rotation.z = Math.sin(elapsed * 14.0 + i) * 0.022;
+            d.leftArm.rotation.x = -0.84 + nod * 0.06;
+            d.rightArm.rotation.x = -0.84 - nod * 0.06;
+            d.leftArm.rotation.z = 0.26;
+            d.rightArm.rotation.z = -0.26;
+          }
+          continue;
+        }
         if (godzillaEvent || theaterEvent) {
           if (!theaterEvent) d.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 8.5 + i)) * 0.08;
           continue;
@@ -11705,6 +12039,124 @@
         }
       }
 
+      if (principalEvent) {
+        const pv = principalEvent;
+        pv.t += dt;
+        // Staggered pretend-study bubbles popping across town!
+        pv.pretendMeta.forEach((meta, doll) => {
+          if (!meta.shown && pv.t >= meta.delay && pv.phase === "walk_in") {
+            meta.shown = true;
+            showSpeechBubble(doll, meta.line, 4.8, doll === pv.targetDoll);
+          }
+        });
+
+        const pr = pv.mesh.root;
+        const bp = pv.mesh.bodyPivot;
+        const pp = pv.mesh.pointerPivot;
+        const td = pv.targetDoll;
+        const tx = td ? td.root.position.x : 0;
+        const tz = td ? td.root.position.z : 2.0;
+
+        if (pv.phase === "walk_in") {
+          const dur = 2.4;
+          const p = Math.min(1, pv.t / dur);
+          const ease = p * (2 - p);
+          const cx = pv.startX + (pv.goalX - pv.startX) * ease;
+          const cz = pv.startZ + (pv.goalZ - pv.startZ) * ease;
+          pr.position.set(cx, bridgeHeightAt(cx, cz), cz);
+          pr.rotation.y = curYaw;
+          bp.position.y = Math.abs(Math.sin(pv.t * 9.5)) * 0.16;
+          bp.rotation.z = Math.sin(pv.t * 9.5) * 0.045;
+          pp.rotation.z = Math.sin(pv.t * 8.0) * 0.22;
+          if (!tourMode) {
+            const mx = (cx + tx) * 0.5;
+            const mz = (cz + tz) * 0.5;
+            targetFocus.x += (mx - targetFocus.x) * Math.min(1, dt * 3.6);
+            targetFocus.y += (3.0 - targetFocus.y) * Math.min(1, dt * 3.2);
+            targetFocus.z += (mz + 3.2 - targetFocus.z) * Math.min(1, dt * 3.6);
+            targetDist += (Math.min(pv.prevDist, 38) - targetDist) * Math.min(1, dt * 2.8);
+          }
+          if (p >= 1) {
+            pv.phase = "quiz";
+            pv.t = 0;
+            bp.position.y = 0;
+            bp.rotation.z = 0;
+            if (pv.msgEl) pv.msgEl.textContent = "🧐 嗯…大家都在讀書？那我來抽考你一題進階數學！";
+            if (!pv.quizTriggered) {
+              pv.quizTriggered = true;
+              if (isGameMode && !opts.readOnly && typeof opts.onPrincipalQuizStart === "function") {
+                try { opts.onPrincipalQuizStart(); } catch {}
+              }
+            }
+          }
+        } else if (pv.phase === "quiz") {
+          pr.rotation.y = curYaw;
+          bp.position.y = Math.sin(elapsed * 2.6) * 0.04;
+          bp.rotation.z = Math.sin(elapsed * 2.0) * 0.025;
+          pp.rotation.z = -0.18 + Math.sin(elapsed * 5.8) * 0.26;
+          if (!tourMode) {
+            const mx = (pv.goalX + tx) * 0.5;
+            const mz = (pv.goalZ + tz) * 0.5;
+            targetFocus.x += (mx - targetFocus.x) * Math.min(1, dt * 2.8);
+            targetFocus.y += (2.8 - targetFocus.y) * Math.min(1, dt * 2.8);
+            targetFocus.z += (mz + 3.4 - targetFocus.z) * Math.min(1, dt * 2.8);
+          }
+          // Auto-resolve in non-game / read-only preview mode
+          if ((!isGameMode || opts.readOnly || typeof opts.onPrincipalQuizStart !== "function") && pv.t >= 4.2) {
+            resolvePrincipalPatrol("pass");
+          }
+        } else if (pv.phase === "punish") {
+          pr.rotation.y = curYaw;
+          bp.position.y = Math.abs(Math.sin(elapsed * 4.5)) * 0.06;
+          bp.rotation.z = Math.sin(elapsed * 3.2) * 0.035;
+          // Stern tapping of the wooden pointer!
+          pp.rotation.z = -0.35 + Math.abs(Math.sin(elapsed * 7.5)) * 0.42;
+          if (!tourMode) {
+            const mx = (pv.goalX + tx) * 0.5;
+            const mz = (pv.goalZ + tz) * 0.5;
+            targetFocus.x += (mx - targetFocus.x) * Math.min(1, dt * 2.8);
+            targetFocus.y += (2.8 - targetFocus.y) * Math.min(1, dt * 2.8);
+            targetFocus.z += (mz + 3.4 - targetFocus.z) * Math.min(1, dt * 2.8);
+          }
+        } else if (pv.phase === "outro") {
+          if (pv.t < 1.35) {
+            pr.rotation.y = curYaw;
+            bp.position.y = pv.outcome === "pass" ? Math.abs(Math.sin(pv.t * 8.5)) * 0.16 : Math.sin(pv.t * 3) * 0.04;
+            pp.rotation.z = pv.outcome === "pass" ? (0.35 + Math.sin(pv.t * 9) * 0.25) : Math.sin(pv.t * 5) * 0.15;
+          } else {
+            const p = Math.min(1, (pv.t - 1.35) / 2.2);
+            const ease = p * p;
+            const cx = pv.goalX + (pv.exitX - pv.goalX) * ease;
+            const cz = pv.goalZ + (pv.exitZ - pv.goalZ) * ease;
+            pr.position.set(cx, bridgeHeightAt(cx, cz), cz);
+            pr.rotation.y = curYaw;
+            bp.position.y = Math.abs(Math.sin(pv.t * 10)) * 0.18;
+            bp.rotation.z = Math.sin(pv.t * 10) * 0.05;
+            pp.rotation.z = Math.sin(pv.t * 8) * 0.2;
+            if (!tourMode && Number.isFinite(pv.prevDist)) {
+              targetDist += (pv.prevDist - targetDist) * Math.min(1, dt * 2.2);
+            }
+            if (p >= 1) cleanupPrincipalPatrol();
+          }
+        }
+
+        // Project Principal speech bubble cleanly above her head
+        if (principalEvent) {
+          projVec.set(pr.position.x, pr.position.y + 6.0, pr.position.z);
+          projVec.project(camera);
+          if (projVec.z <= 1) {
+            const padX = Math.min(180, stageW * 0.28);
+            const px2 = Math.max(padX, Math.min(stageW - padX, Math.round((projVec.x * 0.5 + 0.5) * stageW * 2) * 0.5));
+            const py2 = Math.max(88, Math.min(stageH - 120, Math.round((-projVec.y * 0.5 + 0.5) * stageH * 2) * 0.5));
+            pv.wrapEl.style.opacity = "";
+            pv.wrapEl.style.zIndex = "2050";
+            pv.wrapEl.style.transform = `translate3d(${px2}px, ${py2}px, 0) translate(-50%, calc(-100% - 10px))`;
+          } else {
+            pv.wrapEl.style.opacity = "0";
+          }
+        }
+      }
+
       if (alienVisit) {
         const av = alienVisit;
         av.t += dt;
@@ -12243,6 +12695,7 @@
         timeBtn.removeEventListener("blur", hideTimePopover);
       }
       if (timePopoverEl?.parentNode) timePopoverEl.parentNode.removeChild(timePopoverEl);
+      cleanupPrincipalPatrol();
       cleanupGodzilla();
       cleanupTheater();
       disposeGuideUfo();
@@ -12800,6 +13253,7 @@
       projectWorldToScreen, setPlayerSpeech, setNpcSpeechByZone, triggerPlayerEmote,
       getPropCatalogList, buyAndPlacePropNearPlayer, removeRandomUserProp, setFarmPlotsVisual,
       setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera, resolveGodzilla, skipGodzillaToTyping, resolveRiverFall,
+      triggerPrincipalPatrol, resolvePrincipalPatrol,
       getNightVisionState, activateAlienGuideLight,
     };
     return _activeInstance;

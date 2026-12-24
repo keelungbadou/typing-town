@@ -4973,6 +4973,84 @@ body.zhuyin-on .tt-goal-chars.is-long {
 .tt-guide-deal-card {
   border-color: rgba(45, 148, 112, 0.5) !important;
 }
+.tt-principal-card {
+  border-color: rgba(131, 31, 59, 0.52) !important;
+  max-height: min(76vh, 520px);
+  overflow-y: auto;
+}
+.tt-principal-badge {
+  background: rgba(131, 31, 59, 0.14) !important;
+  color: #7c1c36 !important;
+  border: 1px solid rgba(131, 31, 59, 0.3);
+}
+.tt-principal-math-q {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff8f2 0%, #fef1e6 100%);
+  border: 1.5px solid rgba(154, 62, 82, 0.28);
+  color: #3f1d28;
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.tt-principal-explain {
+  margin: 4px 0 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(254, 242, 242, 0.92);
+  border-left: 3.5px solid #b91c1c;
+  color: #7f1d1d;
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+.tt-principal-punish-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #5b2333;
+  margin-bottom: 5px;
+}
+.tt-principal-progress {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(131, 31, 59, 0.14);
+  color: #831f3b;
+  white-space: nowrap;
+}
+.tt-principal-idiom-target {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fffdf8 0%, #f8f1e5 100%);
+  border: 1.5px solid rgba(131, 31, 59, 0.34);
+  color: #2f1a22;
+  font-size: 1.04rem;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.45;
+}
+.tt-principal-pay-sec {
+  margin-top: 9px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(253, 246, 232, 0.9);
+  border: 1.5px dashed rgba(154, 98, 42, 0.42);
+}
+.tt-principal-pay-head {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #6f4216;
+  line-height: 1.4;
+}
+.plaza-ufo-badge.is-principal-badge {
+  background: linear-gradient(135deg, #831f3b, #a83254) !important;
+  color: #fffaf0 !important;
+}
+.plaza-ufo-bubble.is-principal-bubble {
+  border-color: rgba(131, 31, 59, 0.48) !important;
+}
 @keyframes tt-train-chug {
   0% { transform: translateX(-50%) translateY(0); }
   100% { transform: translateX(-50%) translateY(-2.5px); }
