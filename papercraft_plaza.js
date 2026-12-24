@@ -9717,6 +9717,21 @@
                   d.bubbleEl.classList.remove("is-urgent", "is-train-scream");
                   d.bubbleTimer = 0;
                 }
+                fl.phase = "return_cam";
+                fl.t = 0;
+              }
+            } else if (fl.phase === "return_cam") {
+              // Bridge beat: smoothly return camera to center plaza BEFORE dropping "我們懷念他" card
+              if (!tourMode) {
+                targetFocus.x += (fl.ex - targetFocus.x) * Math.min(1, dt * 2.6);
+                targetFocus.y += (3.8 - targetFocus.y) * Math.min(1, dt * 2.6);
+                targetFocus.z += (fl.ez - 1.0 - targetFocus.z) * Math.min(1, dt * 2.6);
+                targetDist += (Math.max(fl.prevDist, 64) - targetDist) * Math.min(1, dt * 2.2);
+              }
+              const camCentered =
+                Math.hypot(targetFocus.x - fl.ex, targetFocus.z - (fl.ez - 1.0)) < 1.0 &&
+                Math.abs(targetFocus.y - 3.8) < 0.6;
+              if (tourMode || (camCentered && fl.t >= 0.85) || fl.t >= 2.2) {
                 fl.phase = "memorial";
                 fl.t = 0;
                 showMemorialCard();
