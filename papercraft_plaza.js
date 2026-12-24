@@ -9681,11 +9681,11 @@
             const fl = playerTrainLaunch;
             fl.t += dt;
             if (fl.phase === "fly_out") {
-              // Phase 1: Upright launch straight off-screen — NO flipping, giant "啊", camera chases!
-              const p = Math.min(1, fl.t / 1.30);
+              // Phase 1: Upright launch straight off-screen — NO flipping, giant "啊", cinematic chase cam!
+              const p = Math.min(1, fl.t / 2.00);
               const ease = p * (1.25 - 0.25 * p);
-              const curX = fl.sx + fl.dir * 62 * ease;
-              const curY = ease * 26;
+              const curX = fl.sx + fl.dir * 68 * ease;
+              const curY = ease * 28;
               const curZ = fl.sz + ease * 4;
               d.root.position.set(curX, curY, curZ);
               d.bodyPivot.rotation.z = 0;
@@ -9700,15 +9700,15 @@
                 d.bubbleEl.textContent = "啊";
                 d.bubbleEl.classList.add("is-urgent", "is-train-scream");
                 d.bubbleEl.classList.remove("hidden");
-                d.bubbleTimer = 1.8;
+                d.bubbleTimer = 2.6;
               }
               if (!tourMode) {
                 // Cinematic camera pan following the flying character out toward the horizon!
-                const camFollowX = Math.max(-54, Math.min(54, fl.sx + fl.dir * 42 * ease));
-                targetFocus.x += (camFollowX - targetFocus.x) * Math.min(1, dt * 3.8);
-                targetFocus.y += (3.8 + curY * 0.35 - targetFocus.y) * Math.min(1, dt * 3.8);
-                targetFocus.z += (fl.sz + 1.5 - targetFocus.z) * Math.min(1, dt * 3.8);
-                targetDist += (Math.max(fl.prevDist, 66) - targetDist) * Math.min(1, dt * 2.4);
+                const camFollowX = Math.max(-54, Math.min(54, fl.sx + fl.dir * 46 * ease));
+                targetFocus.x += (camFollowX - targetFocus.x) * Math.min(1, dt * 2.8);
+                targetFocus.y += (3.8 + curY * 0.35 - targetFocus.y) * Math.min(1, dt * 2.8);
+                targetFocus.z += (fl.sz + 1.5 - targetFocus.z) * Math.min(1, dt * 2.8);
+                targetDist += (Math.max(fl.prevDist, 68) - targetDist) * Math.min(1, dt * 1.8);
               }
               if (p >= 1) {
                 d.root.visible = false;
@@ -9722,29 +9722,31 @@
                 showMemorialCard();
               }
             } else if (fl.phase === "memorial") {
-              // Phase 2: Drop down "我們懷念他" card, hold, then fade out while camera drifts back to center plaza!
-              const total = 2.95;
+              // Phase 2: Slow solemn drop "我們懷念他" card, generous hold, gentle fade-out + brief quiet beat
+              const total = 5.60;
               if (playerTrainMemorialEl) {
                 const el = playerTrainMemorialEl;
-                if (fl.t < 0.55) {
-                  const q = fl.t / 0.55;
+                if (fl.t < 0.85) {
+                  const q = fl.t / 0.85;
                   const drop = 1 - Math.pow(1 - q, 3);
                   el.style.transform = `translate(-50%, ${(-120 + 120 * drop).toFixed(2)}vh)`;
-                  el.style.opacity = String(Math.min(1, q * 1.4).toFixed(3));
-                } else if (fl.t < 2.15) {
+                  el.style.opacity = String(Math.min(1, q * 1.25).toFixed(3));
+                } else if (fl.t < 3.50) {
                   el.style.transform = "translate(-50%, 0)";
                   el.style.opacity = "1";
-                } else {
-                  const q = Math.min(1, (fl.t - 2.15) / 0.80);
-                  el.style.transform = `translate(-50%, ${(q * 18).toFixed(2)}px)`;
+                } else if (fl.t < 4.80) {
+                  const q = Math.min(1, (fl.t - 3.50) / 1.30);
+                  el.style.transform = `translate(-50%, ${(q * 20).toFixed(2)}px)`;
                   el.style.opacity = String((1 - q).toFixed(3));
+                } else {
+                  el.style.opacity = "0";
                 }
               }
               if (!tourMode) {
-                targetFocus.x += (fl.ex - targetFocus.x) * Math.min(1, dt * 1.5);
-                targetFocus.y += (3.8 - targetFocus.y) * Math.min(1, dt * 1.5);
-                targetFocus.z += (fl.ez - 1.0 - targetFocus.z) * Math.min(1, dt * 1.5);
-                targetDist += (Math.max(fl.prevDist, 62) - targetDist) * Math.min(1, dt * 1.4);
+                targetFocus.x += (fl.ex - targetFocus.x) * Math.min(1, dt * 1.0);
+                targetFocus.y += (3.8 - targetFocus.y) * Math.min(1, dt * 1.0);
+                targetFocus.z += (fl.ez - 1.0 - targetFocus.z) * Math.min(1, dt * 1.0);
+                targetDist += (Math.max(fl.prevDist, 64) - targetDist) * Math.min(1, dt * 1.0);
               }
               if (fl.t >= total) {
                 removeMemorialCard();
@@ -9754,25 +9756,25 @@
               }
             } else if (fl.phase === "ufo_in") {
               // Phase 3: Alien UFO slowly flies into center plaza swaying left & right before braking to a stop!
-              const dur = 3.0;
+              const dur = 4.60;
               const p = Math.min(1, fl.t / dur);
-              const ease = 1 - Math.pow(1 - p, 2.6);
-              const wobbleFade = Math.pow(1 - p, 1.35);
+              const ease = 1 - Math.pow(1 - p, 2.4);
+              const wobbleFade = Math.pow(1 - p, 1.25);
               if (playerTrainRescueUfo) {
                 const ru = playerTrainRescueUfo;
-                const swayX = Math.sin(fl.t * 4.4) * 3.2 * wobbleFade;
-                const ux = fl.ex - fl.dir * 34 * (1 - ease) + swayX;
-                const uy = 17 - (17 - 6.8) * ease + Math.sin(fl.t * 3.2) * 0.65 * wobbleFade;
-                const uz = fl.ez - 4 * (1 - ease) + Math.cos(fl.t * 3.1) * 1.1 * wobbleFade;
+                const swayX = Math.sin(fl.t * 3.6) * 3.8 * wobbleFade;
+                const ux = fl.ex - fl.dir * 38 * (1 - ease) + swayX;
+                const uy = 18 - (18 - 6.8) * ease + Math.sin(fl.t * 2.6) * 0.7 * wobbleFade;
+                const uz = fl.ez - 4.5 * (1 - ease) + Math.cos(fl.t * 2.4) * 1.2 * wobbleFade;
                 ru.ufoGroup.position.set(ux, uy, uz);
-                ru.ufoGroup.rotation.z = Math.sin(fl.t * 4.8) * 0.28 * wobbleFade;
-                ru.ufoGroup.rotation.x = Math.cos(fl.t * 3.5) * 0.12 * wobbleFade;
-                ru.ufoGroup.rotation.y += dt * 1.5;
+                ru.ufoGroup.rotation.z = Math.sin(fl.t * 3.8) * 0.28 * wobbleFade;
+                ru.ufoGroup.rotation.x = Math.cos(fl.t * 2.9) * 0.12 * wobbleFade;
+                ru.ufoGroup.rotation.y += dt * 1.2;
               }
               if (!tourMode) {
-                targetFocus.x += (fl.ex - targetFocus.x) * Math.min(1, dt * 2.5);
-                targetFocus.y += (4.4 - targetFocus.y) * Math.min(1, dt * 2.5);
-                targetFocus.z += (fl.ez - 1.2 - targetFocus.z) * Math.min(1, dt * 2.5);
+                targetFocus.x += (fl.ex - targetFocus.x) * Math.min(1, dt * 1.8);
+                targetFocus.y += (4.4 - targetFocus.y) * Math.min(1, dt * 1.8);
+                targetFocus.z += (fl.ez - 1.2 - targetFocus.z) * Math.min(1, dt * 1.8);
               }
               if (p >= 1) {
                 fl.phase = "ufo_drop";
@@ -9796,8 +9798,8 @@
                 playPaperSfx("rustle");
               }
             } else if (fl.phase === "ufo_drop") {
-              // Phase 4: Gently lower player upright down onto center plaza grass (NO lecture yet!)
-              const p = Math.min(1, fl.t / 2.2);
+              // Phase 4: Unhurried gentle lowering upright onto center plaza grass (NO lecture yet!)
+              const p = Math.min(1, fl.t / 3.40);
               const dropEase = p * p * (3 - 2 * p);
               const groundY = bridgeHeightAt(fl.ex, fl.ez);
               d.root.position.set(fl.ex, groundY + (6.0 - groundY) * (1 - dropEase), fl.ez);
@@ -11450,13 +11452,13 @@
           ru.ufoGroup.position.set(ru.dropX, 6.8 + Math.sin(ru.t * 3.0) * 0.24, ru.dropZ);
           ru.ufoGroup.rotation.z = Math.sin(ru.t * 2.6) * 0.06;
           ru.ufoGroup.rotation.y += dt * 1.1;
-          if (ru.t >= 2.8) {
+          if (ru.t >= 4.80) {
             ru.phase = "out";
             ru.t = 0;
           }
         } else if (ru.phase === "out") {
           ru.t += dt;
-          const p = Math.min(1, ru.t / 1.6);
+          const p = Math.min(1, ru.t / 2.80);
           const easeIn = p * p;
           ru.ufoGroup.position.set(
             ru.dropX + ru.dir * easeIn * 22 + Math.sin(ru.t * 5.0) * 1.2 * (1 - p),
