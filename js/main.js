@@ -24,6 +24,7 @@ import {
   getLandmarkByKey,
   resolveStudentGrade,
   buildLocalFallbackReply,
+  initQuestionBanks,
 } from "./town_data.js";
 import { buildEnGlossPairs } from "./en_gloss.js";
 import {
@@ -6069,6 +6070,7 @@ async function init() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
+  const qBankPromise = initQuestionBanks().catch(() => false);
   fetch("/api/version")
     .then((r) => r.json())
     .then((j) => {
@@ -6076,7 +6078,7 @@ async function init() {
       if (el && j?.sha) el.textContent = `v ${j.sha}`;
     })
     .catch(() => {});
-  const existing = await getCurrentSessionProfile();
+  const [existing] = await Promise.all([getCurrentSessionProfile(), qBankPromise]);
   if (existing) await enterTownWithProfile(existing);
   document.addEventListener("visibilitychange", async () => {
     if (document.visibilityState !== "visible" || !profile || isGuestProfile(profile)) return;
