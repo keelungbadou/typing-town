@@ -7918,6 +7918,65 @@
     let playerTrainRescueUfo = null;
     let playerTrainMemorialEl = null;
     let playerTrainHitCooldown = 0;
+    let playerRiverFall = null;
+    let playerRiverFallCooldown = 0;
+    let riverRiskAccum = 0;
+    const disposeRiverRipple = (rf) => {
+      if (rf?.rippleMesh) {
+        world.remove(rf.rippleMesh);
+        rf.rippleMesh.geometry?.dispose?.();
+        rf.rippleMesh.material?.dispose?.();
+        rf.rippleMesh = null;
+      }
+    };
+    const createRiverRipple = (wx, wz) => {
+      const geo = new THREE.RingGeometry(0.55, 0.95, 28);
+      geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(wx, 0.08, wz);
+      world.add(mesh);
+      return mesh;
+    };
+    const resolveRiverFall = (mode, paidCoins = 0) => {
+      if (!playerRiverFall) return;
+      const rf = playerRiverFall;
+      if (mode === "self_rescue") {
+        rf.phase = "self_jump";
+        rf.t = 0;
+        playPaperSfx("pop");
+        wake();
+        return;
+      }
+      if (mode === "ufo_rescue") {
+        const fee = Math.max(0, Math.floor(Number(paidCoins) || 0));
+        const lectureLine = fee > 0
+          ? `收到 ${fee} 🪙 救援費！河邊濕滑，下次記得保持安全距離喔！`
+          : "口袋空空這次先免費吊你上岸，下次河邊一定要小心喔！";
+        spawnRescueUfo(rf.safeX, rf.safeZ, rf.dir, lectureLine);
+        if (playerTrainRescueUfo) {
+          playerTrainRescueUfo.phase = "river_in";
+          playerTrainRescueUfo.ufoGroup.position.set(rf.waterX - rf.dir * 26, 16, rf.waterZ - 5);
+          if (playerTrainRescueUfo.ufoMsgEl) {
+            playerTrainRescueUfo.ufoMsgEl.textContent = fee > 0
+              ? `🛸 收到 ${fee} 🪙 救援單！馬上飛去吊你上岸！`
+              : "🛸 緊急免費救援出動中！";
+          }
+        }
+        rf.paidCoins = fee;
+        rf.lectureLine = lectureLine;
+        rf.phase = "ufo_in";
+        rf.t = 0;
+        playPaperSfx("alert");
+        wake();
+      }
+    };
     const TRAIN_SAFETY_LINES = [
       "交通安全要注意！！",
       "哎呀～不能走鐵軌，交通安全要注意！",
@@ -8005,6 +8064,11 @@
       }
       removeMemorialCard();
       disposeRescueUfo();
+      if (playerRiverFall) {
+        disposeRiverRipple(playerRiverFall);
+        if (Number.isFinite(playerRiverFall.prevDist)) targetDist = playerRiverFall.prevDist;
+        playerRiverFall = null;
+      }
     };
 
     if (loadingEl) loadingEl.classList.add("hidden");
@@ -9686,6 +9750,204 @@
         }
         if (isGameMode && i === myIndex && !d.isDragging) {
           if (playerTrainHitCooldown > 0) playerTrainHitCooldown = Math.max(0, playerTrainHitCooldown - dt);
+          if (playerRiverFallCooldown > 0) playerRiverFallCooldown = Math.max(0, playerRiverFallCooldown - dt);
+          if (playerRiverFall) {
+            const rf = playerRiverFall;
+            rf.t += dt;
+            if (rf.rippleMesh) {
+              const rp = (elapsed * 1.35) % 1;
+              const rs = 0.75 + rp * 2.1;
+              rf.rippleMesh.scale.set(rs, rs, 1);
+              rf.rippleMesh.material.opacity = (1 - rp) * 0.72;
+              rf.rippleMesh.position.set(rf.waterX, 0.08, rf.waterZ);
+            }
+            if (rf.phase === "splash") {
+              const p = Math.min(1, rf.t / 0.55);
+              const cx = rf.sx + (rf.waterX - rf.sx) * p;
+              const cz = rf.sz + (rf.waterZ - rf.sz) * p;
+              const cy = rf.sy * (1 - p) - 0.40 * p + Math.sin(p * Math.PI) * 1.45;
+              d.root.position.set(cx, cy, cz);
+              d.bodyPivot.rotation.z = Math.sin(p * Math.PI) * 0.45 * rf.dir;
+              d.leftArm.rotation.z = 1.65;
+              d.rightArm.rotation.z = -1.65;
+              if (!tourMode) {
+                targetFocus.x += (rf.waterX - targetFocus.x) * Math.min(1, dt * 4.2);
+                targetFocus.y += (2.4 - targetFocus.y) * Math.min(1, dt * 4.2);
+                targetFocus.z += (rf.waterZ - targetFocus.z) * Math.min(1, dt * 4.2);
+                targetDist += (Math.min(rf.prevDist, 42) - targetDist) * Math.min(1, dt * 3.0);
+              }
+              if (p >= 1) {
+                rf.phase = "struggle";
+                rf.t = 0;
+              }
+            } else if (rf.phase === "struggle") {
+              d.root.position.set(rf.waterX, -0.44 + Math.sin(elapsed * 7.8) * 0.13, rf.waterZ);
+              d.bodyPivot.position.y = 0;
+              d.bodyPivot.rotation.z = Math.sin(elapsed * 9.5) * 0.14;
+              d.leftArm.rotation.x = -0.3;
+              d.rightArm.rotation.x = -0.3;
+              d.leftArm.rotation.z = 2.25 + Math.sin(elapsed * 14) * 0.42;
+              d.rightArm.rotation.z = -2.25 - Math.sin(elapsed * 14) * 0.42;
+              d.leftFoot.rotation.x = Math.sin(elapsed * 12) * 0.5;
+              d.rightFoot.rotation.x = -Math.sin(elapsed * 12) * 0.5;
+              if (d.bubbleEl) {
+                d.bubbleEl.textContent = "🌊 救命啊！快打水域安全標語自救！";
+                d.bubbleEl.classList.add("is-urgent");
+                d.bubbleEl.classList.remove("hidden");
+                d.bubbleTimer = 1.2;
+              }
+              if (!tourMode) {
+                targetFocus.x += (rf.waterX - targetFocus.x) * Math.min(1, dt * 2.5);
+                targetFocus.y += (2.2 - targetFocus.y) * Math.min(1, dt * 2.5);
+                targetFocus.z += (rf.waterZ - targetFocus.z) * Math.min(1, dt * 2.5);
+              }
+            } else if (rf.phase === "self_jump") {
+              const p = Math.min(1, rf.t / 0.85);
+              const ease = p * (2 - p);
+              const cx = rf.waterX + (rf.safeX - rf.waterX) * ease;
+              const cz = rf.waterZ + (rf.safeZ - rf.waterZ) * ease;
+              const cy = -0.40 * (1 - p) + Math.sin(p * Math.PI) * 3.2;
+              d.root.position.set(cx, cy, cz);
+              d.bodyPivot.rotation.z = Math.sin(p * Math.PI * 2) * 0.18;
+              d.leftArm.rotation.z = 1.1;
+              d.rightArm.rotation.z = -1.1;
+              if (!tourMode) {
+                targetFocus.x += (cx - targetFocus.x) * Math.min(1, dt * 4.5);
+                targetFocus.y += (3.2 - targetFocus.y) * Math.min(1, dt * 3.5);
+                targetFocus.z += (cz - 1.0 - targetFocus.z) * Math.min(1, dt * 4.5);
+                if (Number.isFinite(rf.prevDist)) targetDist += (rf.prevDist - targetDist) * Math.min(1, dt * 2.4);
+              }
+              if (p >= 1) {
+                d.root.position.set(rf.safeX, 0, rf.safeZ);
+                d.bodyPivot.rotation.z = 0;
+                d.bodyPivot.position.y = 0;
+                d.leftArm.rotation.x = 0;
+                d.rightArm.rotation.x = 0;
+                d.leftArm.rotation.z = 0.12;
+                d.rightArm.rotation.z = -0.12;
+                d.leftFoot.rotation.x = 0;
+                d.rightFoot.rotation.x = 0;
+                d.hopBoost = 0.72;
+                if (d.bubbleEl) {
+                  d.bubbleEl.textContent = "🏊 呼～記住水域安全標語，自己游上岸了！";
+                  d.bubbleEl.classList.remove("is-urgent");
+                  d.bubbleEl.classList.remove("hidden");
+                  d.bubbleTimer = 3.6;
+                }
+                if (!tourMode && Number.isFinite(rf.prevDist)) targetDist = rf.prevDist;
+                disposeRiverRipple(rf);
+                playerRiverFallCooldown = 45;
+                playerRiverFall = null;
+              }
+            } else if (rf.phase === "ufo_in") {
+              const p = Math.min(1, rf.t / 1.35);
+              const ease = 1 - Math.pow(1 - p, 2.4);
+              const wob = Math.pow(1 - p, 1.2);
+              d.root.position.set(rf.waterX, -0.44 + Math.sin(elapsed * 7.8) * 0.12, rf.waterZ);
+              d.leftArm.rotation.z = 2.2 + Math.sin(elapsed * 12) * 0.35;
+              d.rightArm.rotation.z = -2.2 - Math.sin(elapsed * 12) * 0.35;
+              if (playerTrainRescueUfo) {
+                const ru = playerTrainRescueUfo;
+                ru.ufoGroup.position.set(
+                  rf.waterX - rf.dir * 26 * (1 - ease) + Math.sin(rf.t * 4.2) * 2.2 * wob,
+                  16 - (16 - 7.4) * ease,
+                  rf.waterZ - 5 * (1 - ease)
+                );
+                ru.ufoGroup.rotation.z = Math.sin(rf.t * 4.5) * 0.22 * wob;
+                ru.ufoGroup.rotation.y += dt * 1.4;
+              }
+              if (p >= 1) {
+                rf.phase = "ufo_lift";
+                rf.t = 0;
+                if (playerTrainRescueUfo) {
+                  playerTrainRescueUfo.beam.visible = true;
+                  playerTrainRescueUfo.ufoGroup.rotation.z = 0;
+                  if (playerTrainRescueUfo.ufoMsgEl) playerTrainRescueUfo.ufoMsgEl.textContent = "🛸 啟動光束吊起中…";
+                }
+                playPaperSfx("rustle");
+              }
+            } else if (rf.phase === "ufo_lift") {
+              const p = Math.min(1, rf.t / 1.05);
+              const ease = p * p * (3 - 2 * p);
+              const cy = -0.40 + (5.2 + 0.40) * ease;
+              d.root.position.set(rf.waterX, cy, rf.waterZ);
+              d.bodyPivot.rotation.z = Math.sin(rf.t * 10) * 0.08;
+              d.leftArm.rotation.z = 1.4;
+              d.rightArm.rotation.z = -1.4;
+              if (playerTrainRescueUfo) {
+                const ru = playerTrainRescueUfo;
+                ru.ufoGroup.position.set(rf.waterX, 7.4 + Math.sin(rf.t * 3.5) * 0.16, rf.waterZ);
+                ru.ufoGroup.rotation.y += dt * 1.4;
+                ru.beam.material.opacity = 0.24 + Math.sin(rf.t * 12) * 0.06;
+              }
+              if (p >= 1) {
+                disposeRiverRipple(rf);
+                rf.phase = "ufo_carry";
+                rf.t = 0;
+                if (playerTrainRescueUfo?.ufoMsgEl) playerTrainRescueUfo.ufoMsgEl.textContent = "🛸 平安送回岸上草地…";
+              }
+            } else if (rf.phase === "ufo_carry") {
+              const p = Math.min(1, rf.t / 1.15);
+              const ease = p * p * (3 - 2 * p);
+              const cx = rf.waterX + (rf.safeX - rf.waterX) * ease;
+              const cz = rf.waterZ + (rf.safeZ - rf.waterZ) * ease;
+              d.root.position.set(cx, 5.2 + Math.sin(rf.t * 6) * 0.12, cz);
+              if (playerTrainRescueUfo) {
+                const ru = playerTrainRescueUfo;
+                ru.ufoGroup.position.set(cx, 7.4 + Math.sin(rf.t * 3.5) * 0.16, cz);
+                ru.ufoGroup.rotation.y += dt * 1.3;
+                ru.beam.material.opacity = 0.24 + Math.sin(rf.t * 12) * 0.06;
+              }
+              if (!tourMode) {
+                targetFocus.x += (cx - targetFocus.x) * Math.min(1, dt * 3.5);
+                targetFocus.y += (3.8 - targetFocus.y) * Math.min(1, dt * 3.0);
+                targetFocus.z += (cz - 1.0 - targetFocus.z) * Math.min(1, dt * 3.5);
+              }
+              if (p >= 1) {
+                rf.phase = "ufo_drop";
+                rf.t = 0;
+              }
+            } else if (rf.phase === "ufo_drop") {
+              const p = Math.min(1, rf.t / 1.0);
+              const ease = p * p * (3 - 2 * p);
+              d.root.position.set(rf.safeX, 5.2 * (1 - ease), rf.safeZ);
+              if (playerTrainRescueUfo) {
+                const ru = playerTrainRescueUfo;
+                ru.ufoGroup.position.set(rf.safeX, 7.4 - 0.6 * ease, rf.safeZ);
+                ru.ufoGroup.rotation.y += dt * 1.2;
+                ru.beam.material.opacity = 0.22 * (1 - p);
+              }
+              if (p >= 1) {
+                d.root.position.set(rf.safeX, 0, rf.safeZ);
+                d.bodyPivot.rotation.z = 0;
+                d.bodyPivot.position.y = 0;
+                d.leftArm.rotation.x = 0;
+                d.rightArm.rotation.x = 0;
+                d.leftArm.rotation.z = 0.12;
+                d.rightArm.rotation.z = -0.12;
+                d.leftFoot.rotation.x = 0;
+                d.rightFoot.rotation.x = 0;
+                d.hopBoost = 0.58;
+                if (d.bubbleEl) {
+                  d.bubbleEl.classList.add("hidden");
+                  d.bubbleEl.classList.remove("is-urgent");
+                  d.bubbleTimer = 0;
+                }
+                if (!tourMode && Number.isFinite(rf.prevDist)) targetDist = rf.prevDist;
+                if (playerTrainRescueUfo) {
+                  playerTrainRescueUfo.phase = "lecture";
+                  playerTrainRescueUfo.t = 0;
+                  playerTrainRescueUfo.beam.visible = false;
+                  if (playerTrainRescueUfo.ufoMsgEl) playerTrainRescueUfo.ufoMsgEl.textContent = rf.lectureLine;
+                }
+                disposeRiverRipple(rf);
+                playerRiverFallCooldown = 45;
+                playerRiverFall = null;
+                playPaperSfx("pop");
+              }
+            }
+            continue;
+          }
           if (playerTrainLaunch) {
             const fl = playerTrainLaunch;
             fl.t += dt;
@@ -9956,6 +10218,60 @@
                 d.leftArm.rotation.z = 0.12;
                 d.rightArm.rotation.z = -0.12;
                 d.state = "player_walk";
+                // Random chance to slip into the river when crossing a bridge or walking right along the riverbank!
+                if (
+                  !opts.readOnly &&
+                  !editMode &&
+                  !playerTrainLaunch &&
+                  !playerRiverFall &&
+                  playerRiverFallCooldown <= 0 &&
+                  !godzillaEvent &&
+                  !theaterEvent &&
+                  typeof opts.onRiverFallStart === "function"
+                ) {
+                  const brHit = getBridgeAt(d.root.position.x, d.root.position.z);
+                  const onBridgeMid = Boolean(brHit && Math.abs(brHit.lx) <= 4.9);
+                  const rzNow = riverCenterZ(d.root.position.x);
+                  const nearRiverBank = !brHit && Math.abs(d.root.position.z - rzNow) < RIVER_WATER_HALF_W + 1.2;
+                  if (onBridgeMid || nearRiverBank) {
+                    riverRiskAccum += dt;
+                    if (riverRiskAccum >= 0.65) {
+                      riverRiskAccum = 0;
+                      const fallChance = onBridgeMid ? 0.14 : 0.11;
+                      if (Math.random() < fallChance) {
+                        const side = Math.random() < 0.5 ? 1 : -1;
+                        const waterX = Math.max(-52, Math.min(52, onBridgeMid ? (brHit.b.x + side * 3.2) : d.root.position.x));
+                        const waterZ = riverCenterZ(waterX);
+                        const safeBaseZ = waterZ + RIVER_WATER_HALF_W + 2.4;
+                        const safeSpot = findClearNear(waterX, safeBaseZ, 10) || { x: Math.max(-48, Math.min(48, waterX)), z: safeBaseZ };
+                        const rippleMesh = createRiverRipple(waterX, waterZ);
+                        playerRiverFall = {
+                          phase: "splash",
+                          t: 0,
+                          sx: d.root.position.x,
+                          sy: d.root.position.y,
+                          sz: d.root.position.z,
+                          waterX,
+                          waterZ,
+                          safeX: safeSpot.x,
+                          safeZ: safeSpot.z,
+                          dir: side,
+                          rippleMesh,
+                          paidCoins: 0,
+                          lectureLine: "",
+                          prevDist: targetDist,
+                        };
+                        gameMoveActive = false;
+                        gameMoveX = 0;
+                        gameMoveZ = 0;
+                        playPaperSfx("alert");
+                        opts.onRiverFallStart({ waterX, waterZ, safeX: safeSpot.x, safeZ: safeSpot.z });
+                      }
+                    }
+                  } else {
+                    riverRiskAccum = Math.max(0, riverRiskAccum - dt * 0.5);
+                  }
+                }
               }
               if (gameCameraFollow && !tourMode) {
                 targetFocus.x = Math.max(-62, Math.min(58, d.root.position.x));
@@ -12192,7 +12508,7 @@
       getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos,
       projectWorldToScreen, setPlayerSpeech, setNpcSpeechByZone, triggerPlayerEmote,
       getPropCatalogList, buyAndPlacePropNearPlayer, removeRandomUserProp, setFarmPlotsVisual,
-      setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera, resolveGodzilla, skipGodzillaToTyping,
+      setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera, resolveGodzilla, skipGodzillaToTyping, resolveRiverFall,
     };
     return _activeInstance;
   }

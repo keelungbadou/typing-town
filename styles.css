@@ -4807,6 +4807,22 @@ body.zhuyin-on .tt-goal-chars.is-long {
   color: #3a6b59;
   font-variant-numeric: tabular-nums;
 }
+.tt-river-card {
+  border-color: rgba(45, 128, 168, 0.45);
+}
+.tt-river-target {
+  background: linear-gradient(135deg, #eef8fc 0%, #e1f3fa 100%);
+  border-color: rgba(45, 128, 168, 0.35);
+  color: #164e63;
+}
+.tt-river-ufo-stage {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(235, 248, 241, 0.9);
+  border: 1.5px dashed rgba(45, 118, 90, 0.4);
+  text-align: center;
+}
 @keyframes tt-train-chug {
   0% { transform: translateX(-50%) translateY(0); }
   100% { transform: translateX(-50%) translateY(-2.5px); }

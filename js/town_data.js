@@ -671,6 +671,8 @@ export const CROP_ITEMS = [
 // 以下題庫與互動詞庫已分離至 /questions/town_prompts.json（啟動時由 initQuestionBanks() 載入）
 export const GODZILLA_CHANTS = [];
 export const GODZILLA_CHANTS_EN = [];
+export const WATER_SAFETY_CHANTS = [];
+export const WATER_SAFETY_CHANTS_EN = [];
 
 export const ALL_SHOP_ITEMS = [
   ...TOWN_LANDMARKS.flatMap((l) => l.shopItems || []),
@@ -830,6 +832,8 @@ export function initQuestionBanks(initialGrade = null) {
         replaceObj(PAIRED_EDU_EN_TIERS, paired?.enTiers);
         replaceArr(GODZILLA_CHANTS, prompts?.godzillaChantsZh);
         replaceArr(GODZILLA_CHANTS_EN, prompts?.godzillaChantsEn);
+        replaceArr(WATER_SAFETY_CHANTS, prompts?.waterSafetyChantsZh);
+        replaceArr(WATER_SAFETY_CHANTS_EN, prompts?.waterSafetyChantsEn);
         replaceArr(FARM_CARE_TERMS, prompts?.farmCareTerms);
         replaceObj(RENT_TASK_TERMS, prompts?.rentTaskTermsZh);
         replaceObj(RENT_TASK_TERMS_EN, prompts?.rentTaskTermsEn);

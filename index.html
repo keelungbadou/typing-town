@@ -667,6 +667,32 @@
     </div>
   </div>
 
+  <!-- River Fall Water-Safety Typing Self-Rescue / Paid Alien UFO Rescue Modal -->
+  <div id="riverRescueModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="落水自救挑戰">
+    <div class="tt-modal-card tt-river-card">
+      <div class="tt-modal-head">
+        <h2 id="riverRescueTitle" class="hand-title">🌊 撲通！你掉進河裡了！</h2>
+        <div class="tt-gz-head-right">
+          <span id="riverTimerBadge" class="tt-badge tt-gz-timer">20 秒</span>
+        </div>
+      </div>
+      <p id="riverRescueDesc" class="muted" style="margin:6px 0 8px; text-wrap:balance;">快在時間內打出水域安全標語就能自行游上岸（獎勵 <span style="white-space:nowrap;">+15 XP</span>）！超時將需花費 <span style="white-space:nowrap;">30 🪙</span> 請外星人吊救。</p>
+      <div id="riverTypingStage">
+        <div id="riverTarget" class="tt-gz-target tt-river-target">救溺五步叫叫伸拋划</div>
+        <div id="riverGlossBox" class="tt-wa-box tt-wa-compact tt-wa-center hidden" aria-label="中英文單詞對照"></div>
+        <div class="tt-input-bar" style="margin-top:10px;">
+          <input type="text" id="riverInput" class="tt-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="快打出水域安全標語自救！" />
+          <button type="button" id="btnSubmitRiver" class="tt-btn-primary">游上岸！</button>
+        </div>
+      </div>
+      <div id="riverUfoStage" class="tt-river-ufo-stage hidden">
+        <p id="riverUfoPrompt" style="margin:6px 0 12px; font-weight:700; color:#2b4a3f;">🛸 外星救援隊已在河面上空待命，需要支付救援費才能吊你上岸喔！</p>
+        <button type="button" id="btnPayRiverUfo" class="tt-btn-primary tt-btn-full">🛸 支付 30 🪙 請外星人救我！</button>
+      </div>
+      <div id="riverFeedback" class="tt-feedback"></div>
+    </div>
+  </div>
+
   <!-- Full-Screen Minimal Circular Loading Curtain over Admin Default Town Screenshot -->
   <div id="loadingOverlay" class="tt-loading-overlay hidden" role="status" aria-live="polite" aria-label="載入中">
     <div class="tt-loading-stack">

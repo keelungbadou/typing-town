@@ -7,6 +7,8 @@ import {
   FARM_CARE_TERMS,
   GODZILLA_CHANTS,
   GODZILLA_CHANTS_EN,
+  WATER_SAFETY_CHANTS,
+  WATER_SAFETY_CHANTS_EN,
   TOWN_LANDMARKS,
   ALL_SHOP_ITEMS,
   DECOR_SHOP_ITEMS,
@@ -710,6 +712,231 @@ async function handleGodzillaSubmit(rawVal) {
   showToast(`🎉 成功趕跑吉古拉！獲得 +${cGain} 🪙、+${xGain} XP${godzillaChantLang === "en" ? "（英文 ×1.2！）" : ""}！`, 4200);
 }
 
+const RIVER_UFO_RESCUE_FEE = 30;
+const RIVER_FALL_PENALTY_KEY = "tt_river_fall_pending_v1";
+let riverRescueActive = false;
+let riverRescueStage = ""; // "typing" | "ufo_pay"
+let riverRescueTimer = 0;
+let riverSecLeft = 0;
+let riverChant = "";
+let riverChantLang = "zh";
+let riverPayBusy = false;
+let riverExitPenaltySent = false;
+
+function markRiverFallPending(p) {
+  if (!p?.uid) return;
+  try {
+    localStorage.setItem(RIVER_FALL_PENALTY_KEY, JSON.stringify({
+      uid: p.uid,
+      fee: RIVER_UFO_RESCUE_FEE,
+      at: Date.now(),
+    }));
+  } catch {}
+}
+
+function clearRiverFallPending() {
+  try { localStorage.removeItem(RIVER_FALL_PENALTY_KEY); } catch {}
+}
+
+function applyRiverExitPenaltyIfNeeded(p) {
+  if (!p?.uid) return null;
+  let pending = null;
+  try {
+    const raw = localStorage.getItem(RIVER_FALL_PENALTY_KEY);
+    if (raw) pending = JSON.parse(raw);
+  } catch {}
+  if (!pending || pending.uid !== p.uid) return null;
+  clearRiverFallPending();
+  if (p.role === "admin") return null;
+  if (pending.serverNotified) {
+    const expected = Math.max(0, Math.floor(Number(pending.expectedCoins || 0)));
+    const cur = Math.max(0, Math.floor(Number(p.coins || 0)));
+    if (cur > expected) {
+      p.coins = expected;
+      saveProfile(p).catch(() => {});
+    }
+    return { feePaid: Math.max(0, Math.floor(Number(pending.feePaid || 0))) };
+  }
+  const cur = Math.max(0, Math.floor(Number(p.coins || 0)));
+  const actualFee = Math.min(cur, Math.max(0, Math.floor(Number(pending.fee || RIVER_UFO_RESCUE_FEE))));
+  if (actualFee > 0) {
+    p.coins = cur - actualFee;
+    saveProfile(p).catch(() => {});
+  }
+  return { feePaid: actualFee };
+}
+
+function triggerRiverExitPenaltyOnUnload() {
+  if (!riverRescueActive || riverExitPenaltySent || !profile?.uid) return;
+  riverExitPenaltySent = true;
+  const isAdmin = profile.role === "admin";
+  const cur = Math.max(0, Math.floor(Number(profile.coins || 0)));
+  const actualFee = isAdmin ? 0 : Math.min(cur, RIVER_UFO_RESCUE_FEE);
+  const expectedCoins = Math.max(0, cur - actualFee);
+  try {
+    localStorage.setItem(RIVER_FALL_PENALTY_KEY, JSON.stringify({
+      uid: profile.uid,
+      fee: RIVER_UFO_RESCUE_FEE,
+      feePaid: actualFee,
+      expectedCoins,
+      serverNotified: true,
+      at: Date.now(),
+    }));
+  } catch {}
+  if (actualFee > 0) {
+    profile.coins = expectedCoins;
+    if (isGuestProfile(profile)) {
+      saveProfile(profile).catch(() => {});
+    } else {
+      try {
+        fetch("/api/players", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          keepalive: true,
+          body: JSON.stringify({ action: "save_self", profile: { coins: expectedCoins } }),
+        }).catch(() => {});
+      } catch {}
+    }
+  }
+}
+
+function startRiverRescue() {
+  if (!profile || visitingPlayer || previewFullTownOn || riverRescueActive) return;
+  const modal = $("riverRescueModal");
+  if (!modal) return;
+  if (panelOpen) closeTypingPanel();
+  closeFieldPlotModal();
+  closeRentModal();
+  closePlayerMenu();
+  riverRescueActive = true;
+  riverRescueStage = "typing";
+  riverPayBusy = false;
+  riverExitPenaltySent = false;
+  markRiverFallPending(profile);
+
+  const mode = townSettings?.classLangMode || "free";
+  const enRatio = getEnRatioByGrade(getEffectiveGrade()) * 0.55;
+  riverChantLang = (mode === "en_only" || Math.random() < enRatio) ? "en" : "zh";
+  const pool = riverChantLang === "en"
+    ? (WATER_SAFETY_CHANTS_EN.length ? WATER_SAFETY_CHANTS_EN : ["Stay away from deep water"])
+    : (WATER_SAFETY_CHANTS.length ? WATER_SAFETY_CHANTS : ["救溺五步叫叫伸拋划"]);
+  riverChant = pool[Math.floor(Math.random() * pool.length)];
+  riverSecLeft = 20;
+
+  if ($("riverRescueTitle")) $("riverRescueTitle").textContent = "🌊 撲通！你掉進河裡了！";
+  if ($("riverRescueDesc")) {
+    $("riverRescueDesc").innerHTML = `快在時間內打出水域安全標語就能自行游上岸（獎勵 <span style="white-space:nowrap;">+${riverChantLang === "en" ? 18 : 15} XP</span>）！超時或直接重整／關閉網頁將扣 <span style="white-space:nowrap;">${RIVER_UFO_RESCUE_FEE} 🪙</span> 請外星人救援。`;
+  }
+  const tgtEl = $("riverTarget");
+  const glossEl = $("riverGlossBox");
+  if (riverChantLang === "en") {
+    if (tgtEl) tgtEl.innerHTML = `<div class="tt-wa-box tt-wa-center tt-wa-inline">${buildGlossColsHtml(buildEnGlossPairs(riverChant))}</div>`;
+    if (glossEl) { glossEl.classList.add("hidden"); glossEl.innerHTML = ""; }
+  } else {
+    if (tgtEl) tgtEl.textContent = riverChant;
+    if (glossEl) { glossEl.classList.add("hidden"); glossEl.innerHTML = ""; }
+  }
+  if ($("riverTimerBadge")) $("riverTimerBadge").textContent = `${riverSecLeft} 秒`;
+  if ($("riverInput")) $("riverInput").value = "";
+  if ($("riverFeedback")) {
+    $("riverFeedback").textContent = "";
+    $("riverFeedback").classList.remove("is-err");
+  }
+  $("riverTypingStage")?.classList.remove("hidden");
+  $("riverUfoStage")?.classList.add("hidden");
+  modal.classList.remove("hidden");
+  plaza?.setPlayerMoveLock?.(true);
+  setTimeout(() => $("riverInput")?.focus(), 40);
+
+  if (riverRescueTimer) clearInterval(riverRescueTimer);
+  riverRescueTimer = setInterval(() => {
+    riverSecLeft -= 1;
+    if ($("riverTimerBadge")) $("riverTimerBadge").textContent = `${Math.max(0, riverSecLeft)} 秒`;
+    if (riverSecLeft <= 0) {
+      clearInterval(riverRescueTimer);
+      riverRescueTimer = 0;
+      riverRescueStage = "ufo_pay";
+      $("riverTypingStage")?.classList.add("hidden");
+      $("riverUfoStage")?.classList.remove("hidden");
+      if ($("riverRescueTitle")) $("riverRescueTitle").textContent = "🛸 時間到！外星救援隊來了！";
+      if ($("riverTimerBadge")) $("riverTimerBadge").textContent = "已超時";
+      const isAdmin = profile?.role === "admin";
+      const curCoins = Math.max(0, Math.floor(Number(profile?.coins || 0)));
+      const fee = isAdmin ? 0 : Math.min(curCoins, RIVER_UFO_RESCUE_FEE);
+      if ($("riverUfoPrompt")) {
+        $("riverUfoPrompt").textContent = isAdmin
+          ? "🛸 外星救援隊已在河面上空待命（管理員免費吊救）！"
+          : (fee > 0
+            ? `🛸 來不及自己游上岸！需支付 ${fee} 🪙 救援費請外星人把你吊上岸喔！`
+            : "🛸 來不及自己游上岸，看你口袋空空，外星人這次先免費救你一次！");
+      }
+      if ($("btnPayRiverUfo")) {
+        $("btnPayRiverUfo").textContent = isAdmin
+          ? "🛸 請外星人救我上岸！（免費）"
+          : (fee > 0 ? `🛸 支付 ${fee} 🪙 請外星人救我！` : "🛸 請外星人免費救我上岸！");
+      }
+      if ($("riverFeedback")) {
+        $("riverFeedback").textContent = "💡 小提醒：直接關閉或重整網頁也會直接扣除救援費喔！";
+        $("riverFeedback").classList.remove("is-err");
+      }
+    }
+  }, 1000);
+}
+
+async function handleRiverSubmit(rawVal) {
+  if (!riverRescueActive || riverRescueStage !== "typing") return;
+  const val = String(rawVal || "").trim();
+  if (!val || !riverChant) return;
+  if (normalizeText(val, { loose: true, lang: riverChantLang }) !== normalizeText(riverChant, { loose: true, lang: riverChantLang })) {
+    if ($("riverFeedback")) {
+      $("riverFeedback").textContent = `差一點點喔！請打出「${riverChant}」`;
+      $("riverFeedback").classList.add("is-err");
+    }
+    return;
+  }
+  if (riverRescueTimer) { clearInterval(riverRescueTimer); riverRescueTimer = 0; }
+  riverRescueActive = false;
+  riverRescueStage = "";
+  clearRiverFallPending();
+  $("riverRescueModal")?.classList.add("hidden");
+  plaza?.setPlayerMoveLock?.(false);
+  plaza?.resolveRiverFall?.("self_rescue");
+  const xGain = riverChantLang === "en" ? 18 : 15;
+  profile.xp = (profile.xp || 0) + xGain;
+  await saveProfile(profile);
+  renderHud();
+  showToast(`🏊 自救成功！牢記水域安全標語，獲得 +${xGain} XP！`, 3800);
+}
+
+async function handleRiverPayUfo() {
+  if (!riverRescueActive || riverRescueStage !== "ufo_pay" || riverPayBusy) return;
+  riverPayBusy = true;
+  try {
+    if (riverRescueTimer) { clearInterval(riverRescueTimer); riverRescueTimer = 0; }
+    const isAdmin = profile?.role === "admin";
+    const curCoins = Math.max(0, Math.floor(Number(profile?.coins || 0)));
+    const actualFee = isAdmin ? 0 : Math.min(curCoins, RIVER_UFO_RESCUE_FEE);
+    if (actualFee > 0) profile.coins = curCoins - actualFee;
+    riverRescueActive = false;
+    riverRescueStage = "";
+    clearRiverFallPending();
+    $("riverRescueModal")?.classList.add("hidden");
+    plaza?.setPlayerMoveLock?.(false);
+    await saveProfile(profile);
+    renderHud();
+    plaza?.resolveRiverFall?.("ufo_rescue", actualFee);
+    showToast(
+      actualFee > 0
+        ? `🛸 已支付 ${actualFee} 🪙，外星救援隊正飛來吊你上岸！`
+        : "🛸 外星救援隊出動！正在把你吊回岸上！",
+      3600
+    );
+  } finally {
+    riverPayBusy = false;
+  }
+}
+
 function handleDailyCheckIn() {
   if (!profile || visitingPlayer) return;
   const d = new Date();
@@ -885,7 +1112,7 @@ async function mountTown(visitTown = null) {
     timeOfDay: TIME_MODES[timeIdx],
     defaultSceneEdits,
     sceneEdits: isVisiting ? (visitTown.sceneEdits || null) : (profile.sceneEdits || null),
-    isPaused: () => panelOpen || previewFullTownOn || (!isAnyModalClosed() && !guideActive && $("godzillaModal").classList.contains("hidden")),
+    isPaused: () => panelOpen || previewFullTownOn || (!isAnyModalClosed() && !guideActive && $("godzillaModal").classList.contains("hidden") && ($("riverRescueModal")?.classList.contains("hidden") ?? true)),
     onSaveSceneEdits: (edits) => {
       if (isVisiting) return;
       profile.sceneEdits = edits;
@@ -916,6 +1143,7 @@ async function mountTown(visitTown = null) {
     onOpenWardrobe: isVisiting ? null : openWardrobeModal,
     onGodzillaStart: isVisiting ? null : startGodzillaMinigame,
     onGodzillaTheaterState: isVisiting ? null : handleGodzillaTheaterState,
+    onRiverFallStart: isVisiting ? null : startRiverRescue,
   });
 
   if (plaza) {
@@ -1616,7 +1844,7 @@ function renderRentModal() {
     ${rentGoalLang === "en"
       ? `<div class="tt-field-goal"><div class="tt-wa-box tt-wa-center tt-wa-inline">${buildGlossColsHtml(buildEnGlossPairs(prog.term))}</div></div>`
       : `<div class="tt-field-goal">${escapeHtml(prog.term)}</div>`}
-    <p class="muted" style="margin:2px 0 0; font-size:0.8rem;">每棟每日第 1 輪滿額、第 2 輪半額、第 3 輪起為鼓勵獎（同種最多 2 棟）。</p>
+    <p class="muted" style="margin:2px 0 0; font-size:0.8rem;">每棟每日第 1 輪滿額、第 2 輪半額、第 3 輪起為鼓勵獎（每種營業建築限蓋 1 棟）。</p>
   `;
   if (inputEl) inputEl.placeholder = `打出「${prog.term}」推進營業…`;
   if (btnEl) btnEl.textContent = isFinalStep ? "結算" : "推進";
@@ -1743,6 +1971,7 @@ function isAnyModalClosed() {
     $("bagModal").classList.contains("hidden") &&
     $("decorModal").classList.contains("hidden") &&
     $("godzillaModal").classList.contains("hidden") &&
+    ($("riverRescueModal")?.classList.contains("hidden") ?? true) &&
     ($("fieldPlotModal")?.classList.contains("hidden") ?? true) &&
     ($("rentModal")?.classList.contains("hidden") ?? true) &&
     ($("statsModal")?.classList.contains("hidden") ?? true) &&
@@ -4769,6 +4998,7 @@ async function startLoading3DBench(currentProfile) {
 
 async function enterTownWithProfile(p) {
   profile = ensureProfileDefaults(p);
+  const riverExitPenalty = applyRiverExitPenaltyIfNeeded(profile);
   const refundInfo = enforceSingleBusinessBuildingLimit(profile);
   if (refundInfo) saveProfile(profile).catch(() => {});
   visitingPlayer = null;
@@ -4826,6 +5056,12 @@ async function enterTownWithProfile(p) {
   syncTouchControls();
   if (refundInfo) {
     showToast(`🏠 營業建築每種限蓋 1 間，已拆除多餘的 ${refundInfo.removedCount} 棟（${refundInfo.names.join("、")}）並退還 ${refundInfo.refundCoins} 🪙！`, 5200);
+  }
+  if (riverExitPenalty) {
+    const msg = riverExitPenalty.feePaid > 0
+      ? `🛸 上次落水直接關閉／重整網頁，外星救援隊已扣款 ${riverExitPenalty.feePaid} 🪙 把你吊上岸囉！`
+      : "🛸 上次落水時直接關閉網頁，外星救援隊已經把你救上岸囉（下次別逃跑啦）！";
+    setTimeout(() => showToast(msg, 5200), refundInfo ? 5400 : 200);
   }
   if (loader) {
     stopLoadingTrickle();
@@ -5370,6 +5606,11 @@ function bindEvents() {
     onSubmit: (val) => handleGodzillaSubmit(val),
     onCancel: () => {},
   });
+  const riverImeBinding = attachImeSafeInput($("riverInput"), {
+    ...antiCheatOpts(true),
+    onSubmit: (val) => handleRiverSubmit(val),
+    onCancel: () => {},
+  });
 
   const runMailInboxCmd = async (val) => {
     const cmd = String(val || "").trim();
@@ -5430,6 +5671,15 @@ function bindEvents() {
     if (chk && !chk.ok) { antiCheatOpts(true).onBlocked(chk.reason); return; }
     handleGodzillaSubmit(val);
   });
+  $("btnSubmitRiver")?.addEventListener("click", () => {
+    const val = $("riverInput")?.value || "";
+    const chk = riverImeBinding?.checkAntiCheat?.(val);
+    if (chk && !chk.ok) { antiCheatOpts(true).onBlocked(chk.reason); return; }
+    handleRiverSubmit(val);
+  });
+  $("btnPayRiverUfo")?.addEventListener("click", handleRiverPayUfo);
+  window.addEventListener("pagehide", triggerRiverExitPenaltyOnUnload);
+  window.addEventListener("beforeunload", triggerRiverExitPenaltyOnUnload);
   $("btnGoalHint")?.addEventListener("click", () => {
     if (!currentGoal || !activeLandmark) return;
     goalHintLevel = Math.min(2, goalHintLevel + 1);
@@ -6406,6 +6656,7 @@ function wireAppConfirmModal() {
     if (e.key === "Escape") {
       // Close topmost open overlay/panel cleanly
       if (!$("godzillaModal").classList.contains("hidden")) return;
+      if (!$("riverRescueModal")?.classList.contains("hidden")) return;
       if (!$("guideModal").classList.contains("hidden")) { closeGuideModal(); return; }
       if (!$("bagModal").classList.contains("hidden")) { $("bagModal").classList.add("hidden"); return; }
       if (!$("questsModal").classList.contains("hidden")) { $("questsModal").classList.add("hidden"); return; }

@@ -25,6 +25,34 @@
     "Town is safe",
     "Type so fast"
   ],
+  "waterSafetyChantsZh": [
+    "救溺五步叫叫伸拋划",
+    "大聲呼救不貿然下水",
+    "穿著救生衣才能玩水",
+    "先做暖身操再下水",
+    "水邊地面濕滑要小心",
+    "不單獨到溪邊戲水",
+    "看到禁止游泳要遠離",
+    "雷雨天立刻離開水域",
+    "利用竹竿或救生圈救人",
+    "身體不適不要下水玩",
+    "不去無人看管的水域",
+    "岸上拋出浮具協助救援",
+    "溪水暴漲要立刻上岸",
+    "橋邊不追逐打鬧最安全",
+    "選擇有救生員的泳池",
+    "落水保持冷靜仰漂求救"
+  ],
+  "waterSafetyChantsEn": [
+    "Stay away from deep water",
+    "Wear a life jacket",
+    "Do not swim alone",
+    "Call for help first",
+    "Keep safe near rivers",
+    "Never run on bridges",
+    "Stay calm and float",
+    "Watch out near water"
+  ],
   "farmCareTerms": [
     "澆水",
     "灌溉",
