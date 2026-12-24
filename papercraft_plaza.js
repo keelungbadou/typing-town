@@ -9009,18 +9009,17 @@
         P2.draw2.poly(gg, [[-0.42, 5.86], [-0.14, 5.91], [-0.14, 5.86], [-0.42, 5.82]]);
         P2.draw2.poly(gg, [[0.14, 5.91], [0.42, 5.86], [0.42, 5.82], [0.14, 5.86]]);
 
-        // Signature gold glasses (frames + subtle sky lens tint)
-        gg.fillStyle = ink("#dff3ff", "print");
-        P2.draw2.ell(gg, -0.26, 5.64, 0.22, 0.16);
-        P2.draw2.ell(gg, 0.26, 5.64, 0.22, 0.16);
+        // Signature gold glasses (world-space P2.draw2 gold rim + sky lens + crisp eyes!)
+        gg.fillStyle = ink("#d49228", "print");
+        P2.draw2.ell(gg, -0.26, 5.64, 0.26, 0.20);
+        P2.draw2.ell(gg, 0.26, 5.64, 0.26, 0.20);
+        P2.draw2.poly(gg, [[-0.07, 5.61], [0.07, 5.61], [0.07, 5.68], [-0.07, 5.68]]);
+        gg.fillStyle = ink("#e4f4ff", "print");
+        P2.draw2.ell(gg, -0.26, 5.64, 0.19, 0.14);
+        P2.draw2.ell(gg, 0.26, 5.64, 0.19, 0.14);
         gg.fillStyle = ink("#261c19", "print");
         P2.draw2.ell(gg, -0.26, 5.64, 0.075, 0.085);
         P2.draw2.ell(gg, 0.26, 5.64, 0.075, 0.085);
-        gg.strokeStyle = ink("#d49228", "print");
-        gg.lineWidth = 0.055;
-        gg.beginPath(); gg.ellipse(-0.26, 5.64, 0.23, 0.17, 0, 0, Math.PI * 2); gg.stroke();
-        gg.beginPath(); gg.ellipse(0.26, 5.64, 0.23, 0.17, 0, 0, Math.PI * 2); gg.stroke();
-        gg.beginPath(); gg.moveTo(-0.03, 5.66); gg.lineTo(0.03, 5.66); gg.stroke();
       }, { w: 4.4, h: 7.0, res: 46, name: "female_principal" });
 
       const bodyCard = P3.makeCard(piece[0], { paint: piece[1], paper, thickness: 0.18, ink: "#2d1d22", pxPerUnit: 24, seed: 731, back: "mirror" });
@@ -9052,7 +9051,7 @@
       shadowMesh.position.y = 0.03;
       root.add(shadowMesh);
 
-      root.scale.setScalar(0.78);
+      root.scale.setScalar(0.86);
       return { root, bodyPivot, pointerPivot };
     };
 
@@ -9105,11 +9104,11 @@
       const tz = targetDoll ? targetDoll.root.position.z : 2.0;
 
       const side = tx > 18 ? -1 : 1;
-      const rawGoalX = tx + side * 3.8;
-      const rawGoalZ = tz + 0.35;
+      const rawGoalX = tx + side * 4.0;
+      const rawGoalZ = tz + 1.0;
       const goalSpot = (!isInRiverWater(rawGoalX, rawGoalZ))
         ? { x: Math.max(-56, Math.min(54, rawGoalX)), z: Math.max(-38, Math.min(40, rawGoalZ)) }
-        : (findClearNear(tx, tz + 2.6, 8) || { x: tx + side * 3.4, z: tz });
+        : (findClearNear(tx, tz + 2.6, 8) || { x: tx + side * 3.8, z: tz + 0.8 });
       const startX = Math.max(-62, Math.min(58, goalSpot.x + side * 15.0));
       const startZ = Math.max(-38, Math.min(40, goalSpot.z + 2.5));
 
@@ -9178,36 +9177,67 @@
           pv.targetDoll.bubbleEl.classList.remove("hidden");
           pv.targetDoll.bubbleTimer = 99;
         }
-        // Gather up to 5 nearby residents into a semicircle to gloat / schadenfreude right beside the player!
+        // Place up to 5 nearby residents in a wide BACKGROUND arc strictly BEHIND the player & Principal
+        // so nobody EVER stands in front (+Z) of the Female Principal or blocks her!
         const td = pv.targetDoll;
         const tx = td ? td.root.position.x : 0;
         const tz = td ? td.root.position.z : 2.0;
+        const mx = (tx + pv.goalX) * 0.5;
+        const backBaseZ = Math.min(tz, pv.goalZ);
         const others = dolls
           .filter((d) => d !== td)
-          .sort((a, b) => Math.hypot(a.root.position.x - tx, a.root.position.z - tz) - Math.hypot(b.root.position.x - tx, b.root.position.z - tz));
-        const specAngles = [-2.45, -1.85, -1.15, -0.45, 0.45];
+          .sort((a, b) => Math.hypot(a.root.position.x - mx, a.root.position.z - backBaseZ) - Math.hypot(b.root.position.x - mx, b.root.position.z - backBaseZ));
+
+        // 5 clean background-arc & wide-wing slots (all strictly negative-Z behind Principal/player!)
+        const arcSlots = [
+          { dx: -8.2, dz: -1.6 }, // far left wing
+          { dx: 8.2, dz: -1.6 },  // far right wing
+          { dx: -4.6, dz: -4.6 }, // back left
+          { dx: 4.6, dz: -4.6 },  // back right
+          { dx: 0.0, dz: -5.4 },  // back center
+        ];
         others.slice(0, 5).forEach((d, idx) => {
-          const ang = specAngles[idx % specAngles.length] + (pv.side > 0 ? 0.35 : -0.35);
-          const dist = 4.6 + (idx % 2) * 1.4;
-          let gx = Math.max(-56, Math.min(54, tx + Math.cos(ang) * dist));
-          let gz = Math.max(-36, Math.min(40, tz + Math.sin(ang) * dist));
+          const sl = arcSlots[idx];
+          let gx = Math.max(-56, Math.min(54, mx + sl.dx));
+          let gz = Math.max(-36, Math.min(38, backBaseZ + sl.dz));
           if (isInRiverWater(gx, gz)) {
-            const safe = findClearNear(tx, tz + 3.2, 8);
-            if (safe) { gx = safe.x; gz = safe.z; }
+            // If north is river, push strictly wide to left/right flank (still never in front of Principal!)
+            const flankDir = sl.dx >= 0 ? 1 : -1;
+            gx = Math.max(-56, Math.min(54, mx + flankDir * (8.5 + idx * 1.4)));
+            gz = Math.max(-36, Math.min(38, backBaseZ - 0.8));
           }
+          if (d.bubbleEl) { d.bubbleEl.classList.add("hidden"); d.bubbleTimer = 0; }
           pv.crowdSpecs.set(d, {
             origPos: d.root.position.clone(),
             startPos: d.root.position.clone(),
             goalX: gx,
             goalZ: gz,
-            delay: 0.18 + idx * 0.24,
+            delay: idx === 0 ? 0.35 : (idx === 1 ? 1.85 : 99),
             shown: false,
             lineIdx: idx % PRINCIPAL_GLOAT_LINES.length,
+            isWing: idx < 2,
           });
         });
-        // Farther residents also pop schadenfreude bubbles!
-        others.slice(5, 10).forEach((d, idx) => {
-          showSpeechBubble(d, PRINCIPAL_GLOAT_LINES[(idx + 3) % PRINCIPAL_GLOAT_LINES.length], 5.0, false);
+
+        // Also clear any OTHER stray bystander currently standing in front (+Z) of the player or Principal!
+        others.slice(5).forEach((d, idx) => {
+          const dx = d.root.position.x - mx;
+          const dz = d.root.position.z - backBaseZ;
+          if (Math.abs(dx) < 7.2 && dz > -1.2 && dz < 7.8) {
+            const pushSide = dx >= 0 ? 1 : -1;
+            const gx = Math.max(-56, Math.min(54, mx + pushSide * (9.5 + (idx % 3) * 1.8)));
+            const gz = Math.max(-36, Math.min(38, backBaseZ - 2.2 - (idx % 2) * 1.4));
+            pv.crowdSpecs.set(d, {
+              origPos: d.root.position.clone(),
+              startPos: d.root.position.clone(),
+              goalX: gx,
+              goalZ: gz,
+              delay: 99,
+              shown: true,
+              lineIdx: idx % PRINCIPAL_GLOAT_LINES.length,
+              isWing: false,
+            });
+          }
         });
         playPaperSfx("alert");
         wake();
@@ -12197,23 +12227,23 @@
           bp.rotation.z = Math.sin(elapsed * 3.2) * 0.035;
           // Stern tapping of the wooden pointer!
           pp.rotation.z = -0.35 + Math.abs(Math.sin(elapsed * 7.5)) * 0.42;
-          // Staggered + rotating schadenfreude bubbles on nearby crowding spectators!
+          // Rotate 1-2 clean schadenfreude bubbles on the wing/background spectators so they NEVER overlap Principal's face!
           if (pv.crowdSpecs && pv.crowdSpecs.size > 0) {
             pv.crowdSpecs.forEach((spec, doll) => {
               if (!spec.shown && pv.t >= spec.delay) {
                 spec.shown = true;
-                showSpeechBubble(doll, PRINCIPAL_GLOAT_LINES[spec.lineIdx % PRINCIPAL_GLOAT_LINES.length], 4.8, false);
+                showSpeechBubble(doll, PRINCIPAL_GLOAT_LINES[spec.lineIdx % PRINCIPAL_GLOAT_LINES.length], 3.4, false);
               }
             });
             pv.gloatTick += dt;
-            if (pv.gloatTick >= 4.2) {
+            if (pv.gloatTick >= 3.6) {
               pv.gloatTick = 0;
-              const arr = Array.from(pv.crowdSpecs.entries());
+              const arr = Array.from(pv.crowdSpecs.entries()).filter(([, s]) => s.delay < 50);
               const pick = arr[Math.floor(Math.random() * arr.length)];
               if (pick) {
                 const [doll, spec] = pick;
                 spec.lineIdx = (spec.lineIdx + 1 + Math.floor(Math.random() * (PRINCIPAL_GLOAT_LINES.length - 1))) % PRINCIPAL_GLOAT_LINES.length;
-                showSpeechBubble(doll, PRINCIPAL_GLOAT_LINES[spec.lineIdx], 4.4, false);
+                showSpeechBubble(doll, PRINCIPAL_GLOAT_LINES[spec.lineIdx], 3.3, false);
               }
             }
           }
@@ -12247,9 +12277,9 @@
           }
         }
 
-        // Project Principal speech bubble cleanly above her head
+        // Project Principal speech bubble cleanly above her head (slightly higher for 0.86 scale!)
         if (principalEvent) {
-          projVec.set(pr.position.x, pr.position.y + 6.0, pr.position.z);
+          projVec.set(pr.position.x, pr.position.y + 6.6, pr.position.z);
           projVec.project(camera);
           if (projVec.z <= 1) {
             const padX = Math.min(180, stageW * 0.28);
