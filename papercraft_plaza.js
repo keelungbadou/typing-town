@@ -11407,13 +11407,15 @@
 
       var setFarmPlotsVisual = (plots = [], unlocked = 0) => {
         const now = Date.now();
-        const unlockedArr = Array.isArray(unlocked)
-          ? unlocked.slice(0, 5).map(Boolean)
+        const unlockedArr = (unlocked && typeof unlocked === "object")
+          ? Array.from({ length: 5 }, (_, idx) => Boolean(Array.isArray(unlocked) ? unlocked[idx] : (unlocked[idx] ?? unlocked[String(idx)])))
           : Array.from({ length: 5 }, (_, idx) => idx < Math.max(0, Math.min(5, Number(unlocked) || 0)));
         for (let i = 0; i < Math.min(5, originalFarmlands.length); i++) {
           const fm = originalFarmlands[i];
           const isUnlocked = Boolean(unlockedArr[i]);
-          const slot = Array.isArray(plots) ? plots[i] : null;
+          const slot = (plots && typeof plots === "object")
+            ? (Array.isArray(plots) ? plots[i] : (plots[i] ?? plots[String(i)]))
+            : null;
           let stage = -1; // -1 locked, 0 empty soil, 1 seed, 2 sprout, 3 growing, 4 ripe
           let cropId = "";
           if (isUnlocked) {

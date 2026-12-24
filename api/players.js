@@ -7,6 +7,8 @@ import {
   hashPassword,
   isRtdbConfigured,
   isValidUid,
+  normalizeFarmPlots,
+  normalizeUnlockedPlots,
   rtdbGet,
   rtdbSet,
   sanitizePublicPlayer,
@@ -85,9 +87,9 @@ export default async function handler(req, res) {
             xp: Number(target.xp || 0),
             paperDoll: target.paperDoll || null,
             ownedWardrobe: Array.isArray(target.ownedWardrobe) ? target.ownedWardrobe : [],
-            farmPlots: Array.isArray(target.farmPlots) ? target.farmPlots : [null, null, null, null, null],
+            farmPlots: normalizeFarmPlots(target.farmPlots),
             unlockedFarmPlots: Number(target.unlockedFarmPlots || 0),
-            unlockedPlots: Array.isArray(target.unlockedPlots) ? target.unlockedPlots.slice(0, 5).map(Boolean) : null,
+            unlockedPlots: normalizeUnlockedPlots(target.unlockedPlots, target.unlockedFarmPlots),
             sceneEdits: target.sceneEdits || null,
           },
         });
@@ -490,11 +492,11 @@ export default async function handler(req, res) {
         patch.weakChars = clean;
       }
       if (patch.visitTickets !== undefined) patch.visitTickets = Math.max(0, Math.floor(Number(patch.visitTickets) || 0));
+      if (patch.farmPlots !== undefined) patch.farmPlots = normalizeFarmPlots(patch.farmPlots);
       if (patch.unlockedFarmPlots !== undefined) patch.unlockedFarmPlots = Math.max(0, Math.min(5, Math.floor(Number(patch.unlockedFarmPlots) || 0)));
-      if (patch.unlockedPlots !== undefined && Array.isArray(patch.unlockedPlots)) {
-        const norm = patch.unlockedPlots.slice(0, 5).map(Boolean);
-        while (norm.length < 5) norm.push(false);
-        patch.unlockedPlots = norm;
+      if (patch.unlockedPlots !== undefined) {
+        patch.unlockedPlots = normalizeUnlockedPlots(patch.unlockedPlots, patch.unlockedFarmPlots);
+        patch.unlockedFarmPlots = patch.unlockedPlots.filter(Boolean).length;
       }
       if (patch.dailyFirstWin !== undefined) {
         const dfw = patch.dailyFirstWin && typeof patch.dailyFirstWin === "object" ? patch.dailyFirstWin : {};

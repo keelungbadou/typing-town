@@ -212,16 +212,10 @@ function ensureProfileDefaults(p) {
   }
   if (!Array.isArray(p.claimedQuests)) p.claimedQuests = [];
   ensureDailyQuestState(p);
-  if (!Array.isArray(p.farmPlots)) p.farmPlots = [null, null, null, null, null];
-  while (p.farmPlots.length < 5) p.farmPlots.push(null);
-  if (p.farmPlots.length > 5) p.farmPlots = p.farmPlots.slice(0, 5);
+  p.farmPlots = normalizeFarmPlots(p.farmPlots);
   if (p.unlockedFarmPlots === undefined) p.unlockedFarmPlots = 0;
   p.unlockedFarmPlots = Math.max(0, Math.min(5, Number(p.unlockedFarmPlots) || 0));
-  if (!Array.isArray(p.unlockedPlots) || p.unlockedPlots.length !== 5) {
-    p.unlockedPlots = Array.from({ length: 5 }, (_, idx) => idx < p.unlockedFarmPlots);
-  } else {
-    p.unlockedPlots = p.unlockedPlots.slice(0, 5).map(Boolean);
-  }
+  p.unlockedPlots = normalizeUnlockedPlots(p.unlockedPlots, p.unlockedFarmPlots);
   p.unlockedFarmPlots = p.unlockedPlots.filter(Boolean).length;
   if (p.visitTickets === undefined) p.visitTickets = 0;
   p.visitTickets = Math.max(0, Number(p.visitTickets) || 0);
@@ -263,11 +257,34 @@ function ensureProfileDefaults(p) {
   return p;
 }
 
+function normalizeFarmPlots(raw) {
+  const out = [null, null, null, null, null];
+  if (!raw || typeof raw !== "object") return out;
+  for (let i = 0; i < 5; i++) {
+    const slot = Array.isArray(raw) ? raw[i] : (raw[i] ?? raw[String(i)]);
+    if (slot && typeof slot === "object" && (slot.seedId || slot.cropId)) {
+      out[i] = { ...slot, bonusPct: Math.max(0, Number(slot.bonusPct || 0)) };
+    }
+  }
+  return out;
+}
+
+function normalizeUnlockedPlots(raw, fallbackCount = 0) {
+  if (raw && typeof raw === "object") {
+    const arr = Array.isArray(raw)
+      ? raw.slice(0, 5)
+      : Array.from({ length: 5 }, (_, i) => raw[i] ?? raw[String(i)]);
+    if (arr.some((x) => x !== undefined)) {
+      return Array.from({ length: 5 }, (_, i) => Boolean(arr[i]));
+    }
+  }
+  const n = Math.max(0, Math.min(5, Math.floor(Number(fallbackCount) || 0)));
+  return Array.from({ length: 5 }, (_, i) => i < n);
+}
+
 function getUnlockedPlots(p = profile) {
   if (!p) return [false, false, false, false, false];
-  if (Array.isArray(p.unlockedPlots) && p.unlockedPlots.length === 5) return p.unlockedPlots.map(Boolean);
-  const n = Math.max(0, Math.min(5, Number(p.unlockedFarmPlots) || 0));
-  return Array.from({ length: 5 }, (_, idx) => idx < n);
+  return normalizeUnlockedPlots(p.unlockedPlots, p.unlockedFarmPlots);
 }
 
 function isPlotUnlocked(idx, p = profile) {
@@ -2398,12 +2415,13 @@ async function handleFieldTypingSubmit(rawValue) {
 }
 
 function countReadyCrops() {
-  if (!profile || !Array.isArray(profile.farmPlots)) return 0;
+  if (!profile) return 0;
+  const plots = normalizeFarmPlots(profile.farmPlots);
   const now = Date.now();
   let n = 0;
   for (let i = 0; i < 5; i++) {
     if (!isPlotUnlocked(i)) continue;
-    const slot = profile.farmPlots[i];
+    const slot = plots[i];
     if (!slot) continue;
     if (getCropGrowthInfo(slot, now).ready) n++;
   }
@@ -6068,6 +6086,7 @@ async function init() {
     if (fresh && fresh.uid === profile.uid && Number(fresh.updatedAt || 0) > Number(profile.updatedAt || 0)) {
       profile = ensureProfileDefaults(fresh);
       renderHud();
+      plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
     }
   });
 }

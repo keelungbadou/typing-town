@@ -275,8 +275,38 @@ export function defaultPlayer(uid, displayName, email = "", role = "student") {
   };
 }
 
+export function normalizeFarmPlots(raw) {
+  const out = [null, null, null, null, null];
+  if (!raw || typeof raw !== "object") return out;
+  for (let i = 0; i < 5; i++) {
+    const slot = Array.isArray(raw) ? raw[i] : (raw[i] ?? raw[String(i)]);
+    if (slot && typeof slot === "object" && (slot.seedId || slot.cropId)) {
+      out[i] = { ...slot, bonusPct: Math.max(0, Number(slot.bonusPct || 0)) };
+    }
+  }
+  return out;
+}
+
+export function normalizeUnlockedPlots(raw, fallbackCount = 0) {
+  if (raw && typeof raw === "object") {
+    const arr = Array.isArray(raw)
+      ? raw.slice(0, 5)
+      : Array.from({ length: 5 }, (_, i) => raw[i] ?? raw[String(i)]);
+    if (arr.some((x) => x !== undefined)) {
+      return Array.from({ length: 5 }, (_, i) => Boolean(arr[i]));
+    }
+  }
+  const n = Math.max(0, Math.min(5, Math.floor(Number(fallbackCount) || 0)));
+  return Array.from({ length: 5 }, (_, i) => i < n);
+}
+
 export function sanitizePublicPlayer(p) {
   if (!p) return null;
   const { passwordHash, ...safe } = p;
+  if (safe.farmPlots !== undefined) safe.farmPlots = normalizeFarmPlots(safe.farmPlots);
+  if (safe.unlockedPlots !== undefined || safe.unlockedFarmPlots !== undefined) {
+    safe.unlockedPlots = normalizeUnlockedPlots(safe.unlockedPlots, safe.unlockedFarmPlots);
+    safe.unlockedFarmPlots = safe.unlockedPlots.filter(Boolean).length;
+  }
   return safe;
 }
