@@ -44,6 +44,91 @@ const VISIT_SEED_META = {
   berry_seed: { cropId: "berry_crop", growSec: 120, boostPct: 20 },
 };
 
+const BUSINESS_BUILDING_META = {
+  cart: { nameZh: "花車", price: 150 },
+  house: { nameZh: "木屋", price: 280 },
+  teahouse: { nameZh: "茶屋", price: 300 },
+  cafe: { nameZh: "咖啡館", price: 320 },
+  observatory: { nameZh: "觀星塔", price: 380 },
+  church: { nameZh: "教堂", price: 420 },
+};
+
+function enforceSingleBusinessBuildingServer(target) {
+  const rawEdits = target?.sceneEdits;
+  if (!rawEdits || typeof rawEdits !== "object") return null;
+  const rawAdded = rawEdits.added;
+  const addedList = Array.isArray(rawAdded)
+    ? rawAdded
+    : (rawAdded && typeof rawAdded === "object" ? Object.values(rawAdded) : []);
+  if (!addedList.length) return null;
+  const seen = new Set();
+  const kept = [];
+  const removed = [];
+  let refundCoins = 0;
+  for (const prop of addedList) {
+    if (!prop || typeof prop !== "object") continue;
+    const meta = BUSINESS_BUILDING_META[prop.type];
+    if (meta) {
+      if (seen.has(prop.type)) {
+        removed.push(prop);
+        refundCoins += meta.price;
+        continue;
+      }
+      seen.add(prop.type);
+    }
+    kept.push(prop);
+  }
+  if (!removed.length) return null;
+  const nextSceneEdits = {
+    moved: rawEdits.moved && typeof rawEdits.moved === "object" ? rawEdits.moved : {},
+    deleted: Array.isArray(rawEdits.deleted) ? rawEdits.deleted : [],
+    added: kept,
+  };
+  const nextRentDaily = target.rentDaily && typeof target.rentDaily === "object"
+    ? {
+        ...target.rentDaily,
+        counts: target.rentDaily.counts && typeof target.rentDaily.counts === "object" ? { ...target.rentDaily.counts } : {},
+        progress: target.rentDaily.progress && typeof target.rentDaily.progress === "object" ? { ...target.rentDaily.progress } : {},
+      }
+    : null;
+  if (nextRentDaily) {
+    for (const r of removed) {
+      if (r.id) {
+        delete nextRentDaily.counts[r.id];
+        delete nextRentDaily.progress[r.id];
+      }
+    }
+  }
+  const prevPending = target.pendingBuildingRefund && typeof target.pendingBuildingRefund === "object"
+    ? target.pendingBuildingRefund
+    : null;
+  const removedNames = [...new Set([
+    ...(Array.isArray(prevPending?.names) ? prevPending.names : []),
+    ...removed.map((r) => BUSINESS_BUILDING_META[r.type]?.nameZh || r.type),
+  ])];
+  const nextCoins = Math.max(0, Math.floor(Number(target.coins || 0))) + refundCoins;
+  const pendingBuildingRefund = {
+    removedCount: Math.max(0, Number(prevPending?.removedCount || 0)) + removed.length,
+    refundCoins: Math.max(0, Number(prevPending?.refundCoins || 0)) + refundCoins,
+    names: removedNames,
+    at: Date.now(),
+  };
+  const patch = {
+    sceneEdits: nextSceneEdits,
+    coins: nextCoins,
+    pendingBuildingRefund,
+    updatedAt: Date.now(),
+  };
+  if (nextRentDaily) patch.rentDaily = nextRentDaily;
+  return {
+    patch,
+    sceneEdits: nextSceneEdits,
+    removedCount: removed.length,
+    refundCoins,
+    names: removedNames,
+  };
+}
+
 const ALLOWED_SELF_FIELDS = [
   "displayName", "nickname", "xp", "coins", "energy", "maxEnergy",
   "xpBuffRounds", "xpBuffMult", "coinBuffRounds", "coinBuffMult", "energySaveRounds", "bonusCoinRounds", "bonusCoinAmt",
@@ -51,7 +136,7 @@ const ALLOWED_SELF_FIELDS = [
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
   "typingStats",
   "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "unlockedPlots", "visitTickets", "rentCollectedAt", "rentDaily",
-  "paperDoll", "ownedWardrobe", "sceneEdits", "lang", "zhuyin", "aiMode", "eduStats", "seenGuide", "dailyFirstWin",
+  "paperDoll", "ownedWardrobe", "sceneEdits", "pendingBuildingRefund", "lang", "zhuyin", "aiMode", "eduStats", "seenGuide", "dailyFirstWin",
 ];
 
 export default async function handler(req, res) {
@@ -81,6 +166,11 @@ export default async function handler(req, res) {
         }
         if (sess && sess.role !== "admin" && !canViewerSeePlayer(viewer || { uid: sess.uid, role: sess.role }, target, settings)) {
           return res.status(403).json({ ok: false, error: "你們不在同一個沙盒班級群組喔！" });
+        }
+        const cleaned = enforceSingleBusinessBuildingServer(target);
+        if (cleaned) {
+          await rtdbSet(`players/${visitUid}`, cleaned.patch, "PATCH");
+          target.sceneEdits = cleaned.sceneEdits;
         }
         return res.status(200).json({
           ok: true,
@@ -595,6 +685,12 @@ export default async function handler(req, res) {
       if (patch.unlockedPlots !== undefined) {
         patch.unlockedPlots = normalizeUnlockedPlots(patch.unlockedPlots, patch.unlockedFarmPlots);
         patch.unlockedFarmPlots = patch.unlockedPlots.filter(Boolean).length;
+      }
+      if (patch.sceneEdits !== undefined && patch.sceneEdits && typeof patch.sceneEdits === "object") {
+        const capRes = enforceSingleBusinessBuildingServer({ sceneEdits: patch.sceneEdits, coins: patch.coins });
+        if (capRes) {
+          patch.sceneEdits = capRes.sceneEdits;
+        }
       }
       if (patch.dailyFirstWin !== undefined) {
         const dfw = patch.dailyFirstWin && typeof patch.dailyFirstWin === "object" ? patch.dailyFirstWin : {};

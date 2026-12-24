@@ -1194,15 +1194,19 @@ function countUserBusinessBuilding(type, targetProfile = profile) {
 }
 
 function enforceSingleBusinessBuildingLimit(p) {
-  const added = p?.sceneEdits?.added;
-  if (!Array.isArray(added) || !added.length) return null;
+  const rawAdded = p?.sceneEdits?.added;
+  const added = Array.isArray(rawAdded)
+    ? rawAdded
+    : (rawAdded && typeof rawAdded === "object" ? Object.values(rawAdded) : []);
+  if (!added.length) return null;
   const priceMap = Object.fromEntries(DECOR_SHOP_ITEMS.map((d) => [d.type, d.price]));
   const seen = new Set();
   const kept = [];
   const removed = [];
   let refundCoins = 0;
   for (const prop of added) {
-    if (prop && BUILDING_RENT_MAP[prop.type]) {
+    if (!prop || typeof prop !== "object") continue;
+    if (BUILDING_RENT_MAP[prop.type]) {
       if (seen.has(prop.type)) {
         removed.push(prop);
         refundCoins += Math.max(0, Number(priceMap[prop.type] || 0));
@@ -5001,8 +5005,20 @@ async function startLoading3DBench(currentProfile) {
 async function enterTownWithProfile(p) {
   profile = ensureProfileDefaults(p);
   const riverExitPenalty = applyRiverExitPenaltyIfNeeded(profile);
-  const refundInfo = enforceSingleBusinessBuildingLimit(profile);
-  if (refundInfo) saveProfile(profile).catch(() => {});
+  const localRefund = enforceSingleBusinessBuildingLimit(profile);
+  const serverRefund = profile.pendingBuildingRefund && typeof profile.pendingBuildingRefund === "object"
+    ? profile.pendingBuildingRefund
+    : null;
+  let refundInfo = null;
+  if (localRefund || serverRefund) {
+    refundInfo = {
+      removedCount: Number(localRefund?.removedCount || 0) + Number(serverRefund?.removedCount || 0),
+      refundCoins: Number(localRefund?.refundCoins || 0) + Number(serverRefund?.refundCoins || 0),
+      names: [...new Set([...(localRefund?.names || []), ...(Array.isArray(serverRefund?.names) ? serverRefund.names : [])])],
+    };
+    profile.pendingBuildingRefund = null;
+    saveProfile(profile).catch(() => {});
+  }
   visitingPlayer = null;
   // 依使用者身分／年段，按需載入對應年段的各科題庫（節省流量並加速啟動）
   const gradeBanksPromise = ensureGradeQuestionBanks(getEffectiveGrade(profile)).catch(() => false);
