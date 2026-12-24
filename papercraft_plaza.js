@@ -8911,6 +8911,16 @@
       "🫣 別看我別看我，千萬不要點到我！",
       "📖 校長好！我正在預習下學期的課文！（心虛）",
     ];
+    const PRINCIPAL_GLOAT_LINES = [
+      "🤭 哈哈哈哈！幸好校長沒有抽到我！",
+      "🍿 爆米花準備好了～圍觀看你罰寫成語囉！",
+      "😜 剛剛誰還在那邊裝認真？破功啦！",
+      "😂 喔喔喔～手會寫到痠喔，加油慢慢打！",
+      "🫣 還好我躲在後面，謝謝你幫全班擋子彈！",
+      "🤣 其實這題我也不會，還好不是點到我！",
+      "👏 寫工整一點喔！校長拿教鞭在旁邊盯著呢！",
+      "😏 嘿嘿，以後要真的讀書不能只會裝認真啦！",
+    ];
 
     const createFemalePrincipalMesh = () => {
       const root = new THREE.Group();
@@ -9066,6 +9076,12 @@
         d.bodyPivot.position.y = 0;
         d.leftArm.rotation.set(0, 0, 0.12);
         d.rightArm.rotation.set(0, 0, -0.12);
+        if (pv.crowdSpecs?.has(d)) {
+          const orig = pv.crowdSpecs.get(d).origPos;
+          d.state = "walk";
+          d.target = orig.clone();
+          d.stateTimer = 2.2 + Math.random() * 2.0;
+        }
       });
       if (!tourMode && Number.isFinite(pv.prevDist)) targetDist = pv.prevDist;
       principalEvent = null;
@@ -9138,6 +9154,8 @@
         prevDist: targetDist,
         outcome: "",
         pretendMeta,
+        crowdSpecs: new Map(),
+        gloatTick: 0,
         quizTriggered: false,
       };
       playPaperSfx("alert");
@@ -9152,6 +9170,7 @@
       if (outcome === "punish") {
         pv.phase = "punish";
         pv.t = 0;
+        pv.gloatTick = 0;
         if (pv.msgEl) pv.msgEl.textContent = customMsg || "😤 答錯囉！現在立刻罰寫成語和解釋！";
         if (pv.targetDoll?.bubbleEl) {
           pv.targetDoll.bubbleEl.textContent = "😭 嗚嗚～認真罰寫成語中…";
@@ -9159,6 +9178,37 @@
           pv.targetDoll.bubbleEl.classList.remove("hidden");
           pv.targetDoll.bubbleTimer = 99;
         }
+        // Gather up to 5 nearby residents into a semicircle to gloat / schadenfreude right beside the player!
+        const td = pv.targetDoll;
+        const tx = td ? td.root.position.x : 0;
+        const tz = td ? td.root.position.z : 2.0;
+        const others = dolls
+          .filter((d) => d !== td)
+          .sort((a, b) => Math.hypot(a.root.position.x - tx, a.root.position.z - tz) - Math.hypot(b.root.position.x - tx, b.root.position.z - tz));
+        const specAngles = [-2.45, -1.85, -1.15, -0.45, 0.45];
+        others.slice(0, 5).forEach((d, idx) => {
+          const ang = specAngles[idx % specAngles.length] + (pv.side > 0 ? 0.35 : -0.35);
+          const dist = 4.6 + (idx % 2) * 1.4;
+          let gx = Math.max(-56, Math.min(54, tx + Math.cos(ang) * dist));
+          let gz = Math.max(-36, Math.min(40, tz + Math.sin(ang) * dist));
+          if (isInRiverWater(gx, gz)) {
+            const safe = findClearNear(tx, tz + 3.2, 8);
+            if (safe) { gx = safe.x; gz = safe.z; }
+          }
+          pv.crowdSpecs.set(d, {
+            origPos: d.root.position.clone(),
+            startPos: d.root.position.clone(),
+            goalX: gx,
+            goalZ: gz,
+            delay: 0.18 + idx * 0.24,
+            shown: false,
+            lineIdx: idx % PRINCIPAL_GLOAT_LINES.length,
+          });
+        });
+        // Farther residents also pop schadenfreude bubbles!
+        others.slice(5, 10).forEach((d, idx) => {
+          showSpeechBubble(d, PRINCIPAL_GLOAT_LINES[(idx + 3) % PRINCIPAL_GLOAT_LINES.length], 5.0, false);
+        });
         playPaperSfx("alert");
         wake();
         return;
@@ -10185,6 +10235,33 @@
             d.leftArm.rotation.z = 0.22;
             d.rightArm.rotation.x = -0.88 + Math.sin(elapsed * 18.0) * 0.24;
             d.rightArm.rotation.z = -0.24 + Math.cos(elapsed * 18.0) * 0.18;
+          } else if (pv.phase === "punish") {
+            // Other residents gloat / schadenfreude while the player is being punished!
+            const spec = pv.crowdSpecs?.get(d);
+            if (spec) {
+              const stepP = Math.min(1, pv.t / 1.15);
+              const ease = stepP * (2 - stepP);
+              const nx = spec.startPos.x + (spec.goalX - spec.startPos.x) * ease;
+              const nz = spec.startPos.z + (spec.goalZ - spec.startPos.z) * ease;
+              d.root.position.set(nx, bridgeHeightAt(nx, nz), nz);
+            }
+            const laugh = Math.sin(elapsed * 11.5 + i * 1.4);
+            d.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 9.2 + i * 0.9)) * 0.22;
+            d.bodyPivot.rotation.x = -0.10 + laugh * 0.08;
+            d.bodyPivot.rotation.z = laugh * 0.13;
+            // Pointing/teasing with one hand & laughing wildly with the other!
+            const pointRight = (pv.targetDoll && pv.targetDoll.root.position.x >= d.root.position.x);
+            if (pointRight) {
+              d.rightArm.rotation.x = -0.55 + laugh * 0.15;
+              d.rightArm.rotation.z = -1.35 + Math.sin(elapsed * 14 + i) * 0.28;
+              d.leftArm.rotation.x = -0.85;
+              d.leftArm.rotation.z = 0.35 + laugh * 0.18;
+            } else {
+              d.leftArm.rotation.x = -0.55 + laugh * 0.15;
+              d.leftArm.rotation.z = 1.35 - Math.sin(elapsed * 14 + i) * 0.28;
+              d.rightArm.rotation.x = -0.85;
+              d.rightArm.rotation.z = -0.35 + laugh * 0.18;
+            }
           } else if (pv.phase === "outro" && pv.outcome === "pass" && d === pv.targetDoll) {
             d.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 11)) * 0.36;
             d.bodyPivot.rotation.x = 0;
@@ -12119,6 +12196,26 @@
           bp.rotation.z = Math.sin(elapsed * 3.2) * 0.035;
           // Stern tapping of the wooden pointer!
           pp.rotation.z = -0.35 + Math.abs(Math.sin(elapsed * 7.5)) * 0.42;
+          // Staggered + rotating schadenfreude bubbles on nearby crowding spectators!
+          if (pv.crowdSpecs && pv.crowdSpecs.size > 0) {
+            pv.crowdSpecs.forEach((spec, doll) => {
+              if (!spec.shown && pv.t >= spec.delay) {
+                spec.shown = true;
+                showSpeechBubble(doll, PRINCIPAL_GLOAT_LINES[spec.lineIdx % PRINCIPAL_GLOAT_LINES.length], 4.8, false);
+              }
+            });
+            pv.gloatTick += dt;
+            if (pv.gloatTick >= 4.2) {
+              pv.gloatTick = 0;
+              const arr = Array.from(pv.crowdSpecs.entries());
+              const pick = arr[Math.floor(Math.random() * arr.length)];
+              if (pick) {
+                const [doll, spec] = pick;
+                spec.lineIdx = (spec.lineIdx + 1 + Math.floor(Math.random() * (PRINCIPAL_GLOAT_LINES.length - 1))) % PRINCIPAL_GLOAT_LINES.length;
+                showSpeechBubble(doll, PRINCIPAL_GLOAT_LINES[spec.lineIdx], 4.4, false);
+              }
+            }
+          }
           if (!tourMode) {
             const mx = (pv.goalX + tx) * 0.5;
             const mz = (pv.goalZ + tz) * 0.5;
