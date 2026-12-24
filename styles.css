@@ -5104,6 +5104,9 @@ body.zhuyin-on .tt-goal-chars.is-long {
 }
 .plaza-ufo-bubble.is-principal-bubble {
   border-color: rgba(131, 31, 59, 0.48) !important;
+  max-width: min(320px, 84vw) !important;
+  padding: 6px 12px !important;
+  font-size: 0.86rem !important;
 }
 .tt-pop-theater-row {
   display: flex;

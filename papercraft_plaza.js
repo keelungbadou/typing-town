@@ -8912,14 +8912,14 @@
       "📖 校長好！我正在預習下學期的課文！（心虛）",
     ];
     const PRINCIPAL_GLOAT_LINES = [
-      "🤭 哈哈哈哈！幸好校長沒有抽到我！",
-      "🍿 爆米花準備好了～圍觀看你罰寫囉！",
-      "😜 剛剛誰還在那邊裝認真？破功啦！",
-      "😂 喔喔喔～手會寫到痠喔，加油慢慢打！",
-      "🫣 還好我躲在後面，謝謝你幫全班擋子彈！",
-      "🤣 其實這題我也不會，還好不是點到我！",
-      "👏 寫工整一點喔！校長拿教鞭在旁邊盯著呢！",
-      "😏 嘿嘿，以後要真的讀書不能只會裝認真啦！",
+      "🤭 幸好沒抽到我！",
+      "🍿 圍觀看你罰寫！",
+      "😜 裝認真破功啦！",
+      "😂 加油慢慢寫喔！",
+      "🫣 謝謝你幫全班扛！",
+      "🤣 這題我也不會！",
+      "👏 寫工整一點喔！",
+      "😏 下次別只裝認真！",
     ];
 
     const createFemalePrincipalMesh = () => {
@@ -9172,7 +9172,7 @@
         pv.gloatTick = 0;
         if (pv.msgEl) pv.msgEl.textContent = customMsg || "😤 答錯囉！現在立刻開始罰寫！";
         if (pv.targetDoll?.bubbleEl) {
-          pv.targetDoll.bubbleEl.textContent = "😭 嗚嗚～認真罰寫中…";
+          pv.targetDoll.bubbleEl.textContent = "😭 罰寫中…";
           pv.targetDoll.bubbleEl.classList.add("is-urgent");
           pv.targetDoll.bubbleEl.classList.remove("hidden");
           pv.targetDoll.bubbleTimer = 99;
@@ -12277,17 +12277,29 @@
           }
         }
 
-        // Project Principal speech bubble cleanly above her head (slightly higher for 0.86 scale!)
+        // Project Principal speech bubble cleanly above her head & register exclusion boxes so NO text ever overlaps!
         if (principalEvent) {
-          projVec.set(pr.position.x, pr.position.y + 6.6, pr.position.z);
+          reserveDollBodyBox(pv.targetDoll);
+          // Reserve Principal's own body silhouette so no spectator bubble drops onto her face
+          projVec.set(pr.position.x, pr.position.y + 5.8, pr.position.z);
+          projVec.project(camera);
+          if (projVec.z <= 1) {
+            const bhx = Math.round((projVec.x * 0.5 + 0.5) * stageW * 2) * 0.5;
+            const bhy = Math.round((-projVec.y * 0.5 + 0.5) * stageH * 2) * 0.5;
+            theaterBoxes.push({ cx: bhx, top: bhy, bottom: bhy + 150, w: 96, h: 150 });
+          }
+          projVec.set(pr.position.x, pr.position.y + 6.8, pr.position.z);
           projVec.project(camera);
           if (projVec.z <= 1) {
             const padX = Math.min(180, stageW * 0.28);
             const px2 = Math.max(padX, Math.min(stageW - padX, Math.round((projVec.x * 0.5 + 0.5) * stageW * 2) * 0.5));
-            const py2 = Math.max(88, Math.min(stageH - 120, Math.round((-projVec.y * 0.5 + 0.5) * stageH * 2) * 0.5));
+            const py2 = Math.max(92, Math.min(stageH - 130, Math.round((-projVec.y * 0.5 + 0.5) * stageH * 2) * 0.5));
             pv.wrapEl.style.opacity = "";
             pv.wrapEl.style.zIndex = "2050";
             pv.wrapEl.style.transform = `translate3d(${px2}px, ${py2}px, 0) translate(-50%, calc(-100% - 10px))`;
+            const pMsgLen = pv.msgEl?.textContent?.length || 14;
+            const pBubW = Math.min(340, Math.max(210, pMsgLen * 14 + 56));
+            theaterBoxes.push({ cx: px2, top: py2 - 86, bottom: py2 + 4, w: pBubW, h: 90 });
           } else {
             pv.wrapEl.style.opacity = "0";
           }
@@ -12728,7 +12740,7 @@
       }
 
       // Project visible residents to crisp GPU-composited DOM nameplates (zero layout reflow, skip redundant style writes!)
-      const inTheater = Boolean(godzillaEvent || theaterEvent);
+      const inTheater = Boolean(godzillaEvent || theaterEvent || principalEvent);
       const myDollRef = isGameMode ? (dolls.find((dd) => dd.item?.isMe) || dolls[0] || null) : null;
       const peerRevealDistSq = 7.5 * 7.5;
       for (let i = 0; i < dolls.length; i++) {
@@ -12754,15 +12766,15 @@
           if (d._lastVis !== false) { d.wrapEl.style.opacity = "0"; d.wrapEl.style.pointerEvents = "none"; d._lastVis = false; }
           continue;
         }
-        const padX = (godzillaEvent || theaterEvent) ? Math.min(150, stageW * 0.24) : 0;
+        const padX = inTheater ? Math.min(150, stageW * 0.24) : 0;
         const rawSx = Math.round((projVec.x * 0.5 + 0.5) * stageW * 2) * 0.5;
         const rawSy = Math.round((-projVec.y * 0.5 + 0.5) * stageH * 2) * 0.5;
-        let sx = (godzillaEvent || theaterEvent) ? Math.max(padX, Math.min(stageW - padX, rawSx)) : rawSx;
-        let sy = (godzillaEvent || theaterEvent) ? Math.max(76, Math.min(stageH - 60, rawSy)) : rawSy;
+        let sx = inTheater ? Math.max(padX, Math.min(stageW - padX, rawSx)) : rawSx;
+        let sy = inTheater ? Math.max(76, Math.min(stageH - 60, rawSy)) : rawSy;
         if (inTheater) {
           const bLen = d.bubbleEl?.textContent?.length || 8;
-          const bw = Math.min(210, Math.max(100, bLen * 12 + 26));
-          const bh = bLen > 16 ? 58 : 42;
+          const bw = Math.min(230, Math.max(110, bLen * 13 + 32));
+          const bh = bLen > 14 ? 64 : 46;
           const placed = placeNearTarget(sx, sy, bw, bh, Math.max(76, padX), stageW - Math.max(76, padX), 28);
           sx = placed.x; sy = placed.y;
         }
