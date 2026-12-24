@@ -483,27 +483,28 @@
   ],
   "concepts": [
     {
-      "q": "「How ______ is this jacket?」問衣服「多少錢」應該填入什麼字？",
+      "q": "How ______ is this jacket?",
       "answer": "much",
-      "hint": "How much / How many",
+      "hint": "問價錢用 How much 還是 How many？",
       "knowledge": "解析：問價格或不可數名詞用 How much；問可數名詞數量用 How many。"
     },
     {
-      "q": "「I am going ______ visit my grandma.」填入正確的介系詞／不定詞符號。",
+      "q": "I am going ______ visit my grandma.",
       "answer": "to",
       "hint": "be going ___ + 原形動詞",
       "knowledge": "解析：「be going to + 原形動詞」表示即將進行的計畫，等同於「will + 原形動詞」。"
     },
     {
-      "q": "「We have English class ______ Monday.」星期幾前面要用哪個介系詞？",
+      "q": "We have English class ______ Monday.",
       "answer": "on",
-      "hint": "in / on / at",
+      "hint": "星期幾前面要用哪個介系詞？（in / on / at）",
       "knowledge": "解析：時間介系詞口訣：特定日期／星期用 on；月份／季節／年用 in；幾點鐘用 at。"
     },
     {
-      "q": "「六百元」的英文怎麼寫？six ______ dollars",
+      "q": "six ______ dollars",
+      "blankGloss": "百",
       "answer": "hundred",
-      "hint": "百",
+      "hint": "六百元（前面有數字時不加 s）",
       "knowledge": "解析：前面有明確數字時，hundred 不加 s（如 six hundred dollars）。"
     },
     {

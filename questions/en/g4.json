@@ -453,31 +453,36 @@
   ],
   "concepts": [
     {
-      "q": "「Open your book to page ______ .」把課本翻到第 32 頁（請打英文數字）。",
+      "q": "Open your book to page ______.",
+      "blankGloss": "32（英文）",
       "answer": "thirty-two",
-      "hint": "thirty + two",
+      "hint": "thirty + two（中間加連字號）",
       "knowledge": "解析：英文 21～99 的十位與個位中間要加連字號（-），如 thirty-two、twenty-five。"
     },
     {
-      "q": "別人問「How old are you?」，請打出正確的回答句「I'm ten ______ old.」。",
+      "q": "How old are you? — I'm ten ______ old.",
+      "blankGloss": "歲",
       "answer": "years",
-      "hint": "記得加 s",
+      "hint": "10 歲以上複數記得加 s",
       "knowledge": "解析：10 歲以上複數要寫 years old（只有 1 歲是 one year old）。"
     },
     {
-      "q": "「Whose book is it?」如果書是爸爸的，英文怎麼答？（It's Dad's.）",
+      "q": "Whose book is it? — ______",
+      "blankGloss": "它是爸爸的",
       "answer": "It's Dad's.",
-      "hint": "名詞後加 's",
+      "hint": "人名後加 's 表示「……的」",
       "knowledge": "解析：英文中在人名或稱謂後加上「's」表示「……的」，如 Dad's＝爸爸的。"
     },
     {
-      "q": "問「這是誰的雨傘？」開頭要用哪個疑問詞？（Whose／Where）",
+      "q": "______ umbrella is this?",
+      "blankGloss": "誰的",
       "answer": "Whose",
-      "hint": "「誰的」",
+      "hint": "問「誰的」：Whose 還是 Where？",
       "knowledge": "解析：Whose 問「誰的（所有權）」；Where 問「哪裡（地點）」。"
     },
     {
-      "q": "下雨天想說「今天是雨天。」，請補上形容詞：It's ______ today.",
+      "q": "It's ______ today.",
+      "blankGloss": "下雨的",
       "answer": "rainy",
       "hint": "rain 加上 y",
       "knowledge": "解析：sunny（晴朗）、rainy（下雨）、windy（刮風）、cloudy（多雲）都常搭配「It's + 天氣形容詞.」。"

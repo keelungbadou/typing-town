@@ -1055,7 +1055,7 @@ function pickConceptQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
         answer: item.answer,
         sentence: item.answer,
         hint: item.hint || "",
-        zhSub: "",
+        zhSub: item.blankGloss || "",
         knowledge: item.knowledge || "",
         focusChars: [],
       },

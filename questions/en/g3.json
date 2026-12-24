@@ -393,33 +393,38 @@
   ],
   "concepts": [
     {
-      "q": "朋友問你「How are you?」，最有禮貌又常見的回答是？（請打完整英文：I'm fine.）",
+      "q": "How are you? — ______",
+      "blankGloss": "我很好",
       "answer": "I'm fine.",
-      "hint": "我很好。",
+      "hint": "最有禮貌的常見回答（I'm ____.）",
       "knowledge": "解析：「How are you?」問近況，回答「I'm fine. / I'm great.」都很自然；「I'm ten.」則是回答年齡。"
     },
     {
-      "q": "蘋果通常是紅色的，英文「它是紅色的。」怎麼寫？",
+      "q": "What color is the apple? — ______",
+      "blankGloss": "它是紅色的",
       "answer": "It's red.",
-      "hint": "It's ___.",
+      "hint": "用 It's + 顏色. 回答",
       "knowledge": "解析：回答「What color is it?」時，用「It's + 顏色.」句型。"
     },
     {
-      "q": "請打出數字 12 的英文單字。",
+      "q": "Ten, eleven, ______!",
+      "blankGloss": "12",
       "answer": "twelve",
-      "hint": "tw____",
+      "hint": "tw____（不加 -teen）",
       "knowledge": "解析：11 是 eleven、12 是 twelve，這兩個不加 -teen，特別容易考喔！"
     },
     {
-      "q": "「我有一枝鉛筆。」請補上單字：I have a ______.",
+      "q": "I have a ______.",
+      "blankGloss": "鉛筆",
       "answer": "pencil",
-      "hint": "鉛筆",
+      "hint": "文具，p 開頭",
       "knowledge": "解析：pencil 是鉛筆，pen 是原子筆，ruler 是尺，eraser 是橡皮擦。"
     },
     {
-      "q": "問別人名字要說「What's your ______?」",
+      "q": "What's your ______?",
+      "blankGloss": "名字",
       "answer": "name",
-      "hint": "名字",
+      "hint": "問別人的名字（n 開頭）",
       "knowledge": "解析：「What's your name?」意思是「你叫什麼名字？」，回答用「My name is ...」。"
     }
   ]

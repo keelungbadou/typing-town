@@ -483,33 +483,36 @@
   ],
   "concepts": [
     {
-      "q": "「What do you usually do on Halloween?」填入萬聖節活動：trick-or-______.",
+      "q": "On Halloween, kids go trick or ______.",
+      "blankGloss": "不給糖就搗蛋",
       "answer": "treating",
-      "hint": "不給糖就搗蛋",
+      "hint": "trick-or-______（ing 結尾）",
       "knowledge": "解析：go trick-or-treating 是萬聖節活動；立蛋（stand an egg）是端午節；康乃馨（carnations）是母親節！"
     },
     {
-      "q": "聖誕節（Christmas）是在 12 月 25 日，英文「December」的意思是幾月？",
-      "answer": "12月",
-      "hint": "一年最後一個月",
+      "q": "Christmas is on ______ 25th.",
+      "blankGloss": "十二月",
+      "answer": "December",
+      "hint": "一年最後一個月（Dec.）",
       "knowledge": "解析：December 是十二月（縮寫 Dec.），Christmas 是 December 25th。"
     },
     {
-      "q": "「Yesterday I ______ to the park.」填入 go 的過去式。",
+      "q": "Yesterday I ______ (go) to the park.",
       "answer": "went",
-      "hint": "不規則變化",
+      "hint": "Yesterday 是過去式，go 的不規則變化",
       "knowledge": "解析：句首有 Yesterday（昨天）代表過去式，go 的過去式是不規則變化 went。"
     },
     {
-      "q": "「The elephant is ______ than the cat.」填入 big 的比較級。",
+      "q": "The elephant is ______ (big) than the cat.",
       "answer": "bigger",
-      "hint": "雙寫 g 再加 er",
+      "hint": "big 的比較級（雙寫 g 再加 er）",
       "knowledge": "解析：單音節且字尾為「短母音＋子音」的形容詞（big, hot, thin），字尾要重複一次再加 er。"
     },
     {
-      "q": "「她每天都吃早餐。」She ______ eats breakfast.",
+      "q": "She ______ eats breakfast.",
+      "blankGloss": "總是",
       "answer": "always",
-      "hint": "100% 總是",
+      "hint": "頻率 100% 總是（a 開頭）",
       "knowledge": "解析：頻率從高到低為 always（總是）> usually（通常）> often（時常）> sometimes（有時）> never（從不）。"
     }
   ]
