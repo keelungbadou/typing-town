@@ -7908,25 +7908,79 @@
     let trainTimer = 0;
     let stoppedThisPass = false;
     let playerTrainLaunch = null;
+    let playerTrainRescueUfo = null;
     let playerTrainHitCooldown = 0;
     const TRAIN_SAFETY_LINES = [
       "交通安全要注意！！",
       "哎呀～不能走鐵軌，交通安全要注意！",
-      "飛起來啦～火車來了要閃遠一點，交通安全要注意！",
-      "嗚哇～下次一定走平交道，交通安全要注意！",
+      "火車來了要閃遠一點，交通安全要注意！",
+      "下次一定走平交道，交通安全要注意！",
     ];
-    const cancelPlayerTrainLaunch = (d) => {
-      if (!playerTrainLaunch) return;
-      playerTrainLaunch = null;
-      if (d) {
-        d.bodyPivot.rotation.z = 0;
-        d.bodyPivot.position.y = 0;
-        d.bodyPivot.scale.set(1, 1, 1);
-        d.leftFoot.rotation.x = 0;
-        d.rightFoot.rotation.x = 0;
-        d.leftArm.rotation.x = 0;
-        d.rightArm.rotation.x = 0;
+    const disposeRescueUfo = () => {
+      if (!playerTrainRescueUfo) return;
+      const ru = playerTrainRescueUfo;
+      playerTrainRescueUfo = null;
+      if (ru.ufoGroup) {
+        world.remove(ru.ufoGroup);
+        ru.ufoGroup.traverse((o) => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) {
+            const ms = Array.isArray(o.material) ? o.material : [o.material];
+            ms.forEach((m) => m.dispose?.());
+          }
+        });
       }
+      if (ru.ufoWrapEl?.parentNode) ru.ufoWrapEl.parentNode.removeChild(ru.ufoWrapEl);
+    };
+    const spawnRescueUfo = (dropX, dropZ, dir, line) => {
+      disposeRescueUfo();
+      const { ufoGroup, beam, cageGroup } = buildAlienUfoAndCage(false);
+      // Not a prison visit — dispose unused cage geometry/materials cleanly
+      cageGroup.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          const ms = Array.isArray(o.material) ? o.material : [o.material];
+          ms.forEach((m) => m.dispose?.());
+        }
+      });
+      ufoGroup.position.set(dropX - dir * 10, 26, dropZ);
+      beam.visible = false;
+      world.add(ufoGroup);
+      const ufoWrapEl = document.createElement("div");
+      ufoWrapEl.className = "plaza-ufo-wrap";
+      ufoWrapEl.innerHTML = `<div class="plaza-ufo-bubble"><span class="plaza-ufo-badge">🛸 外星救援隊</span><span class="plaza-ufo-msg">發現有人闖鐵軌！馬上救回來…</span></div>`;
+      labelsLayer.appendChild(ufoWrapEl);
+      playerTrainRescueUfo = {
+        phase: "in", // "in" | "drop" | "out"
+        t: 0,
+        dropX,
+        dropZ,
+        dir,
+        line,
+        ufoGroup,
+        beam,
+        ufoWrapEl,
+        ufoMsgEl: ufoWrapEl.querySelector(".plaza-ufo-msg"),
+      };
+    };
+    const cancelPlayerTrainLaunch = (d) => {
+      if (playerTrainLaunch) {
+        playerTrainLaunch = null;
+        if (d) {
+          d.root.visible = true;
+          d.bodyPivot.rotation.z = 0;
+          d.bodyPivot.position.y = 0;
+          d.bodyPivot.scale.set(1, 1, 1);
+          d.leftFoot.rotation.x = 0;
+          d.rightFoot.rotation.x = 0;
+          d.leftArm.rotation.x = 0;
+          d.rightArm.rotation.x = 0;
+          d.leftArm.rotation.z = 0.12;
+          d.rightArm.rotation.z = -0.12;
+          d.bubbleEl?.classList.remove("is-train-scream");
+        }
+      }
+      disposeRescueUfo();
     };
 
     if (loadingEl) loadingEl.classList.add("hidden");
@@ -9609,41 +9663,110 @@
         if (isGameMode && i === myIndex && !d.isDragging) {
           if (playerTrainHitCooldown > 0) playerTrainHitCooldown = Math.max(0, playerTrainHitCooldown - dt);
           if (playerTrainLaunch) {
-            // Cartoon arc flight after being bumped by the passing train!
             const fl = playerTrainLaunch;
             fl.t += dt;
-            const p = Math.min(1, fl.t / fl.dur);
-            const curX = fl.sx + (fl.ex - fl.sx) * p;
-            const curZ = fl.sz + (fl.ez - fl.sz) * p;
-            const arcY = Math.sin(p * Math.PI) * fl.peak;
-            d.root.position.set(curX, arcY, curZ);
-            // Comedic tumbling flip + wild arm/leg flail in mid-air
-            d.bodyPivot.rotation.z = fl.dir * p * Math.PI * 4.0;
-            d.bodyPivot.position.y = 0;
-            const flail = Math.sin(fl.t * 26);
-            d.leftFoot.rotation.x = flail * 0.9;
-            d.rightFoot.rotation.x = -flail * 0.9;
-            d.leftArm.rotation.x = -flail * 1.1;
-            d.rightArm.rotation.x = flail * 1.1;
-            d.leftArm.rotation.z = 0.85;
-            d.rightArm.rotation.z = -0.85;
-            // Keep safety speech bubble visible while airborne
-            if (d.bubbleEl && d.bubbleEl.classList.contains("hidden")) {
-              d.bubbleEl.textContent = fl.line;
-              d.bubbleEl.classList.add("is-urgent");
-              d.bubbleEl.classList.remove("hidden");
-              d.bubbleTimer = 2.6;
-            }
-            if (gameCameraFollow && !tourMode) {
-              targetFocus.x = Math.max(-62, Math.min(58, curX));
-              targetFocus.y = 3.2 + arcY * 0.35;
-              targetFocus.z = Math.max(-42, Math.min(43, curZ - 1.2));
-            }
-            if (p >= 1) {
-              d.root.position.set(fl.ex, bridgeHeightAt(fl.ex, fl.ez), fl.ez);
-              cancelPlayerTrainLaunch(d);
-              d.hopBoost = 0.7;
-              playerTrainHitCooldown = 2.2;
+            if (fl.phase === "fly_out") {
+              // Upright launch straight off-screen — NO flipping, just a giant "啊" bubble!
+              const p = Math.min(1, fl.t / 0.90);
+              const easeOut = 1 - Math.pow(1 - p, 1.35);
+              const curX = fl.sx + fl.dir * 58 * easeOut;
+              const curY = easeOut * 28;
+              const curZ = fl.sz + easeOut * 4;
+              d.root.position.set(curX, curY, curZ);
+              d.bodyPivot.rotation.z = 0;
+              d.bodyPivot.position.y = 0;
+              d.leftArm.rotation.x = -0.35;
+              d.rightArm.rotation.x = -0.35;
+              d.leftArm.rotation.z = 1.25;
+              d.rightArm.rotation.z = -1.25;
+              d.leftFoot.rotation.x = 0.25;
+              d.rightFoot.rotation.x = -0.25;
+              if (d.bubbleEl) {
+                d.bubbleEl.textContent = "啊";
+                d.bubbleEl.classList.add("is-urgent", "is-train-scream");
+                d.bubbleEl.classList.remove("hidden");
+                d.bubbleTimer = 1.6;
+              }
+              if (gameCameraFollow && !tourMode) {
+                targetFocus.x += (fl.ex - targetFocus.x) * Math.min(1, dt * 1.8);
+                targetFocus.y += (3.6 - targetFocus.y) * Math.min(1, dt * 1.8);
+                targetFocus.z += (fl.ez - 1.2 - targetFocus.z) * Math.min(1, dt * 1.8);
+              }
+              if (p >= 1) {
+                d.root.visible = false;
+                if (d.bubbleEl) {
+                  d.bubbleEl.classList.add("hidden");
+                  d.bubbleEl.classList.remove("is-urgent", "is-train-scream");
+                  d.bubbleTimer = 0;
+                }
+                fl.phase = "ufo_in";
+                fl.t = 0;
+                spawnRescueUfo(fl.ex, fl.ez, fl.dir, fl.line);
+              }
+            } else if (fl.phase === "ufo_in") {
+              const p = Math.min(1, fl.t / 1.15);
+              const ease = 1 - Math.pow(1 - p, 3);
+              if (playerTrainRescueUfo) {
+                const ru = playerTrainRescueUfo;
+                ru.ufoGroup.position.set(
+                  fl.ex - fl.dir * 10 * (1 - ease),
+                  26 - (26 - 6.8) * ease,
+                  fl.ez
+                );
+                ru.ufoGroup.rotation.y += dt * 1.6;
+              }
+              if (gameCameraFollow && !tourMode) {
+                targetFocus.x = Math.max(-62, Math.min(58, fl.ex));
+                targetFocus.y = 4.2;
+                targetFocus.z = Math.max(-42, Math.min(43, fl.ez - 1.2));
+              }
+              if (p >= 1) {
+                fl.phase = "ufo_drop";
+                fl.t = 0;
+                d.root.visible = true;
+                d.root.position.set(fl.ex, 6.0, fl.ez);
+                d.bodyPivot.rotation.z = 0;
+                d.leftArm.rotation.z = 0.65;
+                d.rightArm.rotation.z = -0.65;
+                d.leftArm.rotation.x = 0;
+                d.rightArm.rotation.x = 0;
+                d.leftFoot.rotation.x = 0;
+                d.rightFoot.rotation.x = 0;
+                if (playerTrainRescueUfo) {
+                  playerTrainRescueUfo.phase = "drop";
+                  playerTrainRescueUfo.beam.visible = true;
+                  if (playerTrainRescueUfo.ufoMsgEl) playerTrainRescueUfo.ufoMsgEl.textContent = fl.line;
+                }
+                playPaperSfx("rustle");
+              }
+            } else if (fl.phase === "ufo_drop") {
+              const p = Math.min(1, fl.t / 2.2);
+              const dropEase = p * p * (3 - 2 * p);
+              const groundY = bridgeHeightAt(fl.ex, fl.ez);
+              d.root.position.set(fl.ex, groundY + (6.0 - groundY) * (1 - dropEase), fl.ez);
+              d.bodyPivot.rotation.z = 0;
+              d.bodyPivot.position.y = Math.sin(fl.t * 8) * 0.05;
+              if (playerTrainRescueUfo) {
+                const ru = playerTrainRescueUfo;
+                ru.ufoGroup.position.set(fl.ex, 6.8 + Math.sin(fl.t * 3.5) * 0.22, fl.ez);
+                ru.ufoGroup.rotation.y += dt * 1.1;
+                ru.beam.material.opacity = 0.22 + Math.sin(fl.t * 10) * 0.06;
+              }
+              if (p >= 1) {
+                d.root.position.set(fl.ex, groundY, fl.ez);
+                d.bodyPivot.position.y = 0;
+                d.bodyPivot.rotation.z = 0;
+                d.leftArm.rotation.z = 0.12;
+                d.rightArm.rotation.z = -0.12;
+                d.hopBoost = 0.6;
+                playerTrainHitCooldown = 2.6;
+                playerTrainLaunch = null;
+                if (playerTrainRescueUfo) {
+                  playerTrainRescueUfo.phase = "out";
+                  playerTrainRescueUfo.t = 0;
+                  playerTrainRescueUfo.beam.visible = false;
+                }
+              }
             }
             continue;
           }
@@ -9752,21 +9875,20 @@
                 const clearLand = findClearNear(rawLandX, -12.5, 10) || { x: Math.max(-24, Math.min(24, rawLandX)), z: -12.5 };
                 const line = TRAIN_SAFETY_LINES[Math.floor(Math.random() * TRAIN_SAFETY_LINES.length)];
                 playerTrainLaunch = {
+                  phase: "fly_out",
                   t: 0,
-                  dur: 1.45,
                   sx: curPx,
                   sz: curPz,
                   ex: clearLand.x,
                   ez: clearLand.z,
-                  peak: 11.5,
                   dir: trainDir >= 0 ? 1 : -1,
                   line,
                 };
                 if (d.bubbleEl) {
-                  d.bubbleEl.textContent = line;
-                  d.bubbleEl.classList.add("is-urgent");
+                  d.bubbleEl.textContent = "啊";
+                  d.bubbleEl.classList.add("is-urgent", "is-train-scream");
                   d.bubbleEl.classList.remove("hidden");
-                  d.bubbleTimer = 4.2;
+                  d.bubbleTimer = 1.6;
                 }
                 playPaperSfx("alert");
                 wake();
@@ -11255,6 +11377,36 @@
           av.ufoWrapEl.style.transform = `translate3d(${ux}px, ${uy}px, 0) translate(-50%, calc(-100% - 14px))`;
         } else {
           av.ufoWrapEl.style.opacity = "0";
+        }
+      }
+
+      // Animate & project Alien Rescue UFO flying away after dropping the player safely
+      if (playerTrainRescueUfo) {
+        const ru = playerTrainRescueUfo;
+        if (ru.phase === "out") {
+          ru.t += dt;
+          const p = Math.min(1, ru.t / 1.4);
+          const easeIn = p * p;
+          ru.ufoGroup.position.set(
+            ru.dropX + ru.dir * easeIn * 14,
+            6.8 + easeIn * 24,
+            ru.dropZ
+          );
+          ru.ufoGroup.rotation.y += dt * 2.2;
+          if (p >= 1) disposeRescueUfo();
+        }
+        if (playerTrainRescueUfo) {
+          projVec.set(ru.ufoGroup.position.x, ru.ufoGroup.position.y + 2.35, ru.ufoGroup.position.z);
+          projVec.project(camera);
+          if (projVec.z <= 1) {
+            const padX = Math.min(180, stageW * 0.28);
+            const ux = Math.max(padX, Math.min(stageW - padX, Math.round((projVec.x * 0.5 + 0.5) * stageW * 2) * 0.5));
+            const uy = Math.max(92, Math.min(stageH - 80, Math.round((-projVec.y * 0.5 + 0.5) * stageH * 2) * 0.5));
+            ru.ufoWrapEl.style.opacity = "";
+            ru.ufoWrapEl.style.transform = `translate3d(${ux}px, ${uy}px, 0) translate(-50%, calc(-100% - 14px))`;
+          } else {
+            ru.ufoWrapEl.style.opacity = "0";
+          }
         }
       }
 
