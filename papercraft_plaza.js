@@ -8913,7 +8913,7 @@
     ];
     const PRINCIPAL_GLOAT_LINES = [
       "🤭 哈哈哈哈！幸好校長沒有抽到我！",
-      "🍿 爆米花準備好了～圍觀看你罰寫成語囉！",
+      "🍿 爆米花準備好了～圍觀看你罰寫囉！",
       "😜 剛剛誰還在那邊裝認真？破功啦！",
       "😂 喔喔喔～手會寫到痠喔，加油慢慢打！",
       "🫣 還好我躲在後面，謝謝你幫全班擋子彈！",
@@ -9171,9 +9171,9 @@
         pv.phase = "punish";
         pv.t = 0;
         pv.gloatTick = 0;
-        if (pv.msgEl) pv.msgEl.textContent = customMsg || "😤 答錯囉！現在立刻罰寫成語和解釋！";
+        if (pv.msgEl) pv.msgEl.textContent = customMsg || "😤 答錯囉！現在立刻開始罰寫！";
         if (pv.targetDoll?.bubbleEl) {
-          pv.targetDoll.bubbleEl.textContent = "😭 嗚嗚～認真罰寫成語中…";
+          pv.targetDoll.bubbleEl.textContent = "😭 嗚嗚～認真罰寫中…";
           pv.targetDoll.bubbleEl.classList.add("is-urgent");
           pv.targetDoll.bubbleEl.classList.remove("hidden");
           pv.targetDoll.bubbleTimer = 99;
@@ -9218,17 +9218,17 @@
       pv.t = 0;
       if (pv.msgEl) {
         if (customMsg) pv.msgEl.textContent = customMsg;
-        else if (outcome === "pass") pv.msgEl.textContent = "🎉 太優秀了！算得又快又準，賞你金幣與經驗值！";
+        else if (outcome === "pass") pv.msgEl.textContent = "🎉 太優秀了！答得又快又準，賞你金幣與經驗值！";
         else if (outcome === "paid") pv.msgEl.textContent = "💰 圖書基金收下了！下次巡堂還會再來考你喔！";
-        else pv.msgEl.textContent = "👏 罰寫完畢！知錯能改，下次數學一定進步！";
+        else pv.msgEl.textContent = "👏 罰寫完畢！知錯能改，下次一定會進步！";
       }
       if (pv.targetDoll) {
         if (outcome === "pass") pv.targetDoll.hopBoost = 0.72;
         if (pv.targetDoll.bubbleEl) {
           pv.targetDoll.bubbleEl.classList.remove("is-urgent");
           pv.targetDoll.bubbleEl.textContent = outcome === "pass"
-            ? "🥳 耶！答對校長的數學難題！"
-            : (outcome === "paid" ? "😮‍💨 呼～破財消災，下次一定先練數學！" : "✍️ 終於罰寫完了，成語背得滾瓜爛熟！");
+            ? "🥳 耶！答對校長的突擊抽考！"
+            : (outcome === "paid" ? "😮‍💨 呼～破財消災，下次一定先認真複習！" : "✍️ 終於罰寫完了，這次徹底記起來了！");
           pv.targetDoll.bubbleEl.classList.remove("hidden");
           pv.targetDoll.bubbleTimer = 3.8;
         }
@@ -12166,7 +12166,7 @@
             pv.t = 0;
             bp.position.y = 0;
             bp.rotation.z = 0;
-            if (pv.msgEl) pv.msgEl.textContent = "🧐 嗯…大家都在讀書？那我來抽考你一題進階數學！";
+            if (pv.msgEl) pv.msgEl.textContent = "🧐 嗯…大家都在讀書？那我來突擊抽考你一題！";
             if (!pv.quizTriggered) {
               pv.quizTriggered = true;
               if (isGameMode && !opts.readOnly && typeof opts.onPrincipalQuizStart === "function") {

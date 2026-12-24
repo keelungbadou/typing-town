@@ -757,34 +757,34 @@
     </div>
   </div>
 
-  <!-- Principal Patrol Surprise Math Quiz & Cumulative Idiom Punishment Bottom Dock -->
+  <!-- Principal Patrol Surprise Quiz (Chinese / Math / English) & Subject-Matched Punishment Bottom Dock -->
   <div id="principalExamDock" class="tt-river-dock hidden" role="dialog" aria-modal="false" aria-label="女校長巡堂突擊抽考">
     <div class="tt-modal-card tt-river-card tt-principal-card">
       <div class="tt-modal-head">
-        <h2 id="principalExamTitle" class="hand-title">👩‍🏫 校長巡堂・突擊數學抽考！</h2>
+        <h2 id="principalExamTitle" class="hand-title">👩‍🏫 校長巡堂・突擊抽考！</h2>
         <div class="tt-gz-head-right">
           <span id="principalExamBadge" class="tt-badge tt-principal-badge">答對 +45 🪙</span>
         </div>
       </div>
-      <!-- Stage 1: Challenging Grade-Appropriate Math Question -->
+      <!-- Stage 1: Challenging Grade-Appropriate Question (Chinese / Math / English) -->
       <div id="principalMathStage">
-        <p class="muted" style="margin:3px 0 6px; font-size:0.84rem;">全鎮同學都在裝認真！快算出校長的進階數學題（答錯將罰寫成語與解釋，次數累加最多 3 遍）：</p>
+        <p id="principalQuizDesc" class="muted" style="margin:3px 0 6px; font-size:0.84rem;">全鎮同學都在裝認真！快答出校長的突擊抽考題（答錯將罰寫對應科目內容，次數累加最多 3 階）：</p>
         <div id="principalMathQ" class="tt-principal-math-q">題目載入中…</div>
         <div class="tt-input-bar" style="margin-top:8px;">
-          <input type="text" id="principalMathInput" class="tt-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="輸入數字答案並按 Enter 送出…" />
+          <input type="text" id="principalMathInput" class="tt-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="輸入答案並按 Enter 送出…" />
           <button type="button" id="btnSubmitPrincipalMath" class="tt-btn-primary">交卷！</button>
         </div>
       </div>
-      <!-- Stage 2: Cumulative Idiom + Definition Copying Punishment (+ 2nd+ Paid Exemption & Bargaining) -->
+      <!-- Stage 2: Subject-Matched Cumulative Punishment (+ 2nd+ Paid Exemption & Bargaining) -->
       <div id="principalPunishStage" class="hidden">
         <div id="principalMathExplain" class="tt-principal-explain"></div>
         <div class="tt-principal-punish-head">
-          <span>✍️ 罰寫成語與解釋（請完整打出下方內容）</span>
+          <span id="principalPunishLabel">✍️ 罰寫練習（請完整打出下方內容）</span>
           <span id="principalPunishProgress" class="tt-principal-progress">第 1 / 1 遍</span>
         </div>
         <div id="principalIdiomTarget" class="tt-principal-idiom-target">專心致志：全心全意集中精神</div>
         <div class="tt-input-bar" style="margin-top:7px;">
-          <input type="text" id="principalPunishInput" class="tt-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="請照打「成語：解釋」…" />
+          <input type="text" id="principalPunishInput" class="tt-typing-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="請照打下方罰寫內容…" />
           <button type="button" id="btnSubmitPrincipalPunish" class="tt-btn-primary">送出罰寫</button>
         </div>
         <!-- Unlocked from 2nd cumulative penalty onward: pay coins to skip punishment + probabilistic bargaining! -->

@@ -795,8 +795,12 @@ const PAIRED_EDU_EN_TIERS = {};
 export const SOCIAL_QUIZ_BY_GRADE = {};
 export const SCIENCE_QUIZ_BY_GRADE = {};
 export const MATH_QUIZ_BY_GRADE = {};
+export const PRINCIPAL_ZH_BY_GRADE = {};
 export const PRINCIPAL_MATH_BY_GRADE = {};
+export const PRINCIPAL_EN_BY_GRADE = {};
 export const PRINCIPAL_IDIOM_PUNISHMENTS = [];
+export const PRINCIPAL_MATH_FORMULAS = [];
+export const PRINCIPAL_EN_WORDS = [];
 export const SAA_CONCEPT_BANKS = { zh: {}, math: {}, en: {}, science: {} };
 
 function replaceObj(target, src) {
@@ -828,8 +832,12 @@ export function initQuestionBanks(initialGrade = null) {
     ])
       .then(([paired, prompts, zhPractice, principalExam]) => {
         hydrateZhPractice(zhPractice);
+        replaceObj(PRINCIPAL_ZH_BY_GRADE, principalExam?.zhByGrade);
         replaceObj(PRINCIPAL_MATH_BY_GRADE, principalExam?.mathByGrade);
+        replaceObj(PRINCIPAL_EN_BY_GRADE, principalExam?.enByGrade);
         replaceArr(PRINCIPAL_IDIOM_PUNISHMENTS, principalExam?.idiomPunishments);
+        replaceArr(PRINCIPAL_MATH_FORMULAS, principalExam?.mathFormulaPunishments);
+        replaceArr(PRINCIPAL_EN_WORDS, principalExam?.enWordPunishments);
         replaceObj(PAIRED_EDU_ZH, paired?.zh);
         replaceObj(PAIRED_EDU_EN, paired?.en);
         replaceObj(PRAISE_REPLY_POOL, paired?.praise || { zh: [], en: [] });

@@ -9,8 +9,12 @@ import {
   GODZILLA_CHANTS_EN,
   WATER_SAFETY_CHANTS,
   WATER_SAFETY_CHANTS_EN,
+  PRINCIPAL_ZH_BY_GRADE,
   PRINCIPAL_MATH_BY_GRADE,
+  PRINCIPAL_EN_BY_GRADE,
   PRINCIPAL_IDIOM_PUNISHMENTS,
+  PRINCIPAL_MATH_FORMULAS,
+  PRINCIPAL_EN_WORDS,
   TOWN_LANDMARKS,
   ALL_SHOP_ITEMS,
   DECOR_SHOP_ITEMS,
@@ -1112,20 +1116,22 @@ const PRINCIPAL_HAGGLE_LINES = [
   "校長我下次一定滿分請打折吧",
   "校長大人有大量少收一點金幣啦",
   "拜託校長給個優良學生折扣價",
-  "我會乖乖算數學圖書費算便宜點",
+  "我會乖乖複習功課圖書費算便宜點",
 ];
 const PRINCIPAL_HAGGLE_FAIL_REPLIES = [
   "👩‍🏫 沒門！校長吃這套就不用當校長了，維持原價！",
-  "👩‍🏫 少拍馬屁！數學沒算對還想殺價，價格不變！",
+  "👩‍🏫 少拍馬屁！題目沒答對還想殺價，價格不變！",
   "👩‍🏫 推推眼鏡…這招上屆學長用過了，不降價喔！",
   "👩‍🏫 圖書室新書很貴的，這次恕不打折！",
-  "👩‍🏫 嘴甜不能當數學分數喔！維持原價～",
+  "👩‍🏫 嘴甜不能當考試分數喔！維持原價～",
 ];
 
 let principalExamActive = false;
 let principalExamStage = ""; // "math" | "punish"
+let principalSubject = "math"; // "zh" | "math" | "en"
 let principalCurrentMath = null;
-let principalCurrentIdiom = null;
+let principalPunishObj = null; // { display, target, shortName, lang, kindLabel }
+let principalPenaltyLevel = 1; // 1..3 (controls unlock of paid exemption from 2nd offense)
 let principalCopiesTotal = 1;
 let principalCopiesDone = 0;
 let principalPayBaseFee = 40;
@@ -1246,7 +1252,7 @@ function rollPrincipalHaggle(curPrice, minPrice) {
 function syncPrincipalPunishPayUi() {
   const paySec = $("principalPaySection");
   if (!paySec) return;
-  const canUnlockPay = principalCopiesTotal >= 2;
+  const canUnlockPay = principalPenaltyLevel >= 2;
   paySec.classList.toggle("hidden", !canUnlockPay);
   if (!canUnlockPay) return;
 
@@ -1256,8 +1262,8 @@ function syncPrincipalPunishPayUi() {
   const saved = Math.max(0, principalPayBaseFee - principalPayCurFee);
   if ($("principalPayPrompt")) {
     $("principalPayPrompt").textContent = isAdmin
-      ? `💰 累積第 ${principalCopiesTotal} 次罰寫已開放「捐圖書基金」免罰寫（管理員免費，仍可測試殺價）！`
-      : `💰 累積第 ${principalCopiesTotal} 次罰寫可捐圖書基金免罰寫：目前 ${principalPayCurFee} 🪙${saved > 0 ? `（原價 ${principalPayBaseFee} 🪙，已省 ${saved} 🪙！）` : ""}（可先殺價！）`;
+      ? `💰 累積第 ${principalPenaltyLevel} 次答錯已開放「捐圖書基金」免罰寫（管理員免費，仍可測試殺價）！`
+      : `💰 累積第 ${principalPenaltyLevel} 次答錯可捐圖書基金免罰寫：目前 ${principalPayCurFee} 🪙${saved > 0 ? `（原價 ${principalPayBaseFee} 🪙，已省 ${saved} 🪙！）` : ""}（可先殺價！）`;
   }
   if ($("btnPayPrincipalExcuse")) {
     $("btnPayPrincipalExcuse").textContent = isAdmin
@@ -1275,6 +1281,30 @@ function syncPrincipalPunishPayUi() {
   }
 }
 
+const PRINCIPAL_SUBJECT_META = {
+  zh: {
+    title: "👩‍🏫 校長巡堂・📜 國語突擊抽考！",
+    name: "國語",
+    punishKind: "國語成語與解釋",
+    inputPlaceholder: "輸入國語答案並按 Enter 送出…",
+    punishPlaceholder: "請照打「成語：解釋」…",
+  },
+  math: {
+    title: "👩‍🏫 校長巡堂・📐 數學突擊抽考！",
+    name: "數學",
+    punishKind: "數學公式",
+    inputPlaceholder: "輸入數字答案並按 Enter 送出…",
+    punishPlaceholder: "請照打「公式名稱：公式內容」…",
+  },
+  en: {
+    title: "👩‍🏫 校長巡堂・🔤 英文突擊抽考！",
+    name: "英文",
+    punishKind: "英文單字",
+    inputPlaceholder: "輸入英文答案並按 Enter 送出…",
+    punishPlaceholder: "請打出上面的英文單字（不用打中文）…",
+  },
+};
+
 function startPrincipalExam() {
   if (!profile || visitingPlayer || previewFullTownOn || principalExamActive) return;
   const dock = $("principalExamDock");
@@ -1285,21 +1315,40 @@ function startPrincipalExam() {
   closePlayerMenu();
   closeAlienGuideDealDock();
 
+  const subjects = ["zh", "math", "en"];
+  principalSubject = subjects[Math.floor(Math.random() * subjects.length)];
+  const meta = PRINCIPAL_SUBJECT_META[principalSubject] || PRINCIPAL_SUBJECT_META.math;
   const gradeKey = String(Math.max(3, Math.min(6, getEffectiveGrade(profile) || 5)));
-  const mathPool = (PRINCIPAL_MATH_BY_GRADE[gradeKey] && PRINCIPAL_MATH_BY_GRADE[gradeKey].length)
-    ? PRINCIPAL_MATH_BY_GRADE[gradeKey]
-    : (PRINCIPAL_MATH_BY_GRADE["5"] || [{ q: "一盒巧克力有 24 顆，小明吃了全部的 3/8，還剩下幾顆？", answer: "15", knowledge: "24 ÷ 8 × 3 = 9，24 − 9 = 15 顆。" }]);
-  principalCurrentMath = mathPool[Math.floor(Math.random() * mathPool.length)];
+
+  const bankBySubj = principalSubject === "zh"
+    ? PRINCIPAL_ZH_BY_GRADE
+    : (principalSubject === "en" ? PRINCIPAL_EN_BY_GRADE : PRINCIPAL_MATH_BY_GRADE);
+  const fallbackItem = principalSubject === "zh"
+    ? { q: "「小鳥在枝頭快樂地唱歌」運用了哪一種修辭法？（請打兩字）", answer: "擬人", knowledge: "解析：把動物賦予人的動作或情感，就是「擬人」修辭！" }
+    : (principalSubject === "en"
+      ? { q: "填空：\"She ____ a cute cat.\"（請填 have 或 has）", answer: "has", knowledge: "解析：第三人稱單數 She 要用 has！" }
+      : { q: "一盒巧克力有 24 顆，小明吃了全部的 3/8，還剩下幾顆？", answer: "15", knowledge: "解析：24 ÷ 8 × 3 = 9，24 − 9 = 15 顆。" });
+  const qPool = (bankBySubj?.[gradeKey] && bankBySubj[gradeKey].length)
+    ? bankBySubj[gradeKey]
+    : (bankBySubj?.["5"]?.length ? bankBySubj["5"] : [fallbackItem]);
+
+  principalCurrentMath = qPool[Math.floor(Math.random() * qPool.length)];
   principalExamActive = true;
   principalExamStage = "math";
   principalPayBusy = false;
   principalExitPenaltySent = false;
   markPrincipalPending(profile);
 
-  if ($("principalExamTitle")) $("principalExamTitle").textContent = "👩‍🏫 校長巡堂・突擊數學抽考！";
+  if ($("principalExamTitle")) $("principalExamTitle").textContent = meta.title;
   if ($("principalExamBadge")) $("principalExamBadge").textContent = `答對 +${PRINCIPAL_PASS_COINS} 🪙 / +${PRINCIPAL_PASS_XP} XP`;
+  if ($("principalQuizDesc")) {
+    $("principalQuizDesc").textContent = `全鎮同學都在裝認真！快答出校長的「${meta.name}」進階題（答錯將罰寫${meta.punishKind}，違規累加最多 3 階）：`;
+  }
   if ($("principalMathQ")) $("principalMathQ").textContent = principalCurrentMath.q;
-  if ($("principalMathInput")) $("principalMathInput").value = "";
+  if ($("principalMathInput")) {
+    $("principalMathInput").value = "";
+    $("principalMathInput").placeholder = meta.inputPlaceholder;
+  }
   if ($("principalFeedback")) {
     $("principalFeedback").textContent = "💡 只有一次作答機會！直接重整／關閉網頁將扣 30 🪙 曠考費喔！";
     $("principalFeedback").classList.remove("is-err");
@@ -1315,9 +1364,14 @@ async function handlePrincipalMathSubmit(rawVal) {
   if (!principalExamActive || principalExamStage !== "math" || !principalCurrentMath) return;
   const val = String(rawVal || "").trim();
   if (!val) return;
-  const normAns = normalizeText(principalCurrentMath.answer, { loose: true, lang: "zh" });
-  const normVal = normalizeText(val, { loose: true, lang: "zh" });
-  const numericOk = Number.isFinite(Number(val)) && Number.isFinite(Number(principalCurrentMath.answer)) && Number(val) === Number(principalCurrentMath.answer);
+  const subjMeta = PRINCIPAL_SUBJECT_META[principalSubject] || PRINCIPAL_SUBJECT_META.math;
+  const qLang = principalSubject === "en" ? "en" : "zh";
+  const normAns = normalizeText(principalCurrentMath.answer, { loose: true, lang: qLang });
+  const normVal = normalizeText(val, { loose: true, lang: qLang });
+  const numericOk = principalSubject === "math"
+    && Number.isFinite(Number(val))
+    && Number.isFinite(Number(principalCurrentMath.answer))
+    && Number(val) === Number(principalCurrentMath.answer);
 
   if (normVal === normAns || numericOk) {
     principalExamActive = false;
@@ -1330,61 +1384,97 @@ async function handlePrincipalMathSubmit(rawVal) {
     await saveProfile(profile);
     renderHud();
     plaza?.resolvePrincipalPatrol?.("pass");
-    showToast(`🎉 答對校長的進階數學題！獲得 +${PRINCIPAL_PASS_COINS} 🪙、+${PRINCIPAL_PASS_XP} XP！`, 4400);
+    showToast(`🎉 答對校長的「${subjMeta.name}」突擊抽考！獲得 +${PRINCIPAL_PASS_COINS} 🪙、+${PRINCIPAL_PASS_XP} XP！`, 4400);
     return;
   }
 
-  // Wrong answer -> cumulative punishment count (1 -> 2 -> 3 max)
+  // Wrong answer -> cumulative penalty level (1 -> 2 -> 3 max)
   const prevCount = Math.max(0, Math.min(3, Math.floor(Number(profile.principalPenaltyCount) || 0)));
   const nextCount = Math.min(3, prevCount + 1);
   profile.principalPenaltyCount = nextCount;
   saveProfile(profile).catch(() => {});
 
-  principalCopiesTotal = nextCount;
+  principalPenaltyLevel = nextCount;
   principalCopiesDone = 0;
-  const idiomPool = PRINCIPAL_IDIOM_PUNISHMENTS.length
-    ? PRINCIPAL_IDIOM_PUNISHMENTS
-    : [{ idiom: "專心致志", meaning: "全心全意集中精神" }];
-  principalCurrentIdiom = idiomPool[Math.floor(Math.random() * idiomPool.length)];
+
+  if (principalSubject === "zh") {
+    const pool = PRINCIPAL_IDIOM_PUNISHMENTS.length
+      ? PRINCIPAL_IDIOM_PUNISHMENTS
+      : [{ idiom: "專心致志", meaning: "全心全意集中精神" }];
+    const item = pool[Math.floor(Math.random() * pool.length)];
+    const full = `${item.idiom}：${item.meaning}`;
+    principalPunishObj = { display: full, target: full, shortName: item.idiom, lang: "zh", kindLabel: "國語成語與解釋" };
+    principalCopiesTotal = nextCount; // 1 / 2 / 3 遍
+  } else if (principalSubject === "math") {
+    const pool = PRINCIPAL_MATH_FORMULAS.length
+      ? PRINCIPAL_MATH_FORMULAS
+      : [{ name: "三角形面積", formula: "底乘以高除以二" }];
+    const item = pool[Math.floor(Math.random() * pool.length)];
+    const full = `${item.name}：${item.formula}`;
+    principalPunishObj = { display: full, target: full, shortName: item.name, lang: "zh", kindLabel: "數學公式" };
+    principalCopiesTotal = nextCount; // 1 / 2 / 3 遍
+  } else {
+    const pool = PRINCIPAL_EN_WORDS.length
+      ? PRINCIPAL_EN_WORDS
+      : [{ word: "important", zh: "重要的" }];
+    const item = pool[Math.floor(Math.random() * pool.length)];
+    principalPunishObj = {
+      display: `${item.word}（${item.zh}）`,
+      target: item.word,
+      shortName: item.word,
+      lang: "en",
+      kindLabel: "英文單字",
+    };
+    // 英文單字較短，依累計違規階數多罰寫幾次：3 / 5 / 7 遍！
+    principalCopiesTotal = nextCount === 1 ? 3 : (nextCount === 2 ? 5 : 7);
+  }
   principalExamStage = "punish";
 
-  // 2nd+ cumulative punishment unlocks paid exemption + probabilistic bargaining!
+  // 2nd+ cumulative offense unlocks paid exemption + probabilistic bargaining!
   principalPayBaseFee = nextCount >= 3 ? 60 : 40;
   principalPayCurFee = principalPayBaseFee;
   principalPayMinFee = nextCount >= 3 ? 26 : 18;
   principalHaggleLeft = 2;
   principalHagglePhrase = pickPrincipalHaggleLine();
 
-  if ($("principalExamTitle")) $("principalExamTitle").textContent = "👩‍🏫 答錯啦！請罰寫成語與解釋！";
-  if ($("principalExamBadge")) $("principalExamBadge").textContent = `累計罰寫 ${nextCount} 遍（上限 3）`;
+  if ($("principalExamTitle")) $("principalExamTitle").textContent = `👩‍🏫 答錯啦！請罰寫${principalPunishObj.kindLabel}！`;
+  if ($("principalExamBadge")) $("principalExamBadge").textContent = `累計第 ${nextCount} 階・罰寫 ${principalCopiesTotal} 遍`;
   if ($("principalMathExplain")) {
-    $("principalMathExplain").textContent = `❌ 正解是「${principalCurrentMath.answer}」。解析：${principalCurrentMath.knowledge || "再多練習一次就懂囉！"}`;
+    $("principalMathExplain").textContent = `❌ 正解是「${principalCurrentMath.answer}」。${principalCurrentMath.knowledge || "再多練習一次就懂囉！"}`;
   }
-  const targetStr = `${principalCurrentIdiom.idiom}：${principalCurrentIdiom.meaning}`;
-  if ($("principalIdiomTarget")) $("principalIdiomTarget").textContent = targetStr;
+  if ($("principalPunishLabel")) {
+    $("principalPunishLabel").textContent = principalSubject === "en"
+      ? `✍️ 罰寫英文單字（只需打出英文單字，大小寫不拘）`
+      : `✍️ 罰寫${principalPunishObj.kindLabel}（請完整打出下方內容）`;
+  }
+  if ($("principalIdiomTarget")) $("principalIdiomTarget").textContent = principalPunishObj.display;
   if ($("principalPunishProgress")) $("principalPunishProgress").textContent = `第 1 / ${principalCopiesTotal} 遍`;
-  if ($("principalPunishInput")) $("principalPunishInput").value = "";
+  if ($("principalPunishInput")) {
+    $("principalPunishInput").value = "";
+    $("principalPunishInput").placeholder = subjMeta.punishPlaceholder;
+  }
   if ($("principalHaggleInput")) $("principalHaggleInput").value = "";
   $("principalMathStage")?.classList.add("hidden");
   $("principalPunishStage")?.classList.remove("hidden");
   syncPrincipalPunishPayUi();
   if ($("principalFeedback")) {
     $("principalFeedback").textContent = nextCount >= 2
-      ? `😤 累計第 ${nextCount} 次答錯，需罰寫 ${nextCount} 遍！也可選擇「捐圖書基金」免罰寫（先打字跟校長殺價看看！）。`
-      : "😤 第 1 次答錯無法花錢消災喔，請乖乖把「成語：解釋」打 1 遍！";
+      ? `😤 累計第 ${nextCount} 次答錯，需罰寫${principalPunishObj.kindLabel} ${principalCopiesTotal} 遍！也可選擇「捐圖書基金」免罰寫（先打字跟校長殺價看看！）。`
+      : `😤 第 1 次答錯無法花錢消災喔，請乖乖罰寫「${principalPunishObj.shortName}」${principalCopiesTotal} 遍！`;
     $("principalFeedback").classList.add("is-err");
   }
-  plaza?.resolvePrincipalPatrol?.("punish", `😤 答錯囉！累積第 ${nextCount} 次，請罰寫「${principalCurrentIdiom.idiom}」${nextCount} 遍！`);
+  plaza?.resolvePrincipalPatrol?.("punish", `😤 ${subjMeta.name}答錯囉！請罰寫「${principalPunishObj.shortName}」${principalCopiesTotal} 遍！`);
   if (!isTouchDevice) setTimeout(() => $("principalPunishInput")?.focus(), 40);
 }
 
 async function handlePrincipalPunishSubmit(rawVal) {
-  if (!principalExamActive || principalExamStage !== "punish" || !principalCurrentIdiom) return;
+  if (!principalExamActive || principalExamStage !== "punish" || !principalPunishObj) return;
   const val = String(rawVal || "").trim();
   if (!val) return;
-  const targetStr = `${principalCurrentIdiom.idiom}：${principalCurrentIdiom.meaning}`;
-  const normVal = normalizeText(val, { loose: true, lang: "zh" });
-  const normTgt = normalizeText(targetStr, { loose: true, lang: "zh" });
+  const targetStr = principalPunishObj.target;
+  const pLang = principalPunishObj.lang || "zh";
+  const normVal = normalizeText(val, { loose: true, lang: pLang });
+  const normTgt = normalizeText(targetStr, { loose: true, lang: pLang });
   if (normVal !== normTgt) {
     if ($("principalFeedback")) {
       $("principalFeedback").textContent = `還差一點喔！請完整打出「${targetStr}」`;
@@ -1415,11 +1505,11 @@ async function handlePrincipalPunishSubmit(rawVal) {
   await saveProfile(profile);
   renderHud();
   plaza?.resolvePrincipalPatrol?.("punish_done");
-  showToast(`✍️ 罰寫「${principalCurrentIdiom.idiom}」${principalCopiesTotal} 遍完成！獲得努力獎 +12 XP！`, 4000);
+  showToast(`✍️ 罰寫${principalPunishObj.kindLabel}「${principalPunishObj.shortName}」${principalCopiesTotal} 遍完成！獲得努力獎 +12 XP！`, 4000);
 }
 
 function handlePrincipalHaggleSubmit(rawVal) {
-  if (!principalExamActive || principalExamStage !== "punish" || principalCopiesTotal < 2 || principalHaggleLeft <= 0) return;
+  if (!principalExamActive || principalExamStage !== "punish" || principalPenaltyLevel < 2 || principalHaggleLeft <= 0) return;
   const val = String(rawVal || "").trim();
   if (!val) return;
   if (normalizeText(val, { loose: true, lang: "zh" }) !== normalizeText(principalHagglePhrase, { loose: true, lang: "zh" })) {
@@ -1442,7 +1532,7 @@ function handlePrincipalHaggleSubmit(rawVal) {
 }
 
 async function handlePrincipalPayExcuse() {
-  if (!principalExamActive || principalExamStage !== "punish" || principalCopiesTotal < 2 || principalPayBusy) return;
+  if (!principalExamActive || principalExamStage !== "punish" || principalPenaltyLevel < 2 || principalPayBusy) return;
   const isAdmin = profile?.role === "admin";
   const curCoins = Math.max(0, Math.floor(Number(profile?.coins || 0)));
   const fee = isAdmin ? 0 : principalPayCurFee;
