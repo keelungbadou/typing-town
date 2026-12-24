@@ -8050,7 +8050,7 @@
       if (gu.ufoWrapEl?.parentNode) gu.ufoWrapEl.parentNode.removeChild(gu.ufoWrapEl);
       notifyNightVisionState();
     };
-    const getNightVisionState = () => {
+    function getNightVisionState() {
       let lampCount = 0;
       let lanternCount = 0;
       editableProps.forEach((rec) => {
@@ -8069,12 +8069,12 @@
         totalLamps: lampCount + lanternCount,
         guideUfoSecLeft,
       };
-    };
-    const notifyNightVisionState = () => {
+    }
+    function notifyNightVisionState() {
       if (typeof opts.onNightStateChange === "function") {
         try { opts.onNightStateChange(getNightVisionState()); } catch {}
       }
-    };
+    }
     const activateAlienGuideLight = (durationSec = 90, paidCoins = null) => {
       const addSec = Math.max(20, Number(durationSec) || 90);
       const feeNote = (paidCoins !== null && paidCoins > 0) ? `成交 ${paidCoins} 🪙！` : "";
