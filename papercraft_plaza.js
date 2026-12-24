@@ -5822,6 +5822,19 @@
     extraPropObstacles.forEach((o) => OBSTACLES.push(o));
     obstaclesReady = true;
 
+    const RIVER_PTS = [
+      [-142, -20], [-104, -23], [-64, -19], [-28, -22], [0, -21], [30, -23], [68, -19], [106, -22], [142, -19],
+    ];
+    const riverCenterZ = (x) => {
+      if (x <= RIVER_PTS[0][0]) return RIVER_PTS[0][1];
+      for (let i = 0; i < RIVER_PTS.length - 1; i++) {
+        const [x0, z0] = RIVER_PTS[i];
+        const [x1, z1] = RIVER_PTS[i + 1];
+        if (x <= x1) return z0 + (z1 - z0) * ((x - x0) / (x1 - x0));
+      }
+      return RIVER_PTS[RIVER_PTS.length - 1][1];
+    };
+    const RIVER_WATER_HALF_W = 4.15;
     const BRIDGE_SPECS = [
       { x: -22.5, z: -21.8, yaw: 1.86 },
       { x: 0.0,   z: -21.0, yaw: 1.57 },
@@ -5832,17 +5845,17 @@
         const b = BRIDGE_SPECS[i];
         const dx = x - b.x, dz = z - b.z;
         const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
-        // Bridge deck spans along local X [-6.1..6.1], width along local Z [-1.3..1.3]
+        // Bridge deck spans along local X [-6.1..6.1], width along local Z [-1.52..1.52]
         const lx = dx * c - dz * s;
         const lz = dx * s + dz * c;
-        if (Math.abs(lx) <= 6.2 && Math.abs(lz) <= 1.32) return { b, lx, lz };
+        if (Math.abs(lx) <= 6.45 && Math.abs(lz) <= 1.38) return { b, lx, lz };
       }
       return null;
     };
     const isOnBridge = (x, z) => Boolean(getBridgeAt(x, z));
     const isInRiverWater = (x, z) => {
-      const rz = -21 + Math.sin(x * 0.07) * 1.4;
-      return Math.abs(z - rz) < 4.35 && !isOnBridge(x, z);
+      const rz = riverCenterZ(x);
+      return Math.abs(z - rz) < RIVER_WATER_HALF_W && !isOnBridge(x, z);
     };
     const bridgeHeightAt = (x, z) => {
       const hit = getBridgeAt(x, z);
@@ -5854,17 +5867,23 @@
       if (!isInRiverWater(nx, nz)) return { x: nx, z: nz };
       const prevBridge = getBridgeAt(px, pz);
       if (prevBridge) {
-        // Keep doll safely inside the bridge railing width if pushed sideways while crossing!
-        const { b, lx, lz } = prevBridge;
-        const clampedLz = Math.max(-1.05, Math.min(1.05, lz));
+        // Project the NEW (nx, nz) onto the bridge axis so walking diagonally glides smoothly along the deck!
+        const { b } = prevBridge;
         const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
-        return {
-          x: b.x + lx * c + clampedLz * s,
-          z: b.z - lx * s + clampedLz * c,
-        };
+        const dx = nx - b.x, dz = nz - b.z;
+        const nlx = dx * c - dz * s;
+        const nlz = dx * s + dz * c;
+        if (Math.abs(nlx) <= 6.55) {
+          const clampedLx = Math.max(-6.45, Math.min(6.45, nlx));
+          const clampedLz = Math.max(-1.12, Math.min(1.12, nlz));
+          return {
+            x: b.x + clampedLx * c + clampedLz * s,
+            z: b.z - clampedLx * s + clampedLz * c,
+          };
+        }
       }
-      const rz = -21 + Math.sin(nx * 0.07) * 1.4;
-      return { x: nx, z: pz >= rz ? rz + 4.45 : rz - 4.45 };
+      const rz = riverCenterZ(nx);
+      return { x: nx, z: pz >= rz ? rz + (RIVER_WATER_HALF_W + 0.15) : rz - (RIVER_WATER_HALF_W + 0.15) };
     };
     const isPointClear = (x, z, pad = 0.25, skipDais = false) => {
       if (x < -58 || x > 58 || z < -44 || z > 38) return false;
@@ -9579,24 +9598,51 @@
               const pz = d.root.position.z;
               let nx = Math.max(-65.5, Math.min(60.5, px + wx * step));
               let nz = Math.max(-44.5, Math.min(46.0, pz + wz * step));
-              const safe = clampOutOfRiver(nx, nz, px, pz);
-              nx = safe.x;
-              nz = safe.z;
-              if (nz > -33.4 && nz < -28.6) nz = pz <= -31 ? -33.5 : -28.5;
               const allowDais = Boolean(d.item?.isChampion) || Math.hypot(px, pz + 5.2) < 5.05;
-              const canMoveFull = isPointClear(nx, nz, -0.05, allowDais);
-              if (canMoveFull) {
+              // Smooth iterative radial push-out + bridge-axis slide (eliminates corner & railing jitter!)
+              for (let pass = 0; pass < 3; pass++) {
+                const safe = clampOutOfRiver(nx, nz, px, pz);
+                nx = safe.x;
+                nz = safe.z;
+                if (nz > -33.4 && nz < -28.6) nz = pz <= -31 ? -33.5 : -28.5;
+                for (let oi = 0; oi < OBSTACLES.length; oi++) {
+                  const o = OBSTACLES[oi];
+                  if (allowDais && o.isDais) continue;
+                  const minR = o.r + DOLL_RADIUS - 0.05;
+                  const dx = nx - o.x;
+                  const dz = nz - o.z;
+                  const distSq = dx * dx + dz * dz;
+                  if (distSq < minR * minR) {
+                    const dist = Math.sqrt(distSq);
+                    if (dist > 0.001) {
+                      nx = o.x + (dx / dist) * minR;
+                      nz = o.z + (dz / dist) * minR;
+                    } else {
+                      const fLen = Math.hypot(px - o.x, pz - o.z);
+                      const fx = fLen > 0.001 ? (px - o.x) / fLen : 0;
+                      const fz = fLen > 0.001 ? (pz - o.z) / fLen : 1;
+                      nx = o.x + fx * minR;
+                      nz = o.z + fz * minR;
+                    }
+                  }
+                }
+                nx = Math.max(-65.5, Math.min(60.5, nx));
+                nz = Math.max(-44.5, Math.min(46.0, nz));
+              }
+              if (isInRiverWater(nx, nz)) {
+                const safe = clampOutOfRiver(nx, nz, px, pz);
+                nx = safe.x;
+                nz = safe.z;
+              }
+              if (nz > -33.4 && nz < -28.6) nz = pz <= -31 ? -33.5 : -28.5;
+              if (!isInRiverWater(nx, nz)) {
                 d.root.position.x = nx;
-                d.root.position.z = nz;
-              } else if (isPointClear(nx, pz, -0.05, allowDais)) {
-                d.root.position.x = nx;
-              } else if (isPointClear(px, nz, -0.05, allowDais)) {
                 d.root.position.z = nz;
               }
               const moved = Math.hypot(d.root.position.x - px, d.root.position.z - pz);
               const onDais = Math.hypot(d.root.position.x, d.root.position.z + 5.2) < 3.6;
               d.root.position.y = onDais ? 1.0 : bridgeHeightAt(d.root.position.x, d.root.position.z);
-              if (moved > 0.002) {
+              if (moved > 0.015) {
                 // Clamp facing to ±45° relative to camera so flat paper-doll never turns into a thin line!
                 let relAng = Math.atan2(wx, wz) - curYaw;
                 while (relAng > Math.PI) relAng -= Math.PI * 2;
