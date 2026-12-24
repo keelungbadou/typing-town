@@ -5815,7 +5815,7 @@
     const OBSTACLES = [
       // Landmarks not managed by addEditableProp (dais, railway station, logs, hay bales)
       { x: 0, z: -5.2, r: 4.15, isDais: true },      // Champion Dais (walkable off/on by Champion player!)
-      { x: 10.0, z: -39.0, r: 7.2 },   // 1.5x Grand Railway Station (behind railway track!)
+      { x: 10.0, z: -39.5, r: 5.0 },   // 1.5x Grand Railway Station (cleanly behind tracks z <= -33.7!)
       { x: -30.5, z: -36.8, r: 1.9 }, { x: -27.8, z: -37.6, r: 1.9 }, { x: 33.5, z: -37.2, r: 1.9 },
       { x: -41, z: 21, r: 1.4 }, { x: -44, z: 23, r: 1.4 }, { x: -52, z: 20, r: 1.4 }, { x: -48, z: 26, r: 1.4 },
     ];
@@ -7402,10 +7402,12 @@
           }
         }
         if (isInRiverWater(nx, nz)) {
-          const safe = clampOutOfRiver(nx, nz, nx, nz >= (-21 + Math.sin(nx * 0.07) * 1.4) ? -16 : -26);
+          const safe = clampOutOfRiver(nx, nz, nx, nz >= riverCenterZ(nx) ? -16 : -26);
           nx = safe.x; nz = safe.z;
         }
-        if (nz > -33.3 && nz < -28.6) nz = nz >= -31 ? -28.4 : -33.5;
+        // Let the player be dropped onto railway tracks to trigger the traffic-safety train launch gag!
+        const isPlayerDoll = Boolean(isGameMode && myIndex >= 0 && d === dolls[myIndex]);
+        if (!isPlayerDoll && nz > -33.3 && nz < -28.6) nz = nz >= -31 ? -28.4 : -33.5;
       }
       nx = Math.max(-50, Math.min(50, nx));
       nz = Math.max(-38.5, Math.min(24.5, nz));
@@ -9744,7 +9746,7 @@
               const curPx = d.root.position.x;
               const curPz = d.root.position.z;
               const hitX = Math.abs(curPx - trainX) < 11.4;
-              const hitZ = Math.abs(curPz - trainGroup.position.z) < 1.85;
+              const hitZ = Math.abs(curPz - trainGroup.position.z) < 2.35;
               if (hitX && hitZ) {
                 const rawLandX = Math.max(-38, Math.min(38, curPx + trainDir * 12.0));
                 const clearLand = findClearNear(rawLandX, -12.5, 10) || { x: Math.max(-24, Math.min(24, rawLandX)), z: -12.5 };
