@@ -7905,6 +7905,27 @@
     let trainDir = 1;
     let trainTimer = 0;
     let stoppedThisPass = false;
+    let playerTrainLaunch = null;
+    let playerTrainHitCooldown = 0;
+    const TRAIN_SAFETY_LINES = [
+      "交通安全要注意！！",
+      "哎呀～不能走鐵軌，交通安全要注意！",
+      "飛起來啦～火車來了要閃遠一點，交通安全要注意！",
+      "嗚哇～下次一定走平交道，交通安全要注意！",
+    ];
+    const cancelPlayerTrainLaunch = (d) => {
+      if (!playerTrainLaunch) return;
+      playerTrainLaunch = null;
+      if (d) {
+        d.bodyPivot.rotation.z = 0;
+        d.bodyPivot.position.y = 0;
+        d.bodyPivot.scale.set(1, 1, 1);
+        d.leftFoot.rotation.x = 0;
+        d.rightFoot.rotation.x = 0;
+        d.leftArm.rotation.x = 0;
+        d.rightArm.rotation.x = 0;
+      }
+    };
 
     if (loadingEl) loadingEl.classList.add("hidden");
 
@@ -9584,6 +9605,46 @@
           continue;
         }
         if (isGameMode && i === myIndex && !d.isDragging) {
+          if (playerTrainHitCooldown > 0) playerTrainHitCooldown = Math.max(0, playerTrainHitCooldown - dt);
+          if (playerTrainLaunch) {
+            // Cartoon arc flight after being bumped by the passing train!
+            const fl = playerTrainLaunch;
+            fl.t += dt;
+            const p = Math.min(1, fl.t / fl.dur);
+            const curX = fl.sx + (fl.ex - fl.sx) * p;
+            const curZ = fl.sz + (fl.ez - fl.sz) * p;
+            const arcY = Math.sin(p * Math.PI) * fl.peak;
+            d.root.position.set(curX, arcY, curZ);
+            // Comedic tumbling flip + wild arm/leg flail in mid-air
+            d.bodyPivot.rotation.z = fl.dir * p * Math.PI * 4.0;
+            d.bodyPivot.position.y = 0;
+            const flail = Math.sin(fl.t * 26);
+            d.leftFoot.rotation.x = flail * 0.9;
+            d.rightFoot.rotation.x = -flail * 0.9;
+            d.leftArm.rotation.x = -flail * 1.1;
+            d.rightArm.rotation.x = flail * 1.1;
+            d.leftArm.rotation.z = 0.85;
+            d.rightArm.rotation.z = -0.85;
+            // Keep safety speech bubble visible while airborne
+            if (d.bubbleEl && d.bubbleEl.classList.contains("hidden")) {
+              d.bubbleEl.textContent = fl.line;
+              d.bubbleEl.classList.add("is-urgent");
+              d.bubbleEl.classList.remove("hidden");
+              d.bubbleTimer = 2.6;
+            }
+            if (gameCameraFollow && !tourMode) {
+              targetFocus.x = Math.max(-62, Math.min(58, curX));
+              targetFocus.y = 3.2 + arcY * 0.35;
+              targetFocus.z = Math.max(-42, Math.min(43, curZ - 1.2));
+            }
+            if (p >= 1) {
+              d.root.position.set(fl.ex, bridgeHeightAt(fl.ex, fl.ez), fl.ez);
+              cancelPlayerTrainLaunch(d);
+              d.hopBoost = 0.7;
+              playerTrainHitCooldown = 2.2;
+            }
+            continue;
+          }
           if (d.emoteTimer <= 0) {
             if (gameMoveActive && !gameMoveLock) {
               // Move relative to current camera yaw (preserving diorama angle)
@@ -9599,12 +9660,11 @@
               let nx = Math.max(-65.5, Math.min(60.5, px + wx * step));
               let nz = Math.max(-44.5, Math.min(46.0, pz + wz * step));
               const allowDais = Boolean(d.item?.isChampion) || Math.hypot(px, pz + 5.2) < 5.05;
-              // Smooth iterative radial push-out + bridge-axis slide (eliminates corner & railing jitter!)
+              // Smooth iterative radial push-out + bridge-axis slide (players MAY walk onto railway tracks!)
               for (let pass = 0; pass < 3; pass++) {
                 const safe = clampOutOfRiver(nx, nz, px, pz);
                 nx = safe.x;
                 nz = safe.z;
-                if (nz > -33.4 && nz < -28.6) nz = pz <= -31 ? -33.5 : -28.5;
                 for (let oi = 0; oi < OBSTACLES.length; oi++) {
                   const o = OBSTACLES[oi];
                   if (allowDais && o.isDais) continue;
@@ -9634,7 +9694,6 @@
                 nx = safe.x;
                 nz = safe.z;
               }
-              if (nz > -33.4 && nz < -28.6) nz = pz <= -31 ? -33.5 : -28.5;
               if (!isInRiverWater(nx, nz)) {
                 d.root.position.x = nx;
                 d.root.position.z = nz;
@@ -9678,6 +9737,38 @@
               d.leftArm.rotation.z = 0.12;
               d.rightArm.rotation.z = -0.12;
               d.state = "player_idle";
+            }
+            // Check if a moving train bumps the player (while walking OR standing still on the tracks!)
+            const trainMoving = trainState === "run" || trainState === "evac_in" || trainState === "evac_out";
+            if (trainMoving && !playerTrainLaunch && playerTrainHitCooldown <= 0) {
+              const curPx = d.root.position.x;
+              const curPz = d.root.position.z;
+              const hitX = Math.abs(curPx - trainX) < 11.4;
+              const hitZ = Math.abs(curPz - trainGroup.position.z) < 1.85;
+              if (hitX && hitZ) {
+                const rawLandX = Math.max(-38, Math.min(38, curPx + trainDir * 12.0));
+                const clearLand = findClearNear(rawLandX, -12.5, 10) || { x: Math.max(-24, Math.min(24, rawLandX)), z: -12.5 };
+                const line = TRAIN_SAFETY_LINES[Math.floor(Math.random() * TRAIN_SAFETY_LINES.length)];
+                playerTrainLaunch = {
+                  t: 0,
+                  dur: 1.45,
+                  sx: curPx,
+                  sz: curPz,
+                  ex: clearLand.x,
+                  ez: clearLand.z,
+                  peak: 11.5,
+                  dir: trainDir >= 0 ? 1 : -1,
+                  line,
+                };
+                if (d.bubbleEl) {
+                  d.bubbleEl.textContent = line;
+                  d.bubbleEl.classList.add("is-urgent");
+                  d.bubbleEl.classList.remove("hidden");
+                  d.bubbleTimer = 4.2;
+                }
+                playPaperSfx("alert");
+                wake();
+              }
             }
             continue;
           }
@@ -11325,6 +11416,7 @@
     const teleportPlayerToPos = (x, z) => {
       const d = dolls[myIndex];
       if (!d) return false;
+      cancelPlayerTrainLaunch(d);
       const spot = findClearNear(x, z, 8) || new THREE.Vector3(x, 0, z);
       d.root.position.set(spot.x, bridgeHeightAt(spot.x, spot.z), spot.z);
       targetFocus.set(
@@ -11340,6 +11432,7 @@
       const d = dolls[myIndex];
       const b = ZONE_BOUNDS[zoneKey];
       if (!d || !b) return false;
+      cancelPlayerTrainLaunch(d);
       if (zoneKey === "dais" || (d.item?.isChampion && zoneKey === "plaza")) {
         d.root.position.set(0, 1.0, -5.2);
         d.target = new THREE.Vector3(0, 1.0, -5.2);
