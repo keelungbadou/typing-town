@@ -1435,6 +1435,9 @@
     };
   }
 
+  // Module-level cache of transparent side-profile PNG snapshots of the 4 real 3D papercraft trains
+  const _trainSpriteCache = {};
+
   // === PASSING JAPANESE COUNTRYSIDE 3D PAPERCRAFT TRAIN FLEET (Town Colored-Pencil Palette!) ===
   function createPapercraftTrain(THREE, P2, P3, paper, glowMeshes) {
     const trainGroup = new THREE.Group();
@@ -1958,7 +1961,7 @@
       steamPuffs.push(sf);
     }
 
-    return { group: trainGroup, steamPuffs, setVariant, getVariant: () => variants[activeIdx] };
+    return { group: trainGroup, steamPuffs, setVariant, getVariant: () => variants[activeIdx], variants };
   }
 
   // === JAPANESE HAND-PAINTED WATERCOLOR LAYERED 3D PAPER DOLL ===
@@ -3357,9 +3360,102 @@
     };
 
     // === 2. RAILWAY STATION (BEHIND TRACK) + PASSING MULTI-CAR PAPERCRAFT TRAIN FLEET (IN FRONT!) + BRIDGES ===
-    const { group: trainGroup, steamPuffs, setVariant: setTrainVariant, getVariant: getTrainVariant } = createPapercraftTrain(THREE, P2, P3, paper, glowMeshes);
+    const { group: trainGroup, steamPuffs, setVariant: setTrainVariant, getVariant: getTrainVariant, variants: trainVariants } = createPapercraftTrain(THREE, P2, P3, paper, glowMeshes);
     trainGroup.position.set(-120, 0.08, -29.85);
     world.add(trainGroup);
+
+    // Snapshot any of the 4 existing 3D papercraft train models cleanly onto a transparent PNG (cached per variant!)
+    const captureTrainSprite = (variantId = "enoden") => {
+      const targetV = (trainVariants || []).find((v) => v.id === variantId) || (trainVariants && trainVariants[0]);
+      if (!targetV || !renderer) return "";
+      if (_trainSpriteCache[targetV.id]) return _trainSpriteCache[targetV.id];
+      try {
+        const W = 680;
+        const H = 148;
+        const rt = new THREE.WebGLRenderTarget(W, H, {
+          format: THREE.RGBAFormat,
+          type: THREE.UnsignedByteType,
+          minFilter: THREE.LinearFilter,
+          magFilter: THREE.LinearFilter,
+        });
+        const snapScene = new THREE.Scene();
+        const hemi = new THREE.HemisphereLight("#fff9ee", "#d9c8ac", 1.25);
+        const key = new THREE.DirectionalLight("#fff6e4", 1.75);
+        key.position.set(10, 16, 22);
+        const fill = new THREE.DirectionalLight("#e4eef6", 0.65);
+        fill.position.set(-14, 8, 12);
+        snapScene.add(hemi, key, fill);
+
+        const prevParent = targetV.group.parent;
+        const prevVis = targetV.group.visible;
+        const prevPos = targetV.group.position.clone();
+        const prevRot = targetV.group.rotation.clone();
+        targetV.group.visible = true;
+        targetV.group.position.set(0, 0, 1.15);
+        targetV.group.rotation.set(0, 0, 0);
+        snapScene.add(targetV.group);
+
+        const snapCam = new THREE.OrthographicCamera(-12.2, 12.2, 4.95, -0.35, 0.1, 60);
+        snapCam.position.set(0, 3.1, 20);
+        snapCam.lookAt(0, 1.75, 0);
+
+        const prevTarget = renderer.getRenderTarget();
+        const prevClearCol = new THREE.Color();
+        renderer.getClearColor(prevClearCol);
+        const prevClearAlpha = renderer.getClearAlpha();
+        const prevTone = renderer.toneMapping;
+        const prevExp = renderer.toneMappingExposure;
+
+        renderer.toneMapping = THREE.NoToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        renderer.setRenderTarget(rt);
+        renderer.setClearColor(0x000000, 0);
+        renderer.clear(true, true, true);
+        renderer.render(snapScene, snapCam);
+
+        const buf = new Uint8Array(W * H * 4);
+        renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+
+        // Restore train & renderer immediately
+        if (prevParent) prevParent.add(targetV.group);
+        targetV.group.visible = prevVis;
+        targetV.group.position.copy(prevPos);
+        targetV.group.rotation.copy(prevRot);
+        renderer.setRenderTarget(prevTarget);
+        renderer.setClearColor(prevClearCol, prevClearAlpha);
+        renderer.toneMapping = prevTone;
+        renderer.toneMappingExposure = prevExp;
+        rt.dispose();
+
+        // Flip Y & apply sRGB LUT for warm faithful paper colors
+        const c2d = document.createElement("canvas");
+        c2d.width = W;
+        c2d.height = H;
+        const ctx = c2d.getContext("2d");
+        const img = ctx.createImageData(W, H);
+        const dst = img.data;
+        const lut = new Uint8Array(256);
+        for (let k = 0; k < 256; k++) lut[k] = Math.min(255, Math.round(Math.pow(k / 255, 1 / 2.2) * 255));
+        for (let y = 0; y < H; y++) {
+          const srcRow = (H - 1 - y) * W * 4;
+          const dstRow = y * W * 4;
+          for (let x = 0; x < W * 4; x += 4) {
+            const a = buf[srcRow + x + 3];
+            dst[dstRow + x] = a > 0 ? lut[buf[srcRow + x]] : 0;
+            dst[dstRow + x + 1] = a > 0 ? lut[buf[srcRow + x + 1]] : 0;
+            dst[dstRow + x + 2] = a > 0 ? lut[buf[srcRow + x + 2]] : 0;
+            dst[dstRow + x + 3] = a;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+        const url = c2d.toDataURL("image/png");
+        _trainSpriteCache[targetV.id] = url;
+        return url;
+      } catch (err) {
+        console.warn("captureTrainSprite failed:", err);
+        return "";
+      }
+    };
 
     // Grand Heritage Railway Station sits BEHIND the railway track (z = -36.5) so the train runs IN FRONT of it!
     // 4 GENUINELY DISTINCT architectural silhouettes that morph when the matching train approaches!
@@ -13404,6 +13500,7 @@
       setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera, resolveGodzilla, skipGodzillaToTyping, resolveRiverFall,
       triggerPrincipalPatrol, resolvePrincipalPatrol,
       getNightVisionState, activateAlienGuideLight,
+      captureTrainSprite, getActiveTrainId: () => getTrainVariant()?.id || "enoden",
     };
     return _activeInstance;
   }

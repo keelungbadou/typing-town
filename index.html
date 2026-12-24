@@ -826,75 +826,85 @@
     </div>
   </div>
 
-  <!-- Papercraft Train Travel Loading Curtain (shown during town visit / return transitions) -->
+  <!-- Layered Papercraft Train Travel Loading Curtain (reuses real 3D papercraft train models!) -->
   <div id="trainTripOverlay" class="tt-train-overlay hidden" role="status" aria-live="polite" aria-label="搭火車前往中">
     <div class="tt-train-card">
-      <div class="tt-train-stage" aria-hidden="true">
-        <div class="tt-train-hills"></div>
-        <div class="tt-train-trees">
-          <span>🌲</span><span>🌳</span><span>🌸</span><span>🌲</span><span>🌳</span><span>🌼</span>
-          <span>🌲</span><span>🌳</span><span>🌸</span><span>🌲</span><span>🌳</span><span>🌼</span>
+      <div id="trainTripStage" class="tt-train-stage is-tour" aria-hidden="true">
+        <!-- Layered die-cut paper clouds -->
+        <div class="tt-train-clouds">
+          <span class="tt-pcloud c1"></span>
+          <span class="tt-pcloud c2"></span>
+          <span class="tt-pcloud c3"></span>
         </div>
+        <!-- Layered cut-paper back & front hills -->
+        <div class="tt-train-hills-back"></div>
+        <div class="tt-train-hills"></div>
+        <!-- Die-cut papercraft tree row -->
+        <div class="tt-train-trees">
+          <svg class="tt-ptree-strip" viewBox="0 0 420 56" width="420" height="56">
+            <g stroke="#fffdf7" stroke-width="2" stroke-linejoin="round">
+              <polygon points="24,8 8,44 40,44" fill="#5e8c6a" />
+              <polygon points="24,18 11,46 37,46" fill="#4f7c5b" />
+              <rect x="21" y="44" width="6" height="10" fill="#7c5a40" stroke="none" />
+              <circle cx="88" cy="24" r="15" fill="#e9a9b5" />
+              <circle cx="78" cy="30" r="11" fill="#e299a8" />
+              <circle cx="98" cy="30" r="11" fill="#f0bac4" />
+              <rect x="85" y="38" width="6" height="16" fill="#7c5a40" stroke="none" />
+              <polygon points="154,12 138,45 170,45" fill="#6f9c73" />
+              <rect x="151" y="45" width="6" height="9" fill="#7c5a40" stroke="none" />
+              <circle cx="222" cy="26" r="14" fill="#82ab73" />
+              <circle cx="212" cy="31" r="10" fill="#6f9b62" />
+              <circle cx="232" cy="31" r="10" fill="#94bc85" />
+              <rect x="219" y="39" width="6" height="15" fill="#7c5a40" stroke="none" />
+              <polygon points="292,6 274,45 310,45" fill="#4c7a5b" />
+              <polygon points="292,18 278,46 306,46" fill="#3f6c4f" />
+              <rect x="289" y="45" width="6" height="9" fill="#7c5a40" stroke="none" />
+              <circle cx="362" cy="25" r="14" fill="#efc373" />
+              <circle cx="352" cy="31" r="10" fill="#e2b15d" />
+              <circle cx="372" cy="31" r="10" fill="#f5d18c" />
+              <rect x="359" y="39" width="6" height="15" fill="#7c5a40" stroke="none" />
+            </g>
+          </svg>
+          <svg class="tt-ptree-strip" viewBox="0 0 420 56" width="420" height="56">
+            <g stroke="#fffdf7" stroke-width="2" stroke-linejoin="round">
+              <polygon points="24,8 8,44 40,44" fill="#5e8c6a" />
+              <polygon points="24,18 11,46 37,46" fill="#4f7c5b" />
+              <rect x="21" y="44" width="6" height="10" fill="#7c5a40" stroke="none" />
+              <circle cx="88" cy="24" r="15" fill="#e9a9b5" />
+              <circle cx="78" cy="30" r="11" fill="#e299a8" />
+              <circle cx="98" cy="30" r="11" fill="#f0bac4" />
+              <rect x="85" y="38" width="6" height="16" fill="#7c5a40" stroke="none" />
+              <polygon points="154,12 138,45 170,45" fill="#6f9c73" />
+              <rect x="151" y="45" width="6" height="9" fill="#7c5a40" stroke="none" />
+              <circle cx="222" cy="26" r="14" fill="#82ab73" />
+              <circle cx="212" cy="31" r="10" fill="#6f9b62" />
+              <circle cx="232" cy="31" r="10" fill="#94bc85" />
+              <rect x="219" y="39" width="6" height="15" fill="#7c5a40" stroke="none" />
+              <polygon points="292,6 274,45 310,45" fill="#4c7a5b" />
+              <polygon points="292,18 278,46 306,46" fill="#3f6c4f" />
+              <rect x="289" y="45" width="6" height="9" fill="#7c5a40" stroke="none" />
+              <circle cx="362" cy="25" r="14" fill="#efc373" />
+              <circle cx="352" cy="31" r="10" fill="#e2b15d" />
+              <circle cx="372" cy="31" r="10" fill="#f5d18c" />
+              <rect x="359" y="39" width="6" height="15" fill="#7c5a40" stroke="none" />
+            </g>
+          </svg>
+        </div>
+        <!-- Existing 3D Papercraft Train Snapshot (exact match to ticket type!) -->
         <div class="tt-train-vehicle">
-          <div class="tt-train-steam">
+          <div id="trainTripSteam" class="tt-train-steam">
             <span class="tt-puff p1"></span>
             <span class="tt-puff p2"></span>
             <span class="tt-puff p3"></span>
           </div>
-          <svg class="tt-train-svg" viewBox="0 0 260 88" width="260" height="88">
-            <!-- Passenger Car 2 -->
-            <g transform="translate(8,22)">
-              <rect x="0" y="10" width="66" height="36" rx="7" fill="#3a7d66" stroke="#244f40" stroke-width="2.5" />
-              <rect x="-2" y="6" width="70" height="7" rx="3.5" fill="#f7eed9" stroke="#244f40" stroke-width="2" />
-              <rect x="9" y="18" width="14" height="13" rx="3" fill="#fff7d6" stroke="#244f40" stroke-width="1.8" />
-              <rect x="27" y="18" width="14" height="13" rx="3" fill="#fff7d6" stroke="#244f40" stroke-width="1.8" />
-              <rect x="45" y="18" width="14" height="13" rx="3" fill="#fff7d6" stroke="#244f40" stroke-width="1.8" />
-              <rect x="0" y="36" width="66" height="5" fill="#e6b85c" />
-              <circle class="tt-wheel" cx="16" cy="49" r="8" fill="#3f362e" stroke="#f7eed9" stroke-width="2.5" />
-              <circle class="tt-wheel" cx="50" cy="49" r="8" fill="#3f362e" stroke="#f7eed9" stroke-width="2.5" />
-            </g>
-            <!-- Coupler 1 -->
-            <rect x="74" y="54" width="10" height="4" rx="2" fill="#2f2720" />
-            <!-- Passenger Car 1 -->
-            <g transform="translate(84,22)">
-              <rect x="0" y="10" width="66" height="36" rx="7" fill="#d96b43" stroke="#7a321a" stroke-width="2.5" />
-              <rect x="-2" y="6" width="70" height="7" rx="3.5" fill="#f7eed9" stroke="#7a321a" stroke-width="2" />
-              <rect x="9" y="18" width="14" height="13" rx="3" fill="#fff7d6" stroke="#7a321a" stroke-width="1.8" />
-              <rect x="27" y="18" width="14" height="13" rx="3" fill="#fff7d6" stroke="#7a321a" stroke-width="1.8" />
-              <rect x="45" y="18" width="14" height="13" rx="3" fill="#fff7d6" stroke="#7a321a" stroke-width="1.8" />
-              <rect x="0" y="36" width="66" height="5" fill="#f6d57a" />
-              <circle class="tt-wheel" cx="16" cy="49" r="8" fill="#3f362e" stroke="#f7eed9" stroke-width="2.5" />
-              <circle class="tt-wheel" cx="50" cy="49" r="8" fill="#3f362e" stroke="#f7eed9" stroke-width="2.5" />
-            </g>
-            <!-- Coupler 2 -->
-            <rect x="150" y="54" width="10" height="4" rx="2" fill="#2f2720" />
-            <!-- Locomotive -->
-            <g transform="translate(160,12)">
-              <!-- Chimney -->
-              <rect x="58" y="2" width="13" height="20" rx="3" fill="#2f2720" stroke="#1d1814" stroke-width="2" />
-              <rect x="55" y="0" width="19" height="6" rx="2.5" fill="#e6b85c" stroke="#1d1814" stroke-width="1.8" />
-              <!-- Boiler -->
-              <rect x="28" y="20" width="52" height="34" rx="8" fill="#c43b31" stroke="#6b1d17" stroke-width="2.5" />
-              <rect x="28" y="42" width="52" height="6" fill="#f6d57a" />
-              <!-- Cab -->
-              <rect x="0" y="8" width="34" height="48" rx="6" fill="#2c5e4f" stroke="#1b3c32" stroke-width="2.5" />
-              <rect x="-3" y="4" width="40" height="7" rx="3.5" fill="#f7eed9" stroke="#1b3c32" stroke-width="2" />
-              <rect x="7" y="16" width="20" height="16" rx="3.5" fill="#fff7d6" stroke="#1b3c32" stroke-width="2" />
-              <!-- Headlight & Cowcatcher -->
-              <circle cx="81" cy="31" r="5" fill="#ffe580" stroke="#6b1d17" stroke-width="1.8" />
-              <polygon points="78,56 92,56 80,44" fill="#e6b85c" stroke="#6b1d17" stroke-width="2" />
-              <!-- Wheels -->
-              <circle class="tt-wheel" cx="17" cy="59" r="10" fill="#3f362e" stroke="#f6d57a" stroke-width="2.8" />
-              <circle class="tt-wheel" cx="46" cy="60" r="8.5" fill="#3f362e" stroke="#f7eed9" stroke-width="2.5" />
-              <circle class="tt-wheel" cx="68" cy="60" r="8.5" fill="#3f362e" stroke="#f7eed9" stroke-width="2.5" />
-            </g>
-          </svg>
+          <img id="trainTripImg" class="tt-train-sprite" alt="" />
         </div>
         <div class="tt-train-rail">
           <div class="tt-train-sleepers"></div>
         </div>
       </div>
-      <div id="trainTripTitle" class="tt-train-title">🚂 正搭乘紙雕列車出發中…</div>
+      <div id="trainTripBadge" class="tt-train-badge">🚂 搭乘觀光列車</div>
+      <div id="trainTripTitle" class="tt-train-title">前往同學的小鎮</div>
       <div id="trainTripSub" class="tt-train-sub">🎫 檢票進站中…</div>
       <div class="tt-train-bar">
         <div id="trainTripBarFill" class="tt-train-bar-fill" style="width: 12%;"></div>

@@ -1993,11 +1993,62 @@ function setTrainTripProgress(pct, subText = "") {
   if (subText && $("trainTripSub")) $("trainTripSub").textContent = subText;
 }
 
-function showTrainTripOverlay(titleText, subText = "🎫 檢票進站中…") {
+const TRAIN_TRIP_META = {
+  local:   { key: "local",   label: "區間車",   emoji: "🚃", variantId: "enoden",     hasSteam: false, speedCls: "is-local" },
+  express: { key: "express", label: "自強號",   emoji: "🚄", variantId: "freight",    hasSteam: true,  speedCls: "is-express" },
+  tour:    { key: "tour",    label: "觀光列車", emoji: "🚂", variantId: "steam",      hasSteam: true,  speedCls: "is-tour" },
+  hsr:     { key: "hsr",     label: "高鐵",     emoji: "🚅", variantId: "shinkansen", hasSteam: false, speedCls: "is-hsr" },
+};
+const TICKET_ID_TO_TRAIN_KEY = {
+  local_ticket: "local",
+  express_ticket: "express",
+  tour_ticket: "tour",
+  hsr_ticket: "hsr",
+};
+const TRAIN_TYPE_ORDER = ["local", "express", "tour", "hsr"];
+
+function getActiveTrainMeta() {
+  let key = profile?.lastTrainType || "";
+  if (!TRAIN_TRIP_META[key] && profile?.uid) {
+    try { key = localStorage.getItem(`tt_train_type_${profile.uid}`) || ""; } catch {}
+  }
+  if (!TRAIN_TRIP_META[key]) {
+    const curVariant = plaza?.getActiveTrainId?.();
+    const byVar = Object.values(TRAIN_TRIP_META).find((m) => m.variantId === curVariant);
+    key = byVar ? byVar.key : "tour";
+  }
+  return TRAIN_TRIP_META[key] || TRAIN_TRIP_META.tour;
+}
+
+function setActiveTrainType(key) {
+  if (!TRAIN_TRIP_META[key]) return;
+  if (profile) {
+    profile.lastTrainType = key;
+    try { localStorage.setItem(`tt_train_type_${profile.uid}`, key); } catch {}
+  }
+}
+
+function formatTrainTripTitleHtml(destName, isReturn = false) {
+  if (isReturn) return "返回自己的小鎮";
+  return `前往 <span class="tt-train-dest">「${escapeHtml(destName || "同學")}」</span> 的小鎮`;
+}
+
+function showTrainTripOverlay(destName, subText = "🎫 檢票進站中…", isReturn = false) {
   const ov = $("trainTripOverlay");
   if (!ov) return;
   if (trainTripTrickleTimer) { clearInterval(trainTripTrickleTimer); trainTripTrickleTimer = 0; }
-  if ($("trainTripTitle")) $("trainTripTitle").textContent = titleText;
+  const meta = getActiveTrainMeta();
+  const stage = $("trainTripStage");
+  if (stage) {
+    stage.classList.remove("is-local", "is-express", "is-tour", "is-hsr");
+    stage.classList.add(meta.speedCls);
+  }
+  $("trainTripSteam")?.classList.toggle("hidden", !meta.hasSteam);
+  const spriteUrl = plaza?.captureTrainSprite?.(meta.variantId);
+  const imgEl = $("trainTripImg");
+  if (imgEl && spriteUrl) imgEl.src = spriteUrl;
+  if ($("trainTripBadge")) $("trainTripBadge").textContent = `${meta.emoji} 搭乘${meta.label}`;
+  if ($("trainTripTitle")) $("trainTripTitle").innerHTML = formatTrainTripTitleHtml(destName, isReturn);
   setTrainTripProgress(12, subText);
   ov.classList.remove("hidden", "is-fadeout");
   trainTripTrickleTimer = setInterval(() => {
@@ -2050,7 +2101,7 @@ async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = 
     $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
   }
   const startedAt = Date.now();
-  showTrainTripOverlay(`🚂 正搭乘紙雕列車前往「${fallbackName}」的小鎮…`, "🎫 檢票進站中…");
+  showTrainTripOverlay(fallbackName, "🎫 檢票進站中…", false);
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   try {
     const town = await fetchPlayerTown(targetUid);
@@ -2060,7 +2111,7 @@ async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = 
       return;
     }
     if ($("trainTripTitle")) {
-      $("trainTripTitle").textContent = `🚂 正搭乘紙雕列車前往「${town.displayName || fallbackName}」的小鎮…`;
+      $("trainTripTitle").innerHTML = formatTrainTripTitleHtml(town.displayName || fallbackName, false);
     }
     town.farmPlots = normalizeFarmPlots(town.farmPlots);
     town.unlockedPlots = normalizeUnlockedPlots(town.unlockedPlots, town.unlockedFarmPlots);
@@ -2095,7 +2146,7 @@ async function exitVisitMode() {
   const startedAt = Date.now();
   try {
     closeFieldPlotModal();
-    showTrainTripOverlay("🚂 正搭乘紙雕列車返回自己的小鎮…", "🎫 準備發車回家囉…");
+    showTrainTripOverlay("", "🎫 準備發車回家囉…", true);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     visitingPlayer = null;
     updateVisitUi();
@@ -3202,11 +3253,20 @@ async function prepareStationView(filterText = "") {
   if (banner) {
     const tk = profile?.visitTickets || 0;
     const isAdmin = profile?.role === "admin";
-    banner.textContent = isAdmin
-      ? "🎫 管理員免車票：直接點同學名字就能搭車出發！"
-      : tk > 0
-        ? `🎫 剩餘參訪次數：${tk} 次（直接點同學名字就能搭車出發！）`
-        : "🎫 剩餘參訪次數：0 次（請先到「🛍️ 商店」打字買車票！）";
+    const tMeta = getActiveTrainMeta();
+    if (isAdmin) {
+      banner.innerHTML = `🎫 管理員免車票：點同學即可出發 <button type="button" id="btnCycleAdminTrain" class="tt-station-train-pill" title="點擊切換搭乘車種">${tMeta.emoji} ${tMeta.label} ↻</button>`;
+      $("btnCycleAdminTrain")?.addEventListener("click", () => {
+        const idx = TRAIN_TYPE_ORDER.indexOf(tMeta.key);
+        const nextKey = TRAIN_TYPE_ORDER[(idx + 1) % TRAIN_TYPE_ORDER.length];
+        setActiveTrainType(nextKey);
+        prepareStationView(filterText);
+      });
+    } else if (tk > 0) {
+      banner.textContent = `🎫 剩餘參訪：${tk} 次｜目前車種：${tMeta.emoji} ${tMeta.label}`;
+    } else {
+      banner.textContent = "🎫 剩餘參訪：0 次（請先到「🛍️ 商店」打字買車票！）";
+    }
   }
   if (fb) { fb.textContent = ""; fb.classList.remove("is-err"); }
   const dir = await fetchDirectory(profile);
@@ -4153,6 +4213,8 @@ async function handleShopTypingSubmit(rawValue) {
   if (!isAdmin) profile.coins -= item.price;
   if (item.visits) {
     profile.visitTickets = (profile.visitTickets || 0) + Number(item.visits || 1);
+    const boughtTrainKey = TICKET_ID_TO_TRAIN_KEY[item.id];
+    if (boughtTrainKey) setActiveTrainType(boughtTrainKey);
     await saveProfile(profile);
     renderHud();
     renderPortrait(activeLandmark, "happy");
