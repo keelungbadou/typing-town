@@ -5051,6 +5051,21 @@ body.zhuyin-on .tt-goal-chars.is-long {
 .plaza-ufo-bubble.is-principal-bubble {
   border-color: rgba(131, 31, 59, 0.48) !important;
 }
+.tt-pop-theater-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.tt-pop-theater-row .tt-pop-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tt-pop-theater-go {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 6px 10px !important;
+}
 @keyframes tt-train-chug {
   0% { transform: translateX(-50%) translateY(0); }
   100% { transform: translateX(-50%) translateY(-2.5px); }

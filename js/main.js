@@ -483,6 +483,7 @@ function renderHud() {
   if ($("btnAdminPerfPanel")) $("btnAdminPerfPanel").classList.toggle("hidden", !isAdmin);
   if ($("pfPresetTier") && $("pfPresetTier").value !== perfOverride) $("pfPresetTier").value = perfOverride;
   if ($("adminGradeRow")) $("adminGradeRow").classList.toggle("hidden", !isAdmin);
+  if ($("adminTheaterRow")) $("adminTheaterRow").classList.toggle("hidden", !isAdmin || Boolean(visitingPlayer));
   if ($("selAdminGrade")) {
     const pgStr = String(getAdminPreviewGrade());
     if ($("selAdminGrade").value !== pgStr) $("selAdminGrade").value = pgStr;
@@ -1826,6 +1827,7 @@ function updateVisitUi() {
     $(id)?.classList.toggle("hidden", isVisiting);
   });
   $("btnAdminPanelLink")?.classList.toggle("hidden", isVisiting || profile?.role !== "admin");
+  $("adminTheaterRow")?.classList.toggle("hidden", isVisiting || profile?.role !== "admin");
   const layer = $("buildingMarkersLayer");
   if (layer) layer.classList.toggle("hidden", isVisiting);
 }
@@ -6857,6 +6859,27 @@ function bindEvents() {
     plaza?.applyCustomPerfConfig?.(patch);
   };
   $("btnAdminPerfPanel")?.addEventListener("click", openPerfPanel);
+  $("btnAdminPlayTheater")?.addEventListener("click", () => {
+    if (profile?.role !== "admin") return;
+    if (visitingPlayer) {
+      showToast("👀 參訪別人小鎮時無法觸發劇場喔，請先回自己小鎮！");
+      return;
+    }
+    const sel = $("selAdminTheater");
+    const theaterId = sel?.value || "principal";
+    const label = sel?.options?.[sel.selectedIndex]?.textContent || "小鎮劇場";
+    closeAllFloatingPanels();
+    if (panelOpen) closeTypingPanel();
+    closeFieldPlotModal();
+    closeRentModal();
+    closeAlienGuideDealDock();
+    const started = plaza?.triggerTheater?.(theaterId, true);
+    if (started) {
+      showToast(`🎬 立即演出：${label}！`, 2600);
+    } else {
+      showToast("🎭 目前已有演出或事件進行中，請等這場結束再試喔！", 3000);
+    }
+  });
   $("btnClosePerfPanel")?.addEventListener("click", closePerfPanel);
   const PERF_ID_KEY = {
     pfDpr: "dpr",

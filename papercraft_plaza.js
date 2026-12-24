@@ -8893,7 +8893,10 @@
         if (trainState === "quake_stop") trainState = "run";
       }
       theaterEvent = null;
-      nextTheaterIdx = (THEATER_CATALOG.findIndex((c) => c.id === tv.id) + 1 + Math.floor(Math.random() * (THEATER_CATALOG.length - 1))) % THEATER_CATALOG.length;
+      const curIdx = THEATER_CATALOG.findIndex((c) => c.id === tv.id);
+      nextTheaterIdx = curIdx >= 0
+        ? (curIdx + 1) % THEATER_CATALOG.length
+        : Math.floor(Math.random() * THEATER_CATALOG.length);
       nextGodzillaAt = performance.now() * 0.001 + 600 + Math.random() * 300;
       syncTimeCountdownTitle();
     };
@@ -9072,7 +9075,7 @@
     };
 
     const triggerPrincipalPatrol = () => {
-      if (principalEvent || godzillaEvent || theaterEvent || alienVisit || playerRiverFall || playerTrainLaunch || editMode || hideDolls || dolls.length === 0) return;
+      if (principalEvent || godzillaEvent || theaterEvent || alienVisit || playerRiverFall || playerTrainLaunch || editMode || hideDolls || dolls.length === 0) return false;
       dismissRally(false);
       dismissWardRally(false);
       gameMoveActive = false;
@@ -9140,6 +9143,7 @@
       playPaperSfx("alert");
       syncTimeCountdownTitle(true);
       wake();
+      return true;
     };
 
     const resolvePrincipalPatrol = (outcome, customMsg = "") => {
@@ -9183,12 +9187,12 @@
       wake();
     };
 
-    const triggerTheater = (id) => {
+    const triggerTheater = (id, forceAllow = false) => {
       if (!id) id = THEATER_CATALOG[nextTheaterIdx]?.id || (isGameMode ? "principal" : "godzilla");
-      if (id === "principal") { triggerPrincipalPatrol(); return; }
-      if (id === "godzilla") { triggerGodzilla(); return; }
-      if (isGameMode) return;
-      if (principalEvent || godzillaEvent || theaterEvent || alienVisit || editMode || hideDolls || dolls.length === 0) return;
+      if (id === "principal") return Boolean(triggerPrincipalPatrol());
+      if (id === "godzilla") return Boolean(triggerGodzilla());
+      if (isGameMode && !forceAllow) return false;
+      if (principalEvent || godzillaEvent || theaterEvent || alienVisit || playerRiverFall || playerTrainLaunch || editMode || hideDolls || dolls.length === 0) return false;
       dismissRally(false);
       dismissWardRally(false);
 
@@ -9627,6 +9631,8 @@
         anchorPos: new THREE.Vector3(0, 6.5, 2.0),
       };
       syncTimeCountdownTitle();
+      wake();
+      return true;
     };
 
     const cleanupGodzilla = () => {
@@ -9673,7 +9679,7 @@
     };
 
     const triggerGodzilla = () => {
-      if (godzillaEvent || alienVisit || editMode || hideDolls || dolls.length === 0) return;
+      if (principalEvent || godzillaEvent || theaterEvent || alienVisit || playerRiverFall || playerTrainLaunch || editMode || hideDolls || dolls.length === 0) return false;
       dismissRally(false);
       dismissWardRally(false);
       const gzMesh = createGodzillaMesh();
@@ -9792,6 +9798,8 @@
         try { opts.onGodzillaTheaterState("playing"); } catch {}
       }
       syncTimeCountdownTitle();
+      wake();
+      return true;
     };
 
     let lastFramePacedMs = 0;
