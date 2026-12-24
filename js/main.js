@@ -1923,7 +1923,68 @@ function resolveBlankGlossZh(mainReply, typingGoal) {
   return "";
 }
 
-function applyDialoguePayload(data) {
+const SKIP_GOAL_COSTS = [3, 6, 10];
+const PENDING_DLG_STORAGE_KEY = "tt_pending_dialogue_v1";
+const SKIP_STREAK_STORAGE_KEY = "tt_skip_goal_streak_v1";
+let skipGoalStreak = (() => {
+  try { return Math.max(0, Math.floor(Number(sessionStorage.getItem(SKIP_STREAK_STORAGE_KEY) || 0))); }
+  catch { return 0; }
+})();
+const pendingDialogueByZone = (() => {
+  try {
+    const raw = sessionStorage.getItem(PENDING_DLG_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+})();
+
+function persistPendingDialogueMap() {
+  try { sessionStorage.setItem(PENDING_DLG_STORAGE_KEY, JSON.stringify(pendingDialogueByZone)); } catch {}
+}
+
+function setSkipGoalStreak(next) {
+  skipGoalStreak = Math.max(0, Math.floor(Number(next) || 0));
+  try { sessionStorage.setItem(SKIP_STREAK_STORAGE_KEY, String(skipGoalStreak)); } catch {}
+  syncSkipGoalBtnUi();
+}
+
+function getSkipGoalCost() {
+  if (profile?.role === "admin") return 0;
+  return SKIP_GOAL_COSTS[Math.min(skipGoalStreak, SKIP_GOAL_COSTS.length - 1)];
+}
+
+function syncSkipGoalBtnUi() {
+  const btn = $("btnSkipGoal");
+  if (!btn) return;
+  const cost = getSkipGoalCost();
+  const label = cost > 0 ? `換一題 (${cost}🪙)` : "換一題";
+  btn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg> ${label}`;
+  btn.title = cost > 0
+    ? `換一題需花費 ${cost} 🪙（點「💡 提示」免費喔！）`
+    : "換一題（管理員免費）";
+}
+
+function savePendingDialogue(zoneKey, payload, lang, grade, hintLevel = 0) {
+  if (!zoneKey || !payload?.npcReply) return;
+  pendingDialogueByZone[zoneKey] = {
+    uid: profile?.uid || "",
+    payload,
+    lang,
+    grade,
+    hintLevel: Math.max(0, Math.min(2, Number(hintLevel) || 0)),
+  };
+  persistPendingDialogueMap();
+}
+
+function clearPendingDialogue(zoneKey) {
+  if (!zoneKey || !(zoneKey in pendingDialogueByZone)) return;
+  delete pendingDialogueByZone[zoneKey];
+  persistPendingDialogueMap();
+}
+
+function applyDialoguePayload(data, { preserveHintLevel = false } = {}) {
   const mainReply = String(data.npcReply || "");
   const zhEl = $("npcReplyZh");
   const blankGloss = resolveBlankGlossZh(mainReply, data.typingGoal);
@@ -1945,7 +2006,11 @@ function applyDialoguePayload(data) {
   }
 
   currentGoal = data.typingGoal || null;
-  goalHintLevel = 0;
+  if (!preserveHintLevel) goalHintLevel = 0;
+  if (activeLandmark) {
+    savePendingDialogue(activeLandmark.key, data, activeChatLang, getEffectiveGrade(), goalHintLevel);
+  }
+  syncSkipGoalBtnUi();
   if (activeLandmark && currentGoal?.sentence) {
     const gk = activeLandmark.key;
     if (!recentGoalsByZone[gk]) recentGoalsByZone[gk] = [];
@@ -3035,12 +3100,28 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   $("npcBonusTip").classList.add("hidden");
   setFeedback("");
 
-  // 開店一開始直接使用內建句庫與預設練習句，不消耗 AI 額度且零延遲！
-  activeChatLang = resolveTurnLang(0);
-  syncDlgLangUi();
+  // 開店優先恢復該店尚未答完的原題（防止關視窗重進免費洗題！）
   const openGrade = getEffectiveGrade();
   await ensureGradeQuestionBanks(openGrade).catch(() => false);
   if (!panelOpen || activeLandmark !== landmark) return;
+  const savedPending = pendingDialogueByZone[landmark.key];
+  if (
+    savedPending &&
+    savedPending.uid === (profile?.uid || "") &&
+    savedPending.grade === openGrade &&
+    savedPending.payload?.npcReply
+  ) {
+    activeChatLang = savedPending.lang || resolveTurnLang(0);
+    syncDlgLangUi();
+    goalHintLevel = Math.max(0, Math.min(2, Number(savedPending.hintLevel || 0)));
+    applyDialoguePayload(savedPending.payload, { preserveHintLevel: true });
+    renderPortrait(landmark, "happy");
+    if (autoTab === "chat" && !isTouchDevice) setTimeout(() => $("typingInput")?.focus(), 40);
+    return;
+  }
+
+  activeChatLang = resolveTurnLang(0);
+  syncDlgLangUi();
   if (isFullAiModeActive()) {
     $("npcReplyText").textContent = "✨ 導師正在準備題目…";
     $("goalBox")?.classList.add("hidden");
@@ -3060,6 +3141,42 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   }
   renderPortrait(landmark, "happy");
   if (autoTab === "chat" && !isTouchDevice) setTimeout(() => $("typingInput")?.focus(), 40);
+}
+
+async function performSkipGoal(reqLandmark = activeLandmark, reqSeq = null) {
+  if (!reqLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS) return;
+  const cost = getSkipGoalCost();
+  if (cost > 0 && (profile?.coins || 0) < cost) {
+    setFeedback(`金幣不夠換題喔（需要 ${cost} 🪙）！點「💡 提示」免費，看參考答案照打一樣可以過關賺金幣喔！`, true);
+    return;
+  }
+  if (cost > 0) {
+    profile.coins = Math.max(0, (profile.coins || 0) - cost);
+    setSkipGoalStreak(skipGoalStreak + 1);
+    renderHud();
+    saveProfile(profile).catch(() => {});
+  }
+  const nextSkipLang = rollLangByGrade();
+  const nextPayload = isFullAiModeActive()
+    ? await fetchNpcDialogue(reqLandmark, "", nextSkipLang)
+    : buildLocalFallbackReply({
+        landmark: reqLandmark,
+        lang: nextSkipLang,
+        difficulty: getAutoDifficulty(),
+        grade: getEffectiveGrade(),
+        weakChars: getTopWeakChars(3),
+      });
+  if (!panelOpen || activeLandmark !== reqLandmark) return;
+  if (reqSeq !== null && reqSeq !== chatReqSeq) return;
+  activeChatLang = nextSkipLang;
+  syncDlgLangUi();
+  applyDialoguePayload(nextPayload);
+  if ($("typingInput")) $("typingInput").value = "";
+  if (cost > 0) {
+    setFeedback(`已花費 ${cost} 🪙 換一題新的！（下次換題需 ${getSkipGoalCost()} 🪙，點「💡 提示」免費喔～）`);
+  } else {
+    setFeedback("已幫你換一題新的囉！");
+  }
 }
 
 function closeTypingPanel() {
@@ -3137,23 +3254,9 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const lang = activeChatLang || profile.lang || "zh";
   const hasGoal = Boolean(currentGoal && currentGoal.sentence);
 
-  // 若學生卡關想跳過目前題目，可打「換一句／換一題／跳過」直接換新題（AI 全開時也由 AI 出題！）
+  // 若學生卡關想跳過目前題目，打「換一句／換一題／跳過」走與按鈕相同的收費換題機制
   if (val === "換一句" || val === "換一題" || val === "跳過") {
-    const nextSkipLang = rollLangByGrade();
-    const nextPayload = isFullAiModeActive()
-      ? await fetchNpcDialogue(activeLandmark, "", nextSkipLang)
-      : buildLocalFallbackReply({
-          landmark: activeLandmark,
-          lang: nextSkipLang,
-          difficulty: lv,
-          grade: getEffectiveGrade(),
-          weakChars: getTopWeakChars(3),
-        });
-    if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
-    activeChatLang = nextSkipLang;
-    syncDlgLangUi();
-    applyDialoguePayload(nextPayload);
-    setFeedback("已幫你換一題新的囉！");
+    await performSkipGoal(reqLandmark, mySeq);
     return;
   }
 
@@ -3496,12 +3599,14 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
     });
   }
   if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
+  setSkipGoalStreak(0);
   activeChatLang = nextTurnLang;
   syncDlgLangUi();
   pushHistory(reqLandmark.key, "assistant", payload.npcReply);
   applyDialoguePayload(payload);
   shopChatTurns += 1;
   if (shopChatTurns >= MAX_SHOP_CHAT_TURNS) {
+    clearPendingDialogue(reqLandmark.key);
     if ($("typingInput")) $("typingInput").disabled = true;
     if ($("btnSubmitTyping")) $("btnSubmitTyping").disabled = true;
     const hasShopNow = Array.isArray(reqLandmark.shopItems) && reqLandmark.shopItems.length > 0;
@@ -5189,6 +5294,10 @@ function bindEvents() {
   $("btnGoalHint")?.addEventListener("click", () => {
     if (!currentGoal || !activeLandmark) return;
     goalHintLevel = Math.min(2, goalHintLevel + 1);
+    if (pendingDialogueByZone[activeLandmark.key]) {
+      pendingDialogueByZone[activeLandmark.key].hintLevel = goalHintLevel;
+      persistPendingDialogueMap();
+    }
     renderGoalSentence($("typingInput")?.value || "");
     if (goalHintLevel === 1) {
       setFeedback(currentGoal.hint ? "💡 已顯示解題提示！再想一想試試看～" : "💡 已給你第一個提示囉！再想一想試試看～");
@@ -5198,24 +5307,8 @@ function bindEvents() {
     if (!isTouchDevice) $("typingInput")?.focus();
   });
   $("btnSkipGoal")?.addEventListener("click", async () => {
-    if (!activeLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS) return;
-    const reqLm = activeLandmark;
-    const nextSkipLang = rollLangByGrade();
-    const nextPayload = isFullAiModeActive()
-      ? await fetchNpcDialogue(reqLm, "", nextSkipLang)
-      : buildLocalFallbackReply({
-          landmark: reqLm,
-          lang: nextSkipLang,
-          difficulty: getAutoDifficulty(),
-          grade: getEffectiveGrade(),
-          weakChars: getTopWeakChars(3),
-        });
-    if (!panelOpen || activeLandmark !== reqLm) return;
-    activeChatLang = nextSkipLang;
-    syncDlgLangUi();
-    applyDialoguePayload(nextPayload);
-    if ($("typingInput")) $("typingInput").value = "";
-    setFeedback("已幫你換一題新的囉！");
+    if (!activeLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS || isChatSubmitting) return;
+    await performSkipGoal(activeLandmark, null);
   });
   $("btnDoneToShop")?.addEventListener("click", () => switchDlgTab("shop"));
   $("btnDoneClose")?.addEventListener("click", closeTypingPanel);
