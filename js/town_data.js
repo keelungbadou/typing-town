@@ -679,7 +679,7 @@ export const ALL_SHOP_ITEMS = [
 
 // 自己蓋的建築採「打字推進營業進度＋每日每棟遞減收益」（比照種田模式，避免躺賺與狂刷金幣）
 export const RENT_COOLDOWN_SEC = 300; // 相容保留
-export const RENT_MAX_PER_TYPE = 2;
+export const RENT_MAX_PER_TYPE = 1;
 export const RENT_DIMINISH_TIERS = [
   { tier: "full", rentMult: 1.0, xpMult: 1.0, minCoins: 0, minXp: 0, label: "滿額 100%" },
   { tier: "half", rentMult: 0.5, xpMult: 1.0, minCoins: 0, minXp: 0, label: "半額 50%" },

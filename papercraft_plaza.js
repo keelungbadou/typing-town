@@ -6996,6 +6996,7 @@
       saveSceneEdits();
       selectedPropId = "";
       updateEditorUI();
+      if (typeof renderEditorPalette === "function") renderEditorPalette();
     };
 
     const addPropFromCatalog = (type, customPos = null) => {
@@ -7013,6 +7014,7 @@
       sceneEdits.added.push({ id, type, x: Number(nx.toFixed(2)), z: Number(nz.toFixed(2)), yaw: Number(yaw.toFixed(3)) });
       saveSceneEdits();
       if (editMode) selectProp(id);
+      if (typeof renderEditorPalette === "function") renderEditorPalette();
       return rec;
     };
 
@@ -7076,10 +7078,13 @@
           const ico = parts[0] || "";
           const name = parts.slice(1).join(" ") || def.label;
           const price = Number(priceMap[type] || 80);
-          const priceTag = isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`;
           const ri = rentMap[type];
-          const rentTag = ri ? `<span class="plaza-ed-rent">租+${ri.rent}/${ri.steps || 3}詞</span>` : "";
-          return `<button type="button" class="plaza-ed-add-btn" data-add-prop="${type}" title="新增${name}${ri ? `（打字 ${ri.steps || 3} 詞結算，首輪 +${ri.rent} 金幣、+${ri.xp} XP，每日每棟遞減）` : ""}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}${rentTag}</button>`;
+          const ownedBiz = Boolean(ri && Array.isArray(sceneEdits.added) && sceneEdits.added.some((a) => a && a.type === type));
+          const priceTag = ownedBiz
+            ? `<span class="plaza-ed-price">已蓋 1/1</span>`
+            : (isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`);
+          const rentTag = ri && !ownedBiz ? `<span class="plaza-ed-rent">租+${ri.rent}/${ri.steps || 3}詞</span>` : "";
+          return `<button type="button" class="plaza-ed-add-btn${ownedBiz ? " is-owned-cap" : ""}" data-add-prop="${type}" title="${ownedBiz ? `${name}（營業建築限蓋 1 間）` : `新增${name}${ri ? `（打字 ${ri.steps || 3} 詞結算，首輪 +${ri.rent} 金幣、+${ri.xp} XP，限蓋 1 間）` : ""}`}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}${rentTag}</button>`;
         }).join("");
       }
     };
@@ -7154,9 +7159,10 @@
         const type = btn.dataset.addProp;
         const nm = cleanDefName(PROP_CATALOG[type]);
         if (typeof opts.onRequestBuyProp === "function") {
-          const ok = opts.onRequestBuyProp(type, PROP_CATALOG[type]);
+          const res = opts.onRequestBuyProp(type, PROP_CATALOG[type]);
+          const ok = typeof res === "object" && res !== null ? Boolean(res.ok) : Boolean(res);
           if (!ok) {
-            setEdFb(`金幣不夠買「${nm}」喔！`, true);
+            setEdFb((typeof res === "object" && res?.error) ? res.error : `金幣不夠買「${nm}」喔！`, true);
             return;
           }
         }
@@ -7246,9 +7252,10 @@
             renderEditorPalette();
           }
           if (typeof opts.onRequestBuyProp === "function") {
-            const ok = opts.onRequestBuyProp(type, def);
+            const res = opts.onRequestBuyProp(type, def);
+            const ok = typeof res === "object" && res !== null ? Boolean(res.ok) : Boolean(res);
             if (!ok) {
-              setEdFb(`金幣不夠買「${hitName}」喔！`, true);
+              setEdFb((typeof res === "object" && res?.error) ? res.error : `金幣不夠買「${hitName}」喔！`, true);
               return;
             }
           }

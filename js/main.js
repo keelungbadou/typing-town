@@ -893,6 +893,11 @@ async function mountTown(visitTown = null) {
     },
     onRequestBuyProp: (type, def) => {
       if (isVisiting) return false;
+      if (BUILDING_RENT_MAP[type] && countUserBusinessBuilding(type) >= 1) {
+        const nm = BUILDING_RENT_MAP[type].nameZh || def?.label || type;
+        showToast(`🏠 「${nm}」每種營業建築限蓋 1 間，你已經蓋過囉！`, 2800);
+        return { ok: false, error: `「${nm}」每種營業建築限蓋 1 間喔！` };
+      }
       if (isAdmin) {
         showToast(`🛠️ 管理員免金幣擺放 ${def?.label || type}！可拖曳擺放，按「完成離開」返回`);
         return true;
@@ -900,7 +905,7 @@ async function mountTown(visitTown = null) {
       const price = Number(propPriceMap[type] || 80);
       if ((profile.coins || 0) < price) {
         showToast(`🪙 金幣不夠喔！需要 ${price} 金幣（目前 ${profile.coins || 0}）`);
-        return false;
+        return { ok: false, error: `金幣不夠買「${def?.label || type}」喔！` };
       }
       profile.coins -= price;
       saveProfile(profile);
@@ -948,14 +953,108 @@ function updateVisitUi() {
   if (layer) layer.classList.toggle("hidden", isVisiting);
 }
 
+function countUserBusinessBuilding(type, targetProfile = profile) {
+  const added = targetProfile?.sceneEdits?.added;
+  if (!Array.isArray(added) || !type) return 0;
+  let n = 0;
+  for (const prop of added) {
+    if (prop && prop.type === type) n += 1;
+  }
+  return n;
+}
+
+function enforceSingleBusinessBuildingLimit(p) {
+  const added = p?.sceneEdits?.added;
+  if (!Array.isArray(added) || !added.length) return null;
+  const priceMap = Object.fromEntries(DECOR_SHOP_ITEMS.map((d) => [d.type, d.price]));
+  const seen = new Set();
+  const kept = [];
+  const removed = [];
+  let refundCoins = 0;
+  for (const prop of added) {
+    if (prop && BUILDING_RENT_MAP[prop.type]) {
+      if (seen.has(prop.type)) {
+        removed.push(prop);
+        refundCoins += Math.max(0, Number(priceMap[prop.type] || 0));
+        if (prop.id && p.rentDaily) {
+          if (p.rentDaily.counts) delete p.rentDaily.counts[prop.id];
+          if (p.rentDaily.progress) delete p.rentDaily.progress[prop.id];
+        }
+        continue;
+      }
+      seen.add(prop.type);
+    }
+    kept.push(prop);
+  }
+  if (!removed.length) return null;
+  p.sceneEdits = { ...p.sceneEdits, added: kept };
+  p.coins = Math.max(0, Math.floor(Number(p.coins || 0))) + refundCoins;
+  return {
+    removedCount: removed.length,
+    refundCoins,
+    names: [...new Set(removed.map((r) => BUILDING_RENT_MAP[r.type]?.nameZh || r.type))],
+  };
+}
+
+let visitTransitioning = false;
+let trainTripTrickleTimer = 0;
+let trainTripPctCur = 0;
+
+function setTrainTripProgress(pct, subText = "") {
+  trainTripPctCur = Math.max(0, Math.min(100, Math.round(pct)));
+  if ($("trainTripBarFill")) $("trainTripBarFill").style.width = `${trainTripPctCur}%`;
+  if ($("trainTripPct")) $("trainTripPct").textContent = `${trainTripPctCur}%`;
+  if (subText && $("trainTripSub")) $("trainTripSub").textContent = subText;
+}
+
+function showTrainTripOverlay(titleText, subText = "🎫 檢票進站中…") {
+  const ov = $("trainTripOverlay");
+  if (!ov) return;
+  if (trainTripTrickleTimer) { clearInterval(trainTripTrickleTimer); trainTripTrickleTimer = 0; }
+  if ($("trainTripTitle")) $("trainTripTitle").textContent = titleText;
+  setTrainTripProgress(12, subText);
+  ov.classList.remove("hidden", "is-fadeout");
+  trainTripTrickleTimer = setInterval(() => {
+    if (trainTripPctCur >= 88) return;
+    const step = trainTripPctCur < 45 ? 7 : (trainTripPctCur < 72 ? 4 : 2);
+    const next = Math.min(88, trainTripPctCur + step);
+    const stageSub = next < 42
+      ? "🎫 檢票進站中…"
+      : (next < 72 ? "🌲 穿過紙雕森林與小河…" : "🚉 即將抵達小鎮月台…");
+    setTrainTripProgress(next, stageSub);
+  }, 180);
+}
+
+async function hideTrainTripOverlay(doneText = "✨ 到站囉！歡迎下車！") {
+  const ov = $("trainTripOverlay");
+  if (!ov) return;
+  if (trainTripTrickleTimer) { clearInterval(trainTripTrickleTimer); trainTripTrickleTimer = 0; }
+  setTrainTripProgress(100, doneText);
+  await new Promise((r) => setTimeout(r, 260));
+  ov.classList.add("is-fadeout");
+  await new Promise((r) => setTimeout(r, 420));
+  ov.classList.add("hidden");
+  ov.classList.remove("is-fadeout");
+}
+
+function forceHideTrainTripOverlay() {
+  if (trainTripTrickleTimer) { clearInterval(trainTripTrickleTimer); trainTripTrickleTimer = 0; }
+  const ov = $("trainTripOverlay");
+  if (ov) {
+    ov.classList.add("hidden");
+    ov.classList.remove("is-fadeout");
+  }
+}
+
 async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = false) {
-  if (!targetUid || !profile || targetUid === profile.uid) return;
+  if (!targetUid || !profile || targetUid === profile.uid || visitTransitioning) return;
   if (spendTicket && profile.role !== "admin") {
     if ((profile.visitTickets || 0) <= 0) {
       showToast("🚉 沒有車票喔！請先去「小鎮車站」買車票再搭車參訪！", 3000);
       return;
     }
   }
+  visitTransitioning = true;
   closePlayerMenu();
   closeFieldPlotModal();
   if (panelOpen) closeTypingPanel();
@@ -964,48 +1063,76 @@ async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = 
     drawer.classList.add("hidden");
     $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
   }
-  showToast(`🚂 正在搭車前往「${fallbackName}」的小鎮…`, 2000);
+  const startedAt = Date.now();
+  showTrainTripOverlay(`🚂 正搭乘紙雕列車前往「${fallbackName}」的小鎮…`, "🎫 檢票進站中…");
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   try {
     const town = await fetchPlayerTown(targetUid);
     if (!town) {
+      forceHideTrainTripOverlay();
       showToast("目前無法讀取對方的小鎮資料喔", 2600);
       return;
+    }
+    if ($("trainTripTitle")) {
+      $("trainTripTitle").textContent = `🚂 正搭乘紙雕列車前往「${town.displayName || fallbackName}」的小鎮…`;
     }
     town.farmPlots = normalizeFarmPlots(town.farmPlots);
     town.unlockedPlots = normalizeUnlockedPlots(town.unlockedPlots, town.unlockedFarmPlots);
     town.unlockedFarmPlots = town.unlockedPlots.filter(Boolean).length;
-    visitingPlayer = town;
-    nearestZone = null;
-    updateVisitUi();
-    await mountTown(town);
     if (spendTicket && profile.role !== "admin") {
       profile.visitTickets = Math.max(0, (profile.visitTickets || 0) - 1);
       await saveProfile(profile);
       renderHud();
     }
+    setTrainTripProgress(Math.max(trainTripPctCur, 52), "🌲 穿過紙雕森林與小河…");
+    visitingPlayer = town;
+    nearestZone = null;
+    updateVisitUi();
+    await mountTown(town);
+    const remainMs = Math.max(0, 1050 - (Date.now() - startedAt));
+    if (remainMs > 0) await new Promise((r) => setTimeout(r, remainMs));
+    await hideTrainTripOverlay(`✨ 抵達「${town.displayName}」的小鎮囉！`);
     showToast(`👀 已抵達「${town.displayName}」的小鎮！走到農地可以幫忙種田喔（剩 ${profile.visitTickets || 0} 次參訪）`, 3600);
   } catch (err) {
+    forceHideTrainTripOverlay();
     visitingPlayer = null;
     updateVisitUi();
     showToast(err?.message || "無法參觀對方小鎮", 2600);
+  } finally {
+    visitTransitioning = false;
   }
 }
 
 async function exitVisitMode() {
-  if (!visitingPlayer) return;
-  closeFieldPlotModal();
-  visitingPlayer = null;
-  updateVisitUi();
-  if (profile && !isGuestProfile(profile)) {
-    const fresh = await getCurrentSessionProfile().catch(() => null);
-    if (fresh && fresh.uid === profile.uid && Number(fresh.updatedAt || 0) > Number(profile.updatedAt || 0)) {
-      profile = ensureProfileDefaults(fresh);
-      renderHud();
+  if (!visitingPlayer || visitTransitioning) return;
+  visitTransitioning = true;
+  const startedAt = Date.now();
+  try {
+    closeFieldPlotModal();
+    showTrainTripOverlay("🚂 正搭乘紙雕列車返回自己的小鎮…", "🎫 準備發車回家囉…");
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    visitingPlayer = null;
+    updateVisitUi();
+    if (profile && !isGuestProfile(profile)) {
+      const fresh = await getCurrentSessionProfile().catch(() => null);
+      if (fresh && fresh.uid === profile.uid && Number(fresh.updatedAt || 0) > Number(profile.updatedAt || 0)) {
+        profile = ensureProfileDefaults(fresh);
+        renderHud();
+      }
     }
+    setTrainTripProgress(Math.max(trainTripPctCur, 55), "🌲 沿著河岸駛回熟悉的小鎮…");
+    await mountTown(null);
+    refreshUnreadMailCount();
+    const remainMs = Math.max(0, 950 - (Date.now() - startedAt));
+    if (remainMs > 0) await new Promise((r) => setTimeout(r, remainMs));
+    await hideTrainTripOverlay("🏠 回到自己的小鎮囉！");
+    showToast("🏠 已搭車回到自己的小鎮！", 2400);
+  } catch (err) {
+    forceHideTrainTripOverlay();
+    showToast(err?.message || "返回小鎮時發生錯誤", 2600);
+  } finally {
+    visitTransitioning = false;
   }
-  await mountTown(null);
-  refreshUnreadMailCount();
-  showToast("🏠 已回到自己的小鎮！", 2200);
 }
 
 function updateUnreadMailBadges() {
@@ -2932,12 +3059,14 @@ function openDecorModal(typed = "") {
   $("decorCoinsBanner").textContent = `🪙 目前金幣：${profile.coins || 0}`;
   const norm = String(typed || "").trim();
   grid.innerHTML = DECOR_SHOP_ITEMS.map((d) => {
-    const isMatch = norm && d.nameZh.startsWith(norm);
+    const isBiz = Boolean(BUILDING_RENT_MAP[d.type]);
+    const isOwnedCap = isBiz && countUserBusinessBuilding(d.type) >= 1;
+    const isMatch = !isOwnedCap && norm && d.nameZh.startsWith(norm);
     return `
-      <div class="tt-decor-card ${isMatch ? "is-match" : ""}">
+      <div class="tt-decor-card ${isMatch ? "is-match" : ""}${isOwnedCap ? " is-owned" : ""}">
         <span class="tt-decor-ico">${d.emoji}</span>
         <strong>${escapeHtml(d.nameZh)}</strong>
-        <span class="tt-decor-price">🪙 ${d.price}</span>
+        <span class="tt-decor-price">${isOwnedCap ? "✅ 已建成 1/1" : `🪙 ${d.price}`}</span>
       </div>
     `;
   }).join("");
@@ -2951,6 +3080,11 @@ async function handleDecorTypingSubmit(rawValue) {
   const item = DECOR_SHOP_ITEMS.find((d) => d.nameZh === val);
   if (!item) {
     fb.textContent = "找不到這個物件，請打出完整名稱！";
+    fb.classList.add("is-err");
+    return;
+  }
+  if (BUILDING_RENT_MAP[item.type] && countUserBusinessBuilding(item.type) >= 1) {
+    fb.textContent = `🏠 「${item.nameZh}」每種營業建築限蓋 1 間，你已經蓋過囉！`;
     fb.classList.add("is-err");
     return;
   }
@@ -4635,6 +4769,8 @@ async function startLoading3DBench(currentProfile) {
 
 async function enterTownWithProfile(p) {
   profile = ensureProfileDefaults(p);
+  const refundInfo = enforceSingleBusinessBuildingLimit(profile);
+  if (refundInfo) saveProfile(profile).catch(() => {});
   visitingPlayer = null;
   // 依使用者身分／年段，按需載入對應年段的各科題庫（節省流量並加速啟動）
   const gradeBanksPromise = ensureGradeQuestionBanks(getEffectiveGrade(profile)).catch(() => false);
@@ -4688,6 +4824,9 @@ async function enterTownWithProfile(p) {
   $("topHud").classList.remove("hidden");
   $("moveHintPill").classList.remove("hidden");
   syncTouchControls();
+  if (refundInfo) {
+    showToast(`🏠 營業建築每種限蓋 1 間，已拆除多餘的 ${refundInfo.removedCount} 棟（${refundInfo.names.join("、")}）並退還 ${refundInfo.refundCoins} 🪙！`, 5200);
+  }
   if (loader) {
     stopLoadingTrickle();
     setLoadingProgress(100);
