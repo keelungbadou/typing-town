@@ -1,6 +1,6 @@
 // 《紙雕小鎮：打字物語》輕量 PWA Service Worker
 // 策略：/api/* 一律走網路；圖片/字型/vendor/three 獨立長效快取；HTML 網路優先；JS/CSS/JSON 採 stale-while-revalidate（先秒開快取、背景更新）
-const CACHE_NAME = "typing-town-app-v163";
+const CACHE_NAME = "typing-town-app-v164";
 const STATIC_CACHE = "typing-town-static-v3";
 const PRECACHE_URLS = [
   "./",
@@ -14,6 +14,8 @@ const PRECACHE_URLS = [
   "./questions/edu_scenarios_g46.json",
   "./questions/paired_edu.json",
   "./questions/town_prompts.json",
+  "./questions/social_g36.json",
+  "./questions/science_g36.json",
 ];
 const PRECACHE_STATIC_URLS = [
   "./assets/town_bg.jpg",

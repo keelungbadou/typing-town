@@ -790,6 +790,8 @@ const PAIRED_EDU_EN = {};
 const PRAISE_REPLY_POOL = { zh: [], en: [] };
 const PAIRED_EDU_ZH_TIERS = {};
 const PAIRED_EDU_EN_TIERS = {};
+export const SOCIAL_QUIZ_BY_GRADE = {};
+export const SCIENCE_QUIZ_BY_GRADE = {};
 
 function replaceObj(target, src) {
   for (const k of Object.keys(target)) delete target[k];
@@ -815,8 +817,10 @@ export function initQuestionBanks() {
     fetchJson("./questions/edu_scenarios_g46.json"),
     fetchJson("./questions/paired_edu.json"),
     fetchJson("./questions/town_prompts.json"),
+    fetchJson("./questions/social_g36.json"),
+    fetchJson("./questions/science_g36.json"),
   ])
-    .then(([clozeZh, clozeEn, zhPractice, eduScenarios, paired, prompts]) => {
+    .then(([clozeZh, clozeEn, zhPractice, eduScenarios, paired, prompts, socialG36, scienceG36]) => {
       hydrateTextbookCloze(clozeZh, clozeEn);
       hydrateZhPractice(zhPractice);
       hydrateEduScenarios(eduScenarios);
@@ -832,6 +836,8 @@ export function initQuestionBanks() {
       replaceObj(RENT_TASK_TERMS_EN, prompts?.rentTaskTermsEn);
       replaceArr(RENT_TYPING_SENTENCES, prompts?.rentSentencesZh);
       replaceArr(RENT_TYPING_SENTENCES_EN, prompts?.rentSentencesEn);
+      replaceObj(SOCIAL_QUIZ_BY_GRADE, socialG36);
+      replaceObj(SCIENCE_QUIZ_BY_GRADE, scienceG36);
       return true;
     })
     .catch((err) => {
@@ -906,6 +912,55 @@ export function resolveStudentGrade(className) {
 const _pairedBags = {};
 const _praiseBags = {};
 const _clozeBags = {};
+
+function pickSubjectQuizReply({ subject, grade, isExactMatch, weakChars, meta, independent }) {
+  const bank = subject === "social" ? SOCIAL_QUIZ_BY_GRADE : SCIENCE_QUIZ_BY_GRADE;
+  const gKey = String([3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3);
+  const pool = Array.isArray(bank?.[gKey]) && bank[gKey].length ? bank[gKey] : [];
+  if (!pool.length) return null;
+  const item = drawFromBag(_clozeBags, `${subject}:${gKey}`, pool);
+  const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
+  const badge = subject === "social" ? "🏛️ 社會小挑戰" : "🔬 自然小挑戰";
+  const prompt = `${badge}：${item.q}${item.hint ? `（提示：${item.hint}）` : ""}`;
+  const filled = String(item.q || "").replace("＿＿", item.answer).trim();
+  const knowledge = item.knowledge ? `${item.knowledge}（完整句：${filled}）` : `完整句：${filled}`;
+  if (independent) {
+    return {
+      source: "local",
+      npcReply: praise ? `${praise} ${prompt}` : prompt,
+      npcReplyZh: "",
+      mood: "happy",
+      typingGoal: {
+        kind: "cloze",
+        answer: item.answer,
+        sentence: item.answer,
+        zhSub: "",
+        knowledge,
+        focusChars: [],
+      },
+      bonusTip: `${subject === "social" ? "社會" : "自然"}填空 · 不看答案 +5🪙 / +6 XP`,
+    };
+  }
+  return {
+    source: "local",
+    npcReply: praise ? `${praise} ${prompt}` : prompt,
+    npcReplyZh: "",
+    mood: "happy",
+    typingGoal: {
+      sentence: item.answer,
+      zhSub: "",
+      knowledge,
+      focusChars: weakChars.slice(0, 2),
+    },
+    bonusTip: `${meta.label} · ${subject === "social" ? "社會" : "自然"} · +${meta.baseCoins} 🪙`,
+  };
+}
+
+function chooseSubjectForShop(shopKey) {
+  if (["townhall", "market", "postoffice", "station"].includes(shopKey)) return Math.random() < 0.8 ? "social" : "science";
+  if (["fountain", "farm", "gazebo", "bakery"].includes(shopKey)) return Math.random() < 0.8 ? "science" : "social";
+  return Math.random() < 0.5 ? "social" : "science";
+}
 
 function drawFromBag(bags, key, list) {
   if (!bags[key] || bags[key].length === 0) {
@@ -1012,6 +1067,12 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
           },
           bonusTip: `修辭造句挑戰 · 獨立思考 +5🪙 / +6 XP`,
         };
+      }
+      // 約 28% 機率穿插 108 課綱社會／自然小挑戰（依商店主題加權）
+      if (Math.random() < 0.28) {
+        const subj = chooseSubjectForShop(landmark.key);
+        const subjReply = pickSubjectQuizReply({ subject: subj, grade: g, isExactMatch, weakChars, meta, independent: true });
+        if (subjReply) return subjReply;
       }
       if (zhPick < (g >= 5 ? 0.58 : 0.42)) {
         const subPools = [
@@ -1138,6 +1199,12 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
   }
 
   if (useCloze) {
+    // 3 年級也穿插 108 課綱社會／自然小挑戰（短詞輸入友善設計）
+    if (Math.random() < 0.28) {
+      const subj = chooseSubjectForShop(landmark.key);
+      const subjReply = pickSubjectQuizReply({ subject: subj, grade: g, isExactMatch, weakChars, meta, independent: false });
+      if (subjReply) return subjReply;
+    }
     // 3 年級國語也穿插符合年段的「改錯字／注音寫國字／基礎短語」！
     if (Math.random() < 0.36) {
       const r3 = Math.random();
