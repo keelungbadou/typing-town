@@ -6312,11 +6312,13 @@ function bindEvents() {
   });
   const principalPunishIme = attachImeSafeInput($("principalPunishInput"), {
     ...antiCheatOpts(true),
+    isExempt: () => false,
     onSubmit: (val) => handlePrincipalPunishSubmit(val),
     onCancel: () => {},
   });
   const principalHaggleIme = attachImeSafeInput($("principalHaggleInput"), {
     ...antiCheatOpts(true),
+    isExempt: () => false,
     onSubmit: (val) => handlePrincipalHaggleSubmit(val),
     onCancel: () => {},
   });
@@ -6491,11 +6493,36 @@ function bindEvents() {
     }
   });
 
-  // 禁止複製貼上（防止學生直接貼上刷經驗與金幣）
-  ["typingInput", "shopTypingInput", "bagTypingInput", "questTypingInput", "farmTypingInput", "stationTypingInput", "decorTypingInput", "mailBodyInput", "godzillaInput", "mailInboxCmdInput"].forEach((id) => {
-    $(id)?.addEventListener("paste", (e) => {
+  // 禁止複製貼上與拖曳貼入（防止學生直接貼上刷經驗、金幣或跳過罰寫／自救／殺價）
+  [
+    "typingInput", "shopTypingInput", "bagTypingInput", "questTypingInput",
+    "farmTypingInput", "stationTypingInput", "decorTypingInput", "mailBodyInput",
+    "godzillaInput", "mailInboxCmdInput",
+    "riverInput", "riverHaggleInput", "guideHaggleInput",
+    "principalMathInput", "principalPunishInput", "principalHaggleInput",
+  ].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("paste", (e) => {
       e.preventDefault();
-      showToast("🛡️ 請不要用貼上的喔！", 2200);
+      showToast("🛡️ 禁止複製貼上！請親手打字喔！", 2200);
+    });
+    el.addEventListener("drop", (e) => {
+      e.preventDefault();
+      showToast("🛡️ 禁止拖曳貼上！請親手打字喔！", 2200);
+    });
+    el.addEventListener("beforeinput", (e) => {
+      if (e.inputType === "insertFromPaste" || e.inputType === "insertFromDrop") {
+        e.preventDefault();
+        showToast("🛡️ 禁止複製貼上！請親手打字喔！", 2200);
+      }
+    });
+  });
+  // 禁止選取與複製罰寫題目、殺價話術與自救標語
+  ["principalIdiomTarget", "principalHaggleTarget", "riverTarget", "riverHaggleTarget", "guideHaggleTarget"].forEach((id) => {
+    $(id)?.addEventListener("copy", (e) => {
+      e.preventDefault();
+      showToast("🚫 題目不能複製喔！請親手打字！", 2000);
     });
   });
 

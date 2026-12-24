@@ -5030,6 +5030,13 @@ body.zhuyin-on .tt-goal-chars.is-long {
   font-weight: 700;
   text-align: center;
   line-height: 1.45;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tt-haggle-target,
+.tt-river-target {
+  user-select: none;
+  -webkit-user-select: none;
 }
 .tt-principal-pay-sec {
   margin-top: 9px;
