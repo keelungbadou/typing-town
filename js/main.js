@@ -826,6 +826,7 @@ function startRiverRescue() {
 
   if ($("riverRescueTitle")) $("riverRescueTitle").textContent = "🌊 撲通！你掉進河裡了！";
   if ($("riverRescueDesc")) {
+    $("riverRescueDesc").classList.remove("hidden");
     $("riverRescueDesc").innerHTML = `快在時間內打出水域安全標語就能自行游上岸（獎勵 <span style="white-space:nowrap;">+${riverChantLang === "en" ? 18 : 15} XP</span>）！超時或直接重整／關閉網頁將扣 <span style="white-space:nowrap;">${RIVER_UFO_RESCUE_FEE} 🪙</span> 請外星人救援。`;
   }
   const tgtEl = $("riverTarget");
@@ -857,6 +858,7 @@ function startRiverRescue() {
       clearInterval(riverRescueTimer);
       riverRescueTimer = 0;
       riverRescueStage = "ufo_pay";
+      $("riverRescueDesc")?.classList.add("hidden");
       $("riverTypingStage")?.classList.add("hidden");
       $("riverUfoStage")?.classList.remove("hidden");
       if ($("riverRescueTitle")) $("riverRescueTitle").textContent = "🛸 時間到！外星救援隊來了！";

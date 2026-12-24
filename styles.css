@@ -4807,19 +4807,40 @@ body.zhuyin-on .tt-goal-chars.is-long {
   color: #3a6b59;
   font-variant-numeric: tabular-nums;
 }
-.tt-river-card {
-  border-color: rgba(45, 128, 168, 0.45);
+.tt-river-dock {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  transform: translateX(-50%);
+  width: min(560px, 94vw);
+  z-index: 2600;
+  pointer-events: auto;
+}
+.tt-river-dock .tt-river-card {
+  width: 100%;
+  max-width: none;
+  padding: 13px 16px 12px;
+  border-radius: 18px;
+  background: rgba(255, 253, 247, 0.94);
+  backdrop-filter: blur(8px);
+  border: 2px solid rgba(45, 128, 168, 0.45);
+  box-shadow: 0 14px 36px rgba(18, 42, 54, 0.28);
+}
+.tt-river-dock .tt-modal-head h2 {
+  font-size: 1.08rem;
 }
 .tt-river-target {
   background: linear-gradient(135deg, #eef8fc 0%, #e1f3fa 100%);
   border-color: rgba(45, 128, 168, 0.35);
   color: #164e63;
+  padding: 8px 12px;
+  font-size: 1.08rem;
 }
 .tt-river-ufo-stage {
-  margin-top: 8px;
-  padding: 12px 14px;
+  margin-top: 6px;
+  padding: 10px 12px;
   border-radius: 14px;
-  background: rgba(235, 248, 241, 0.9);
+  background: rgba(235, 248, 241, 0.92);
   border: 1.5px dashed rgba(45, 118, 90, 0.4);
   text-align: center;
 }

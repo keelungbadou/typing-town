@@ -9772,9 +9772,9 @@
               d.rightArm.rotation.z = -1.65;
               if (!tourMode) {
                 targetFocus.x += (rf.waterX - targetFocus.x) * Math.min(1, dt * 4.2);
-                targetFocus.y += (2.4 - targetFocus.y) * Math.min(1, dt * 4.2);
-                targetFocus.z += (rf.waterZ - targetFocus.z) * Math.min(1, dt * 4.2);
-                targetDist += (Math.min(rf.prevDist, 42) - targetDist) * Math.min(1, dt * 3.0);
+                targetFocus.y += (1.6 - targetFocus.y) * Math.min(1, dt * 4.2);
+                targetFocus.z += (rf.waterZ + 3.2 - targetFocus.z) * Math.min(1, dt * 4.2);
+                targetDist += (Math.min(rf.prevDist, 38) - targetDist) * Math.min(1, dt * 3.0);
               }
               if (p >= 1) {
                 rf.phase = "struggle";
@@ -9798,8 +9798,8 @@
               }
               if (!tourMode) {
                 targetFocus.x += (rf.waterX - targetFocus.x) * Math.min(1, dt * 2.5);
-                targetFocus.y += (2.2 - targetFocus.y) * Math.min(1, dt * 2.5);
-                targetFocus.z += (rf.waterZ - targetFocus.z) * Math.min(1, dt * 2.5);
+                targetFocus.y += (1.5 - targetFocus.y) * Math.min(1, dt * 2.5);
+                targetFocus.z += (rf.waterZ + 3.2 - targetFocus.z) * Math.min(1, dt * 2.5);
               }
             } else if (rf.phase === "self_jump") {
               const p = Math.min(1, rf.t / 0.85);
