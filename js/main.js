@@ -1141,6 +1141,7 @@ let principalHaggleLeft = 2;
 let principalHagglePhrase = "";
 let principalPayBusy = false;
 let principalExitPenaltySent = false;
+let principalPunishView = "write"; // "write" | "pay"
 
 function markPrincipalPending(p) {
   if (!p?.uid) return;
@@ -1250,30 +1251,44 @@ function rollPrincipalHaggle(curPrice, minPrice) {
 }
 
 function syncPrincipalPunishPayUi() {
-  const paySec = $("principalPaySection");
-  if (!paySec) return;
   const canUnlockPay = principalPenaltyLevel >= 2;
-  paySec.classList.toggle("hidden", !canUnlockPay);
-  if (!canUnlockPay) return;
-
+  const switchBtn = $("btnSwitchPrincipalMode");
   const isAdmin = profile?.role === "admin";
   const curCoins = Math.max(0, Math.floor(Number(profile?.coins || 0)));
   const fee = isAdmin ? 0 : principalPayCurFee;
-  const saved = Math.max(0, principalPayBaseFee - principalPayCurFee);
-  if ($("principalPayPrompt")) {
-    $("principalPayPrompt").textContent = isAdmin
-      ? `💰 累積第 ${principalPenaltyLevel} 次答錯已開放「捐圖書基金」免罰寫（管理員免費，仍可測試殺價）！`
-      : `💰 累積第 ${principalPenaltyLevel} 次答錯可捐圖書基金免罰寫：目前 ${principalPayCurFee} 🪙${saved > 0 ? `（原價 ${principalPayBaseFee} 🪙，已省 ${saved} 🪙！）` : ""}（可先殺價！）`;
+
+  if (!canUnlockPay) principalPunishView = "write";
+  $("principalWritePane")?.classList.toggle("hidden", principalPunishView !== "write");
+  $("principalPaySection")?.classList.toggle("hidden", principalPunishView !== "pay");
+
+  if (switchBtn) {
+    switchBtn.classList.toggle("hidden", !canUnlockPay);
+    if (canUnlockPay) {
+      switchBtn.textContent = principalPunishView === "pay"
+        ? "✍️ 回去罰寫"
+        : (isAdmin ? "💰 付費／殺價" : `💰 付費／殺價 (${fee}🪙)`);
+    }
   }
-  if ($("btnPayPrincipalExcuse")) {
-    $("btnPayPrincipalExcuse").textContent = isAdmin
-      ? "💰 捐圖書基金免罰寫（管理員免費）"
-      : (curCoins >= fee
-        ? `💰 成交！捐圖書基金 ${fee} 🪙 免罰寫`
-        : `🪙 金幣不足（需 ${fee} 🪙，目前 ${curCoins} 🪙，可試著殺價或繼續罰寫）`);
+  if ($("principalExamTitle")) {
+    $("principalExamTitle").textContent = principalPunishView === "pay"
+      ? `👩‍🏫 圖書基金（${isAdmin ? "免費" : `${fee}🪙`}）`
+      : `👩‍🏫 罰寫（第 ${Math.min(principalCopiesTotal, principalCopiesDone + 1)}/${principalCopiesTotal} 遍）`;
   }
+  if (!canUnlockPay) return;
+
   const canHaggle = principalHaggleLeft > 0 && principalPayCurFee > principalPayMinFee;
   $("principalHaggleBox")?.classList.toggle("hidden", !canHaggle);
+  $("btnPayPrincipalExcuseSolo")?.classList.toggle("hidden", canHaggle);
+
+  const payShort = isAdmin
+    ? "💰 免罰寫"
+    : (curCoins >= fee ? `💰 付 ${fee}🪙` : `🪙 缺 ${fee - curCoins}`);
+  if ($("btnPayPrincipalExcuse")) $("btnPayPrincipalExcuse").textContent = payShort;
+  if ($("btnPayPrincipalExcuseSolo")) {
+    $("btnPayPrincipalExcuseSolo").textContent = isAdmin
+      ? "💰 捐圖書基金免罰寫（管理員免費）"
+      : (curCoins >= fee ? `💰 成交！付 ${fee}🪙 免罰寫` : `🪙 金幣不足（需 ${fee}🪙，目前 ${curCoins}🪙）`);
+  }
   if (canHaggle) {
     if (!principalHagglePhrase) principalHagglePhrase = pickPrincipalHaggleLine();
     if ($("principalHaggleLeft")) $("principalHaggleLeft").textContent = `剩 ${principalHaggleLeft} 次`;
@@ -1283,25 +1298,25 @@ function syncPrincipalPunishPayUi() {
 
 const PRINCIPAL_SUBJECT_META = {
   zh: {
-    title: "👩‍🏫 校長巡堂・📜 國語突擊抽考！",
+    title: "👩‍🏫 校長抽考・📜 國語",
     name: "國語",
-    punishKind: "國語成語與解釋",
-    inputPlaceholder: "輸入國語答案並按 Enter 送出…",
-    punishPlaceholder: "請照打「成語：解釋」…",
+    punishKind: "成語",
+    inputPlaceholder: "輸入國語答案…",
+    punishPlaceholder: "照打「成語：解釋」…",
   },
   math: {
-    title: "👩‍🏫 校長巡堂・📐 數學突擊抽考！",
+    title: "👩‍🏫 校長抽考・📐 數學",
     name: "數學",
-    punishKind: "數學公式",
-    inputPlaceholder: "輸入數字答案並按 Enter 送出…",
-    punishPlaceholder: "請照打「公式名稱：公式內容」…",
+    punishKind: "公式",
+    inputPlaceholder: "輸入數字答案…",
+    punishPlaceholder: "照打「公式名稱：內容」…",
   },
   en: {
-    title: "👩‍🏫 校長巡堂・🔤 英文突擊抽考！",
+    title: "👩‍🏫 校長抽考・🔤 英文",
     name: "英文",
-    punishKind: "英文單字",
-    inputPlaceholder: "輸入英文答案並按 Enter 送出…",
-    punishPlaceholder: "請打出上面的英文單字（不用打中文）…",
+    punishKind: "單字",
+    inputPlaceholder: "輸入英文答案…",
+    punishPlaceholder: "只打英文單字…",
   },
 };
 
@@ -1335,22 +1350,26 @@ function startPrincipalExam() {
   principalCurrentMath = qPool[Math.floor(Math.random() * qPool.length)];
   principalExamActive = true;
   principalExamStage = "math";
+  principalPunishView = "write";
   principalPayBusy = false;
   principalExitPenaltySent = false;
   markPrincipalPending(profile);
 
   if ($("principalExamTitle")) $("principalExamTitle").textContent = meta.title;
-  if ($("principalExamBadge")) $("principalExamBadge").textContent = `答對 +${PRINCIPAL_PASS_COINS} 🪙 / +${PRINCIPAL_PASS_XP} XP`;
-  if ($("principalQuizDesc")) {
-    $("principalQuizDesc").textContent = `全鎮同學都在裝認真！快答出校長的「${meta.name}」進階題（答錯將罰寫${meta.punishKind}，違規累加最多 3 階）：`;
+  if ($("principalExamBadge")) {
+    $("principalExamBadge").textContent = `+${PRINCIPAL_PASS_COINS}🪙 +${PRINCIPAL_PASS_XP}XP`;
+    $("principalExamBadge").classList.remove("hidden");
   }
+  $("btnTogglePrincipalExplain")?.classList.add("hidden");
+  $("btnSwitchPrincipalMode")?.classList.add("hidden");
+  $("principalMathExplain")?.classList.add("hidden");
   if ($("principalMathQ")) $("principalMathQ").textContent = principalCurrentMath.q;
   if ($("principalMathInput")) {
     $("principalMathInput").value = "";
     $("principalMathInput").placeholder = meta.inputPlaceholder;
   }
   if ($("principalFeedback")) {
-    $("principalFeedback").textContent = "💡 只有一次作答機會！直接重整／關閉網頁將扣 30 🪙 曠考費喔！";
+    $("principalFeedback").textContent = "💡 限作答 1 次｜重整或關閉網頁扣 30🪙";
     $("principalFeedback").classList.remove("is-err");
   }
   $("principalMathStage")?.classList.remove("hidden");
@@ -1429,6 +1448,7 @@ async function handlePrincipalMathSubmit(rawVal) {
     principalCopiesTotal = nextCount === 1 ? 3 : (nextCount === 2 ? 5 : 7);
   }
   principalExamStage = "punish";
+  principalPunishView = "write";
 
   // 2nd+ cumulative offense unlocks paid exemption + probabilistic bargaining!
   principalPayBaseFee = nextCount >= 3 ? 60 : 40;
@@ -1437,18 +1457,13 @@ async function handlePrincipalMathSubmit(rawVal) {
   principalHaggleLeft = 2;
   principalHagglePhrase = pickPrincipalHaggleLine();
 
-  if ($("principalExamTitle")) $("principalExamTitle").textContent = `👩‍🏫 答錯啦！請罰寫${principalPunishObj.kindLabel}！`;
-  if ($("principalExamBadge")) $("principalExamBadge").textContent = `累計第 ${nextCount} 階・罰寫 ${principalCopiesTotal} 遍`;
+  $("principalExamBadge")?.classList.add("hidden");
+  $("btnTogglePrincipalExplain")?.classList.remove("hidden");
+  $("principalMathExplain")?.classList.add("hidden");
   if ($("principalMathExplain")) {
-    $("principalMathExplain").textContent = `❌ 正解是「${principalCurrentMath.answer}」。${principalCurrentMath.knowledge || "再多練習一次就懂囉！"}`;
-  }
-  if ($("principalPunishLabel")) {
-    $("principalPunishLabel").textContent = principalSubject === "en"
-      ? `✍️ 罰寫英文單字（只需打出英文單字，大小寫不拘）`
-      : `✍️ 罰寫${principalPunishObj.kindLabel}（請完整打出下方內容）`;
+    $("principalMathExplain").textContent = `❌ 正解「${principalCurrentMath.answer}」｜${principalCurrentMath.knowledge || "再多練習就懂囉！"}`;
   }
   if ($("principalIdiomTarget")) $("principalIdiomTarget").textContent = principalPunishObj.display;
-  if ($("principalPunishProgress")) $("principalPunishProgress").textContent = `第 1 / ${principalCopiesTotal} 遍`;
   if ($("principalPunishInput")) {
     $("principalPunishInput").value = "";
     $("principalPunishInput").placeholder = subjMeta.punishPlaceholder;
@@ -1459,8 +1474,8 @@ async function handlePrincipalMathSubmit(rawVal) {
   syncPrincipalPunishPayUi();
   if ($("principalFeedback")) {
     $("principalFeedback").textContent = nextCount >= 2
-      ? `😤 累計第 ${nextCount} 次答錯，需罰寫${principalPunishObj.kindLabel} ${principalCopiesTotal} 遍！也可選擇「捐圖書基金」免罰寫（先打字跟校長殺價看看！）。`
-      : `😤 第 1 次答錯無法花錢消災喔，請乖乖罰寫「${principalPunishObj.shortName}」${principalCopiesTotal} 遍！`;
+      ? `❌ 正解「${principalCurrentMath.answer}」｜點右上「💰 付費／殺價」可免罰寫`
+      : `❌ 正解「${principalCurrentMath.answer}」｜第 1 次答錯需乖乖罰寫 ${principalCopiesTotal} 遍`;
     $("principalFeedback").classList.add("is-err");
   }
   plaza?.resolvePrincipalPatrol?.("punish", `😤 ${subjMeta.name}答錯囉！請罰寫「${principalPunishObj.shortName}」${principalCopiesTotal} 遍！`);
@@ -1477,7 +1492,7 @@ async function handlePrincipalPunishSubmit(rawVal) {
   const normTgt = normalizeText(targetStr, { loose: true, lang: pLang });
   if (normVal !== normTgt) {
     if ($("principalFeedback")) {
-      $("principalFeedback").textContent = `還差一點喔！請完整打出「${targetStr}」`;
+      $("principalFeedback").textContent = `差一點！請打出「${targetStr}」`;
       $("principalFeedback").classList.add("is-err");
     }
     return;
@@ -1485,11 +1500,9 @@ async function handlePrincipalPunishSubmit(rawVal) {
   principalCopiesDone += 1;
   if ($("principalPunishInput")) $("principalPunishInput").value = "";
   if (principalCopiesDone < principalCopiesTotal) {
-    if ($("principalPunishProgress")) {
-      $("principalPunishProgress").textContent = `第 ${principalCopiesDone + 1} / ${principalCopiesTotal} 遍`;
-    }
+    syncPrincipalPunishPayUi();
     if ($("principalFeedback")) {
-      $("principalFeedback").textContent = `✅ 完成第 ${principalCopiesDone} 遍！剩下 ${principalCopiesTotal - principalCopiesDone} 遍加油！`;
+      $("principalFeedback").textContent = `✅ 已寫 ${principalCopiesDone}/${principalCopiesTotal} 遍，剩 ${principalCopiesTotal - principalCopiesDone} 遍！`;
       $("principalFeedback").classList.remove("is-err");
     }
     if (!isTouchDevice) $("principalPunishInput")?.focus();
@@ -6515,6 +6528,21 @@ function bindEvents() {
     handlePrincipalHaggleSubmit(val);
   });
   $("btnPayPrincipalExcuse")?.addEventListener("click", handlePrincipalPayExcuse);
+  $("btnPayPrincipalExcuseSolo")?.addEventListener("click", handlePrincipalPayExcuse);
+  $("btnTogglePrincipalExplain")?.addEventListener("click", () => {
+    $("principalMathExplain")?.classList.toggle("hidden");
+  });
+  $("btnSwitchPrincipalMode")?.addEventListener("click", () => {
+    if (!principalExamActive || principalExamStage !== "punish" || principalPenaltyLevel < 2) return;
+    principalPunishView = principalPunishView === "pay" ? "write" : "pay";
+    syncPrincipalPunishPayUi();
+    if (!isTouchDevice) {
+      setTimeout(() => {
+        if (principalPunishView === "pay") $("principalHaggleInput")?.focus();
+        else $("principalPunishInput")?.focus();
+      }, 30);
+    }
+  });
   $("btnNightBannerClose")?.addEventListener("click", () => {
     nightBannerDismissed = true;
     syncNightLampBanner();

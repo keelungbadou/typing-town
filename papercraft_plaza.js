@@ -12183,8 +12183,9 @@
             const mx = (pv.goalX + tx) * 0.5;
             const mz = (pv.goalZ + tz) * 0.5;
             targetFocus.x += (mx - targetFocus.x) * Math.min(1, dt * 2.8);
-            targetFocus.y += (2.8 - targetFocus.y) * Math.min(1, dt * 2.8);
-            targetFocus.z += (mz + 3.4 - targetFocus.z) * Math.min(1, dt * 2.8);
+            targetFocus.y += (2.4 - targetFocus.y) * Math.min(1, dt * 2.8);
+            targetFocus.z += (mz + 4.8 - targetFocus.z) * Math.min(1, dt * 2.8);
+            targetDist += (Math.max(40, Math.min(pv.prevDist, 46)) - targetDist) * Math.min(1, dt * 2.2);
           }
           // Auto-resolve in non-game / read-only preview mode
           if ((!isGameMode || opts.readOnly || typeof opts.onPrincipalQuizStart !== "function") && pv.t >= 4.2) {
@@ -12220,8 +12221,9 @@
             const mx = (pv.goalX + tx) * 0.5;
             const mz = (pv.goalZ + tz) * 0.5;
             targetFocus.x += (mx - targetFocus.x) * Math.min(1, dt * 2.8);
-            targetFocus.y += (2.8 - targetFocus.y) * Math.min(1, dt * 2.8);
-            targetFocus.z += (mz + 3.4 - targetFocus.z) * Math.min(1, dt * 2.8);
+            targetFocus.y += (2.4 - targetFocus.y) * Math.min(1, dt * 2.8);
+            targetFocus.z += (mz + 5.2 - targetFocus.z) * Math.min(1, dt * 2.8);
+            targetDist += (Math.max(42, Math.min(pv.prevDist, 48)) - targetDist) * Math.min(1, dt * 2.2);
           }
         } else if (pv.phase === "outro") {
           if (pv.t < 1.35) {
