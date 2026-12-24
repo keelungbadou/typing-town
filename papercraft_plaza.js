@@ -7909,6 +7909,7 @@
     let stoppedThisPass = false;
     let playerTrainLaunch = null;
     let playerTrainRescueUfo = null;
+    let playerTrainMemorialEl = null;
     let playerTrainHitCooldown = 0;
     const TRAIN_SAFETY_LINES = [
       "交通安全要注意！！",
@@ -7916,6 +7917,18 @@
       "火車來了要閃遠一點，交通安全要注意！",
       "下次一定走平交道，交通安全要注意！",
     ];
+    const removeMemorialCard = () => {
+      if (playerTrainMemorialEl?.parentNode) playerTrainMemorialEl.parentNode.removeChild(playerTrainMemorialEl);
+      playerTrainMemorialEl = null;
+    };
+    const showMemorialCard = () => {
+      removeMemorialCard();
+      const el = document.createElement("div");
+      el.className = "plaza-memorial-card";
+      el.textContent = "我們懷念他";
+      document.body.appendChild(el);
+      playerTrainMemorialEl = el;
+    };
     const disposeRescueUfo = () => {
       if (!playerTrainRescueUfo) return;
       const ru = playerTrainRescueUfo;
@@ -7943,15 +7956,15 @@
           ms.forEach((m) => m.dispose?.());
         }
       });
-      ufoGroup.position.set(dropX - dir * 10, 26, dropZ);
+      ufoGroup.position.set(dropX - dir * 34, 17, dropZ - 4);
       beam.visible = false;
       world.add(ufoGroup);
       const ufoWrapEl = document.createElement("div");
       ufoWrapEl.className = "plaza-ufo-wrap";
-      ufoWrapEl.innerHTML = `<div class="plaza-ufo-bubble"><span class="plaza-ufo-badge">🛸 外星救援隊</span><span class="plaza-ufo-msg">發現有人闖鐵軌！馬上救回來…</span></div>`;
+      ufoWrapEl.innerHTML = `<div class="plaza-ufo-bubble"><span class="plaza-ufo-badge">🛸 外星救援隊</span><span class="plaza-ufo-msg">晃啊晃～來救人囉…</span></div>`;
       labelsLayer.appendChild(ufoWrapEl);
       playerTrainRescueUfo = {
-        phase: "in", // "in" | "drop" | "out"
+        phase: "in", // "in" | "drop" | "lecture" | "out"
         t: 0,
         dropX,
         dropZ,
@@ -7965,6 +7978,7 @@
     };
     const cancelPlayerTrainLaunch = (d) => {
       if (playerTrainLaunch) {
+        if (Number.isFinite(playerTrainLaunch.prevDist)) targetDist = playerTrainLaunch.prevDist;
         playerTrainLaunch = null;
         if (d) {
           d.root.visible = true;
@@ -7980,6 +7994,7 @@
           d.bubbleEl?.classList.remove("is-train-scream");
         }
       }
+      removeMemorialCard();
       disposeRescueUfo();
     };
 
@@ -9666,12 +9681,12 @@
             const fl = playerTrainLaunch;
             fl.t += dt;
             if (fl.phase === "fly_out") {
-              // Upright launch straight off-screen — NO flipping, just a giant "啊" bubble!
-              const p = Math.min(1, fl.t / 0.90);
-              const easeOut = 1 - Math.pow(1 - p, 1.35);
-              const curX = fl.sx + fl.dir * 58 * easeOut;
-              const curY = easeOut * 28;
-              const curZ = fl.sz + easeOut * 4;
+              // Phase 1: Upright launch straight off-screen — NO flipping, giant "啊", camera chases!
+              const p = Math.min(1, fl.t / 1.30);
+              const ease = p * (1.25 - 0.25 * p);
+              const curX = fl.sx + fl.dir * 62 * ease;
+              const curY = ease * 26;
+              const curZ = fl.sz + ease * 4;
               d.root.position.set(curX, curY, curZ);
               d.bodyPivot.rotation.z = 0;
               d.bodyPivot.position.y = 0;
@@ -9685,12 +9700,15 @@
                 d.bubbleEl.textContent = "啊";
                 d.bubbleEl.classList.add("is-urgent", "is-train-scream");
                 d.bubbleEl.classList.remove("hidden");
-                d.bubbleTimer = 1.6;
+                d.bubbleTimer = 1.8;
               }
-              if (gameCameraFollow && !tourMode) {
-                targetFocus.x += (fl.ex - targetFocus.x) * Math.min(1, dt * 1.8);
-                targetFocus.y += (3.6 - targetFocus.y) * Math.min(1, dt * 1.8);
-                targetFocus.z += (fl.ez - 1.2 - targetFocus.z) * Math.min(1, dt * 1.8);
+              if (!tourMode) {
+                // Cinematic camera pan following the flying character out toward the horizon!
+                const camFollowX = Math.max(-54, Math.min(54, fl.sx + fl.dir * 42 * ease));
+                targetFocus.x += (camFollowX - targetFocus.x) * Math.min(1, dt * 3.8);
+                targetFocus.y += (3.8 + curY * 0.35 - targetFocus.y) * Math.min(1, dt * 3.8);
+                targetFocus.z += (fl.sz + 1.5 - targetFocus.z) * Math.min(1, dt * 3.8);
+                targetDist += (Math.max(fl.prevDist, 66) - targetDist) * Math.min(1, dt * 2.4);
               }
               if (p >= 1) {
                 d.root.visible = false;
@@ -9699,26 +9717,62 @@
                   d.bubbleEl.classList.remove("is-urgent", "is-train-scream");
                   d.bubbleTimer = 0;
                 }
+                fl.phase = "memorial";
+                fl.t = 0;
+                showMemorialCard();
+              }
+            } else if (fl.phase === "memorial") {
+              // Phase 2: Drop down "我們懷念他" card, hold, then fade out while camera drifts back to center plaza!
+              const total = 2.95;
+              if (playerTrainMemorialEl) {
+                const el = playerTrainMemorialEl;
+                if (fl.t < 0.55) {
+                  const q = fl.t / 0.55;
+                  const drop = 1 - Math.pow(1 - q, 3);
+                  el.style.transform = `translate(-50%, ${(-120 + 120 * drop).toFixed(2)}vh)`;
+                  el.style.opacity = String(Math.min(1, q * 1.4).toFixed(3));
+                } else if (fl.t < 2.15) {
+                  el.style.transform = "translate(-50%, 0)";
+                  el.style.opacity = "1";
+                } else {
+                  const q = Math.min(1, (fl.t - 2.15) / 0.80);
+                  el.style.transform = `translate(-50%, ${(q * 18).toFixed(2)}px)`;
+                  el.style.opacity = String((1 - q).toFixed(3));
+                }
+              }
+              if (!tourMode) {
+                targetFocus.x += (fl.ex - targetFocus.x) * Math.min(1, dt * 1.5);
+                targetFocus.y += (3.8 - targetFocus.y) * Math.min(1, dt * 1.5);
+                targetFocus.z += (fl.ez - 1.0 - targetFocus.z) * Math.min(1, dt * 1.5);
+                targetDist += (Math.max(fl.prevDist, 62) - targetDist) * Math.min(1, dt * 1.4);
+              }
+              if (fl.t >= total) {
+                removeMemorialCard();
                 fl.phase = "ufo_in";
                 fl.t = 0;
                 spawnRescueUfo(fl.ex, fl.ez, fl.dir, fl.line);
               }
             } else if (fl.phase === "ufo_in") {
-              const p = Math.min(1, fl.t / 1.15);
-              const ease = 1 - Math.pow(1 - p, 3);
+              // Phase 3: Alien UFO slowly flies into center plaza swaying left & right before braking to a stop!
+              const dur = 3.0;
+              const p = Math.min(1, fl.t / dur);
+              const ease = 1 - Math.pow(1 - p, 2.6);
+              const wobbleFade = Math.pow(1 - p, 1.35);
               if (playerTrainRescueUfo) {
                 const ru = playerTrainRescueUfo;
-                ru.ufoGroup.position.set(
-                  fl.ex - fl.dir * 10 * (1 - ease),
-                  26 - (26 - 6.8) * ease,
-                  fl.ez
-                );
-                ru.ufoGroup.rotation.y += dt * 1.6;
+                const swayX = Math.sin(fl.t * 4.4) * 3.2 * wobbleFade;
+                const ux = fl.ex - fl.dir * 34 * (1 - ease) + swayX;
+                const uy = 17 - (17 - 6.8) * ease + Math.sin(fl.t * 3.2) * 0.65 * wobbleFade;
+                const uz = fl.ez - 4 * (1 - ease) + Math.cos(fl.t * 3.1) * 1.1 * wobbleFade;
+                ru.ufoGroup.position.set(ux, uy, uz);
+                ru.ufoGroup.rotation.z = Math.sin(fl.t * 4.8) * 0.28 * wobbleFade;
+                ru.ufoGroup.rotation.x = Math.cos(fl.t * 3.5) * 0.12 * wobbleFade;
+                ru.ufoGroup.rotation.y += dt * 1.5;
               }
-              if (gameCameraFollow && !tourMode) {
-                targetFocus.x = Math.max(-62, Math.min(58, fl.ex));
-                targetFocus.y = 4.2;
-                targetFocus.z = Math.max(-42, Math.min(43, fl.ez - 1.2));
+              if (!tourMode) {
+                targetFocus.x += (fl.ex - targetFocus.x) * Math.min(1, dt * 2.5);
+                targetFocus.y += (4.4 - targetFocus.y) * Math.min(1, dt * 2.5);
+                targetFocus.z += (fl.ez - 1.2 - targetFocus.z) * Math.min(1, dt * 2.5);
               }
               if (p >= 1) {
                 fl.phase = "ufo_drop";
@@ -9733,13 +9787,16 @@
                 d.leftFoot.rotation.x = 0;
                 d.rightFoot.rotation.x = 0;
                 if (playerTrainRescueUfo) {
+                  playerTrainRescueUfo.ufoGroup.rotation.z = 0;
+                  playerTrainRescueUfo.ufoGroup.rotation.x = 0;
                   playerTrainRescueUfo.phase = "drop";
                   playerTrainRescueUfo.beam.visible = true;
-                  if (playerTrainRescueUfo.ufoMsgEl) playerTrainRescueUfo.ufoMsgEl.textContent = fl.line;
+                  if (playerTrainRescueUfo.ufoMsgEl) playerTrainRescueUfo.ufoMsgEl.textContent = "平安放回廣場中…";
                 }
                 playPaperSfx("rustle");
               }
             } else if (fl.phase === "ufo_drop") {
+              // Phase 4: Gently lower player upright down onto center plaza grass (NO lecture yet!)
               const p = Math.min(1, fl.t / 2.2);
               const dropEase = p * p * (3 - 2 * p);
               const groundY = bridgeHeightAt(fl.ex, fl.ez);
@@ -9749,23 +9806,28 @@
               if (playerTrainRescueUfo) {
                 const ru = playerTrainRescueUfo;
                 ru.ufoGroup.position.set(fl.ex, 6.8 + Math.sin(fl.t * 3.5) * 0.22, fl.ez);
+                ru.ufoGroup.rotation.z = Math.sin(fl.t * 2.4) * 0.04;
                 ru.ufoGroup.rotation.y += dt * 1.1;
                 ru.beam.material.opacity = 0.22 + Math.sin(fl.t * 10) * 0.06;
               }
               if (p >= 1) {
+                // Phase 5: Player lands cleanly, NOW alien gives the traffic safety lecture!
                 d.root.position.set(fl.ex, groundY, fl.ez);
                 d.bodyPivot.position.y = 0;
                 d.bodyPivot.rotation.z = 0;
                 d.leftArm.rotation.z = 0.12;
                 d.rightArm.rotation.z = -0.12;
-                d.hopBoost = 0.6;
+                d.hopBoost = 0.65;
+                if (!tourMode && Number.isFinite(fl.prevDist)) targetDist = fl.prevDist;
                 playerTrainHitCooldown = 2.6;
                 playerTrainLaunch = null;
                 if (playerTrainRescueUfo) {
-                  playerTrainRescueUfo.phase = "out";
+                  playerTrainRescueUfo.phase = "lecture";
                   playerTrainRescueUfo.t = 0;
                   playerTrainRescueUfo.beam.visible = false;
+                  if (playerTrainRescueUfo.ufoMsgEl) playerTrainRescueUfo.ufoMsgEl.textContent = fl.line;
                 }
+                playPaperSfx("alert");
               }
             }
             continue;
@@ -9871,8 +9933,7 @@
               const hitX = Math.abs(curPx - trainX) < 11.4;
               const hitZ = Math.abs(curPz - trainGroup.position.z) < 2.35;
               if (hitX && hitZ) {
-                const rawLandX = Math.max(-38, Math.min(38, curPx + trainDir * 12.0));
-                const clearLand = findClearNear(rawLandX, -12.5, 10) || { x: Math.max(-24, Math.min(24, rawLandX)), z: -12.5 };
+                const clearLand = findClearNear(0, 1.8, 10) || { x: 0, z: 1.8 };
                 const line = TRAIN_SAFETY_LINES[Math.floor(Math.random() * TRAIN_SAFETY_LINES.length)];
                 playerTrainLaunch = {
                   phase: "fly_out",
@@ -9883,6 +9944,7 @@
                   ez: clearLand.z,
                   dir: trainDir >= 0 ? 1 : -1,
                   line,
+                  prevDist: targetDist,
                 };
                 if (d.bubbleEl) {
                   d.bubbleEl.textContent = "啊";
@@ -11380,19 +11442,29 @@
         }
       }
 
-      // Animate & project Alien Rescue UFO flying away after dropping the player safely
+      // Animate & project Alien Rescue UFO lecturing after landing, then wobbling away to space
       if (playerTrainRescueUfo) {
         const ru = playerTrainRescueUfo;
-        if (ru.phase === "out") {
+        if (ru.phase === "lecture") {
           ru.t += dt;
-          const p = Math.min(1, ru.t / 1.4);
+          ru.ufoGroup.position.set(ru.dropX, 6.8 + Math.sin(ru.t * 3.0) * 0.24, ru.dropZ);
+          ru.ufoGroup.rotation.z = Math.sin(ru.t * 2.6) * 0.06;
+          ru.ufoGroup.rotation.y += dt * 1.1;
+          if (ru.t >= 2.8) {
+            ru.phase = "out";
+            ru.t = 0;
+          }
+        } else if (ru.phase === "out") {
+          ru.t += dt;
+          const p = Math.min(1, ru.t / 1.6);
           const easeIn = p * p;
           ru.ufoGroup.position.set(
-            ru.dropX + ru.dir * easeIn * 14,
-            6.8 + easeIn * 24,
+            ru.dropX + ru.dir * easeIn * 22 + Math.sin(ru.t * 5.0) * 1.2 * (1 - p),
+            6.8 + easeIn * 26,
             ru.dropZ
           );
-          ru.ufoGroup.rotation.y += dt * 2.2;
+          ru.ufoGroup.rotation.z = -ru.dir * 0.24 * Math.min(1, p * 2.5) + Math.sin(ru.t * 5.4) * 0.1 * (1 - p);
+          ru.ufoGroup.rotation.y += dt * 2.4;
           if (p >= 1) disposeRescueUfo();
         }
         if (playerTrainRescueUfo) {
