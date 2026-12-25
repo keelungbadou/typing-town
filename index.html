@@ -83,6 +83,7 @@
         <button type="button" id="btnLeaderboard" class="tt-pill tt-btn tt-lb-trigger" aria-expanded="false" aria-controls="leaderboardListDrawer">📋 榜單</button>
         <div id="leaderboardListDrawer" class="lb-list-drawer hidden" role="region" aria-label="努力值完整排行榜列表" tabindex="-1"></div>
       </div>
+      <button type="button" id="btnOpenTownPlanner" class="tt-pill tt-btn tt-tp-hud-btn" title="開啟知識城鎮、原料倉庫與防卡關市集">🏗️ 知識城鎮 <span class="tt-tp-hud-tax">+12🪙/回</span></button>
       <button type="button" id="btnPreviewFullTown" class="tt-pill tt-btn tt-scenic-btn" aria-pressed="false">🌄 欣賞完整小鎮風光</button>
       <button type="button" id="btnSummonSubordinates" data-summon-me="1" class="tt-pill tt-btn tt-summon-btn hidden" title="召喚比自己階級低的鎮民集合">📢 下屬集合</button>
     </div>
@@ -114,7 +115,8 @@
       <div id="playerMenuPopover" class="tt-player-popover hidden" role="menu">
         <div class="tt-pop-section">
           <div class="tt-pop-sec-label">小鎮功能</div>
-          <div class="tt-pop-grid tt-pop-grid-3">
+          <button type="button" id="btnOpenTownPlannerMenu" class="tt-pop-item tt-pop-full tt-pop-planner-cta">🏗️ 知識城鎮・規劃與稅收</button>
+          <div class="tt-pop-grid tt-pop-grid-3" style="margin-top:6px;">
             <button type="button" id="btnQuests" class="tt-pop-item">📜 任務</button>
             <button type="button" id="btnBag" class="tt-pop-item">🎒 背包</button>
             <button type="button" id="btnFarm" class="tt-pop-item">🌱 農田</button>
@@ -258,6 +260,7 @@
           <div id="npcWordAlignBox" class="tt-wa-box hidden" aria-label="中英文單詞對照"></div>
         </div>
 
+        <div id="harvestMaterialBanner" class="tt-harvest-banner hidden"></div>
         <div id="goalBox" class="tt-goal-box">
           <div class="tt-goal-top">
             <div id="goalChars" class="tt-goal-chars"></div>
@@ -416,20 +419,27 @@
 
       <div id="typingFeedback" class="tt-feedback"></div>
       <div id="coinRewardBar" class="tt-coin-reward hidden">
-        <span id="coinRewardText">🪙 +20</span>
-        <button type="button" id="btnRewardWardrobe" class="tt-btn-sm tt-reward-btn">👔 換裝</button>
+        <span id="coinRewardText">🌿 原料 +2 · 🏘️ 稅收 +18 🪙</span>
+        <div class="tt-reward-actions" style="display:flex;gap:6px;flex-shrink:0;">
+          <button type="button" id="btnRewardPlanner" class="tt-btn-sm tt-reward-btn">🏗️ 城鎮</button>
+          <button type="button" id="btnRewardWardrobe" class="tt-btn-sm tt-reward-btn">👔 換裝</button>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- Decor Shop Modal (typing-only purchase to place props in town!) -->
+  <!-- Decor Shop Modal (Purely Decorative Props & Lamps; Core Production Buildings live in Knowledge Town!) -->
   <div id="decorModal" class="tt-modal-backdrop hidden">
     <div class="tt-modal-card tt-modal-wide">
       <div class="tt-modal-head">
-        <h2 class="hand-title">🏠 小鎮佈置商店</h2>
+        <h2 class="hand-title">🏠 小鎮裝飾與照明商店</h2>
         <button type="button" class="tt-icon-btn" data-close-modal="decorModal">✕</button>
       </div>
       <div id="decorCoinsBanner" class="tt-bag-energy">🪙 目前金幣：120</div>
+      <div class="tt-decor-core-note">
+        <span>🏗️ <strong>核心機能建築</strong>不可用金幣直購！請到「知識城鎮」用打字採集的學科原料＋知識規則建造，賺取倍增稅收！</span>
+        <button type="button" id="btnDecorGoPlanner" class="tt-btn-primary tt-btn-sm">前往知識城鎮</button>
+      </div>
       <div id="decorGrid" class="tt-decor-grid"></div>
       <div class="tt-input-bar" style="margin-top:10px;">
         <input
@@ -541,6 +551,20 @@
         <div id="authError" class="tt-form-error hidden"></div>
         <button type="submit" id="btnAuthSubmit" class="tt-btn-primary tt-btn-full">先玩玩看（存在這台電腦）</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Knowledge Town Planner & Economy Hub Modal (Phase 1–4 Unified Papercraft Hub) -->
+  <div id="townPlannerModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="知識城鎮與資源中心">
+    <div class="tt-modal-card tt-tp-modal-card">
+      <div class="tt-modal-head tt-tp-modal-head">
+        <h2 id="townPlannerTitle" class="hand-title">🏗️ 翡翠生態鎮</h2>
+        <button type="button" id="btnCloseTownPlanner" class="tt-icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <div id="townPlannerSummary" class="tt-tp-summary"></div>
+      <div id="townPlannerTabs" class="tt-tp-tabs" role="tablist"></div>
+      <div id="townPlannerBody" class="tt-tp-body"></div>
+      <div id="townPlannerFeedback" class="tt-feedback"></div>
     </div>
   </div>
 
@@ -683,7 +707,7 @@
           <button type="button" id="btnCloseGodzilla" class="tt-icon-btn" title="關閉放棄（會遭吉古拉破壞）">✕</button>
         </div>
       </div>
-      <p class="muted" style="margin:6px 0 8px; text-wrap:balance;">成功 <span style="white-space:nowrap;">+40 🪙</span>、<span style="white-space:nowrap;">+30 XP</span>｜時間到會破壞物品或作物</p>
+      <p class="muted" style="margin:6px 0 8px; text-wrap:balance;">成功 <span style="white-space:nowrap;">+3 原料</span>＋<span style="white-space:nowrap;">結算稅收</span>、<span style="white-space:nowrap;">+24 XP</span>｜時間到會破壞物品或作物</p>
       <div id="godzillaTarget" class="tt-gz-target">吉古拉快回家</div>
       <div id="godzillaGlossBox" class="tt-wa-box tt-wa-compact tt-wa-center hidden" aria-label="中英文單詞對照"></div>
       <div class="tt-input-bar" style="margin-top:10px;">
@@ -763,7 +787,7 @@
       <div class="tt-modal-head tt-principal-head">
         <h2 id="principalExamTitle" class="hand-title">👩‍🏫 校長抽考</h2>
         <div class="tt-gz-head-right tt-principal-head-actions">
-          <span id="principalExamBadge" class="tt-badge tt-principal-badge">+45🪙 +35XP</span>
+          <span id="principalExamBadge" class="tt-badge tt-principal-badge">+3原料 +收稅 +35XP</span>
           <button type="button" id="btnTogglePrincipalExplain" class="tt-principal-chip hidden" title="查看正解與解析">📖 解析</button>
           <button type="button" id="btnSwitchPrincipalMode" class="tt-principal-chip is-pay hidden">💰 付費／殺價</button>
         </div>

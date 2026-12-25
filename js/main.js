@@ -70,6 +70,22 @@ import {
   signOutPlayer,
 } from "./firebase_client.js";
 import { containsProfanity } from "./profanity_filter.js";
+import {
+  DAILY_BOOST_ROUNDS,
+  loadAllDistricts,
+  ensureTownEngineDefaults,
+  getActiveDistrictAndState,
+  getActiveBuffs,
+  pickHarvestMaterialPrompt,
+  settleTypingHarvestAndTaxCycle,
+} from "./town_economy.js";
+import {
+  initTownPlannerUI,
+  openTownPlannerModal,
+  closeTownPlannerModal,
+  isTownPlannerOpen,
+  renderHudTownPill,
+} from "./town_planner_ui.js";
 
 const AI_CFG_KEY = "typing_town_ai_cfg_v1";
 const TIME_MODES = ["realtime", "morning", "day", "sunset", "night"];
@@ -94,6 +110,8 @@ let adminFpsRaf = 0;
 let lastReadyCropToastCnt = 0;
 let lastFreeRestAt = 0;
 let lastRegenAt = Date.now();
+let activeHarvestPrompt = null; // { material, promptText, district }
+let currentTurnMistakes = 0;
 let godzillaTimer = 0;
 let godzillaSecLeft = 0;
 let godzillaChant = "";
@@ -211,7 +229,7 @@ function ensureProfileDefaults(p) {
   if (!p.coinBuffMult) p.coinBuffMult = 1;
   if (p.energySaveRounds === undefined) p.energySaveRounds = 0;
   if (p.bonusCoinRounds === undefined) p.bonusCoinRounds = 0;
-  if (!p.bonusCoinAmt) p.bonusCoinAmt = 12;
+  if (!p.bonusCoinAmt || Number(p.bonusCoinAmt) > 3) p.bonusCoinAmt = 1;
   if (!p.rentCollectedAt || typeof p.rentCollectedAt !== "object") p.rentCollectedAt = {};
   ensureRentDailyState(p);
   if (!p.inventory || typeof p.inventory !== "object") p.inventory = {};
@@ -232,6 +250,7 @@ function ensureProfileDefaults(p) {
   if (p.visitTickets === undefined) p.visitTickets = 0;
   p.visitTickets = Math.max(0, Number(p.visitTickets) || 0);
   p.principalPenaltyCount = Math.max(0, Math.min(3, Math.floor(Number(p.principalPenaltyCount) || 0)));
+  ensureTownEngineDefaults(p);
   const stuGrade = getEffectiveGrade(p);
   const lockNoZhuyin = isZhuyinLockedForProfile(p);
   if (lockNoZhuyin) {
@@ -439,9 +458,17 @@ function renderHud() {
   const buffRow = $("hudBuffRow");
   const pills = [];
   if (profile.xpBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📘 XP×${Number(profile.xpBuffMult) || 1} (${Number(profile.xpBuffRounds) || 0})</span>`);
-  if (profile.coinBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📒 金幣×${Number(profile.coinBuffMult) || 1} (${Number(profile.coinBuffRounds) || 0})</span>`);
+  if (profile.coinBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📒 稅收×${Number(profile.coinBuffMult) || 1.4} (${Number(profile.coinBuffRounds) || 0})</span>`);
   if (profile.energySaveRounds > 0) pills.push(`<span class="tt-buff-pill">🍵 省能 (${Number(profile.energySaveRounds) || 0})</span>`);
-  if (profile.bonusCoinRounds > 0) pills.push(`<span class="tt-buff-pill">🐷 +${Number(profile.bonusCoinAmt) || 12}🪙 (${Number(profile.bonusCoinRounds) || 0})</span>`);
+  if (profile.bonusCoinRounds > 0) {
+    const extraMat = Math.min(2, Math.max(1, Number(profile.bonusCoinAmt) <= 3 ? Number(profile.bonusCoinAmt) : 1));
+    pills.push(`<span class="tt-buff-pill">🐷 豐收+${extraMat}原料 (${Number(profile.bonusCoinRounds) || 0})</span>`);
+  }
+  const tBuffs = getActiveBuffs(profile);
+  if (tBuffs.slowTimer > 0) pills.push(`<span class="tt-buff-pill">🕰️ 慢時</span>`);
+  if (tBuffs.comboMaterial > 0) pills.push(`<span class="tt-buff-pill">⚒️ 連擊產料</span>`);
+  if (tBuffs.freeHintEvery > 0) pills.push(`<span class="tt-buff-pill">📚 提示充能</span>`);
+  if (tBuffs.perfectInterest > 0) pills.push(`<span class="tt-buff-pill">🏦 零誤利息</span>`);
   if (pills.length) {
     buffRow.innerHTML = pills.join("");
     buffRow.classList.remove("hidden");
@@ -498,6 +525,7 @@ function renderHud() {
   if (logoutSpan) logoutSpan.textContent = isGuestProfile(profile) ? "換人玩 / 離開" : "登出帳號";
   syncAdminFpsMeter();
   syncPlayerNameplate();
+  renderHudTownPill();
 }
 
 let perfPanelTimer = 0;
@@ -530,6 +558,7 @@ function closeAllFloatingPanels(except = "") {
     ["questsModal", "bagModal", "decorModal", "statsModal", "profileEditModal", "leaderboardModal", "aiSettingsModal"].forEach((id) => {
       if (id !== except) $(id)?.classList.add("hidden");
     });
+    if (except !== "townPlannerModal" && isTownPlannerOpen()) closeTownPlannerModal();
     if (except !== "fieldPlotModal" && !$("fieldPlotModal")?.classList.contains("hidden")) closeFieldPlotModal();
     if (except !== "rentModal" && !$("rentModal")?.classList.contains("hidden")) closeRentModal();
   }
@@ -553,7 +582,7 @@ function applyGodzillaFailurePenalty(isGiveUp = false) {
     targets.push("crop");
   }
   if (targets.length === 0) {
-    showToast(isGiveUp ? "🦖 你放棄趕走吉古拉，牠吼了一聲跑掉了！下次快打字賺 +25 🪙、+20 XP！" : "🦖 吉古拉吼了一聲跑掉了！下次快打字趕跑牠賺 +25 🪙、+20 XP！", 4500);
+    showToast(isGiveUp ? "🦖 你放棄趕走吉古拉，牠吼了一聲跑掉了！下次快打字趕跑牠採原料＋收稅！" : "🦖 吉古拉吼了一聲跑掉了！下次快打字趕跑牠採原料＋結算城鎮稅收！", 4500);
     return;
   }
   const pick = targets[Math.floor(Math.random() * targets.length)];
@@ -644,7 +673,7 @@ function syncDlgLangUi() {
   // 只在「目前真的是英文題」或「強制英文」模式時才顯示徽章，中文題不掛英文徽章！
   if (lang === "en") {
     badge.classList.remove("hidden");
-    badge.textContent = enFirstDone ? "英文 ×1.2" : "首勝 +15🪙 · ×1.2";
+    badge.textContent = "英文 原料+1 · XP×1.2";
   } else if (mode === "en_only") {
     badge.classList.remove("hidden");
     badge.textContent = "🔒 強制英文";
@@ -659,12 +688,14 @@ function startGodzillaMinigame() {
   const modal = $("godzillaModal");
   if (!modal || !modal.classList.contains("hidden")) return;
   if (panelOpen) closeTypingPanel();
+  if (isTownPlannerOpen()) closeTownPlannerModal();
   const mode = townSettings?.classLangMode || "free";
   const enRatio = getEnRatioByGrade(getEffectiveGrade());
   godzillaChantLang = (mode === "en_only" || Math.random() < enRatio) ? "en" : "zh";
   const pool = godzillaChantLang === "en" ? GODZILLA_CHANTS_EN : GODZILLA_CHANTS;
   godzillaChant = pool[Math.floor(Math.random() * pool.length)] || (godzillaChantLang === "en" ? "Go home monster" : "吉古拉快回家");
-  godzillaSecLeft = 45;
+  const slowFactor = 1 + Math.max(0, Number(getActiveBuffs(profile).slowTimer || 0));
+  godzillaSecLeft = Math.round(45 * slowFactor);
   const gzTarget = $("godzillaTarget");
   const gzGloss = $("godzillaGlossBox");
   if (godzillaChantLang === "en") {
@@ -676,7 +707,7 @@ function startGodzillaMinigame() {
   }
   $("godzillaTimerBadge").textContent = `${godzillaSecLeft} 秒`;
   $("godzillaInput").value = "";
-  $("godzillaFeedback").textContent = godzillaChantLang === "en" ? "🇬🇧 英文挑戰！趕跑可拿 1.2 倍獎勵（+30🪙 / +24 XP）" : "";
+  $("godzillaFeedback").textContent = godzillaChantLang === "en" ? "🇬🇧 英文挑戰！趕跑可多採原料並結算稅收（+24 XP）" : "";
   $("godzillaFeedback").classList.remove("is-err");
   modal.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
@@ -710,14 +741,21 @@ async function handleGodzillaSubmit(rawVal) {
   $("godzillaModal").classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
   plaza?.resolveGodzilla?.(true);
-  const cGain = godzillaChantLang === "en" ? 30 : 25;
+  const harvest = settleTypingHarvestAndTaxCycle(profile, {
+    isExact: true,
+    isZeroMistake: true,
+    lang: godzillaChantLang,
+    combo: profile.combo || 0,
+    difficulty: 3,
+    consumeDailyBoost: false,
+    extraMaterialBonus: 2,
+  });
   const xGain = godzillaChantLang === "en" ? 24 : 20;
-  profile.coins = (profile.coins || 0) + cGain;
   profile.xp = (profile.xp || 0) + xGain;
   await saveProfile(profile);
   renderHud();
   plaza?.triggerPlayerEmote?.("cheer_jump", 1.2);
-  showToast(`🎉 成功趕跑吉古拉！獲得 +${cGain} 🪙、+${xGain} XP${godzillaChantLang === "en" ? "（英文 ×1.2！）" : ""}！`, 4200);
+  showToast(`🎉 成功趕跑吉古拉！採集「${harvest.materialName}」+${harvest.materialGained}、🏘️ 稅收 +${harvest.taxCoins} 🪙（保底 +${harvest.safetyCoins}）、+${xGain} XP！`, 4400);
 }
 
 const RIVER_UFO_RESCUE_FEE = 30;
@@ -814,6 +852,7 @@ function startRiverRescue() {
   const modal = $("riverRescueModal");
   if (!modal) return;
   if (panelOpen) closeTypingPanel();
+  if (isTownPlannerOpen()) closeTownPlannerModal();
   closeFieldPlotModal();
   closeRentModal();
   closePlayerMenu();
@@ -830,7 +869,8 @@ function startRiverRescue() {
     ? (WATER_SAFETY_CHANTS_EN.length ? WATER_SAFETY_CHANTS_EN : ["Stay away from deep water"])
     : (WATER_SAFETY_CHANTS.length ? WATER_SAFETY_CHANTS : ["救溺五步叫叫伸拋划"]);
   riverChant = pool[Math.floor(Math.random() * pool.length)];
-  riverSecLeft = 20;
+  const slowFactor = 1 + Math.max(0, Number(getActiveBuffs(profile).slowTimer || 0));
+  riverSecLeft = Math.round(20 * slowFactor);
 
   if ($("riverRescueTitle")) $("riverRescueTitle").textContent = "🌊 撲通！你掉進河裡了！";
   if ($("riverRescueDesc")) {
@@ -1325,6 +1365,7 @@ function startPrincipalExam() {
   const dock = $("principalExamDock");
   if (!dock) return;
   if (panelOpen) closeTypingPanel();
+  if (isTownPlannerOpen()) closeTownPlannerModal();
   closeFieldPlotModal();
   closeRentModal();
   closePlayerMenu();
@@ -1357,7 +1398,7 @@ function startPrincipalExam() {
 
   if ($("principalExamTitle")) $("principalExamTitle").textContent = meta.title;
   if ($("principalExamBadge")) {
-    $("principalExamBadge").textContent = `+${PRINCIPAL_PASS_COINS}🪙 +${PRINCIPAL_PASS_XP}XP`;
+    $("principalExamBadge").textContent = `+3原料 +收稅 +${PRINCIPAL_PASS_XP}XP`;
     $("principalExamBadge").classList.remove("hidden");
   }
   $("btnTogglePrincipalExplain")?.classList.add("hidden");
@@ -1398,12 +1439,20 @@ async function handlePrincipalMathSubmit(rawVal) {
     clearPrincipalPending();
     $("principalExamDock")?.classList.add("hidden");
     plaza?.setPlayerMoveLock?.(false);
-    profile.coins = (profile.coins || 0) + PRINCIPAL_PASS_COINS;
+    const harvest = settleTypingHarvestAndTaxCycle(profile, {
+      isExact: true,
+      isZeroMistake: true,
+      lang: qLang,
+      combo: profile.combo || 0,
+      difficulty: 4,
+      consumeDailyBoost: false,
+      extraMaterialBonus: 2,
+    });
     profile.xp = (profile.xp || 0) + PRINCIPAL_PASS_XP;
     await saveProfile(profile);
     renderHud();
     plaza?.resolvePrincipalPatrol?.("pass");
-    showToast(`🎉 答對校長的「${subjMeta.name}」突擊抽考！獲得 +${PRINCIPAL_PASS_COINS} 🪙、+${PRINCIPAL_PASS_XP} XP！`, 4400);
+    showToast(`🎉 答對校長的「${subjMeta.name}」抽考！採集「${harvest.materialName}」+${harvest.materialGained}、🏘️ 稅收 +${harvest.taxCoins} 🪙、+${PRINCIPAL_PASS_XP} XP！`, 4600);
     return;
   }
 
@@ -1616,6 +1665,7 @@ function syncGuideDealUi() {
 function openAlienGuideDealDock() {
   if (!profile || !plaza?.activateAlienGuideLight || visitingPlayer) return;
   if (panelOpen) closeTypingPanel();
+  if (isTownPlannerOpen()) closeTownPlannerModal();
   closeFieldPlotModal();
   closeRentModal();
   closePlayerMenu();
@@ -1665,7 +1715,7 @@ async function handleHireAlienGuideLight() {
   const finalFee = isAdmin ? 0 : guideDealPrice;
   if (!isAdmin && (profile.coins || 0) < finalFee) {
     if ($("guideDealFeedback")) {
-      $("guideDealFeedback").textContent = `🪙 金幣不夠喔！需要 ${finalFee} 🪙（目前 ${profile.coins || 0}），試著再殺價或去賺金幣吧！`;
+      $("guideDealFeedback").textContent = `🪙 金幣不夠喔！需要 ${finalFee} 🪙（目前 ${profile.coins || 0}），試著再殺價或到城鎮收稅吧！`;
       $("guideDealFeedback").classList.add("is-err");
     } else {
       showToast(`🪙 金幣不夠喔！需要 ${finalFee} 🪙（目前 ${profile.coins || 0}）`, 3200);
@@ -1852,13 +1902,18 @@ async function mountTown(visitTown = null) {
     playerUid: isVisiting ? visitTown.uid : profile.uid,
     readOnly: isVisiting,
     keepOnlyCoreBuildings: keepOnlyCore,
+    hideRentBuildingsInEditor: true,
+    onOpenTownPlanner: isVisiting ? null : () => {
+      closeAllFloatingPanels("townPlannerModal");
+      openTownPlannerModal("overview");
+    },
     isEditorFree: false,
     isAdmin,
     isPlazaAdmin: isAdmin,
     forcePerfTier: profile.role === "admin" ? (localStorage.getItem("tt_admin_perf_tier") || "") : "",
     defaultPerfProfiles: townSettings?.perfProfiles || getCachedTownSettings()?.perfProfiles || null,
     propPriceMap,
-    propRentMap,
+    propRentMap: {},
     playerSpeed: 8.8,
     timeOfDay: TIME_MODES[timeIdx],
     defaultSceneEdits,
@@ -1871,10 +1926,11 @@ async function mountTown(visitTown = null) {
     },
     onRequestBuyProp: (type, def) => {
       if (isVisiting) return false;
-      if (BUILDING_RENT_MAP[type] && countUserBusinessBuilding(type) >= 1) {
+      // 經濟紅線：金幣不可直接購買核心機能建築，需於「知識城鎮」以原料＋學科規則建造！
+      if (BUILDING_RENT_MAP[type]) {
         const nm = BUILDING_RENT_MAP[type].nameZh || def?.label || type;
-        showToast(`🏠 「${nm}」每種營業建築限蓋 1 間，你已經蓋過囉！`, 2800);
-        return { ok: false, error: `「${nm}」每種營業建築限蓋 1 間喔！` };
+        showToast(`🏗️ 核心建築「${nm}」不可用金幣直購！請前往「知識城鎮」用學科原料建造！`, 3400);
+        return { ok: false, error: `核心建築不可用金幣直購，請至「知識城鎮」以原料建造！` };
       }
       if (isAdmin) {
         showToast(`🛠️ 管理員免金幣擺放 ${def?.label || type}！可拖曳擺放，按「完成離開」返回`);
@@ -1926,7 +1982,7 @@ function updateVisitUi() {
       : `👀 正在參觀「${nm}」的小鎮（走到農地可幫種植／照顧，收成歸原主人）`;
     if ($("visitTicketsLeft")) $("visitTicketsLeft").textContent = `🎫 剩 ${profile?.visitTickets || 0} 次`;
   }
-  ["btnQuests", "btnBag", "btnFarm", "btnDecor", "btnWardrobe"].forEach((id) => {
+  ["btnQuests", "btnBag", "btnFarm", "btnDecor", "btnWardrobe", "btnOpenTownPlanner", "btnOpenTownPlannerMenu"].forEach((id) => {
     $(id)?.classList.toggle("hidden", isVisiting);
   });
   $("btnAdminPanelLink")?.classList.toggle("hidden", isVisiting || profile?.role !== "admin");
@@ -2095,6 +2151,7 @@ async function enterVisitMode(targetUid, fallbackName = "同學", spendTicket = 
   closePlayerMenu();
   closeFieldPlotModal();
   if (panelOpen) closeTypingPanel();
+  if (isTownPlannerOpen()) closeTownPlannerModal();
   const drawer = $("leaderboardListDrawer");
   if (drawer) {
     drawer.classList.add("hidden");
@@ -2374,8 +2431,8 @@ function startMarkerProjectionLoop() {
         const actWord = isTouchDevice ? "點我" : "Enter ";
         const tierShort = info.isAdmin ? "測試" : info.tier === "full" ? "滿額" : info.tier === "half" ? "半額" : "鼓勵";
         const txt = info.stepDone > 0
-          ? `${info.emoji} ${info.nameZh} ${info.stepDone}/${info.steps} · ${actWord}繼續營業`
-          : `💰 ${info.nameZh}（${tierShort} +${info.estCoins}🪙）· ${actWord}營業`;
+          ? `${info.emoji} ${info.nameZh} ${info.stepDone}/${info.steps} · ${actWord}繼續巡店`
+          : `🌿 ${info.nameZh}（巡店採集 +2 原料）· ${actWord}巡店`;
         rentMarkerEl.innerHTML = `<span class="tt-farm-marker-pill">${escapeHtml(txt)}</span>`;
         rentMarkerEl.classList.toggle("is-ready", info.tier === "full" || info.stepDone > 0);
         rentMarkerEl.classList.remove("hidden");
@@ -2632,31 +2689,29 @@ function renderRentModal() {
   const inputEl = $("rentTypingInput");
   const btnEl = $("btnSubmitRent");
   if (!info || !bodyEl) return;
-  if (titleEl) titleEl.textContent = `${info.emoji} ${info.nameZh}營業收租`;
+  if (titleEl) titleEl.textContent = `${info.emoji} ${info.nameZh}巡店採集`;
   wrapEl?.classList.remove("hidden");
   const isFinalStep = info.stepDone + 1 >= info.steps;
-  const tierColor = info.tier === "full" ? "#246f53" : info.tier === "half" ? "#9c6216" : "#6b7280";
-  const roundTag = info.isAdmin
-    ? `管理員測試（不遞減）`
-    : `今日第 ${info.roundNum} 輪 · ${info.tierLabel}`;
-  const enHint = rentGoalLang === "en" ? " · 🇬🇧 英文加分" : (info.enHits > 0 ? ` · 含英文 ${info.enHits} 題` : "");
+  const tierColor = "#246f53";
+  const roundTag = `舊 3D 建築巡店（稅收請至知識城鎮）`;
+  const enHint = rentGoalLang === "en" ? " · 🇬🇧 英文練習" : "";
   bodyEl.innerHTML = `
     <div class="tt-field-status">
       <span style="color:${tierColor}; font-weight:800;">${escapeHtml(roundTag)}</span>
-      <span style="color:#3d7a6e; font-weight:700;">營業 ${info.stepDone}/${info.steps}（${info.pct}%）</span>
+      <span style="color:#3d7a6e; font-weight:700;">進度 ${info.stepDone}/${info.steps}（${info.pct}%）</span>
     </div>
     <div class="tt-field-bar"><div class="tt-field-fill" style="width:${info.pct}%;"></div></div>
     <div class="tt-field-status" style="margin-top:2px; font-size:0.9rem;">
-      <span>結算獎勵${escapeHtml(enHint)}</span>
-      <span style="color:${tierColor}; font-weight:800;">+${info.estCoins} 🪙 · +${info.estXp} XP</span>
+      <span>完成獎勵${escapeHtml(enHint)}</span>
+      <span style="color:${tierColor}; font-weight:800;">🌿 +2 學科原料 · +12 XP</span>
     </div>
     ${rentGoalLang === "en"
       ? `<div class="tt-field-goal"><div class="tt-wa-box tt-wa-center tt-wa-inline">${buildGlossColsHtml(buildEnGlossPairs(prog.term))}</div></div>`
       : `<div class="tt-field-goal">${escapeHtml(prog.term)}</div>`}
-    <p class="muted" style="margin:2px 0 0; font-size:0.8rem;">每棟每日第 1 輪滿額、第 2 輪半額、第 3 輪起為鼓勵獎（每種營業建築限蓋 1 棟）。</p>
+    <p class="muted" style="margin:2px 0 0; font-size:0.8rem;">完成巡店可採集 2 份學科原料，再到「🏗️ 知識城鎮」建造產線自動收金幣稅收！</p>
   `;
-  if (inputEl) inputEl.placeholder = `打出「${prog.term}」推進營業…`;
-  if (btnEl) btnEl.textContent = isFinalStep ? "結算" : "推進";
+  if (inputEl) inputEl.placeholder = `打出「${prog.term}」推進巡店…`;
+  if (btnEl) btnEl.textContent = isFinalStep ? "領取原料" : "推進";
 }
 
 function openRentModal(prop) {
@@ -2716,25 +2771,22 @@ async function handleRentTypingSubmit(rawValue) {
     return;
   }
 
-  // 完成本輪營業：結算租金與 XP，並依每日每棟次數遞減
-  const reward = computeRentReward(info, info.tierMeta, nextEnHits, info.steps);
+  // 完成本輪巡店：舊 3D 建築不再直接發放大量租金，改為採集一階學科原料＋引導至「知識城鎮」收稅！
   rd.counts[activeRentProp.id] = info.doneToday + 1;
   delete rd.progress[activeRentProp.id];
   if (!profile.rentCollectedAt || typeof profile.rentCollectedAt !== "object") profile.rentCollectedAt = {};
   profile.rentCollectedAt[activeRentProp.id] = Date.now();
-  profile.coins = (profile.coins || 0) + reward.coins;
-  profile.xp = (profile.xp || 0) + reward.xp;
+  const matGrant = grantTier1RawMaterial(profile, 2);
+  const xpGain = 12;
+  profile.xp = (profile.xp || 0) + xpGain;
   await saveProfile(profile);
   renderHud();
   if ($("rentTypingInput")) $("rentTypingInput").value = "";
-  const nextTier = getRentTierMeta(rd.counts[activeRentProp.id], info.isAdmin);
-  const enNote = nextEnHits > 0 ? `（含英文加成！）` : "";
-  const tierNote = info.isAdmin ? "" : `，下一輪為「${nextTier.label}」`;
   if (fb) {
-    fb.textContent = `🎉 結算成功！+${reward.coins} 🪙、+${reward.xp} XP${enNote}${tierNote}`;
+    fb.textContent = `🌿 巡店完成！獲得「${matGrant.name}」+${matGrant.amount}、+${xpGain} XP（金幣稅收請至「🏗️ 知識城鎮」建造產線自動結算！）`;
     fb.classList.remove("is-err");
   }
-  showToast(`💰 ${info.nameZh}營業結算 +${reward.coins} 🪙、+${reward.xp} XP！`, 2800);
+  showToast(`🌿 ${info.nameZh}巡店採集「${matGrant.name}」+${matGrant.amount}、+${xpGain} XP！`, 3000);
   plaza?.triggerPlayerEmote?.("cheer_jump", 1.0);
   renderRentModal();
   if (!isTouchDevice) setTimeout(() => $("rentTypingInput")?.focus(), 20);
@@ -2779,6 +2831,7 @@ function isAnyModalClosed() {
     $("questsModal").classList.contains("hidden") &&
     $("bagModal").classList.contains("hidden") &&
     $("decorModal").classList.contains("hidden") &&
+    !isTownPlannerOpen() &&
     $("godzillaModal").classList.contains("hidden") &&
     ($("riverRescueModal")?.classList.contains("hidden") ?? true) &&
     ($("alienGuideDealDock")?.classList.contains("hidden") ?? true) &&
@@ -2833,9 +2886,9 @@ async function fetchNpcDialogue(landmark, userText = "", langOverride = "", opts
   const qsSummary = ensureDailyQuestState(profile);
   const activeQuestsSummary = getActiveQuests(profile)
     .filter((q) => !qsSummary.claimed.includes(q.id))
-    .map((q) => `${q.titleZh}(${Math.min(q.target, getQuestProgress(profile, q))}/${q.target},獎勵${q.rewardCoins}金幣)`)
+    .map((q) => `${q.titleZh}(${Math.min(q.target, getQuestProgress(profile, q))}/${q.target},獎勵+${q.rewardMat || 1}原料)`)
     .join("、");
-  const worldContext = `玩家目前金幣:${profile?.coins || 0}、能量:${profile?.energy || 0}/${profile?.maxEnergy || 100}。未完成任務:${activeQuestsSummary || "全部完成"}。商店特色:麵包店(奶霜兔)賣麵包補能量、書局(咕咕博士)賣魔法書加成XP與金幣、市政廳(熊博士)看任務、市集(小龜吉)換裝、郵局(赤尾郵差)寄信、車站(喵喵站長)買車票參訪同學。`;
+  const worldContext = `玩家目前金幣:${profile?.coins || 0}、能量:${profile?.energy || 0}/${profile?.maxEnergy || 100}。未完成任務:${activeQuestsSummary || "全部完成"}。核心機制:打字採集學科原料蓋「知識城鎮」，城鎮建築運作會自動發放金幣稅收。商店特色:麵包店(奶霜兔)賣麵包補能量、書局(咕咕博士)賣魔法書加成XP與城鎮稅收、市政廳(熊博士)看任務、市集(小龜吉)賣豐收撲滿與造型禮包逛衣櫥、郵局(赤尾郵差)寄信、車站(喵喵站長)買車票參訪同學。`;
 
   try {
     const resp = await fetch("/api/npc-chat", {
@@ -3843,16 +3896,20 @@ async function handleFieldTypingSubmit(rawValue) {
           targetUid: visitingPlayer.uid,
           plotIdx: activeFieldPlotIdx,
         });
+        let visitMat = null;
         if (res.fallback) {
           slot.bonusPct = Math.min(100, Number(slot.bonusPct || 0) + info.boostPct);
           slot.caredBy = profile.displayName || "同學";
-          profile.coins = (profile.coins || 0) + 6;
+          visitMat = grantTier1RawMaterial(profile, 1);
+          profile.coins = (profile.coins || 0) + 1;
           profile.xp = (profile.xp || 0) + 6;
           await saveProfile(profile);
         } else {
           visitingPlayer.farmPlots = normalizeFarmPlots(res.farmPlots);
-          if (Number.isFinite(res.coins)) profile.coins = res.coins;
+          visitMat = grantTier1RawMaterial(profile, 1);
           if (Number.isFinite(res.xp)) profile.xp = res.xp;
+          profile.coins = (profile.coins || 0) + 1;
+          await saveProfile(profile);
         }
         const updatedSlot = visitingPlayer.farmPlots[activeFieldPlotIdx];
         const afterInfo = updatedSlot ? getCropGrowthInfo(updatedSlot) : { ready: true, pct: 100 };
@@ -3861,9 +3918,10 @@ async function handleFieldTypingSubmit(rawValue) {
         plaza?.setFarmPlotsVisual?.(visitingPlayer.farmPlots, getUnlockedPlots(visitingPlayer));
         plaza?.triggerPlayerEmote?.("cheer_jump", 0.9);
         $("fieldTypingInput").value = "";
+        const mTxt = visitMat ? `${visitMat.name}+${visitMat.amount}` : "原料+1";
         fb.textContent = afterInfo.ready
-          ? `🎉 +${info.boostPct}%！已幫「${ownerName}」把作物照顧成熟囉～收成留給原主人吧！（+6🪙、+6XP）`
-          : `💧 幫「${ownerName}」${val}成功！成長 +${info.boostPct}%（目前 ${afterInfo.pct}%），獎勵 +6🪙、+6XP！`;
+          ? `🎉 +${info.boostPct}%！已幫「${ownerName}」把作物照顧成熟囉～收成留給原主人吧！（🌿 ${mTxt}、+1🪙、+6XP）`
+          : `💧 幫「${ownerName}」${val}成功！成長 +${info.boostPct}%（目前 ${afterInfo.pct}%），獎勵 🌿 ${mTxt}、+1🪙、+6XP！`;
         fb.classList.remove("is-err");
         renderFieldPlotModal();
       } catch (err) {
@@ -3880,7 +3938,8 @@ async function handleFieldTypingSubmit(rawValue) {
       return;
     }
     slot.bonusPct = Math.min(100, Number(slot.bonusPct || 0) + info.boostPct);
-    profile.coins = (profile.coins || 0) + 6;
+    const farmMat = grantTier1RawMaterial(profile, 1);
+    profile.coins = (profile.coins || 0) + 1;
     profile.xp = (profile.xp || 0) + 6;
     const afterInfo = getCropGrowthInfo(slot);
     fieldGoalSentence = pickRandomFarmSentence();
@@ -3890,8 +3949,8 @@ async function handleFieldTypingSubmit(rawValue) {
     plaza?.triggerPlayerEmote?.("cheer_jump", 0.9);
     $("fieldTypingInput").value = "";
     fb.textContent = afterInfo.ready
-      ? `🎉 +${info.boostPct}%！作物成熟囉，快打「收成」！`
-      : `💧 ${val}成功！成長 +${info.boostPct}%（目前 ${afterInfo.pct}%），獎勵 +6🪙、+6XP！`;
+      ? `🎉 +${info.boostPct}%！作物成熟囉，快打「收成」！（🌿 ${farmMat.name}+${farmMat.amount}）`
+      : `💧 ${val}成功！成長 +${info.boostPct}%（目前 ${afterInfo.pct}%），獎勵 🌿 ${farmMat.name}+${farmMat.amount}、+1🪙、+6XP！`;
     fb.classList.remove("is-err");
     renderFieldPlotModal();
     return;
@@ -4105,19 +4164,19 @@ function openDecorModal(typed = "") {
   const modal = $("decorModal");
   const grid = $("decorGrid");
   modal.classList.remove("hidden");
-  $("decorCoinsBanner").textContent = `🪙 目前金幣：${profile.coins || 0}`;
+  $("decorCoinsBanner").textContent = `🪙 目前金幣：${profile.coins || 0}（本商店僅售裝飾與照明道具）`;
   const norm = String(typed || "").trim();
-  grid.innerHTML = DECOR_SHOP_ITEMS.map((d) => {
-    const isBiz = Boolean(BUILDING_RENT_MAP[d.type]);
-    const isOwnedCap = isBiz && countUserBusinessBuilding(d.type) >= 1;
-    const isMatch = !isOwnedCap && norm && d.nameZh.startsWith(norm);
+  // 經濟紅線：金幣商店僅開放裝飾、植栽與照明，核心機能建築皆由「知識城鎮」原料＋規則建造！
+  const pureDecorItems = DECOR_SHOP_ITEMS.filter((d) => !BUILDING_RENT_MAP[d.type]);
+  grid.innerHTML = pureDecorItems.map((d) => {
+    const isMatch = norm && d.nameZh.startsWith(norm);
     const lightTag = d.lightDesc ? `<span class="tt-decor-light-tag">${escapeHtml(d.lightDesc)}</span>` : "";
     return `
-      <div class="tt-decor-card ${isMatch ? "is-match" : ""}${isOwnedCap ? " is-owned" : ""}">
+      <div class="tt-decor-card ${isMatch ? "is-match" : ""}">
         <span class="tt-decor-ico">${d.emoji}</span>
         <strong>${escapeHtml(d.nameZh)}</strong>
         ${lightTag}
-        <span class="tt-decor-price">${isOwnedCap ? "✅ 已建成 1/1" : `🪙 ${d.price}`}</span>
+        <span class="tt-decor-price">🪙 ${d.price}</span>
       </div>
     `;
   }).join("");
@@ -4134,14 +4193,14 @@ async function handleDecorTypingSubmit(rawValue) {
     fb.classList.add("is-err");
     return;
   }
-  if (BUILDING_RENT_MAP[item.type] && countUserBusinessBuilding(item.type) >= 1) {
-    fb.textContent = `🏠 「${item.nameZh}」每種營業建築限蓋 1 間，你已經蓋過囉！`;
+  if (BUILDING_RENT_MAP[item.type]) {
+    fb.textContent = `🏗️ 「${item.nameZh}」屬於核心機能建築，不可用金幣直購！請到「🏗️ 知識城鎮」用原料建造！`;
     fb.classList.add("is-err");
     return;
   }
   const isAdmin = profile.role === "admin";
   if (!isAdmin && (profile.coins || 0) < item.price) {
-    fb.textContent = `金幣還差 ${item.price - (profile.coins || 0)} 🪙，多聊天賺金幣吧！`;
+    fb.textContent = `金幣還差 ${item.price - (profile.coins || 0)} 🪙，到「🏗️ 知識城鎮」升級建築產線領稅收吧！`;
     fb.classList.add("is-err");
     return;
   }
@@ -4206,7 +4265,7 @@ async function handleShopTypingSubmit(rawValue) {
   }
   const isAdmin = profile.role === "admin";
   if (!isAdmin && (profile.coins || 0) < item.price) {
-    fb.textContent = `金幣不夠喔！還差 ${item.price - profile.coins} 🪙，先去聊天打字賺金幣吧！`;
+    fb.textContent = `金幣不夠喔！還差 ${item.price - profile.coins} 🪙，打字讓「🏗️ 知識城鎮」結算稅收吧！`;
     fb.classList.add("is-err");
     return;
   }
@@ -4256,7 +4315,9 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   activeLandmark = landmark;
   panelOpen = true;
   shopChatTurns = 0;
+  currentTurnMistakes = 0;
   isChatSubmitting = false;
+  refreshHarvestBannerForTurn(landmark.key);
   chatReqSeq += 1;
   if (autoCloseTimer) { clearTimeout(autoCloseTimer); autoCloseTimer = 0; }
   $("shopDoneBar")?.classList.add("hidden");
@@ -4322,7 +4383,8 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
     if (!panelOpen || activeLandmark !== landmark) return;
     applyDialoguePayload(aiPayload);
   } else {
-    const payload = buildLocalFallbackReply({
+    const harvestPayload = activeChatLang === "zh" ? buildMaterialHarvestDialogue(landmark) : null;
+    const payload = harvestPayload || buildLocalFallbackReply({
       landmark,
       lang: activeChatLang,
       difficulty: getAutoDifficulty(),
@@ -4339,7 +4401,7 @@ async function performSkipGoal(reqLandmark = activeLandmark, reqSeq = null) {
   if (!reqLandmark || shopChatTurns >= MAX_SHOP_CHAT_TURNS) return;
   const cost = getSkipGoalCost();
   if (cost > 0 && (profile?.coins || 0) < cost) {
-    setFeedback(`金幣不夠換題喔（需要 ${cost} 🪙）！點「💡 提示」免費，看參考答案照打一樣可以過關賺金幣喔！`, true);
+    setFeedback(`金幣不夠換題喔（需要 ${cost} 🪙）！點「💡 提示」免費，看參考答案照打一樣可以採集原料並結算城鎮稅收喔！`, true);
     return;
   }
   if (cost > 0) {
@@ -4348,16 +4410,19 @@ async function performSkipGoal(reqLandmark = activeLandmark, reqSeq = null) {
     renderHud();
     saveProfile(profile).catch(() => {});
   }
+  currentTurnMistakes = 0;
+  refreshHarvestBannerForTurn(reqLandmark.key);
   const nextSkipLang = rollLangByGrade();
   const nextPayload = isFullAiModeActive()
     ? await fetchNpcDialogue(reqLandmark, "", nextSkipLang)
-    : buildLocalFallbackReply({
+    : ((nextSkipLang === "zh" && Math.random() < 0.55 && buildMaterialHarvestDialogue(reqLandmark))
+      || buildLocalFallbackReply({
         landmark: reqLandmark,
         lang: nextSkipLang,
         difficulty: getAutoDifficulty(),
         grade: getEffectiveGrade(),
         weakChars: getTopWeakChars(3),
-      });
+      }));
   if (!panelOpen || activeLandmark !== reqLandmark) return;
   if (reqSeq !== null && reqSeq !== chatReqSeq) return;
   activeChatLang = nextSkipLang;
@@ -4406,6 +4471,55 @@ function isSpamOrGibberish(raw) {
   if (/^(asdf|qwer|zxcv|1234|5678|abcd|hjkl)+$/i.test(s)) return true; // 鍵盤亂敲
   if (/[ㄅ-ㄩ]{2,}/.test(s)) return true; // 只有未選字的注音
   return false;
+}
+
+function grantTier1RawMaterial(p, amount = 1) {
+  const te = ensureTownEngineDefaults(p);
+  const { district } = getActiveDistrictAndState(p);
+  const tier1 = (district?.materials || []).filter((m) => m.tier === 1);
+  if (!te || !tier1.length) return { id: "mat_grass", name: "草原牧草", amount: 0 };
+  const picked = tier1[Math.floor(Math.random() * tier1.length)];
+  const n = Math.max(1, Math.floor(Number(amount) || 1));
+  te.materials[picked.id] = (te.materials[picked.id] || 0) + n;
+  return { id: picked.id, name: picked.name, amount: n };
+}
+
+function buildMaterialHarvestDialogue(landmark) {
+  if (!activeHarvestPrompt?.material || !activeHarvestPrompt?.promptText) return null;
+  const m = activeHarvestPrompt.material;
+  const sentence = String(activeHarvestPrompt.promptText || "").trim();
+  if (!sentence) return null;
+  const concept = String(m.encyclopediaConcept || m.typingPrompt || "").trim();
+  return {
+    npcReply: `🌿 來採集「${m.name}」吧！${concept || "打出下方概念句子即可收穫原料並觸發城鎮稅收！"}`,
+    bonusTip: landmark?.bonusTipZh || "打字採原料蓋城鎮，運作中建築會自動結算金幣稅收！",
+    mood: "happy",
+    typingGoal: {
+      sentence,
+      knowledge: concept,
+      kind: "material_harvest",
+      materialId: m.id,
+    },
+    source: "material_harvest",
+  };
+}
+
+function refreshHarvestBannerForTurn(landmarkKey = activeLandmark?.key || "") {
+  const el = $("harvestMaterialBanner");
+  if (!el || !profile) return;
+  const te = ensureTownEngineDefaults(profile);
+  activeHarvestPrompt = pickHarvestMaterialPrompt(profile, getEffectiveGrade(profile), landmarkKey);
+  if (!activeHarvestPrompt?.material) {
+    el.classList.add("hidden");
+    return;
+  }
+  const m = activeHarvestPrompt.material;
+  const boostLeft = Math.max(0, DAILY_BOOST_ROUNDS - (te?.dailyBoost?.used || 0));
+  const boostBadge = boostLeft > 0
+    ? `<span class="tt-tp-hud-boost">🔥 每日雙倍原料（剩 ${boostLeft}/${DAILY_BOOST_ROUNDS}）</span>`
+    : `<span class="tt-tp-hud-tax">🌿 1× 穩定採集</span>`;
+  el.innerHTML = `<span title="${escapeHtml(m.encyclopediaConcept || "")}"><img src="${escapeHtml(m.sprite)}" alt="" /> 本回合採集：<b>${escapeHtml(m.name)}</b>（${escapeHtml(activeHarvestPrompt.promptText || m.typingPrompt || m.name)}）<small class="tt-harvest-banner-sub" style="opacity:.82;margin-left:4px;">· 打字採原料蓋城鎮，建築運作會自動發金幣稅收！</small></span>${boostBadge}`;
+  el.classList.remove("hidden");
 }
 
 async function handleTypingSubmit(rawValue, elapsedSec) {
@@ -4475,6 +4589,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
     preloadedAiPayload = await fetchNpcDialogue(reqLandmark, val, nextTurnLangTry, { questionText: prevQuestionText });
     if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
     if (preloadedAiPayload?.pass === false) {
+      currentTurnMistakes += 1;
       renderNpcReplyLine(String(preloadedAiPayload.npcReply || "再多想一下喔！"), null, lang);
       setFeedback(preloadedAiPayload.hint ? `💡 提示：${preloadedAiPayload.hint}` : "再試著修正或補充想法送出看看喔！", true);
       renderPortrait(reqLandmark, "think");
@@ -4511,6 +4626,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
         if (aiRes?.source !== "local") {
           if (aiRes?.pass === false) {
+            currentTurnMistakes += 1;
             renderNpcReplyLine(String(aiRes.npcReply || "再想一想空格裡應該填什麼喔！"), null, lang);
             setFeedback(aiRes.hint ? `💡 提示：${aiRes.hint}` : "再試一次或點「💡 提示」喔！", true);
             renderPortrait(reqLandmark, "think");
@@ -4525,6 +4641,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
           else profile.eduStats.hintedHits += 1;
           if (lang === "en") profile.eduStats.enExpressHits += 1;
         } else {
+          currentTurnMistakes += 1;
           setFeedback(
             goalHintLevel === 0
               ? "再想一想空格裡應該填哪個詞喔！卡住可以點「💡 提示」～"
@@ -4535,6 +4652,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
           return;
         }
       } else {
+        currentTurnMistakes += 1;
         setFeedback(
           goalHintLevel === 0
             ? "再想一想空格裡應該填哪個詞喔！卡住可以點「💡 提示」～"
@@ -4569,6 +4687,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
         if (aiRes?.source !== "local") {
           if (aiRes?.pass === false) {
+            currentTurnMistakes += 1;
             renderNpcReplyLine(String(aiRes.npcReply || "再多想一下喔！"), null, lang);
             setFeedback(aiRes.hint ? `💡 提示：${aiRes.hint}` : "再試著修正或補充想法送出看看喔！", true);
             renderPortrait(reqLandmark, "think");
@@ -4583,6 +4702,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
           else profile.eduStats.hintedHits += 1;
           if (lang === "en") profile.eduStats.enExpressHits += 1;
         } else {
+          currentTurnMistakes += 1;
           // 離線或 AI 不可用時，不讓隨便湊字混過關，溫柔提醒使用提示詞
           setFeedback(
             currentGoal.hintWords
@@ -4594,6 +4714,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
           return;
         }
       } else {
+        currentTurnMistakes += 1;
         setFeedback(
           currentGoal.hintWords
             ? `試著用自己的話回答喔！可參考提示詞「${currentGoal.hintWords}」`
@@ -4607,6 +4728,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   } else if (hasGoal) {
     const intent = classifyTypingIntent(currentGoal.sentence, val, { lang });
     if (intent.mode === "typo") {
+      currentTurnMistakes += 1;
       // 判定為打預設練習句但有錯字/漏字/多字 → 不叫 AI，標出錯字讓學生修正，也不算一回合！
       const cmp = intent.cmp || compareTypingProgress(currentGoal.sentence, val, { loose: true, lang });
       cmp.wrongChars.forEach((ch) => {
@@ -4655,20 +4777,30 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
     lastRewardAt = now;
     lastSubmittedByZone[activeLandmark.key] = val;
     if (lowEnergyMode) {
-      // Zero-energy practice rescue: never deadlock! No energy cost, small 5 coin gift.
-      coinGain = 5;
+      // Zero-energy practice rescue: never deadlock! Small material + tiny floor coin, does NOT burn Daily Boost!
+      const lowRes = settleTypingHarvestAndTaxCycle(profile, {
+        materialId: currentGoal?.materialId || activeHarvestPrompt?.material?.id || "",
+        isExact: false,
+        isZeroMistake: currentTurnMistakes === 0,
+        lang,
+        combo: 0,
+        difficulty: 1,
+        lowEnergy: true,
+        consumeDailyBoost: false,
+      });
       xpGain = 5;
-      profile.coins = (profile.coins || 0) + coinGain;
       profile.xp = (profile.xp || 0) + xpGain;
       await saveProfile(profile);
       renderHud();
-      $("coinRewardText").textContent = `💧 省力練習 +${coinGain} 🪙（去噴水池打「喝水」或吃麵包補能量！）`;
+      $("coinRewardText").textContent = `💧 省力採集「${lowRes.materialName}」+${lowRes.materialGained}｜🏘️ 稅收 +${lowRes.taxCoins}🪙 +保底 +${lowRes.safetyCoins}🪙（去噴水池打「喝水」回能！）`;
       $("coinRewardBar")?.classList.remove("hidden");
-      showToast(`💧 省力練習 +${coinGain} 🪙（可去噴水池打「喝水」回能）`);
+      showToast(`💧 省力採集「${lowRes.materialName}」+${lowRes.materialGained} · 稅收 +${lowRes.taxCoins}🪙 +保底 +${lowRes.safetyCoins}🪙`);
     } else {
       const xpMult = profile.xpBuffRounds > 0 ? (profile.xpBuffMult || 1.5) : 1;
-      const coinMult = profile.coinBuffRounds > 0 ? (profile.coinBuffMult || 1.5) : 1;
-      const extraFlatCoins = profile.bonusCoinRounds > 0 ? (Number(profile.bonusCoinAmt) || 12) : 0;
+      const taxBuffMult = profile.coinBuffRounds > 0 ? Math.max(1, Number(profile.coinBuffMult) || 1.4) : 1;
+      const extraMaterialBonus = profile.bonusCoinRounds > 0
+        ? Math.min(2, Math.max(1, Number(profile.bonusCoinAmt) <= 3 ? Number(profile.bonusCoinAmt) : 1))
+        : 0;
       const saveEnergy = profile.energySaveRounds > 0;
       if (profile.xpBuffRounds > 0) profile.xpBuffRounds -= 1;
       if (profile.coinBuffRounds > 0) profile.coinBuffRounds -= 1;
@@ -4676,41 +4808,38 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       if (saveEnergy) profile.energySaveRounds -= 1;
 
       const enBonusMult = lang === "en" ? 1.2 : 1;
-      const comboBonus = (!isFreeTyping && acc >= (lang === "en" ? 75 : 85)) ? Math.min(12, (profile.combo || 0) * 2) : 0;
       const thinkXp = eduIndependentBonus ? 6 : 0;
-      const thinkCoins = eduIndependentBonus ? 5 : 0;
       const rawXp = meta.baseXp + (isGoalExact ? 3 : 0) + thinkXp + (activeLandmark.bonusType === "xp" ? 5 : 0);
-      const rawCoins = meta.baseCoins + (isGoalExact ? 4 : 0) + thinkCoins + comboBonus + (activeLandmark.bonusType === "coins" ? 6 : 0);
       xpGain = Math.round(rawXp * xpMult * enBonusMult);
-      coinGain = Math.round(rawCoins * coinMult * enBonusMult) + extraFlatCoins;
-
-      const todayKey = getTodayDateKey();
-      let firstWinNote = "";
-      if (!profile.dailyFirstWin || typeof profile.dailyFirstWin !== "object") profile.dailyFirstWin = { zh: "", en: "" };
-      if (profile.dailyFirstWin[lang] !== todayKey) {
-        profile.dailyFirstWin[lang] = todayKey;
-        coinGain += 15;
-        xpGain += 15;
-        firstWinNote = lang === "en" ? " · 英文首勝+15🪙" : " · 中文首勝+15🪙";
-      }
 
       const energySpend = saveEnergy ? Math.max(1, Math.ceil(meta.energyCost / 2)) : meta.energyCost;
       profile.energy = Math.max(0, (profile.energy || 0) - energySpend);
       profile.xp = (profile.xp || 0) + xpGain;
-      profile.coins = (profile.coins || 0) + coinGain;
       profile.totalTypedChars = (profile.totalTypedChars || 0) + charCount;
       profile.totalRounds = (profile.totalRounds || 0) + 1;
       if (!isFreeTyping) {
         const comboMinAcc = lang === "en" ? 70 : 80;
         profile.combo = acc >= comboMinAcc ? (profile.combo || 0) + 1 : 0;
         profile.maxCombo = Math.max(profile.maxCombo || 0, profile.combo);
-      // Recalculate true overall accuracy across typingStats (includes typos!)
-      const zhSt = profile.typingStats.zh || {};
-      const enSt = profile.typingStats.en || {};
-      const totOk = (zhSt.correctChars || 0) + (enSt.correctChars || 0);
-      const totErr = (zhSt.wrongChars || 0) + (enSt.wrongChars || 0);
-      if (totOk + totErr > 0) profile.avgAccuracy = Math.round((totOk / (totOk + totErr)) * 100);
+        const zhSt = profile.typingStats.zh || {};
+        const enSt = profile.typingStats.en || {};
+        const totOk = (zhSt.correctChars || 0) + (enSt.correctChars || 0);
+        const totErr = (zhSt.wrongChars || 0) + (enSt.wrongChars || 0);
+        if (totOk + totErr > 0) profile.avgAccuracy = Math.round((totOk / (totOk + totErr)) * 100);
       }
+
+      // === 核心經濟流向反轉：打字產出「一階原料」，並觸發城鎮產線自動結算稅收！ ===
+      const harvest = settleTypingHarvestAndTaxCycle(profile, {
+        materialId: currentGoal?.materialId || activeHarvestPrompt?.material?.id || "",
+        isExact: isGoalExact,
+        isZeroMistake: currentTurnMistakes === 0,
+        lang,
+        combo: profile.combo || 0,
+        difficulty: lv,
+        taxBuffMult,
+        extraMaterialBonus,
+      });
+      coinGain = harvest.totalCoinsGained;
       if (lang === "en") profile.bestWpm = Math.max(profile.bestWpm || 0, speed.value);
       else profile.bestCpm = Math.max(profile.bestCpm || 0, speed.value);
 
@@ -4739,25 +4868,32 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       await saveProfile(profile);
       renderHud();
 
-      const bonusParts = [];
-      if (lang === "en") bonusParts.push("英文×1.2");
-      if (eduIndependentBonus) bonusParts.push("獨立思考+5🪙");
-      if (xpMult > 1 || coinMult > 1) bonusParts.push("道具加成");
-      const buffNote = (bonusParts.length || firstWinNote) ? `（${bonusParts.join(" · ")}${firstWinNote}）` : "";
-      $("coinRewardText").textContent = `🎉 +${coinGain} 🪙、+${xpGain} XP${buffNote}｜目前 ${profile.coins} 🪙`;
+      const boostTxt = harvest.dailyBoostApplied ? `🔥每日雙倍(剩${harvest.dailyBoostLeft})` : "";
+      const prodTxt = harvest.producedSummary.length
+        ? ` · 產線產出 ${harvest.producedSummary.map((x) => `${x.name}+${x.amount}`).join("、")}`
+        : "";
+      const interestTxt = harvest.interestCoins > 0 ? ` +銀行利息${harvest.interestCoins}🪙` : "";
+      const taxBuffTxt = taxBuffMult > 1 ? ` ×${taxBuffMult}` : "";
+      const hintTxt = harvest.freeHintCharged ? " · 📚圖書館充能+1免費提示！" : "";
+      const taxSummary = `🏘️ 稅收 +${harvest.taxCoins}🪙${taxBuffTxt}${interestTxt} +保底 +${harvest.safetyCoins}🪙（${harvest.activeBuildings}棟運作）`;
+      const conceptTag = currentGoal?.kind === "material_harvest" ? `「${val.slice(0, 14)}」→ ` : "";
+      $("coinRewardText").textContent = `🌿 ${conceptTag}${harvest.materialName}+${harvest.materialGained}${boostTxt ? `(${boostTxt})` : ""}｜${taxSummary}${prodTxt}｜+${xpGain} XP${hintTxt}`;
       $("coinRewardBar")?.classList.remove("hidden");
       showToast(
         eduKnowledgeNote
-          ? `🎉 +${coinGain} 🪙 · +${xpGain} XP｜${eduKnowledgeNote}`
-          : `🎉 +${coinGain} 🪙 · +${xpGain} XP${buffNote}（${speed.value} ${speed.unit}${isFreeTyping ? "" : ` / ${acc}%`}）`,
-        eduKnowledgeNote ? 4800 : 3000
+          ? `🌿 ${harvest.materialName}+${harvest.materialGained} · 稅收 +${harvest.taxCoins}🪙｜${eduKnowledgeNote}`
+          : `🌿 ${conceptTag}採集「${harvest.materialName}」+${harvest.materialGained} ${boostTxt}｜${taxSummary}｜+${xpGain} XP`,
+        eduKnowledgeNote ? 4800 : 3400
       );
+      if (harvest.newTitles?.length) {
+        setTimeout(() => showToast(`🏷️ 解鎖新稱號：${harvest.newTitles.map((t) => `${t.icon}${t.name}`).join("、")}！`, 4200), 1200);
+      }
     }
   } else {
     const why = isGibberish
-      ? "請好好打有意義的字喔（不能亂敲或重複同一個字），這次不給金幣～"
+      ? "請好好打有意義的字喔（不能亂敲或重複同一個字），這次不計採集～"
       : isDuplicate
-        ? "跟上一句一樣喔，換一句試試看才會有金幣！"
+        ? "跟上一句一樣喔，換一句試試看才會有原料與稅收！"
         : "打字送出太快囉，稍微停一下再送出～";
     showToast(`🛡️ ${why}`, 2800);
     $("coinRewardBar")?.classList.add("hidden");
@@ -4770,6 +4906,8 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   pushHistory(reqLandmark.key, "user", val);
   const nextTurnIdx = shopChatTurns + 1;
   const nextTurnLang = resolveTurnLang(nextTurnIdx);
+  // 先刷新下一回合的採集原料，再據此生成下一題！
+  refreshHarvestBannerForTurn(reqLandmark.key);
   let payload;
   if (preloadedAiPayload) {
     payload = preloadedAiPayload;
@@ -4780,8 +4918,10 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
     payload = await fetchNpcDialogue(reqLandmark, val, nextTurnLang, { autoFallbackJudge: true, questionText: prevQuestionText });
     if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
   } else {
-    // 比對到標準答案或試玩模式 → 使用內建稱讚＋下一題，零延遲且不耗 AI 額度！
-    payload = buildLocalFallbackReply({
+    const nextHarvestPayload = (nextTurnLang === "zh" && nextTurnIdx % 2 === 0)
+      ? buildMaterialHarvestDialogue(reqLandmark)
+      : null;
+    payload = nextHarvestPayload || buildLocalFallbackReply({
       landmark: reqLandmark,
       lang: nextTurnLang,
       difficulty: lv,
@@ -4797,6 +4937,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   pushHistory(reqLandmark.key, "assistant", payload.npcReply);
   applyDialoguePayload(payload);
   shopChatTurns += 1;
+  currentTurnMistakes = 0;
   if (shopChatTurns >= MAX_SHOP_CHAT_TURNS) {
     clearPendingDialogue(reqLandmark.key);
     if ($("typingInput")) $("typingInput").disabled = true;
@@ -4874,7 +5015,8 @@ function openQuestsModal(typed = "") {
     const claimed = qs.claimed.includes(q.id);
     const ready = !claimed && cur >= q.target;
     const isMatch = norm && ready && (q.titleZh.startsWith(norm) || norm === `領取 ${idx + 1}` || norm === String(idx + 1));
-    const rewardHtml = `<span class="tt-quest-reward"><span style="white-space:nowrap;">+${q.rewardCoins} 🪙</span><span style="white-space:nowrap;">+${q.rewardXp} XP</span></span>`;
+    const matBadge = q.rewardMat ? `<span style="white-space:nowrap;">🌿 +${q.rewardMat} 原料</span>` : "";
+    const rewardHtml = `<span class="tt-quest-reward">${matBadge}<span style="white-space:nowrap;">+${q.rewardCoins} 🪙</span><span style="white-space:nowrap;">+${q.rewardXp} XP</span></span>`;
     const statusHtml = claimed
       ? '<span class="tt-badge tt-quest-status" style="flex-shrink:0;white-space:nowrap;">已領取</span>'
       : ready
@@ -4949,13 +5091,20 @@ async function handleQuestTypingSubmit(rawValue) {
     fb.dataset.keep = "1";
     return;
   }
-  let sumCoins = 0, sumXp = 0;
+  let sumCoins = 0, sumXp = 0, sumMat = 0;
+  const matNames = [];
   for (const q of targets) {
     qs.claimed.push(q.id);
     profile.coins += q.rewardCoins;
     profile.xp += q.rewardXp;
     sumCoins += q.rewardCoins;
     sumXp += q.rewardXp;
+    const mAmt = Math.max(0, Math.floor(Number(q.rewardMat || 0)));
+    if (mAmt > 0) {
+      const granted = grantTier1RawMaterial(profile, mAmt);
+      sumMat += granted.amount;
+      if (granted.name && !matNames.includes(granted.name)) matNames.push(granted.name);
+    }
   }
   // If every quest in this batch is claimed, immediately dispatch the next higher-difficulty tier!
   let advancedTier = 0;
@@ -4975,12 +5124,13 @@ async function handleQuestTypingSubmit(rawValue) {
   await saveProfile(profile);
   renderHud();
   $("questTypingInput").value = "";
+  const matText = sumMat > 0 ? `🌿 原料 +${sumMat}（${matNames.join("、")}）、` : "";
   if (advancedTier > 0) {
-    fb.textContent = `🎊 領取 +${sumCoins} 🪙、+${sumXp} XP！全數完成，已派發「第 ${advancedTier} 輪」進階任務（獎勵再升級）！`;
-    showToast(`🎊 全數通關！已派發第 ${advancedTier} 輪進階任務，獎勵升級！`, 4200);
+    fb.textContent = `🎊 領取 ${matText}+${sumCoins} 🪙、+${sumXp} XP！全數完成，已派發「第 ${advancedTier} 輪」進階任務！`;
+    showToast(`🎊 全數通關！${matText}已派發第 ${advancedTier} 輪進階任務！`, 4200);
   } else {
-    fb.textContent = `🎁 已領取 ${targets.length} 個任務獎勵：+${sumCoins} 🪙、+${sumXp} XP！`;
-    showToast(`🎁 任務完成！獲得 +${sumCoins} 🪙 金幣、+${sumXp} XP！`);
+    fb.textContent = `🎁 已領取 ${targets.length} 個任務獎勵：${matText}+${sumCoins} 🪙、+${sumXp} XP！`;
+    showToast(`🎁 任務完成！獲得 ${matText}+${sumCoins} 🪙、+${sumXp} XP！`);
   }
   fb.classList.remove("is-err");
   fb.dataset.keep = "1";
@@ -5120,11 +5270,11 @@ async function handleBagTypingSubmit(rawValue) {
   if (fx.energySaveRounds) profile.energySaveRounds = (profile.energySaveRounds || 0) + Number(fx.energySaveRounds || 0);
   if (fx.bonusCoinRounds) {
     profile.bonusCoinRounds = (profile.bonusCoinRounds || 0) + Number(fx.bonusCoinRounds || 0);
-    profile.bonusCoinAmt = Math.max(Number(profile.bonusCoinAmt) || 0, Number(fx.bonusCoins) || 12);
+    profile.bonusCoinAmt = Math.min(2, Math.max(1, Number(fx.bonusCoins) || 1));
   }
   // Guard 3: Safe buff overwrite (don't let cheap 1.5x books extend expensive 2.0x multiplier!)
   if (fx.xpBuffRounds) {
-    const mult = fx.mult || 1.5;
+    const mult = fx.xpMult || fx.mult || 1.5;
     if ((profile.xpBuffRounds || 0) > 0 && mult === (profile.xpBuffMult || 1)) {
       profile.xpBuffRounds += fx.xpBuffRounds;
     } else if ((profile.xpBuffRounds || 0) === 0 || mult >= (profile.xpBuffMult || 1)) {
@@ -5135,7 +5285,7 @@ async function handleBagTypingSubmit(rawValue) {
     }
   }
   if (fx.coinBuffRounds) {
-    const mult = fx.mult || 1.5;
+    const mult = fx.taxMult || fx.mult || 1.4;
     if ((profile.coinBuffRounds || 0) > 0 && mult === (profile.coinBuffMult || 1)) {
       profile.coinBuffRounds += fx.coinBuffRounds;
     } else if ((profile.coinBuffRounds || 0) === 0 || mult >= (profile.coinBuffMult || 1)) {
@@ -5826,6 +5976,7 @@ async function startLoading3DBench(currentProfile) {
 }
 
 async function enterTownWithProfile(p) {
+  await loadAllDistricts(["science_ecosystem_v1"]).catch(() => []);
   profile = ensureProfileDefaults(p);
   const riverExitPenalty = applyRiverExitPenaltyIfNeeded(profile);
   const principalExitPenalty = applyPrincipalExitPenaltyIfNeeded(profile);
@@ -5961,16 +6112,23 @@ const GUIDE_STOPS = [
   {
     title: "🏘️ 歡迎來到紙雕小鎮！",
     tag: "預設場景導覽",
-    desc: "電腦按 WASD／方向鍵散步、Enter 進店；手機可用左下虛擬搖桿和互動鈕喔！題目會依年段自動穿插中英文，英文題獎勵 1.2 倍還有每日首勝 +15🪙！",
+    desc: "電腦按 WASD／方向鍵散步、Enter 進店；手機可用左下虛擬搖桿和互動鈕！打字會採集「學科原料」（每日黃金前 3 局 2 倍原料），並自動觸發你的知識城鎮結算金幣稅收！",
     cam: [0, 4.0, -4.0, 92],
   },
-  stopGuideLandmark("townhall", "🏛️ 市政廳", "小鎮市政廳｜熊博士", "在這裡跟熊博士聊天學生活禮儀，也能看每日任務領金幣喔！", 38),
+  {
+    title: "🏗️ 知識城鎮・規劃與稅收",
+    tag: "核心新玩法",
+    desc: "點上方「🏗️ 知識城鎮」用原料建造產線建築！只要符合相鄰／地形等學科知識規則，建築運作就會於每次打字自動發放倍增稅收，還能到市集以物易物或用推土機搬遷拆屋退料喔！",
+    cam: [0, 4.0, -4.0, 92],
+    spotlight: "#btnOpenTownPlanner",
+  },
+  stopGuideLandmark("townhall", "🏛️ 市政廳", "小鎮市政廳｜熊博士", "在這裡跟熊博士聊天學生活禮儀，也能看每日任務領取學科原料與 XP 喔！", 38),
   stopGuideLandmark("bakery", "🥐 麵包店", "香香麵包店｜奶霜兔", "想回能量就來找奶霜兔買麵包（打出商品名字），還會學營養小知識！", 36),
   stopGuideLandmark("fountain", "⛲ 廣場", "噴水池廣場｜墨寶狸", "沒能量也不用擔心！來噴水池打「喝水」，就能免費恢復能量喔。", 34),
   stopGuideLandmark("postoffice", "📮 郵局", "小鎮郵局｜赤尾郵差", "赤尾郵差會教你寫信，而且真的可以把信寄給班上的同學喔！", 36),
   stopGuideLandmark("gazebo", "🌸 涼亭", "櫻花涼亭｜花茶團子", "打「休息」免費補能量！買溫茶或眼罩，接下來打字耗能減半。", 36),
-  stopGuideLandmark("market", "🛒 市集", "市集攤位｜小龜吉", "小龜吉會教你聰明理財，還能買招財撲滿多賺金幣，或買造型禮包逛衣櫥！", 34),
-  stopGuideLandmark("bookshop", "📚 書局", "紙雕書局｜咕咕博士", "來書局買注音字典和魔法書，打字賺到的 XP 和金幣會變更多！", 38),
+  stopGuideLandmark("market", "🛒 市集", "市集攤位｜小龜吉", "小龜吉會教你聰明理財，還能買豐收小豬撲滿多採原料，或買造型禮包逛衣櫥！", 34),
+  stopGuideLandmark("bookshop", "📚 書局", "紙雕書局｜咕咕博士", "來書局買注音字典、稅收筆記本和魔法故事書，讓打字 XP 與城鎮稅收倍增！", 38),
   stopGuideLandmark("farm", "🌾 農田", "種子商店｜柴柴農夫", "來這裡買種子，再到小鎮四周的 5 塊真 3D 農田裡直接種植與打字催熟！", 42),
   stopGuideLandmark("station", "🚉 車站", "小鎮車站｜喵喵站長", "買區間車～高鐵車票，就能搭火車去參觀其他同學佈置的小鎮！", 44),
   {
@@ -5983,7 +6141,7 @@ const GUIDE_STOPS = [
   {
     title: "🧭 右上角個人選單",
     tag: "功能都在這",
-    desc: "任務、背包、佈置（蓋建築可打字營業收租，每日每棟首輪滿額、續輪遞減！）、衣櫥、雙語成績與改暱稱／密碼都在這；移過或長按 🎫／🔥 可看說明，遇見吉古拉記得打字趕跑牠！",
+    desc: "知識城鎮、任務、背包、3D 裝飾照明、紙娃娃衣櫥（純自由穿搭無測驗！）、雙語成績與設定都在這；遇見吉古拉記得打字趕跑牠！",
     cam: [0, 4.0, -4.0, 92],
     spotlight: "#playerMenuAnchor",
     openMenu: true,
@@ -6732,18 +6890,20 @@ function bindEvents() {
           };
     }
     const combo = profile?.combo || 0;
-    const bonus = Math.min(12, combo * 2);
+    const smithVal = Number(getActiveBuffs(profile).comboMaterial || 0);
+    const hasSmith = smithVal > 0;
+    const matBonus = (hasSmith && combo >= 3) ? Math.max(1, Math.round(2 * smithVal)) : 0;
     return isEn
       ? {
           title: "🔥 Typing Combo",
-          val: `Combo ${combo}${bonus > 0 ? ` (+${bonus} 🪙)` : ""}`,
-          desc: "Finish practice sentences with ≥ 70% accuracy in a row to build your combo and earn bonus coins (up to +12 🪙). Also counts toward the \"3-Combo\" quest!",
+          val: `Combo ${combo}${matBonus > 0 ? ` (+${matBonus} mat)` : ""}`,
+          desc: "Finish practice sentences accurately in a row to build your combo! Build the Blacksmith in Knowledge Town to earn bonus materials at 3+ combo. Also counts toward the \"3-Combo\" quest!",
           hint: "Tap anywhere to close",
         }
       : {
           title: "🔥 打字連擊數 Combo",
-          val: `${combo} 連擊${bonus > 0 ? `（+${bonus} 🪙）` : ""}`,
-          desc: "連續打對練習句（正確率 ≥ 80%）會累計，連擊越高額外獎勵金幣越多（上限 +12 🪙），也對應任務「達成 3 次連擊」。",
+          val: `${combo} 連擊${matBonus > 0 ? `（鐵匠鋪原料 +${matBonus}）` : ""}`,
+          desc: "連續打對練習句（正確率 ≥ 80%）會累計！在「🏗️ 知識城鎮」建成鐵匠工坊後，達 3 連擊就能多採學科原料，也對應任務「達成 3 次連擊」。",
           hint: "點一下空白處可關閉",
         };
   };
@@ -6892,6 +7052,35 @@ function bindEvents() {
   });
 
   $("btnQuests").addEventListener("click", () => { closeAllFloatingPanels("questsModal"); openQuestsModal(""); });
+  const openPlannerGuarded = (tab = "overview") => {
+    if (visitingPlayer) { showToast("👀 參訪同學小鎮時無法開啟自己的城鎮規劃喔！"); return; }
+    if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能規劃城鎮！"); return; }
+    closeAllFloatingPanels("townPlannerModal");
+    openTownPlannerModal(tab);
+  };
+  $("btnOpenTownPlanner")?.addEventListener("click", () => openPlannerGuarded("overview"));
+  $("btnOpenTownPlannerMenu")?.addEventListener("click", () => openPlannerGuarded("overview"));
+  $("btnDecorGoPlanner")?.addEventListener("click", () => openPlannerGuarded("overview"));
+  $("btnRewardPlanner")?.addEventListener("click", () => openPlannerGuarded("overview"));
+  initTownPlannerUI({
+    getProfile: () => profile,
+    saveProfile,
+    renderHud,
+    showToast,
+    onOpen: () => {
+      keysDown.clear();
+      syncMovementInput();
+      syncTouchControls();
+      plaza?.setPlayerMoveLock?.(true);
+    },
+    onClose: () => {
+      syncMovementInput();
+      syncTouchControls();
+      if (!panelOpen && !previewFullTownOn && !guideActive && isAnyModalClosed()) {
+        plaza?.setPlayerMoveLock?.(false);
+      }
+    },
+  });
   $("btnBag").addEventListener("click", () => { closeAllFloatingPanels("bagModal"); bagPage = 0; openBagModal(""); });
   $("btnFarm")?.addEventListener("click", () => {
     closeAllFloatingPanels("typing");
@@ -7363,7 +7552,7 @@ function bindEvents() {
         grade: getEffectiveGrade(),
         weakChars: getTopWeakChars(3),
       }));
-      if (activeChatLang === "en") showToast("🇬🇧 已切換英文模式：金幣／XP ×1.2 加成！", 2400);
+      if (activeChatLang === "en") showToast("🇬🇧 已切換英文模式：原料 +1 · XP ×1.2 加成！", 2400);
     }
   };
   $("btnLangToggle").addEventListener("click", handleToggleLanguage);
@@ -7644,6 +7833,7 @@ function wireAppConfirmModal() {
       if (!$("adminPerfPanel")?.classList.contains("hidden")) { closePerfPanel(); return; }
       if (!$("fieldPlotModal")?.classList.contains("hidden")) { closeFieldPlotModal(); return; }
       if (!$("rentModal")?.classList.contains("hidden")) { closeRentModal(); return; }
+      if (isTownPlannerOpen()) { closeTownPlannerModal(); return; }
       if (!$("decorModal").classList.contains("hidden")) { $("decorModal").classList.add("hidden"); return; }
       if (!$("statsModal")?.classList.contains("hidden")) { $("statsModal").classList.add("hidden"); return; }
       if (!$("profileEditModal")?.classList.contains("hidden")) { $("profileEditModal").classList.add("hidden"); return; }
@@ -7797,6 +7987,7 @@ async function init() {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
   const qBankPromise = initQuestionBanks().catch(() => false);
+  const distPromise = loadAllDistricts(["science_ecosystem_v1"]).catch(() => []);
   fetch("/api/version")
     .then((r) => r.json())
     .then((j) => {
@@ -7804,7 +7995,7 @@ async function init() {
       if (el && j?.sha) el.textContent = `v ${j.sha}`;
     })
     .catch(() => {});
-  const [existing] = await Promise.all([getCurrentSessionProfile(), qBankPromise]);
+  const [existing] = await Promise.all([getCurrentSessionProfile(), qBankPromise, distPromise]);
   if (existing) await enterTownWithProfile(existing);
   document.addEventListener("visibilitychange", async () => {
     if (document.visibilityState !== "visible" || !profile || isGuestProfile(profile)) return;

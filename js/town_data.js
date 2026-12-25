@@ -67,13 +67,13 @@ export const TOWN_LANDMARKS = [
     shopItems: [],
     greetings: {
       zh: {
-        1: "早安！歡迎來到市政廳，今天想先接什麼任務呢？",
-        2: "早安小朋友！去各間商店幫忙聊天打字，就可以賺很多金幣喔！",
-        3: "早安啊小勇者！記得隨時看看右上角的任務表，完成任務可以拿到超多經驗值和金幣喔！",
+        1: "早安！歡迎來到市政廳，今天想先接什麼任務領原料呢？",
+        2: "早安小朋友！去各間商店幫忙聊天打字採集原料，回知識城鎮蓋建築就會自動收稅金幣喔！",
+        3: "早安啊小勇者！記得隨時看看任務表與知識城鎮，運作中的產線每回合都會自動產出金幣稅收！",
       },
       en: {
         1: { en: "Good morning! Ready to start today?", zh: "早安！準備好開始今天了嗎？" },
-        2: { en: "Welcome to Town Hall! Check your quests to earn coins.", zh: "歡迎來到市政廳！看看任務可以賺金幣喔。" },
+        2: { en: "Welcome to Town Hall! Check your quests to gather materials and trigger town tax.", zh: "歡迎來到市政廳！看看任務可以領取原料、促進城鎮稅收喔。" },
         3: { en: "Good morning! Visit every shop in town and collect great rewards!", zh: "早安！去拜訪小鎮的每間商店拿超棒獎勵吧！" },
       },
     },
@@ -200,19 +200,19 @@ export const TOWN_LANDMARKS = [
     bonusType: "buff",
     shopItems: [
       { id: "zhuyin_book", nameZh: "注音小字典", nameEn: "Zhuyin Dictionary", price: 70, emoji: "📘", descZh: "4 次對話 · XP ×1.5", effect: { xpBuffRounds: 4, mult: 1.5 } },
-      { id: "coin_notebook", nameZh: "金幣筆記本", nameEn: "Coin Notebook", price: 75, emoji: "📒", descZh: "4 次對話 · 金幣 ×1.6", effect: { coinBuffRounds: 4, mult: 1.6 } },
-      { id: "magic_storybook", nameZh: "魔法故事書", nameEn: "Magic Storybook", price: 130, emoji: "📕", descZh: "4 次對話 · 雙倍 ×2", effect: { xpBuffRounds: 4, coinBuffRounds: 4, mult: 2.0 } },
+      { id: "coin_notebook", nameZh: "稅收筆記本", nameEn: "Tax Ledger", price: 75, emoji: "📒", descZh: "4 次結算 · 城鎮稅收 ×1.4", effect: { coinBuffRounds: 4, mult: 1.4 } },
+      { id: "magic_storybook", nameZh: "魔法故事書", nameEn: "Magic Storybook", price: 130, emoji: "📕", descZh: "4 次結算 · XP×2 & 稅收×1.6", effect: { xpBuffRounds: 4, coinBuffRounds: 4, xpMult: 2, taxMult: 1.6, mult: 1.6 } },
     ],
     greetings: {
       zh: {
         1: "歡迎來到書局！今天想讀點什麼呢？",
-        2: "嗨！店裡有神奇的小字典，用了之後經驗和金幣會變更多喔。",
-        3: "歡迎光臨紙雕書局！跟我聊天可以練習好聽的句子，也可以到商店買書本道具獲得額外加成喔！",
+        2: "嗨！店裡有神奇的小字典與稅收筆記本，能提升經驗值和城鎮稅收喔。",
+        3: "歡迎光臨紙雕書局！跟我聊天打字可採集學科原料，也能在商店買道具強化城鎮稅收！",
       },
       en: {
         1: { en: "Welcome to the bookshop!", zh: "歡迎來到書局！" },
-        2: { en: "Magic books help you earn extra XP and coins.", zh: "魔法書能幫你賺更多經驗和金幣。" },
-        3: { en: "Reading stories and typing carefully make your brain stronger!", zh: "讀故事加上仔細打字會讓腦袋變得更聰明！" },
+        2: { en: "Magic books boost your XP and town tax!", zh: "魔法書能提升你的經驗和城鎮稅收！" },
+        3: { en: "Reading stories and typing carefully make your town thrive!", zh: "讀故事加上仔細打字能讓小鎮越來越繁榮！" },
       },
     },
     typingGoals: {
@@ -269,13 +269,13 @@ export const TOWN_LANDMARKS = [
     bonusType: "wardrobe",
     shopItems: [
       { id: "wardrobe_pass", nameZh: "造型禮包", nameEn: "Style Pack", price: 70, emoji: "🎁", descZh: "+25 XP · 順便逛衣櫥", effect: { openWardrobe: true, xp: 25 } },
-      { id: "piggy_bank", nameZh: "招財撲滿", nameEn: "Piggy Bank", price: 50, emoji: "🐷", descZh: "4 次對話 · 多賺 +12 🪙", effect: { bonusCoinRounds: 4, bonusCoins: 12 } },
+      { id: "piggy_bank", nameZh: "豐收小豬撲滿", nameEn: "Harvest Piggy", price: 50, emoji: "🐷", descZh: "4 次採集 · 額外 +1 份原料", effect: { bonusCoinRounds: 4, bonusCoins: 1 } },
     ],
     greetings: {
       zh: {
         1: "嗨！今天市集超熱鬧喔！",
-        2: "想買新衣服嗎？存夠金幣就能隨時去衣櫥換裝喔！",
-        3: "歡迎來到市集攤位！我們每天都有超多好看的帽子和服裝，多練習打字賺金幣來挑吧！",
+        2: "想買新衣服嗎？經營知識城鎮收稅金幣，隨時可以去衣櫥換裝喔！",
+        3: "歡迎來到市集攤位！打字採集原料建設小鎮賺稅收，就能來衣櫥挑漂亮服裝！",
       },
       en: {
         1: { en: "Welcome to my stall!", zh: "歡迎來到我的攤位！" },
@@ -335,18 +335,18 @@ export const TOWN_LANDMARKS = [
     persona: "赤尾郵差，有精神又簡短、會順便教三年級學生怎麼寫信封寄信的小狐狸郵差。",
     bonusType: "coins",
     shopItems: [
-      { id: "lucky_stamp", nameZh: "幸運郵票", nameEn: "Lucky Stamp", price: 45, emoji: "📮", descZh: "4 次對話 · 金幣 ×1.5", effect: { coinBuffRounds: 4, mult: 1.5 } },
+      { id: "lucky_stamp", nameZh: "幸運郵票", nameEn: "Lucky Stamp", price: 45, emoji: "📮", descZh: "4 次結算 · 城鎮稅收 ×1.3", effect: { coinBuffRounds: 4, mult: 1.3 } },
     ],
     greetings: {
       zh: {
-        1: "郵局報到！幫忙寄信吧！",
-        2: "這張明信片等著你打完寄出，成功送達有額外金幣喔！",
-        3: "嗨！今天郵袋裡裝滿了大家的祝福，幫我打完這段話寄出去，我就送你滿滿的金幣報酬！",
+        1: "郵局報到！幫忙寄信採原料吧！",
+        2: "這張明信片等著你打完寄出，順便觸發城鎮產線收稅喔！",
+        3: "嗨！幫我打完這段話寄出去，就能採集原料並結算本回合城鎮稅收！",
       },
       en: {
         1: { en: "Help send mail!", zh: "幫忙寄信吧！" },
         2: { en: "Type fast to deliver this happy postcard!", zh: "快打字把這張快樂明信片送出去！" },
-        3: { en: "Thank you for helping at the post office! Here come bonus coins.", zh: "謝謝你在郵局幫忙！額外金幣來囉。" },
+        3: { en: "Thank you for helping at the post office! Your town tax is ready.", zh: "謝謝你在郵局幫忙！城鎮稅收結算完成囉。" },
       },
     },
     typingGoals: {
@@ -546,7 +546,7 @@ export const TOWN_LANDMARKS = [
       },
       en: {
         1: { en: "Woof! Hello!", zh: "汪！你好！" },
-        2: { en: "Keep your combo up for bonus coins!", zh: "保持連擊可以拿額外金幣！" },
+        2: { en: "Keep your combo up to gather bonus materials with the Blacksmith!", zh: "保持連擊搭配鐵匠工坊可多採集原料喔！" },
         3: { en: "Every careful word helps our golden farm grow tall and strong!", zh: "每個仔細打的字都能讓金黃農田長得又高又壯！" },
       },
     },
@@ -742,18 +742,19 @@ export const DECOR_SHOP_ITEMS = [
 export const FARM_CARE_TERMS = [];
 
 export const TOWN_QUESTS = [
-  { id: "q_talk_3", titleZh: "和 3 位店長聊聊天", titleEn: "Chat 3 times with shopkeepers", target: 3, rewardCoins: 18, rewardXp: 18, metric: "rounds" },
-  { id: "q_en_3", titleZh: "用英文完成 3 句對話", titleEn: "Complete 3 English chats", target: 3, rewardCoins: 30, rewardXp: 32, metric: "en_rounds" },
-  { id: "q_bakery", titleZh: "去麵包店買 1 個麵包", titleEn: "Buy 1 bread at the Bakery", target: 1, rewardCoins: 15, rewardXp: 14, metric: "bought_bakery" },
-  { id: "q_bookshop", titleZh: "去書局買 1 本書", titleEn: "Buy 1 book at the Bookshop", target: 1, rewardCoins: 18, rewardXp: 16, metric: "bought_bookshop" },
-  { id: "q_chars_40", titleZh: "累積打出 40 個字", titleEn: "Type 40 characters", target: 40, rewardCoins: 24, rewardXp: 28, metric: "chars" },
-  { id: "q_combo_3", titleZh: "達成 3 次連擊", titleEn: "Reach a 3x combo", target: 3, rewardCoins: 20, rewardXp: 22, metric: "combo" },
+  { id: "q_talk_3", titleZh: "和 3 位店長聊聊天", titleEn: "Chat 3 times with shopkeepers", target: 3, rewardCoins: 3, rewardMat: 2, rewardXp: 18, metric: "rounds" },
+  { id: "q_en_3", titleZh: "用英文完成 3 句對話", titleEn: "Complete 3 English chats", target: 3, rewardCoins: 4, rewardMat: 3, rewardXp: 32, metric: "en_rounds" },
+  { id: "q_bakery", titleZh: "去麵包店買 1 個麵包", titleEn: "Buy 1 bread at the Bakery", target: 1, rewardCoins: 2, rewardMat: 2, rewardXp: 14, metric: "bought_bakery" },
+  { id: "q_bookshop", titleZh: "去書局買 1 本書", titleEn: "Buy 1 book at the Bookshop", target: 1, rewardCoins: 2, rewardMat: 2, rewardXp: 16, metric: "bought_bookshop" },
+  { id: "q_chars_40", titleZh: "累積打出 40 個字", titleEn: "Type 40 characters", target: 40, rewardCoins: 3, rewardMat: 3, rewardXp: 28, metric: "chars" },
+  { id: "q_combo_3", titleZh: "達成 3 次連擊", titleEn: "Reach a 3x combo", target: 3, rewardCoins: 3, rewardMat: 2, rewardXp: 22, metric: "combo" },
 ];
 
-// Progressive daily quests: tier 1 = base set; clearing all 6 dispatches tier 2, 3, ... with higher targets & rewards!
+// Progressive daily quests: reward Tier-1 materials + XP + tiny symbolic coins (never bypassing town tax economy!)
 export function buildDailyQuests(tier = 1) {
   const t = Math.max(1, Math.floor(Number(tier) || 1));
-  const mult = Math.min(2.5, 1 + (t - 1) * 0.25);
+  const xpMult = Math.min(2.2, 1 + (t - 1) * 0.25);
+  const matBonus = Math.min(3, Math.floor((t - 1) / 2));
   const talkT = 3 + (t - 1) * 2;
   const enT = 3 + (t - 1) * 2;
   const bakeryT = 1 + Math.floor((t - 1) / 2);
@@ -761,12 +762,12 @@ export function buildDailyQuests(tier = 1) {
   const charsT = 40 + (t - 1) * 35;
   const comboT = Math.min(15, 3 + (t - 1) * 2);
   return [
-    { id: `q_t${t}_talk`,     titleZh: `和 ${talkT} 位店長聊聊天`,   titleEn: `Chat ${talkT} times with shopkeepers`, target: talkT,   rewardCoins: Math.round(18 * mult), rewardXp: Math.round(18 * mult), metric: "rounds" },
-    { id: `q_t${t}_en`,       titleZh: `用英文完成 ${enT} 句對話`,   titleEn: `Complete ${enT} English chats`,        target: enT,     rewardCoins: Math.round(30 * mult), rewardXp: Math.round(32 * mult), metric: "en_rounds" },
-    { id: `q_t${t}_bakery`,   titleZh: `去麵包店買 ${bakeryT} 個麵包`, titleEn: `Buy ${bakeryT} bread at the Bakery`,   target: bakeryT, rewardCoins: Math.round(15 * mult), rewardXp: Math.round(14 * mult), metric: "bought_bakery" },
-    { id: `q_t${t}_bookshop`, titleZh: `去書局買 ${bookT} 本書`,     titleEn: `Buy ${bookT} book at the Bookshop`,    target: bookT,   rewardCoins: Math.round(18 * mult), rewardXp: Math.round(16 * mult), metric: "bought_bookshop" },
-    { id: `q_t${t}_chars`,    titleZh: `累積打出 ${charsT} 個字`,    titleEn: `Type ${charsT} characters`,            target: charsT,  rewardCoins: Math.round(24 * mult), rewardXp: Math.round(28 * mult), metric: "chars" },
-    { id: `q_t${t}_combo`,    titleZh: `達成 ${comboT} 次連擊`,      titleEn: `Reach a ${comboT}x combo`,             target: comboT,  rewardCoins: Math.round(20 * mult), rewardXp: Math.round(22 * mult), metric: "combo" },
+    { id: `q_t${t}_talk`,     titleZh: `和 ${talkT} 位店長聊聊天`,   titleEn: `Chat ${talkT} times with shopkeepers`, target: talkT,   rewardCoins: 3, rewardMat: 2 + matBonus, rewardXp: Math.round(18 * xpMult), metric: "rounds" },
+    { id: `q_t${t}_en`,       titleZh: `用英文完成 ${enT} 句對話`,   titleEn: `Complete ${enT} English chats`,        target: enT,     rewardCoins: 4, rewardMat: 3 + matBonus, rewardXp: Math.round(32 * xpMult), metric: "en_rounds" },
+    { id: `q_t${t}_bakery`,   titleZh: `去麵包店買 ${bakeryT} 個麵包`, titleEn: `Buy ${bakeryT} bread at the Bakery`,   target: bakeryT, rewardCoins: 2, rewardMat: 2 + matBonus, rewardXp: Math.round(14 * xpMult), metric: "bought_bakery" },
+    { id: `q_t${t}_bookshop`, titleZh: `去書局買 ${bookT} 本書`,     titleEn: `Buy ${bookT} book at the Bookshop`,    target: bookT,   rewardCoins: 2, rewardMat: 2 + matBonus, rewardXp: Math.round(16 * xpMult), metric: "bought_bookshop" },
+    { id: `q_t${t}_chars`,    titleZh: `累積打出 ${charsT} 個字`,    titleEn: `Type ${charsT} characters`,            target: charsT,  rewardCoins: 3, rewardMat: 3 + matBonus, rewardXp: Math.round(28 * xpMult), metric: "chars" },
+    { id: `q_t${t}_combo`,    titleZh: `達成 ${comboT} 次連擊`,      titleEn: `Reach a ${comboT}x combo`,             target: comboT,  rewardCoins: 3, rewardMat: 2 + matBonus, rewardXp: Math.round(22 * xpMult), metric: "combo" },
   ];
 }
 
@@ -938,7 +939,7 @@ function matchLocalQuickReply(userText, landmark, lang = "zh") {
       return { en: "Goodbye! Come visit again soon.", zh: "掰掰！歡迎下次再來玩。" };
     }
     if (/coin|money|gold/.test(t)) {
-      return { en: "English typing earns 1.5x coins!", zh: "用英文打字可以拿 1.5 倍金幣喔！" };
+      return { en: "Typing gathers materials & triggers town tax! English gives +1 material.", zh: "打字採原料並結算城鎮稅收！英文題還能多採 1 份原料喔！" };
     }
     if (/energy|tired/.test(t)) {
       return { en: "Visit the bakery or eat crops for energy!", zh: "去麵包店或吃作物都能補能量喔！" };
@@ -955,7 +956,7 @@ function matchLocalQuickReply(userText, landmark, lang = "zh") {
     return "再見啦！下次再來找我聊天喔！";
   }
   if (/金幣|賺錢|多少錢/.test(t)) {
-    return "打字練句子就能賺金幣，遇到英文題還有 1.2 倍獎勵喔！";
+    return "打字會採集學科原料，並由「🏗️ 知識城鎮」運作中的建築自動發放金幣稅收！英文題還能多採 1 份原料喔！";
   }
   if (/能量|累了|沒力/.test(t)) {
     return "能量不夠可以去麵包店買點心，或吃農田收成的作物補能量！";
@@ -1017,7 +1018,7 @@ function pickSubjectQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
         knowledge,
         focusChars: [],
       },
-      bonusTip: `${label}${subject === "math" ? "挑戰" : "填空"} · 不看答案 +5🪙 / +6 XP`,
+      bonusTip: `${label}${subject === "math" ? "挑戰" : "填空"} · 獨立思考 +6 XP・採集原料＋收稅`,
     };
   }
   return {
@@ -1031,7 +1032,7 @@ function pickSubjectQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
       knowledge,
       focusChars: weakChars.slice(0, 2),
     },
-    bonusTip: `${meta.label} · ${label} · +${meta.baseCoins} 🪙`,
+    bonusTip: `${meta.label} · ${label} · 採集原料＋收城鎮稅`,
   };
 }
 
@@ -1076,7 +1077,7 @@ function pickConceptQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
         knowledge: item.knowledge || "",
         focusChars: [],
       },
-      bonusTip: `${labelMap[subject] || "概念題"} · 附解析 +5🪙 / +6 XP${isEnSubj ? "（英文 ×1.2）" : ""}`,
+      bonusTip: `${labelMap[subject] || "概念題"} · 附解析 +6 XP（採集原料＋收城鎮稅${isEnSubj ? "・英文原料+1" : ""}）`,
     };
   }
   return {
@@ -1090,7 +1091,7 @@ function pickConceptQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
       knowledge: item.knowledge || "",
       focusChars: weakChars.slice(0, 2),
     },
-    bonusTip: `${meta.label} · ${labelMap[subject] || "概念題"}（附解析）· +${isEnSubj ? Math.round(meta.baseCoins * 1.2) : meta.baseCoins} 🪙${isEnSubj ? "（英文 ×1.2）" : ""}`,
+    bonusTip: `${meta.label} · ${labelMap[subject] || "概念題"} · 採集原料＋收城鎮稅${isEnSubj ? "（英文原料+1）" : ""}`,
   };
 }
 
@@ -1140,7 +1141,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
             knowledge: sc.knowledge || "",
             focusChars: [],
           },
-          bonusTip: `用英文回答 · 獨立思考 +5🪙 / +6 XP（英文 ×1.2）`,
+          bonusTip: `用英文回答 · 採集原料+1 & 收城鎮稅（XP ×1.2）`,
         };
       }
       const clozePoolEn = getClozePoolForShop(g, landmark.key, true);
@@ -1161,7 +1162,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
             knowledge: `完整例句：${filled}`,
             focusChars: [],
           },
-          bonusTip: `想出空格單字 · 不看答案 +5🪙 / +6 XP（英文 ×1.2）`,
+          bonusTip: `想出空格單字 · 採集原料+1 & 收城鎮稅（XP ×1.2）`,
         };
       }
     } else {
@@ -1184,7 +1185,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
               knowledge: rh.knowledge || "",
               focusChars: [],
             },
-            bonusTip: `修辭小挑戰 · 不看答案 +5🪙 / +6 XP`,
+            bonusTip: `修辭小挑戰 · 獨立思考 +6 XP・採集原料＋收稅`,
           };
         }
         return {
@@ -1201,7 +1202,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
             knowledge: rh.knowledge || "",
             focusChars: [],
           },
-          bonusTip: `修辭造句挑戰 · 獨立思考 +5🪙 / +6 XP`,
+          bonusTip: `修辭造句挑戰 · 獨立思考 +6 XP・採集原料＋收稅`,
         };
       }
       // 約 22% 機率穿插學力檢測概念類似題（附解析：國語／數學／自然）
@@ -1218,10 +1219,10 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
       }
       if (zhPick < (g >= 5 ? 0.58 : 0.42)) {
         const subPools = [
-          { key: `zh:pat_sent:${g}`, list: getZhPracticePool(ZH_PATTERN_SENTENCES, g), tip: "照樣造句 · 獨立思考 +5🪙 / +6 XP" },
-          { key: `zh:pat_phr:${g}`, list: getZhPracticePool(ZH_PATTERN_PHRASES, g), tip: "照樣寫短語 · 獨立思考 +5🪙 / +6 XP" },
-          { key: `zh:fix_typo:${g}`, list: getZhPracticePool(ZH_FIX_TYPOS, g), tip: "改錯字挑戰 · 不看答案 +5🪙 / +6 XP" },
-          { key: `zh:zhuyin_hz:${g}`, list: getZhPracticePool(ZH_ZHUYIN_TO_HANZI, g), tip: "注音寫國字 · 不看答案 +5🪙 / +6 XP" },
+          { key: `zh:pat_sent:${g}`, list: getZhPracticePool(ZH_PATTERN_SENTENCES, g), tip: "照樣造句 · 採集原料＋收城鎮稅" },
+          { key: `zh:pat_phr:${g}`, list: getZhPracticePool(ZH_PATTERN_PHRASES, g), tip: "照樣寫短語 · 採集原料＋收城鎮稅" },
+          { key: `zh:fix_typo:${g}`, list: getZhPracticePool(ZH_FIX_TYPOS, g), tip: "改錯字挑戰 · 採集原料＋收城鎮稅" },
+          { key: `zh:zhuyin_hz:${g}`, list: getZhPracticePool(ZH_ZHUYIN_TO_HANZI, g), tip: "注音寫國字 · 採集原料＋收城鎮稅" },
         ];
         const chosen = subPools[Math.floor(Math.random() * subPools.length)];
         const item = drawFromBag(_clozeBags, chosen.key, chosen.list);
@@ -1277,7 +1278,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
             knowledge: sc.knowledge || "",
             focusChars: [],
           },
-          bonusTip: `用自己的話回答 · 獨立思考 +5🪙 / +6 XP`,
+          bonusTip: `用自己的話回答 · 獨立思考 +6 XP・採集原料＋收稅`,
         };
       }
       const clozePoolZh = getClozePoolForShop(g, landmark.key, false);
@@ -1298,7 +1299,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
             knowledge: `完整例句：${filled}`,
             focusChars: [],
           },
-          bonusTip: `想出空格詞彙 · 不看答案 +5🪙 / +6 XP`,
+          bonusTip: `想出空格詞彙 · 獨立思考 +6 XP・採集原料＋收稅`,
         };
       }
     }
@@ -1325,7 +1326,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
           npcReplyZh: praise ? `太棒了！${item.npcZh}` : item.npcZh,
           mood: "happy",
           typingGoal: { sentence: goalText, zhSub: lv <= 2 ? item.goalZh : `把「${item.goalZh}」填進去一起打！`, focusChars: weakChars.slice(0, 2) },
-          bonusTip: `${meta.label} · ${modeTag} · +${Math.round(meta.baseCoins * 1.2)} 🪙（英文 ×1.2）`,
+          bonusTip: `${meta.label} · ${modeTag} · 英文原料+1 & 收城鎮稅`,
         };
       }
     }
@@ -1340,7 +1341,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
       npcReplyZh: leadZh ? `${leadZh}${pair.npcZh}` : pair.npcZh,
       mood: "happy",
       typingGoal: { sentence: pair.goalEn, zhSub: pair.goalZh, focusChars: weakChars.slice(0, 2) },
-      bonusTip: `${meta.label} · +${Math.round(meta.baseCoins * 1.2)} 🪙（英文 ×1.2）`,
+      bonusTip: `${meta.label} · 英文原料+1 & 收城鎮稅（XP ×1.2）`,
     };
   }
 
@@ -1381,7 +1382,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
             knowledge: item.knowledge || "",
             focusChars: weakChars.slice(0, 2),
           },
-          bonusTip: `${chosen3.tip} · +${meta.baseCoins} 🪙`,
+          bonusTip: `${chosen3.tip} · 採集原料＋收城鎮稅`,
         };
       }
       return {
@@ -1398,7 +1399,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
           knowledge: item.knowledge || "",
           focusChars: weakChars.slice(0, 2),
         },
-        bonusTip: `${chosen3.tip} · +${meta.baseCoins} 🪙`,
+        bonusTip: `${chosen3.tip} · 採集原料＋收城鎮稅`,
       };
     }
     const clozePoolZh = getClozePoolForShop(g, landmark.key, false);
@@ -1413,7 +1414,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
         npcReplyZh: "",
         mood: "happy",
         typingGoal: { sentence: goalText, zhSub: "", focusChars: weakChars.slice(0, 2) },
-        bonusTip: `${meta.label} · ${tipTail} · +${meta.baseCoins} 🪙`,
+        bonusTip: `${meta.label} · ${tipTail} · 採集原料＋收城鎮稅`,
       };
     }
   }
@@ -1427,6 +1428,6 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
     npcReplyZh: "",
     mood: "happy",
     typingGoal: { sentence: pair.goal, zhSub: "", focusChars: weakChars.slice(0, 2) },
-    bonusTip: `${meta.label} · +${meta.baseCoins} 🪙`,
+    bonusTip: `${meta.label} · 採集一階原料＋結算城鎮稅收`,
   };
 }

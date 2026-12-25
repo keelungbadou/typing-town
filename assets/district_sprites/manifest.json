@@ -1,0 +1,47 @@
+{
+  "project_id": "4c71041c-d831-42ef-a069-d54fec9b614e",
+  "tool": "gflow-cli",
+  "model": "NARWHAL (nano2)",
+  "generated_at": "2026-12-26T00:33:25+08:00",
+  "status": "completed",
+  "total_runs": 3,
+  "total_sprites_sliced": 48,
+  "runs": [
+    {
+      "run_id": "sheet_1_materials_icons",
+      "media_name": "cdeb282a-490a-4eeb-87cb-107cb6e0c7ae",
+      "workflow_id": "4b11b9f4-41ad-4c4d-bcfc-1ed5d61b9a18",
+      "seed": 1765354024,
+      "aspect": "1:1",
+      "dimensions": "1024x1024",
+      "raw_path": "assets/district_sprites/raw/cdeb282a-490a-4eeb-87cb-107cb6e0c7ae_1.jpg",
+      "status": "completed",
+      "duration_sec": 34,
+      "sprites": ["mat_grass", "mat_water", "mat_wind", "mat_sun", "prod_wool", "prod_clean_energy", "prod_compost", "mat_word_scroll", "mat_unit_sq", "mat_frac_pipe", "mat_ratio_gear", "icon_bulldozer", "icon_barter", "icon_merchant_ship", "icon_architect", "icon_fog"]
+    },
+    {
+      "run_id": "sheet_2_buildings_all",
+      "media_name": "4cf44682-f8b2-4f6f-8059-1fffb09c76c4",
+      "workflow_id": "8662f6ee-9442-464b-b8ce-0eba889d06ff",
+      "seed": 1245982075,
+      "aspect": "1:1",
+      "dimensions": "1024x1024",
+      "raw_path": "assets/district_sprites/raw/4cf44682-f8b2-4f6f-8059-1fffb09c76c4_1.jpg",
+      "status": "completed",
+      "duration_sec": 33,
+      "sprites": ["bld_meadow", "bld_spring_well", "bld_solar_patch", "bld_pasture", "bld_wetland_park", "bld_wind_turbine", "bld_hydro_mill", "bld_eco_dome", "bld_biosphere_ark", "bld_clocktower", "bld_blacksmith", "bld_library", "bld_bank", "bld_svo_cafe", "bld_grand_harbor", "bld_golden_citadel"]
+    },
+    {
+      "run_id": "sheet_3_world_seasons_honors",
+      "media_name": "64d074a7-52f4-498e-9e54-c61fac439d7b",
+      "workflow_id": "4a6c7e27-4aeb-45cb-944c-9afcd2515e9c",
+      "seed": 250608615,
+      "aspect": "1:1",
+      "dimensions": "1024x1024",
+      "raw_path": "assets/district_sprites/raw/64d074a7-52f4-498e-9e54-c61fac439d7b_1.jpg",
+      "status": "completed",
+      "duration_sec": 48,
+      "sprites": ["season_spring", "season_summer", "season_autumn", "season_winter", "world_eco", "world_harbor", "world_math", "icon_arena", "cosmetic_eco_goggles", "cosmetic_hydro_helmet", "cosmetic_svo_crown", "cosmetic_geo_monocle", "icon_commission", "icon_expedition", "icon_encyclopedia", "icon_card_crest"]
+    }
+  ]
+}

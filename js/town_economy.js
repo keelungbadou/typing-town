@@ -1,0 +1,1117 @@
+// 《紙雕小鎮：打字物語》核心經濟引擎、城鎮格線狀態、留存循環與世界地圖管理模組
+// 嚴格遵守《Typing-Town 遊戲核心重構設計規格書》：
+// 1) 打字產出改為「一階學科原料」＋極微量保底金幣，由運作中城鎮產線於每次打字結算自動發放倍增稅收
+// 2) 每日黃金時段（前 3 局 2 倍原料）、每日商船收購、委託佈告欄、見好就收探險
+// 3) 防卡關機制（市集以物易物、推土機搬遷／拆屋退料、建築師提示）
+// 4) 三階合成鏈、迷霧土地解鎖、Lv.1→Lv.5 升星、季節活動、全圖鑑、稱號、多主題分鎮世界地圖
+
+import {
+  cellKey,
+  parseCellKey,
+  getTerrainAt,
+  getBuildingMap,
+  evaluateDistrictGrid,
+  computeArchitectHint,
+} from "./rule_evaluator.js";
+
+export const DAILY_BOOST_ROUNDS = 3;
+export const DAILY_BOOST_MULT = 2;
+export const RELOCATE_FEE_COINS = 15;
+export const DEMOLISH_FEE_COINS = 8;
+export const ARCHITECT_HINT_COINS = 10;
+
+export const DISTRICT_ORDER = [
+  "science_ecosystem_v1",
+  "english_harbor_v1",
+  "math_geometry_v1",
+];
+
+// 預設常駐紙雕榮譽飾品（由 Tier 3 地標 / 升星 / 季節解鎖，絕不在紙娃娃換裝流程塞測驗！）
+export const HONOR_COSMETICS = [
+  { id: "cosmetic_eco_goggles", name: "生態探險家護目鏡", sprite: "assets/district_sprites/cosmetic_eco_goggles.webp", setId: "set_eco_pioneer", desc: "建成「未來生態巨蛋」頒發的榮譽勳章配件！" },
+  { id: "cosmetic_hydro_helmet", name: "首席水利安全帽", sprite: "assets/district_sprites/cosmetic_hydro_helmet.webp", setId: "set_eco_pioneer", desc: "建成「生命方舟溫室」頒發的榮譽勳章配件！" },
+  { id: "cosmetic_svo_crown", name: "語文大港桂冠", sprite: "assets/district_sprites/cosmetic_svo_crown.webp", setId: "set_harbor_scholar", desc: "建成英語商業港「國際語文大港」解鎖！" },
+  { id: "cosmetic_geo_monocle", name: "黃金幾何星盤徽章", sprite: "assets/district_sprites/cosmetic_geo_monocle.webp", setId: "set_math_master", desc: "建成數學幾何城「黃金幾何聖殿」解鎖！" },
+];
+
+// 季節限定外觀與建築皮膚（依真實月份自動切換）
+export const SEASONS_CATALOG = {
+  spring: {
+    id: "spring",
+    name: "春櫻季",
+    months: [3, 4, 5],
+    icon: "🌸",
+    sprite: "assets/district_sprites/season_spring.webp",
+    filterCss: "saturate(1.06) brightness(1.02)",
+    particleChar: "🌸",
+    desc: "粉嫩櫻瓣飄落小鎮！季節限定櫻花建築皮膚與紙娃娃頭飾限時兌換中。",
+    shopItems: [
+      { id: "skin_spring_sakura", kind: "skin", name: "春櫻粉瓦建築皮膚", price: 120, icon: "🌸", desc: "為你的格線城鎮套上粉櫻紙雕屋瓦外框！" },
+      { id: "cosmetic_season_sakura", kind: "cosmetic", name: "春櫻紙折髮飾", price: 95, icon: "🎀", setId: "set_seasonal", desc: "春季限定紙娃娃榮譽飾品" },
+    ],
+  },
+  summer: {
+    id: "summer",
+    name: "夏日祭典",
+    months: [6, 7, 8],
+    icon: "🎆",
+    sprite: "assets/district_sprites/season_summer.webp",
+    filterCss: "contrast(1.03) saturate(1.08)",
+    particleChar: "✨",
+    desc: "仲夏螢火與花火點亮夜空！快用小鎮稅收兌換祭典燈籠皮膚與團扇飾品。",
+    shopItems: [
+      { id: "skin_summer_festival", kind: "skin", name: "祭典暖燈建築皮膚", price: 120, icon: "🏮", desc: "為城鎮套上暖金夏祭燈火外框！" },
+      { id: "cosmetic_season_fan", kind: "cosmetic", name: "夏祭和紙團扇", price: 95, icon: "🪭", setId: "set_seasonal", desc: "夏季限定紙娃娃榮譽飾品" },
+    ],
+  },
+  autumn: {
+    id: "autumn",
+    name: "萬聖楓秋",
+    months: [9, 10, 11],
+    icon: "🎃",
+    sprite: "assets/district_sprites/season_autumn.webp",
+    filterCss: "sepia(0.10) saturate(1.08)",
+    particleChar: "🍁",
+    desc: "楓葉與南瓜燈妝點紙雕小鎮！收成稅收兌換萬聖節限定外觀吧。",
+    shopItems: [
+      { id: "skin_autumn_pumpkin", kind: "skin", name: "南瓜楓葉建築皮膚", price: 120, icon: "🎃", desc: "為城鎮套上琥珀暖秋南瓜外框！" },
+      { id: "cosmetic_season_hat", kind: "cosmetic", name: "紙雕小巫師帽", price: 95, icon: "🧙", setId: "set_seasonal", desc: "秋季限定紙娃娃榮譽飾品" },
+    ],
+  },
+  winter: {
+    id: "winter",
+    name: "聖誕雪季",
+    months: [12, 1, 2],
+    icon: "❄️",
+    sprite: "assets/district_sprites/season_winter.webp",
+    filterCss: "brightness(1.03) hue-rotate(-4deg)",
+    particleChar: "❄️",
+    desc: "細雪輕輕落在紙雕屋頂上！快兌換雪季暖冬建築皮膚與槲寄生飾品。",
+    shopItems: [
+      { id: "skin_winter_snow", kind: "skin", name: "銀雪松果建築皮膚", price: 120, icon: "❄️", desc: "為城鎮套上銀白冬雪松枝外框！" },
+      { id: "cosmetic_season_wreath", kind: "cosmetic", name: "聖誕紙花圈徽章", price: 95, icon: "🎄", setId: "set_seasonal", desc: "冬季限定紙娃娃榮譽飾品" },
+    ],
+  },
+};
+
+export const TITLES_CATALOG = [
+  { id: "title_newcomer", name: "紙雕見習建築師", icon: "🌱", desc: "踏入知識紙雕小鎮的起點稱號", check: () => true },
+  { id: "title_streak_7", name: "七日晨曦旅人", icon: "🌅", desc: "累計連續登入 7 天", check: (p) => Number(p?.streakDays || 0) >= 7 },
+  { id: "title_eco_architect", name: "翡翠生態建築師", icon: "🌿", desc: "建成 Tier 3 地標「未來生態巨蛋」", check: (p) => Boolean(p?.townEngine?.unlockedTitles?.includes("title_eco_architect")) },
+  { id: "title_hydro_chief", name: "首席水利工程師", icon: "💧", desc: "建成 Tier 3 地標「生命方舟溫室」", check: (p) => Boolean(p?.townEngine?.unlockedTitles?.includes("title_hydro_chief")) },
+  { id: "title_harbor_scholar", name: "語文大港領航員", icon: "⚓", desc: "建成英語商業港 Tier 3「國際語文大港」", check: (p) => Boolean(p?.townEngine?.unlockedTitles?.includes("title_harbor_scholar")) },
+  { id: "title_math_sage", name: "黃金幾何大師", icon: "📐", desc: "建成數學幾何城 Tier 3「黃金幾何聖殿」", check: (p) => Boolean(p?.townEngine?.unlockedTitles?.includes("title_math_sage")) },
+  { id: "title_prosperity_500", name: "繁榮星級城主", icon: "⭐", desc: "總城鎮繁榮度達 500 以上", check: (p, ctx) => Number(ctx?.totalProsperity || 0) >= 500 },
+  { id: "title_perfect_20", name: "零失誤傳奇打字手", icon: "🎯", desc: "累計完成 20 次零失誤打字或高風險委託", check: (p) => Number(p?.townEngine?.stats?.perfectRounds || 0) >= 20 },
+  { id: "title_empire", name: "跨界城鎮總督", icon: "👑", desc: "同時解鎖全部 3 座主題分鎮", check: (p) => (p?.townEngine?.unlockedDistricts?.length || 1) >= 3 },
+];
+
+export const COSMETIC_SETS = [
+  { id: "set_eco_pioneer", name: "翡翠先鋒榮譽套裝", items: ["cosmetic_eco_goggles", "cosmetic_hydro_helmet"], rewardFrame: "🌿 翡翠流光名片框" },
+  { id: "set_seasonal", name: "四季風物詩典藏套裝", items: ["cosmetic_season_sakura", "cosmetic_season_fan", "cosmetic_season_hat", "cosmetic_season_wreath"], rewardFrame: "✨ 四季流轉動態框" },
+];
+
+// 載入中的分鎮 JSON 註冊表與 in-flight Promise 去重快取
+const _districtsById = {};
+const _districtLoading = {};
+
+export function registerDistrict(data) {
+  if (data && data.districtId) _districtsById[data.districtId] = data;
+}
+
+export function getDistrict(id) {
+  return _districtsById[id] || _districtsById.science_ecosystem_v1 || null;
+}
+
+export function getAllDistricts() {
+  return DISTRICT_ORDER.map((id) => _districtsById[id]).filter(Boolean);
+}
+
+export async function loadAllDistricts(ids = DISTRICT_ORDER) {
+  await Promise.all(
+    ids.map(async (id) => {
+      if (_districtsById[id]) return;
+      if (!_districtLoading[id]) {
+        _districtLoading[id] = fetch(`./js/districts/${id}.json`, { cache: "no-cache" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((json) => {
+            if (json) registerDistrict(json);
+            return json;
+          })
+          .catch((err) => {
+            console.warn(`District ${id} load failed:`, err);
+            return null;
+          })
+          .finally(() => {
+            delete _districtLoading[id];
+          });
+      }
+      await _districtLoading[id];
+    })
+  );
+  return getAllDistricts();
+}
+
+export function getLocalDateKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function getCurrentSeason(d = new Date()) {
+  const m = d.getMonth() + 1;
+  if (m >= 3 && m <= 5) return SEASONS_CATALOG.spring;
+  if (m >= 6 && m <= 8) return SEASONS_CATALOG.summer;
+  if (m >= 9 && m <= 11) return SEASONS_CATALOG.autumn;
+  return SEASONS_CATALOG.winter;
+}
+
+function buildInitialUnlockedCells(district) {
+  const bounds = district?.initialUnlocked || { minRow: 2, maxRow: 5, minCol: 2, maxCol: 5 };
+  const unlocked = {};
+  for (let r = bounds.minRow; r <= bounds.maxRow; r++) {
+    for (let c = bounds.minCol; c <= bounds.maxCol; c++) {
+      unlocked[cellKey(r, c)] = true;
+    }
+  }
+  return unlocked;
+}
+
+function buildStarterPlacedMap(district) {
+  // 新手開局自帶 2 棟 Tier 1 基礎建築，確保第 1 回合就有穩定 1x 基礎稅收，零挫折不卡關！
+  const id = district?.districtId;
+  if (id === "science_ecosystem_v1") {
+    return {
+      "3,2": { buildingId: "bld_meadow", level: 1 },
+      "3,4": { buildingId: "bld_spring_well", level: 1 },
+    };
+  }
+  if (id === "english_harbor_v1") {
+    return {
+      "3,2": { buildingId: "bld_word_subject", level: 1 },
+      "3,3": { buildingId: "bld_word_verb", level: 1 },
+    };
+  }
+  if (id === "math_geometry_v1") {
+    return {
+      "3,2": { buildingId: "bld_unit_block", level: 1 },
+      "3,3": { buildingId: "bld_pipe_half", level: 1 },
+    };
+  }
+  return {};
+}
+
+export function createDistrictState(district) {
+  const placed = buildStarterPlacedMap(district);
+  const unlockedBlds = [...new Set(Object.values(placed).map((x) => x.buildingId))];
+  return {
+    unlockedCells: buildInitialUnlockedCells(district),
+    placed,
+    unlockedBuildings: unlockedBlds,
+    activeSkin: "",
+  };
+}
+
+/**
+ * 確保任何舊玩家或新訪客的 profile 皆具備完整、向後相容的 townEngine 狀態
+ */
+export function ensureTownEngineDefaults(p) {
+  if (!p) return null;
+  const today = getLocalDateKey();
+  if (!p.townEngine || typeof p.townEngine !== "object") {
+    p.townEngine = {};
+  }
+  const te = p.townEngine;
+  if (!te.activeDistrictId || !DISTRICT_ORDER.includes(te.activeDistrictId)) {
+    te.activeDistrictId = "science_ecosystem_v1";
+  }
+  if (!Array.isArray(te.unlockedDistricts) || !te.unlockedDistricts.length) {
+    te.unlockedDistricts = ["science_ecosystem_v1"];
+  }
+  if (!te.materials || typeof te.materials !== "object") {
+    te.materials = { mat_grass: 2, mat_water: 2 };
+  }
+  if (!te.districts || typeof te.districts !== "object") {
+    te.districts = {};
+  }
+  // 確保當前已解鎖的分鎮都已初始化
+  for (const did of te.unlockedDistricts) {
+    const dist = getDistrict(did);
+    if (!te.districts[did] || typeof te.districts[did] !== "object") {
+      te.districts[did] = createDistrictState(dist || { districtId: did });
+    } else {
+      const ds = te.districts[did];
+      if (!ds.unlockedCells || typeof ds.unlockedCells !== "object" || Object.keys(ds.unlockedCells).length === 0) {
+        ds.unlockedCells = buildInitialUnlockedCells(dist);
+      }
+      if (!ds.placed || typeof ds.placed !== "object") ds.placed = {};
+      if (!Array.isArray(ds.unlockedBuildings)) {
+        ds.unlockedBuildings = [...new Set(Object.values(ds.placed).map((x) => x.buildingId))];
+      }
+    }
+  }
+  // 每日黃金時段（每天前 3 局 2 倍原料）
+  if (!te.dailyBoost || te.dailyBoost.date !== today) {
+    te.dailyBoost = { date: today, used: 0 };
+  }
+  te.dailyBoost.used = Math.max(0, Math.floor(Number(te.dailyBoost.used || 0)));
+
+  // 每日商船與委託佈告欄狀態（補齊每個數值欄位防半殘存檔 NaN）
+  if (!te.dailyEvents || te.dailyEvents.date !== today) {
+    te.dailyEvents = {
+      date: today,
+      merchantTraded: 0,
+      merchantMaxTrades: 3,
+      completedCommissions: [],
+      expeditionRuns: 0,
+    };
+  }
+  te.dailyEvents.merchantTraded = Math.max(0, Math.floor(Number(te.dailyEvents.merchantTraded || 0)));
+  te.dailyEvents.merchantMaxTrades = Math.max(1, Math.floor(Number(te.dailyEvents.merchantMaxTrades || 3)));
+  te.dailyEvents.expeditionRuns = Math.max(0, Math.floor(Number(te.dailyEvents.expeditionRuns || 0)));
+  if (!Array.isArray(te.dailyEvents.completedCommissions)) te.dailyEvents.completedCommissions = [];
+
+  // 圖書館免費提示充能
+  if (te.freeHints === undefined) te.freeHints = 1; // 新手送 1 次免費建築師提示！
+  te.freeHints = Math.max(0, Math.floor(Number(te.freeHints || 0)));
+  te.hintChargeProgress = Math.max(0, Math.floor(Number(te.hintChargeProgress || 0)));
+
+  // 圖鑑、稱號、榮譽配件、皮膚
+  if (!te.encyclopedia || typeof te.encyclopedia !== "object") {
+    te.encyclopedia = { concepts: [], buildings: [], terrains: ["plain", "river"], cosmetics: [] };
+  }
+  for (const k of ["concepts", "buildings", "terrains", "cosmetics"]) {
+    if (!Array.isArray(te.encyclopedia[k])) te.encyclopedia[k] = [];
+  }
+  if (!Array.isArray(te.unlockedTitles)) te.unlockedTitles = ["title_newcomer"];
+  if (!te.activeTitleId) te.activeTitleId = "title_newcomer";
+  if (!Array.isArray(te.ownedSkins)) te.ownedSkins = [];
+  if (!Array.isArray(te.ownedHonorCosmetics)) te.ownedHonorCosmetics = [];
+  if (!te.stats || typeof te.stats !== "object") {
+    te.stats = {};
+  }
+  for (const sk of ["taxCycles", "totalTaxCoins", "perfectRounds", "highRiskWins", "materialsHarvested"]) {
+    te.stats[sk] = Math.max(0, Math.floor(Number(te.stats[sk] || 0)));
+  }
+
+  // 把初始建築補入圖鑑
+  for (const ds of Object.values(te.districts)) {
+    for (const bid of (ds.unlockedBuildings || [])) {
+      if (!te.encyclopedia.buildings.includes(bid)) te.encyclopedia.buildings.push(bid);
+    }
+  }
+  return te;
+}
+
+export function getActiveDistrictAndState(p) {
+  const te = ensureTownEngineDefaults(p);
+  const district = getDistrict(te?.activeDistrictId) || getDistrict("science_ecosystem_v1");
+  if (!district || !te) return { district: null, dState: null, evalRes: null };
+  if (!te.districts[district.districtId]) {
+    te.districts[district.districtId] = createDistrictState(district);
+  }
+  const dState = te.districts[district.districtId];
+  const evalRes = evaluateDistrictGrid(district, dState.placed);
+  return { district, dState, evalRes };
+}
+
+export function getTotalEmpireProsperity(p) {
+  const te = ensureTownEngineDefaults(p);
+  if (!te) return 0;
+  let sum = 0;
+  for (const did of (te.unlockedDistricts || [])) {
+    const dist = getDistrict(did);
+    const ds = te.districts?.[did];
+    if (dist && ds) {
+      sum += evaluateDistrictGrid(dist, ds.placed).totalProsperity;
+    }
+  }
+  return sum;
+}
+
+export function getMaterialDef(matId) {
+  for (const dist of getAllDistricts()) {
+    const found = (dist.materials || []).find((m) => m.id === matId);
+    if (found) return found;
+  }
+  return null;
+}
+
+export function getActiveBuffs(p) {
+  const { evalRes } = getActiveDistrictAndState(p);
+  return evalRes?.activeBuffs || { slowTimer: 0, comboMaterial: 0, freeHintEvery: 0, perfectInterest: 0 };
+}
+
+/**
+ * 依據當前分鎮與年段，抽取本次打字採集的一階原料與對應的學科提示詞！
+ */
+export function pickHarvestMaterialPrompt(p, grade = 5, landmarkKey = "") {
+  const { district } = getActiveDistrictAndState(p);
+  const t1Mats = (district?.materials || []).filter((m) => Number(m.tier) === 1);
+  if (!t1Mats.length) return null;
+  // 根據商店主題給予親切加權，同時仍可採集本分鎮全部一階原料
+  let chosen = null;
+  if (district.districtId === "science_ecosystem_v1") {
+    if (landmarkKey === "farm" || landmarkKey === "bakery") chosen = t1Mats.find((m) => m.id === "mat_grass");
+    else if (landmarkKey === "fountain" || landmarkKey === "gazebo") chosen = t1Mats.find((m) => m.id === "mat_water");
+    else if (landmarkKey === "station" || landmarkKey === "postoffice") chosen = t1Mats.find((m) => m.id === "mat_wind");
+    else if (landmarkKey === "market" || landmarkKey === "bookshop") chosen = t1Mats.find((m) => m.id === "mat_sun");
+  }
+  if (!chosen || Math.random() < 0.35) {
+    chosen = t1Mats[Math.floor(Math.random() * t1Mats.length)];
+  }
+  const gKey = String(Math.max(3, Math.min(6, Number(grade) || 5)));
+  const gPool = chosen.promptsByGrade?.[gKey];
+  const promptText = (Array.isArray(gPool) && gPool.length)
+    ? gPool[Math.floor(Math.random() * gPool.length)]
+    : (chosen.typingPrompt || chosen.name);
+  return { material: chosen, promptText, district };
+}
+
+/**
+ * Phase 1 核心：打字結算觸發「一階原料採集 ＋ 城鎮產線稅收結算（Cycle）」！
+ * 遵守經濟紅線：
+ * - 打字不再直接掉落大量金幣（僅給予極微量保底 1~2 🪙）
+ * - 每日黃金時段前 3 局享 2 倍原料採集加成
+ * - 鐵匠鋪 Combo 倍率、圖書館免費提示充能、銀行零失誤稅收利息皆由此結算
+ */
+export function settleTypingHarvestAndTaxCycle(p, {
+  materialId = "",
+  isExact = true,
+  isZeroMistake = false,
+  lang = "zh",
+  combo = 0,
+  difficulty = 1,
+  lowEnergy = false,
+  consumeDailyBoost = true,
+  taxBuffMult = 1,
+  extraMaterialBonus = 0,
+} = {}) {
+  const te = ensureTownEngineDefaults(p);
+  const { district, evalRes } = getActiveDistrictAndState(p);
+  if (!te || !district || !evalRes) {
+    const safetyCoins = isExact ? 2 : 1;
+    if (p) p.coins = Math.max(0, Math.floor(Number(p.coins || 0)) + safetyCoins);
+    return {
+      materialId: "",
+      materialName: "基礎原料",
+      materialSprite: "",
+      materialGained: 0,
+      blacksmithBonus: 0,
+      extraItemBonus: 0,
+      dailyBoostApplied: false,
+      dailyBoostLeft: 0,
+      safetyCoins,
+      taxCoins: 0,
+      interestCoins: 0,
+      totalCoinsGained: safetyCoins,
+      activeBuildings: 0,
+      inactiveBuildings: 0,
+      yieldMultiplier: 1,
+      producedSummary: [],
+      freeHintCharged: false,
+      newTitles: [],
+    };
+  }
+
+  // 1) 決定本次採集的一階學科原料
+  const t1Mats = (district.materials || []).filter((m) => Number(m.tier) === 1);
+  const matDef = t1Mats.find((m) => m.id === materialId) || t1Mats[Math.floor(Math.random() * Math.max(1, t1Mats.length))];
+
+  let baseQty = lowEnergy ? 1 : (1 + (isExact ? 1 : 0) + (Number(difficulty) >= 4 ? 1 : 0));
+  if (!lowEnergy && lang === "en") baseQty += 1;
+
+  // 鐵匠工坊 Roguelite Buff：Combo >= 3 時額外提升原料採集
+  const buffs = evalRes.activeBuffs;
+  let blacksmithBonus = 0;
+  if (!lowEnergy && buffs.comboMaterial > 0 && combo >= 3) {
+    blacksmithBonus = Math.max(1, Math.round(baseQty * buffs.comboMaterial));
+  }
+  const extraItemBonus = lowEnergy ? 0 : Math.max(0, Math.floor(Number(extraMaterialBonus || 0)));
+
+  // 每日黃金時段（前 3 局 2 倍原料；低能量保底不白燒每日雙倍！）
+  const today = getLocalDateKey();
+  if (!te.dailyBoost || te.dailyBoost.date !== today) {
+    te.dailyBoost = { date: today, used: 0 };
+  }
+  const dailyBoostApplied = !lowEnergy && consumeDailyBoost && te.dailyBoost.used < DAILY_BOOST_ROUNDS;
+  if (dailyBoostApplied) te.dailyBoost.used += 1;
+  const boostMult = dailyBoostApplied ? DAILY_BOOST_MULT : 1;
+  const materialGained = (baseQty + blacksmithBonus) * boostMult + extraItemBonus;
+
+  if (matDef) {
+    te.materials[matDef.id] = (te.materials[matDef.id] || 0) + materialGained;
+    te.stats.materialsHarvested = (te.stats.materialsHarvested || 0) + materialGained;
+    if (!te.encyclopedia.concepts.includes(matDef.id)) {
+      te.encyclopedia.concepts.push(matDef.id);
+    }
+  }
+
+  // 2) 城鎮產線稅收結算（Cycle）：唯有運作中建築才產出金幣與中階產物！
+  // 低能量保底只發 50% 基礎稅收且不觸發二階工坊滿額產出，維持能量設計意義
+  const rawTax = Math.max(0, Number(evalRes.totalCoinsPerCycle || 0));
+  const effTaxMult = lowEnergy ? 0.5 : Math.max(1, Number(taxBuffMult || 1));
+  const taxCoins = Math.round(rawTax * effTaxMult);
+  const interestCoins = (!lowEnergy && isZeroMistake && buffs.perfectInterest > 0 && taxCoins > 0)
+    ? Math.max(1, Math.round(taxCoins * buffs.perfectInterest))
+    : 0;
+  // 極微量打字保底金幣（1~2 🪙），真正金幣靠城鎮稅收！
+  const safetyCoins = lowEnergy ? 1 : (isExact ? 2 : 1);
+  const totalCoinsGained = safetyCoins + taxCoins + interestCoins;
+
+  p.coins = Math.max(0, Math.floor(Number(p.coins || 0)) + totalCoinsGained);
+  te.stats.taxCycles = (te.stats.taxCycles || 0) + 1;
+  te.stats.totalTaxCoins = (te.stats.totalTaxCoins || 0) + taxCoins + interestCoins;
+  if (!lowEnergy && isZeroMistake) te.stats.perfectRounds = (te.stats.perfectRounds || 0) + 1;
+
+  // 3) 產出中階合成產物（Tier 2 工坊運作自動生成！）
+  const producedSummary = [];
+  if (!lowEnergy) {
+    for (const [pmId, amt] of Object.entries(evalRes.producedMaterials || {})) {
+      if (amt <= 0) continue;
+      te.materials[pmId] = (te.materials[pmId] || 0) + amt;
+      if (!te.encyclopedia.concepts.includes(pmId)) te.encyclopedia.concepts.push(pmId);
+      const pmDef = getMaterialDef(pmId);
+      producedSummary.push({ id: pmId, name: pmDef?.name || pmId, amount: amt });
+    }
+  }
+
+  // 4) 圖書館 Roguelite Buff：每連對 N 次充能 1 次免費建築師提示
+  let freeHintCharged = false;
+  if (!lowEnergy && isExact && buffs.freeHintEvery > 0) {
+    te.hintChargeProgress = (te.hintChargeProgress || 0) + 1;
+    if (te.hintChargeProgress >= buffs.freeHintEvery) {
+      te.hintChargeProgress = 0;
+      te.freeHints = Math.min(9, (te.freeHints || 0) + 1);
+      freeHintCharged = true;
+    }
+  }
+
+  // 5) 檢查稱號解鎖
+  const newTitles = syncUnlockedTitles(p);
+
+  return {
+    materialId: matDef?.id || "",
+    materialName: matDef?.name || "原料",
+    materialSprite: matDef?.sprite || "",
+    materialGained,
+    blacksmithBonus,
+    extraItemBonus,
+    dailyBoostApplied,
+    dailyBoostLeft: Math.max(0, DAILY_BOOST_ROUNDS - te.dailyBoost.used),
+    safetyCoins,
+    taxCoins,
+    interestCoins,
+    totalCoinsGained,
+    activeBuildings: evalRes.activeCount,
+    inactiveBuildings: evalRes.inactiveCount,
+    yieldMultiplier: evalRes.globalYieldMult,
+    producedSummary,
+    freeHintCharged,
+    newTitles,
+  };
+}
+
+/**
+ * 檢查建築是否已達解鎖前置條件（Tier 2 / Tier 3 科技樹）
+ */
+export function checkBuildingUnlocked(p, district, bldDef) {
+  const te = ensureTownEngineDefaults(p);
+  const ds = te?.districts?.[district?.districtId];
+  const reqs = Array.isArray(bldDef?.requiresUnlocked) ? bldDef.requiresUnlocked : [];
+  if (!reqs.length) return { unlocked: true, missing: [] };
+  const owned = new Set(ds?.unlockedBuildings || []);
+  const bldById = getBuildingMap(district);
+  const missing = reqs.filter((id) => !owned.has(id)).map((id) => bldById[id]?.name || id);
+  return { unlocked: missing.length === 0, missing };
+}
+
+/**
+ * 在格線上建造核心建築（強制使用原料建造，金幣不可直接購買核心建築！）
+ */
+export function buildOnDistrictCell(p, r, c, buildingId) {
+  const te = ensureTownEngineDefaults(p);
+  const { district, dState } = getActiveDistrictAndState(p);
+  if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
+  const k = cellKey(r, c);
+  if (!dState.unlockedCells[k]) return { ok: false, error: "這塊地還在迷霧中！請先開墾這格土地喔。" };
+  if (dState.placed[k]?.buildingId) return { ok: false, error: "這格已經有建築囉！想改建可用「推土機搬遷」。" };
+  if (getTerrainAt(district, r, c) === "river") return { ok: false, error: "溪流河面不能直接蓋建築喔！請蓋在河岸旁利用水源。" };
+
+  const bldById = getBuildingMap(district);
+  const def = bldById[buildingId];
+  if (!def) return { ok: false, error: "找不到這個建築藍圖" };
+
+  const isAdmin = p.role === "admin";
+  const unlockChk = checkBuildingUnlocked(p, district, def);
+  if (!isAdmin && !unlockChk.unlocked) {
+    return { ok: false, error: `尚未解鎖！需先建成：${unlockChk.missing.join("、")}` };
+  }
+  if (def.maxPerDistrict) {
+    const existing = Object.values(dState.placed).filter((x) => x.buildingId === def.id).length;
+    if (existing >= def.maxPerDistrict) {
+      return { ok: false, error: `「${def.name}」在每個分鎮限蓋 ${def.maxPerDistrict} 座喔！` };
+    }
+  }
+
+  const cost = def.costMaterials || {};
+  if (!isAdmin) {
+    const lack = [];
+    for (const [mid, need] of Object.entries(cost)) {
+      const have = te.materials[mid] || 0;
+      if (have < need) {
+        const mDef = getMaterialDef(mid);
+        lack.push(`${mDef?.name || mid}(${have}/${need})`);
+      }
+    }
+    if (lack.length) {
+      return { ok: false, error: `原料不足：${lack.join("、")}（打字採集或到市集以物易物！）` };
+    }
+    for (const [mid, need] of Object.entries(cost)) {
+      te.materials[mid] = Math.max(0, (te.materials[mid] || 0) - need);
+    }
+  }
+
+  dState.placed[k] = { buildingId: def.id, level: 1 };
+  if (!dState.unlockedBuildings.includes(def.id)) dState.unlockedBuildings.push(def.id);
+  if (!te.encyclopedia.buildings.includes(def.id)) te.encyclopedia.buildings.push(def.id);
+
+  // Tier 3 里程碑頒發榮譽紙娃娃配件與稱號！
+  const rewards = [];
+  if (def.unlockCosmeticId && !te.ownedHonorCosmetics.includes(def.unlockCosmeticId)) {
+    te.ownedHonorCosmetics.push(def.unlockCosmeticId);
+    if (!te.encyclopedia.cosmetics.includes(def.unlockCosmeticId)) te.encyclopedia.cosmetics.push(def.unlockCosmeticId);
+    const cos = HONOR_COSMETICS.find((x) => x.id === def.unlockCosmeticId);
+    if (cos) rewards.push(`🎖️ 榮譽配件「${cos.name}」`);
+  }
+  if (def.unlockTitleId && !te.unlockedTitles.includes(def.unlockTitleId)) {
+    te.unlockedTitles.push(def.unlockTitleId);
+    const tDef = TITLES_CATALOG.find((x) => x.id === def.unlockTitleId);
+    if (tDef) rewards.push(`🏷️ 稱號「${tDef.name}」`);
+  }
+  const newTitles = syncUnlockedTitles(p);
+  const evalRes = evaluateDistrictGrid(district, dState.placed);
+  const tileRes = evalRes.tileResults[k];
+
+  return {
+    ok: true,
+    tileRes,
+    evalRes,
+    def,
+    rewards,
+    newTitles,
+  };
+}
+
+/**
+ * 建築升星（Lv.1 → Lv.5）：消耗更多對應原料與少量金幣，大幅提升稅收倍率與繁榮度！
+ */
+export function getStarUpgradeCost(district, def, curLevel) {
+  const nextLv = curLevel + 1;
+  const coins = Math.round((def.tier === 3 ? 65 : (def.tier === 2 ? 32 : 16)) * nextLv);
+  const mats = {};
+  for (const [mid, amt] of Object.entries(def.costMaterials || {})) {
+    mats[mid] = Math.max(1, Math.ceil(amt * (0.6 + curLevel * 0.35)));
+  }
+  return { nextLv, coins, mats };
+}
+
+export function upgradeBuildingStar(p, r, c) {
+  const te = ensureTownEngineDefaults(p);
+  const { district, dState } = getActiveDistrictAndState(p);
+  const k = cellKey(r, c);
+  const cell = dState?.placed?.[k];
+  if (!cell?.buildingId) return { ok: false, error: "這格沒有建築" };
+  const def = getBuildingMap(district)[cell.buildingId];
+  if (!def) return { ok: false, error: "建築資料異常" };
+  const curLv = Math.max(1, Math.floor(Number(cell.level || 1)));
+  const maxLv = Number(def.maxLevel || 5);
+  if (curLv >= maxLv) return { ok: false, error: `「${def.name}」已達滿星 Lv.${maxLv}！` };
+
+  const cost = getStarUpgradeCost(district, def, curLv);
+  const isAdmin = p.role === "admin";
+  if (!isAdmin) {
+    if ((p.coins || 0) < cost.coins) {
+      return { ok: false, error: `升星金幣不足（需要 ${cost.coins} 🪙）` };
+    }
+    const lack = [];
+    for (const [mid, need] of Object.entries(cost.mats)) {
+      const have = te.materials[mid] || 0;
+      if (have < need) lack.push(`${getMaterialDef(mid)?.name || mid}(${have}/${need})`);
+    }
+    if (lack.length) return { ok: false, error: `升星原料不足：${lack.join("、")}` };
+    p.coins -= cost.coins;
+    for (const [mid, need] of Object.entries(cost.mats)) {
+      te.materials[mid] = Math.max(0, (te.materials[mid] || 0) - need);
+    }
+  }
+  cell.level = cost.nextLv;
+  const newTitles = syncUnlockedTitles(p);
+  const evalRes = evaluateDistrictGrid(district, dState.placed);
+  return { ok: true, def, level: cell.level, evalRes, newTitles };
+}
+
+/**
+ * 迷霧土地漸進解鎖（水平擴張，必須緊鄰已解鎖土地，解鎖稀有地形！）
+ */
+export function getFogUnlockCost(district, dState) {
+  const unlockedCnt = Object.keys(dState?.unlockedCells || {}).length;
+  const extraCount = Math.max(0, unlockedCnt - 16);
+  const cfg = district?.fogUnlockCost || { baseCoins: 35, stepCoins: 15, tier2MaterialId: "", tier2ThresholdUnlocked: 20 };
+  const coins = cfg.baseCoins + extraCount * cfg.stepCoins;
+  const mats = {};
+  if (cfg.tier2MaterialId && unlockedCnt >= (cfg.tier2ThresholdUnlocked || 20)) {
+    mats[cfg.tier2MaterialId] = unlockedCnt >= 28 ? 2 : 1;
+  }
+  return { coins, mats };
+}
+
+export function canUnlockFogCell(district, dState, r, c) {
+  const size = Number(district?.gridSize || 7);
+  if (r < 0 || r >= size || c < 0 || c >= size) return false;
+  const k = cellKey(r, c);
+  if (dState?.unlockedCells?.[k]) return false;
+  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  return dirs.some(([dr, dc]) => Boolean(dState?.unlockedCells?.[cellKey(r + dr, c + dc)]));
+}
+
+export function unlockFogCell(p, r, c) {
+  const te = ensureTownEngineDefaults(p);
+  const { district, dState } = getActiveDistrictAndState(p);
+  if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
+  if (!canUnlockFogCell(district, dState, r, c)) {
+    return { ok: false, error: "請選擇緊鄰已開發土地的迷霧地塊開墾喔！" };
+  }
+  const cost = getFogUnlockCost(district, dState);
+  const isAdmin = p.role === "admin";
+  if (!isAdmin) {
+    if ((p.coins || 0) < cost.coins) return { ok: false, error: `開墾金幣不足（需要 ${cost.coins} 🪙）` };
+    for (const [mid, need] of Object.entries(cost.mats)) {
+      if ((te.materials[mid] || 0) < need) {
+        return { ok: false, error: `開墾需要「${getMaterialDef(mid)?.name || mid}」×${need}！` };
+      }
+    }
+    p.coins -= cost.coins;
+    for (const [mid, need] of Object.entries(cost.mats)) {
+      te.materials[mid] = Math.max(0, (te.materials[mid] || 0) - need);
+    }
+  }
+  dState.unlockedCells[cellKey(r, c)] = true;
+  const terrain = getTerrainAt(district, r, c);
+  if (terrain && !te.encyclopedia.terrains.includes(terrain)) {
+    te.encyclopedia.terrains.push(terrain);
+  }
+  const tMeta = district.terrainMeta?.[terrain];
+  return { ok: true, terrain, tMeta };
+}
+
+/**
+ * 防卡關 1：推土機搬遷（保留建築星級！）或拆屋退還 50% 原料
+ */
+export function relocateDistrictBuilding(p, fromR, fromC, toR, toC) {
+  const te = ensureTownEngineDefaults(p);
+  if (!te) return { ok: false, error: "玩家資料尚未載入" };
+  const { district, dState } = getActiveDistrictAndState(p);
+  if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
+  const size = Number(district.gridSize || 7);
+  if (
+    !Number.isInteger(fromR) || !Number.isInteger(fromC) ||
+    !Number.isInteger(toR) || !Number.isInteger(toC) ||
+    fromR < 0 || fromR >= size || fromC < 0 || fromC >= size ||
+    toR < 0 || toR >= size || toC < 0 || toC >= size
+  ) {
+    return { ok: false, error: "搬遷座標超出範圍！" };
+  }
+  const fk = cellKey(fromR, fromC);
+  const tk = cellKey(toR, toC);
+  if (fk === tk) return { ok: false, error: "起點和終點相同喔！" };
+  const src = dState.placed[fk];
+  if (!src?.buildingId) return { ok: false, error: "這格沒有建築可以搬遷" };
+  if (!dState.unlockedCells[tk]) return { ok: false, error: "目標格還在迷霧中！" };
+  if (dState.placed[tk]?.buildingId) return { ok: false, error: "目標格已經有其他建築了！" };
+  if (getTerrainAt(district, toR, toC) === "river") return { ok: false, error: "不能搬到溪流水面上喔！" };
+  const isAdmin = p.role === "admin";
+  const curCoins = Math.max(0, Math.floor(Number(p.coins || 0)));
+  if (!isAdmin && curCoins < RELOCATE_FEE_COINS) {
+    return { ok: false, error: `推土機搬遷費需要 ${RELOCATE_FEE_COINS} 🪙！` };
+  }
+  if (!isAdmin) p.coins = curCoins - RELOCATE_FEE_COINS;
+  dState.placed[tk] = { ...src };
+  delete dState.placed[fk];
+  const evalRes = evaluateDistrictGrid(district, dState.placed);
+  return { ok: true, evalRes, tileRes: evalRes.tileResults[tk] };
+}
+
+export function demolishDistrictBuilding(p, r, c) {
+  const te = ensureTownEngineDefaults(p);
+  if (!te) return { ok: false, error: "玩家資料尚未載入" };
+  const { district, dState, evalRes: beforeEval } = getActiveDistrictAndState(p);
+  if (!district || !dState || !beforeEval) return { ok: false, error: "分鎮尚未載入" };
+  const k = cellKey(r, c);
+  const cell = dState.placed[k];
+  if (!cell?.buildingId) return { ok: false, error: "這格沒有建築" };
+  // 防卡關保底：不可拆除分鎮中最後 1 棟運作中建築，避免稅收歸零！
+  const wasActive = Boolean(beforeEval.tileResults?.[k]?.active);
+  if (wasActive && beforeEval.activeCount <= 1) {
+    return { ok: false, error: "這是分鎮最後 1 棟運作中建築，拆除會讓稅收歸零喔！想調整位置請改用「🚜 搬遷」。" };
+  }
+  const isAdmin = p.role === "admin";
+  const curCoins = Math.max(0, Math.floor(Number(p.coins || 0)));
+  if (!isAdmin && curCoins < DEMOLISH_FEE_COINS) {
+    return { ok: false, error: `推土機拆除費需要 ${DEMOLISH_FEE_COINS} 🪙！` };
+  }
+  if (!isAdmin) p.coins = curCoins - DEMOLISH_FEE_COINS;
+  const def = getBuildingMap(district)[cell.buildingId];
+  const refunded = [];
+  if (def?.costMaterials) {
+    for (const [mid, amt] of Object.entries(def.costMaterials)) {
+      if (!(Number(amt) > 0)) continue;
+      const back = Math.max(1, Math.floor(Number(amt) * 0.5));
+      te.materials[mid] = (te.materials[mid] || 0) + back;
+      refunded.push(`${getMaterialDef(mid)?.name || mid}+${back}`);
+    }
+  }
+  delete dState.placed[k];
+  const evalRes = evaluateDistrictGrid(district, dState.placed);
+  return { ok: true, def, refunded, evalRes };
+}
+
+/**
+ * 檢查二階產物是否已在當前分鎮解鎖對應工坊（防止直接買料繞過二階工坊或商船套利！）
+ */
+export function isMaterialUnlockedForBarter(p, district, mDef) {
+  if (!mDef || Number(mDef.tier) <= 1) return true;
+  if (p?.role === "admin") return true;
+  const te = ensureTownEngineDefaults(p);
+  const ds = te?.districts?.[district?.districtId];
+  const owned = new Set(ds?.unlockedBuildings || []);
+  return (district?.buildings || []).some(
+    (b) => b.activeOutput?.producesMaterial?.id === mDef.id && owned.has(b.id)
+  );
+}
+
+export function getBarterBuyPrice(mDef) {
+  if (!mDef) return 24;
+  return Math.max(22, Number(mDef.barterBuyCoins || (mDef.tier === 2 ? 145 : 24)));
+}
+
+export function getBarterSwapRatio(giveDef, getDef) {
+  if (!giveDef || !getDef) return { giveQty: 2, getQty: 1, isDowngrade: false };
+  if (giveDef.tier === getDef.tier) return { giveQty: 2, getQty: 1, isDowngrade: false };
+  if (giveDef.tier < getDef.tier) return { giveQty: 5, getQty: 1, isDowngrade: false };
+  // 二階換一階：1 份二階可換 2 份一階，並標註降階警示
+  return { giveQty: 1, getQty: 2, isDowngrade: true };
+}
+
+/**
+ * 防卡關 2：市集以物易物（僅限當前分鎮原料；價格高於商船收購單價以防套利；二階須先解鎖工坊）
+ */
+export function barterBuyMaterial(p, matId) {
+  const te = ensureTownEngineDefaults(p);
+  if (!te) return { ok: false, error: "玩家資料尚未載入" };
+  const { district } = getActiveDistrictAndState(p);
+  const mDef = (district?.materials || []).find((m) => m.id === matId);
+  if (!mDef) return { ok: false, error: "目前分鎮市集沒有販售這個原料喔！" };
+  if (!isMaterialUnlockedForBarter(p, district, mDef)) {
+    return { ok: false, error: `需先建成可產出「${mDef.name}」的二階工坊，市集才會補貨喔！` };
+  }
+  const price = getBarterBuyPrice(mDef);
+  const isAdmin = p.role === "admin";
+  const curCoins = Math.max(0, Math.floor(Number(p.coins || 0)));
+  if (!isAdmin && curCoins < price) {
+    return { ok: false, error: `金幣不足（需要 ${price} 🪙）` };
+  }
+  if (!isAdmin) p.coins = curCoins - price;
+  te.materials[matId] = Math.max(0, Math.floor(Number(te.materials[matId] || 0))) + 1;
+  return { ok: true, mat: mDef, price: isAdmin ? 0 : price };
+}
+
+export function barterSwapMaterials(p, giveMatId, getMatId) {
+  const te = ensureTownEngineDefaults(p);
+  if (!te) return { ok: false, error: "玩家資料尚未載入" };
+  if (!giveMatId || !getMatId || giveMatId === getMatId) return { ok: false, error: "請選擇兩種不同原料" };
+  const { district } = getActiveDistrictAndState(p);
+  const mats = district?.materials || [];
+  const giveDef = mats.find((m) => m.id === giveMatId);
+  const getDef = mats.find((m) => m.id === getMatId);
+  if (!giveDef || !getDef) return { ok: false, error: "目前分鎮無法交換這個原料" };
+  if (!isMaterialUnlockedForBarter(p, district, getDef)) {
+    return { ok: false, error: `需先建成可產出「${getDef.name}」的二階工坊，才能換取該二階產物喔！` };
+  }
+  const { giveQty, getQty } = getBarterSwapRatio(giveDef, getDef);
+  const have = Math.max(0, Math.floor(Number(te.materials[giveMatId] || 0)));
+  if (have < giveQty) {
+    return { ok: false, error: `「${giveDef.name}」不足 ${giveQty} 份，無法交換！` };
+  }
+  te.materials[giveMatId] = have - giveQty;
+  te.materials[getMatId] = Math.max(0, Math.floor(Number(te.materials[getMatId] || 0))) + getQty;
+  return { ok: true, ratio: giveQty, giveQty, getQty, giveDef, getDef };
+}
+
+/**
+ * 防卡關 3：建築師提示（優先消耗圖書館免費充能，否則扣 10 🪙）
+ */
+export function requestArchitectHint(p, buildingId) {
+  const te = ensureTownEngineDefaults(p);
+  if (!te) return { ok: false, error: "玩家資料尚未載入" };
+  const { district, dState } = getActiveDistrictAndState(p);
+  if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
+  const hint = computeArchitectHint(district, dState.placed, dState.unlockedCells, buildingId);
+  if (!hint) return { ok: false, error: "目前沒有空著的已開發地塊喔，試試先開墾迷霧土地或用推土機騰出空間！" };
+  const isAdmin = p.role === "admin";
+  let usedFree = false;
+  if (te.freeHints > 0) {
+    te.freeHints -= 1;
+    usedFree = true;
+  } else if (!isAdmin) {
+    const curCoins = Math.max(0, Math.floor(Number(p.coins || 0)));
+    if (curCoins < ARCHITECT_HINT_COINS) {
+      return { ok: false, error: `建築師提示需要 ${ARCHITECT_HINT_COINS} 🪙（或建造「智慧圖書館」免費充能）！` };
+    }
+    p.coins = curCoins - ARCHITECT_HINT_COINS;
+  }
+  return { ok: true, hint, usedFree };
+}
+
+/**
+ * 每日商船收購訂單（依日期決定性刷新，高倍率收購中階或一階產物！）
+ */
+export function getDailyMerchantDeal(p) {
+  const te = ensureTownEngineDefaults(p);
+  const { district } = getActiveDistrictAndState(p);
+  const today = getLocalDateKey();
+  let hash = 0;
+  for (let i = 0; i < today.length; i++) hash = (hash * 31 + today.charCodeAt(i)) >>> 0;
+  const mats = district?.materials || [];
+  const t2 = mats.filter((m) => m.tier === 2);
+  const t1 = mats.filter((m) => m.tier === 1);
+  const wantMat = (t2.length && (hash % 3 !== 0)) ? t2[hash % t2.length] : (t1[hash % Math.max(1, t1.length)] || mats[0]);
+  const needQty = wantMat?.tier === 2 ? 1 : 3;
+  const baseCoins = wantMat?.tier === 2 ? 58 : 30;
+  const bonusMult = [1.5, 1.8, 2.0][hash % 3];
+  const rewardCoins = Math.round(baseCoins * bonusMult);
+  return {
+    date: today,
+    wantMat,
+    needQty,
+    bonusMult,
+    rewardCoins,
+    traded: te?.dailyEvents?.merchantTraded || 0,
+    maxTrades: te?.dailyEvents?.merchantMaxTrades || 3,
+  };
+}
+
+export function tradeWithMerchantShip(p) {
+  const te = ensureTownEngineDefaults(p);
+  const deal = getDailyMerchantDeal(p);
+  if (!deal.wantMat) return { ok: false, error: "今日商船尚未靠岸" };
+  if (deal.traded >= deal.maxTrades) return { ok: false, error: "今日商船收購額度已滿，明天再來喔！" };
+  const have = te.materials[deal.wantMat.id] || 0;
+  if (have < deal.needQty) {
+    return { ok: false, error: `庫存「${deal.wantMat.name}」不足（需要 ${deal.needQty} 份，目前 ${have} 份）！` };
+  }
+  te.materials[deal.wantMat.id] -= deal.needQty;
+  p.coins = (p.coins || 0) + deal.rewardCoins;
+  te.dailyEvents.merchantTraded += 1;
+  return { ok: true, deal };
+}
+
+/**
+ * 委託佈告欄（低／中／高風險自選挑戰！）
+ */
+export function getDailyCommissions(p) {
+  const te = ensureTownEngineDefaults(p);
+  const { district } = getActiveDistrictAndState(p);
+  const t1 = (district?.materials || []).filter((m) => m.tier === 1);
+  const t2 = (district?.materials || []).filter((m) => m.tier === 2);
+  const mA = t1[0] || { id: "mat_grass", name: "草地種子" };
+  const mB = t2[0] || t1[1] || mA;
+  const doneSet = new Set(te?.dailyEvents?.completedCommissions || []);
+  return [
+    {
+      id: "comm_low",
+      risk: "low",
+      riskLabel: "🟢 低風險",
+      title: "晨間物資補給",
+      desc: "打字通過 2 句不限失誤，輕鬆領取一階原料與金幣。",
+      targetCount: 2,
+      maxMistakes: 99,
+      timeLimitSec: 45,
+      rewardCoins: 35,
+      rewardMat: { id: mA.id, name: mA.name, amount: 3 },
+      completed: doneSet.has("comm_low"),
+    },
+    {
+      id: "comm_mid",
+      risk: "mid",
+      riskLabel: "🟡 中風險",
+      title: "工坊急件快遞",
+      desc: "限時內打完 3 句（最多錯 1 次），獎勵中階產物與高額金幣！",
+      targetCount: 3,
+      maxMistakes: 1,
+      timeLimitSec: 40,
+      rewardCoins: 75,
+      rewardMat: { id: mB.id, name: mB.name, amount: 1 },
+      completed: doneSet.has("comm_mid"),
+    },
+    {
+      id: "comm_high",
+      risk: "high",
+      riskLabel: "🔴 高風險",
+      title: "零失誤王牌委託",
+      desc: "限時內「零失誤」連打 4 句！成功獨得雙倍中階產物與豐厚獎金！",
+      targetCount: 4,
+      maxMistakes: 0,
+      timeLimitSec: 36,
+      rewardCoins: 140,
+      rewardMat: { id: mB.id, name: mB.name, amount: 2 },
+      completed: doneSet.has("comm_high"),
+    },
+  ];
+}
+
+export function completeCommissionReward(p, comm) {
+  const te = ensureTownEngineDefaults(p);
+  if (!te.dailyEvents.completedCommissions.includes(comm.id)) {
+    te.dailyEvents.completedCommissions.push(comm.id);
+  }
+  p.coins = (p.coins || 0) + Number(comm.rewardCoins || 0);
+  if (comm.rewardMat?.id) {
+    te.materials[comm.rewardMat.id] = (te.materials[comm.rewardMat.id] || 0) + Number(comm.rewardMat.amount || 1);
+  }
+  if (comm.risk === "high") {
+    te.stats.highRiskWins = (te.stats.highRiskWins || 0) + 1;
+    te.stats.perfectRounds = (te.stats.perfectRounds || 0) + 1;
+  }
+  const newTitles = syncUnlockedTitles(p);
+  return { ok: true, newTitles };
+}
+
+/**
+ * 季節限定商店購買（用小鎮稅收兌換限定建築皮膚或紙娃娃飾品，絕不塞測驗！）
+ */
+export function buySeasonalItem(p, itemId) {
+  const te = ensureTownEngineDefaults(p);
+  const season = getCurrentSeason();
+  const item = (season.shopItems || []).find((x) => x.id === itemId);
+  if (!item) return { ok: false, error: "此商品非當季限定項目" };
+  const owned = item.kind === "skin"
+    ? te.ownedSkins.includes(item.id)
+    : te.ownedHonorCosmetics.includes(item.id);
+  if (owned) return { ok: false, error: "你已經擁有這個限定收藏囉！" };
+  const isAdmin = p.role === "admin";
+  if (!isAdmin && (p.coins || 0) < item.price) {
+    return { ok: false, error: `金幣不夠喔（需要 ${item.price} 🪙）` };
+  }
+  if (!isAdmin) p.coins -= item.price;
+  if (item.kind === "skin") {
+    te.ownedSkins.push(item.id);
+    const { dState } = getActiveDistrictAndState(p);
+    if (dState) dState.activeSkin = item.id;
+  } else {
+    te.ownedHonorCosmetics.push(item.id);
+    if (!te.encyclopedia.cosmetics.includes(item.id)) te.encyclopedia.cosmetics.push(item.id);
+  }
+  return { ok: true, item };
+}
+
+/**
+ * 稱號系統同步與切換
+ */
+export function syncUnlockedTitles(p) {
+  const te = ensureTownEngineDefaults(p);
+  const totalProsperity = getTotalEmpireProsperity(p);
+  const newly = [];
+  for (const t of TITLES_CATALOG) {
+    if (te.unlockedTitles.includes(t.id)) continue;
+    if (t.check(p, { totalProsperity })) {
+      te.unlockedTitles.push(t.id);
+      newly.push(t);
+    }
+  }
+  return newly;
+}
+
+export function getActiveTitleObj(p) {
+  const te = ensureTownEngineDefaults(p);
+  return TITLES_CATALOG.find((t) => t.id === te?.activeTitleId) || TITLES_CATALOG[0];
+}
+
+/**
+ * 全圖鑑進度計算（學科概念＋建築藍圖＋地形奇觀＋榮譽／季節飾品）
+ */
+export function computeEncyclopediaStats(p) {
+  const te = ensureTownEngineDefaults(p);
+  const dists = getAllDistricts();
+  const allConcepts = [];
+  const allBuildings = [];
+  const terrainMap = {};
+  for (const d of dists) {
+    (d.materials || []).forEach((m) => allConcepts.push({ ...m, districtName: d.districtName }));
+    (d.buildings || []).forEach((b) => allBuildings.push({ ...b, districtName: d.districtName }));
+    Object.entries(d.terrainMeta || {}).forEach(([k, v]) => { if (!terrainMap[k]) terrainMap[k] = { id: k, ...v }; });
+  }
+  const allTerrains = Object.values(terrainMap);
+  const allCosmetics = [
+    ...HONOR_COSMETICS,
+    ...Object.values(SEASONS_CATALOG).flatMap((s) => (s.shopItems || []).filter((x) => x.kind === "cosmetic").map((x) => ({
+      ...x,
+      sprite: s.sprite,
+    }))),
+  ];
+
+  const gotConcepts = allConcepts.filter((x) => te.encyclopedia.concepts.includes(x.id)).length;
+  const gotBuildings = allBuildings.filter((x) => te.encyclopedia.buildings.includes(x.id)).length;
+  const gotTerrains = allTerrains.filter((x) => te.encyclopedia.terrains.includes(x.id)).length;
+  const gotCosmetics = allCosmetics.filter((x) => te.encyclopedia.cosmetics.includes(x.id) || te.ownedHonorCosmetics.includes(x.id)).length;
+
+  const total = allConcepts.length + allBuildings.length + allTerrains.length + allCosmetics.length;
+  const unlocked = gotConcepts + gotBuildings + gotTerrains + gotCosmetics;
+  const pct = total > 0 ? Math.round((unlocked / total) * 100) : 0;
+
+  return {
+    unlocked,
+    total,
+    pct,
+    concepts: { list: allConcepts, unlockedIds: new Set(te.encyclopedia.concepts), got: gotConcepts },
+    buildings: { list: allBuildings, unlockedIds: new Set(te.encyclopedia.buildings), got: gotBuildings },
+    terrains: { list: allTerrains, unlockedIds: new Set(te.encyclopedia.terrains), got: gotTerrains },
+    cosmetics: { list: allCosmetics, unlockedIds: new Set([...te.encyclopedia.cosmetics, ...te.ownedHonorCosmetics]), got: gotCosmetics },
+  };
+}
+
+/**
+ * 世界地圖：解鎖並切換主題分鎮（共享金幣、紙娃娃、稱號、圖鑑與等級，絕不洗掉重來！）
+ */
+export function unlockOrSwitchDistrict(p, targetDistrictId) {
+  const te = ensureTownEngineDefaults(p);
+  const target = getDistrict(targetDistrictId);
+  if (!target) return { ok: false, error: "找不到該主題分鎮" };
+  if (te.unlockedDistricts.includes(targetDistrictId)) {
+    te.activeDistrictId = targetDistrictId;
+    if (!te.districts[targetDistrictId]) te.districts[targetDistrictId] = createDistrictState(target);
+    return { ok: true, switched: true, district: target };
+  }
+  const req = target.unlockRequirement || { coins: 0, prevDistrictProsperity: 0 };
+  const empireProsperity = getTotalEmpireProsperity(p);
+  const isAdmin = p.role === "admin";
+  if (!isAdmin) {
+    if (empireProsperity < Number(req.prevDistrictProsperity || 0)) {
+      return { ok: false, error: `總繁榮度需達 ${req.prevDistrictProsperity} 才能開拓「${target.districtName}」（目前 ${empireProsperity}）！` };
+    }
+    if ((p.coins || 0) < Number(req.coins || 0)) {
+      return { ok: false, error: `開拓船票／鐵路費需要 ${req.coins} 🪙（目前 ${p.coins || 0} 🪙）！` };
+    }
+    p.coins -= Number(req.coins || 0);
+  }
+  te.unlockedDistricts.push(targetDistrictId);
+  te.districts[targetDistrictId] = createDistrictState(target);
+  te.activeDistrictId = targetDistrictId;
+  // 贈送新分鎮啟動原料包避免新手空手卡關
+  (target.materials || []).filter((m) => m.tier === 1).slice(0, 2).forEach((m) => {
+    te.materials[m.id] = (te.materials[m.id] || 0) + 2;
+  });
+  const newTitles = syncUnlockedTitles(p);
+  return { ok: true, unlocked: true, district: target, newTitles };
+}

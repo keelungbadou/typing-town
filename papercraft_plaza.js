@@ -7150,13 +7150,20 @@
       return rec;
     };
 
-    const ED_CATS = [
-      { key: "building", label: "🏘️ 建築" },
-      { key: "plant", label: "🌿 植栽" },
-      { key: "prop", label: "🪑 道具" },
-      { key: "animal", label: "🐾 動物" },
-    ];
-    let activeEdCat = "building";
+    const hideRentBuildings = Boolean(opts.hideRentBuildingsInEditor);
+    const ED_CATS = hideRentBuildings
+      ? [
+          { key: "plant", label: "🌿 植栽" },
+          { key: "prop", label: "🪑 道具與照明" },
+          { key: "animal", label: "🐾 動物" },
+        ]
+      : [
+          { key: "building", label: "🏘️ 建築" },
+          { key: "plant", label: "🌿 植栽" },
+          { key: "prop", label: "🪑 道具" },
+          { key: "animal", label: "🐾 動物" },
+        ];
+    let activeEdCat = hideRentBuildings ? "plant" : "building";
 
     let previewFullDefault = false;
     const syncPreviewBtn = () => {
@@ -7195,10 +7202,13 @@
           const cnt = Object.values(PROP_CATALOG).filter((d) => d.cat === c.key && !d.hideInPalette).length;
           return `<button type="button" class="plaza-ed-tab${activeEdCat === c.key ? " is-active" : ""}" data-ed-cat="${c.key}">${c.label} <span>${cnt}</span></button>`;
         }).join("");
+        const plannerHintHtml = hideRentBuildings && typeof opts.onOpenTownPlanner === "function"
+          ? `<button type="button" class="plaza-ed-btn" data-open-town-planner="1" title="核心機能建築需以學科原料建造">🏗️ 蓋核心建築</button>`
+          : "";
         const defaultBtnHtml = isPlazaAdmin && typeof opts.onSetDefaultScene === "function"
           ? `<button type="button" class="plaza-ed-btn plaza-ed-set-default-btn" data-set-default-scene="1" title="將目前編好的場景設為全站小鎮預設佈置">📌 設為預設場景</button>`
           : "";
-        edTabsEl.innerHTML = tabsHtml + defaultBtnHtml;
+        edTabsEl.innerHTML = tabsHtml + plannerHintHtml + defaultBtnHtml;
       }
       if (edPaletteEl) {
         const priceMap = opts.propPriceMap || {};
@@ -7225,6 +7235,12 @@
 
     if (edTabsEl) {
       edTabsEl.addEventListener("click", async (e) => {
+        if (e.target.closest("[data-open-town-planner]")) {
+          e.stopPropagation();
+          setEditorDockVisible(false);
+          if (typeof opts.onOpenTownPlanner === "function") opts.onOpenTownPlanner();
+          return;
+        }
         const pvBtn = e.target.closest("[data-toggle-preview]");
         if (pvBtn) {
           e.stopPropagation();

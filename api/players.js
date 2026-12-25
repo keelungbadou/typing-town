@@ -136,7 +136,7 @@ const ALLOWED_SELF_FIELDS = [
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
   "typingStats",
   "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "unlockedPlots", "visitTickets", "rentCollectedAt", "rentDaily",
-  "paperDoll", "ownedWardrobe", "sceneEdits", "pendingBuildingRefund", "principalPenaltyCount", "lastTrainType", "lang", "zhuyin", "aiMode", "eduStats", "seenGuide", "dailyFirstWin",
+  "paperDoll", "ownedWardrobe", "sceneEdits", "pendingBuildingRefund", "principalPenaltyCount", "lastTrainType", "townEngine", "lang", "zhuyin", "aiMode", "eduStats", "seenGuide", "dailyFirstWin",
 ];
 
 export default async function handler(req, res) {
@@ -665,6 +665,9 @@ export default async function handler(req, res) {
       }
       if (patch.xp !== undefined) patch.xp = Math.max(0, Math.floor(Number(patch.xp) || 0));
       if (patch.coins !== undefined) patch.coins = Math.max(0, Math.floor(Number(patch.coins) || 0));
+      if (patch.townEngine !== undefined && (!patch.townEngine || typeof patch.townEngine !== "object" || Array.isArray(patch.townEngine))) {
+        delete patch.townEngine;
+      }
       if (patch.bestCpm !== undefined) patch.bestCpm = Math.max(0, Math.min(300, Math.round(Number(patch.bestCpm) || 0)));
       if (patch.bestWpm !== undefined) patch.bestWpm = Math.max(0, Math.min(250, Math.round(Number(patch.bestWpm) || 0)));
       if (patch.avgAccuracy !== undefined) patch.avgAccuracy = Math.max(0, Math.min(100, Math.round(Number(patch.avgAccuracy) || 0)));
