@@ -1905,7 +1905,7 @@ async function mountTown(visitTown = null) {
     hideRentBuildingsInEditor: true,
     onOpenTownPlanner: isVisiting ? null : () => {
       closeAllFloatingPanels("townPlannerModal");
-      openTownPlannerModal("overview");
+      openTownPlannerModal("grid");
     },
     isEditorFree: false,
     isAdmin,
@@ -7052,16 +7052,16 @@ function bindEvents() {
   });
 
   $("btnQuests").addEventListener("click", () => { closeAllFloatingPanels("questsModal"); openQuestsModal(""); });
-  const openPlannerGuarded = (tab = "overview") => {
+  const openPlannerGuarded = (tab = "grid") => {
     if (visitingPlayer) { showToast("👀 參訪同學小鎮時無法開啟自己的城鎮規劃喔！"); return; }
     if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能規劃城鎮！"); return; }
     closeAllFloatingPanels("townPlannerModal");
     openTownPlannerModal(tab);
   };
-  $("btnOpenTownPlanner")?.addEventListener("click", () => openPlannerGuarded("overview"));
-  $("btnOpenTownPlannerMenu")?.addEventListener("click", () => openPlannerGuarded("overview"));
-  $("btnDecorGoPlanner")?.addEventListener("click", () => openPlannerGuarded("overview"));
-  $("btnRewardPlanner")?.addEventListener("click", () => openPlannerGuarded("overview"));
+  $("btnOpenTownPlanner")?.addEventListener("click", () => openPlannerGuarded("grid"));
+  $("btnOpenTownPlannerMenu")?.addEventListener("click", () => openPlannerGuarded("grid"));
+  $("btnDecorGoPlanner")?.addEventListener("click", () => openPlannerGuarded("grid"));
+  $("btnRewardPlanner")?.addEventListener("click", () => openPlannerGuarded("grid"));
   initTownPlannerUI({
     getProfile: () => profile,
     saveProfile,

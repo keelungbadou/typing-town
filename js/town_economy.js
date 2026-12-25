@@ -312,7 +312,7 @@ export function getActiveDistrictAndState(p) {
     te.districts[district.districtId] = createDistrictState(district);
   }
   const dState = te.districts[district.districtId];
-  const evalRes = evaluateDistrictGrid(district, dState.placed);
+  const evalRes = evaluateDistrictGrid(district, dState.placed, dState.unlockedCells);
   return { district, dState, evalRes };
 }
 
@@ -324,7 +324,7 @@ export function getTotalEmpireProsperity(p) {
     const dist = getDistrict(did);
     const ds = te.districts?.[did];
     if (dist && ds) {
-      sum += evaluateDistrictGrid(dist, ds.placed).totalProsperity;
+      sum += evaluateDistrictGrid(dist, ds.placed, ds.unlockedCells).totalProsperity;
     }
   }
   return sum;
@@ -527,13 +527,42 @@ export function checkBuildingUnlocked(p, district, bldDef) {
   return { unlocked: missing.length === 0, missing };
 }
 
+function syncActiveBuildingMilestones(p, te, district, dState, evalRes) {
+  const bldById = getBuildingMap(district);
+  const rewards = [];
+  for (const res of Object.values(evalRes?.tileResults || {})) {
+    if (!res?.active || !res.buildingId) continue;
+    const def = bldById[res.buildingId];
+    if (!def) continue;
+    if (!dState.unlockedBuildings.includes(def.id)) dState.unlockedBuildings.push(def.id);
+    if (!te.encyclopedia.buildings.includes(def.id)) te.encyclopedia.buildings.push(def.id);
+    if (def.unlockCosmeticId && !te.ownedHonorCosmetics.includes(def.unlockCosmeticId)) {
+      te.ownedHonorCosmetics.push(def.unlockCosmeticId);
+      if (!te.encyclopedia.cosmetics.includes(def.unlockCosmeticId)) te.encyclopedia.cosmetics.push(def.unlockCosmeticId);
+      const cos = HONOR_COSMETICS.find((x) => x.id === def.unlockCosmeticId);
+      if (cos) rewards.push(`🎖️ 榮譽配件「${cos.name}」`);
+    }
+    if (def.unlockTitleId && !te.unlockedTitles.includes(def.unlockTitleId)) {
+      te.unlockedTitles.push(def.unlockTitleId);
+      const tDef = TITLES_CATALOG.find((x) => x.id === def.unlockTitleId);
+      if (tDef) rewards.push(`🏷️ 稱號「${tDef.name}」`);
+    }
+  }
+  return rewards;
+}
+
 /**
  * 在格線上建造核心建築（強制使用原料建造，金幣不可直接購買核心建築！）
  */
 export function buildOnDistrictCell(p, r, c, buildingId) {
   const te = ensureTownEngineDefaults(p);
+  if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const { district, dState } = getActiveDistrictAndState(p);
   if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
+  const size = Number(district.gridSize || 7);
+  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= size || c < 0 || c >= size) {
+    return { ok: false, error: "座標超出城鎮格線範圍" };
+  }
   const k = cellKey(r, c);
   if (!dState.unlockedCells[k]) return { ok: false, error: "這塊地還在迷霧中！請先開墾這格土地喔。" };
   if (dState.placed[k]?.buildingId) return { ok: false, error: "這格已經有建築囉！想改建可用「推土機搬遷」。" };
@@ -574,25 +603,11 @@ export function buildOnDistrictCell(p, r, c, buildingId) {
   }
 
   dState.placed[k] = { buildingId: def.id, level: 1 };
-  if (!dState.unlockedBuildings.includes(def.id)) dState.unlockedBuildings.push(def.id);
-  if (!te.encyclopedia.buildings.includes(def.id)) te.encyclopedia.buildings.push(def.id);
-
-  // Tier 3 里程碑頒發榮譽紙娃娃配件與稱號！
-  const rewards = [];
-  if (def.unlockCosmeticId && !te.ownedHonorCosmetics.includes(def.unlockCosmeticId)) {
-    te.ownedHonorCosmetics.push(def.unlockCosmeticId);
-    if (!te.encyclopedia.cosmetics.includes(def.unlockCosmeticId)) te.encyclopedia.cosmetics.push(def.unlockCosmeticId);
-    const cos = HONOR_COSMETICS.find((x) => x.id === def.unlockCosmeticId);
-    if (cos) rewards.push(`🎖️ 榮譽配件「${cos.name}」`);
-  }
-  if (def.unlockTitleId && !te.unlockedTitles.includes(def.unlockTitleId)) {
-    te.unlockedTitles.push(def.unlockTitleId);
-    const tDef = TITLES_CATALOG.find((x) => x.id === def.unlockTitleId);
-    if (tDef) rewards.push(`🏷️ 稱號「${tDef.name}」`);
-  }
-  const newTitles = syncUnlockedTitles(p);
-  const evalRes = evaluateDistrictGrid(district, dState.placed);
+  const evalRes = evaluateDistrictGrid(district, dState.placed, dState.unlockedCells);
   const tileRes = evalRes.tileResults[k];
+  // 僅於建築真正符合學科規則並啟動運作時，才解鎖後續科技樹前置與榮譽里程碑（防偷吃步！）
+  const rewards = syncActiveBuildingMilestones(p, te, district, dState, evalRes);
+  const newTitles = syncUnlockedTitles(p);
 
   return {
     ok: true,
@@ -619,13 +634,20 @@ export function getStarUpgradeCost(district, def, curLevel) {
 
 export function upgradeBuildingStar(p, r, c) {
   const te = ensureTownEngineDefaults(p);
+  if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const { district, dState } = getActiveDistrictAndState(p);
+  if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
+  const size = Number(district.gridSize || 7);
+  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= size || c < 0 || c >= size) {
+    return { ok: false, error: "座標超出城鎮格線範圍" };
+  }
   const k = cellKey(r, c);
   const cell = dState?.placed?.[k];
   if (!cell?.buildingId) return { ok: false, error: "這格沒有建築" };
   const def = getBuildingMap(district)[cell.buildingId];
   if (!def) return { ok: false, error: "建築資料異常" };
-  const curLv = Math.max(1, Math.floor(Number(cell.level || 1)));
+  const rawLv = Number(cell.level);
+  const curLv = Math.max(1, Number.isFinite(rawLv) ? Math.floor(rawLv) : 1);
   const maxLv = Number(def.maxLevel || 5);
   if (curLv >= maxLv) return { ok: false, error: `「${def.name}」已達滿星 Lv.${maxLv}！` };
 
@@ -647,8 +669,8 @@ export function upgradeBuildingStar(p, r, c) {
     }
   }
   cell.level = cost.nextLv;
+  const evalRes = evaluateDistrictGrid(district, dState.placed, dState.unlockedCells);
   const newTitles = syncUnlockedTitles(p);
-  const evalRes = evaluateDistrictGrid(district, dState.placed);
   return { ok: true, def, level: cell.level, evalRes, newTitles };
 }
 
@@ -669,7 +691,7 @@ export function getFogUnlockCost(district, dState) {
 
 export function canUnlockFogCell(district, dState, r, c) {
   const size = Number(district?.gridSize || 7);
-  if (r < 0 || r >= size || c < 0 || c >= size) return false;
+  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= size || c < 0 || c >= size) return false;
   const k = cellKey(r, c);
   if (dState?.unlockedCells?.[k]) return false;
   const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -678,6 +700,7 @@ export function canUnlockFogCell(district, dState, r, c) {
 
 export function unlockFogCell(p, r, c) {
   const te = ensureTownEngineDefaults(p);
+  if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const { district, dState } = getActiveDistrictAndState(p);
   if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
   if (!canUnlockFogCell(district, dState, r, c)) {
@@ -702,8 +725,11 @@ export function unlockFogCell(p, r, c) {
   if (terrain && !te.encyclopedia.terrains.includes(terrain)) {
     te.encyclopedia.terrains.push(terrain);
   }
+  const evalRes = evaluateDistrictGrid(district, dState.placed, dState.unlockedCells);
+  const rewards = syncActiveBuildingMilestones(p, te, district, dState, evalRes);
+  const newTitles = syncUnlockedTitles(p);
   const tMeta = district.terrainMeta?.[terrain];
-  return { ok: true, terrain, tMeta };
+  return { ok: true, terrain, tMeta, evalRes, rewards, newTitles };
 }
 
 /**
@@ -739,8 +765,10 @@ export function relocateDistrictBuilding(p, fromR, fromC, toR, toC) {
   if (!isAdmin) p.coins = curCoins - RELOCATE_FEE_COINS;
   dState.placed[tk] = { ...src };
   delete dState.placed[fk];
-  const evalRes = evaluateDistrictGrid(district, dState.placed);
-  return { ok: true, evalRes, tileRes: evalRes.tileResults[tk] };
+  const evalRes = evaluateDistrictGrid(district, dState.placed, dState.unlockedCells);
+  const rewards = syncActiveBuildingMilestones(p, te, district, dState, evalRes);
+  const newTitles = syncUnlockedTitles(p);
+  return { ok: true, evalRes, tileRes: evalRes.tileResults[tk], rewards, newTitles };
 }
 
 export function demolishDistrictBuilding(p, r, c) {
@@ -748,6 +776,10 @@ export function demolishDistrictBuilding(p, r, c) {
   if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const { district, dState, evalRes: beforeEval } = getActiveDistrictAndState(p);
   if (!district || !dState || !beforeEval) return { ok: false, error: "分鎮尚未載入" };
+  const size = Number(district.gridSize || 7);
+  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= size || c < 0 || c >= size) {
+    return { ok: false, error: "拆除座標超出城鎮格線範圍" };
+  }
   const k = cellKey(r, c);
   const cell = dState.placed[k];
   if (!cell?.buildingId) return { ok: false, error: "這格沒有建築" };
@@ -773,8 +805,10 @@ export function demolishDistrictBuilding(p, r, c) {
     }
   }
   delete dState.placed[k];
-  const evalRes = evaluateDistrictGrid(district, dState.placed);
-  return { ok: true, def, refunded, evalRes };
+  const evalRes = evaluateDistrictGrid(district, dState.placed, dState.unlockedCells);
+  const rewards = syncActiveBuildingMilestones(p, te, district, dState, evalRes);
+  const newTitles = syncUnlockedTitles(p);
+  return { ok: true, def, refunded, evalRes, rewards, newTitles };
 }
 
 /**
@@ -852,12 +886,12 @@ export function barterSwapMaterials(p, giveMatId, getMatId) {
 /**
  * 防卡關 3：建築師提示（優先消耗圖書館免費充能，否則扣 10 🪙）
  */
-export function requestArchitectHint(p, buildingId) {
+export function requestArchitectHint(p, buildingId, excludeKey = "") {
   const te = ensureTownEngineDefaults(p);
   if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const { district, dState } = getActiveDistrictAndState(p);
   if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
-  const hint = computeArchitectHint(district, dState.placed, dState.unlockedCells, buildingId);
+  const hint = computeArchitectHint(district, dState.placed, dState.unlockedCells, buildingId, excludeKey);
   if (!hint) return { ok: false, error: "目前沒有空著的已開發地塊喔，試試先開墾迷霧土地或用推土機騰出空間！" };
   const isAdmin = p.role === "admin";
   let usedFree = false;
