@@ -7484,7 +7484,6 @@
       district3d.setSelectedTile(distSelectedKey);
     };
 
-    const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const fmtDistCoord = (dist, r, c) => {
       if (dist?.districtId === "math_geometry_v1") {
         const cols = ["A", "B", "C", "D", "E", "F", "G"];
