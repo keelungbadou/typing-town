@@ -146,7 +146,7 @@ const ALLOWED_SELF_FIELDS = [
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
   "typingStats",
   "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "unlockedPlots", "visitTickets", "rentCollectedAt", "rentDaily",
-  "paperDoll", "ownedWardrobe", "sceneEdits", "pendingBuildingRefund", "principalPenaltyCount", "lastTrainType", "townEngine", "lang", "zhuyin", "aiMode", "eduStats", "seenGuide", "dailyFirstWin",
+  "paperDoll", "ownedWardrobe", "sceneEdits", "pendingBuildingRefund", "principalPenaltyCount", "lastTrainType", "townEngine", "lang", "zhuyin", "aiMode", "eduStats", "answerLog", "topicStats", "domainStats", "seenGuide", "dailyFirstWin",
 ];
 
 export default async function handler(req, res) {
@@ -1008,6 +1008,48 @@ export default async function handler(req, res) {
         }
         patch.weakChars = clean;
       }
+      if (patch.answerLog !== undefined) {
+        const cleanLog = [];
+        if (Array.isArray(patch.answerLog)) {
+          for (const item of patch.answerLog.slice(-60)) {
+            if (!item || typeof item !== "object") continue;
+            cleanLog.push({
+              lm: String(item.lm || "townhall").slice(0, 24).replace(/[^a-z0-9_-]/gi, ""),
+              dom: String(item.dom || "life").slice(0, 16).replace(/[^a-z0-9_-]/gi, ""),
+              k: item.k === "cloze" || item.k === "scenario" ? item.k : "ai",
+              l: item.l === "en" ? "en" : "zh",
+              q: String(item.q || "").slice(0, 120),
+              a: String(item.a || "").slice(0, 120),
+              r: String(item.r || "").slice(0, 80),
+              tp: String(item.tp || "").slice(0, 80),
+              ok: item.ok ? 1 : 0,
+              h: Math.max(0, Math.min(2, Math.floor(Number(item.h) || 0))),
+              fb: String(item.fb || "").slice(0, 90),
+              ts: Math.max(0, Math.floor(Number(item.ts) || Date.now())),
+            });
+          }
+        }
+        patch.answerLog = cleanLog;
+      }
+      const sanitizeStatsMap = (raw, maxKeys) => {
+        const out = {};
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+        for (const [k, v] of Object.entries(raw).slice(0, maxKeys)) {
+          const cleanKey = String(k || "").slice(0, 24).replace(/[^a-z0-9_-]/gi, "");
+          if (!cleanKey || !v || typeof v !== "object") continue;
+          out[cleanKey] = {
+            tries: Math.max(0, Math.min(100000, Math.floor(Number(v.tries) || 0))),
+            ok: Math.max(0, Math.min(100000, Math.floor(Number(v.ok) || 0))),
+            ind: Math.max(0, Math.min(100000, Math.floor(Number(v.ind) || 0))),
+            hint: Math.max(0, Math.min(100000, Math.floor(Number(v.hint) || 0))),
+            fail: Math.max(0, Math.min(100000, Math.floor(Number(v.fail) || 0))),
+            en: Math.max(0, Math.min(100000, Math.floor(Number(v.en) || 0))),
+          };
+        }
+        return out;
+      };
+      if (patch.topicStats !== undefined) patch.topicStats = sanitizeStatsMap(patch.topicStats, 20);
+      if (patch.domainStats !== undefined) patch.domainStats = sanitizeStatsMap(patch.domainStats, 10);
       if (patch.visitTickets !== undefined) patch.visitTickets = Math.max(0, Math.floor(Number(patch.visitTickets) || 0));
       if (patch.farmPlots !== undefined) patch.farmPlots = normalizeFarmPlots(patch.farmPlots);
       if (patch.unlockedFarmPlots !== undefined) patch.unlockedFarmPlots = Math.max(0, Math.min(5, Math.floor(Number(patch.unlockedFarmPlots) || 0)));

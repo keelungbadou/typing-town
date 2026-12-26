@@ -1205,7 +1205,9 @@ async function generateAiReport() {
     currentReport = j.report;
     renderReport(j.report);
     if (reportScope === "student") renderReportStudentPicker();
-    toast(j.report.aiUsed ? "✨ 已完成 AI 適性化分析報告！" : "ℹ️ AI 暫時繁忙，已產生數據結構化報告");
+    toast(j.report.noQaData
+      ? "📊 尚無單題作答紀錄，已顯示純統計（未呼叫 AI）"
+      : (j.report.aiUsed ? "✨ 已完成領域與作答 AI 診斷！" : "ℹ️ AI 暫時繁忙，已產生作答統計結構化報告"));
   } catch (err) {
     if (seq !== reportLoadSeq) return;
     if (bodyEl) bodyEl.innerHTML = `<div class="badge badge-err" style="padding:10px 14px;">${esc(err?.message || "產生報告失敗")}</div>`;
@@ -1298,10 +1300,63 @@ async function generateBatchAiReports() {
   toast(batchStopRequested ? `⏹ 已停止批次分析，已完成 ${okCnt} 位` : `✨ 批次分析完成！共 ${okCnt}/${total} 位`);
 }
 
+function buildDomainBarsHtml(byDomain) {
+  if (!Array.isArray(byDomain) || !byDomain.length) {
+    return `<p class="muted">尚無各領域作答資料</p>`;
+  }
+  const colorMap = {
+    zh_lang: "#2563eb",
+    en_lang: "#7c3aed",
+    math: "#d97706",
+    science: "#16a34a",
+    health: "#e11d48",
+    social: "#0f766e",
+    life: "#57534e",
+  };
+  return byDomain.map((d) => {
+    const pct = Math.max(0, Math.min(100, Number(d.passRate ?? 0)));
+    const col = colorMap[d.domain] || "#3d7a6e";
+    return `
+      <div class="adm-dom-bar-row">
+        <span class="adm-dom-badge" style="color:${col}; border-color:${col}33; background:${col}12;">${esc(d.label)}</span>
+        <div class="adm-bar-track"><div class="adm-bar-fill" style="width:${pct}%; background:${col};"></div></div>
+        <span class="adm-dom-stat"><strong>${d.passRate ?? "—"}%</strong> <small class="muted">(${d.ok}/${d.tries}題${d.indRate !== null ? ` · 獨立${d.indRate}%` : ""})</small></span>
+      </div>
+    `;
+  }).join("");
+}
+
+function buildQaSamplesTableHtml(samples, emptyText, isClass = false) {
+  if (!Array.isArray(samples) || !samples.length) {
+    return `<p class="muted">${esc(emptyText)}</p>`;
+  }
+  return `
+    <div class="adm-qa-list">
+      ${samples.map((s) => `
+        <div class="adm-qa-item ${s.passed ? "is-hinted" : "is-wrong"}">
+          <div class="adm-qa-meta">
+            <span class="adm-dom-badge">${esc(s.domainLabel || "綜合生活")}</span>
+            <span class="badge">${esc(s.landmarkLabel || "")} · ${esc(s.kindLabel || "問答")}</span>
+            <span class="badge">${s.lang === "en" ? "英文" : "中文"}</span>
+            <span class="badge ${s.passed ? "" : "badge-err"}">${s.passed ? `已通過（${esc(s.hintLabel || "")}）` : `未通過（${esc(s.hintLabel || "")}）`}</span>
+            ${isClass && s.studentTag ? `<span class="muted" style="font-size:0.78rem;">${esc(s.studentTag)}</span>` : ""}
+          </div>
+          ${s.question ? `<div class="adm-qa-q"><strong>題目：</strong>${esc(s.question)}</div>` : ""}
+          <div class="adm-qa-a"><strong>作答：</strong><span>${esc(s.studentAns || "（空白）")}</span></div>
+          ${s.refAns || s.knowledge ? `<div class="adm-qa-ref"><strong>參考／知識點：</strong>${esc(s.refAns || "")}${s.refAns && s.knowledge ? " ｜ " : ""}${esc(s.knowledge || "")}</div>` : ""}
+          ${s.feedback ? `<div class="adm-qa-fb"><strong>批改意見：</strong>${esc(s.feedback)}</div>` : ""}
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
 function buildReportInnerHtml(rep) {
   const a = rep.analysis || {};
   const m = rep.metrics || {};
+  const q = rep.qaStats || null;
   const isCls = rep.scope === "class";
+  const isQaV2 = rep.reportType === "qa_v2" || Boolean(q);
   const ul = (arr) => (Array.isArray(arr) && arr.length) ? `<ul>${arr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted">尚無資料</p>`;
 
   let statsHtml = "";
@@ -1324,14 +1379,14 @@ function buildReportInnerHtml(rep) {
     extraHtml = `
       <div class="adm-report-grid">
         <div class="adm-r-card">
-          <h4>📊 班級成績區間分佈</h4>
+          <h4>📊 班級成績區間分佈（純統計）</h4>
           <div class="adm-bar-row"><span>A (90分+)</span><div class="adm-bar-track"><div class="adm-bar-fill is-high" style="width:${pct(sb.high)}%"></div></div><strong>${sb.high} 人</strong></div>
           <div class="adm-bar-row"><span>B (80-89)</span><div class="adm-bar-track"><div class="adm-bar-fill is-mid" style="width:${pct(sb.mid)}%"></div></div><strong>${sb.mid} 人</strong></div>
           <div class="adm-bar-row"><span>待加強(&lt;80)</span><div class="adm-bar-track"><div class="adm-bar-fill is-low" style="width:${pct(sb.low)}%"></div></div><strong>${sb.low} 人</strong></div>
           <div class="adm-bar-row"><span>尚未練習</span><div class="adm-bar-track"><div class="adm-bar-fill is-untested" style="width:${pct(sb.untested)}%"></div></div><strong>${sb.untested || 0} 人</strong></div>
         </div>
         <div class="adm-r-card">
-          <h4>🔥 全班常錯字熱點 Top 10</h4>
+          <h4>🔥 全班常錯字熱點 Top 10（純統計）</h4>
           <div class="adm-weak-chips">
             ${(m.topWeakChars || []).map((w) => `<span class="adm-weak-chip">${esc(w.ch)} <small>×${w.cnt}</small></span>`).join("") || `<span class="muted">目前無顯著錯字紀錄</span>`}
           </div>
@@ -1379,13 +1434,13 @@ function buildReportInnerHtml(rep) {
     extraHtml = `
       <div class="adm-report-grid">
         <div class="adm-r-card">
-          <h4>🎯 個人常錯字元 Top 8</h4>
+          <h4>🎯 個人常錯字元 Top 8（純統計）</h4>
           <div class="adm-weak-chips">
             ${(m.weakChars || []).map((w) => `<span class="adm-weak-chip">${esc(w.ch)} <small>×${w.cnt}</small></span>`).join("") || `<span class="muted">表現穩定，無明顯常錯字！</span>`}
           </div>
         </div>
         <div class="adm-r-card">
-          <h4>🏘️ 學習投入與城鎮進度</h4>
+          <h4>🏘️ 學習投入與城鎮進度（純統計）</h4>
           <ul>
             <li>中打 ${m.zhRounds || 0} 回合 · 英打 ${m.enRounds || 0} 回合 · 英文表達 ${m.enExpressHits || 0} 次</li>
             <li>最高連擊 ${m.maxCombo || 0} · 連續登入 ${m.streakDays || 0} 天 · 繁榮度 ${m.district?.prosperity || 0}</li>
@@ -1395,11 +1450,100 @@ function buildReportInnerHtml(rep) {
     `;
   }
 
+  // === 新版 qa_v2：純打字統計 + 領域／學科作答適性診斷 ===
+  if (isQaV2) {
+    const hasQa = Boolean(q?.hasQaData) && !rep.noQaData;
+    const badgeTxt = hasQa
+      ? (rep.aiUsed ? `✨ AI 作答診斷（${esc(rep.provider || "LLM")}）` : "📋 作答統計結構化分析")
+      : "📊 純數據統計（未呼叫 AI）";
+    const heroSummary = hasQa
+      ? (a.overall_summary || "")
+      : (isCls
+        ? "此班級目前尚未累積「單題作答明細」，已自動跳過 AI 呼叫（純打字速度／正確率不送 AI）。下方僅呈現純統計數據。"
+        : "此學生目前尚未累積「單題作答明細」，已自動跳過 AI 呼叫（純打字速度／正確率不送 AI）。下方僅呈現純統計數據。");
+
+    let qaSectionHtml = "";
+    if (!hasQa) {
+      qaSectionHtml = `
+        <div class="adm-r-card is-plan" style="margin-bottom:14px;">
+          <h4>🧠 領域／學科作答適性診斷</h4>
+          <p class="muted">新版已啟用「單題作答歷程」紀錄（涵蓋 <strong>國語文、英語文、數學、自然科學、健康與體育、社會與生活</strong> 六大領域）。待學生完成克漏字、情境表達或 AI 問答後，再點擊「✨ 產生／更新 AI 分析報告」，系統才會將作答內容與錯題樣本交由 AI 診斷觀念盲點與表達品質。</p>
+        </div>
+      `;
+    } else {
+      const kindBadges = Object.values(q.byKind || {})
+        .filter((x) => x.tries > 0)
+        .map((x) => `<span class="badge">${esc(x.label)} ${x.ok}/${x.tries}（錯${x.fail}・提示${x.hint}）</span>`)
+        .join("");
+      const langBadges = Object.values(q.byLang || {})
+        .filter((x) => x.tries > 0)
+        .map((x) => `<span class="badge badge-blue">${esc(x.label)} ${x.ok}/${x.tries}</span>`)
+        .join("");
+      const topicChips = (q.byTopic || []).map((t) => `<span class="badge">${esc(t.label)} ${t.passRate ?? "—"}%（${t.ok}/${t.tries}）</span>`).join("");
+
+      qaSectionHtml = `
+        <div class="adm-sec-title">🧠 領域／學科與作答題目診斷（AI 聚焦分析區）</div>
+        <div class="adm-report-grid">
+          <div class="adm-r-card">
+            <h4>📚 各領域／學科答題掌握度</h4>
+            <div style="display:grid; gap:7px;">${buildDomainBarsHtml(q.byDomain)}</div>
+          </div>
+          <div class="adm-r-card">
+            <h4>🏷️ 主題店點・題型・語言分佈</h4>
+            <div class="adm-weak-chips" style="margin-bottom:6px;">${topicChips || `<span class="muted">無主題紀錄</span>`}</div>
+            <div class="adm-weak-chips">${kindBadges}${langBadges}</div>
+            ${isCls ? `<p class="muted" style="font-size:0.8rem; margin-top:4px;">已累積作答紀錄：${q.qaStudentCount || 0} / ${q.totalStudents || 0} 位學生 · 總作答 ${q.totalTries || 0} 次</p>` : `<p class="muted" style="font-size:0.8rem; margin-top:4px;">累計作答 ${q.totalTries || 0} 次 · 通過率 ${q.passRate ?? "—"}% · 未看答案獨立率 ${q.indRate ?? "—"}%</p>`}
+          </div>
+        </div>
+        <div class="adm-report-grid">
+          <div class="adm-r-card is-good"><h4>📚 各領域／學科觀察</h4>${ul(a.domain_insights)}</div>
+          <div class="adm-r-card is-warn"><h4>⚠️ 觀念盲點與迷思</h4>${ul(a.concept_gaps)}</div>
+          <div class="adm-r-card is-focus"><h4>✍️ 作答表達品質</h4>${ul(a.expression_quality)}</div>
+          <div class="adm-r-card"><h4>💡 提示依賴分析</h4>${ul(a.hint_patterns)}</div>
+        </div>
+        <div class="adm-report-grid">
+          <div class="adm-r-card is-focus"><h4>🎯 優先補強題型／知識點</h4>${ul(a.focus_questions)}</div>
+          <div class="adm-r-card is-plan"><h4>🗓️ 下週補強處方</h4><p>${esc(a.action_plan || "")}</p></div>
+        </div>
+        <div class="adm-r-card" style="margin-bottom:14px;">
+          <h4>👩‍🏫 課堂引導與提問建議</h4>${ul(a.teacher_tips)}
+        </div>
+        <div class="adm-r-card is-warn" style="margin-bottom:14px;">
+          <h4>❌ 未通過／錯誤作答明細（近期 ${(q.wrongSamples || []).length} 題）</h4>
+          ${buildQaSamplesTableHtml(q.wrongSamples, "目前無未通過的作答樣本，表現穩定！", isCls)}
+        </div>
+        ${(q.hintedSamples || []).length ? `
+          <div class="adm-r-card" style="margin-bottom:14px;">
+            <h4>👀 看參考答案後通過的題目（${q.hintedSamples.length} 題）</h4>
+            ${buildQaSamplesTableHtml(q.hintedSamples, "", isCls)}
+          </div>
+        ` : ""}
+      `;
+    }
+
+    return `
+      <div class="adm-report-hero">
+        <div class="adm-report-meta">
+          <span>${isCls ? "🏫 班級領域與作答診斷報告" : "👤 個人領域與作答診斷報告"}</span>
+          <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">${badgeTxt}</span>
+          <span>更新：${esc(formatDateTime(Date.parse(rep.updatedAt || "")))}</span>
+        </div>
+        <h3>${esc(rep.label || "學習分析報告")}</h3>
+        <p style="margin:0; font-size:0.95rem; line-height:1.65;">${esc(heroSummary)}</p>
+      </div>
+      ${qaSectionHtml}
+      <div class="adm-sec-title">📊 打字與練習純統計數據（不送 AI）</div>
+      ${statsHtml}
+      ${extraHtml}
+    `;
+  }
+
+  // === 相容舊版快取報告 ===
   return `
     <div class="adm-report-hero">
       <div class="adm-report-meta">
-        <span>${isCls ? "🏫 班級適性化診斷報告" : "👤 個人適性化診斷報告"}</span>
-        <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">${rep.aiUsed ? `✨ AI 生成（${esc(rep.provider || "LLM")}）` : "📊 數據結構化分析"}</span>
+        <span>${isCls ? "🏫 班級報告（舊版）" : "👤 個人報告（舊版）"}</span>
+        <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">舊版格式 · 點上方「產生／更新」升級領域診斷</span>
         <span>更新：${esc(formatDateTime(Date.parse(rep.updatedAt || "")))}</span>
       </div>
       <h3>${esc(rep.label || "學習分析報告")}</h3>
@@ -1555,6 +1699,15 @@ function downloadReportHtml() {
     .adm-bar-row{display:grid;grid-template-columns:96px 1fr 56px;gap:8px;align-items:center;margin:5px 0;font-size:.85rem}
     .adm-bar-track{height:10px;background:#ece5d5;border-radius:99px;overflow:hidden}.adm-bar-fill{height:100%;border-radius:99px;background:#3d7a6e;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .adm-bar-fill.is-high{background:#16a34a}.adm-bar-fill.is-mid{background:#d97706}.adm-bar-fill.is-low{background:#dc2626}.adm-bar-fill.is-untested{background:#94a3b8}
+    .adm-sec-title{font-weight:900;font-size:.96rem;color:#21574c;margin:14px 0 8px;padding-bottom:4px;border-bottom:1.5px dashed #d7d0c0}
+    .adm-dom-bar-row{display:grid;grid-template-columns:92px 1fr auto;gap:8px;align-items:center;font-size:.83rem}
+    .adm-dom-badge{display:inline-flex;align-items:center;justify-content:center;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:800;border:1px solid #d7d0c0;background:#f5f2ea;color:#21574c;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .adm-dom-stat{white-space:nowrap;font-size:.82rem}
+    .adm-qa-list{display:grid;gap:8px}.adm-qa-item{border:1px solid #d7d0c0;border-left:4px solid #dc2626;border-radius:10px;padding:9px 12px;background:#fffaf8;font-size:.84rem;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .adm-qa-item.is-hinted{border-left-color:#d97706;background:#fffdf6}
+    .adm-qa-meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:4px}
+    .adm-qa-ref,.adm-qa-fb{color:#554c42;font-size:.81rem}
+    .badge-blue{background:#eef4ff;color:#1d4e89}
     .adm-no-print{display:none!important}.muted{color:#6c655d;font-size:.85rem}
     footer{margin-top:20px;padding-top:10px;border-top:1px solid #e2dac9;font-size:.78rem;color:#6c655d;text-align:center}
   </style></head><body>${$("admReportBody").innerHTML}<footer>紙雕小鎮：打字物語 ・ 適性化分析報告匯出日期：${dateStr}</footer></body></html>`;

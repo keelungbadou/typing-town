@@ -3,6 +3,7 @@
 import { isRtdbConfigured, isValidUid, rtdbGet, rtdbSet } from "./_firebase.js";
 import { canStaffManagePlayer, filterPlayersForStaff, getVerifiedStaffContext, normalizeClassCode } from "./_rbac.js";
 import { computeClassTypingScore } from "../js/typing_engine.js";
+import { EDU_DOMAIN_ORDER, KIND_LABELS, resolveEduDomain, getDomainLabel, getLandmarkLabel } from "../js/edu_domains.js";
 
 const AGNES_ENDPOINT = "https://apihub.agnes-ai.com/v1/chat/completions";
 const AGNES_MODEL = "agnes-3.0-flash";
@@ -221,6 +222,313 @@ function buildStudentMetrics(p, peers) {
     inactiveDays,
     riskFlags,
     district: calcDistrictSummary(p),
+  };
+}
+
+function mergeStatsEntry(targetMap, key, src) {
+  if (!key || !src || typeof src !== "object") return;
+  if (!targetMap[key]) targetMap[key] = { tries: 0, ok: 0, ind: 0, hint: 0, fail: 0, en: 0 };
+  const t = targetMap[key];
+  t.tries += Math.max(0, Number(src.tries || 0));
+  t.ok += Math.max(0, Number(src.ok || 0));
+  t.ind += Math.max(0, Number(src.ind || 0));
+  t.hint += Math.max(0, Number(src.hint || 0));
+  t.fail += Math.max(0, Number(src.fail || 0));
+  t.en += Math.max(0, Number(src.en || 0));
+}
+
+function finalizeStatsArray(statsMap, labelFn, keyName) {
+  return Object.entries(statsMap)
+    .map(([k, v]) => ({
+      [keyName]: k,
+      label: labelFn(k),
+      tries: v.tries,
+      ok: v.ok,
+      fail: v.fail,
+      ind: v.ind,
+      hint: v.hint,
+      en: v.en,
+      passRate: v.tries > 0 ? Math.round((v.ok / v.tries) * 100) : null,
+      indRate: v.ok > 0 ? Math.round((v.ind / v.ok) * 100) : null,
+    }))
+    .filter((x) => x.tries > 0)
+    .sort((a, b) => (a.passRate ?? 999) - (b.passRate ?? 999) || b.tries - a.tries);
+}
+
+function formatHintLabel(h) {
+  const n = Number(h || 0);
+  if (n >= 2) return "看了參考答案";
+  if (n === 1) return "使用提示";
+  return "未用提示";
+}
+
+function buildStudentQaStats(p) {
+  const log = Array.isArray(p?.answerLog) ? p.answerLog.filter((x) => x && typeof x === "object") : [];
+  const topicMap = {};
+  const domainMap = {};
+  if (p?.topicStats && typeof p.topicStats === "object") {
+    for (const [k, v] of Object.entries(p.topicStats)) mergeStatsEntry(topicMap, k, v);
+  }
+  if (p?.domainStats && typeof p.domainStats === "object") {
+    for (const [k, v] of Object.entries(p.domainStats)) mergeStatsEntry(domainMap, k, v);
+  }
+  // 相容：若僅有 topicStats 或 answerLog，自動補齊領域／學科統計
+  if (!Object.keys(domainMap).length) {
+    if (log.length) {
+      for (const item of log) {
+        const dom = item.dom || resolveEduDomain(item.lm, item.l);
+        mergeStatsEntry(domainMap, dom, {
+          tries: 1, ok: item.ok ? 1 : 0, ind: item.ok && Number(item.h || 0) < 2 ? 1 : 0,
+          hint: item.ok && Number(item.h || 0) >= 2 ? 1 : 0, fail: item.ok ? 0 : 1, en: item.l === "en" ? 1 : 0,
+        });
+      }
+    } else {
+      for (const [lm, v] of Object.entries(topicMap)) {
+        const enTries = Math.min(v.tries || 0, v.en || 0);
+        const zhTries = Math.max(0, (v.tries || 0) - enTries);
+        if (zhTries > 0) {
+          const dom = resolveEduDomain(lm, "zh");
+          const r = zhTries / Math.max(1, v.tries);
+          mergeStatsEntry(domainMap, dom, { tries: zhTries, ok: Math.round(v.ok * r), ind: Math.round(v.ind * r), hint: Math.round(v.hint * r), fail: Math.round(v.fail * r), en: 0 });
+        }
+        if (enTries > 0) {
+          const r = enTries / Math.max(1, v.tries);
+          mergeStatsEntry(domainMap, "en_lang", { tries: enTries, ok: Math.round(v.ok * r), ind: Math.round(v.ind * r), hint: Math.round(v.hint * r), fail: Math.round(v.fail * r), en: enTries });
+        }
+      }
+    }
+  }
+
+  const byKind = { cloze: { label: "克漏字", tries: 0, ok: 0, fail: 0, hint: 0 }, scenario: { label: "情境表達", tries: 0, ok: 0, fail: 0, hint: 0 }, ai: { label: "自由 AI 問答", tries: 0, ok: 0, fail: 0, hint: 0 } };
+  const byLang = { zh: { label: "中文作答", tries: 0, ok: 0, fail: 0 }, en: { label: "英文作答", tries: 0, ok: 0, fail: 0 } };
+  const toSample = (item) => {
+    const dom = item.dom || resolveEduDomain(item.lm, item.l);
+    return {
+      domain: dom,
+      domainLabel: getDomainLabel(dom),
+      landmark: item.lm || "",
+      landmarkLabel: getLandmarkLabel(item.lm),
+      kind: item.k || "ai",
+      kindLabel: KIND_LABELS[item.k] || "問答",
+      lang: item.l === "en" ? "en" : "zh",
+      question: String(item.q || ""),
+      studentAns: String(item.a || ""),
+      refAns: String(item.r || ""),
+      knowledge: String(item.tp || ""),
+      passed: Boolean(item.ok),
+      hintLevel: Number(item.h || 0),
+      hintLabel: formatHintLabel(item.h),
+      feedback: String(item.fb || ""),
+      ts: Number(item.ts || 0),
+    };
+  };
+
+  for (const item of log) {
+    const k = byKind[item.k] ? item.k : "ai";
+    byKind[k].tries++;
+    if (item.ok) byKind[k].ok++; else byKind[k].fail++;
+    if (Number(item.h || 0) >= 1) byKind[k].hint++;
+    const lk = item.l === "en" ? "en" : "zh";
+    byLang[lk].tries++;
+    if (item.ok) byLang[lk].ok++; else byLang[lk].fail++;
+  }
+
+  const samples = [...log].sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0)).map(toSample);
+  const wrongSamples = samples.filter((s) => !s.passed).slice(0, 12);
+  const hintedSamples = samples.filter((s) => s.passed && s.hintLevel >= 2).slice(0, 8);
+  const strongSamples = samples.filter((s) => s.passed && s.hintLevel === 0).slice(0, 6);
+
+  const byDomain = finalizeStatsArray(domainMap, getDomainLabel, "domain")
+    .sort((a, b) => (a.passRate ?? 999) - (b.passRate ?? 999) || EDU_DOMAIN_ORDER.indexOf(a.domain) - EDU_DOMAIN_ORDER.indexOf(b.domain));
+  const byTopic = finalizeStatsArray(topicMap, getLandmarkLabel, "landmark");
+  const totalTries = byDomain.reduce((s, x) => s + x.tries, 0) || log.length;
+  const totalPass = byDomain.reduce((s, x) => s + x.ok, 0);
+  const totalFail = byDomain.reduce((s, x) => s + x.fail, 0);
+  const totalInd = byDomain.reduce((s, x) => s + x.ind, 0);
+  const totalHinted = byDomain.reduce((s, x) => s + x.hint, 0);
+
+  return {
+    hasQaData: totalTries > 0 || log.length > 0,
+    totalLogged: log.length,
+    totalTries,
+    totalPass,
+    totalFail,
+    totalInd,
+    totalHinted,
+    passRate: totalTries > 0 ? Math.round((totalPass / totalTries) * 100) : null,
+    indRate: totalPass > 0 ? Math.round((totalInd / totalPass) * 100) : null,
+    byDomain,
+    byTopic,
+    byKind,
+    byLang,
+    wrongSamples,
+    hintedSamples,
+    strongSamples,
+  };
+}
+
+function buildClassQaStats(students) {
+  const domainMap = {};
+  const topicMap = {};
+  const byKind = { cloze: { label: "克漏字", tries: 0, ok: 0, fail: 0, hint: 0 }, scenario: { label: "情境表達", tries: 0, ok: 0, fail: 0, hint: 0 }, ai: { label: "自由 AI 問答", tries: 0, ok: 0, fail: 0, hint: 0 } };
+  const byLang = { zh: { label: "中文作答", tries: 0, ok: 0, fail: 0 }, en: { label: "英文作答", tries: 0, ok: 0, fail: 0 } };
+  const wrongSamples = [];
+  const hintedSamples = [];
+  let qaStudentCount = 0;
+
+  students.forEach((p, idx) => {
+    const q = buildStudentQaStats(p);
+    if (!q.hasQaData) return;
+    qaStudentCount++;
+    const anonTag = p.seatNo ? `${p.seatNo}號樣本` : `樣本${idx + 1}`;
+    for (const d of q.byDomain) mergeStatsEntry(domainMap, d.domain, d);
+    for (const t of q.byTopic) mergeStatsEntry(topicMap, t.landmark, t);
+    for (const k of ["cloze", "scenario", "ai"]) {
+      byKind[k].tries += q.byKind[k].tries;
+      byKind[k].ok += q.byKind[k].ok;
+      byKind[k].fail += q.byKind[k].fail;
+      byKind[k].hint += q.byKind[k].hint;
+    }
+    for (const lk of ["zh", "en"]) {
+      byLang[lk].tries += q.byLang[lk].tries;
+      byLang[lk].ok += q.byLang[lk].ok;
+      byLang[lk].fail += q.byLang[lk].fail;
+    }
+    q.wrongSamples.slice(0, 3).forEach((s) => wrongSamples.push({ ...s, studentTag: anonTag }));
+    q.hintedSamples.slice(0, 2).forEach((s) => hintedSamples.push({ ...s, studentTag: anonTag }));
+  });
+
+  wrongSamples.sort((a, b) => b.ts - a.ts);
+  hintedSamples.sort((a, b) => b.ts - a.ts);
+  const byDomain = finalizeStatsArray(domainMap, getDomainLabel, "domain")
+    .sort((a, b) => (a.passRate ?? 999) - (b.passRate ?? 999) || EDU_DOMAIN_ORDER.indexOf(a.domain) - EDU_DOMAIN_ORDER.indexOf(b.domain));
+  const byTopic = finalizeStatsArray(topicMap, getLandmarkLabel, "landmark");
+  const totalTries = byDomain.reduce((s, x) => s + x.tries, 0);
+  const totalPass = byDomain.reduce((s, x) => s + x.ok, 0);
+  const totalFail = byDomain.reduce((s, x) => s + x.fail, 0);
+  const totalInd = byDomain.reduce((s, x) => s + x.ind, 0);
+  const totalHinted = byDomain.reduce((s, x) => s + x.hint, 0);
+
+  return {
+    hasQaData: qaStudentCount > 0 && totalTries > 0,
+    qaStudentCount,
+    totalStudents: students.length,
+    totalTries,
+    totalPass,
+    totalFail,
+    totalInd,
+    totalHinted,
+    passRate: totalTries > 0 ? Math.round((totalPass / totalTries) * 100) : null,
+    indRate: totalPass > 0 ? Math.round((totalInd / totalPass) * 100) : null,
+    byDomain,
+    byTopic,
+    byKind,
+    byLang,
+    wrongSamples: wrongSamples.slice(0, 14),
+    hintedSamples: hintedSamples.slice(0, 8),
+    strongSamples: [],
+  };
+}
+
+function buildZhQaPromptData(qaStats, label, isClass) {
+  const sampleFmt = (s) => ({
+    ...(isClass && s.studentTag ? { 匿名樣本: s.studentTag } : {}),
+    領域: s.domainLabel,
+    主題: s.landmarkLabel,
+    題型: s.kindLabel,
+    語言: s.lang === "en" ? "英文" : "中文",
+    題目: s.question || "（未記錄題幹）",
+    學生作答: s.studentAns || "（空白）",
+    ...(s.refAns ? { 參考答案: s.refAns } : {}),
+    ...(s.knowledge ? { 知識點: s.knowledge } : {}),
+    提示狀態: s.hintLabel,
+    ...(s.feedback ? { 批改意見: s.feedback } : {}),
+  });
+  return {
+    分析對象: label,
+    對象類型: isClass ? "班級作答彙整" : "單一學生作答",
+    ...(isClass ? { 有作答紀錄人數: `${qaStats.qaStudentCount} / ${qaStats.totalStudents} 人` } : {}),
+    累計作答次數: `${qaStats.totalTries} 次（通過 ${qaStats.totalPass}、未通過 ${qaStats.totalFail}、看答案才通過 ${qaStats.totalHinted}）`,
+    各領域學科掌握度: qaStats.byDomain.map((d) => ({
+      領域: d.label,
+      作答次數: d.tries,
+      通過率: d.passRate !== null ? `${d.passRate}%` : "無",
+      未用答案獨立率: d.indRate !== null ? `${d.indRate}%` : "無",
+    })),
+    各主題店點表現: qaStats.byTopic.slice(0, 9).map((t) => ({
+      主題: t.label,
+      作答次數: t.tries,
+      通過率: t.passRate !== null ? `${t.passRate}%` : "無",
+      未通過次數: t.fail,
+    })),
+    題型統計: Object.values(qaStats.byKind).filter((x) => x.tries > 0).map((x) => ({
+      題型: x.label,
+      作答次數: x.tries,
+      通過: x.ok,
+      未通過: x.fail,
+      曾開提示: x.hint,
+    })),
+    作答語言統計: Object.values(qaStats.byLang).filter((x) => x.tries > 0).map((x) => ({
+      語言: x.label,
+      作答次數: x.tries,
+      通過: x.ok,
+      未通過: x.fail,
+    })),
+    未通過或錯誤作答樣本: qaStats.wrongSamples.map(sampleFmt),
+    看參考答案才通過樣本: qaStats.hintedSamples.map(sampleFmt),
+    無提示一次答對樣本: qaStats.strongSamples.map(sampleFmt),
+  };
+}
+
+function buildQaFallback(qaStats, label, isClass) {
+  const weakest = qaStats.byDomain[0];
+  const strongest = [...qaStats.byDomain].sort((a, b) => (b.passRate ?? -1) - (a.passRate ?? -1))[0];
+  const domainInsights = qaStats.byDomain.map((d) => `${d.label}：作答 ${d.tries} 次，通過率 ${d.passRate ?? "—"}%、獨立率 ${d.indRate ?? "—"}%。`);
+  const conceptGaps = qaStats.wrongSamples.length
+    ? qaStats.wrongSamples.slice(0, 4).map((w) => `[${w.domainLabel}・${w.landmarkLabel}] 題目「${(w.question || "未記錄").slice(0, 28)}」→ 作答「${w.studentAns.slice(0, 20)}」${w.refAns ? `（參考：${w.refAns.slice(0, 20)}）` : ""}`)
+    : ["目前紀錄中尚無未通過的錯題樣本，可持續增加題目難度與開放式問答。"];
+  const hintPatterns = qaStats.totalHinted > 0
+    ? [`共有 ${qaStats.totalHinted} 次作答是看了參考答案後才通過${qaStats.hintedSamples[0] ? `，集中於「${qaStats.hintedSamples[0].domainLabel}・${qaStats.hintedSamples[0].kindLabel}」` : ""}。`]
+    : ["作答時多能自行嘗試思考，未過度依賴直接看答案。"];
+  const focusQuestions = qaStats.wrongSamples.length
+    ? qaStats.wrongSamples.slice(0, 3).map((w) => `回顧「${w.domainLabel}・${w.landmarkLabel}」的${w.kindLabel}：${(w.knowledge || w.refAns || w.question).slice(0, 36)}`)
+    : (weakest ? [`加強「${weakest.label}」領域的主題問答練習`] : ["持續維持各領域均衡作答"]);
+
+  return {
+    overall_summary: `${label}已累積 ${qaStats.totalTries} 次題目作答（整體通過率 ${qaStats.passRate ?? "—"}%、獨立率 ${qaStats.indRate ?? "—"}%）${weakest ? `，目前以「${weakest.label}」掌握度最低（${weakest.passRate ?? "—"}%）` : ""}${strongest && strongest !== weakest ? `，「${strongest.label}」表現最佳（${strongest.passRate ?? "—"}%）` : ""}。`,
+    domain_insights: domainInsights.length ? domainInsights : ["尚無各領域分項統計。"],
+    concept_gaps: conceptGaps,
+    expression_quality: [
+      isClass
+        ? `共彙整 ${qaStats.qaStudentCount} 位學生的作答樣本，建議對照下方錯題明細確認常見迷思或離題狀況。`
+        : (qaStats.wrongSamples.length ? "部分作答尚未扣住題目重點或關鍵知識詞，建議先讀懂題意再組織完整句子。" : "近期作答皆能順利通過檢核，可鼓勵拉長敘述並加入具體理由。"),
+    ],
+    hint_patterns: hintPatterns,
+    focus_questions: focusQuestions,
+    action_plan: weakest
+      ? `建議下週優先安排「${weakest.label}」領域補強：挑選 2～3 題類似的${qaStats.wrongSamples[0]?.kindLabel || "情境問答"}，先口頭引導學生抓出題目關鍵字，不急著點「看答案」，並鼓勵用自己的話完整表達。`
+      : "建議持續均衡輪流體驗各店點與雙語問答，逐步累積作答樣本。",
+    teacher_tips: [
+      "可搭配下方「作答明細表」直接挑出錯題，於課堂花 2 分鐘進行觀念澄清。",
+      "若學生在英語文領域卡關，可先從中文提示理解句意，再練習關鍵英文表達。",
+    ],
+  };
+}
+
+function finalizeQaAnalysis(parsed, fallback) {
+  const pickArr = (val, fb) => {
+    const clean = Array.isArray(val) ? val.map((x) => toTradZh(String(x || "").trim())).filter(Boolean).slice(0, 6) : [];
+    return clean.length ? clean : fb;
+  };
+  return {
+    overall_summary: toTradZh(String(parsed?.overall_summary || fallback.overall_summary).trim()),
+    domain_insights: pickArr(parsed?.domain_insights, fallback.domain_insights),
+    concept_gaps: pickArr(parsed?.concept_gaps, fallback.concept_gaps),
+    expression_quality: pickArr(parsed?.expression_quality, fallback.expression_quality),
+    hint_patterns: pickArr(parsed?.hint_patterns, fallback.hint_patterns),
+    focus_questions: pickArr(parsed?.focus_questions, fallback.focus_questions),
+    action_plan: toTradZh(String(parsed?.action_plan || fallback.action_plan).trim()),
+    teacher_tips: pickArr(parsed?.teacher_tips, fallback.teacher_tips),
   };
 }
 
@@ -489,16 +797,20 @@ export default async function handler(req, res) {
     const allowedApproved = filterPlayersForStaff(staff, approvedStudents);
 
     const systemPrompt = [
-      "你是台灣國小「紙雕小鎮：打字物語」的專業資訊科技與學習適性診斷教師，專精比照會考網學習歷程分析產出溫暖、精準、可執行的教學診斷報告。",
-      "請一律使用台灣繁體中文，語氣鼓勵且務實，絕對不要編造未提供的數據。",
+      "你是台灣國小「紙雕小鎮：打字物語」的專業領域教學診斷教師，專精分析學生在各「領域／學科」與題型上的實際作答內容。",
+      "【嚴格要求】",
+      "1. 一律使用台灣繁體中文，語氣溫暖、具體、可執行，絕對不要編造未提供的題目或數據。",
+      "2. **嚴禁分析或提及打字速度、CPM、WPM、連續登入天數，也嚴禁輸出任何英文程式欄位名稱**（打字統計已另列純數據區）。",
+      "3. 請聚焦診斷：各領域／學科（國語文、英語文、數學、自然科學、健康與體育、社會與生活）的掌握差異、學生錯題反映的觀念盲點、作答表達品質（是否離題／過短／詞彙誤用）、提示依賴集中的題型，並給老師具體補強處方。",
       "請嚴格回傳單一 JSON 物件，欄位包含：",
-      "- overall_summary: string (80~140字綜合診斷總評)",
-      "- strengths: string[] (2~4項具體優勢)",
-      "- weaknesses: string[] (2~4項待加強問題與數據依據)",
-      "- focus_areas: string[] (2~4項最優先補強焦點)",
-      "- action_plan: string (下週具體練習處方，80~160字)",
-      "- teacher_tips: string[] (2~3項給老師／家長的教學建議)",
-      "- grouping_suggestions: string[] (2~3項分組或個別化引導建議)",
+      "- overall_summary: string (70~130字，聚焦作答內容與領域表現的總評)",
+      "- domain_insights: string[] (2~5項，針對各領域／學科強弱的具體觀察)",
+      "- concept_gaps: string[] (2~4項，從錯題／未通過作答歸納出的觀念盲點或迷思，可簡短引用作答例)",
+      "- expression_quality: string[] (1~3項，觀察學生的語句完整度、扣題程度或英文表達品質)",
+      "- hint_patterns: string[] (1~3項，觀察提示與參考答案依賴集中於哪些領域或題型)",
+      "- focus_questions: string[] (2~4項，建議師生優先回顧或補強的題目類型／知識點)",
+      "- action_plan: string (70~140字，下週具體的課堂／回家題目補強處方)",
+      "- teacher_tips: string[] (2~3項，給老師的課堂提問與引導建議)",
     ].join("\n");
 
     if (scope === "student") {
@@ -513,23 +825,40 @@ export default async function handler(req, res) {
       }
       const clsPeers = allowedApproved.filter((p) => normalizeClassCode(p.className) === normalizeClassCode(target.className));
       const metrics = buildStudentMetrics(target, clsPeers.length ? clsPeers : [target]);
-      const fb = buildStudentFallbackReport(metrics);
-      const userPrompt = `請針對以下學生數據產生個人適性化打字與學習診斷報告：\n${JSON.stringify(metrics)}`;
-      const llm = await callLlmJson(systemPrompt, userPrompt);
+      const qaStats = buildStudentQaStats(target);
+      const label = `${metrics.displayName}${metrics.className ? `（${metrics.className}）` : ""}`;
       const reportKey = sanitizeReportKey(`stu_${uid}`);
+
+      // 純打字數據不送 AI：只有累積題目作答明細時才調用 AI 進行作答與領域診斷
+      let aiUsed = false;
+      let provider = "stats_only";
+      let analysis = null;
+      if (qaStats.hasQaData) {
+        const zhPayload = buildZhQaPromptData(qaStats, label, false);
+        const fb = buildQaFallback(qaStats, label, false);
+        const userPrompt = `請針對以下學生的「各領域／學科作答紀錄與錯題樣本」進行教學診斷分析：\n${JSON.stringify(zhPayload)}`;
+        const llm = await callLlmJson(systemPrompt, userPrompt);
+        aiUsed = llm.ok;
+        provider = llm.provider;
+        analysis = finalizeQaAnalysis(llm.ok ? llm.data : null, fb);
+      }
+
       const report = {
         key: reportKey,
+        reportType: "qa_v2",
         scope: "student",
         targetUid: uid,
-        label: `${metrics.displayName}${metrics.className ? `（${metrics.className}）` : ""}`,
+        label,
         updatedAt: new Date().toISOString(),
-        aiUsed: llm.ok,
-        provider: llm.provider,
+        aiUsed,
+        provider,
+        noQaData: !qaStats.hasQaData,
         metrics,
-        analysis: finalizeAnalysis(llm.ok ? llm.data : null, fb),
+        qaStats,
+        analysis,
       };
       await rtdbSet(`reports/${reportKey}`, report).catch(() => {});
-      await rtdbSet(`reports_index/${reportKey}`, { updatedAt: report.updatedAt, aiUsed: report.aiUsed }).catch(() => {});
+      await rtdbSet(`reports_index/${reportKey}`, { updatedAt: report.updatedAt, aiUsed: report.aiUsed, hasQa: qaStats.hasQaData }).catch(() => {});
       return res.status(200).json({ ok: true, report });
     }
 
@@ -548,25 +877,40 @@ export default async function handler(req, res) {
       ? (staff.role === "teacher" ? `${staff.displayName} 所管學生總覽` : "全校學生總覽")
       : `${normCls} 班`;
     const metrics = buildClassMetrics(pool, label);
-    const fb = buildClassFallbackReport(metrics);
-    const userPrompt = `請針對以下班級學習數據產生班級適性化分析與教學建議報告：\n${JSON.stringify(metrics)}`;
-    const llm = await callLlmJson(systemPrompt, userPrompt);
+    const qaStats = buildClassQaStats(pool);
     const reportKey = sanitizeReportKey(normCls === "ALL"
       ? (staff.role === "teacher" ? `cls_T_${staff.uid}` : "cls_ALL")
       : `cls_${normCls}`);
+
+    let aiUsed = false;
+    let provider = "stats_only";
+    let analysis = null;
+    if (qaStats.hasQaData) {
+      const zhPayload = buildZhQaPromptData(qaStats, label, true);
+      const fb = buildQaFallback(qaStats, label, true);
+      const userPrompt = `請針對以下班級的「各領域／學科作答統計與匿名錯題樣本」進行教學診斷分析：\n${JSON.stringify(zhPayload)}`;
+      const llm = await callLlmJson(systemPrompt, userPrompt);
+      aiUsed = llm.ok;
+      provider = llm.provider;
+      analysis = finalizeQaAnalysis(llm.ok ? llm.data : null, fb);
+    }
+
     const report = {
       key: reportKey,
+      reportType: "qa_v2",
       scope: "class",
       className: normCls,
       label,
       updatedAt: new Date().toISOString(),
-      aiUsed: llm.ok,
-      provider: llm.provider,
+      aiUsed,
+      provider,
+      noQaData: !qaStats.hasQaData,
       metrics,
-      analysis: finalizeAnalysis(llm.ok ? llm.data : null, fb),
+      qaStats,
+      analysis,
     };
     await rtdbSet(`reports/${reportKey}`, report).catch(() => {});
-    await rtdbSet(`reports_index/${reportKey}`, { updatedAt: report.updatedAt, aiUsed: report.aiUsed }).catch(() => {});
+    await rtdbSet(`reports_index/${reportKey}`, { updatedAt: report.updatedAt, aiUsed: report.aiUsed, hasQa: qaStats.hasQaData }).catch(() => {});
     return res.status(200).json({ ok: true, report });
   } catch (err) {
     console.error("[api/admin-ai-report]", err);

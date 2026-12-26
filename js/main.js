@@ -71,6 +71,7 @@ import {
   signOutPlayer,
 } from "./firebase_client.js";
 import { containsProfanity } from "./profanity_filter.js";
+import { resolveEduDomain } from "./edu_domains.js";
 import {
   DAILY_BOOST_ROUNDS,
   loadAllDistricts,
@@ -305,6 +306,9 @@ function ensureProfileDefaults(p) {
   p.eduStats.independentHits = Number(p.eduStats.independentHits || 0);
   p.eduStats.hintedHits = Number(p.eduStats.hintedHits || 0);
   p.eduStats.enExpressHits = Number(p.eduStats.enExpressHits || 0);
+  if (!Array.isArray(p.answerLog)) p.answerLog = [];
+  if (!p.topicStats || typeof p.topicStats !== "object") p.topicStats = {};
+  if (!p.domainStats || typeof p.domainStats !== "object") p.domainStats = {};
   if (![1, 2, 3, 4, 5].includes(Number(p.difficulty))) p.difficulty = 1;
   if (!p.weakChars) p.weakChars = {};
   if (!p.affinity) p.affinity = {};
@@ -5136,6 +5140,56 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const canCallAiNow = !isGuestProfile(profile) && !isGibberish && !containsProfanity(val);
   const prevQuestionText = String($("npcReplyText")?.textContent || "").trim();
 
+function recordEduAttempt({ landmarkKey, kind, lang, question, studentAns, refAns, knowledge, passed, hintLevel, feedback }) {
+  if (!profile || isGuestProfile(profile)) return;
+  const lm = String(landmarkKey || "townhall").trim().toLowerCase().slice(0, 24);
+  const k = kind === "cloze" || kind === "scenario" ? kind : "ai";
+  const l = lang === "en" ? "en" : "zh";
+  const dom = resolveEduDomain(lm, l);
+  const h = Math.max(0, Math.min(2, Math.floor(Number(hintLevel) || 0)));
+  const ok = passed ? 1 : 0;
+  const cleanAns = containsProfanity(studentAns) ? "[已過濾]" : String(studentAns || "").trim().slice(0, 120);
+
+  if (!Array.isArray(profile.answerLog)) profile.answerLog = [];
+  profile.answerLog.push({
+    lm,
+    dom,
+    k,
+    l,
+    q: String(question || "").trim().slice(0, 120),
+    a: cleanAns,
+    r: String(refAns || "").trim().slice(0, 80),
+    tp: String(knowledge || "").trim().slice(0, 80),
+    ok,
+    h,
+    fb: String(feedback || "").trim().slice(0, 90),
+    ts: Date.now(),
+  });
+  if (profile.answerLog.length > 60) {
+    profile.answerLog = profile.answerLog.slice(-60);
+  }
+
+  const bump = (bucket, key) => {
+    if (!bucket[key] || typeof bucket[key] !== "object") {
+      bucket[key] = { tries: 0, ok: 0, ind: 0, hint: 0, fail: 0, en: 0 };
+    }
+    const b = bucket[key];
+    b.tries = Number(b.tries || 0) + 1;
+    if (ok) {
+      b.ok = Number(b.ok || 0) + 1;
+      if (h < 2) b.ind = Number(b.ind || 0) + 1;
+      else b.hint = Number(b.hint || 0) + 1;
+    } else {
+      b.fail = Number(b.fail || 0) + 1;
+    }
+    if (l === "en") b.en = Number(b.en || 0) + 1;
+  };
+  if (!profile.topicStats || typeof profile.topicStats !== "object") profile.topicStats = {};
+  if (!profile.domainStats || typeof profile.domainStats !== "object") profile.domainStats = {};
+  bump(profile.topicStats, lm);
+  bump(profile.domainStats, dom);
+}
+
   if (isFullAiModeActive() && canCallAiNow) {
     // 手動開啟 AI 模式：題目與批改一律交由 AI 處理（且先判斷 pass，答錯不發獎也不扣回合！）
     isFreeTyping = true;
@@ -5147,6 +5201,14 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
     if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
     if (preloadedAiPayload?.pass === false) {
       currentTurnMistakes += 1;
+      recordEduAttempt({
+        landmarkKey: reqLandmark.key, kind: isEduTask ? taskKind : "ai", lang,
+        question: prevQuestionText || currentGoal?.prompt || "",
+        studentAns: val, refAns: currentGoal?.answer || currentGoal?.sentence || "",
+        knowledge: currentGoal?.knowledge || "", passed: false, hintLevel: goalHintLevel,
+        feedback: preloadedAiPayload.hint || preloadedAiPayload.npcReply || "",
+      });
+      saveProfile(profile).catch(() => {});
       renderNpcReplyLine(String(preloadedAiPayload.npcReply || "再多想一下喔！"), null, lang);
       setFeedback(preloadedAiPayload.hint ? `💡 提示：${preloadedAiPayload.hint}` : "再試著修正或補充想法送出看看喔！", true);
       renderPortrait(reqLandmark, "think");
@@ -5158,6 +5220,15 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
       if (eduIndependentBonus) profile.eduStats.independentHits += 1;
       else profile.eduStats.hintedHits += 1;
       if (lang === "en") profile.eduStats.enExpressHits += 1;
+    }
+    if (preloadedAiPayload?.source !== "local") {
+      recordEduAttempt({
+        landmarkKey: reqLandmark.key, kind: isEduTask ? taskKind : "ai", lang,
+        question: prevQuestionText || currentGoal?.prompt || "",
+        studentAns: val, refAns: currentGoal?.answer || currentGoal?.sentence || "",
+        knowledge: preloadedAiPayload?.knowledgeTip || currentGoal?.knowledge || "",
+        passed: true, hintLevel: goalHintLevel, feedback: preloadedAiPayload?.knowledgeTip || "",
+      });
     }
   } else if (hasGoal && isEduTask) {
     // 混合模式（AI：關）：先比對標準答案／參考句／關鍵詞；比對不到且非亂打 → 自動呼叫 AI 批改！
@@ -5175,6 +5246,12 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (eduIndependentBonus) profile.eduStats.independentHits += 1;
         else profile.eduStats.hintedHits += 1;
         if (lang === "en") profile.eduStats.enExpressHits += 1;
+        recordEduAttempt({
+          landmarkKey: reqLandmark.key, kind: "cloze", lang,
+          question: prevQuestionText || currentGoal.prompt || "",
+          studentAns: val, refAns: ans, knowledge: eduKnowledgeNote,
+          passed: true, hintLevel: goalHintLevel, feedback: "",
+        });
       } else if (canCallAiNow) {
         setFeedback("✨ 比對不到標準答案，自動請 AI 老師幫你批改…");
         renderPortrait(reqLandmark, "think");
@@ -5184,6 +5261,13 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (aiRes?.source !== "local") {
           if (aiRes?.pass === false) {
             currentTurnMistakes += 1;
+            recordEduAttempt({
+              landmarkKey: reqLandmark.key, kind: "cloze", lang,
+              question: prevQuestionText || currentGoal.prompt || "",
+              studentAns: val, refAns: ans, knowledge: currentGoal.knowledge || "",
+              passed: false, hintLevel: goalHintLevel, feedback: aiRes.hint || aiRes.npcReply || "",
+            });
+            saveProfile(profile).catch(() => {});
             renderNpcReplyLine(String(aiRes.npcReply || "再想一想空格裡應該填什麼喔！"), null, lang);
             setFeedback(aiRes.hint ? `💡 提示：${aiRes.hint}` : "再試一次或點「💡 提示」喔！", true);
             renderPortrait(reqLandmark, "think");
@@ -5197,8 +5281,21 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
           if (eduIndependentBonus) profile.eduStats.independentHits += 1;
           else profile.eduStats.hintedHits += 1;
           if (lang === "en") profile.eduStats.enExpressHits += 1;
+          recordEduAttempt({
+            landmarkKey: reqLandmark.key, kind: "cloze", lang,
+            question: prevQuestionText || currentGoal.prompt || "",
+            studentAns: val, refAns: ans, knowledge: eduKnowledgeNote,
+            passed: true, hintLevel: goalHintLevel, feedback: aiRes.knowledgeTip || "",
+          });
         } else {
           currentTurnMistakes += 1;
+          recordEduAttempt({
+            landmarkKey: reqLandmark.key, kind: "cloze", lang,
+            question: prevQuestionText || currentGoal.prompt || "",
+            studentAns: val, refAns: ans, knowledge: currentGoal.knowledge || "",
+            passed: false, hintLevel: goalHintLevel, feedback: "與標準答案不符",
+          });
+          saveProfile(profile).catch(() => {});
           setFeedback(
             goalHintLevel === 0
               ? "再想一想空格裡應該填哪個詞喔！卡住可以點「💡 提示」～"
@@ -5210,6 +5307,13 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         }
       } else {
         currentTurnMistakes += 1;
+        recordEduAttempt({
+          landmarkKey: reqLandmark.key, kind: "cloze", lang,
+          question: prevQuestionText || currentGoal.prompt || "",
+          studentAns: val, refAns: ans, knowledge: currentGoal.knowledge || "",
+          passed: false, hintLevel: goalHintLevel, feedback: "與標準答案不符",
+        });
+        saveProfile(profile).catch(() => {});
         setFeedback(
           goalHintLevel === 0
             ? "再想一想空格裡應該填哪個詞喔！卡住可以點「💡 提示」～"
@@ -5235,6 +5339,12 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (eduIndependentBonus) profile.eduStats.independentHits += 1;
         else profile.eduStats.hintedHits += 1;
         if (lang === "en") profile.eduStats.enExpressHits += 1;
+        recordEduAttempt({
+          landmarkKey: reqLandmark.key, kind: "scenario", lang,
+          question: prevQuestionText || currentGoal.prompt || "",
+          studentAns: val, refAns: currentGoal.sentence || "", knowledge: eduKnowledgeNote,
+          passed: true, hintLevel: goalHintLevel, feedback: "",
+        });
       } else if (canCallAiNow) {
         // 比對不到標準答案／關鍵詞 → 自動請 AI 批改是不是真的答對／用到修辭！
         setFeedback("✨ 自動請 AI 老師幫你批改這題…");
@@ -5245,6 +5355,13 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         if (aiRes?.source !== "local") {
           if (aiRes?.pass === false) {
             currentTurnMistakes += 1;
+            recordEduAttempt({
+              landmarkKey: reqLandmark.key, kind: "scenario", lang,
+              question: prevQuestionText || currentGoal.prompt || "",
+              studentAns: val, refAns: currentGoal.sentence || "", knowledge: currentGoal.knowledge || "",
+              passed: false, hintLevel: goalHintLevel, feedback: aiRes.hint || aiRes.npcReply || "",
+            });
+            saveProfile(profile).catch(() => {});
             renderNpcReplyLine(String(aiRes.npcReply || "再多想一下喔！"), null, lang);
             setFeedback(aiRes.hint ? `💡 提示：${aiRes.hint}` : "再試著修正或補充想法送出看看喔！", true);
             renderPortrait(reqLandmark, "think");
@@ -5258,8 +5375,21 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
           if (eduIndependentBonus) profile.eduStats.independentHits += 1;
           else profile.eduStats.hintedHits += 1;
           if (lang === "en") profile.eduStats.enExpressHits += 1;
+          recordEduAttempt({
+            landmarkKey: reqLandmark.key, kind: "scenario", lang,
+            question: prevQuestionText || currentGoal.prompt || "",
+            studentAns: val, refAns: currentGoal.sentence || "", knowledge: eduKnowledgeNote,
+            passed: true, hintLevel: goalHintLevel, feedback: aiRes.knowledgeTip || "",
+          });
         } else {
           currentTurnMistakes += 1;
+          recordEduAttempt({
+            landmarkKey: reqLandmark.key, kind: "scenario", lang,
+            question: prevQuestionText || currentGoal.prompt || "",
+            studentAns: val, refAns: currentGoal.sentence || "", knowledge: currentGoal.knowledge || "",
+            passed: false, hintLevel: goalHintLevel, feedback: "未扣住關鍵提示詞",
+          });
+          saveProfile(profile).catch(() => {});
           // 離線或 AI 不可用時，不讓隨便湊字混過關，溫柔提醒使用提示詞
           setFeedback(
             currentGoal.hintWords
@@ -5272,6 +5402,13 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
         }
       } else {
         currentTurnMistakes += 1;
+        recordEduAttempt({
+          landmarkKey: reqLandmark.key, kind: "scenario", lang,
+          question: prevQuestionText || currentGoal.prompt || "",
+          studentAns: val, refAns: currentGoal.sentence || "", knowledge: currentGoal.knowledge || "",
+          passed: false, hintLevel: goalHintLevel, feedback: "回答內容尚不完整",
+        });
+        saveProfile(profile).catch(() => {});
         setFeedback(
           currentGoal.hintWords
             ? `試著用自己的話回答喔！可參考提示詞「${currentGoal.hintWords}」`
