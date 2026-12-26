@@ -9896,9 +9896,71 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
 /* === Inline Buff Pills Inside Town Center Button (Single Row) === */
 .tt-player-card {
   width: max-content !important;
-  min-width: 356px !important;
-  max-width: min(94vw, 620px) !important;
+  min-width: 392px !important;
+  max-width: min(94vw, 640px) !important;
   box-sizing: border-box !important;
+}
+.tt-player-top-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding-right: 10px;
+  gap: 6px;
+  box-sizing: border-box;
+}
+.tt-player-top-row .tt-player-trigger {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto !important;
+  padding-right: 6px !important;
+}
+.tt-player-top-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.tt-hud-time-btn,
+.tt-player-card .tt-menu-caret {
+  width: 32px;
+  height: 32px;
+  margin: 0 !important;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(140, 118, 88, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.tt-hud-time-btn {
+  font-size: 1rem;
+  line-height: 1;
+  background: rgba(242, 236, 224, 0.85);
+}
+.tt-hud-time-btn:hover,
+.tt-player-card .tt-menu-caret:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(58, 42, 24, 0.14);
+}
+.tt-hud-time-btn[data-tod="morning"] {
+  background: #fff1e2;
+  border-color: rgba(234, 150, 82, 0.45);
+}
+.tt-hud-time-btn[data-tod="day"] {
+  background: #fff6cf;
+  border-color: rgba(217, 169, 34, 0.5);
+}
+.tt-hud-time-btn[data-tod="sunset"] {
+  background: #ffe7d6;
+  border-color: rgba(217, 102, 48, 0.45);
+}
+.tt-hud-time-btn[data-tod="night"] {
+  background: #2c3554;
+  border-color: rgba(130, 148, 214, 0.55);
+  box-shadow: 0 2px 8px rgba(30, 38, 68, 0.28);
 }
 #btnOpenTownPlanner {
   display: flex !important;

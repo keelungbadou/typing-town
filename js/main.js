@@ -122,6 +122,7 @@ import {
 const AI_CFG_KEY = "typing_town_ai_cfg_v1";
 const TIME_MODES = ["realtime", "morning", "day", "sunset", "night"];
 const TIME_LABELS = { realtime: "🕒 即時", morning: "🌅 早晨", day: "☀️ 正午", sunset: "🌇 黃昏", night: "🌙 星空" };
+const TIME_ICONS = { realtime: "🕒", morning: "🌅", day: "☀️", sunset: "🌇", night: "🌙" };
 
 let profile = null;
 let plaza = null;
@@ -591,7 +592,17 @@ function renderHud() {
   $("btnAiModeToggle")?.classList.toggle("active", aiOn);
   if ($("aiModeToggleLabel")) $("aiModeToggleLabel").textContent = aiOn ? "🤖 AI：開" : "🤖 AI：關";
   syncDlgAiUi();
-  $("btnTimeCycle").textContent = TIME_LABELS[TIME_MODES[timeIdx]];
+  const todNow = TIME_MODES[timeIdx];
+  const todLabel = TIME_LABELS[todNow];
+  if ($("btnTimeCycle")) $("btnTimeCycle").textContent = todLabel;
+  const hudTimeBtn = $("btnHudTimeCycle");
+  if (hudTimeBtn) {
+    hudTimeBtn.textContent = TIME_ICONS[todNow] || "🕒";
+    hudTimeBtn.setAttribute("data-tod", todNow);
+    const tip = `時段：${todLabel.replace(/^\S+\s*/, "")}（點擊切換）`;
+    hudTimeBtn.title = tip;
+    hudTimeBtn.setAttribute("aria-label", tip);
+  }
   const perfOverride = localStorage.getItem("tt_admin_perf_tier") || "auto";
   $("adminToolsSection")?.classList.toggle("hidden", !isAdmin);
   if ($("btnAdminPerfPanel")) $("btnAdminPerfPanel").classList.toggle("hidden", !isAdmin);
@@ -623,7 +634,8 @@ function closePerfPanel() {
 
 function closePlayerMenu() {
   $("playerMenuPopover")?.classList.add("hidden");
-  $("btnPlayerMenu")?.setAttribute("aria-expanded", "false");
+  $("btnPlayerMenu").setAttribute("aria-expanded", "false");
+  $("hudMenuBadge")?.setAttribute("aria-expanded", "false");
 }
 
 function closeAllFloatingPanels(except = "") {
@@ -7824,6 +7836,11 @@ function bindEvents() {
     if (open) closeAllFloatingPanels("menu");
     pop.classList.toggle("hidden", !open);
     $("btnPlayerMenu").setAttribute("aria-expanded", String(open));
+    $("hudMenuBadge")?.setAttribute("aria-expanded", String(open));
+  });
+  $("hudMenuBadge")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    $("btnPlayerMenu")?.click();
   });
 
   let activeTownEmbedKey = "";
@@ -8588,10 +8605,17 @@ function bindEvents() {
   $("btnAiModeToggle")?.addEventListener("click", handleToggleAiMode);
   $("btnDlgAiToggle")?.addEventListener("click", handleToggleAiMode);
 
-  $("btnTimeCycle").addEventListener("click", () => {
+  const cycleTimeOfDay = () => {
     timeIdx = (timeIdx + 1) % TIME_MODES.length;
-    plaza?.applyTimeOfDay?.(TIME_MODES[timeIdx]);
+    const tod = TIME_MODES[timeIdx];
+    plaza?.applyTimeOfDay?.(tod);
     renderHud();
+    showToast(`時段已切換為：${TIME_LABELS[tod]}`, 1400);
+  };
+  $("btnTimeCycle")?.addEventListener("click", cycleTimeOfDay);
+  $("btnHudTimeCycle")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    cycleTimeOfDay();
   });
 
 let _appConfirmResolver = null;
