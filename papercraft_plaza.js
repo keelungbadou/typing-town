@@ -7563,8 +7563,9 @@
         const ico = md?.sprite ? `<img src="${escHtml(md.sprite)}" alt="" class="plaza-ed-chip-ico" />` : (md?.icon || "📦");
         const have = Number(inv[mid] || 0);
         const short = !isAdmin && have < qty;
-        const txt = isAdmin ? `${md?.name || mid} 0` : (showHave ? `${have}/${qty}` : `${qty}`);
-        return `<span class="plaza-ed-cost-chip${short ? " is-short" : " is-ok"}" title="${escHtml(md?.name || mid)}（庫存 ${have} / 需 ${qty}）">${ico}${escHtml(txt)}</span>`;
+        const txt = showHave ? `${md?.name || mid} ${have}/${qty}` : `${md?.name || mid} ${qty}`;
+        const adminNote = isAdmin ? "・管理員免扣" : "";
+        return `<span class="plaza-ed-cost-chip${short ? " is-short" : " is-ok"}" title="${escHtml(md?.name || mid)}（庫存 ${have} / 需 ${qty}${adminNote}）">${ico}${escHtml(txt)}</span>`;
       }).join("");
     };
 
@@ -7736,7 +7737,7 @@
             <img src="assets/district_sprites/icon_fog.webp" alt="" class="plaza-ed-insp-ico" />
             <span data-tt-tip="${escHtml(fogTipId)}" class="plaza-ed-hover-lbl"><b>🌫️ 迷霧 ${escHtml(coordTxt)}</b> · ${tMeta.rare ? `✨ 稀有「${escHtml(tMeta.icon)}${escHtml(tMeta.name)}」` : (canU ? "相鄰可開墾" : "🔒 需先開相鄰格")}</span>
             <div class="plaza-ed-insp-costs">
-              <span class="plaza-ed-cost-chip${hasCoins ? " is-ok" : " is-short"}">🪙 ${snap.isAdmin ? 0 : fogCoins}</span>
+              <span class="plaza-ed-cost-chip${hasCoins ? " is-ok" : " is-short"}">🪙 ${fogCoins}${snap.isAdmin ? " (免)" : ""}</span>
               ${Object.keys(fogMats).length ? renderDistMatChips(fogMats, matDefs, inv, snap.isAdmin, true) : ""}
             </div>
           </div>
