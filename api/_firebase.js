@@ -207,6 +207,13 @@ export function getAdminSession(req) {
   return main && main.role === "admin" ? main : null;
 }
 
+export function getStaffCookieSession(req) {
+  const adm = verifySession(readCookieToken(req, ADMIN_COOKIE_NAME));
+  if (adm && (adm.role === "admin" || adm.role === "teacher")) return adm;
+  const main = verifySession(readCookieToken(req, COOKIE_NAME));
+  return main && (main.role === "admin" || main.role === "teacher") ? main : null;
+}
+
 export function setSessionCookie(res, token) {
   appendSetCookie(res, buildCookieHeader(COOKIE_NAME, encodeURIComponent(token)));
 }

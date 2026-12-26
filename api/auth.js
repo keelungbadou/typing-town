@@ -6,7 +6,7 @@ import {
   defaultPlayer,
   getAdminCredentials,
   getSession,
-  getAdminSession,
+  getStaffCookieSession,
   hashPassword,
   isRtdbConfigured,
   rtdbGet,
@@ -29,7 +29,9 @@ export default async function handler(req, res) {
 
   if (req.method === "GET") {
     res.setHeader("Cache-Control", "private, no-store");
-    const sess = getSession(req);
+    const url = new URL(req.url || "/", "http://127.0.0.1");
+    const wantAdminScope = url.searchParams.get("scope") === "admin";
+    const sess = wantAdminScope ? getStaffCookieSession(req) : getSession(req);
     if (!sess) {
       return res.status(200).json({ ok: true, configured, user: null });
     }
@@ -46,7 +48,11 @@ export default async function handler(req, res) {
     }
     const stored = await rtdbGet(`players/${sess.uid}`, null).catch(() => null);
     if (!stored || stored.status !== "approved" || Number(stored.sessionVer || 0) !== Number(sess.ver || 0)) {
-      clearSessionCookie(res);
+      if (wantAdminScope) clearAdminSessionCookie(res);
+      else {
+        clearSessionCookie(res);
+        if (sess.role === "teacher") clearAdminSessionCookie(res);
+      }
       return res.status(200).json({ ok: true, configured, user: null });
     }
     return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(stored) });
@@ -68,13 +74,15 @@ export default async function handler(req, res) {
     const scope = String(body.scope || "");
     if (scope === "admin") {
       clearAdminSessionCookie(res);
+      const stu = getSession(req);
+      if (stu?.role === "admin" || stu?.role === "teacher") clearSessionCookie(res);
     } else if (scope === "all") {
       clearSessionCookie(res);
       clearAdminSessionCookie(res);
     } else {
       const cur = getSession(req);
       clearSessionCookie(res);
-      if (cur?.role === "admin" || !cur) clearAdminSessionCookie(res);
+      if (cur?.role === "admin" || cur?.role === "teacher" || !cur) clearAdminSessionCookie(res);
     }
     return res.status(200).json({ ok: true });
   }
@@ -83,22 +91,32 @@ export default async function handler(req, res) {
     const inputUser = String(body.username || "admin").trim().toLowerCase();
     const inputPass = String(body.password || "").trim();
     const { username: adminUser, password: adminPass } = getAdminCredentials(req);
-    if (!adminPass) {
-      return res.status(403).json({ ok: false, error: "後端尚未設定 ADMIN_PASSWORD 環境變數" });
+    if (adminPass && safeEqualStr(inputUser, adminUser) && safeEqualStr(inputPass, adminPass)) {
+      const uid = `admin_${adminUser}`;
+      let profile = defaultPlayer(uid, "小鎮管理員", "", "admin");
+      if (configured) {
+        const existing = await rtdbGet(`players/${uid}`, null).catch(() => null);
+        if (existing) profile = { ...profile, ...existing, role: "admin" };
+        else await rtdbSet(`players/${uid}`, profile).catch(() => {});
+      }
+      setAdminSessionCookie(res, signSession({ uid, role: "admin", displayName: profile.displayName }));
+      return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(profile) });
     }
-    if (!safeEqualStr(inputUser, adminUser) || !safeEqualStr(inputPass, adminPass)) {
-      return res.status(401).json({ ok: false, error: "管理員帳號或密碼錯誤" });
+    // 支援已核准之「教師」帳號登入管理後台（僅能操作指派的班級／學生）
+    if (configured && inputUser && inputPass) {
+      const tUid = emailToUid(inputUser);
+      const tStored = await rtdbGet(`players/${tUid}`, null).catch(() => null);
+      if (tStored && tStored.role === "teacher" && tStored.status === "approved" && verifyPassword(inputPass, tStored.passwordHash)) {
+        setAdminSessionCookie(res, signSession({
+          uid: tStored.uid,
+          role: "teacher",
+          displayName: tStored.displayName,
+          ver: Number(tStored.sessionVer || 0),
+        }));
+        return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(tStored) });
+      }
     }
-    const uid = `admin_${adminUser}`;
-    let profile = defaultPlayer(uid, "小鎮管理員", "", "admin");
-    if (configured) {
-      const existing = await rtdbGet(`players/${uid}`, null).catch(() => null);
-      if (existing) profile = { ...profile, ...existing, role: "admin" };
-      else await rtdbSet(`players/${uid}`, profile).catch(() => {});
-    }
-    // 管理後台登入寫入獨立的 tt_admin_session Cookie，不覆蓋前台測試中的學生帳號！
-    setAdminSessionCookie(res, signSession({ uid, role: "admin", displayName: profile.displayName }));
-    return res.status(200).json({ ok: true, configured, user: sanitizePublicPlayer(profile) });
+    return res.status(401).json({ ok: false, error: !adminPass ? "後端尚未設定 ADMIN_PASSWORD 或查無此教師帳號" : "帳號或密碼錯誤" });
   }
 
   if (!configured) {

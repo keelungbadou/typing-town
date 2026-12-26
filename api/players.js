@@ -4,6 +4,7 @@ import {
   defaultPlayer,
   getSession,
   getAdminSession,
+  getStaffCookieSession,
   hashPassword,
   isRtdbConfigured,
   isValidUid,
@@ -18,6 +19,15 @@ import {
 } from "./_firebase.js";
 import { containsProfanity } from "../js/profanity_filter.js";
 import { canViewerSeePlayer, getTownSettings, saveTownSettings, sanitizeSettings } from "./_settings.js";
+import {
+  canStaffManagePlayer,
+  canStaffSeeMail,
+  filterPlayersForStaff,
+  getVerifiedStaffContext,
+  normalizeAssignedClasses,
+  normalizeAssignedUids,
+  normalizeClassCode,
+} from "./_rbac.js";
 
 function usernameToUid(username) {
   return "u_" + crypto.createHash("sha256").update(String(username).toLowerCase().trim()).digest("hex").slice(0, 16);
@@ -269,13 +279,57 @@ export default async function handler(req, res) {
         });
       }
 
+      if (url.searchParams.get("admin_mail") === "1") {
+        res.setHeader("Cache-Control", "private, no-store");
+        const staff = await getVerifiedStaffContext(req);
+        if (!staff.ok) {
+          return res.status(staff.status || 403).json({ ok: false, error: staff.error || "需要管理員或教師權限" });
+        }
+        const rawMail = (await rtdbGet("mail", {})) || {};
+        const byUid = Object.fromEntries(list.map((p) => [p.uid, p]));
+        const messages = [];
+        for (const [boxUid, box] of Object.entries(rawMail)) {
+          if (!box || typeof box !== "object") continue;
+          for (const [mailId, m] of Object.entries(box)) {
+            if (!m || typeof m !== "object") continue;
+            const entry = {
+              id: m.id || mailId,
+              boxUid,
+              fromUid: String(m.fromUid || ""),
+              fromName: String(m.fromName || byUid[m.fromUid]?.displayName || "未知寄件人"),
+              fromClass: String(m.fromClass || byUid[m.fromUid]?.className || ""),
+              toUid: String(m.toUid || boxUid),
+              toName: String(m.toName || byUid[m.toUid || boxUid]?.displayName || "未知收件人"),
+              toClass: String(m.toClass || byUid[m.toUid || boxUid]?.className || ""),
+              message: String(m.message || ""),
+              createdAt: Number(m.createdAt || 0),
+              read: Boolean(m.read),
+              isNotice: Boolean(m.isNotice || String(m.fromUid || "").startsWith("notice_") || String(m.fromUid || "").startsWith("admin_")),
+              flagged: Boolean(m.flagged || containsProfanity(String(m.message || ""))),
+            };
+            if (canStaffSeeMail(staff, entry, byUid)) {
+              messages.push(entry);
+            }
+          }
+        }
+        messages.sort((a, b) => b.createdAt - a.createdAt);
+        return res.status(200).json({ ok: true, mail: messages.slice(0, 600), profanityEnabled: true });
+      }
+
       if (wantAdmin) {
         res.setHeader("Cache-Control", "private, no-store");
-        const adm = getAdminSession(req);
-        if (!adm) {
-          return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const staff = await getVerifiedStaffContext(req);
+        if (!staff.ok) {
+          return res.status(staff.status || 403).json({ ok: false, error: staff.error || "需要管理員或教師權限" });
         }
-        return res.status(200).json({ ok: true, players: list, settings });
+        const visiblePlayers = staff.role === "admin" ? list : filterPlayersForStaff(staff, list);
+        return res.status(200).json({
+          ok: true,
+          players: visiblePlayers,
+          settings: staff.role === "admin" ? settings : { classLangMode: settings.classLangMode },
+          staffRole: staff.role,
+          staffProfile: staff,
+        });
       }
 
       const publicBoard = list
@@ -322,7 +376,7 @@ export default async function handler(req, res) {
     if (req.method === "POST") {
       const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
       const action = String(body.action || "save_self");
-      const sess = action.startsWith("admin_") ? (getAdminSession(req) || getSession(req)) : getSession(req);
+      const sess = action.startsWith("admin_") ? (getStaffCookieSession(req) || getSession(req)) : getSession(req);
       if (!sess) return res.status(401).json({ ok: false, error: "尚未登入" });
 
       if (action === "admin_save_settings") {
@@ -379,9 +433,9 @@ export default async function handler(req, res) {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
         const targetUid = String(body.uid || "").trim();
         const status = ["approved", "pending", "rejected"].includes(body.status) ? body.status : "";
-        if (!targetUid || !isValidUid(targetUid) || !status) return res.status(400).json({ ok: false, error: "參數錯誤" });
+        if (!targetUid || !isValidUid(targetUid) || targetUid.startsWith("admin_") || !status) return res.status(400).json({ ok: false, error: "參數錯誤" });
         const existing = await rtdbGet(`players/${targetUid}`, null);
-        if (!existing) return res.status(404).json({ ok: false, error: "找不到此帳號" });
+        if (!existing || existing.role === "admin") return res.status(404).json({ ok: false, error: "找不到此帳號" });
         const patch = { status, updatedAt: Date.now() };
         if (status !== "approved") patch.sessionVer = Number(existing.sessionVer || 0) + 1;
         await rtdbSet(`players/${targetUid}`, patch, "PATCH");
@@ -393,8 +447,13 @@ export default async function handler(req, res) {
         const uids = Array.isArray(body.uids) ? body.uids.map(String).filter(isValidUid).slice(0, 1000) : [];
         const status = ["approved", "pending", "rejected"].includes(body.status) ? body.status : "";
         if (!uids.length || !status) return res.status(400).json({ ok: false, error: "參數錯誤" });
+        const allMap = (await rtdbGet("players", {})) || {};
         for (const uid of uids) {
-          await rtdbSet(`players/${uid}`, { status, updatedAt: Date.now() }, "PATCH");
+          const ex = allMap[uid];
+          if (!ex || uid.startsWith("admin_") || ex.role === "admin") continue;
+          const patch = { status, updatedAt: Date.now() };
+          if (status !== "approved") patch.sessionVer = Number(ex.sessionVer || 0) + 1;
+          await rtdbSet(`players/${uid}`, patch, "PATCH");
         }
         return res.status(200).json({ ok: true });
       }
@@ -423,8 +482,12 @@ export default async function handler(req, res) {
           const uid = usernameToUid(uname);
           const rowPass = String(row?.password || "").trim();
           if (existingMap[uid]) {
-            if (!allowUpdate || existingMap[uid].role === "admin") {
+            if (!allowUpdate || existingMap[uid].role === "admin" || existingMap[uid].role === "teacher") {
               skipped++;
+              continue;
+            }
+            if (rowPass && rowPass.length < 4) {
+              errors.push(`${uname}: 密碼至少需要 4 碼`);
               continue;
             }
             const patch = { updatedAt: Date.now() };
@@ -482,8 +545,10 @@ export default async function handler(req, res) {
         const entries = Object.entries(data.players).slice(0, 1000);
         let restoredPlayers = 0;
         let restoredMailBoxes = 0;
+        const existingAll = (await rtdbGet("players", {})) || {};
         for (const [uid, pObj] of entries) {
           if (!isValidUid(uid) || uid.startsWith("admin_") || !pObj || typeof pObj !== "object" || pObj.role === "admin") continue;
+          if (existingAll[uid]?.role === "teacher") continue;
           await rtdbSet(`players/${uid}`, { ...pObj, uid, updatedAt: Date.now() });
           restoredPlayers++;
         }
@@ -491,7 +556,11 @@ export default async function handler(req, res) {
           const mailEntries = Object.entries(data.mail).slice(0, 1000);
           for (const [uid, box] of mailEntries) {
             if (!isValidUid(uid) || !box || typeof box !== "object" || Array.isArray(box)) continue;
-            await rtdbSet(`mail/${uid}`, box);
+            const cleanBox = {};
+            for (const [mid, mObj] of Object.entries(box)) {
+              if (/^m_\d+_[a-f0-9]{6}$/.test(mid) && mObj && typeof mObj === "object") cleanBox[mid] = mObj;
+            }
+            await rtdbSet(`mail/${uid}`, cleanBox);
             restoredMailBoxes++;
           }
         }
@@ -515,7 +584,8 @@ export default async function handler(req, res) {
       }
 
       if (action === "admin_reset_password") {
-        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const staff = await getVerifiedStaffContext(req);
+        if (!staff.ok) return res.status(staff.status || 403).json({ ok: false, error: staff.error || "權限不足" });
         const targetUid = String(body.uid || "").trim();
         const newPass = String(body.newPassword || "").trim();
         if (!targetUid || !isValidUid(targetUid) || targetUid.startsWith("admin_")) {
@@ -526,13 +596,193 @@ export default async function handler(req, res) {
         }
         const existing = await rtdbGet(`players/${targetUid}`, null);
         if (!existing || existing.role === "admin") {
-          return res.status(404).json({ ok: false, error: "找不到這位學生帳號" });
+          return res.status(404).json({ ok: false, error: "找不到此帳號" });
+        }
+        if (!canStaffManagePlayer(staff, existing)) {
+          return res.status(403).json({ ok: false, error: "你只能重設所管理班級／學生的密碼！" });
         }
         await rtdbSet(`players/${targetUid}`, {
           passwordHash: hashPassword(newPass),
           sessionVer: Number(existing.sessionVer || 0) + 1,
           updatedAt: Date.now(),
         }, "PATCH");
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === "admin_set_role") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const targetUid = String(body.uid || "").trim();
+        const nextRole = ["student", "teacher"].includes(body.role) ? body.role : "";
+        if (!targetUid || !isValidUid(targetUid) || targetUid.startsWith("admin_") || !nextRole) {
+          return res.status(400).json({ ok: false, error: "參數錯誤" });
+        }
+        const existing = await rtdbGet(`players/${targetUid}`, null);
+        if (!existing || existing.role === "admin") {
+          return res.status(404).json({ ok: false, error: "找不到此帳號" });
+        }
+        const patch = {
+          role: nextRole,
+          assignedClasses: nextRole === "teacher" ? normalizeAssignedClasses(body.assignedClasses) : [],
+          assignedStudentUids: nextRole === "teacher" ? normalizeAssignedUids(body.assignedStudentUids) : [],
+          updatedAt: Date.now(),
+        };
+        if (existing.role !== nextRole) {
+          patch.sessionVer = Number(existing.sessionVer || 0) + 1;
+        }
+        await rtdbSet(`players/${targetUid}`, patch, "PATCH");
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === "admin_create_teacher") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const uname = String(body.username || "").trim().toLowerCase();
+        const displayName = String(body.displayName || "").trim().slice(0, 20);
+        const pass = String(body.password || "").trim();
+        const reservedAdm = String(process.env.ADMIN_USERNAME || "admin").trim().toLowerCase();
+        if (!uname || !/^[a-z0-9_.@-]{3,40}$/.test(uname) || uname === reservedAdm || uname.startsWith("admin_")) {
+          return res.status(400).json({ ok: false, error: "教師帳號不可使用保留名稱，且需 3～40 碼英數" });
+        }
+        if (displayName && containsProfanity(displayName)) {
+          return res.status(400).json({ ok: false, error: "教師名稱含有不雅字眼" });
+        }
+        if (pass.length < 6) return res.status(400).json({ ok: false, error: "教師密碼至少需要 6 碼" });
+        const uid = usernameToUid(uname);
+        const exists = await rtdbGet(`players/${uid}`, null);
+        if (exists) return res.status(409).json({ ok: false, error: "此帳號已存在" });
+        const teacherRec = {
+          ...defaultPlayer(uid, displayName || uname, uname, "teacher"),
+          status: "approved",
+          passwordHash: hashPassword(pass),
+          assignedClasses: normalizeAssignedClasses(body.assignedClasses),
+          assignedStudentUids: normalizeAssignedUids(body.assignedStudentUids),
+          hideFromPublic: true,
+        };
+        await rtdbSet(`players/${uid}`, teacherRec);
+        return res.status(200).json({ ok: true, uid, teacher: sanitizePublicPlayer(teacherRec) });
+      }
+
+      if (action === "admin_set_student_class") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const uids = Array.isArray(body.uids)
+          ? body.uids.map(String).filter(isValidUid).slice(0, 500)
+          : (body.uid && isValidUid(body.uid) ? [String(body.uid)] : []);
+        const className = normalizeClassCode(body.className);
+        if (!uids.length || !className) return res.status(400).json({ ok: false, error: "請選擇學生並輸入有效班級代碼" });
+        const allMap = (await rtdbGet("players", {})) || {};
+        let count = 0;
+        for (const uid of uids) {
+          const ex = allMap[uid];
+          if (!ex || uid.startsWith("admin_") || ex.role === "admin" || ex.role === "teacher") continue;
+          const patch = { className, updatedAt: Date.now() };
+          if (uids.length === 1 && body.seatNo !== undefined) {
+            patch.seatNo = String(body.seatNo || "").trim().slice(0, 10);
+          }
+          await rtdbSet(`players/${uid}`, patch, "PATCH");
+          count += 1;
+        }
+        return res.status(200).json({ ok: true, count });
+      }
+
+      if (action === "admin_batch_reward") {
+        const staff = await getVerifiedStaffContext(req);
+        if (!staff.ok) return res.status(staff.status || 403).json({ ok: false, error: staff.error || "權限不足" });
+        const uids = Array.isArray(body.uids) ? body.uids.map(String).filter(isValidUid).slice(0, 500) : [];
+        const rawC = Number(body.coins);
+        const rawE = Number(body.energy);
+        const addCoins = Number.isFinite(rawC) ? Math.max(0, Math.min(2000, Math.floor(rawC))) : 0;
+        const addEnergy = Number.isFinite(rawE) ? Math.max(0, Math.min(100, Math.floor(rawE))) : 0;
+        if (!uids.length || (addCoins <= 0 && addEnergy <= 0)) {
+          return res.status(400).json({ ok: false, error: "請選擇學生並填入有效獎勵數量" });
+        }
+        const allMap = (await rtdbGet("players", {})) || {};
+        let updated = 0;
+        const tasks = [];
+        for (const uid of uids) {
+          const target = allMap[uid];
+          if (!target || !canStaffManagePlayer(staff, target)) continue;
+          const maxE = Math.max(50, Math.min(200, Number(target.maxEnergy) || 100));
+          tasks.push(() => rtdbSet(`players/${uid}`, {
+            coins: Math.max(0, Math.floor(Number(target.coins || 0))) + addCoins,
+            energy: Math.max(0, Math.min(maxE, Math.floor(Number(target.energy ?? 100)) + addEnergy)),
+            updatedAt: Date.now(),
+          }, "PATCH"));
+          updated += 1;
+        }
+        for (let i = 0; i < tasks.length; i += 15) {
+          await Promise.all(tasks.slice(i, i + 15).map((fn) => fn()));
+        }
+        return res.status(200).json({ ok: true, updated });
+      }
+
+      if (action === "admin_send_notice") {
+        const staff = await getVerifiedStaffContext(req);
+        if (!staff.ok) return res.status(staff.status || 403).json({ ok: false, error: staff.error || "權限不足" });
+        const message = String(body.message || "").trim().slice(0, 200);
+        if (!message) return res.status(400).json({ ok: false, error: "請輸入通知內容" });
+        if (containsProfanity(message)) return res.status(400).json({ ok: false, error: "內容含有不雅字眼，請修改後再發送" });
+        const hasUidFilter = Array.isArray(body.uids) && body.uids.length > 0;
+        const uids = hasUidFilter ? body.uids.map(String).filter(isValidUid).slice(0, 500) : [];
+        if (hasUidFilter && !uids.length) {
+          return res.status(400).json({ ok: false, error: "選取的收件人無效，請重新選取" });
+        }
+        const targetClass = normalizeClassCode(body.className);
+        if (!hasUidFilter && !targetClass) {
+          return res.status(400).json({ ok: false, error: "請指定發送班級或勾選學生" });
+        }
+        const allMap = (await rtdbGet("players", {})) || {};
+        const targets = Object.values(allMap).filter((p) => {
+          if (!p || p.role !== "student" || p.status !== "approved") return false;
+          if (!canStaffManagePlayer(staff, p)) return false;
+          if (hasUidFilter) return uids.includes(p.uid);
+          if (targetClass !== "ALL") return normalizeClassCode(p.className) === targetClass;
+          return true;
+        });
+        if (!targets.length) return res.status(400).json({ ok: false, error: "找不到符合條件的收件學生" });
+        const fromLabel = staff.role === "admin" ? "📢 管理員公告" : `👩‍🏫 ${staff.displayName}`;
+        const fromCls = staff.role === "admin" ? "全校" : (targetClass && targetClass !== "ALL" ? targetClass : (staff.assignedClasses[0] || "教師"));
+        let sent = 0;
+        const tasks = targets.map((rec) => async () => {
+          const mailId = `m_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+          await rtdbSet(`mail/${rec.uid}/${mailId}`, {
+            id: mailId,
+            fromUid: staff.uid,
+            fromName: fromLabel.slice(0, 40),
+            fromClass: fromCls,
+            toUid: rec.uid,
+            toName: formatPublicLabel(rec).slice(0, 40),
+            toClass: String(rec.className || "").trim(),
+            message,
+            isNotice: true,
+            flagged: false,
+            createdAt: Date.now(),
+            read: false,
+          });
+          sent += 1;
+        });
+        for (let i = 0; i < tasks.length; i += 15) {
+          await Promise.all(tasks.slice(i, i + 15).map((fn) => fn()));
+        }
+        return res.status(200).json({ ok: true, sent });
+      }
+
+      if (action === "admin_delete_mail") {
+        const staff = await getVerifiedStaffContext(req);
+        if (!staff.ok) return res.status(staff.status || 403).json({ ok: false, error: staff.error || "權限不足" });
+        const boxUid = String(body.boxUid || "").trim();
+        const mailId = String(body.mailId || "").trim();
+        if (!isValidUid(boxUid) || !/^m_\d+_[a-f0-9]{6}$/.test(mailId)) {
+          return res.status(400).json({ ok: false, error: "無效的信件參數" });
+        }
+        if (staff.role !== "admin") {
+          const mailRec = await rtdbGet(`mail/${boxUid}/${mailId}`, null);
+          if (!mailRec) return res.status(404).json({ ok: false, error: "找不到該信件" });
+          const targetRec = await rtdbGet(`players/${boxUid}`, null);
+          const isFlagged = Boolean(mailRec.flagged || containsProfanity(String(mailRec.message || "")));
+          if (!isFlagged || !targetRec || !canStaffManagePlayer(staff, targetRec)) {
+            return res.status(403).json({ ok: false, error: "教師僅可刪除所管理學生的疑似不雅警示信件" });
+          }
+        }
+        await rtdbSet(`mail/${boxUid}/${mailId}`, null, "DELETE");
         return res.status(200).json({ ok: true });
       }
 
@@ -568,11 +818,15 @@ export default async function handler(req, res) {
       }
 
       if (action === "admin_update") {
-        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const staff = await getVerifiedStaffContext(req);
+        if (!staff.ok) return res.status(staff.status || 403).json({ ok: false, error: staff.error || "權限不足" });
         const targetUid = String(body.uid || "").trim();
         if (!targetUid || !isValidUid(targetUid)) return res.status(400).json({ ok: false, error: "缺少有效 uid" });
         const existing = await rtdbGet(`players/${targetUid}`, null);
         if (!existing) return res.status(404).json({ ok: false, error: "找不到此帳號" });
+        if (!canStaffManagePlayer(staff, existing)) {
+          return res.status(403).json({ ok: false, error: "無權修改其他班級的學生資料" });
+        }
         const maxE = Math.max(50, Math.min(200, Number(existing.maxEnergy) || 100));
         const patch = {
           xp: Math.max(0, Math.floor(Number(body.xp) || 0)),
@@ -585,9 +839,11 @@ export default async function handler(req, res) {
       }
 
       if (action === "admin_refill_all") {
-        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const staff = await getVerifiedStaffContext(req);
+        if (!staff.ok) return res.status(staff.status || 403).json({ ok: false, error: staff.error || "權限不足" });
         const allMap = (await rtdbGet("players", {})) || {};
-        for (const uid of Object.keys(allMap)) {
+        for (const [uid, p] of Object.entries(allMap)) {
+          if (!p || !canStaffManagePlayer(staff, p)) continue;
           await rtdbSet(`players/${uid}`, { energy: 100, updatedAt: Date.now() }, "PATCH");
         }
         return res.status(200).json({ ok: true });

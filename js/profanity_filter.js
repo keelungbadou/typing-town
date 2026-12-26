@@ -510,25 +510,56 @@ function normalizeLeet(text) {
 }
 
 // ==========================================
-// 預先建立正規化字典
-// ==========================================
-const NORMALIZED_PROFANITY_LIST = [
-  ...new Set(PROFANITY_LIST.map(normalizeText).filter(Boolean)),
+// 易誤擋之短英文縮寫／詞根改採單詞邊界 \b 比對；科學／教學詞加入白名單放行
+const SAFE_EDU_WHITELIST = ["不完全變態", "完全變態", "變態發育", "變態反應", "屎殼郎", "沙雕"];
+const SUBSTRING_EXCLUDES = new Set([
+  "wth", "ffs", "kys", "wtf", "gtfo", "omfg", "fml", "dumb", "prick", "fuk", "shit",
+  "sb", "gy", "jb", "tmd", "cnm", "nmsl", "mlgb", "變態", "沙雕", "屎",
+]);
+const EXTRA_ZH_PROFANITY = [
+  // 注音諧音
+  "ㄍㄋㄋ", "ㄍㄢˋ", "ㄎㄠˋ", "ㄐㄅ", "ㄌㄐ", "ㄊㄇㄉ", "ㄘㄠˋ", "ㄅㄧˇ",
+  // 高頻髒話與簡體
+  "他媽的", "她媽的", "草泥馬", "趕羚羊", "甘霖娘", "乾你娘", "臥槽", "我操",
+  "靠盃", "靠背", "干你", "雞白", "你媽的", "去你的",
+  // 暴力威脅／自傷／霸凌
+  "快去死", "該死", "殺了你", "打死你", "揍死你", "自殺", "跳樓", "割腕",
+  "死胖子", "醜八怪", "神經病", "不要臉", "滾開",
 ];
 
-// ==========================================
-// 公開函式
-// 外部呼叫方式保持不變
-// ==========================================
-const WORD_BOUNDARY_EN = /\b(cum|ass|slut|dick|cock|fuck|shit|bitch|kys)\b/i;
+const NORMALIZED_PROFANITY_LIST = [
+  ...new Set([...PROFANITY_LIST, ...EXTRA_ZH_PROFANITY].map(normalizeText).filter((w) => w && !SUBSTRING_EXCLUDES.has(w))),
+];
+
+function foldRepeats(text) {
+  return text.replace(/([a-z])\1{2,}/g, "$1$1").replace(/(.)\1{3,}/g, "$1$1");
+}
+
+function foldRepeatsSingle(text) {
+  return text.replace(/([a-z])\1{2,}/g, "$1").replace(/(.)\1{3,}/g, "$1");
+}
+
+const WORD_BOUNDARY_EN = /\b(cum|ass|asses|slut|dick|cock|fuck|fucks|fucker|fucking|fucked|fuk|shit|shits|shitty|bitch|kys|wth|ffs|wtf|gtfo|omfg|fml|dumb|prick|tmd|cnm|nmsl|mlgb)\b/i;
 
 export function containsProfanity(text) {
   if (text == null || text === "") return false;
-  const rawLower = String(text).normalize("NFKC").toLowerCase();
-  if (WORD_BOUNDARY_EN.test(rawLower)) return true;
+  let rawLower = String(text).normalize("NFKC").toLowerCase();
+  for (const okTerm of SAFE_EDU_WHITELIST) {
+    rawLower = rawLower.split(okTerm).join("");
+  }
+  const leetRaw = normalizeLeet(rawLower);
+  const foldedRaw = foldRepeats(leetRaw);
+  const foldedSingleRaw = foldRepeatsSingle(leetRaw);
+  if (
+    WORD_BOUNDARY_EN.test(rawLower)
+    || WORD_BOUNDARY_EN.test(leetRaw)
+    || WORD_BOUNDARY_EN.test(foldedRaw)
+    || WORD_BOUNDARY_EN.test(foldedSingleRaw)
+  ) {
+    return true;
+  }
 
-  const cleanText = normalizeText(text);
-
+  let cleanText = normalizeText(rawLower);
   if (!cleanText) return false;
 
   // 第一層：一般正規化比對
@@ -536,12 +567,14 @@ export function containsProfanity(text) {
     return true;
   }
 
-  // 第二層：英文 Leetspeak 比對
+  // 第二層：英文 Leetspeak ＋ 重複字元折疊比對（同時涵蓋疊字保留雙字與單字）
   const leetText = normalizeLeet(cleanText);
-
+  const foldedText = foldRepeats(leetText);
+  const foldedSingleText = foldRepeatsSingle(leetText);
   if (
-    leetText !== cleanText
-    && NORMALIZED_PROFANITY_LIST.some((word) => leetText.includes(word))
+    (leetText !== cleanText && NORMALIZED_PROFANITY_LIST.some((word) => leetText.includes(word)))
+    || (foldedText !== leetText && NORMALIZED_PROFANITY_LIST.some((word) => foldedText.includes(word)))
+    || (foldedSingleText !== foldedText && NORMALIZED_PROFANITY_LIST.some((word) => foldedSingleText.includes(word)))
   ) {
     return true;
   }

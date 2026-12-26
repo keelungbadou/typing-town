@@ -138,9 +138,12 @@ export default async function handler(req, res) {
           id: mailId,
           fromUid: sess.uid,
           fromName: formatPublicLabel(sender).slice(0, 40),
+          fromClass: String(sender.className || "").trim(),
           toUid: recipient.uid,
           toName: formatPublicLabel(recipient).slice(0, 40),
+          toClass: String(recipient.className || "").trim(),
           message,
+          flagged: false,
           createdAt: Date.now(),
           read: false,
         };

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-  <title>管理後台 — 紙雕小鎮：打字物語</title>
+  <title>管理與教師後台 — 紙雕小鎮：打字物語</title>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#3d7a6e" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -13,6 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="reference/extracted/theme_tokens.css" />
   <link rel="stylesheet" href="css/admin_cap.css" />
+  <link rel="stylesheet" href="css/admin_v2.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -30,10 +31,10 @@
     .hidden { display: none !important; }
     .hand-title { font-family: 'Noto Serif TC', serif; font-weight: 900; letter-spacing: 0.02em; }
     .muted { color: var(--muted, #6c655d); font-size: 0.88rem; }
-    .adm-shell { width: 100%; max-width: none; margin: 0 auto; padding: 14px 16px 56px; box-sizing: border-box; }
+    .adm-shell { width: 100%; max-width: 1440px; margin: 0 auto; padding: 14px 16px 56px; box-sizing: border-box; }
     .adm-topbar {
       display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-      padding: 12px 18px; margin-bottom: 16px;
+      padding: 12px 18px; margin-bottom: 12px;
       background: rgba(255, 254, 250, 0.94); border: 1.5px solid var(--border);
       border-radius: 18px; box-shadow: var(--shadow);
     }
@@ -45,19 +46,19 @@
     .adm-topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .card {
       background: var(--surface, #fffefa); border: 1.5px solid var(--border);
-      border-radius: var(--radius, 20px); padding: 20px; box-shadow: var(--shadow);
+      border-radius: var(--radius, 20px); padding: 18px 20px; box-shadow: var(--shadow);
     }
     .card-header {
       display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 8px 14px; border-radius: 11px; font-weight: 600; font-size: 0.88rem;
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 8px 14px; border-radius: 11px; font-weight: 600; font-size: 0.86rem;
       cursor: pointer; text-decoration: none; border: 1.5px solid transparent; transition: all 0.14s ease;
       white-space: nowrap; flex-shrink: 0;
     }
-    .btn-sm { padding: 6px 12px; font-size: 0.83rem; border-radius: 9px; }
+    .btn-sm { padding: 6px 11px; font-size: 0.82rem; border-radius: 9px; }
     .btn-primary { background: var(--primary); color: #fffdf8; }
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-outline { background: #fffdf9; border-color: var(--border-strong); color: var(--text); }
@@ -70,103 +71,46 @@
     }
     .badge-warn { background: var(--warning-soft); color: #8c5a12; }
     .badge-err { background: var(--danger-soft); color: #a93b3b; }
+    .badge-blue { background: #e8f1ff; color: #1d4e89; }
 
-    /* Stats Grid */
-    .adm-stats-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px;
-    }
-    .adm-stat-tile {
-      background: var(--surface-alt); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
-    }
-    .adm-stat-lbl { font-size: 0.82rem; color: var(--muted); }
-    .adm-stat-val { font-size: 1.5rem; font-weight: 800; color: var(--primary); margin-top: 2px; }
-
-    /* User Card tweaks for typing town fields */
-    .adm-row-chk {
-      width: 17px;
-      height: 17px;
-      justify-self: center;
-      accent-color: var(--primary, #3d7a6e);
-      cursor: pointer;
-    }
-    .tt-uc-fields {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px;
-      font-size: 0.84rem; color: var(--muted);
-    }
-    .tt-uc-field {
-      display: inline-flex; align-items: center; gap: 4px;
-      background: #f8f4ec; border: 1px solid var(--border); border-radius: 8px; padding: 3px 7px;
-      white-space: nowrap;
-    }
-    .tt-uc-score {
-      display: inline-flex; align-items: center; gap: 6px;
-      background: #eef6f2; border: 1px solid rgba(58,125,107,0.28); border-radius: 8px; padding: 4px 10px;
-      font-size: 0.82rem; font-weight: 700; color: #1f5c4e; white-space: nowrap;
-    }
+    .adm-row-chk { width: 17px; height: 17px; justify-self: center; accent-color: var(--primary, #3d7a6e); cursor: pointer; }
+    .tt-uc-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.84rem; color: var(--muted); }
+    .tt-uc-field { display: inline-flex; align-items: center; gap: 4px; background: #f8f4ec; border: 1px solid var(--border); border-radius: 8px; padding: 3px 7px; white-space: nowrap; }
+    .tt-uc-score { display: inline-flex; align-items: center; gap: 6px; background: #eef6f2; border: 1px solid rgba(58,125,107,0.28); border-radius: 8px; padding: 4px 10px; font-size: 0.82rem; font-weight: 700; color: #1f5c4e; white-space: nowrap; }
     .tt-uc-score .sc-sep { opacity: 0.35; }
     .tt-uc-score .sc-total { color: #8a5308; }
-    .tt-uc-field input {
-      width: 78px; border: none; background: transparent; font-weight: 700; color: var(--text);
-      font-size: 0.88rem; outline: none;
-    }
-    .tt-uc-actions { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; justify-content: flex-end; position: relative; }
-    .tt-uc-vis {
-      display: inline-flex; align-items: center; gap: 4px;
-      padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border);
-      background: #f8f4ec; font-size: 0.82rem; font-weight: 700; color: var(--text);
-      cursor: pointer; white-space: nowrap; user-select: none;
-    }
+    .tt-uc-field input { width: 72px; border: none; background: transparent; font-weight: 700; color: var(--text); font-size: 0.88rem; outline: none; }
+    .tt-uc-vis { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); background: #f8f4ec; font-size: 0.82rem; font-weight: 700; color: var(--text); cursor: pointer; white-space: nowrap; user-select: none; }
     .tt-uc-vis input { width: 15px; height: 15px; margin: 0; cursor: pointer; }
     .tt-uc-vis.is-hidden { background: #fff1f2; border-color: #fda4af; color: #9f1239; }
     .tt-uc-more-wrap { position: relative; }
-    .tt-uc-more-btn { min-width: 34px; padding: 4px 8px; font-size: 1rem; line-height: 1; }
-    .tt-uc-menu {
-      position: absolute; right: 0; top: calc(100% + 5px); z-index: 40;
-      min-width: 142px; padding: 6px; border-radius: 12px;
-      background: #fffdf8; border: 1.5px solid var(--border-strong);
-      box-shadow: 0 12px 28px rgba(42, 34, 24, 0.2);
-      display: flex; flex-direction: column; gap: 4px;
-    }
+    .tt-uc-more-btn { min-width: 36px; padding: 4px 8px; font-size: 1rem; line-height: 1; }
     .tt-uc-menu .btn { width: 100%; justify-content: flex-start; white-space: nowrap; }
     .tt-uc-main { display: flex; flex-direction: column; min-width: 0; }
-    .tt-uc-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .tt-uc-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 
-    /* Curriculum Table */
     .adm-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .adm-table-wrap::before {
-      content: "← 左右滑動查看完整欄位 →";
-      display: none;
-      font-size: 0.78rem;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-    @media (max-width: 720px) {
-      .adm-table-wrap::before { display: block; }
-      .tt-uc-field input, .adm-input, .adm-select { font-size: 16px; }
-    }
-    table { width: 100%; border-collapse: collapse; min-width: 680px; margin-top: 6px; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; min-width: 600px; margin-top: 6px; }
+    th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
     th { background: var(--surface-alt); font-weight: 700; }
 
-    /* Settings Form */
-    .adm-form { display: grid; gap: 12px; max-width: 520px; }
-    .adm-form label { display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 4px; }
-    .adm-input, .adm-select {
-      width: 100%; padding: 9px 12px; border-radius: 10px;
-      border: 1.5px solid var(--border-strong); background: #fff; font-size: 0.92rem; color: var(--text);
+    .adm-form { display: grid; gap: 11px; max-width: 560px; }
+    .adm-form label { display: block; font-size: 0.84rem; font-weight: 700; margin-bottom: 4px; }
+    .adm-input, .adm-select, .adm-textarea {
+      width: 100%; padding: 8px 11px; border-radius: 10px;
+      border: 1.5px solid var(--border-strong); background: #fff; font-size: 0.9rem; color: var(--text); font-family: inherit;
     }
+    .adm-textarea { min-height: 86px; resize: vertical; }
 
-    /* Gate Overlay */
     .adm-gate {
       position: fixed; inset: 0; z-index: 90;
       background: rgba(40, 34, 28, 0.45); backdrop-filter: blur(5px);
       display: grid; place-items: center; padding: 16px;
     }
     .adm-gate-card {
-      width: min(410px, 100%); background: #fffdf8; border-radius: 22px; padding: 26px;
+      width: min(440px, 100%); background: #fffdf8; border-radius: 22px; padding: 24px;
       border: 2px solid var(--border); box-shadow: 0 22px 54px rgba(32, 26, 18, 0.28);
     }
-
     .adm-toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
       padding: 10px 18px; border-radius: 999px; background: rgba(46,52,64,.94); color: #fffdf8;
@@ -178,131 +122,72 @@
       background: rgba(46,52,64,.45); color: rgba(255,253,248,.92);
       font-family: ui-monospace, monospace; font-size: 0.72rem; pointer-events: none;
     }
-    /* Classroom Mode & Sandbox Settings */
-    .sb-card { margin-bottom: 14px; }
-    .sb-summary {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      cursor: pointer; list-style: none; flex-wrap: wrap;
-    }
-    .sb-summary::-webkit-details-marker { display: none; }
-    .sb-grid { display: grid; gap: 12px; margin-top: 12px; }
-    .sb-row {
-      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-      padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 12px; background: #fffdf8;
-    }
+    .sb-grid { display: grid; gap: 12px; }
+    .sb-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 12px; background: #fffdf8; }
     .sb-groups { display: grid; gap: 8px; }
-    .sb-group-card {
-      border: 1.5px solid var(--border); border-radius: 12px; padding: 10px 12px;
-      background: #fffdf8; display: grid; gap: 8px;
-    }
+    .sb-group-card { border: 1.5px solid var(--border); border-radius: 12px; padding: 10px 12px; background: #fffdf8; display: grid; gap: 8px; }
     .sb-group-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .sb-class-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .sb-cls-chip {
-      display: inline-flex; align-items: center; gap: 4px;
-      padding: 4px 9px; border: 1.5px solid var(--border); border-radius: 999px;
-      font-size: 0.82rem; font-weight: 600; background: #fffaf0; cursor: pointer; user-select: none;
-    }
-    .sb-cls-chip:has(input:checked) {
-      background: rgba(58,125,107,0.14); border-color: var(--primary); color: var(--primary-d);
-    }
+    .sb-cls-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 1.5px solid var(--border); border-radius: 999px; font-size: 0.82rem; font-weight: 600; background: #fffaf0; cursor: pointer; user-select: none; }
+    .sb-cls-chip:has(input:checked) { background: rgba(58,125,107,0.14); border-color: var(--primary); color: #21574c; }
     .sb-cls-chip input { margin: 0; accent-color: var(--primary); }
+    @media (max-width: 720px) {
+      .tt-uc-field input, .adm-input, .adm-select, .adm-textarea { font-size: 16px; }
+    }
   </style>
 </head>
 <body>
-  <!-- Admin Login Gate -->
+  <!-- Staff Login Gate (Admin & Teacher) -->
   <div id="adminGate" class="adm-gate">
     <div class="adm-gate-card">
-      <h1 class="hand-title" style="font-size:1.4rem; margin-bottom:6px;">🛠️ 紙雕小鎮・管理後台</h1>
-      <p class="muted" style="margin-bottom:14px;">請輸入管理員帳號與密碼</p>
+      <h1 class="hand-title" style="font-size:1.4rem; margin-bottom:6px;">🛠️ 紙雕小鎮・管理與教師後台</h1>
+      <p class="muted" style="margin-bottom:14px;">管理員或教師請輸入帳號密碼登入</p>
       <form id="gateForm" class="adm-form">
-        <input type="text" id="gateUser" class="adm-input" placeholder="管理員帳號" value="admin" required autocomplete="username" />
-        <input type="password" id="gatePass" class="adm-input" placeholder="管理員密碼" required autocomplete="current-password" autofocus />
+        <input type="text" id="gateUser" class="adm-input" placeholder="請輸入管理員或教師帳號" required autocomplete="username" autofocus />
+        <input type="password" id="gatePass" class="adm-input" placeholder="密碼" required autocomplete="current-password" />
         <div id="gateErr" class="badge badge-err hidden" style="display:block; padding:8px 11px; border-radius:9px; text-align:center;"></div>
-        <button type="submit" class="btn btn-primary" style="width:100%; padding:10px;">登入管理後台</button>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:10px;">登入後台</button>
         <a href="index.html" class="btn btn-outline" style="width:100%;">← 回到紙雕小鎮</a>
       </form>
     </div>
   </div>
 
-  <!-- Main CAP-style Admin Workspace -->
+  <!-- Main Workspace -->
   <div id="adminApp" class="adm-shell hidden">
     <header class="adm-topbar">
       <div class="adm-topbar-left">
         <div class="adm-logo">🏘️</div>
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <h1 class="hand-title" style="font-size:clamp(1rem, 4.5vw, 1.22rem);">紙雕小鎮・管理後台</h1>
-          <span id="admFpsBadge" class="badge" style="font-family:ui-monospace,monospace;" aria-label="FPS">-- FPS</span>
+        <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
+          <h1 class="hand-title" style="font-size:clamp(1rem, 4.2vw, 1.24rem);">紙雕小鎮・管理後台</h1>
+          <span id="admRoleBadge" class="adm-role-pill">👑 管理員</span>
         </div>
       </div>
       <div class="adm-topbar-actions">
-        <button type="button" class="btn btn-outline btn-sm" id="btnOpenCsvImport">⬆ 匯入 CSV 建帳號</button>
-        <button type="button" class="btn btn-outline btn-sm" id="btnExportCsv">⬇ 匯出 CSV</button>
-        <button type="button" class="btn btn-outline btn-sm" id="btnBackupJson" title="完整備份所有學生資料、密碼、背包、農田、佈置與信件">💾 備份 JSON</button>
-        <button type="button" class="btn btn-outline btn-sm" id="btnRestoreJson" title="從 JSON 備份檔還原學生資料">📂 還原 JSON</button>
-        <input type="file" id="restoreJsonInput" accept=".json,application/json" class="hidden" />
+        <button type="button" class="btn btn-outline btn-sm" id="btnRefreshAdmin">↻ 重新整理</button>
         <a href="index.html" class="btn btn-primary btn-sm">← 回到小鎮</a>
         <button type="button" class="btn btn-danger btn-sm" id="btnAdminLogout">登出</button>
       </div>
     </header>
 
-    <!-- Classroom Language Mode & Class Sandbox Isolation -->
-    <details class="card sb-card" id="townSettingsCard">
-      <summary class="sb-summary">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <h2 class="hand-title" style="font-size:1.05rem;">🌐 課堂語言模式與班級沙盒設定</h2>
-          <span id="settingsSummaryBadge" class="badge">自由選擇 · 沙盒關閉</span>
-        </div>
-        <span class="muted" style="font-size:0.82rem;">點此展開／收合 ▾</span>
-      </summary>
-      <div class="sb-grid">
-        <div class="sb-row">
-          <strong style="font-size:0.9rem;">🌐 課堂語言模式：</strong>
-          <select id="setClassLangMode" class="adm-input" style="width:auto; min-width:190px;">
-            <option value="free">自由選擇（英文 ×1.2 加成）</option>
-            <option value="bilingual">雙語輪替（每店第 3 句出英文）</option>
-            <option value="en_only">強制英文（鎖定英文＋中譯）</option>
-          </select>
-          <span class="muted" style="font-size:0.82rem;">切換後學生重新整理或進店即時套用</span>
-        </div>
+    <!-- Primary Tab Navigation -->
+    <nav class="adm-nav-tabs" role="tablist" aria-label="後台功能分頁">
+      <button type="button" role="tab" class="adm-nav-tab is-active" data-adm-tab="users">👥 學生與核准</button>
+      <button type="button" role="tab" class="adm-nav-tab" data-adm-tab="mail">📬 郵局訊息 <span id="admMailTabBadge" class="adm-tab-badge hidden">0</span></button>
+      <button type="button" role="tab" class="adm-nav-tab" data-adm-tab="teachers">👩‍🏫 教師與班級</button>
+      <button type="button" role="tab" class="adm-nav-tab" data-adm-tab="reports">📊 適性化分析</button>
+      <button type="button" role="tab" class="adm-nav-tab" data-adm-tab="settings" id="tabBtnSettings">⚙️ 設定與工具</button>
+    </nav>
 
-        <div class="sb-row" style="justify-content:space-between;">
-          <label style="display:inline-flex; align-items:center; gap:8px; font-weight:700; cursor:pointer;">
-            <input type="checkbox" id="setSandboxEnabled" style="width:17px; height:17px; accent-color:var(--primary);" />
-            <span>🛡️ 啟用班級沙盒隔離</span>
-          </label>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span class="muted" style="font-size:0.82rem;">未分組班級：</span>
-            <select id="setUnassignedMode" class="adm-input" style="width:auto; min-width:130px; padding:6px 10px;">
-              <option value="own_class">僅同班可見</option>
-              <option value="all_unassigned">未分組互通</option>
-              <option value="global">全校可見</option>
-            </select>
-          </div>
-        </div>
-
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <button type="button" class="btn btn-outline btn-sm" id="btnSandboxPresetGrade">⚡ 一鍵按年級分組</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnSandboxPresetClass">🏫 一鍵每班獨立</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnSandboxAddGroup">＋ 新增群組</button>
-          <span id="sandboxInfoMeta" class="muted" style="font-size:0.82rem;"></span>
-        </div>
-
-        <div id="sandboxGroupsList" class="sb-groups"></div>
-
-        <div style="display:flex; justify-content:flex-end; gap:8px;">
-          <button type="button" class="btn btn-primary btn-sm" id="btnSaveTownSettings">💾 儲存課堂與沙盒設定</button>
-        </div>
-      </div>
-    </details>
-
-    <!-- Account Approval & Student Progress -->
-    <div id="adminPaneUsers">
+    <!-- TAB 1: Users & Progress -->
+    <section id="adminPaneUsers">
+      <div id="admKpiStrip" class="adm-kpi-strip"></div>
       <div class="card admin-users-panel">
         <div class="card-header admin-users-header">
-          <h2 class="hand-title" style="text-wrap:balance;">註冊申請手動核准與學生進度</h2>
+          <h2 class="hand-title" style="font-size:1.12rem;">註冊核准與學生進度</h2>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-outline btn-sm" id="btnRefillAllEnergy">⚡ 全部補滿能量</button>
-            <button type="button" class="btn btn-outline btn-sm admin-refresh-btn" id="btnRefreshAdmin" style="display:inline-flex;align-items:center;gap:4px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg> 重新整理</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnOpenNoticeModal">📢 發送班級通知</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnRefillAllEnergy">⚡ 補滿能量</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnExportCsv">⬇ 匯出 CSV</button>
           </div>
         </div>
 
@@ -315,9 +200,33 @@
           </div>
           <div class="admin-search-box">
             <svg class="admin-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="search" id="adminUserSearchInput" class="admin-search-input" placeholder="搜尋姓名或帳號…" autocomplete="off" />
+            <input type="search" id="adminUserSearchInput" class="admin-search-input" placeholder="搜尋姓名、暱稱、帳號或座號…" autocomplete="off" />
             <button type="button" id="adminUserSearchClear" class="admin-search-clear hidden" aria-label="清除搜尋">✕</button>
           </div>
+        </div>
+
+        <div class="adm-adv-filters">
+          <select id="admFilterClass" class="adm-select" aria-label="篩選班級">
+            <option value="all">全部班級</option>
+          </select>
+          <select id="admFilterRole" class="adm-select" aria-label="篩選角色">
+            <option value="all">全部角色</option>
+            <option value="student">學生</option>
+            <option value="teacher">教師</option>
+            <option value="admin">管理員</option>
+          </select>
+          <select id="admSortBy" class="adm-select" aria-label="排序方式">
+            <option value="xp">排序：XP 高→低</option>
+            <option value="cpm">排序：中打速度 高→低</option>
+            <option value="acc">排序：正確率 低→高</option>
+            <option value="ind">排序：獨立率 低→高</option>
+            <option value="last">排序：最久未登入</option>
+            <option value="class">排序：班級／座號</option>
+          </select>
+          <button type="button" class="adm-quick-chip" data-quick-filter="idle7">🔴 7天未登入</button>
+          <button type="button" class="adm-quick-chip" data-quick-filter="lowEnergy">⚡ 低能量(&lt;20)</button>
+          <button type="button" class="adm-quick-chip" data-quick-filter="highHint">💡 高提示依賴</button>
+          <button type="button" class="adm-quick-chip" data-quick-filter="lowAcc">🎯 正確率&lt;90%</button>
         </div>
 
         <div id="adminBatchBar" class="admin-batch-bar">
@@ -336,12 +245,223 @@
             <div class="admin-batch-cluster">
               <button type="button" class="admin-batch-btn is-primary" data-batch-op="approve">✓ 核准</button>
               <button type="button" class="admin-batch-btn" data-batch-op="reject">拒絕</button>
-              <button type="button" class="admin-batch-btn is-danger" data-batch-op="delete">刪除</button>
+              <button type="button" class="admin-batch-btn" data-batch-op="reward">🎁 發獎勵</button>
+              <button type="button" class="admin-batch-btn" data-batch-op="notice">📢 寄通知</button>
+              <button type="button" class="admin-batch-btn" data-batch-op="class" id="btnBatchClass">🏫 改班級</button>
+              <button type="button" class="admin-batch-btn is-danger" data-batch-op="delete" id="btnBatchDelete">刪除</button>
             </div>
           </div>
         </div>
 
         <div id="adminUsersList" class="admin-users-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Post Office Mail Moderation -->
+    <section id="adminPaneMail" class="hidden">
+      <div class="card">
+        <div class="card-header">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <h2 class="hand-title" style="font-size:1.12rem;">📬 郵局寄信紀錄與監看</h2>
+            <span class="adm-mail-guard-pill">🛡️ 已啟用前後端不雅字眼、注音諧音與威脅詞過濾</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnMailNewNotice">📢 發送班級公告</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnReloadMail">↻ 重整信件</button>
+          </div>
+        </div>
+        <div class="adm-adv-filters">
+          <input type="search" id="admMailSearch" class="adm-input adm-mail-search" placeholder="搜尋寄件人、收件人或信件內容…" />
+          <select id="admMailClassFilter" class="adm-select">
+            <option value="all">全部班級</option>
+          </select>
+          <button type="button" class="adm-quick-chip" id="btnMailFlaggedOnly">⚠️ 僅看疑似不雅</button>
+          <button type="button" class="adm-quick-chip" id="btnMailHideNotices">隱藏官方公告</button>
+          <span id="admMailCountMeta" class="muted adm-mail-meta"></span>
+        </div>
+        <div id="admMailList" class="adm-mail-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Teachers & Class Assignments -->
+    <section id="adminPaneTeachers" class="hidden">
+      <div class="adm-split-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="hand-title" style="font-size:1.12rem;">👩‍🏫 教師帳號與班級指派</h2>
+          </div>
+          <div id="admTeachersList" style="display:grid; gap:10px;"></div>
+        </div>
+        <div class="card" id="admCreateTeacherCard">
+          <h3 class="hand-title" style="font-size:1.05rem; margin-bottom:10px;">＋ 新增教師帳號</h3>
+          <form id="createTeacherForm" class="adm-form" style="max-width:none;">
+            <div>
+              <label for="newTeacherUser">教師帳號（登入用）</label>
+              <input type="text" id="newTeacherUser" class="adm-input" placeholder="如：t601 或 teacher_lin" required />
+            </div>
+            <div>
+              <label for="newTeacherName">顯示姓名</label>
+              <input type="text" id="newTeacherName" class="adm-input" placeholder="如：林老師" required />
+            </div>
+            <div>
+              <label for="newTeacherPass">登入密碼（至少 4 碼）</label>
+              <input type="password" id="newTeacherPass" class="adm-input" placeholder="設定教師密碼" required />
+            </div>
+            <div>
+              <label>指派負責班級</label>
+              <div id="newTeacherClassChips" class="sb-class-chips"></div>
+              <input type="text" id="newTeacherExtraCls" class="adm-input" placeholder="或手動輸入班級（逗號分隔，如 601,602）" style="margin-top:6px; font-size:0.84rem;" />
+            </div>
+            <button type="submit" class="btn btn-primary">✓ 建立教師並啟用</button>
+          </form>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px;">
+        <h3 class="hand-title" style="font-size:1.05rem; margin-bottom:10px;">🏫 各班級總覽</h3>
+        <div id="admClassOverviewGrid" class="adm-class-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Adaptive AI Analysis Reports (會考網風格) -->
+    <section id="adminPaneReports" class="hidden">
+      <div class="card">
+        <div class="adm-report-toolbar">
+          <div class="adm-report-seg" role="tablist">
+            <button type="button" class="is-active" data-rep-scope="class">🏫 班級綜合報告</button>
+            <button type="button" data-rep-scope="student">👤 個人診斷報告</button>
+          </div>
+          <select id="repClassSelect" class="adm-select adm-rep-sel"></select>
+          <select id="repStudentSelect" class="adm-select adm-rep-sel hidden"></select>
+          <button type="button" class="btn btn-primary btn-sm" id="btnGenerateAiReport">✨ 產生／更新 AI 分析報告</button>
+          <button type="button" class="btn btn-outline btn-sm adm-no-print" id="btnPrintReport">🖨️ 列印／另存 PDF</button>
+          <button type="button" class="btn btn-outline btn-sm adm-no-print" id="btnDownloadReportHtml">⬇ 下載 HTML</button>
+        </div>
+        <div id="admReportBody">
+          <div class="muted" style="text-align:center; padding:34px 12px;">選擇班級或學生後，點擊上方「✨ 產生／更新 AI 分析報告」。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: Settings & Tools (Admin Only) -->
+    <section id="adminPaneSettings" class="hidden">
+      <div class="adm-tools-grid">
+        <div class="adm-tool-card">
+          <div>
+            <h3 class="hand-title" style="font-size:1rem;">⬆ 匯入 CSV 建帳號</h3>
+            <p class="muted" style="font-size:0.83rem; margin-top:4px;">支援批次建立或更新學生帳號、密碼、班級與座號。</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnOpenCsvImport">開啟匯入視窗</button>
+        </div>
+        <div class="adm-tool-card">
+          <div>
+            <h3 class="hand-title" style="font-size:1rem;">💾 完整 JSON 備份</h3>
+            <p class="muted" style="font-size:0.83rem; margin-top:4px;">匯出所有帳號、密碼雜湊、城鎮進度、農田與信件。</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="btnBackupJson">下載備份檔</button>
+        </div>
+        <div class="adm-tool-card">
+          <div>
+            <h3 class="hand-title" style="font-size:1rem;">📂 還原 JSON 備份</h3>
+            <p class="muted" style="font-size:0.83rem; margin-top:4px;">從先前備份的 JSON 檔還原學生與信箱資料。</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="btnRestoreJson">選擇檔案還原</button>
+          <input type="file" id="restoreJsonInput" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+
+      <div class="card" id="townSettingsCard">
+        <div class="card-header">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h2 class="hand-title" style="font-size:1.08rem;">🌐 課堂語言模式與班級沙盒設定</h2>
+            <span id="settingsSummaryBadge" class="badge">自由選擇 · 沙盒關閉</span>
+          </div>
+        </div>
+        <div class="sb-grid">
+          <div class="sb-row">
+            <strong style="font-size:0.9rem;">🌐 課堂語言模式：</strong>
+            <select id="setClassLangMode" class="adm-input" style="width:auto; min-width:190px;">
+              <option value="free">自由選擇（英文 ×1.2 加成）</option>
+              <option value="bilingual">雙語輪替（每店第 3 句出英文）</option>
+              <option value="en_only">強制英文（鎖定英文＋中譯）</option>
+            </select>
+            <span class="muted" style="font-size:0.82rem;">切換後學生重新整理或進店即時套用</span>
+          </div>
+
+          <div class="sb-row" style="justify-content:space-between;">
+            <label style="display:inline-flex; align-items:center; gap:8px; font-weight:700; cursor:pointer;">
+              <input type="checkbox" id="setSandboxEnabled" style="width:17px; height:17px; accent-color:var(--primary);" />
+              <span>🛡️ 啟用班級沙盒隔離</span>
+            </label>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="muted" style="font-size:0.82rem;">未分組班級：</span>
+              <select id="setUnassignedMode" class="adm-input" style="width:auto; min-width:130px; padding:6px 10px;">
+                <option value="own_class">僅同班可見</option>
+                <option value="all_unassigned">未分組互通</option>
+                <option value="global">全校可見</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-outline btn-sm" id="btnSandboxPresetGrade">⚡ 一鍵按年級分組</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnSandboxPresetClass">🏫 一鍵每班獨立</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnSandboxAddGroup">＋ 新增群組</button>
+            <span id="sandboxInfoMeta" class="muted" style="font-size:0.82rem;"></span>
+          </div>
+
+          <div id="sandboxGroupsList" class="sb-groups"></div>
+
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveTownSettings">💾 儲存課堂與沙盒設定</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Send Class / Student Notice Modal -->
+  <div id="noticeModal" class="adm-gate hidden">
+    <div class="adm-gate-card" style="width:min(480px, 100%);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 class="hand-title" style="font-size:1.15rem;">📢 發送郵局公告／提醒信</h2>
+        <button type="button" class="btn btn-outline btn-sm" id="btnCloseNoticeModal">✕</button>
+      </div>
+      <div class="adm-form" style="max-width:none;">
+        <div>
+          <label for="noticeClassSelect">發送對象</label>
+          <select id="noticeClassSelect" class="adm-select"></select>
+        </div>
+        <div>
+          <label for="noticeMsgInput">訊息內容（<span id="noticeCharCount">0</span>/200 字，自動檢查不雅字眼）</label>
+          <div class="adm-tpl-row">
+            <button type="button" class="adm-tpl-chip" data-notice-tpl="各位同學好！今天記得完成 3 局雙倍原料練習喔，加油！">課前暖身</button>
+            <button type="button" class="adm-tpl-chip" data-notice-tpl="老師看到你好幾天沒來小鎮逛逛了，回來採集原料、蓋棟新建築吧！">久未登入關懷</button>
+            <button type="button" class="adm-tpl-chip" data-notice-tpl="這週試著少按提示鈕，靠自己把句子打完，正確率會更穩定喔！">減少提示鼓勵</button>
+            <button type="button" class="adm-tpl-chip" data-notice-tpl="本週任務：挑戰英語商業港完成 3 句英文打字，領取雙倍原料！">英文週挑戰</button>
+          </div>
+          <textarea id="noticeMsgInput" class="adm-textarea" maxlength="200" placeholder="例：各位同學早安，本週請完成 3 局雙倍原料挑戰喔！"></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn btn-outline btn-sm" id="btnCancelNotice">取消</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnSendNoticeConfirm">📨 立即寄出</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assign Teacher Individual Students Modal -->
+  <div id="teacherAssignModal" class="adm-gate hidden">
+    <div class="adm-gate-card" style="width:min(620px, 100%); max-height:86dvh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 class="hand-title" id="taModalTitle" style="font-size:1.12rem;">指派教師個別學生</h2>
+        <button type="button" class="btn btn-outline btn-sm" id="btnCloseTaModal">✕</button>
+      </div>
+      <p class="muted" style="margin-bottom:8px;">除了整班指派外，也可額外勾選跨班個別學生。</p>
+      <input type="search" id="taStudentSearch" class="adm-input" placeholder="搜尋學生姓名或班級…" style="margin-bottom:8px;" />
+      <div id="taStudentPicker" class="adm-stu-picker"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button type="button" class="btn btn-outline btn-sm" id="btnCancelTaModal">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnSaveTaModal">💾 儲存學生指派</button>
       </div>
     </div>
   </div>
@@ -355,7 +475,7 @@
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
         <p class="muted" style="margin:0;">
-          支援格式：<code>帳號,密碼,班級,座號</code>（<code>密碼</code> 留空則套用下方預設規則；<code>班級</code> 可選填或從檔名自動解析；UTF-8 BOM 自動處理，已存在的帳號會略過）
+          支援格式：<code>帳號,密碼,班級,座號</code>（<code>密碼</code> 留空則套用下方預設規則；<code>班級</code> 可選填或從檔名自動解析；UTF-8 BOM 自動處理）
         </p>
         <button type="button" class="btn btn-outline btn-sm" id="btnDownloadCsvTemplate" style="white-space:nowrap;">⬇ 下載 CSV 範本</button>
       </div>
@@ -399,6 +519,7 @@
   </div>
 
   <div id="admToast" class="adm-toast hidden"></div>
+  <span id="admFpsBadge" class="tt-version-badge" style="right:92px;" aria-label="FPS">-- FPS</span>
   <div id="versionBadge" class="tt-version-badge"></div>
   <script type="module" src="js/admin.js"></script>
 </body>
