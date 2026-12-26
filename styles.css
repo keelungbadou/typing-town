@@ -9933,11 +9933,13 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
 }
 #authOverlay#authOverlay#authOverlay .tt-auth-title {
+  font-family: "Noto Serif TC", "Noto Sans TC", serif !important;
   font-weight: 900 !important;
 }
 #authOverlay#authOverlay#authOverlay .tt-tab,
 #authOverlay#authOverlay#authOverlay .tt-btn-primary {
-  font-weight: 800 !important;
+  font-family: "Noto Serif TC", "Noto Sans TC", serif !important;
+  font-weight: 900 !important;
 }
 .tt-auth-backdrop {
   backdrop-filter: blur(6px);
