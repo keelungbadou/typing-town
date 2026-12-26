@@ -112,6 +112,7 @@ export function showRichTooltip(anchorEl, payload) {
       `).join("")}</div>`
     : "";
 
+  pop.classList.toggle("is-wide", Boolean(payload.wide));
   pop.innerHTML = `
     <div class="tt-rt-head">
       <div class="tt-rt-title-wrap">
@@ -123,7 +124,7 @@ export function showRichTooltip(anchorEl, payload) {
     </div>
     ${tagsHtml}
     ${kvHtml}
-    ${sectionsHtml}
+    <div class="tt-rt-sections">${sectionsHtml}</div>
     ${payload.footer ? `<div class="tt-rt-foot">${esc(payload.footer)}</div>` : ""}
   `;
 

@@ -123,10 +123,7 @@
           </div>
           <span id="hudMenuBadge" class="tt-menu-caret">☰</span>
         </button>
-        <div class="tt-player-town-row">
-          <button type="button" id="btnOpenTownPlanner" class="tt-tp-hud-btn tt-player-town-btn" title="開啟城鎮中心（城鎮資訊、科技樹、建設、世界地圖、商船活動、競技場、圖鑑名片、換料市集、任務、背包、衣櫥）">📊 城鎮中心 <span class="tt-tp-hud-tax">+12🪙/回</span></button>
-          <div id="hudBuffRow" class="tt-buff-row hidden"></div>
-        </div>
+        <button type="button" id="btnOpenTownPlanner" class="tt-tp-hud-btn tt-player-town-btn" title="開啟城鎮中心（城鎮資訊、科技樹、建設、世界地圖、商船活動、競技場、圖鑑名片、換料市集、任務、背包、衣櫥）"><span class="tt-tp-hud-lbl">📊 城鎮中心</span><span class="tt-tp-hud-meta"><span class="tt-tp-hud-tax">+12🪙/回</span><span id="hudBuffRow" class="tt-buff-row hidden"></span></span></button>
       </div>
 
       <div id="playerMenuPopover" class="tt-player-popover hidden" role="menu">
@@ -520,41 +517,71 @@
   </div>
 
   <!-- Auth / Login Gate -->
-  <div id="authOverlay" class="tt-modal-backdrop">
-    <div class="tt-modal-card tt-auth-card">
-      <div class="tt-brand">
-        <div class="tt-brand-ico">🏘️</div>
-        <div>
-          <h1 class="hand-title">紙雕小鎮：<wbr><span style="white-space:nowrap;">打字物語</span></h1>
+  <div id="authOverlay" class="tt-modal-backdrop tt-auth-backdrop">
+    <div class="tt-modal-card tt-auth-card tt-auth-hero">
+      <div class="tt-auth-banner">
+        <div class="tt-brand-ico tt-auth-emblem">🏘️</div>
+        <h1 class="tt-auth-title">紙雕小鎮：打字物語</h1>
+        <p class="tt-auth-tagline">打字採集學科原料・打造跨學科 3D 知識城鎮</p>
+        <div class="tt-auth-pills" aria-hidden="true">
+          <span>🌿 翡翠生態鎮</span>
+          <span>⚓ 英語商業港</span>
+          <span>📐 數學幾何城</span>
         </div>
       </div>
 
-      <div class="tt-auth-tabs">
-        <button type="button" id="tabGuest" class="tt-tab active">試玩</button>
-        <button type="button" id="tabLogin" class="tt-tab">登入</button>
-        <button type="button" id="tabRegister" class="tt-tab">申請註冊</button>
-      </div>
-
-      <form id="authForm" class="tt-form" autocomplete="off">
-        <input type="text" id="authDisplayName" class="hidden" placeholder="學生姓名／暱稱" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
-        <input type="text" id="authEmail" name="tt_acct_nocache" class="hidden" placeholder="帳號" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-autocomplete="none" data-lpignore="true" data-form-type="other" />
-        <div id="authPasswordWrap" class="tt-pw-wrap hidden">
-          <input type="password" id="authPassword" name="tt_pw_nocache" placeholder="密碼（至少 6 字）" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-form-type="other" />
-          <button type="button" id="btnToggleAuthPw" class="tt-pw-eye-btn" aria-label="顯示密碼" aria-pressed="false" title="顯示／隱藏密碼">
-            <svg class="tt-eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
-            <svg class="tt-eye-off hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
-          </button>
+      <div class="tt-auth-body">
+        <div class="tt-auth-tabs">
+          <button type="button" id="tabGuest" class="tt-tab active">試玩</button>
+          <button type="button" id="tabLogin" class="tt-tab">登入</button>
+          <button type="button" id="tabRegister" class="tt-tab">申請註冊</button>
         </div>
-        <div id="guestBox" class="tt-guest-box">
-          <input type="text" id="guestNickname" maxlength="16" placeholder="輸入試玩暱稱…" autocomplete="off" autocapitalize="off" spellcheck="false" />
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <p class="tt-guest-note" style="text-align:left; text-wrap:balance;">免帳號，進度存於這台電腦</p>
-            <button type="button" id="btnClearGuestSaves" class="tt-guest-clear-btn" title="刪掉這台電腦上的試玩紀錄">刪掉試玩紀錄</button>
+
+        <form id="authForm" class="tt-form" autocomplete="off">
+          <input type="text" id="authDisplayName" class="hidden" placeholder="學生姓名／暱稱" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+          <input type="text" id="authEmail" name="tt_acct_nocache" class="hidden" placeholder="帳號" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-autocomplete="none" data-lpignore="true" data-form-type="other" />
+          <div id="authPasswordWrap" class="tt-pw-wrap hidden">
+            <input type="password" id="authPassword" name="tt_pw_nocache" placeholder="密碼（至少 6 字）" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-form-type="other" />
+            <button type="button" id="btnToggleAuthPw" class="tt-pw-eye-btn" aria-label="顯示密碼" aria-pressed="false" title="顯示／隱藏密碼">
+              <svg class="tt-eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="tt-eye-off hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </button>
           </div>
+          <div id="guestBox" class="tt-guest-box">
+            <input type="text" id="guestNickname" maxlength="16" placeholder="輸入試玩暱稱…" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <p class="tt-guest-note" style="text-align:left; text-wrap:balance;">免帳號，進度存於這台電腦</p>
+              <button type="button" id="btnClearGuestSaves" class="tt-guest-clear-btn" title="刪掉這台電腦上的試玩紀錄">刪掉試玩紀錄</button>
+            </div>
+          </div>
+          <div id="authError" class="tt-form-error hidden"></div>
+          <button type="submit" id="btnAuthSubmit" class="tt-btn-primary tt-btn-full">先玩玩看（存在這台電腦）</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- What's New Prompt for Returning Players -->
+  <div id="whatsNewModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="小鎮改版新功能通知">
+    <div class="tt-modal-card tt-wn-card">
+      <div class="tt-modal-head">
+        <h2 class="hand-title">🎉 紙雕小鎮全新改版！</h2>
+        <button type="button" id="btnCloseWhatsNew" class="tt-icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <p class="tt-wn-lead">小鎮加入了許多超好玩的新功能，快來看看新版「遊戲介紹」吧：</p>
+      <ul class="tt-wn-list">
+        <li><b>三大 9×6 知識城鎮</b>：生態鎮、英語港、數學城，打字採集原料自由建城收稅。</li>
+        <li><b>全新城鎮中心</b>：左側統一管理「主要／世界／個人」，內含統計圖表與互動科技樹。</li>
+        <li><b>3D 建設與外圍裝飾</b>：搬遷、升星、開墾迷霧，還能自費在 9×6 格線外擺樹和街燈。</li>
+        <li><b>更多挑戰</b>：商船收購、秘境探險、知識競技場、夜間照明與校長巡堂！</li>
+      </ul>
+      <div class="tt-wn-foot">
+        <label class="tt-wn-chk"><input type="checkbox" id="chkWhatsNewDismiss" /> 不再提示</label>
+        <div class="tt-wn-btns">
+          <button type="button" id="btnWhatsNewLater" class="tt-btn tt-btn-ghost">知道了</button>
+          <button type="button" id="btnWhatsNewGuide" class="tt-btn-primary">📖 查看新遊戲介紹</button>
         </div>
-        <div id="authError" class="tt-form-error hidden"></div>
-        <button type="submit" id="btnAuthSubmit" class="tt-btn-primary tt-btn-full">先玩玩看（存在這台電腦）</button>
-      </form>
+      </div>
     </div>
   </div>
 

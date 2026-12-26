@@ -6675,7 +6675,14 @@ async function enterTownWithProfile(p) {
   }
   setTimeout(() => {
     if (!profile.seenGuide) openGuideModal(0);
-    else handleDailyCheckIn();
+    else {
+      handleDailyCheckIn();
+      try {
+        if (localStorage.getItem("tt_whats_new_v2_dismissed") !== "1" && (Number(profile.xp || 0) > 0 || profile.seenGuide)) {
+          $("whatsNewModal")?.classList.remove("hidden");
+        }
+      } catch {}
+    }
   }, 650);
   if (sessionStorage.getItem("tt_reenter_fs") === "1") {
     try { sessionStorage.removeItem("tt_reenter_fs"); } catch {}
@@ -6714,11 +6721,29 @@ const GUIDE_STOPS = [
     cam: [0, 4.0, -4.0, 92],
   },
   {
-    title: "📊 城鎮中心・小鎮機能總樞紐",
+    title: "📊 城鎮中心・全新雙欄總樞紐",
     tag: "核心功能",
-    desc: "城鎮資訊、科技樹、3D 建設、任務、背包、衣櫥、時間切換、世界地圖、商船活動、競技場、圖鑑名片與換料市集都在右上「📊 城鎮中心」；農田可直接走去主小鎮四周種植！",
+    desc: "左側「主要／世界／個人」一鍵切換：城鎮資訊、互動科技樹、3D 建設、世界地圖、商船活動、知識競技場、圖鑑名片、換料市集、任務、背包、衣櫥與日夜切換！",
     cam: [0, 4.0, -4.0, 92],
     spotlight: "#btnOpenTownPlanner",
+  },
+  {
+    title: "🌍 三大 9×6 知識城鎮",
+    tag: "全新玩法",
+    desc: "依序開拓「翡翠生態鎮 → 英語商業港 → 數學幾何城」！點螢幕左右「‹ / ›」隨時穿梭，每座分鎮有獨特的生態鏈、S-V-O 句型商店街與幾何分數配平規則。",
+    cam: [0, 4.0, -4.0, 92],
+  },
+  {
+    title: "🌳 科技樹與 3D 建設裝飾",
+    tag: "建城升級",
+    desc: "在「科技樹」追蹤一～三階路線（點 ? 看規則），點節點直達 3D 建造！除了蓋樓、升星與開墾迷霧，還能自費在 9×6 外圍空地擺樹、街燈與裝飾（每人最多 60 件，刪除退 50%）。",
+    cam: [0, 4.0, -4.0, 92],
+  },
+  {
+    title: "⛵ 商船・探險・競技場與夜燈",
+    tag: "挑戰與事件",
+    desc: "每日可跑商船、接限時委託、闖 5 層秘境探險或進競技場練五科拿原料；夜晚記得擺街燈／吊燈照明，還要小心吉古拉來襲、掉河自救與校長突擊巡堂喔！",
+    cam: [0, 4.0, -4.0, 92],
   },
   stopGuideLandmark("townhall", "🏛️ 市政廳", "小鎮市政廳｜熊博士", "在這裡跟熊博士聊天學生活禮儀，也能看每日任務領取學科原料與 XP 喔！", 38),
   stopGuideLandmark("bakery", "🥐 麵包店", "香香麵包店｜奶霜兔", "想回能量就來找奶霜兔買麵包（打出商品名字），還會學營養小知識！", 36),
@@ -8827,7 +8852,8 @@ async function init() {
   initRichTooltip();
   registerRichTip("tt_dist_3d_guide", () => {
     const isV = Boolean(visitingPlayer);
-    const dist = getDistrictExact(active3DWorldView);
+    const viewedId = (isTownPlannerOpen() ? getTownPlannerViewTarget() : "") || active3DWorldView || "plaza";
+    const dist = viewedId === "plaza" ? null : getDistrictExact(viewedId);
     const did = dist?.districtId || "plaza";
     const DESIGN_NOTES = {
       science_ecosystem_v1: {
@@ -8859,14 +8885,15 @@ async function init() {
         steps: [
           "1. 使用 WASD／方向鍵（或手機搖桿）散步，走近建築按 Enter 互動與打字採集原料",
           "2. 點螢幕左右兩側的「‹ / ›」按鈕切換至三大 9×6 知識城鎮（生態鎮、英語港、數學城）",
-          "3. 從「📊 城鎮中心」掌握全鎮稅收圖表、資源樹狀圖、科技樹、商船活動與競技場",
+          "3. 從「📊 城鎮中心」掌握全鎮統計圖表、資源樹狀圖、科技樹、商船活動與競技場",
         ],
       },
     };
     const info = DESIGN_NOTES[did] || DESIGN_NOTES.plaza;
     return {
       icon: "🗺️",
-      title: dist ? `${dist.districtName}・完整玩法與設計` : "紙雕小鎮・完整玩法導覽",
+      wide: true,
+      title: dist ? `${dist.districtName}・完整玩法與設計` : "紙雕主小鎮・完整玩法導覽",
       badge: isV ? "參觀模式" : (did === "plaza" ? "主基地" : "9×6 知識城鎮"),
       sections: isV
         ? [
@@ -8881,6 +8908,19 @@ async function init() {
       footer: dist?.districtSubtitle ? `✨ 本鎮主題：${dist.districtSubtitle}` : "✨ 每天前 3 局打字享 2× 雙倍學科原料採集！",
     };
   });
+  const closeWhatsNew = () => {
+    if ($("chkWhatsNewDismiss")?.checked) {
+      try { localStorage.setItem("tt_whats_new_v2_dismissed", "1"); } catch {}
+    }
+    $("whatsNewModal")?.classList.add("hidden");
+  };
+  $("btnCloseWhatsNew")?.addEventListener("click", closeWhatsNew);
+  $("btnWhatsNewLater")?.addEventListener("click", closeWhatsNew);
+  $("btnWhatsNewGuide")?.addEventListener("click", () => {
+    closeWhatsNew();
+    openGuideModal(0);
+  });
+
   bindEvents();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
