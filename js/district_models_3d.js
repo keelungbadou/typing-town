@@ -1685,17 +1685,298 @@
         case "bld_math_lib": built = buildMiniLibrary("#9e7430", "#f5ecd8", "#8f6528", 751); grp.add(built); break;
         case "bld_math_bank": built = buildMiniBank("#e0b248", "#fcf6e6", "#8c6528", 761); grp.add(built); break;
         case "bld_golden_citadel": {
-          // 👑 黃金幾何聖殿：八角階梯神殿＋金字塔頂＋懸浮緩旋金色八面體！
-          const s1 = P3.prismFold(P2.shape.ngon(8, 2.28), { h: 0.55, roof: "flat", center: true, paper, seed: 791, print: printOpts, paints: { wall: (P) => P.fill("#dfd0b2"), roof: (P) => P.fill("#f0e3c6") } });
-          const s2 = P3.prismFold(P2.shape.ngon(8, 1.72), { h: 2.35, roof: "pyramid", roofH: 2.0, center: true, paper, seed: 792, print: printOpts, paints: { wall: paintPencilHouseWall(P2, { wall: "#faf0d8", trim: "#a87c32", archDoor: true, stories: 1 }), roof: paintPencilRoof(P2, "#cfa042", 5) } });
-          s2.position.y = 0.52;
-          const halo = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.08, 6, 20), pMat("#f2c854"));
-          halo.rotation.x = Math.PI / 2; halo.position.y = 5.35;
-          const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), pMat("#ffd45c"));
-          gem.position.y = 5.55; gem.castShadow = true;
-          gem.userData.spinAxis = "y";
-          spinners.push(gem);
-          grp.add(s1, s2, halo, gem);
+          // 👑 黃金幾何聖殿（對照 bld_golden_citadel.webp 精修）：
+          // 暖米石造方形露台＋八角古典柱式雙層殿堂＋左右對稱陽台翼樓＋肋條黃金穹頂與採光小圓亭＋前庭緩旋渾天儀
+          const INK = "#5a3e20";
+          const mkEdge = (geo, thr = 26, op = 0.38) => new THREE.LineSegments(
+            new THREE.EdgesGeometry(geo, thr),
+            new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: op })
+          );
+          const mkTex = (baseHex, hiHex, loHex, seed = 31, extra = null) => {
+            const cv = document.createElement("canvas");
+            cv.width = 256; cv.height = 256;
+            const g = cv.getContext("2d");
+            const gr = g.createLinearGradient(0, 0, 0, 256);
+            gr.addColorStop(0, hiHex); gr.addColorStop(0.55, baseHex); gr.addColorStop(1, loHex);
+            g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+            let s = seed;
+            const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+            for (let i = 0; i < 80; i++) {
+              g.fillStyle = i % 2 === 0 ? "rgba(255,252,240,0.12)" : "rgba(110,84,48,0.08)";
+              g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 8 + rnd() * 26, 0, Math.PI * 2); g.fill();
+            }
+            if (extra) extra(g, rnd);
+            const tex = new THREE.CanvasTexture(cv);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+          };
+
+          const creamTex = mkTex("#f3ebd8", "#fbf6ea", "#e2d4b8", 211, (g, rnd) => {
+            for (let i = 0; i < 420; i++) {
+              g.fillStyle = i % 3 === 0 ? "rgba(255,253,246,0.18)" : "rgba(120,96,62,0.08)";
+              g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 0.8 + rnd() * 2.0, 0, Math.PI * 2); g.fill();
+            }
+          });
+          const plazaTex = mkTex("#ece2cc", "#f6efe0", "#d8c7aa", 241, (g, rnd) => {
+            for (let i = 0; i < 520; i++) {
+              g.fillStyle = i % 2 === 0 ? "rgba(255,252,244,0.16)" : "rgba(110,86,52,0.07)";
+              g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 0.8 + rnd() * 1.9, 0, Math.PI * 2); g.fill();
+            }
+          });
+          const goldTex = mkTex("#e3b94f", "#f6dd82", "#bc8f2d", 223);
+          const leadGlassTex = mkTex("#768285", "#94a0a3", "#525c5e", 233, (g) => {
+            g.strokeStyle = "rgba(42,46,48,0.45)"; g.lineWidth = 2;
+            for (let i = -256; i < 512; i += 28) {
+              g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 256, 256); g.stroke();
+              g.beginPath(); g.moveTo(i + 256, 0); g.lineTo(i, 256); g.stroke();
+            }
+          });
+
+          const creamMat = new THREE.MeshLambertMaterial({ map: creamTex, normalMap: paper?.normalMap || null });
+          const plazaMat = new THREE.MeshLambertMaterial({ map: plazaTex, normalMap: paper?.normalMap || null });
+          const ivoryTrimMat = pMat("#e8dcc4", 0.14);
+          const ivoryCapMat = pMat("#dcd0b6", 0.16);
+          const goldMat = new THREE.MeshLambertMaterial({ map: goldTex, normalMap: paper?.normalMap || null });
+          const goldTrimMat = pMat("#dfba54", 0.10);
+          const goldBrightMat = pMat("#f0cf6a", 0.10);
+          const glassWinMat = new THREE.MeshLambertMaterial({ map: leadGlassTex });
+          const nightWinMat = new THREE.MeshBasicMaterial({ color: "#ffe392", transparent: true, opacity: 0.0, depthWrite: false });
+
+          // 1) 方形暖象牙石造露台基座（擴大前庭以獨立矗立渾天儀！）
+          const PLINTH_H = 0.34;
+          const platGeo = new THREE.BoxGeometry(4.12, PLINTH_H, 4.38);
+          const plat = new THREE.Mesh(platGeo, ivoryCapMat);
+          plat.position.set(0, PLINTH_H * 0.5, 0.22); plat.castShadow = true; plat.receiveShadow = true;
+          const platEdge = mkEdge(platGeo, 25, 0.42); platEdge.position.copy(plat.position);
+          const topTileGeo = new THREE.BoxGeometry(4.06, 0.05, 4.32);
+          const topTile = new THREE.Mesh(topTileGeo, plazaMat);
+          topTile.position.set(0, PLINTH_H + 0.02, 0.22); topTile.receiveShadow = true;
+          grp.add(plat, platEdge, topTile);
+
+          // Helper：象牙白石雕尖拱鉛條玻璃窗（金邊細收！）
+          const mkArchWindow = (w = 0.44, h = 0.72, depth = 0.08) => {
+            const wg = new THREE.Group();
+            const fBox = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, h * 0.68, depth), ivoryTrimMat);
+            fBox.position.y = h * 0.34;
+            const fArch = new THREE.Mesh(new THREE.CylinderGeometry((w + 0.12) * 0.5, (w + 0.12) * 0.5, depth, 10), ivoryTrimMat);
+            fArch.rotation.x = Math.PI / 2; fArch.position.y = h * 0.68;
+            const pBox = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.66, depth + 0.02), glassWinMat);
+            pBox.position.y = h * 0.33;
+            const pArch = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.5, w * 0.5, depth + 0.02, 10), glassWinMat);
+            pArch.rotation.x = Math.PI / 2; pArch.position.y = h * 0.66;
+            const nw = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, h * 0.76, depth + 0.03), nightWinMat);
+            nw.position.y = h * 0.40; nw.userData.isDistrictWindowGlow = true;
+            const barV = new THREE.Mesh(new THREE.BoxGeometry(0.028, h * 0.94, depth + 0.03), ivoryTrimMat);
+            barV.position.y = h * 0.47;
+            const barH = new THREE.Mesh(new THREE.BoxGeometry(w * 0.98, 0.028, depth + 0.03), ivoryTrimMat);
+            barH.position.y = h * 0.48;
+            wg.add(fBox, fArch, pBox, pArch, nw, barV, barH);
+            return wg;
+          };
+
+          // Helper：淺凹象牙白盲拱壁龕（補齊正面下層壁面古典韻律！）
+          const mkBlindArch = (w = 0.30, h = 0.74) => {
+            const bg = new THREE.Group();
+            const fBox = new THREE.Mesh(new THREE.BoxGeometry(w + 0.07, h * 0.70, 0.045), ivoryTrimMat);
+            fBox.position.y = h * 0.35;
+            const fArch = new THREE.Mesh(new THREE.CylinderGeometry((w + 0.07) * 0.5, (w + 0.07) * 0.5, 0.045, 10), ivoryTrimMat);
+            fArch.rotation.x = Math.PI / 2; fArch.position.y = h * 0.70;
+            const recess = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.66, 0.052), pMat("#dfd3bc"));
+            recess.position.y = h * 0.33;
+            const rArch = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.5, w * 0.5, 0.052, 10), pMat("#dfd3bc"));
+            rArch.rotation.x = Math.PI / 2; rArch.position.y = h * 0.66;
+            bg.add(fBox, fArch, recess, rArch);
+            return bg;
+          };
+
+          // 2) 下層八角主殿（象牙白石雕壁柱＋細金簷口線！）
+          const Y0 = PLINTH_H + 0.045;
+          const R_LOW = 1.48, H_LOW = 1.18, ROT_OCT = Math.PI / 8;
+          const lowGeo = new THREE.CylinderGeometry(R_LOW, R_LOW, H_LOW, 8);
+          const lowBody = new THREE.Mesh(lowGeo, creamMat);
+          lowBody.rotation.y = ROT_OCT; lowBody.position.set(0, Y0 + H_LOW * 0.5, -0.14);
+          lowBody.castShadow = true; lowBody.receiveShadow = true;
+          const lowEdge = mkEdge(lowGeo, 24, 0.36); lowEdge.rotation.y = ROT_OCT; lowEdge.position.copy(lowBody.position);
+          const lowCorniceGeo = new THREE.CylinderGeometry(R_LOW * 1.045, R_LOW * 1.02, 0.11, 8);
+          const lowCornice = new THREE.Mesh(lowCorniceGeo, ivoryTrimMat);
+          lowCornice.rotation.y = ROT_OCT; lowCornice.position.set(0, Y0 + H_LOW + 0.04, -0.14);
+          const lowGoldLine = new THREE.Mesh(new THREE.CylinderGeometry(R_LOW * 1.05, R_LOW * 1.05, 0.035, 8), goldTrimMat);
+          lowGoldLine.rotation.y = ROT_OCT; lowGoldLine.position.set(0, Y0 + H_LOW + 0.08, -0.14);
+          const lowCEdge = mkEdge(lowCorniceGeo, 25, 0.38); lowCEdge.rotation.y = ROT_OCT; lowCEdge.position.copy(lowCornice.position);
+          grp.add(lowBody, lowEdge, lowCornice, lowGoldLine, lowCEdge);
+
+          const apothemLow = R_LOW * Math.cos(ROT_OCT);
+          for (let i = 0; i < 8; i++) {
+            const aCorner = (i / 8) * Math.PI * 2 + ROT_OCT;
+            const pil = new THREE.Mesh(new THREE.BoxGeometry(0.14, H_LOW + 0.02, 0.14), ivoryTrimMat);
+            pil.position.set(Math.sin(aCorner) * (R_LOW + 0.01), Y0 + H_LOW * 0.5, -0.14 + Math.cos(aCorner) * (R_LOW + 0.01));
+            pil.rotation.y = aCorner;
+            grp.add(pil);
+            const aFace = (i / 8) * Math.PI * 2;
+            if (i === 1 || i === 2 || i === 6 || i === 7) continue;
+            if (i === 0) {
+              // 正面下層三座優雅盲拱壁龕（忠實致敬原畫！）
+              [-0.36, 0, 0.36].forEach((ox) => {
+                const ba = mkBlindArch(0.26, 0.72);
+                ba.position.set(ox, Y0 + 0.10, -0.14 + apothemLow + 0.015);
+                grp.add(ba);
+              });
+              continue;
+            }
+            const w = mkArchWindow(0.46, 0.80, 0.08);
+            w.position.set(Math.sin(aFace) * (apothemLow + 0.02), Y0 + 0.08, -0.14 + Math.cos(aFace) * (apothemLow + 0.02));
+            w.rotation.y = aFace;
+            grp.add(w);
+          }
+
+          // 3) 左右對稱古典翼樓＋象牙白露台＋完整三面環繞雕花護欄！
+          [-1, 1].forEach((side) => {
+            const wing = new THREE.Group();
+            wing.position.set(side * 1.18, Y0, 0.02);
+            wing.rotation.y = side * 0.42;
+            const WW = 1.06, WD = 1.28;
+            const wGeo = new THREE.BoxGeometry(WW, H_LOW + 0.02, WD);
+            const wBody = new THREE.Mesh(wGeo, creamMat);
+            wBody.position.y = (H_LOW + 0.02) * 0.5; wBody.castShadow = true; wBody.receiveShadow = true;
+            const wEdge = mkEdge(wGeo, 24, 0.36); wEdge.position.copy(wBody.position);
+            const fw = mkArchWindow(0.46, 0.82, 0.08);
+            fw.position.set(0, 0.10, WD * 0.5 + 0.01);
+            const sw = mkArchWindow(0.44, 0.78, 0.08);
+            sw.position.set(side * (WW * 0.5 + 0.01), 0.10, 0); sw.rotation.y = side * Math.PI / 2;
+            // 象牙石屋頂平台＋細金邊線條
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(WW + 0.10, 0.08, WD + 0.10), ivoryCapMat);
+            cap.position.y = H_LOW + 0.05;
+            const capGold = new THREE.Mesh(new THREE.BoxGeometry(WW + 0.12, 0.028, WD + 0.12), goldTrimMat);
+            capGold.position.y = H_LOW + 0.085;
+            wing.add(wBody, wEdge, fw, sw, cap, capGold);
+
+            // 完整三面環繞雕花石欄（前側 ＋ 外側 ＋ 後側）
+            const railH = 0.24, rY = H_LOW + 0.10;
+            const frontRail = new THREE.Mesh(new THREE.BoxGeometry(WW + 0.08, 0.052, 0.075), ivoryTrimMat);
+            frontRail.position.set(0, rY + railH, WD * 0.5 + 0.01);
+            const backRail = frontRail.clone(); backRail.position.z = -(WD * 0.5 + 0.01);
+            const outerRail = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.052, WD + 0.08), ivoryTrimMat);
+            outerRail.position.set(side * (WW * 0.5 + 0.01), rY + railH, 0);
+            wing.add(frontRail, backRail, outerRail);
+            for (let bx = -0.40; bx <= 0.41; bx += 0.20) {
+              [WD * 0.5 + 0.01, -(WD * 0.5 + 0.01)].forEach((bz) => {
+                const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, railH, 6), ivoryTrimMat);
+                sp.position.set(bx, rY + railH * 0.5, bz);
+                wing.add(sp);
+              });
+            }
+            for (let bz = -0.46; bz <= 0.47; bz += 0.23) {
+              const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, railH, 6), ivoryTrimMat);
+              sp.position.set(side * (WW * 0.5 + 0.01), rY + railH * 0.5, bz);
+              wing.add(sp);
+            }
+            [[-WW * 0.5, -WD * 0.5], [WW * 0.5, -WD * 0.5], [-WW * 0.5, WD * 0.5], [WW * 0.5, WD * 0.5]].forEach(([px, pz]) => {
+              const post = new THREE.Mesh(new THREE.BoxGeometry(0.10, railH + 0.10, 0.10), ivoryTrimMat);
+              post.position.set(px, rY + railH * 0.52, pz);
+              const capB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.12), goldTrimMat);
+              capB.position.set(px, rY + railH + 0.06, pz);
+              wing.add(post, capB);
+            });
+            grp.add(wing);
+          });
+
+          // 4) 上層八角採光鼓樓（象牙白壁柱＋細金簷線）
+          const Y_DRUM = Y0 + H_LOW + 0.08;
+          const R_DRUM = 1.18, H_DRUM = 0.84;
+          const drumGeo = new THREE.CylinderGeometry(R_DRUM, R_DRUM, H_DRUM, 8);
+          const drum = new THREE.Mesh(drumGeo, creamMat);
+          drum.rotation.y = ROT_OCT; drum.position.set(0, Y_DRUM + H_DRUM * 0.5, -0.14);
+          drum.castShadow = true; drum.receiveShadow = true;
+          const drumEdge = mkEdge(drumGeo, 24, 0.34); drumEdge.rotation.y = ROT_OCT; drumEdge.position.copy(drum.position);
+          const drumCapGeo = new THREE.CylinderGeometry(R_DRUM * 1.06, R_DRUM * 1.02, 0.12, 8);
+          const drumCap = new THREE.Mesh(drumCapGeo, ivoryTrimMat);
+          drumCap.rotation.y = ROT_OCT; drumCap.position.set(0, Y_DRUM + H_DRUM + 0.04, -0.14);
+          const drumGold = new THREE.Mesh(new THREE.CylinderGeometry(R_DRUM * 1.07, R_DRUM * 1.07, 0.04, 8), goldTrimMat);
+          drumGold.rotation.y = ROT_OCT; drumGold.position.set(0, Y_DRUM + H_DRUM + 0.09, -0.14);
+          const drumCEdge = mkEdge(drumCapGeo, 25, 0.38); drumCEdge.rotation.y = ROT_OCT; drumCEdge.position.copy(drumCap.position);
+          grp.add(drum, drumEdge, drumCap, drumGold, drumCEdge);
+
+          const apothemDrum = R_DRUM * Math.cos(ROT_OCT);
+          for (let i = 0; i < 8; i++) {
+            const aCorner = (i / 8) * Math.PI * 2 + ROT_OCT;
+            const pil = new THREE.Mesh(new THREE.BoxGeometry(0.11, H_DRUM + 0.02, 0.11), ivoryTrimMat);
+            pil.position.set(Math.sin(aCorner) * (R_DRUM + 0.01), Y_DRUM + H_DRUM * 0.5, -0.14 + Math.cos(aCorner) * (R_DRUM + 0.01));
+            pil.rotation.y = aCorner;
+            grp.add(pil);
+            const aFace = (i / 8) * Math.PI * 2;
+            const dw = mkArchWindow(0.36, 0.58, 0.07);
+            dw.position.set(Math.sin(aFace) * (apothemDrum + 0.02), Y_DRUM + 0.10, -0.14 + Math.cos(aFace) * (apothemDrum + 0.02));
+            dw.rotation.y = aFace;
+            grp.add(dw);
+          }
+
+          // 5) 璀璨黃金大穹頂（主直肋優雅＋橫環縮細 60%＋圓潤小洋蔥燈亭）
+          const Y_DOME = Y_DRUM + H_DRUM + 0.11;
+          const R_DOME = 1.16;
+          const domeGeo = new THREE.SphereGeometry(R_DOME, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.50);
+          const dome = new THREE.Mesh(domeGeo, goldMat);
+          dome.scale.set(1, 1.06, 1); dome.position.set(0, Y_DOME, -0.14); dome.castShadow = true;
+          grp.add(dome);
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2 + ROT_OCT;
+            const rib = new THREE.Mesh(new THREE.TorusGeometry(R_DOME + 0.008, 0.032, 6, 20, Math.PI), goldBrightMat);
+            rib.scale.set(1, 1.06, 1);
+            rib.rotation.y = a;
+            rib.position.set(0, Y_DOME, -0.14);
+            grp.add(rib);
+          }
+          [0.36, 0.72].forEach((latY) => {
+            const rr = Math.sqrt(Math.max(0.01, R_DOME * R_DOME - (latY / 1.06) * (latY / 1.06)));
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(rr + 0.010, 0.011, 6, 24), goldTrimMat);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.set(0, Y_DOME + latY, -0.14);
+            grp.add(ring);
+          });
+
+          // 圓潤柔和採光小圓亭
+          const Y_CUP = Y_DOME + R_DOME * 1.06 - 0.04;
+          const cupBase = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.34, 0.10, 10), goldTrimMat);
+          cupBase.position.set(0, Y_CUP, -0.14);
+          const cupCore = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.28, 10), new THREE.MeshBasicMaterial({ color: "#fff3c2" }));
+          cupCore.position.set(0, Y_CUP + 0.18, -0.14);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.30, 6), goldBrightMat);
+            col.position.set(Math.cos(a) * 0.22, Y_CUP + 0.18, -0.14 + Math.sin(a) * 0.22);
+            grp.add(col);
+          }
+          const cupDome = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), goldBrightMat);
+          cupDome.scale.set(1, 1.05, 1); cupDome.position.set(0, Y_CUP + 0.32, -0.14);
+          const spire = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), goldBrightMat);
+          spire.position.set(0, Y_CUP + 0.60, -0.14);
+          const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.022, 0.16, 6), goldBrightMat);
+          tip.position.set(0, Y_CUP + 0.70, -0.14);
+          grp.add(cupBase, cupCore, cupDome, spire, tip);
+
+          // 6) 前庭獨立矗立的黃金渾天儀雕像（拉開與牆面距離，成為前庭視覺焦點！）
+          const armGrp = new THREE.Group();
+          armGrp.position.set(0.0, Y0, 1.88);
+          const ped1Geo = new THREE.CylinderGeometry(0.26, 0.32, 0.14, 8);
+          const ped1 = new THREE.Mesh(ped1Geo, ivoryCapMat);
+          ped1.position.y = 0.07; ped1.castShadow = true;
+          const ped1E = mkEdge(ped1Geo, 26, 0.36); ped1E.position.copy(ped1.position);
+          const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.16, 8), goldTrimMat);
+          ped2.position.y = 0.22; ped2.castShadow = true;
+          const spinObj = new THREE.Group();
+          spinObj.position.y = 0.66;
+          const rA = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.032, 6, 20), goldBrightMat);
+          const rB = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.026, 6, 20), goldTrimMat);
+          rB.rotation.set(0.55, 0.85, 0.25);
+          const rC = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.022, 6, 18), goldBrightMat);
+          rC.rotation.set(-0.6, 0.4, 0.9);
+          const axisBar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.72, 6), goldTrimMat);
+          axisBar.rotation.z = 0.42;
+          const sunCore = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), pMat("#f8db7a"));
+          spinObj.add(rA, rB, rC, axisBar, sunCore);
+          spinObj.userData.spinAxis = "y";
+          spinners.push(spinObj);
+          armGrp.add(ped1, ped1E, ped2, spinObj);
+          grp.add(armGrp);
           break;
         }
         default: {
