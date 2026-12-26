@@ -9900,9 +9900,32 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
   align-items: center !important;
   justify-content: space-between !important;
   flex-wrap: nowrap !important;
-  gap: 10px !important;
+  gap: 12px !important;
   white-space: nowrap !important;
   width: 100% !important;
+  border: 0 !important;
+  border-top: 1.5px dashed rgba(154, 128, 96, 0.34) !important;
+  border-radius: 0 0 12px 12px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 8px 6px 3px !important;
+  margin-top: 4px !important;
+}
+#btnOpenTownPlanner:hover {
+  background: rgba(45, 118, 90, 0.07) !important;
+}
+.tt-player-card .tt-player-trigger {
+  padding-bottom: 6px !important;
+  gap: 12px !important;
+}
+.tt-player-card .tt-player-meta {
+  gap: 6px !important;
+}
+.tt-player-card .tt-player-name-row {
+  gap: 10px !important;
+}
+.tt-player-card .tt-player-sub {
+  gap: 12px !important;
 }
 .tt-tp-hud-lbl {
   font-weight: 800;
