@@ -7503,15 +7503,17 @@
       return { r: sr, c: sc, key: distSelectedKey, terr };
     };
     const showPickEmptyTileAlert = (bldName = "") => {
-      const msg = bldName
-        ? `請先在上方 3D 場景點選一塊「已開墾的空地」，再按「${bldName}」下方的購買按鈕（或直接把藍圖拖拉到格線上）。`
-        : "請先在上方 3D 場景點選一塊「已開墾的空地」，再按建築下方的購買按鈕（或直接把藍圖拖拉到格線上）。";
+      const target = bldName ? `「${bldName}」` : "建築";
+      const msg = [
+        `• 方式一：先點 3D 空地 → 再按${target}的「購買」鈕`,
+        "• 方式二：直接拖拉建築卡片到 3D 格線上",
+      ].join("\n");
       if (typeof window.ttAlert === "function") {
         window.ttAlert(msg, { title: "請先選取空地" });
       } else {
         window.alert(msg);
       }
-      setEdFeedback("⚠️ 請先點選場景中已開墾的空地，或直接拖拉藍圖建造。", true);
+      setEdFeedback("⚠️ 請先點選已開墾空地，或直接拖拉藍圖建造。", true);
     };
 
     const refreshDistrictStatusBar = (overrideMsg = "", isErr = false) => {

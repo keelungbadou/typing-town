@@ -1526,6 +1526,98 @@
       selBoxHelper.visible = false;
     };
 
+    const wrapBuildingWithTierPresence = (bGrp, tier = 1, active = true, themeAccent = "#d4a442") => {
+      const t = Math.max(1, Math.min(3, Number(tier || 1)));
+      const content = new THREE.Group();
+      while (bGrp.children.length > 0) {
+        content.add(bGrp.children[0]);
+      }
+      bGrp.add(content);
+
+      if (t === 1) {
+        content.scale.setScalar(1.05);
+        return;
+      }
+
+      if (t === 2) {
+        const plinthH = 0.28;
+        const base = new THREE.Mesh(
+          new THREE.CylinderGeometry(3.25, 3.55, plinthH, 8),
+          new THREE.MeshLambertMaterial({ color: "#dfd5c0" })
+        );
+        base.position.y = plinthH * 0.5;
+        base.receiveShadow = true;
+        base.castShadow = true;
+        const trim = new THREE.Mesh(
+          new THREE.RingGeometry(3.15, 3.42, 8),
+          new THREE.MeshBasicMaterial({ color: active ? "#c9b38a" : "#9c9487", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.85 : 0.45 })
+        );
+        trim.rotation.x = -Math.PI / 2;
+        trim.rotation.z = Math.PI / 8;
+        trim.position.y = plinthH + 0.015;
+        bGrp.add(base, trim);
+        content.scale.setScalar(1.42);
+        content.position.y = plinthH;
+        return;
+      }
+
+      // Tier 3 奇觀：雙層皇家石階基座 ＋ 金色光環 ＋ 四角方尖碑燈柱 ＋ 1.85× 巨型建築比例！
+      const step1H = 0.24;
+      const step2H = 0.24;
+      const totalH = step1H + step2H;
+      const step1 = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.15, 4.45, step1H, 8),
+        new THREE.MeshLambertMaterial({ color: "#d4c8ae" })
+      );
+      step1.position.y = step1H * 0.5;
+      step1.receiveShadow = true;
+      step1.castShadow = true;
+      const step2 = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.52, 3.82, step2H, 8),
+        new THREE.MeshLambertMaterial({ color: "#efe6d2" })
+      );
+      step2.position.y = step1H + step2H * 0.5;
+      step2.receiveShadow = true;
+      step2.castShadow = true;
+      const halo = new THREE.Mesh(
+        new THREE.RingGeometry(4.36, 4.72, 24),
+        new THREE.MeshBasicMaterial({
+          color: active ? "#f5c242" : "#9b9387",
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: active ? 0.78 : 0.35,
+        })
+      );
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.055;
+      const innerRim = new THREE.Mesh(
+        new THREE.RingGeometry(3.38, 3.60, 8),
+        new THREE.MeshBasicMaterial({
+          color: active ? themeAccent : "#8c857c",
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: active ? 0.88 : 0.4,
+        })
+      );
+      innerRim.rotation.x = -Math.PI / 2;
+      innerRim.rotation.z = Math.PI / 8;
+      innerRim.position.y = totalH + 0.02;
+      bGrp.add(step1, step2, halo, innerRim);
+
+      const postMat = new THREE.MeshLambertMaterial({ color: "#f3ebd9" });
+      const capMat = new THREE.MeshBasicMaterial({ color: active ? "#ffcf4a" : "#9c968b" });
+      [[-3.02, -3.02], [3.02, -3.02], [-3.02, 3.02], [3.02, 3.02]].forEach(([px, pz]) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.35, 6), postMat);
+        pillar.position.set(px, step1H + 0.675, pz);
+        pillar.castShadow = true;
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), capMat);
+        cap.position.set(px, step1H + 1.52, pz);
+        bGrp.add(pillar, cap);
+      });
+      content.scale.setScalar(1.85);
+      content.position.y = totalH;
+    };
+
     const buildFallbackHouse = () => {
       const g = new THREE.Group();
       const body = new THREE.Mesh(
@@ -1621,6 +1713,7 @@
             if (!active) {
               dimBuildingForInactive(bGrp);
             }
+            wrapBuildingWithTierPresence(bGrp, def.tier || 1, active, getTheme(dist.districtId)?.subtitleColor || "#d4a442");
             const storedYaw = Number.isFinite(placed.yaw) ? placed.yaw : (localYawMap.get(sigKey) || 0);
             bGrp.position.set(pos.x, 0, pos.z);
             bGrp.rotation.y = storedYaw;
