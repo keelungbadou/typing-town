@@ -8281,11 +8281,13 @@
           const snap = getDistrictSnap();
           const t = hit ? district3d?.worldToTile(hit.x, hit.z) : null;
           let okDrop = Boolean(t && t.key !== distDraggingKey && snap?.dState?.unlockedCells?.[t.key] && !snap?.dState?.placed?.[t.key]?.buildingId && (snap?.district?.terrainMap?.[t.r]?.[t.c] !== "river"));
-          if (okDrop && opts.onDistrictCheckPlacement) {
-            const bId = snap?.dState?.placed?.[distDraggingKey]?.buildingId || "";
-            if (bId) okDrop = Boolean(opts.onDistrictCheckPlacement(activeWorldView, t.r, t.c, bId, distDraggingKey)?.ok);
+          const bId = snap?.dState?.placed?.[distDraggingKey]?.buildingId || "";
+          if (okDrop && opts.onDistrictCheckPlacement && bId) {
+            okDrop = Boolean(opts.onDistrictCheckPlacement(activeWorldView, t.r, t.c, bId, distDraggingKey)?.ok);
           }
           if (hit) district3d?.setDragPreviewPos?.(hit.x, hit.z, okDrop);
+          if (t && bId) district3d?.showCausalLinksFor?.(t.r, t.c, bId);
+          else district3d?.clearCausalLinks?.();
         }
         return;
       }
@@ -8348,6 +8350,7 @@
       }
       if (e.target.closest("button") || !stageEl.contains(e.target) || opts.isPaused?.()) {
         district3d?.setHoverWorldPoint(null);
+        district3d?.clearCausalLinks?.();
         return;
       }
       const nowPick = performance.now();
@@ -8356,6 +8359,18 @@
       if (activeWorldView !== "plaza") {
         const gHit = raycastGround(e.clientX, e.clientY);
         const hTile = district3d?.setHoverWorldPoint(gHit);
+        if (editMode) {
+          const snap = getDistrictSnap();
+          const armedId = distRelocateFromKey ? (snap?.dState?.placed?.[distRelocateFromKey]?.buildingId || "") : distArmedBldId;
+          if (hTile && armedId && snap?.dState?.unlockedCells?.[hTile.key]) {
+            district3d?.showCausalLinksFor?.(hTile.r, hTile.c, armedId);
+          } else if (distSelectedKey) {
+            const [srs, scs] = distSelectedKey.split(",");
+            district3d?.showCausalLinksFor?.(parseInt(srs, 10), parseInt(scs, 10));
+          } else {
+            district3d?.clearCausalLinks?.();
+          }
+        }
         canvas.style.cursor = hTile ? "pointer" : "default";
         return;
       }
@@ -8386,6 +8401,12 @@
             }
             renderEditorPalette();
             updateDistrictEditorBar();
+          } else {
+            district3d?.clearCausalLinks?.();
+            if (distSelectedKey) {
+              const [srs, scs] = distSelectedKey.split(",");
+              district3d?.showCausalLinksFor?.(parseInt(srs, 10), parseInt(scs, 10));
+            }
           }
         } else if (fromKey && !dragMoved) {
           const [r, c] = fromKey.split(",").map(Number);
@@ -8471,6 +8492,7 @@
           dragMode = "pan";
         }
       } else if (e.touches.length >= 2) {
+        if (distDraggingKey) { distDraggingKey = ""; district3d?.clearDragPreview?.(); }
         turningDollIdx = -1; turnGuide.visible = false;
         const [a, b] = [e.touches[0], e.touches[1]];
         touchState = { mode: "pinch", moved: true, dist: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY) };
@@ -8490,11 +8512,13 @@
           const snap = getDistrictSnap();
           const tile = hit ? district3d?.worldToTile(hit.x, hit.z) : null;
           let okDrop = Boolean(tile && tile.key !== distDraggingKey && snap?.dState?.unlockedCells?.[tile.key] && !snap?.dState?.placed?.[tile.key]?.buildingId && (snap?.district?.terrainMap?.[tile.r]?.[tile.c] !== "river"));
-          if (okDrop && opts.onDistrictCheckPlacement) {
-            const bId = snap?.dState?.placed?.[distDraggingKey]?.buildingId || "";
-            if (bId) okDrop = Boolean(opts.onDistrictCheckPlacement(activeWorldView, tile.r, tile.c, bId, distDraggingKey)?.ok);
+          const bId = snap?.dState?.placed?.[distDraggingKey]?.buildingId || "";
+          if (okDrop && opts.onDistrictCheckPlacement && bId) {
+            okDrop = Boolean(opts.onDistrictCheckPlacement(activeWorldView, tile.r, tile.c, bId, distDraggingKey)?.ok);
           }
           if (hit) district3d?.setDragPreviewPos?.(hit.x, hit.z, okDrop);
+          if (tile && bId) district3d?.showCausalLinksFor?.(tile.r, tile.c, bId);
+          else district3d?.clearCausalLinks?.();
         }
       } else if (e.touches.length === 1 && touchState.mode === "move_prop" && draggingPropId) {
         const t = e.touches[0];
@@ -8564,6 +8588,12 @@
             }
             renderEditorPalette();
             updateDistrictEditorBar();
+          } else {
+            district3d?.clearCausalLinks?.();
+            if (distSelectedKey) {
+              const [srs, scs] = distSelectedKey.split(",");
+              district3d?.showCausalLinksFor?.(parseInt(srs, 10), parseInt(scs, 10));
+            }
           }
         } else if (fromKey && !dragMoved) {
           const [r, c] = fromKey.split(",").map(Number);
@@ -11598,9 +11628,9 @@
               const px = d.root.position.x;
               const pz = d.root.position.z;
               if (activeWorldView !== "plaza") {
-                // 知識分鎮 3D 實景內：於城鎮與左右路牌間自由漫步，不受主廣場障礙物與溪流影響！
-                const nx = Math.max(-25.5, Math.min(25.5, px + wx * step));
-                const nz = Math.max(-19.5, Math.min(21.5, pz + wz * step));
+                // 知識分鎮 3D 實景內：於擴大重劃區與南緣大道間自由漫步，不受主廣場障礙物與溪流影響！
+                const nx = Math.max(-29.0, Math.min(29.0, px + wx * step));
+                const nz = Math.max(-25.5, Math.min(29.5, pz + wz * step));
                 d.root.position.x = nx;
                 d.root.position.z = nz;
                 d.root.position.y = 0;
@@ -14314,14 +14344,14 @@
           district3d.districtStage.add(myDoll.root);
         }
         if (myDoll) {
-          myDoll.root.position.set(0, 0, 17.6);
+          myDoll.root.position.set(0, 0, 26.8);
           myDoll.facing = 0;
           myDoll.root.rotation.y = 0;
         }
         districtSkyOverride = res.skyHex;
         targetFocus.set(0, 1.0, 2.0);
         focusPoint.set(0, 1.0, 2.0);
-        targetDist = isMobile ? 56 : 46;
+        targetDist = isMobile ? 74 : 62;
         gameCameraFollow = false;
       } else {
         if (myDoll?.root && myDoll.root.parent !== world) {

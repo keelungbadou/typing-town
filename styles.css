@@ -4117,11 +4117,21 @@ body.has-touch .tt-move-hint-bar {
   gap: 6px !important;
 }
 .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-editor-sel {
-  justify-content: flex-end !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
   padding-bottom: 0 !important;
   border-bottom: none !important;
 }
 .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed #plazaEditorSelText {
+  display: block !important;
+  font-size: 0.82rem !important;
+  line-height: 1.3 !important;
+  max-width: 50% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed #plazaEditorSelText br {
   display: none !important;
 }
 .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-tabs {
@@ -4148,6 +4158,11 @@ body.has-touch .tt-move-hint-bar {
 .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-ico {
   font-size: 1.15rem !important;
   line-height: 1 !important;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-sprite {
+  width: 22px !important;
+  height: 22px !important;
+  margin: 0 !important;
 }
 .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-name {
   font-size: 0.9rem !important;

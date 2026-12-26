@@ -1021,7 +1021,7 @@ function renderTechTreeTab(p, te, district, dState) {
         <div class="tt-tech-actions">
           ${unlocked
             ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-select-and-grid="${esc(b.id)}" ${capped ? "disabled" : ""}>
-                ${capped ? `已建上限 (${placedCnt}/${b.maxPerDistrict})` : "📐 前往格線建造"}
+                ${capped ? `已建上限 (${placedCnt}/${b.maxPerDistrict})` : "🏗️ 前往俯視圖建造"}
               </button>`
             : `<span class="tt-tech-locked-hint">🔒 需先運作前置建築</span>`}
         </div>
@@ -1049,7 +1049,7 @@ function renderTechTreeTab(p, te, district, dState) {
   return `
     <div class="tt-tp-mode-bar is-build">
       <span class="tt-sec-head-left">🌳 <b>三階分歧科技樹</b> ${renderTipBtn("tp_tech_guide", { label: "科技樹說明", compact: true })}</span>
-      <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-tab="grid">🗺️ 回格線</button>
+      <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-tab="grid">🗺️ 回俯視圖</button>
     </div>
 
     <div class="tt-tech-tree">

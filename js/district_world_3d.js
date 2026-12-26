@@ -8,12 +8,12 @@
   "use strict";
 
   const GRID_SIZE = 7;
-  const TILE_SIZE = 4.2;
-  const BOARD_SPAN = GRID_SIZE * TILE_SIZE; // 29.4 units
-  const HALF_BOARD = BOARD_SPAN / 2; // 14.7 units
-  const OVERLAY_SPAN = 38; // 覆蓋 29.4 單位城鎮核心 ＋ 柔和羽化邊緣（1024px => ~27 px/unit 超清晰！）
-  const VALLEY_W = 220;
-  const VALLEY_H = 180;
+  const TILE_SIZE = 6.6; // 擴大重劃區尺度：每格間距 +57%，建築間留出寬敞石板巷道，角色可自由穿梭！
+  const BOARD_SPAN = GRID_SIZE * TILE_SIZE; // 46.2 units
+  const HALF_BOARD = BOARD_SPAN / 2; // 23.1 units
+  const OVERLAY_SPAN = 56; // 覆蓋 46.2 單位城鎮核心 ＋ 柔和羽化邊緣
+  const VALLEY_W = 260;
+  const VALLEY_H = 220;
 
   const DISTRICT_THEMES = {
     science_ecosystem_v1: {
@@ -241,26 +241,26 @@
       }
       g.restore();
 
-      // 港島半島底盤（沙灘淺緣 → 暖石海堤 → 歐式海港石板廣場）
+      // 港島半島底盤（沙灘淺緣 → 暖石海堤 → 歐式海港石板廣場，擴大容納 46.2×46.2 寬敞街區！）
       const drawIslandPath = (pad) => {
         drawRoundedRectPath(
           g,
-          px(-29 - pad),
-          pz(-20.5 - pad),
+          px(-35 - pad),
+          pz(-27.5 - pad),
+          (70 + pad * 2) * PPU,
           (58 + pad * 2) * PPU,
-          (46 + pad * 2) * PPU,
           (14 + pad) * PPU
         );
       };
       // 淺海沙岸泡浪
       g.fillStyle = "rgba(244, 236, 214, 0.55)";
-      drawIslandPath(3.6);
+      drawIslandPath(4.0);
       g.fill();
       g.fillStyle = "#d9c7a4";
-      drawIslandPath(1.8);
+      drawIslandPath(2.0);
       g.fill();
       g.fillStyle = "#b8ab9a";
-      drawIslandPath(0.6);
+      drawIslandPath(0.7);
       g.fill();
       g.fillStyle = "#ebe3d2";
       drawIslandPath(0);
@@ -271,13 +271,13 @@
       drawIslandPath(-0.4);
       g.clip();
       const STONE_COLS = ["#e2d9c8", "#d7cdbb", "#ece4d4", "#cfc4b2"];
-      const stepU = 2.0;
-      for (let gz = -20; gz <= 26; gz += stepU) {
-        const rowOff = (Math.round(gz) % 2) * 0.9;
-        for (let gx = -29; gx <= 29; gx += stepU) {
+      const stepU = 2.4;
+      for (let gz = -27; gz <= 31; gz += stepU) {
+        const rowOff = (Math.round(gz) % 2) * 1.1;
+        for (let gx = -35; gx <= 35; gx += stepU) {
           const sx = px(gx + rowOff), sy = pz(gz);
           g.fillStyle = STONE_COLS[Math.abs(Math.round(gx * 3 + gz * 5)) % STONE_COLS.length];
-          g.strokeStyle = "rgba(128, 110, 88, 0.2)";
+          g.strokeStyle = "rgba(128, 110, 88, 0.18)";
           g.lineWidth = 0.85;
           drawRoundedRectPath(g, sx - 6.5, sy - 5.5, 13, 11, 2.5);
           g.fill();
@@ -286,8 +286,8 @@
       }
       // 東西兩側港邊草坪花帶
       g.fillStyle = "rgba(186, 210, 146, 0.65)";
-      g.beginPath(); g.ellipse(px(-25), pz(-12), 6 * PPU, 8 * PPU, 0.2, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.ellipse(px(25), pz(-12), 6 * PPU, 8 * PPU, -0.2, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(px(-31.5), pz(-16), 6 * PPU, 9 * PPU, 0.2, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(px(31.5), pz(-16), 6 * PPU, 9 * PPU, -0.2, 0, Math.PI * 2); g.fill();
       g.restore();
 
       // 木頭碼頭棧橋（北、西、東三座伸入海灣！）
@@ -313,13 +313,13 @@
         }
         g.restore();
       };
-      drawWoodenPier(-3.4, -31.5, 6.8, 12.5, false); // 北方海港棧橋
-      drawWoodenPier(-40.5, -3.2, 12.5, 6.4, true);  // 西方貿易碼頭
-      drawWoodenPier(28.0, -3.2, 12.5, 6.4, true);   // 東方商船碼頭
+      drawWoodenPier(-3.4, -39.5, 6.8, 13.0, false); // 北方海港棧橋
+      drawWoodenPier(-47.0, -3.2, 13.0, 6.4, true);  // 西方貿易碼頭
+      drawWoodenPier(34.0, -3.2, 13.0, 6.4, true);   // 東方商船碼頭
 
-      // 東西石板港街連接左右路牌與南方港口入口
-      drawPebbleLane([[-27, 4.2], [-18, 12], [-17.5, 17.5], [0, 17.8], [17.5, 17.5], [18, 12], [27, 4.2]], 4.2);
-      drawPebbleLane([[0, 17.8], [0, 26.5]], 5.2);
+      // 東西石板港街與南方港口入口大道
+      drawPebbleLane([[-35, 0], [-28, 26.8], [0, 27.2], [28, 26.8], [35, 0]], 4.4);
+      drawPebbleLane([[0, 27.2], [0, 34.5]], 5.2);
     } else if (theme.sceneryStyle === "geometry") {
       // === 📐 數學幾何城：暖金歐風學院山谷 ＋ 八角暖石天文廣場 ＋ 精緻星盤鑲嵌 ===
       g.fillStyle = "#d5dfa8";
@@ -346,39 +346,39 @@
 
       // 外圍草葉與小金花
       scatterGrassAndFlowers(isMobile ? 950 : 1450, (gx, gz) => (
-        Math.abs(gx) < 23 && Math.abs(gz - 1) < 21
+        Math.abs(gx) < 30 && Math.abs(gz - 1) < 28
       ));
 
-      // 石板林蔭大道（稍微南退以讓出 A–G 座標圓石銘牌乾淨放置空間）
-      drawPebbleLane([[-105, 4.2], [-22, 4.2], [-18, 18.8], [18, 18.8], [22, 4.2], [105, 4.2]], 5.0);
-      drawPebbleLane([[0, -48], [0, 84]], 5.8);
+      // 石板林蔭大道（環繞 46.2×46.2 寬敞學院廣場，保留 A–G 座標圓石銘牌空間）
+      drawPebbleLane([[-120, 4.2], [-30.5, 4.2], [-27.5, 28.0], [27.5, 28.0], [30.5, 4.2], [120, 4.2]], 5.0);
+      drawPebbleLane([[0, -56], [0, 96]], 5.6);
 
       // 中央歐式學院暖石大廣場（圓角大石坪＋淡黃銅星盤紋，絕非格子！）
       g.save();
-      drawRoundedRectPath(g, px(-21.2), pz(-19.5), 42.4 * PPU, 40.5 * PPU, 8.5 * PPU);
+      drawRoundedRectPath(g, px(-28.6), pz(-27.2), 57.2 * PPU, 55.6 * PPU, 9.5 * PPU);
       g.fillStyle = "#c9ba9c";
       g.fill();
-      drawRoundedRectPath(g, px(-20.4), pz(-18.7), 40.8 * PPU, 38.9 * PPU, 7.8 * PPU);
+      drawRoundedRectPath(g, px(-27.6), pz(-26.2), 55.2 * PPU, 53.6 * PPU, 8.8 * PPU);
       g.fillStyle = "#f4ecda";
       g.fill();
-      drawRoundedRectPath(g, px(-19.6), pz(-17.9), 39.2 * PPU, 37.3 * PPU, 7.2 * PPU);
+      drawRoundedRectPath(g, px(-26.6), pz(-25.2), 53.2 * PPU, 51.6 * PPU, 8.2 * PPU);
       g.fillStyle = "#eae0c9";
       g.fill();
 
       // 精緻同心暖金星盤鑲嵌線（僅做優雅地面裝飾）
-      g.strokeStyle = "rgba(182, 138, 64, 0.30)";
+      g.strokeStyle = "rgba(182, 138, 64, 0.28)";
       g.lineWidth = 2.0;
-      g.beginPath(); g.arc(px(0), pz(0), 17.5 * PPU, 0, Math.PI * 2); g.stroke();
-      g.setLineDash([8, 6]);
-      g.beginPath(); g.arc(px(0), pz(0), 12.0 * PPU, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(px(0), pz(0), 23.5 * PPU, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([10, 7]);
+      g.beginPath(); g.arc(px(0), pz(0), 16.0 * PPU, 0, Math.PI * 2); g.stroke();
       g.setLineDash([]);
-      g.strokeStyle = "rgba(182, 138, 64, 0.18)";
+      g.strokeStyle = "rgba(182, 138, 64, 0.16)";
       g.lineWidth = 1.4;
       for (let a = 0; a < 8; a++) {
         const rad = (a / 8) * Math.PI * 2;
         g.beginPath();
-        g.moveTo(px(Math.cos(rad) * 4), pz(Math.sin(rad) * 4));
-        g.lineTo(px(Math.cos(rad) * 17.5), pz(Math.sin(rad) * 17.5));
+        g.moveTo(px(Math.cos(rad) * 5.2), pz(Math.sin(rad) * 5.2));
+        g.lineTo(px(Math.cos(rad) * 23.5), pz(Math.sin(rad) * 23.5));
         g.stroke();
       }
       g.restore();
@@ -407,23 +407,23 @@
         plazaKit.addPencilHatching(g, 0, 0, W, H, "#7c9e64", 0.19, isMobile ? 300 : 460, r);
       }
 
-      const isNearRiver = (cx, cz) => Math.abs(cz - (-24 + Math.sin(cx * 0.065) * 1.3)) < 5.4;
+      const isNearRiver = (cx, cz) => Math.abs(cz - (-32.5 + Math.sin(cx * 0.055) * 1.4)) < 5.6;
 
       // 滿滿手繪草葉與五瓣小花（跟主廣場一模一樣！）
-      scatterGrassAndFlowers(isMobile ? 1100 : 1700, (gx, gz) => (
+      scatterGrassAndFlowers(isMobile ? 1200 : 1850, (gx, gz) => (
         isNearRiver(gx, gz) ||
-        (Math.abs(gx) < 3.6 && gz > 15) ||
-        (Math.abs(gz - 17.5) < 3.4 && Math.abs(gx) < 25)
+        (Math.abs(gx) < 3.8 && gz > 23) ||
+        (Math.abs(gz - 27.0) < 3.6 && Math.abs(gx) < 32)
       ));
 
-      // 石板村莊大道（繞過青草小鎮中心，連接東西路牌與北岸木橋）
-      drawPebbleLane([[-105, 4.2], [-22, 4.2], [-18.5, 17.2], [0, 17.6], [18.5, 17.2], [22, 4.2], [105, 4.2]], 5.4, isNearRiver);
-      drawPebbleLane([[0, -48], [0, -17.5]], 5.6, isNearRiver);
-      drawPebbleLane([[0, 17.6], [0, 84]], 6.0, isNearRiver);
+      // 石板村莊環城大道（寬敞環繞 46.2×46.2 生態聚落，連接北岸拱橋與南入口！）
+      drawPebbleLane([[-120, 4.2], [-31.5, 4.2], [-27.5, 26.8], [0, 27.2], [27.5, 26.8], [31.5, 4.2], [120, 4.2]], 5.4, isNearRiver);
+      drawPebbleLane([[0, -56], [0, -24.5]], 5.6, isNearRiver);
+      drawPebbleLane([[0, 27.2], [0, 96]], 6.0, isNearRiver);
 
       // 村莊北側蜿蜒水彩溪流（與主廣場完全同款五層畫法！）
       const riverPts = [
-        [-115, -23], [-82, -25.5], [-46, -22.5], [-18, -24.5], [0, -24.0], [22, -25.5], [56, -22.5], [88, -25], [115, -22.5],
+        [-128, -31.5], [-88, -34.0], [-48, -31.0], [-18, -33.0], [0, -32.5], [22, -34.0], [58, -31.0], [92, -33.5], [128, -31.0],
       ];
       const strokeRiver = (col, widthW) => {
         g.save();
@@ -444,8 +444,8 @@
       g.strokeStyle = "rgba(255,253,248,0.82)";
       g.lineWidth = 2.2;
       g.lineCap = "round";
-      for (let x = -105; x <= 105; x += 6.0) {
-        const rz = -24 + Math.sin(x * 0.065) * 1.3;
+      for (let x = -118; x <= 118; x += 6.2) {
+        const rz = -32.5 + Math.sin(x * 0.055) * 1.4;
         g.beginPath();
         g.moveTo(px(x - 1.7), pz(rz));
         g.lineTo(px(x + 1.7), pz(rz + 0.2));
@@ -545,6 +545,69 @@
       ctx.restore();
     }
 
+    // 1.5) 輕盈重劃區街廓分隔大道（淡色石板小徑，將 7×7 空間自然分出可漫步的小鎮街區！）
+    const drawAutoPath = (x1, y1, x2, y2, wU = 1.95, alpha = 0.72) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "rgba(182, 162, 132, 0.85)";
+      ctx.lineWidth = (wU + 0.42) * ppu;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = theme.sceneryStyle === "harbor" ? "#ded3be" : (theme.sceneryStyle === "geometry" ? "#f1e6ce" : "#e9dec6");
+      ctx.lineWidth = wU * ppu;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.restore();
+    };
+    const isPlaced = (r, c) => Boolean(isUnlocked(r, c) && dState.placed?.[`${r},${c}`]?.buildingId);
+    // 淡淡的重劃區主十字林蔭步道（依建築間隙落於 tile 邊界，絕不切到建築！）
+    const alleyY = toPx(tileToWorld(3, 0).z + TILE_SIZE * 0.5);
+    const alleyX1 = toPx(tileToWorld(0, 1).x + TILE_SIZE * 0.5);
+    const alleyX2 = toPx(tileToWorld(0, 4).x + TILE_SIZE * 0.5);
+    drawAutoPath(toPx(-HALF_BOARD + 0.6), alleyY, toPx(HALF_BOARD - 0.6), alleyY, 1.35, 0.44);
+    drawAutoPath(alleyX1, toPx(-HALF_BOARD + 0.6), alleyX1, toPx(HALF_BOARD - 0.6), 1.35, 0.36);
+    drawAutoPath(alleyX2, toPx(-HALF_BOARD + 0.6), alleyX2, toPx(HALF_BOARD - 0.6), 1.35, 0.36);
+
+    // 自動長路：兩棟建築相鄰（上下／左右）時，自動鋪設溫潤紙雕石板小徑連接彼此！
+    const drawnLinks = [];
+    for (let r = 0; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE; c++) {
+        if (!isPlaced(r, c)) continue;
+        const p1 = tileToWorld(r, c);
+        if (c + 1 < GRID_SIZE && isPlaced(r, c + 1)) {
+          const p2 = tileToWorld(r, c + 1);
+          drawAutoPath(toPx(p1.x), toPx(p1.z), toPx(p2.x), toPx(p2.z), 1.85, 0.88);
+          drawnLinks.push([p1, p2]);
+        }
+        if (r + 1 < GRID_SIZE && isPlaced(r + 1, c)) {
+          const p2 = tileToWorld(r + 1, c);
+          drawAutoPath(toPx(p1.x), toPx(p1.z), toPx(p2.x), toPx(p2.z), 1.85, 0.88);
+          drawnLinks.push([p1, p2]);
+        }
+        // 靠南緣建築自動接通村莊南入口大道
+        if (r === GRID_SIZE - 1 || (!isPlaced(r + 1, c) && r >= 4)) {
+          const southEdge = toPx(HALF_BOARD + 1.8);
+          drawAutoPath(toPx(p1.x), toPx(p1.z), toPx(p1.x), southEdge, 1.55, 0.62);
+        }
+      }
+    }
+    // 路面手繪小圓石點綴
+    if (drawnLinks.length > 0) {
+      ctx.save();
+      for (const [p1, p2] of drawnLinks) {
+        const steps = 4;
+        for (let s = 1; s < steps; s++) {
+          const t = s / steps;
+          const sx = toPx(p1.x + (p2.x - p1.x) * t) + (rng() - 0.5) * 8;
+          const sy = toPx(p1.z + (p2.z - p1.z) * t) + (rng() - 0.5) * 8;
+          ctx.fillStyle = s % 2 ? "rgba(255, 250, 238, 0.62)" : "rgba(196, 178, 148, 0.45)";
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, 0.42 * ppu, 0.30 * ppu, rng() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     // 2) 已建建築暖石庭院基座（自然地形改採真 3D 丘陵／晶礦／海灣木樁，迷霧改採 3D 立體雲團！）
     for (let r = 0; r < GRID_SIZE; r++) {
       for (let c = 0; c < GRID_SIZE; c++) {
@@ -559,19 +622,19 @@
 
         ctx.save();
         if (tr && !tr.active) {
-          const wg = ctx.createRadialGradient(cx, cy, 14, cx, cy, 52);
+          const wg = ctx.createRadialGradient(cx, cy, 0.8 * ppu, cx, cy, 2.9 * ppu);
           wg.addColorStop(0, "rgba(222, 90, 44, 0.36)");
           wg.addColorStop(0.72, "rgba(222, 90, 44, 0.14)");
           wg.addColorStop(1, "rgba(222, 90, 44, 0)");
           ctx.fillStyle = wg;
-          ctx.beginPath(); ctx.arc(cx, cy, 52, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(cx, cy, 2.9 * ppu, 0, Math.PI * 2); ctx.fill();
         } else {
-          const sg = ctx.createRadialGradient(cx, cy, 12, cx, cy, 48);
+          const sg = ctx.createRadialGradient(cx, cy, 0.7 * ppu, cx, cy, 2.8 * ppu);
           sg.addColorStop(0, "rgba(74, 88, 62, 0.22)");
           sg.addColorStop(0.66, theme.padCol);
           sg.addColorStop(1, "rgba(235, 226, 204, 0)");
           ctx.fillStyle = sg;
-          ctx.beginPath(); ctx.ellipse(cx, cy + 2, 44, 38, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(cx, cy + 2, 2.65 * ppu, 2.35 * ppu, 0, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
       }
@@ -580,9 +643,9 @@
     // 3) 若啟用季節皮膚：於城鎮外緣灑上細緻季節花瓣／雪花／楓葉點綴（不畫方框！）
     if (skin) {
       ctx.save();
-      for (let i = 0; i < 44; i++) {
-        const a = (i / 44) * Math.PI * 2;
-        const rad = (15.6 + (i % 3) * 0.85) * ppu;
+      for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const rad = (24.0 + (i % 3) * 1.1) * ppu;
         const px0 = W / 2 + Math.cos(a) * rad;
         const py0 = H / 2 + Math.sin(a) * rad;
         ctx.fillStyle = i % 2 === 0 ? skin.petal : skin.ring;
@@ -593,30 +656,25 @@
       ctx.restore();
     }
 
-    // 4) 數學幾何城：於暖石廣場邊緣清晰鑲嵌大型圓石座標銘牌（A–G / 1–7），避開南緣石板大道並與 2D 規劃器同步！
+    // 4) 數學幾何城：於暖石廣場邊緣清晰鑲嵌大型圓石座標銘牌（A–G / 1–7）
     if (theme.sceneryStyle === "geometry") {
       ctx.save();
       const cols = ["A", "B", "C", "D", "E", "F", "G"];
-      ctx.font = '900 24px "Outfit", "Noto Sans TC", sans-serif';
+      ctx.font = '900 22px "Outfit", "Noto Sans TC", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const drawPlaque = (txt, x, y) => {
         ctx.fillStyle = "rgba(92, 59, 18, 0.16)";
-        ctx.beginPath();
-        ctx.arc(x, y + 2, 22, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y + 2, 19, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#fffaf0";
         ctx.strokeStyle = "#a8782c";
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.arc(x, y, 21, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, y, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = "#4d2f0c";
         ctx.fillText(txt, x, y + 1);
       };
-      const southY = toPx(HALF_BOARD + 0.95);
-      const westX = toPx(-HALF_BOARD - 1.35);
+      const southY = toPx(HALF_BOARD + 1.45);
+      const westX = toPx(-HALF_BOARD - 1.65);
       for (let i = 0; i < GRID_SIZE; i++) {
         const pt = tileToWorld(0, i);
         drawPlaque(cols[i], toPx(pt.x), southY);
@@ -626,13 +684,13 @@
       ctx.restore();
     }
 
-    // 5) 英語商業港：於石板港島南緣鑲嵌優雅黃銅語序引導（S 主詞 → V 動詞 → O 受詞），讓學生自然感受句型商店街順序！
+    // 5) 英語商業港：於石板港島南緣鑲嵌優雅黃銅語序引導（S 主詞 → V 動詞 → O 受詞）
     if (theme.sceneryStyle === "harbor") {
       ctx.save();
-      const ribbonY = toPx(HALF_BOARD + 0.45);
-      const xS = toPx(-8.4);
+      const ribbonY = toPx(HALF_BOARD + 1.25);
+      const xS = toPx(-13.2);
       const xV = toPx(0);
-      const xO = toPx(8.4);
+      const xO = toPx(13.2);
 
       ctx.strokeStyle = "rgba(44, 96, 130, 0.42)";
       ctx.lineWidth = 4;
@@ -723,122 +781,113 @@
       if (theme.sceneryStyle === "harbor") {
         // === ⚓ 英語商業港：5 艘真實 3D 紙雕帆船、海港市集攤、貨箱、街燈、花槽、海畔樹木與貓狗 ===
         [
-          [-38, -24, 1.15, 0.35], [36, -22, 1.22, -0.45], [-42, 14, 1.05, 0.5],
-          [40, 16, 1.1, -0.4], [14, -34, 1.05, -0.25],
+          [-46, -28, 1.18, 0.35], [46, -26, 1.24, -0.45], [-49, 18, 1.08, 0.5],
+          [48, 20, 1.12, -0.4], [18, -42, 1.08, -0.25],
         ].forEach(([x, z, sc, yaw]) => {
           place(plazaKit.makeProp("boat"), x, z, sc, yaw, "boat", 0.08);
         });
 
-        // 港灣市集與貨運棧橋
-        place(plazaKit.makeProp("stall", 961), -21.5, -13.5, 1.0, 0.25);
-        place(plazaKit.makeProp("stall", 962), 21.5, -13.5, 1.0, -0.25);
-        [[-31, -1.2], [31.5, -1.5], [-24, -15.5], [24, -15.5], [-3.2, -26.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("crate", 930 + i * 2), x, z, 1.05, i % 2 ? -0.3 : 0.25);
+        place(plazaKit.makeProp("stall", 961), -30.5, -19.5, 1.0, 0.25);
+        place(plazaKit.makeProp("stall", 962), 30.5, -19.5, 1.0, -0.25);
+        [[-39, -1.5], [39.5, -1.8], [-32, -22.5], [32, -22.5], [-3.8, -33.5]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("crate", 930 + i * 2), x, z, 1.08, i % 2 ? -0.3 : 0.25);
         });
 
-        // 港邊暖燈、木椅與花槽
-        [[-18.5, -17.5], [18.5, -17.5], [-18.5, 19.5], [18.5, 19.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("lamp", 851 + i * 3), x, z, 0.95, 0.2);
+        [[-27.5, -24.5], [27.5, -24.5], [-27.5, 27.5], [27.5, 27.5]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("lamp", 851 + i * 3), x, z, 0.98, 0.2);
         });
-        [[-35, -3.5], [35, -3.5], [-4.5, -24]].forEach(([x, z], i) => {
+        [[-43, -3.5], [43, -3.5], [-4.8, -31]].forEach(([x, z], i) => {
           place(plazaKit.makeProp("hangLantern", 875 + i * 2), x, z, 1.0, i === 0 ? 0.2 : -0.2);
         });
-        place(plazaKit.makeProp("bench"), -10.5, 20.5, 1.0, 0.12);
-        place(plazaKit.makeProp("bench"), 10.5, 20.5, 1.0, -0.12);
-        [[-22, 16.5], [22, 16.5], [-25, -8.5], [25, -8.5]].forEach(([x, z], i) => {
+        place(plazaKit.makeProp("bench"), -14.5, 28.5, 1.0, 0.12);
+        place(plazaKit.makeProp("bench"), 14.5, 28.5, 1.0, -0.12);
+        [[-30.5, 23.5], [30.5, 23.5], [-31.5, -12.5], [31.5, -12.5]].forEach(([x, z], i) => {
           place(plazaKit.makeProp("planter", 938 + i), x, z, 1.0, i % 2 ? -0.2 : 0.2);
         });
-        // 海港樹木花叢與港邊貓狗
         [
-          ["pine", -25.5, -15.5, 1.15], ["sakura", 25.5, -14.8, 1.12],
-          ["matcha", -26.5, 13.5, 1.08], ["ginkgo", 26.5, 13.8, 1.1],
+          ["pine", -33.5, -22.5, 1.2], ["sakura", 33.5, -21.8, 1.18],
+          ["matcha", -34.5, 19.5, 1.14], ["ginkgo", 34.5, 19.8, 1.16],
         ].forEach(([k, x, z, sc], i) => place(plazaKit.makeTree(k, 760 + i), x, z, sc, i % 2 ? -0.2 : 0.2));
-        [[-24.5, -10.5, "flowerA"], [24.5, -10.5, "flowerB"], [-22.5, 19.2, "bushA"], [22.5, 19.2, "bushB"]].forEach(([x, z, k], i) => {
-          place(plazaKit.makeProp(k), x, z, 0.95, i % 2 ? -0.15 : 0.15);
+        [[-31.5, -15.5, "flowerA"], [31.5, -15.5, "flowerB"], [-29.5, 26.8, "bushA"], [29.5, 26.8, "bushB"]].forEach(([x, z, k], i) => {
+          place(plazaKit.makeProp(k), x, z, 0.98, i % 2 ? -0.15 : 0.15);
         });
-        place(plazaKit.makeProp("cat"), -13.5, 19.2, 1.0, 0.2);
-        place(plazaKit.makeProp("dog"), 13.8, 19.4, 1.0, -0.2);
+        place(plazaKit.makeProp("cat"), -18.5, 27.5, 1.0, 0.2);
+        place(plazaKit.makeProp("dog"), 18.8, 27.5, 1.0, -0.2);
       } else if (theme.sceneryStyle === "geometry") {
         // === 📐 數學幾何城：觀星塔、鐘樓、涼亭、銀杏林、噴泉、街燈與咖啡座 ===
-        place(plazaKit.makeProp("clocktower"), -24.5, -17.5, 0.92, 0.18);
-        place(plazaKit.makeProp("observatory", 303), 24.5, -17.5, 1.02, -0.18);
-        place(plazaKit.makeProp("gazebo"), 25.8, 14.5, 0.95, -0.28);
-        place(plazaKit.makeProp("miniPond"), -25.5, 14.5, 1.05, 0);
+        place(plazaKit.makeProp("clocktower"), -33.5, -25.5, 0.96, 0.18);
+        place(plazaKit.makeProp("observatory", 303), 33.5, -25.5, 1.05, -0.18);
+        place(plazaKit.makeProp("gazebo"), 34.5, 21.5, 0.98, -0.28);
+        place(plazaKit.makeProp("miniPond"), -34.5, 21.5, 1.1, 0);
 
-        // 學院林蔭銀杏與抹茶樹
         [
-          ["ginkgo", -34, -22, 1.32], ["pine", -14, -29, 1.4], ["ginkgo", 14, -29, 1.35],
-          ["matcha", 34, -22, 1.32], ["sakura", -35, -6, 1.25], ["ginkgo", 35, -6, 1.28],
-          ["matcha", -33, 18, 1.22], ["ginkgo", 34, 20, 1.24], ["pine", -46, -34, 1.55],
-          ["pine", 46, -34, 1.55], ["ginkgo", -24, -36, 1.45], ["matcha", 24, -36, 1.45],
+          ["ginkgo", -44, -29, 1.38], ["pine", -18, -36, 1.46], ["ginkgo", 18, -36, 1.42],
+          ["matcha", 44, -29, 1.38], ["sakura", -44, -6, 1.3], ["ginkgo", 44, -6, 1.32],
+          ["matcha", -42, 24, 1.28], ["ginkgo", 43, 25, 1.28], ["pine", -54, -40, 1.62],
+          ["pine", 54, -40, 1.62], ["ginkgo", -30, -42, 1.5], ["matcha", 30, -42, 1.5],
         ].forEach(([k, x, z, sc], i) => place(plazaKit.makeTree(k, 780 + i), x, z, sc, i % 2 ? -0.22 : 0.22));
 
-        // 典雅街燈、長凳、花槽、咖啡桌與花叢
-        [[-18.8, -16.8], [18.8, -16.8], [-18.8, 18.2], [18.8, 18.2]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("lamp", 856 + i * 3), x, z, 0.95, 0.2);
+        [[-27.5, -24.8], [27.5, -24.8], [-27.5, 26.8], [27.5, 26.8]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("lamp", 856 + i * 3), x, z, 0.98, 0.2);
         });
-        place(plazaKit.makeProp("bench"), -10.2, 19.2, 1.0, 0.1);
-        place(plazaKit.makeProp("bench"), 10.2, 19.2, 1.0, -0.1);
-        place(plazaKit.makeProp("table"), -22.5, 9.5, 1.0, 0.15);
-        place(plazaKit.makeProp("table"), 22.8, 9.5, 1.0, -0.15);
-        [[-15, 19.2], [15, 19.2], [-20.5, -10.5], [20.5, -10.5]].forEach(([x, z], i) => {
+        place(plazaKit.makeProp("bench"), -14.2, 28.5, 1.0, 0.1);
+        place(plazaKit.makeProp("bench"), 14.2, 28.5, 1.0, -0.1);
+        place(plazaKit.makeProp("table"), -31.5, 13.5, 1.0, 0.15);
+        place(plazaKit.makeProp("table"), 31.8, 13.5, 1.0, -0.15);
+        [[-20, 28.2], [20, 28.2], [-29.5, -14.5], [29.5, -14.5]].forEach(([x, z], i) => {
           place(plazaKit.makeProp("planter", 942 + i), x, z, 1.0, i % 2 ? -0.2 : 0.2);
         });
-        [[-27, -11, "bushA"], [27, -11, "bushB"], [-29, 10, "flowerA"], [29, 10, "flowerB"]].forEach(([x, z, k], i) => {
-          place(plazaKit.makeProp(k), x, z, 0.98, i % 2 ? -0.16 : 0.16);
+        [[-36, -15, "bushA"], [36, -15, "bushB"], [-38, 14, "flowerA"], [38, 14, "flowerB"]].forEach(([x, z, k], i) => {
+          place(plazaKit.makeProp(k), x, z, 1.0, i % 2 ? -0.16 : 0.16);
         });
-        place(plazaKit.makeProp("cat"), -16.5, 18.8, 1.0, 0.2);
-        place(plazaKit.makeProp("rabbit"), 16.5, 18.8, 1.0, -0.2);
+        place(plazaKit.makeProp("cat"), -22.5, 27.8, 1.0, 0.2);
+        place(plazaKit.makeProp("rabbit"), 22.5, 27.8, 1.0, -0.2);
       } else {
         // === 🌿 翡翠生態鎮：100% 主廣場森谷風貌（拱橋、風車、木屋、松櫻林、蘆葦野鴨、森林小動物！）===
         if (plazaKit.makeBridge) {
-          place(plazaKit.makeBridge(166), 0, -24.0, 0.95, 1.57);
+          place(plazaKit.makeBridge(166), 0, -32.5, 1.02, 1.57);
         }
-        place(plazaKit.makeProp("windmill"), 25.5, -18.5, 0.96, -0.25);
-        place(plazaKit.makeProp("cabin", 248), -26.5, -18.5, 0.92, 0.22);
+        place(plazaKit.makeProp("windmill"), 34.5, -24.5, 1.02, -0.25);
+        place(plazaKit.makeProp("cabin", 248), -35.5, -24.5, 0.98, 0.22);
 
-        // 森林環帶樹木（松樹、抹茶樹、櫻花樹、銀杏樹交錯，完全不擋視線！）
         [
-          ["pine", -38, -32, 1.5], ["pine", -20, -34, 1.48], ["ginkgo", -9, -32, 1.35],
-          ["sakura", 11, -33, 1.38], ["pine", 22, -34, 1.52], ["pine", 38, -32, 1.5],
-          ["matcha", -34, -14, 1.28], ["sakura", 34, -13, 1.28], ["ginkgo", -33, 4, 1.22],
-          ["matcha", 33, 4, 1.22], ["sakura", -31, 17, 1.2], ["pine", 32, 17, 1.26],
-          ["pine", -46, -12, 1.48], ["pine", 46, -12, 1.48],
+          ["pine", -46, -40, 1.55], ["pine", -25, -42, 1.52], ["ginkgo", -12, -40, 1.4],
+          ["sakura", 13, -41, 1.42], ["pine", 26, -42, 1.56], ["pine", 46, -40, 1.55],
+          ["matcha", -43, -18, 1.34], ["sakura", 43, -17, 1.34], ["ginkgo", -42, 6, 1.28],
+          ["matcha", 42, 6, 1.28], ["sakura", -40, 23, 1.26], ["pine", 41, 23, 1.32],
+          ["pine", -54, -14, 1.54], ["pine", 54, -14, 1.54],
         ].forEach(([k, x, z, sc], i) => place(plazaKit.makeTree(k, 740 + i), x, z, sc, i % 2 ? -0.22 : 0.22));
 
-        // 河岸蘆葦與漂浮紙雕小鴨
-        [[-16, -21.0], [-7.5, -20.8], [8.5, -20.8], [17.5, -21.2], [-24, -27.2], [24, -27.4]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("reed"), x, z, 0.95 + (i % 3) * 0.1, i % 2 ? 0.16 : -0.16);
+        [[-22, -29.0], [-10, -28.8], [10.5, -28.8], [22.5, -29.2], [-30, -35.6], [30, -35.8]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("reed"), x, z, 1.0 + (i % 3) * 0.1, i % 2 ? 0.16 : -0.16);
         });
-        [[-13.5, -24.2], [11.5, -24.4], [28.5, -23.6]].forEach(([x, z]) => {
-          place(plazaKit.makeProp("duck"), x, z, 0.95, 0.1, "duck", 0.08);
+        [[-16.5, -32.6], [14.5, -32.8], [36.5, -31.8]].forEach(([x, z]) => {
+          place(plazaKit.makeProp("duck"), x, z, 0.98, 0.1, "duck", 0.08);
         });
 
-        // 花叢、漿果叢、青苔石、蘑菇、向日葵、木柵欄、花車、長凳與吊燈
         [
-          [-21, -15, "bushA"], [20.5, -14.5, "berry"], [-25, 11.5, "flowerA"], [25, 11.5, "flowerB"],
-          [-14, 19.5, "bushB"], [14, 19.5, "bushA"], [-29, -3.5, "berry"], [29, -3.5, "flowerA"],
-        ].forEach(([x, z, k], i) => place(plazaKit.makeProp(k), x, z, 0.98, i % 2 ? -0.15 : 0.15));
-        [[-23.5, -11.5], [23.5, -11.5], [-26.5, 15.5], [26.5, 15.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("rock"), x, z, 0.95, i % 2 ? 0.2 : -0.2);
-          place(plazaKit.makeProp("mushroom"), x + (i % 2 ? -1.1 : 1.1), z + 0.4, 0.9, 0.1);
+          [-30, -20, "bushA"], [29.5, -19.5, "berry"], [-34, 16.5, "flowerA"], [34, 16.5, "flowerB"],
+          [-18, 28.0, "bushB"], [18, 28.0, "bushA"], [-38, -4.5, "berry"], [38, -4.5, "flowerA"],
+        ].forEach(([x, z, k], i) => place(plazaKit.makeProp(k), x, z, 1.0, i % 2 ? -0.15 : 0.15));
+        [[-32.5, -14.5], [32.5, -14.5], [-35.5, 22.5], [35.5, 22.5]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("rock"), x, z, 1.0, i % 2 ? 0.2 : -0.2);
+          place(plazaKit.makeProp("mushroom"), x + (i % 2 ? -1.2 : 1.2), z + 0.45, 0.95, 0.1);
         });
-        place(plazaKit.makeProp("sunflower"), -28, 12.5, 1.05, 0.16);
-        place(plazaKit.makeProp("sunflower"), 28, 12.2, 1.05, -0.16);
-        place(plazaKit.makeProp("fence"), -27.5, -9.5, 1.0, 0.15);
-        place(plazaKit.makeProp("fence"), 27.5, -9.5, 1.0, -0.15);
-        place(plazaKit.makeProp("cart"), -20.5, 15.5, 1.0, 0.22);
-        place(plazaKit.makeProp("bench"), -10.5, 19.8, 1.0, 0.12);
-        place(plazaKit.makeProp("bench"), 10.5, 19.8, 1.0, -0.12);
-        [[-18.5, -16.5], [18.5, -16.5], [-18.5, 18.8], [18.5, 18.8]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("hangLantern", 875 + i * 2), x, z, 1.0, i % 2 ? -0.22 : 0.22);
+        place(plazaKit.makeProp("sunflower"), -37, 17.5, 1.08, 0.16);
+        place(plazaKit.makeProp("sunflower"), 37, 17.2, 1.08, -0.16);
+        place(plazaKit.makeProp("fence"), -36.5, -12.5, 1.05, 0.15);
+        place(plazaKit.makeProp("fence"), 36.5, -12.5, 1.05, -0.15);
+        place(plazaKit.makeProp("cart"), -29.5, 22.5, 1.02, 0.22);
+        place(plazaKit.makeProp("bench"), -13.5, 28.6, 1.02, 0.12);
+        place(plazaKit.makeProp("bench"), 13.5, 28.6, 1.02, -0.12);
+        [[-27.5, -23.5], [27.5, -23.5], [-27.5, 27.2], [27.5, 27.2]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("hangLantern", 875 + i * 2), x, z, 1.02, i % 2 ? -0.22 : 0.22);
         });
 
-        // 可愛森林小動物
-        place(plazaKit.makeProp("deer"), -27.5, 8.8, 1.0, 0.25);
-        place(plazaKit.makeProp("sheep"), 27.2, 8.4, 1.0, -0.2);
-        place(plazaKit.makeProp("rabbit"), -15.5, 18.5, 1.0, 0.2);
-        place(plazaKit.makeProp("fox"), 17.5, -16.5, 1.0, -0.22);
+        place(plazaKit.makeProp("deer"), -36.5, 11.8, 1.02, 0.25);
+        place(plazaKit.makeProp("sheep"), 36.2, 11.4, 1.02, -0.2);
+        place(plazaKit.makeProp("rabbit"), -21.5, 27.2, 1.02, 0.2);
+        place(plazaKit.makeProp("fox"), 25.5, -22.5, 1.02, -0.22);
       }
     }
 
@@ -1022,30 +1071,138 @@
       gridLinePts.push(new THREE.Vector3(p, 0.06, -HALF_BOARD), new THREE.Vector3(p, 0.06, HALF_BOARD));
     }
     const gridLinesGeo = new THREE.BufferGeometry().setFromPoints(gridLinePts);
-    const gridLinesMat = new THREE.LineBasicMaterial({ color: "#8c6d42", transparent: true, opacity: 0.28, depthWrite: false });
+    const gridLinesMat = new THREE.LineBasicMaterial({ color: "#8c6d42", transparent: true, opacity: 0.14, depthWrite: false });
     const gridLinesMesh = new THREE.LineSegments(gridLinesGeo, gridLinesMat);
     placementGuidesGroup.add(gridLinesMesh);
 
-    const guideDiscGeo = new THREE.RingGeometry(1.18, 1.82, 24);
+    // 清爽不雜亂的放置指示：可建格僅顯示柔和翠綠小圓點（避免 35 個大粗綠圈洗版！）
+    const guideOkDotGeo = new THREE.CircleGeometry(0.68, 20);
+    guideOkDotGeo.rotateX(-Math.PI / 2);
+    const guideDiscGeo = new THREE.RingGeometry(1.52, 2.02, 24);
     guideDiscGeo.rotateX(-Math.PI / 2);
-    const guideFillGeo = new THREE.CircleGeometry(1.78, 24);
+    const guideFillGeo = new THREE.CircleGeometry(1.96, 24);
     guideFillGeo.rotateX(-Math.PI / 2);
     const GUIDE_PALETTES = {
-      ok:       { ring: "#249e6b", fill: "#34d399", op: 0.34 },
-      warn:     { ring: "#d97706", fill: "#fbbf24", op: 0.32 },
-      bad:      { ring: "#c84034", fill: "#f87171", op: 0.28 },
-      fog:      { ring: "#3b82a6", fill: "#7dd3fc", op: 0.28 },
-      selected: { ring: "#b45309", fill: "#fde047", op: 0.38 },
+      ok:       { ring: "#249e6b", fill: "#34d399", op: 0.56, dotOnly: true },
+      warn:     { ring: "#d97706", fill: "#fbbf24", op: 0.22 },
+      bad:      { ring: "#c84034", fill: "#f87171", op: 0.18 },
+      fog:      { ring: "#3b82a6", fill: "#7dd3fc", op: 0.24 },
+      selected: { ring: "#b45309", fill: "#fde047", op: 0.30 },
     };
     const guideMatMap = {};
     Object.entries(GUIDE_PALETTES).forEach(([k, v]) => {
       guideMatMap[k] = {
-        ring: new THREE.MeshBasicMaterial({ color: v.ring, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }),
+        ring: new THREE.MeshBasicMaterial({ color: v.ring, transparent: true, opacity: k === "bad" ? 0.52 : 0.78, depthWrite: false, side: THREE.DoubleSide }),
         fill: new THREE.MeshBasicMaterial({ color: v.fill, transparent: true, opacity: v.op, depthWrite: false, side: THREE.DoubleSide }),
+        dotOnly: Boolean(v.dotOnly),
       };
     });
     const guideTilesGroup = new THREE.Group();
     placementGuidesGroup.add(guideTilesGroup);
+
+    // === 動態 3D 因果光帶（選取建築或編輯預覽時浮現：弧形虛線光帶＋流動光珠！）===
+    const causalLinksGroup = new THREE.Group();
+    causalLinksGroup.name = "districtCausalLinks";
+    districtStage.add(causalLinksGroup);
+    const causalBeadGeo = new THREE.SphereGeometry(0.28, 10, 8);
+    const causalMatOk = new THREE.MeshBasicMaterial({ color: "#10b981", transparent: true, opacity: 0.9 });
+    const causalMatWater = new THREE.MeshBasicMaterial({ color: "#0ea5e9", transparent: true, opacity: 0.9 });
+    const causalMatBad = new THREE.MeshBasicMaterial({ color: "#ef4444", transparent: true, opacity: 0.9 });
+    let causalLineRefs = []; // { curve, bead, speed, phase }
+    let lastCausalKey = "";
+
+    const clearCausalLinks = () => {
+      while (causalLinksGroup.children.length) {
+        const ch = causalLinksGroup.children[0];
+        causalLinksGroup.remove(ch);
+        if (ch.isLine && ch.geometry) ch.geometry.dispose();
+        if (ch.isLine && ch.material) ch.material.dispose();
+      }
+      causalLineRefs = [];
+      lastCausalKey = "";
+    };
+
+    const showCausalLinksFor = (r, c, bldId = "") => {
+      const snap = lastSnapshot;
+      if (!snap?.district || !snap?.dState || r == null || c == null) { clearCausalLinks(); return; }
+      const targetId = bldId || snap.dState.placed?.[`${r},${c}`]?.buildingId || "";
+      const cacheKey = `${r},${c}:${targetId}`;
+      if (cacheKey === lastCausalKey) return;
+      clearCausalLinks();
+      if (!targetId) return;
+      lastCausalKey = cacheKey;
+
+      const dist = snap.district;
+      const tMap = dist.terrainMap || [];
+      const bMap = {};
+      (dist.buildings || []).forEach((b) => { if (b?.id) bMap[b.id] = b; });
+      const def = bMap[targetId];
+      if (!def || !Array.isArray(def.rules) || !def.rules.length) return;
+
+      const destPt = tileToWorld(r, c);
+      const links = []; // { fromR, fromC, kind: "ok"|"water"|"bad" }
+      const seen = new Set();
+      const addLink = (nr, nc, kind) => {
+        if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) return;
+        if (nr === r && nc === c) return;
+        const lk = `${nr},${nc}:${kind}`;
+        if (seen.has(lk)) return;
+        seen.add(lk);
+        links.push({ fromR: nr, fromC: nc, kind });
+      };
+
+      const checkOffsets = (hood) => (
+        hood === "4"
+          ? [[-1, 0], [1, 0], [0, -1], [0, 1]]
+          : [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]]
+      );
+
+      for (const rule of def.rules) {
+        const offs = checkOffsets(rule.neighborhood || "8");
+        if (rule.type === "ADJACENCY" && rule.targetTag) {
+          const isForbid = rule.operator === "FORBIDS" || rule.operator === "FORBIDDEN";
+          for (const [dr, dc] of offs) {
+            const nr = r + dr, nc = c + dc;
+            if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+            if (!snap.dState.unlockedCells?.[`${nr},${nc}`]) continue;
+            const nTerr = tMap[nr]?.[nc] || "plain";
+            const nBldId = snap.dState.placed?.[`${nr},${nc}`]?.buildingId;
+            const nDef = nBldId ? bMap[nBldId] : null;
+            const matchTag = (nDef?.tags || []).includes(rule.targetTag) || (rule.targetTag === "water" && nTerr === "river") || (rule.targetTag === "river" && nTerr === "river");
+            if (!matchTag) continue;
+            addLink(nr, nc, isForbid ? "bad" : (nTerr === "river" || rule.targetTag === "water" ? "water" : "ok"));
+          }
+        } else if (rule.type === "TERRAIN_OR_ADJACENT" && Array.isArray(rule.terrains)) {
+          for (const [dr, dc] of offs) {
+            const nr = r + dr, nc = c + dc;
+            if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+            if (!snap.dState.unlockedCells?.[`${nr},${nc}`]) continue;
+            const nTerr = tMap[nr]?.[nc] || "plain";
+            if (rule.terrains.includes(nTerr)) addLink(nr, nc, nTerr === "river" || nTerr === "coast" ? "water" : "ok");
+          }
+        }
+      }
+
+      links.forEach((lk, idx) => {
+        const srcPt = tileToWorld(lk.fromR, lk.fromC);
+        const start = new THREE.Vector3(srcPt.x, 1.35, srcPt.z);
+        const end = new THREE.Vector3(destPt.x, 1.65, destPt.z);
+        const mid = new THREE.Vector3((srcPt.x + destPt.x) * 0.5, 3.2 + (idx % 2) * 0.35, (srcPt.z + destPt.z) * 0.5);
+        const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+        const pts = curve.getPoints(20);
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+        const colorHex = lk.kind === "bad" ? "#ef4444" : (lk.kind === "water" ? "#0ea5e9" : "#10b981");
+        const lineMat = new THREE.LineDashedMaterial({ color: colorHex, dashSize: 0.55, gapSize: 0.32, transparent: true, opacity: 0.88, depthWrite: false });
+        const line = new THREE.Line(lineGeo, lineMat);
+        line.computeLineDistances();
+        causalLinksGroup.add(line);
+
+        const beadMat = lk.kind === "bad" ? causalMatBad : (lk.kind === "water" ? causalMatWater : causalMatOk);
+        const bead = new THREE.Mesh(causalBeadGeo, beadMat);
+        causalLinksGroup.add(bead);
+        causalLineRefs.push({ curve, bead, speed: lk.kind === "bad" ? 1.15 : 0.72, phase: idx * 0.35 });
+      });
+    };
 
     // 選中建築猩紅 3D BoxHelper 框（比照主小鎮廣場）
     const selBoxDummyGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -1218,6 +1375,7 @@
 
     const rebuildEntities = (snapshot) => {
       clearEntities();
+      clearCausalLinks();
       lastSnapshot = snapshot || null;
       if (!snapshot?.district || !snapshot?.dState) return;
       const dist = snapshot.district;
@@ -1348,11 +1506,17 @@
         const c = parseInt(cs, 10);
         if (Number.isNaN(r) || Number.isNaN(c)) continue;
         const pt = tileToWorld(r, c);
-        const fill = new THREE.Mesh(guideFillGeo, pal.fill);
-        fill.position.set(pt.x, 0.068, pt.z);
-        const ring = new THREE.Mesh(guideDiscGeo, pal.ring);
-        ring.position.set(pt.x, 0.074, pt.z);
-        guideTilesGroup.add(fill, ring);
+        if (pal.dotOnly) {
+          const dot = new THREE.Mesh(guideOkDotGeo, pal.fill);
+          dot.position.set(pt.x, 0.072, pt.z);
+          guideTilesGroup.add(dot);
+        } else {
+          const fill = new THREE.Mesh(guideFillGeo, pal.fill);
+          fill.position.set(pt.x, 0.068, pt.z);
+          const ring = new THREE.Mesh(guideDiscGeo, pal.ring);
+          ring.position.set(pt.x, 0.074, pt.z);
+          guideTilesGroup.add(fill, ring);
+        }
       }
     };
 
@@ -1361,6 +1525,7 @@
       placementGuidesGroup.visible = isEditMode && activeViewId !== "plaza";
       if (!isEditMode) {
         setPlacementGuideTiles(null);
+        clearCausalLinks();
         dragPreviewRing.visible = false;
         selectedTileKey = "";
         syncSelectedVisual();
@@ -1370,6 +1535,12 @@
     const setSelectedTile = (key = "") => {
       selectedTileKey = key || "";
       syncSelectedVisual();
+      if (isEditMode && selectedTileKey) {
+        const [rs, cs] = selectedTileKey.split(",");
+        showCausalLinksFor(parseInt(rs, 10), parseInt(cs, 10));
+      } else {
+        clearCausalLinks();
+      }
     };
 
     const rotateBuildingVisual = (key, deltaRad = Math.PI / 4) => {
@@ -1465,6 +1636,13 @@
           beaconCylMat.opacity = 0.22 + Math.sin(elapsed * 2.8) * 0.08;
         }
       }
+
+      if (causalLineRefs.length > 0) {
+        for (const cl of causalLineRefs) {
+          const u = (elapsed * cl.speed + cl.phase) % 1;
+          cl.curve.getPoint(u, cl.bead.position);
+        }
+      }
     };
 
     const setActiveView = (viewId, snapshot = null) => {
@@ -1475,6 +1653,7 @@
       placementGuidesGroup.visible = isEditMode && inDistrict;
       clearArchitectBeacon();
       clearDragPreview();
+      clearCausalLinks();
       selectedTileKey = "";
       if (inDistrict && snapshot) {
         rebuildEntities(snapshot);
@@ -1543,9 +1722,15 @@
       hoverTex.dispose();
       gridLinesGeo.dispose();
       gridLinesMat.dispose();
+      guideOkDotGeo.dispose();
       guideDiscGeo.dispose();
       guideFillGeo.dispose();
       Object.values(guideMatMap).forEach((p) => { p.ring.dispose(); p.fill.dispose(); });
+      clearCausalLinks();
+      causalBeadGeo.dispose();
+      causalMatOk.dispose();
+      causalMatWater.dispose();
+      causalMatBad.dispose();
       selTileRingGeo.dispose();
       selTileRingMat.dispose();
       selBoxDummyGeo.dispose();
@@ -1573,6 +1758,8 @@
       setEditMode,
       setPlacementGuideTiles,
       setSelectedTile,
+      showCausalLinksFor,
+      clearCausalLinks,
       rotateBuildingVisual,
       showArchitectBeacon,
       clearArchitectBeacon,
