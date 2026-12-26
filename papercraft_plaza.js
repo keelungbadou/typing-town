@@ -7475,17 +7475,84 @@
     const edTypeFbEl = containerEl.querySelector("#plazaEdTypingFb");
     const setEdFeedback = (msg, isErr = false) => {
       if (!edTypeFbEl) return;
-      if (activeWorldView !== "plaza" && !isErr) {
-        edTypeFbEl.textContent = "";
-        edTypeFbEl.classList.remove("is-err");
+      if (activeWorldView !== "plaza") {
+        edTypeFbEl.classList.add("is-dist-status");
+        if (msg) {
+          edTypeFbEl.textContent = msg;
+          edTypeFbEl.classList.toggle("is-err", Boolean(isErr));
+        } else {
+          edTypeFbEl.classList.remove("is-err");
+        }
         return;
       }
+      edTypeFbEl.classList.remove("is-dist-status");
       edTypeFbEl.textContent = msg || "";
       edTypeFbEl.classList.toggle("is-err", Boolean(isErr));
     };
 
     const getDistrictSnap = () => (district3d?.getLastSnapshot?.() || null);
     const getDistrictBldById = (snap, id) => (snap?.district?.buildings || []).find((b) => b.id === id) || null;
+
+    const refreshDistrictStatusBar = (overrideMsg = "", isErr = false) => {
+      if (!edTypeFbEl || activeWorldView === "plaza" || !editMode) return;
+      edTypeFbEl.classList.add("is-dist-status");
+      if (overrideMsg) {
+        edTypeFbEl.textContent = overrideMsg;
+        edTypeFbEl.classList.toggle("is-err", Boolean(isErr));
+        return;
+      }
+      edTypeFbEl.classList.remove("is-err");
+      const snap = getDistrictSnap();
+      if (distRelocateFromKey) {
+        edTypeFbEl.textContent = "🚜 點選場景中的綠點空地完成搬遷（或按上方「取消搬遷」）";
+        return;
+      }
+      if (distArmedBldId) {
+        const ad = getDistrictBldById(snap, distArmedBldId);
+        edTypeFbEl.textContent = `🏗️ 已選「${ad?.name || distArmedBldId}」：點選綠點空地即可建造，或直接拖拉藍圖到 3D 格線`;
+        return;
+      }
+      if (distEdTab === "fog") {
+        edTypeFbEl.textContent = "🌫️ 點選場景中亮藍色的迷霧雲團即可開墾擴地";
+        return;
+      }
+      if (distEdTab === "hint") {
+        edTypeFbEl.textContent = "🧭 點選上方藍圖，將在 3D 場景點亮金色光柱推薦最佳落點";
+        return;
+      }
+      if (distEdTab === "scenery") {
+        edTypeFbEl.textContent = isPlazaAdmin
+          ? "🌲 點選或拖曳週遭景物調整位置，編完按「📌 存為全站預設」"
+          : "🌲 點選或拖曳外圍裝飾擺在 9×6 格線外側（刪除退 50%・上限 60 件）";
+        return;
+      }
+      if (distSelectedKey && snap?.district && snap?.dState) {
+        const [sr, sc] = distSelectedKey.split(",").map(Number);
+        if (Number.isInteger(sr) && Number.isInteger(sc)) {
+          const isUnl = Boolean(snap.dState.unlockedCells?.[distSelectedKey]);
+          const placed = snap.dState.placed?.[distSelectedKey];
+          if (!isUnl) {
+            edTypeFbEl.textContent = "🌫️ 已選迷霧地塊：查看上方費用，再點一次或按「開墾此格」即可解鎖";
+            return;
+          }
+          if (placed?.buildingId) {
+            edTypeFbEl.textContent = "🏠 已選取建築：可直接拖曳搬遷，或按上方升星／旋轉／拆除";
+            return;
+          }
+          const tKey = snap.district.terrainMap?.[sr]?.[sc] || "plain";
+          const tMeta = snap.district.terrainMeta?.[tKey] || { name: "肥沃平地", icon: "🌿" };
+          const bonus = tKey === "mineral" ? "（稅收+25%）" : (tKey === "coast" ? "（繁榮+20%）" : "");
+          const coordTxt = snap.district.districtId === "math_geometry_v1"
+            ? `${(["A", "B", "C", "D", "E", "F", "G", "H", "I"][sc] || sc + 1)}${sr + 1}`
+            : `(${sr + 1},${sc + 1})`;
+          edTypeFbEl.textContent = tKey === "river"
+            ? `🌊 ${tMeta.name} ${coordTxt}：無法直接蓋建築，但可供鄰格水力建築使用`
+            : `${tMeta.icon} ${tMeta.name}${bonus} ${coordTxt} · 點選上方藍圖立即建造於此空地（也可直接拖拉藍圖）`;
+          return;
+        }
+      }
+      edTypeFbEl.textContent = "💡 建造提示：先點空地再點藍圖，或直接把藍圖「拖拉」到 3D 格線即可建造";
+    };
 
     const syncDistrictGuides = () => {
       if (!district3d) return;
@@ -7495,13 +7562,16 @@
       const snap = getDistrictSnap();
       if (!snap?.district || !snap?.dState) return;
       const guideMap = {};
-      const gs = Number(snap.district.gridSize || 7);
+      const mapRows = Array.isArray(snap.district.terrainMap) ? snap.district.terrainMap.length : 0;
+      const mapCols = mapRows > 0 && Array.isArray(snap.district.terrainMap[0]) ? snap.district.terrainMap[0].length : 0;
+      const gRows = Math.max(1, Number(snap.district.gridRows || mapRows || snap.district.gridSize || 6));
+      const gCols = Math.max(1, Number(snap.district.gridCols || mapCols || snap.district.gridSize || 9));
       const tMap = snap.district.terrainMap || [];
       const unlocked = snap.dState.unlockedCells || {};
       const placed = snap.dState.placed || {};
 
-      for (let r = 0; r < gs; r++) {
-        for (let c = 0; c < gs; c++) {
+      for (let r = 0; r < gRows; r++) {
+        for (let c = 0; c < gCols; c++) {
           const k = `${r},${c}`;
           const isUnl = Boolean(unlocked[k]);
           if (k === distSelectedKey) {
@@ -7803,22 +7873,9 @@
         }
       }
 
-      // 3C: Empty unlocked tile
-      const terrBonus = tKey === "mineral" ? "（稅收 +25%）" : (tKey === "coast" ? "（繁榮 +20%）" : "");
-      const terrTipId = setDistTip("d3d_insp_terr", {
-        icon: tMeta.icon || "🌿",
-        title: `${tMeta.name} ${coordTxt}`,
-        badge: tMeta.rare ? "稀有加成地形" : "可建造空地",
-        sections: [{ label: "📍 地形說明", text: `${tMeta.desc || "可建造地塊"}${terrBonus}` }],
-      });
-      edDistInspEl.className = "plaza-ed-dist-insp";
-      edDistInspEl.style.display = "flex";
-      edDistInspEl.innerHTML = `
-        <div class="plaza-ed-insp-main">
-          <span data-tt-tip="${escHtml(terrTipId)}" class="plaza-ed-hover-lbl"><b>${escHtml(tMeta.icon)} ${escHtml(tMeta.name)}${escHtml(terrBonus)}</b> · ${escHtml(coordTxt)}</span>
-          <span class="plaza-ed-insp-sub">${tKey === "river" ? "溪流無法直接蓋建築，但可供水力建築使用" : "點選下方藍圖即可建造於此空地"}</span>
-        </div>
-      `;
+      // 3C: Empty unlocked tile — text moved to compact bottom status bar
+      edDistInspEl.style.display = "none";
+      refreshDistrictStatusBar();
     };
 
     const updateDistrictEditorBar = () => {
@@ -7918,6 +7975,7 @@
       }
       renderDistrictMetaBar();
       renderDistrictInspectorBar();
+      refreshDistrictStatusBar();
       syncDistrictGuides();
     };
 
@@ -8013,6 +8071,7 @@
         distDraggingKey = "";
         if (edDistMetaEl) edDistMetaEl.style.display = "none";
         if (edDistInspEl) edDistInspEl.style.display = "none";
+        if (edTypeFbEl) { edTypeFbEl.classList.remove("is-dist-status", "is-err"); edTypeFbEl.textContent = ""; }
         district3d?.setEditMode?.(false);
         district3d?.clearArchitectBeacon?.();
         if (previewFullDefault) setPreviewFullDefault(false);
@@ -8042,6 +8101,7 @@
         } else {
           if (edDistMetaEl) edDistMetaEl.style.display = "none";
           if (edDistInspEl) edDistInspEl.style.display = "none";
+          if (edTypeFbEl) { edTypeFbEl.classList.remove("is-dist-status", "is-err"); edTypeFbEl.textContent = ""; }
           if (edHideDollsBtn) edHideDollsBtn.style.display = "";
           if (edClearBtn) edClearBtn.style.display = (isGameMode && !isPlazaAdmin) ? "none" : "";
           if (edResetBtn) edResetBtn.style.display = isGameMode ? "none" : "";
@@ -8234,7 +8294,7 @@
           const name = parts.slice(1).join(" ") || def.label;
           const price = Number(priceMap[type] || 80);
           const ri = rentMap[type];
-          const ownedBiz = Boolean(ri && Array.isArray(sceneEdits.added) && sceneEdits.added.some((a) => a && a.type === type));
+          const ownedBiz = Boolean(ri && Array.isArray(sceneEdits.added) && sceneEdits.added.some((a) => a && a.type === type && !(a.adminOnly && keepOnlyCore)));
           const priceTag = ownedBiz
             ? `<span class="plaza-ed-price">已蓋 1/1</span>`
             : (isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`);
@@ -8389,12 +8449,145 @@
     }
     if (edPaletteEl) {
       const edTypeInput = stageEl.querySelector("#plazaEdTypingInput");
-      const edTypeFb = stageEl.querySelector("#plazaEdTypingFb");
-      const setEdFb = (msg, isErr = false) => {
-        if (!edTypeFb) return;
-        edTypeFb.textContent = msg || "";
-        edTypeFb.classList.toggle("is-err", isErr);
+      const setEdFb = setEdFeedback;
+      let distBpDrag = null;
+      let distBpDragJustEnded = false;
+      const cleanupDistBpDrag = () => {
+        if (distBpDrag?.ghostEl) {
+          distBpDrag.ghostEl.remove();
+        }
+        document.body.style.cursor = "";
+        district3d?.clearDragPreview?.();
+        district3d?.clearCausalLinks?.();
+        distBpDrag = null;
       };
+      edPaletteEl.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || activeWorldView === "plaza") return;
+        const card = e.target.closest("[data-dist-bld]");
+        if (!card) return;
+        const bId = card.dataset.distBld;
+        const snap = getDistrictSnap();
+        const bDef = getDistrictBldById(snap, bId);
+        if (!bDef) return;
+        distBpDrag = {
+          bId,
+          bDef,
+          startX: e.clientX,
+          startY: e.clientY,
+          active: false,
+          ghostEl: null,
+          lastTile: null,
+        };
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!distBpDrag) return;
+        if (!distBpDrag.active) {
+          if (Math.hypot(e.clientX - distBpDrag.startX, e.clientY - distBpDrag.startY) < 8) return;
+          const ulk = opts.onDistrictCheckUnlocked ? opts.onDistrictCheckUnlocked(activeWorldView, distBpDrag.bId) : { unlocked: true };
+          if (!ulk?.unlocked) {
+            const miss = Array.isArray(ulk?.missing) && ulk.missing.length ? `尚未解鎖：${ulk.missing.join("、")}` : "";
+            setEdFb(ulk?.reason || miss || "尚未解鎖這棟藍圖，請先到「🌳 科技樹」研究！", true);
+            cleanupDistBpDrag();
+            return;
+          }
+          const snap0 = getDistrictSnap();
+          if (distBpDrag.bDef?.maxPerDistrict && countDistPlaced(snap0?.dState, distBpDrag.bId) >= distBpDrag.bDef.maxPerDistrict) {
+            setEdFb(`「${distBpDrag.bDef.name}」在每個分鎮限蓋 ${distBpDrag.bDef.maxPerDistrict} 座喔！`, true);
+            cleanupDistBpDrag();
+            return;
+          }
+          distBpDrag.active = true;
+          const ghost = document.createElement("div");
+          ghost.className = "plaza-drag-ghost";
+          ghost.innerHTML = `${distBpDrag.bDef.sprite ? `<img src="${escHtml(distBpDrag.bDef.sprite)}" alt="" />` : "🏠"}<span>${escHtml(distBpDrag.bDef.name)}</span>`;
+          document.body.appendChild(ghost);
+          distBpDrag.ghostEl = ghost;
+          document.body.style.cursor = "grabbing";
+          opts.richTip?.hide?.();
+        }
+        if (distBpDrag.ghostEl) {
+          distBpDrag.ghostEl.style.left = `${e.clientX}px`;
+          distBpDrag.ghostEl.style.top = `${e.clientY}px`;
+        }
+        const overDock = Boolean(editorDockEl && editorDockEl.contains(e.target));
+        if (overDock) {
+          distBpDrag.lastTile = null;
+          district3d?.clearDragPreview?.();
+          district3d?.clearCausalLinks?.();
+          refreshDistrictStatusBar(`拖曳「${distBpDrag.bDef.name}」到上方 3D 格線放開即可建造`);
+          return;
+        }
+        const hit = raycastGround(e.clientX, e.clientY);
+        const snap = getDistrictSnap();
+        const t = hit ? district3d?.worldToTile(hit.x, hit.z) : null;
+        distBpDrag.lastTile = t || null;
+        if (!t || !snap?.district || !snap?.dState) {
+          district3d?.clearDragPreview?.();
+          district3d?.clearCausalLinks?.();
+          refreshDistrictStatusBar(`拖曳「${distBpDrag.bDef.name}」至空地格放開即可建造`);
+          return;
+        }
+        const isUnl = Boolean(snap.dState.unlockedCells?.[t.key]);
+        const isOcc = Boolean(snap.dState.placed?.[t.key]?.buildingId);
+        const terr = snap.district.terrainMap?.[t.r]?.[t.c] || "plain";
+        const canDrop = isUnl && !isOcc && terr !== "river";
+        let ruleOk = canDrop;
+        let msg = "";
+        if (!isUnl) {
+          msg = "🌫️ 此格尚未開墾，無法直接建造";
+        } else if (isOcc) {
+          msg = "🏠 此格已有建築，請移至空地";
+        } else if (terr === "river") {
+          msg = "🌊 清澈溪流無法直接建造建築";
+        } else if (opts.onDistrictCheckPlacement) {
+          const chk = opts.onDistrictCheckPlacement(activeWorldView, t.r, t.c, distBpDrag.bId, "");
+          ruleOk = Boolean(chk?.ok);
+          msg = chk?.ok
+            ? `📍 放開建造「${distBpDrag.bDef.name}」於 (${t.r + 1},${t.c + 1}) · ✅ 立即運作`
+            : `📍 放開建造「${distBpDrag.bDef.name}」於 (${t.r + 1},${t.c + 1}) · ⚠️ 條件未滿（可先建造）`;
+        } else {
+          msg = `📍 放開建造「${distBpDrag.bDef.name}」於 (${t.r + 1},${t.c + 1})`;
+        }
+        if (hit) district3d?.setDragPreviewPos?.(hit.x, hit.z, canDrop && ruleOk);
+        district3d?.showCausalLinksFor?.(t.r, t.c, distBpDrag.bId);
+        refreshDistrictStatusBar(msg, !canDrop);
+      });
+      window.addEventListener("mouseup", () => {
+        if (!distBpDrag) return;
+        const drag = distBpDrag;
+        const wasActive = drag.active;
+        const tile = drag.lastTile;
+        cleanupDistBpDrag();
+        if (!wasActive) return;
+        distBpDragJustEnded = true;
+        setTimeout(() => { distBpDragJustEnded = false; }, 80);
+        if (!tile) {
+          refreshDistrictStatusBar();
+          return;
+        }
+        const snap = getDistrictSnap();
+        const isUnl = Boolean(snap?.dState?.unlockedCells?.[tile.key]);
+        const isOcc = Boolean(snap?.dState?.placed?.[tile.key]?.buildingId);
+        const terr = snap?.district?.terrainMap?.[tile.r]?.[tile.c] || "plain";
+        if (!isUnl || isOcc || terr === "river") {
+          setEdFb(!isUnl ? "🌫️ 此格尚未開墾，無法建造。" : (isOcc ? "🏠 此格已有建築囉！" : "🌊 溪流無法直接蓋建築！"), true);
+          return;
+        }
+        const res = opts.onDistrictBuild?.(activeWorldView, tile.r, tile.c, drag.bId);
+        if (res?.ok) {
+          distArmedBldId = "";
+          distRelocateFromKey = "";
+          distSelectedKey = tile.key;
+          district3d?.clearArchitectBeacon?.();
+          renderEditorPalette();
+          updateDistrictEditorBar();
+          setEdFb(res.message || `✅ 已建造「${drag.bDef.name}」！`);
+        } else {
+          renderEditorPalette();
+          updateDistrictEditorBar();
+          setEdFb(res?.error || "此處無法建造該建築", true);
+        }
+      });
       const cleanDefName = (def) => {
         const parts = String(def?.label || "").split(" ");
         return (parts.slice(1).join(" ") || def?.label || "").trim();
@@ -8499,6 +8692,10 @@
         const distBldBtn = e.target.closest("[data-dist-bld]");
         if (distBldBtn) {
           e.stopPropagation();
+          if (distBpDragJustEnded) {
+            distBpDragJustEnded = false;
+            return;
+          }
           const bId = distBldBtn.dataset.distBld;
           const snap = getDistrictSnap();
           const bDef = getDistrictBldById(snap, bId);
@@ -8512,12 +8709,32 @@
             setEdFb(`「${bDef.name}」在每個分鎮限蓋 ${bDef.maxPerDistrict} 座喔！`, true);
             return;
           }
+          if (distSelectedKey && snap?.district && snap?.dState) {
+            const [sr, sc] = distSelectedKey.split(",").map(Number);
+            const isSelUnl = Boolean(snap.dState.unlockedCells?.[distSelectedKey]);
+            const isSelOcc = Boolean(snap.dState.placed?.[distSelectedKey]?.buildingId);
+            const selTerr = snap.district.terrainMap?.[sr]?.[sc] || "plain";
+            if (Number.isInteger(sr) && Number.isInteger(sc) && isSelUnl && !isSelOcc && selTerr !== "river") {
+              const res = opts.onDistrictBuild?.(activeWorldView, sr, sc, bId);
+              if (res?.ok) {
+                distArmedBldId = "";
+                distRelocateFromKey = "";
+                district3d?.clearArchitectBeacon?.();
+                renderEditorPalette();
+                updateDistrictEditorBar();
+                setEdFb(res.message || `✅ 已建造「${bDef?.name || bId}」！`);
+              } else {
+                setEdFb(res?.error || "此處無法建造該建築", true);
+              }
+              return;
+            }
+          }
           distRelocateFromKey = "";
           distSelectedKey = "";
           distArmedBldId = distArmedBldId === bId ? "" : bId;
           renderEditorPalette();
           updateDistrictEditorBar();
-          setEdFb(distArmedBldId ? `已選擇「${bDef?.name || bId}」！點選場景中綠點空地即可建造。` : "已取消放置。");
+          setEdFb(distArmedBldId ? `已選擇「${bDef?.name || bId}」！點選場景中綠點空地即可建造，或直接拖拉藍圖。` : "已取消放置。");
           return;
         }
         const distHintBtn = e.target.closest("[data-dist-hint]");

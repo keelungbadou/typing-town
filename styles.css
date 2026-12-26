@@ -10079,6 +10079,62 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
 }
 
 /* === Wide 2-Column Rich Guide Popover (No Vertical Scrollbar) === */
+/* === Compact Dock Button Vertical Padding, Bottom Status Bar & Drag Ghost === */
+#plazaEditorDock .plaza-ed-tab {
+  padding: 4px 11px !important;
+  min-height: 0 !important;
+  line-height: 1.25 !important;
+}
+#plazaEditorDock .plaza-ed-btn,
+#plazaEditorDock .plaza-ed-mini-link {
+  padding: 4px 10px !important;
+  min-height: 0 !important;
+  line-height: 1.25 !important;
+}
+#plazaEditorDock #plazaEdTypingFb.is-dist-status {
+  display: block !important;
+  margin-top: 2px !important;
+  padding: 5px 10px !important;
+  border-radius: 10px !important;
+  background: rgba(245, 239, 226, 0.88) !important;
+  border: 1px solid rgba(154, 128, 96, 0.24) !important;
+  color: #3d3124 !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+}
+#plazaEditorDock #plazaEdTypingFb.is-dist-status.is-err {
+  background: #fff2ee !important;
+  border-color: rgba(220, 92, 72, 0.4) !important;
+  color: #b42318 !important;
+}
+.plaza-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  transform: translate(-50%, -115%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(37, 102, 81, 0.96);
+  color: #fffdf8;
+  border: 2px solid #fffdf8;
+  box-shadow: 0 10px 24px rgba(24, 44, 34, 0.34);
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.plaza-drag-ghost img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+body.zhuyin-on.tt-body #plazaEditorDock #plazaEdTypingFb,
+body.zhuyin-on.tt-body .plaza-drag-ghost {
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+}
 .tt-rich-tip.is-wide {
   width: min(680px, calc(100vw - 24px)) !important;
   max-height: min(88dvh, 720px) !important;

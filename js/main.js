@@ -2503,7 +2503,9 @@ function countUserBusinessBuilding(type, targetProfile = profile) {
   if (!Array.isArray(added) || !type) return 0;
   let n = 0;
   for (const prop of added) {
-    if (prop && prop.type === type) n += 1;
+    if (!prop || !prop.type) continue;
+    if (prop.adminOnly && targetProfile?.role !== "admin") continue;
+    if (prop.type === type) n += 1;
   }
   return n;
 }
@@ -2521,6 +2523,7 @@ function enforceSingleBusinessBuildingLimit(p) {
   let refundCoins = 0;
   for (const prop of added) {
     if (!prop || typeof prop !== "object") continue;
+    if (prop.adminOnly && p?.role !== "admin") { kept.push(prop); continue; }
     if (BUILDING_RENT_MAP[prop.type]) {
       if (seen.has(prop.type)) {
         removed.push(prop);
@@ -3173,6 +3176,7 @@ function resolveRentPropByPos(px, pz) {
   const eligible = [];
   for (const prop of added) {
     if (!prop || !prop.id || !BUILDING_RENT_MAP[prop.type]) continue;
+    if (prop.adminOnly && profile?.role !== "admin") continue;
     typeCount[prop.type] = (typeCount[prop.type] || 0) + 1;
     if (typeCount[prop.type] <= (RENT_MAX_PER_TYPE || 2)) eligible.push(prop);
   }
@@ -7826,7 +7830,7 @@ function bindEvents() {
       const added = Array.isArray(profile?.sceneEdits?.added) ? profile.sceneEdits.added : [];
       const itemMap = new Map(DECOR_SHOP_ITEMS.map((d) => [d.type, d]));
       const buildings = added
-        .filter((a) => a && BUILDING_RENT_MAP[a.type])
+        .filter((a) => a && BUILDING_RENT_MAP[a.type] && !(a.adminOnly && profile?.role !== "admin"))
         .map((a) => {
           const def = itemMap.get(a.type);
           const ri = BUILDING_RENT_MAP[a.type];
