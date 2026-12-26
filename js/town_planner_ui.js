@@ -63,11 +63,23 @@ function esc(s) {
 
 let _ctx = null;
 let _activeTab = "overview";
+let _viewingPlaza = false;
 let _selectedCellKey = "";
 let _swapGiveId = "";
 let _swapGetId = "";
 let _lastDistrictId = "";
 let _busy = false;
+
+const GLOBAL_NAV_TABS = new Set(["worldmap", "events", "arena", "codex", "barter"]);
+
+function syncGlobalSidebarActive() {
+  const isGlobal = GLOBAL_NAV_TABS.has(_activeTab);
+  document.querySelectorAll("#townCenterQuickBar [data-tp-nav]").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.tpNav === _activeTab);
+  });
+  const infoBtn = document.getElementById("btnTownInfo");
+  if (infoBtn && isGlobal) infoBtn.classList.remove("is-active");
+}
 
 function tierZh(t) {
   return t === 3 ? "三階" : (t === 2 ? "二階" : "一階");
@@ -119,17 +131,24 @@ export function initTownPlannerUI(ctx) {
   });
 }
 
+export function showTownInfoView({ viewPlaza = null } = {}) {
+  if (typeof viewPlaza === "boolean") _viewingPlaza = viewPlaza;
+  if (GLOBAL_NAV_TABS.has(_activeTab)) _activeTab = "overview";
+  renderTownPlanner();
+}
+
 export function isTownPlannerOpen() {
   const m = document.getElementById("townPlannerModal");
   return Boolean(m && !m.classList.contains("hidden"));
 }
 
-export function openTownPlannerModal(tab = "", { selectCellKey = "" } = {}) {
+export function openTownPlannerModal(tab = "", { selectCellKey = "", viewPlaza = false } = {}) {
   const p = _ctx?.getProfile?.();
   if (!p) return;
   ensureTownEngineDefaults(p);
   if (tab && tab !== "events") stopRetentionTimers();
   if (tab && tab !== "arena") stopArenaTransientState();
+  _viewingPlaza = Boolean(viewPlaza) && !GLOBAL_NAV_TABS.has(tab);
   if (tab) _activeTab = tab === "grid" ? "overview" : tab;
   const modal = document.getElementById("townPlannerModal");
   if (!modal) return;
@@ -251,9 +270,12 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
 
   const titleEl = document.getElementById("townPlannerTitle");
   clearDynamicRichTips("tp_");
+  const isGlobalTab = GLOBAL_NAV_TABS.has(_activeTab);
+  const showPlazaNow = _viewingPlaza && !isGlobalTab;
+
   if (titleEl) {
     const isAdmin = p.role === "admin";
-    const cycleList = DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)));
+    const cycleList = ["plaza", ...DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)))];
     const canCycle = cycleList.length > 1;
     const prevBtn = canCycle
       ? `<button type="button" class="tt-tp-dist-tri" data-tp-cycle-dist="-1" aria-label="切換上一個城鎮" title="切換上一個城鎮">◀</button>`
@@ -261,7 +283,10 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
     const nextBtn = canCycle
       ? `<button type="button" class="tt-tp-dist-tri" data-tp-cycle-dist="1" aria-label="切換下一個城鎮" title="切換下一個城鎮">▶</button>`
       : "";
-    titleEl.innerHTML = `${prevBtn}<span class="tt-tp-title-inner"><img src="${esc(district.emblemSprite || "assets/district_sprites/world_eco.webp")}" class="tt-tp-title-ico" alt="" />${esc(district.districtName)}</span>${nextBtn}`;
+    const headName = showPlazaNow
+      ? `🏡 主小鎮`
+      : `<img src="${esc(district.emblemSprite || "assets/district_sprites/world_eco.webp")}" class="tt-tp-title-ico" alt="" />${esc(district.districtName)}`;
+    titleEl.innerHTML = `${prevBtn}<span class="tt-tp-title-inner">${headName}</span>${nextBtn}`;
   }
 
   const unlockedLandCount = Object.keys(dState.unlockedCells || {}).filter((k) => {
@@ -272,67 +297,84 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   const boostLeft = Math.max(0, DAILY_BOOST_ROUNDS - (te.dailyBoost?.used || 0));
   const summaryEl = document.getElementById("townPlannerSummary");
   if (summaryEl) {
-    setDynamicRichTip("tp_sum_tax", {
-      icon: "💰",
-      title: "每回稅收",
-      kv: [
-        { k: "本次分鎮稅收", v: `+${evalRes.totalCoinsPerCycle} 🪙` },
-        { k: "總倍率", v: `×${evalRes.globalYieldMult}` },
-      ],
-      sections: [{ label: "📌 說明", text: "每次完成打字練習，運作中的建築會自動發放稅收金幣。" }],
-    });
-    setDynamicRichTip("tp_sum_bld", {
-      icon: "🏘️",
-      title: "運作建築",
-      kv: [
-        { k: "正常運作", v: `${evalRes.activeCount} 棟` },
-        { k: "停擺中", v: `${evalRes.inactiveCount} 棟` },
-      ],
-      sections: [{ label: "📌 說明", text: "停擺建築不計入稅收，請點「總覽」或「🏗️ 建設」檢查相鄰規則。" }],
-    });
-    setDynamicRichTip("tp_sum_land", {
-      icon: "✨",
-      title: "繁榮與土地",
-      kv: [
-        { k: "帝國總繁榮", v: `${getTotalEmpireProsperity(p)}` },
-        { k: "本鎮已開墾", v: `${unlockedLandCount}/${totalLandCount} 格` },
-      ],
-      sections: [{ label: "📌 說明", text: "繁榮度用於開拓新分鎮；開墾迷霧土地可探索水晶礦脈等稀有地形。" }],
-    });
-    setDynamicRichTip("tp_sum_boost", {
-      icon: "🔥",
-      title: "黃金雙倍採集",
-      kv: [{ k: "今日剩餘", v: boostLeft > 0 ? `${boostLeft}/${DAILY_BOOST_ROUNDS} 局` : "已用完 (1×)" }],
-      sections: [{ label: "📌 說明", text: "每日最初幾局打字享 2× 雙倍學科原料採集。" }],
-    });
-    summaryEl.innerHTML = `
-      <span class="tt-tp-hpill" data-tt-tip="tp_sum_tax">💰 <b>+${evalRes.totalCoinsPerCycle}</b><small>/回${evalRes.globalYieldMult > 1 ? ` ×${evalRes.globalYieldMult}` : ""}</small></span>
-      <span class="tt-tp-hpill ${evalRes.inactiveCount > 0 ? "is-warn" : ""}" data-tt-tip="tp_sum_bld">🏘️ <b>${evalRes.activeCount}棟</b>${evalRes.inactiveCount > 0 ? ` <em>${evalRes.inactiveCount}⚠️</em>` : ""}</span>
-      <span class="tt-tp-hpill" data-tt-tip="tp_sum_land">✨ <b>${getTotalEmpireProsperity(p)}</b><small> ${unlockedLandCount}/${totalLandCount}</small></span>
-      <span class="tt-tp-hpill ${boostLeft > 0 ? "is-boost" : ""}" data-tt-tip="tp_sum_boost">🔥 <b>${boostLeft > 0 ? `${boostLeft}/${DAILY_BOOST_ROUNDS}` : "1×"}</b></span>
-    `;
+    if (showPlazaNow) {
+      const ps = _ctx?.getPlazaSummary?.() || {};
+      summaryEl.innerHTML = `
+        <span class="tt-tp-hpill">🪙 <b>${ps.coins ?? Math.floor(p.coins || 0)}</b></span>
+        <span class="tt-tp-hpill">⭐ <b>${ps.xp ?? Math.floor(p.xp || 0)} XP</b></span>
+        <span class="tt-tp-hpill">⚡ <b>${ps.energy ?? p.energy ?? 0}/${ps.maxEnergy ?? p.maxEnergy ?? 100}</b></span>
+        <span class="tt-tp-hpill ${boostLeft > 0 ? "is-boost" : ""}">🔥 <b>${boostLeft > 0 ? `${boostLeft}/${DAILY_BOOST_ROUNDS}` : "1×"}</b></span>
+      `;
+    } else {
+      setDynamicRichTip("tp_sum_tax", {
+        icon: "💰",
+        title: "每回稅收",
+        kv: [
+          { k: "本次分鎮稅收", v: `+${evalRes.totalCoinsPerCycle} 🪙` },
+          { k: "總倍率", v: `×${evalRes.globalYieldMult}` },
+        ],
+        sections: [{ label: "📌 說明", text: "每次完成打字練習，運作中的建築會自動發放稅收金幣。" }],
+      });
+      setDynamicRichTip("tp_sum_bld", {
+        icon: "🏘️",
+        title: "運作建築",
+        kv: [
+          { k: "正常運作", v: `${evalRes.activeCount} 棟` },
+          { k: "停擺中", v: `${evalRes.inactiveCount} 棟` },
+        ],
+        sections: [{ label: "📌 說明", text: "停擺建築不計入稅收，請點「總覽」或「🏗️ 建設」檢查相鄰規則。" }],
+      });
+      setDynamicRichTip("tp_sum_land", {
+        icon: "✨",
+        title: "繁榮與土地",
+        kv: [
+          { k: "帝國總繁榮", v: `${getTotalEmpireProsperity(p)}` },
+          { k: "本鎮已開墾", v: `${unlockedLandCount}/${totalLandCount} 格` },
+        ],
+        sections: [{ label: "📌 說明", text: "繁榮度用於開拓新分鎮；開墾迷霧土地可探索水晶礦脈等稀有地形。" }],
+      });
+      setDynamicRichTip("tp_sum_boost", {
+        icon: "🔥",
+        title: "黃金雙倍採集",
+        kv: [{ k: "今日剩餘", v: boostLeft > 0 ? `${boostLeft}/${DAILY_BOOST_ROUNDS} 局` : "已用完 (1×)" }],
+        sections: [{ label: "📌 說明", text: "每日最初幾局打字享 2× 雙倍學科原料採集。" }],
+      });
+      summaryEl.innerHTML = `
+        <span class="tt-tp-hpill" data-tt-tip="tp_sum_tax">💰 <b>+${evalRes.totalCoinsPerCycle}</b><small>/回${evalRes.globalYieldMult > 1 ? ` ×${evalRes.globalYieldMult}` : ""}</small></span>
+        <span class="tt-tp-hpill ${evalRes.inactiveCount > 0 ? "is-warn" : ""}" data-tt-tip="tp_sum_bld">🏘️ <b>${evalRes.activeCount}棟</b>${evalRes.inactiveCount > 0 ? ` <em>${evalRes.inactiveCount}⚠️</em>` : ""}</span>
+        <span class="tt-tp-hpill" data-tt-tip="tp_sum_land">✨ <b>${getTotalEmpireProsperity(p)}</b><small> ${unlockedLandCount}/${totalLandCount}</small></span>
+        <span class="tt-tp-hpill ${boostLeft > 0 ? "is-boost" : ""}" data-tt-tip="tp_sum_boost">🔥 <b>${boostLeft > 0 ? `${boostLeft}/${DAILY_BOOST_ROUNDS}` : "1×"}</b></span>
+      `;
+    }
   }
 
   const tabsEl = document.getElementById("townPlannerTabs");
-  const tabs = [
-    { id: "overview", label: `📊 總覽${evalRes.inactiveCount > 0 ? ` (${evalRes.inactiveCount}⚠️)` : ""}` },
-    { id: "techtree", label: "🌳 科技樹" },
-    { id: "worldmap", label: "🌍 世界地圖" },
-    { id: "events", label: "⛵ 商船活動" },
-    { id: "arena", label: "📚 競技場" },
-    { id: "codex", label: "📖 圖鑑名片" },
-    { id: "barter", label: "🧺 市集" },
-  ];
-  if (!tabs.some((t) => t.id === _activeTab)) _activeTab = "overview";
   if (tabsEl) {
-    tabsEl.innerHTML = tabs.map((t) => `
-      <button type="button" role="tab" aria-selected="${_activeTab === t.id ? "true" : "false"}" class="tt-tp-tab ${_activeTab === t.id ? "active" : ""}" data-tp-tab="${t.id}">${t.label}</button>
-    `).join("");
-    tabsEl.querySelector(".tt-tp-tab.active")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    if (showPlazaNow || isGlobalTab) {
+      tabsEl.classList.add("hidden");
+      tabsEl.innerHTML = "";
+    } else {
+      tabsEl.classList.remove("hidden");
+      const tabs = [
+        { id: "overview", label: `📊 總覽${evalRes.inactiveCount > 0 ? ` (${evalRes.inactiveCount}⚠️)` : ""}` },
+        { id: "techtree", label: "🌳 科技樹" },
+      ];
+      if (!tabs.some((t) => t.id === _activeTab)) _activeTab = "overview";
+      tabsEl.innerHTML = tabs.map((t) => `
+        <button type="button" role="tab" aria-selected="${_activeTab === t.id ? "true" : "false"}" class="tt-tp-tab ${_activeTab === t.id ? "active" : ""}" data-tp-tab="${t.id}">${t.label}</button>
+      `).join("");
+    }
   }
 
+  syncGlobalSidebarActive();
   if (!bodyEl) return;
-  if (_activeTab === "overview") bodyEl.innerHTML = renderOverviewTab(p, te, district, dState, evalRes);
+  if (showPlazaNow) {
+    bodyEl.innerHTML = renderPlazaOverview(p, te);
+    bodyEl.querySelector("[data-tp-go-farm]")?.addEventListener("click", () => {
+      closeTownPlannerModal();
+      _ctx?.goToPlazaFarm?.();
+    });
+  } else if (_activeTab === "overview") bodyEl.innerHTML = renderOverviewTab(p, te, district, dState, evalRes);
   else if (_activeTab === "techtree") {
     bodyEl.innerHTML = renderTechTreeTab(p, te, district, dState);
     requestAnimationFrame(() => drawTechTreeEdges());
@@ -607,6 +649,57 @@ function drawTechTreeEdges() {
     });
     wrap.addEventListener("mouseleave", clearHi);
   }
+}
+
+function renderPlazaOverview(p, te) {
+  const ps = _ctx?.getPlazaSummary?.() || { buildings: [], plots: [], readyCrops: 0, lamps: 0, unlockedCount: 0, totalDistricts: 3 };
+  const bldHtml = ps.buildings.length
+    ? ps.buildings.map((b) => `
+        <div class="tt-ov-prod-row is-active">
+          <span style="font-size:1.2rem;width:24px;text-align:center;">${esc(b.emoji || "🏠")}</span>
+          <strong class="tt-ov-prod-name">${esc(b.name)}</strong>
+          <span class="tt-ov-prod-stat">${b.rent > 0 ? `租 +${b.rent}🪙 / ${b.steps}詞` : "景觀裝飾"}</span>
+        </div>
+      `).join("")
+    : `<div class="tt-ov-empty">尚未蓋自建營業建築，點左側「🏗️ 建設」開始打造主小鎮！</div>`;
+
+  const plotsHtml = ps.plots.length
+    ? ps.plots.map((pl) => `
+        <div class="tt-plaza-plot-card ${pl.ready ? "is-ready" : (pl.locked ? "is-locked" : "")}">
+          <span class="tt-pp-ico">${pl.locked ? "🔒" : (pl.empty ? "🟫" : (pl.ready ? "✨" : esc(pl.emoji || "🌿")))}</span>
+          <strong>${pl.locked ? `農地 #${pl.idx + 1}` : (pl.empty ? `空地 #${pl.idx + 1}` : esc(pl.name))}</strong>
+          ${!pl.locked && !pl.empty ? `<div class="tt-pp-bar"><i style="width:${pl.pct}%"></i></div>` : ""}
+          <small>${pl.locked ? "未開墾" : (pl.empty ? "可播種" : (pl.ready ? "🎉 可收成" : `${pl.pct}%`))}</small>
+        </div>
+      `).join("")
+    : `<div class="tt-ov-empty">暫無農田資料</div>`;
+
+  return `
+    <div class="tt-ov-grid">
+      <section class="tt-ov-card">
+        <div class="tt-ov-card-head">
+          <strong>🏘️ 自建營業建築</strong>
+          <span class="tt-ov-sub">${ps.buildings.length} 間</span>
+        </div>
+        <div class="tt-ov-prod-list">${bldHtml}</div>
+      </section>
+
+      <section class="tt-ov-card">
+        <div class="tt-ov-card-head">
+          <strong>🌱 農田作物狀態</strong>
+          <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-go-farm>🌾 前往農田</button>
+        </div>
+        <div class="tt-plaza-plots-grid">${plotsHtml}</div>
+      </section>
+    </div>
+
+    <div class="tt-ov-card tt-plaza-stats-strip">
+      <span>💡 夜間燈具 <b>${ps.lamps}</b> 盞</span>
+      <span>🌍 已開拓分鎮 <b>${ps.unlockedCount}/${ps.totalDistricts}</b></span>
+      <span>✨ 帝國總繁榮 <b>${getTotalEmpireProsperity(p)}</b></span>
+      <span>🌾 待收作物 <b>${ps.readyCrops}</b> 塊</span>
+    </div>
+  `;
 }
 
 // =========================================================================
@@ -920,24 +1013,46 @@ async function onModalClick(e) {
     const dir = Number(cycleBtn.dataset.tpCycleDist || 1);
     const te = ensureTownEngineDefaults(p);
     const isAdmin = p.role === "admin";
-    const cycleList = DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)));
+    const cycleList = ["plaza", ...DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)))];
     if (cycleList.length > 1) {
-      const curIdx = Math.max(0, cycleList.indexOf(te.activeDistrictId));
+      const curKey = _viewingPlaza ? "plaza" : te.activeDistrictId;
+      const curIdx = Math.max(0, cycleList.indexOf(curKey));
       const nextId = cycleList[(curIdx + dir + cycleList.length) % cycleList.length];
-      _busy = true;
-      try {
-        const res = unlockOrSwitchDistrict(p, nextId);
-        if (res.ok) {
-          _ctx?.onBeforeTabSwitch?.();
-          await _ctx.saveProfile(p);
-          _ctx.renderHud();
-          renderHudTownPill();
-          renderTownPlanner();
+      _ctx?.onBeforeTabSwitch?.();
+      if (nextId === "plaza") {
+        _viewingPlaza = true;
+        if (GLOBAL_NAV_TABS.has(_activeTab)) _activeTab = "overview";
+        renderTownPlanner();
+      } else {
+        _busy = true;
+        try {
+          const res = unlockOrSwitchDistrict(p, nextId);
+          if (res.ok) {
+            _viewingPlaza = false;
+            if (GLOBAL_NAV_TABS.has(_activeTab)) _activeTab = "overview";
+            await _ctx.saveProfile(p);
+            _ctx.renderHud();
+            renderHudTownPill();
+            renderTownPlanner();
+          }
+        } finally {
+          _busy = false;
         }
-      } finally {
-        _busy = false;
       }
     }
+    return;
+  }
+
+  const navBtn = e.target.closest("[data-tp-nav]");
+  if (navBtn) {
+    _ctx?.onBeforeTabSwitch?.();
+    const nextTab = navBtn.dataset.tpNav;
+    if (_activeTab === "events" && nextTab !== "events") stopRetentionTimers();
+    if (_activeTab === "arena" && nextTab !== "arena") stopArenaTransientState();
+    _viewingPlaza = false;
+    _activeTab = nextTab;
+    setPlannerFeedback("");
+    renderTownPlanner();
     return;
   }
 

@@ -9740,6 +9740,79 @@ body.zhuyin-on.tt-body .tt-tc-rail-lbl {
 body.zhuyin-on.tt-body .tt-tp-dist-tri {
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
 }
+/* === Sidebar Section Dividers, Hidden Tabs & Main Town Overview === */
+.tt-tc-rail-sep {
+  display: block;
+  height: 1px;
+  background: rgba(154, 128, 96, 0.24);
+  margin: 4px 2px;
+  flex-shrink: 0;
+}
+#townPlannerModal #townCenterQuickBar.tt-tc-quick-bar {
+  gap: 5px;
+  padding: 12px 9px;
+}
+#townPlannerModal #townCenterQuickBar .tt-tc-quick-btn {
+  padding: 7px 10px;
+  font-size: 0.82rem;
+}
+#townPlannerTabs.hidden {
+  display: none !important;
+}
+#townPlannerTabs .tt-tp-tab:focus-visible {
+  outline: 2px solid #2d765a;
+  outline-offset: -2px;
+  border-radius: 8px 8px 0 0;
+}
+.tt-plaza-plots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+  gap: 7px;
+}
+.tt-plaza-plot-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: rgba(249, 245, 236, 0.85);
+  border: 1px solid rgba(154, 128, 96, 0.24);
+  text-align: center;
+}
+.tt-plaza-plot-card.is-ready {
+  background: linear-gradient(180deg, #fffdf0 0%, #fef0c8 100%);
+  border-color: #d99228;
+}
+.tt-plaza-plot-card.is-locked { opacity: 0.58; }
+.tt-pp-ico { font-size: 1.35rem; line-height: 1; }
+.tt-plaza-plot-card strong { font-size: 0.78rem; color: #2f251b; }
+.tt-plaza-plot-card small { font-size: 0.70rem; color: #6b5e4f; font-weight: 700; }
+.tt-pp-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(154, 128, 96, 0.22);
+  overflow: hidden;
+}
+.tt-pp-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #5da27e, #2d765a);
+}
+.tt-plaza-stats-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-around;
+  gap: 8px 14px;
+  font-size: 0.82rem;
+  color: #4c3d2d;
+}
+.tt-plaza-stats-strip b { color: #1f5c45; }
+@media (max-width: 720px) {
+  .tt-tc-rail-sep { display: none; }
+}
 .tt-wm-card.is-clickable:hover {
   transform: translateY(-2px);
   border-color: #2d765a;

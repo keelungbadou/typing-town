@@ -7555,7 +7555,7 @@
       if (!opts.richTip?.set) return "";
       return `<button type="button" class="tt-info-btn is-compact ${extraCls}" data-tt-tip="${escHtml(tipId)}" aria-label="${escHtml(label)}" aria-expanded="false" aria-controls="richTooltipPopover" title="${escHtml(label)}">?</button>`;
     };
-    const renderDistMatChips = (costObj, matDefs, inv, isAdmin, showHave = true) => {
+    const renderDistMatChips = (costObj, matDefs, inv, isAdmin, showHave = true, iconOnly = false) => {
       const entries = Object.entries(costObj || {});
       if (!entries.length) return `<span class="plaza-ed-cost-chip is-ok">無需原料</span>`;
       return entries.map(([mid, qty]) => {
@@ -7563,7 +7563,9 @@
         const ico = md?.sprite ? `<img src="${escHtml(md.sprite)}" alt="" class="plaza-ed-chip-ico" />` : (md?.icon || "📦");
         const have = Number(inv[mid] || 0);
         const short = !isAdmin && have < qty;
-        const txt = showHave ? `${md?.name || mid} ${have}/${qty}` : `${md?.name || mid} ${qty}`;
+        const txt = iconOnly
+          ? (showHave ? `${have}/${qty}` : `${qty}`)
+          : (showHave ? `${md?.name || mid} ${have}/${qty}` : `${md?.name || mid} ${qty}`);
         const adminNote = isAdmin ? "・管理員免扣" : "";
         return `<span class="plaza-ed-cost-chip${short ? " is-short" : " is-ok"}" title="${escHtml(md?.name || mid)}（庫存 ${have} / 需 ${qty}${adminNote}）">${ico}${escHtml(txt)}</span>`;
       }).join("");
@@ -8126,6 +8128,12 @@
         const placedCnt = countDistPlaced(dState, b.id);
         const capped = Boolean(b.maxPerDistrict && placedCnt >= b.maxPerDistrict);
         const prodName = b.activeOutput?.producesMaterial?.id ? (matDefs[b.activeOutput.producesMaterial.id]?.name || "") : "";
+        const costItems = Object.entries(b.costMaterials || b.buildCost || {}).map(([mid, qty]) => {
+          const md = matDefs[mid];
+          const have = Number(inv[mid] || 0);
+          const ok = snap.isAdmin || have >= qty;
+          return `${ok ? "✅" : "⚠️"} ${md?.name || mid}：庫存 ${have} / 需求 ${qty}${snap.isAdmin ? "（管理員免扣）" : ""}`;
+        });
         const bpTipId = setDistTip(`d3d_bp_${b.id}`, {
           icon: b.tier === 3 ? "👑" : "📐",
           title: b.name,
@@ -8135,6 +8143,7 @@
             { k: "繁榮度", v: `+${b.activeOutput?.prosperityScore || 0}` },
           ],
           sections: [
+            ...(costItems.length ? [{ label: "🧱 建造原料（庫存／需求）", items: costItems }] : []),
             { label: "📌 運作規則", items: b.rules?.length ? b.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無特殊空間限制・非溪流空地即運作"] },
             ...(isLocked && Array.isArray(ulk?.missing) && ulk.missing.length ? [{ label: "🔒 解鎖前置", tone: "warn", items: ulk.missing.map((m) => `需先運作：${m}`) }] : []),
             ...((prodName || b.buff || b.desc) ? [{
@@ -8150,7 +8159,7 @@
           : (isLocked ? "點看前置" : `+${b.activeOutput?.coinsPerCycle || 0}🪙 · ✨${b.activeOutput?.prosperityScore || 0}`);
         const costRowHtml = isLocked
           ? `<span class="plaza-ed-rent">🔒 未解鎖</span>`
-          : renderDistMatChips(b.costMaterials || b.buildCost, matDefs, inv, snap.isAdmin, true);
+          : renderDistMatChips(b.costMaterials || b.buildCost, matDefs, inv, snap.isAdmin, true, true);
         return `<button type="button" class="plaza-ed-add-btn plaza-ed-dist-card${isArmed ? " is-armed" : ""}${isLocked ? " is-locked" : ""}${capped ? " is-owned-cap" : ""}" data-dist-bld="${escHtml(b.id)}" data-tt-tip="${escHtml(bpTipId)}"${(isLocked || capped) ? ` aria-disabled="true"` : ""}>${img}<div class="plaza-ed-dist-body"><span class="plaza-ed-name">${isLocked ? "🔒 " : ""}${escHtml(b.name)}</span><span class="plaza-ed-dist-stat">${escHtml(statTxt)}</span><span class="plaza-ed-cost-row">${costRowHtml}</span></div></button>`;
       }).join("");
       syncDistrictGuides();

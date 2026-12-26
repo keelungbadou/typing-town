@@ -105,6 +105,7 @@ import {
   initTownPlannerUI,
   openTownPlannerModal,
   closeTownPlannerModal,
+  showTownInfoView,
   isTownPlannerOpen,
   renderHudTownPill,
 } from "./town_planner_ui.js";
@@ -1874,14 +1875,15 @@ function syncVisitBannerText() {
 function openPlannerGuarded(tab = "overview", opts = {}) {
   if (visitingPlayer) { showToast("👀 參訪同學小鎮時無法開啟自己的城鎮中心喔！"); return; }
   if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能開啟城鎮中心！"); return; }
-  if (profile && active3DWorldView && active3DWorldView !== "plaza" && getDistrictExact(active3DWorldView)) {
+  const isPlazaNow = active3DWorldView === "plaza";
+  if (profile && !isPlazaNow && getDistrictExact(active3DWorldView)) {
     const te = ensureTownEngineDefaults(profile);
     if (profile.role === "admin" || (te.unlockedDistricts || []).includes(active3DWorldView)) {
       te.activeDistrictId = active3DWorldView;
     }
   }
   closeAllFloatingPanels("townPlannerModal");
-  openTownPlannerModal(tab, opts);
+  openTownPlannerModal(tab, { ...opts, viewPlaza: opts.viewPlaza ?? isPlazaNow });
 }
 
 function playWorldSwitchCurtain(stop) {
@@ -7669,6 +7671,7 @@ function bindEvents() {
 
   $("btnTownInfo")?.addEventListener("click", () => {
     clearTownEmbed();
+    showTownInfoView();
   });
   $("btnQuests").addEventListener("click", () => {
     if (isTownPlannerOpen() && openTownEmbed("quests")) return;
@@ -7696,6 +7699,56 @@ function bindEvents() {
     getProfile: () => profile,
     getPlayerNickname: () => getPlayerNickname(profile),
     getEffectiveGrade: () => getEffectiveGrade(profile),
+    getPlazaSummary: () => {
+      const added = Array.isArray(profile?.sceneEdits?.added) ? profile.sceneEdits.added : [];
+      const itemMap = new Map(DECOR_SHOP_ITEMS.map((d) => [d.type, d]));
+      const buildings = added
+        .filter((a) => a && BUILDING_RENT_MAP[a.type])
+        .map((a) => {
+          const def = itemMap.get(a.type);
+          const ri = BUILDING_RENT_MAP[a.type];
+          return { type: a.type, name: def?.nameZh || a.type, emoji: def?.emoji || "🏠", rent: ri?.rent || 0, steps: ri?.steps || 3 };
+        });
+      const lamps = added.filter((a) => a && (a.type === "lamp" || a.type === "hangLantern")).length;
+      const plotsRaw = Array.isArray(profile?.farmPlots) ? profile.farmPlots : [];
+      const totalPlots = Math.max(FARM_PLOT_COORDS.length, plotsRaw.length || 6);
+      let readyCrops = 0;
+      const plots = Array.from({ length: totalPlots }, (_, idx) => {
+        const locked = !isPlotUnlocked(idx);
+        const sl = plotsRaw[idx];
+        if (locked) return { idx, locked: true, empty: false, ready: false, pct: 0 };
+        if (!sl) return { idx, locked: false, empty: true, ready: false, pct: 0 };
+        const info = getCropGrowthInfo(sl);
+        if (info.ready) readyCrops += 1;
+        return { idx, locked: false, empty: false, ready: info.ready, pct: info.pct, emoji: info.crop?.emoji || "🌿", name: info.crop?.name || "作物" };
+      });
+      const te = profile ? ensureTownEngineDefaults(profile) : null;
+      return {
+        coins: Math.floor(Number(profile?.coins || 0)),
+        xp: Math.floor(Number(profile?.xp || 0)),
+        energy: Math.floor(Number(profile?.energy || 0)),
+        maxEnergy: Math.floor(Number(profile?.maxEnergy || 100)),
+        buildings,
+        lamps,
+        plots,
+        readyCrops,
+        unlockedCount: (te?.unlockedDistricts || []).length,
+        totalDistricts: 3,
+      };
+    },
+    goToPlazaFarm: () => {
+      if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能種田！"); return; }
+      if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
+      const readyIdx = (profile?.farmPlots || []).findIndex((sl, i) => isPlotUnlocked(i) && sl && getCropGrowthInfo(sl).ready);
+      if (readyIdx >= 0 && FARM_PLOT_COORDS[readyIdx]) {
+        const fp = FARM_PLOT_COORDS[readyIdx];
+        plaza?.teleportPlayerToPos?.(fp.x, fp.z + 4.5);
+        showToast(`🌾 已來到第 ${readyIdx + 1} 塊成熟農地！按 Enter 收成～`);
+        return;
+      }
+      const farmLm = getLandmarkByKey("farm");
+      if (farmLm) openLandmarkInteraction(farmLm, "shop");
+    },
     openWardrobe: () => {
       closeTownPlannerModal();
       openWardrobeModal();
