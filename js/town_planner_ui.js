@@ -111,6 +111,9 @@ export function initTownPlannerUI(ctx) {
   document.getElementById("btnCloseTownPlanner")?.addEventListener("click", closeTownPlannerModal);
   modal.addEventListener("click", onModalClick);
   modal.addEventListener("change", onModalChange);
+  window.addEventListener("resize", () => {
+    if (isTownPlannerOpen() && _activeTab === "techtree") drawTechTreeEdges();
+  });
 }
 
 export function isTownPlannerOpen() {
@@ -159,22 +162,6 @@ function setPlannerFeedback(msg, isErr = false) {
   if (!el) return;
   el.textContent = msg || "";
   el.classList.toggle("is-err", Boolean(isErr));
-}
-
-function renderCostChipsHtml(costMap, te, isAdmin = false) {
-  const entries = Object.entries(costMap || {});
-  if (!entries.length) return `<span class="tt-tp-cost-chip is-ok">無消耗</span>`;
-  return entries.map(([mid, need]) => {
-    const mDef = getMaterialDef(mid);
-    const have = te?.materials?.[mid] || 0;
-    const ok = isAdmin || have >= need;
-    return `
-      <span class="tt-tp-cost-chip ${ok ? "is-ok" : "is-lack"}" title="${esc(mDef?.name || mid)}">
-        ${mDef?.sprite ? `<img src="${esc(mDef.sprite)}" alt="" />` : ""}
-        <span>${esc(mDef?.name || mid)} ${have}/${need}</span>
-      </span>
-    `;
-  }).join("");
 }
 
 function summarizeRuleText(def) {
@@ -312,7 +299,10 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
 
   if (!bodyEl) return;
   if (_activeTab === "overview") bodyEl.innerHTML = renderOverviewTab(p, te, district, dState, evalRes);
-  else if (_activeTab === "techtree") bodyEl.innerHTML = renderTechTreeTab(p, te, district, dState);
+  else if (_activeTab === "techtree") {
+    bodyEl.innerHTML = renderTechTreeTab(p, te, district, dState);
+    requestAnimationFrame(() => drawTechTreeEdges());
+  }
   else if (_activeTab === "worldmap") bodyEl.innerHTML = renderWorldMapTab(p, te);
   else if (_activeTab === "events") {
     bodyEl.innerHTML = renderEventsTab(p, te, district, dState);
@@ -346,7 +336,7 @@ function fmtCoord(district, r, c) {
 }
 
 // =========================================================================
-// TAB 2: 三階分歧合成科技樹（Tier 1 保底 → Tier 2 分歧 → Tier 3 酷炫灰色剪影）
+// TAB 2: 三階分歧科技路線圖（精簡 SVG 節點連線圖，滑鼠看詳情、點擊直達 3D）
 // =========================================================================
 function renderTechTreeTab(p, te, district, dState) {
   const allBlds = district.buildings || [];
@@ -358,131 +348,184 @@ function renderTechTreeTab(p, te, district, dState) {
   const t2 = allBlds.filter((b) => b.tier === 2);
   const t3 = allBlds.filter((b) => b.tier === 3);
 
-  // 將 Tier 2 按支線分群
+  // 將 Tier 2 按支線分群，且將「前置為 T2」的銀行節點放最後以免連線穿過鄰卡
   const branchGroups = new Map();
   t2.forEach((b) => {
-    const bName = b.branchName || b.branch || "專業工坊支線";
+    const bName = b.branchName || b.branch || "專業支線";
     if (!branchGroups.has(bName)) branchGroups.set(bName, []);
     branchGroups.get(bName).push(b);
   });
 
-  const renderNodeCard = (b, isTier3 = false) => {
+  const renderGraphNode = (b, isTier3 = false) => {
     const chk = checkBuildingUnlocked(p, district, b);
     const unlocked = isAdmin || chk.unlocked;
     const isBuiltAndActive = ownedActive.has(b.id);
     const placedCnt = countPlacedById(dState, b.id);
     const capped = Boolean(b.maxPerDistrict && placedCnt >= b.maxPerDistrict);
-    const reqList = (b.requiresUnlocked || []).map((reqId) => {
-      const done = ownedActive.has(reqId);
-      return `<span class="tt-tech-req ${done ? "is-done" : ""}">${done ? "✅" : "⬜"} ${esc(bldById[reqId]?.name || reqId)}</span>`;
-    }).join("");
     const prodDef = b.activeOutput?.producesMaterial?.id ? getMaterialDef(b.activeOutput.producesMaterial.id) : null;
     const cosDef = b.unlockCosmeticId ? HONOR_COSMETICS.find((x) => x.id === b.unlockCosmeticId) : null;
     const titleDef = b.unlockTitleId ? TITLES_CATALOG.find((x) => x.id === b.unlockTitleId) : null;
+    const costItems = Object.entries(b.costMaterials || {}).map(([mid, need]) => {
+      const mDef = getMaterialDef(mid);
+      const have = te?.materials?.[mid] || 0;
+      const ok = isAdmin || have >= need;
+      return `${ok ? "✅" : "⚠️"} ${mDef?.name || mid} ${have}/${need}`;
+    });
+    const reqIds = Array.isArray(b.requiresUnlocked) ? b.requiresUnlocked : [];
 
     const tipId = setDynamicRichTip(`tp_tech_${b.id}`, {
-      icon: isTier3 ? "👑" : "🏗️",
+      icon: isTier3 ? "👑" : (b.tier === 2 ? "⚙️" : "🌱"),
       title: b.name,
-      badge: tierZh(b.tier),
+      badge: capped ? `已達上限 ${placedCnt}/${b.maxPerDistrict}` : (isBuiltAndActive ? "運作中" : (unlocked ? "可建造" : "待解鎖")),
       kv: [
-        { k: "每回稅收", v: `+${b.activeOutput?.coinsPerCycle || 0} 🪙` },
+        { k: "每回稅收", v: `+${b.activeOutput?.coinsPerCycle || 0} 🪙${b.activeOutput?.yieldMultiplier > 1 ? ` (×${b.activeOutput.yieldMultiplier})` : ""}` },
         { k: "繁榮度", v: `+${b.activeOutput?.prosperityScore || 0}` },
       ],
       sections: [
-        { label: "📌 運作規則", items: b.rules?.length ? b.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無空間限制・非溪流空地即運作"] },
-        ...(b.requiresUnlocked?.length ? [{ label: "🔑 解鎖前置（須先運作）", items: b.requiresUnlocked.map((id) => `${ownedActive.has(id) ? "✅" : "⬜"} ${bldById[id]?.name || id}`) }] : []),
-        ...((prodDef || b.buff || b.activeOutput?.yieldMultiplier > 1 || cosDef || titleDef || b.desc) ? [{
-          label: "✨ 特殊產出與說明",
+        ...(costItems.length ? [{ label: "🧱 建造原料", items: costItems }] : []),
+        { label: "📌 運作規則", items: b.rules?.length ? b.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["非溪流空地即穩定運作"] },
+        ...(reqIds.length ? [{ label: "🔑 前置建築", items: reqIds.map((id) => `${ownedActive.has(id) ? "✅" : "⬜"} ${bldById[id]?.name || id}`) }] : []),
+        ...((prodDef || b.buff || cosDef || titleDef || b.desc) ? [{
+          label: "✨ 特殊效果",
           items: [
-            prodDef ? `自動產出二階產物：${prodDef.name}` : "",
-            b.buff ? `強化效果：${b.buff.label}` : "",
-            b.activeOutput?.yieldMultiplier > 1 ? `全鎮稅收總倍率 ×${b.activeOutput.yieldMultiplier}` : "",
-            cosDef ? `榮譽配件：${cosDef.name}` : "",
-            titleDef ? `解鎖稱號：${titleDef.name}` : "",
+            prodDef ? `產出：${prodDef.name}` : "",
+            b.buff ? `增益：${b.buff.label}` : "",
+            cosDef ? `配件：${cosDef.name}` : "",
+            titleDef ? `稱號：${titleDef.name}` : "",
             b.desc || "",
           ].filter(Boolean),
         }] : []),
       ],
+      footer: unlocked && !capped ? "點擊此節點即可前往 3D 場景直接建造" : "",
     });
 
+    const statusIco = isBuiltAndActive ? "✅" : (unlocked ? "🔓" : "🔒");
+    const stateCls = `${isTier3 ? "is-tier3" : ""} ${isBuiltAndActive ? "is-achieved" : ""} ${unlocked ? "is-unlocked" : "is-locked"} ${capped ? "is-capped" : ""}`;
+
     return `
-      <div class="tt-tech-node ${isTier3 ? "is-tier3" : ""} ${unlocked ? "is-unlocked" : "is-locked"} ${isBuiltAndActive ? "is-achieved" : ""}" data-tt-tip="${tipId}">
-        <div class="tt-tech-node-top">
-          <div class="tt-tech-art-box ${!unlocked && isTier3 ? "is-mystery-bg" : ""}">
-            <img src="${esc(b.sprite)}" class="tt-tech-art ${!unlocked ? "tt-tech-silhouette" : ""}" alt="${esc(b.name)}" />
-          </div>
-          <div class="tt-tech-meta">
-            <div class="tt-tech-title-row">
-              <strong>${!unlocked && isTier3 ? `🔒 ${esc(b.name)}` : esc(b.name)}</strong>
-              <span class="tt-tech-badges-inline">
-                ${isBuiltAndActive ? `<span class="tt-tech-inline-done">✅</span>` : ""}
-                <span class="tt-tp-tier-tag t${b.tier}">${tierZh(b.tier)}</span>
-              </span>
-            </div>
-            <div class="tt-tech-yield">
-              💰 +${b.activeOutput?.coinsPerCycle || 0}🪙 · ✨+${b.activeOutput?.prosperityScore || 0}${b.activeOutput?.yieldMultiplier > 1 ? ` · <b>×${b.activeOutput.yieldMultiplier}</b>` : ""}${prodDef ? ` · ⚙️${esc(prodDef.name)}` : ""}
-            </div>
-            ${reqList ? `<div class="tt-tech-reqs">${reqList}</div>` : ""}
-          </div>
-        </div>
-
-        <div class="tt-tech-costs">${renderCostChipsHtml(b.costMaterials, te, isAdmin)}</div>
-
-        <div class="tt-tech-actions">
-          ${unlocked
-            ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-select-and-grid="${esc(b.id)}" ${capped ? "disabled" : ""}>
-                ${capped ? `已建上限 (${placedCnt}/${b.maxPerDistrict})` : "🏗️ 前往 3D 建造"}
-              </button>`
-            : `<span class="tt-tech-locked-hint">🔒 需先運作前置建築</span>`}
-        </div>
-      </div>
+      <button type="button"
+        class="tt-tgraph-node ${stateCls}"
+        data-tg-id="${esc(b.id)}"
+        data-tg-reqs="${esc(reqIds.join(","))}"
+        data-tp-select-and-grid="${esc(b.id)}"
+        data-tt-tip="${tipId}"
+        data-tt-side="right">
+        <img src="${esc(b.sprite)}" class="tt-tgraph-ico ${!unlocked ? "tt-tech-silhouette" : ""}" alt="" />
+        <span class="tt-tgraph-name">${esc(b.name)}</span>
+        <span class="tt-tgraph-state" aria-hidden="true">${statusIco}</span>
+      </button>
     `;
   };
 
   const t2GroupsHtml = [...branchGroups.entries()].map(([branchTitle, list]) => `
-    <div class="tt-tech-branch-box">
-      <div class="tt-tech-branch-title">${esc(branchTitle)}</div>
-      <div class="tt-tech-list">${list.map((b) => renderNodeCard(b, false)).join("")}</div>
+    <div class="tt-tgraph-branch">
+      <div class="tt-tgraph-branch-lbl">${esc(branchTitle)}</div>
+      <div class="tt-tgraph-list">${list.map((b) => renderGraphNode(b, false)).join("")}</div>
     </div>
   `).join("");
 
-  setDynamicRichTip("tp_tech_guide", {
-    icon: "🌳",
-    title: "三階分歧科技樹",
-    sections: [
-      { label: "🌱 一階基礎（1×）", items: ["建造門檻低，提供穩定保底稅收與原料循環"] },
-      { label: "⚙️ 二階分歧（2×–3×）", items: ["讓前置建築運作後解鎖，產出二階原料與打字強化 Buff"] },
-      { label: "👑 三階奇觀（5×+）", items: ["匯流雙支線解鎖，帶來全鎮稅收倍率、稱號與榮譽頭飾"] },
-    ],
-  });
-
   return `
-    <div class="tt-tp-mode-bar is-build">
-      <span class="tt-sec-head-left" data-tt-tip="tp_tech_guide" style="cursor:help;">🌳 <b>三階分歧科技樹</b></span>
-      <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-walk-3d-edit="${esc(district.districtId)}">🏗️ 回 3D 建設</button>
+    <div class="tt-tgraph-legend">
+      <span class="tt-tg-chip"><i class="is-done"></i>✅ 已運作</span>
+      <span class="tt-tg-chip"><i class="is-open"></i>🔓 可建造</span>
+      <span class="tt-tg-chip"><i class="is-lock"></i>🔒 待解鎖</span>
+      <span class="tt-tg-hint">停留看規則・點節點直達 3D 建造</span>
     </div>
 
-    <div class="tt-tech-tree">
-      <section class="tt-tech-col">
-        <div class="tt-tech-col-head t1">🌱 一階基礎</div>
-        <div class="tt-tech-list">${t1.map((b) => renderNodeCard(b, false)).join("")}</div>
-      </section>
+    <div class="tt-tgraph-wrap" id="tpTechGraphWrap">
+      <svg class="tt-tgraph-svg" id="tpTechGraphSvg" aria-hidden="true"></svg>
+      <div class="tt-tgraph-grid">
+        <section class="tt-tgraph-col">
+          <div class="tt-tgraph-col-head t1">🌱 一階基礎</div>
+          <div class="tt-tgraph-list is-centered">${t1.map((b) => renderGraphNode(b, false)).join("")}</div>
+        </section>
 
-      <div class="tt-tech-arrow" aria-hidden="true">➔</div>
+        <section class="tt-tgraph-col">
+          <div class="tt-tgraph-col-head t2">⚙️ 二階支線</div>
+          ${t2GroupsHtml}
+        </section>
 
-      <section class="tt-tech-col">
-        <div class="tt-tech-col-head t2">⚙️ 二階支線</div>
-        ${t2GroupsHtml}
-      </section>
-
-      <div class="tt-tech-arrow" aria-hidden="true">➔</div>
-
-      <section class="tt-tech-col">
-        <div class="tt-tech-col-head t3">👑 三階奇觀</div>
-        <div class="tt-tech-list">${t3.map((b) => renderNodeCard(b, true)).join("")}</div>
-      </section>
+        <section class="tt-tgraph-col">
+          <div class="tt-tgraph-col-head t3">👑 三階奇觀</div>
+          <div class="tt-tgraph-list is-centered">${t3.map((b) => renderGraphNode(b, true)).join("")}</div>
+        </section>
+      </div>
     </div>
   `;
+}
+
+function drawTechTreeEdges() {
+  const wrap = document.getElementById("tpTechGraphWrap");
+  const svg = document.getElementById("tpTechGraphSvg");
+  if (!wrap || !svg) return;
+  const wRect = wrap.getBoundingClientRect();
+  if (wRect.width < 10 || wRect.height < 10) return;
+
+  svg.setAttribute("viewBox", `0 0 ${Math.round(wRect.width)} ${Math.round(wRect.height)}`);
+  svg.setAttribute("width", `${Math.round(wRect.width)}`);
+  svg.setAttribute("height", `${Math.round(wRect.height)}`);
+
+  const nodeMap = new Map();
+  wrap.querySelectorAll("[data-tg-id]").forEach((el) => {
+    nodeMap.set(el.dataset.tgId, el);
+  });
+
+  const paths = [];
+  nodeMap.forEach((toEl, toId) => {
+    const reqs = (toEl.dataset.tgReqs || "").split(",").filter(Boolean);
+    if (!reqs.length) return;
+    const tRect = toEl.getBoundingClientRect();
+    const toX = tRect.left - wRect.left;
+    const toY = tRect.top - wRect.top + tRect.height / 2;
+    const toRightX = tRect.right - wRect.left;
+
+    reqs.forEach((fromId) => {
+      const fromEl = nodeMap.get(fromId);
+      if (!fromEl) return;
+      const fRect = fromEl.getBoundingClientRect();
+      const fromX = fRect.right - wRect.left;
+      const fromY = fRect.top - wRect.top + fRect.height / 2;
+      const activeEdge = fromEl.classList.contains("is-achieved");
+      const cls = `tt-tg-edge ${activeEdge ? "is-active" : "is-locked"}`;
+
+      let d = "";
+      if (Math.abs(toX - fromX) < 36) {
+        // 同欄前置依賴（如：二階牧場 → 二階銀行），改走右側平滑圓弧避免穿過卡片
+        const arcX = Math.max(fromX, toRightX) + 18;
+        d = `M${fromX.toFixed(1)},${fromY.toFixed(1)} C${arcX.toFixed(1)},${fromY.toFixed(1)} ${arcX.toFixed(1)},${toY.toFixed(1)} ${toRightX.toFixed(1)},${toY.toFixed(1)}`;
+      } else {
+        const dx = Math.max(24, (toX - fromX) * 0.52);
+        d = `M${fromX.toFixed(1)},${fromY.toFixed(1)} C${(fromX + dx).toFixed(1)},${fromY.toFixed(1)} ${(toX - dx).toFixed(1)},${toY.toFixed(1)} ${toX.toFixed(1)},${toY.toFixed(1)}`;
+      }
+      paths.push(`<path class="${cls}" data-from="${esc(fromId)}" data-to="${esc(toId)}" d="${d}" />`);
+    });
+  });
+
+  svg.innerHTML = paths.join("");
+
+  if (!wrap._tgHoverWired) {
+    wrap._tgHoverWired = true;
+    const clearHi = () => {
+      wrap.classList.remove("is-tracing");
+      wrap.querySelectorAll(".is-hi").forEach((n) => n.classList.remove("is-hi"));
+    };
+    wrap.addEventListener("mouseover", (ev) => {
+      const node = ev.target.closest("[data-tg-id]");
+      if (!node) return;
+      const id = node.dataset.tgId;
+      clearHi();
+      wrap.classList.add("is-tracing");
+      node.classList.add("is-hi");
+      wrap.querySelectorAll(".tt-tg-edge").forEach((p) => {
+        if (p.dataset.from === id || p.dataset.to === id) {
+          p.classList.add("is-hi");
+          wrap.querySelector(`[data-tg-id="${p.dataset.from}"]`)?.classList.add("is-hi");
+          wrap.querySelector(`[data-tg-id="${p.dataset.to}"]`)?.classList.add("is-hi");
+        }
+      });
+    });
+    wrap.addEventListener("mouseleave", clearHi);
+  }
 }
 
 // =========================================================================

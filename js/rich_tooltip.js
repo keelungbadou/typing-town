@@ -129,23 +129,38 @@ export function showRichTooltip(anchorEl, payload) {
 
   pop.classList.remove("hidden");
 
-  // 精準定位並保證四邊絕不超出螢幕
+  // 精準定位並保證四邊絕不超出螢幕；指定 data-tt-side="right" 時優先放左右側不遮蔽連線圖
   const margin = 12;
+  const gap = 10;
   const aRect = anchorEl.getBoundingClientRect();
   const pRect = pop.getBoundingClientRect();
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const preferSide = anchorEl.getAttribute?.("data-tt-side") === "right";
 
-  let left = aRect.left + aRect.width / 2 - pRect.width / 2;
-  left = Math.max(margin, Math.min(vw - pRect.width - margin, left));
-
-  let top = aRect.bottom + 8;
+  let left = 0;
+  let top = 0;
   let placedAbove = false;
-  if (top + pRect.height > vh - margin && aRect.top - pRect.height - 8 >= margin) {
-    top = aRect.top - pRect.height - 8;
-    placedAbove = true;
-  } else {
+
+  const canRight = aRect.right + gap + pRect.width <= vw - margin;
+  const canLeft = aRect.left - gap - pRect.width >= margin;
+  const fitBelow = aRect.bottom + 8 + pRect.height <= vh - margin;
+  const fitAbove = aRect.top - 8 - pRect.height >= margin;
+
+  if ((preferSide || (!fitBelow && !fitAbove)) && (canRight || canLeft)) {
+    left = canRight ? aRect.right + gap : aRect.left - gap - pRect.width;
+    top = aRect.top + aRect.height / 2 - pRect.height / 2;
     top = Math.max(margin, Math.min(vh - pRect.height - margin, top));
+  } else {
+    left = aRect.left + aRect.width / 2 - pRect.width / 2;
+    left = Math.max(margin, Math.min(vw - pRect.width - margin, left));
+    top = aRect.bottom + 8;
+    if (!fitBelow && fitAbove) {
+      top = aRect.top - pRect.height - 8;
+      placedAbove = true;
+    } else {
+      top = Math.max(margin, Math.min(vh - pRect.height - margin, top));
+    }
   }
 
   pop.style.left = `${Math.round(left)}px`;

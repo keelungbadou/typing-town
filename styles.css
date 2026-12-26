@@ -9209,3 +9209,213 @@ body.zhuyin-on.tt-body #townCenterQuickBar * {
     margin-left: auto;
   }
 }
+
+/* === Compact SVG Tech Dependency Graph (Scheme A) === */
+.tt-tgraph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 6px 11px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: rgba(246, 241, 230, 0.78);
+  border: 1px solid rgba(154, 128, 96, 0.22);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #4c3d2d;
+}
+.tt-tg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tt-tg-chip i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.tt-tg-chip i.is-done { background: #2d765a; }
+.tt-tg-chip i.is-open { background: #d99228; }
+.tt-tg-chip i.is-lock { background: #b5a692; }
+.tt-tg-hint {
+  margin-left: auto;
+  color: #7c6c58;
+  font-weight: 600;
+}
+.tt-tgraph-wrap {
+  position: relative;
+  padding: 6px 24px 8px 4px;
+}
+.tt-tgraph-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.tt-tg-edge {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke 0.16s ease, stroke-width 0.16s ease, opacity 0.16s ease;
+}
+.tt-tg-edge.is-active {
+  stroke: rgba(45, 118, 90, 0.62);
+}
+.tt-tg-edge.is-locked {
+  stroke: rgba(154, 128, 96, 0.42);
+  stroke-dasharray: 4 4;
+}
+.tt-tgraph-wrap.is-tracing .tt-tg-edge {
+  opacity: 0.16;
+}
+.tt-tgraph-wrap.is-tracing .tt-tg-edge.is-hi {
+  opacity: 1;
+  stroke: #2d765a;
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.tt-tgraph-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(0, 1fr);
+  gap: 38px;
+  align-items: stretch;
+}
+.tt-tgraph-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.tt-tgraph-col-head {
+  text-align: center;
+  padding: 5px 10px;
+  border-radius: 10px;
+  color: #fffdf7;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.tt-tgraph-col-head.t1 { background: linear-gradient(135deg, #4b8d69, #387254); }
+.tt-tgraph-col-head.t2 { background: linear-gradient(135deg, #3c799e, #2b5c7d); }
+.tt-tgraph-col-head.t3 { background: linear-gradient(135deg, #c6861e, #986214); }
+.tt-tgraph-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 7px;
+  border-radius: 12px;
+  background: rgba(246, 241, 230, 0.56);
+  border: 1px dashed rgba(154, 128, 96, 0.28);
+}
+.tt-tgraph-branch-lbl {
+  font-size: 0.70rem;
+  font-weight: 800;
+  color: #6b5a46;
+  padding-left: 2px;
+}
+.tt-tgraph-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tt-tgraph-list.is-centered {
+  flex: 1;
+  justify-content: center;
+  gap: 14px;
+}
+.tt-tgraph-node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px 6px 7px;
+  border-radius: 12px;
+  background: #fffdf8;
+  border: 1.6px solid rgba(154, 128, 96, 0.34);
+  box-shadow: 0 2px 6px rgba(58, 42, 24, 0.06);
+  color: #2f251b;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+}
+.tt-tgraph-node:hover {
+  transform: translateY(-1px);
+  border-color: #2d765a;
+  box-shadow: 0 6px 14px rgba(45, 118, 90, 0.18);
+}
+.tt-tgraph-node.is-achieved {
+  background: #f0f7f2;
+  border-color: rgba(45, 118, 90, 0.58);
+}
+.tt-tgraph-node.is-tier3 {
+  border-width: 2px;
+  padding: 8px 11px 8px 8px;
+}
+.tt-tgraph-node.is-tier3.is-unlocked {
+  background: linear-gradient(135deg, #fffaf0 0%, #fef0d3 100%);
+  border-color: #c6861e;
+}
+.tt-tgraph-node.is-locked {
+  opacity: 0.7;
+  background: rgba(242, 238, 229, 0.85);
+}
+.tt-tgraph-wrap.is-tracing .tt-tgraph-node {
+  opacity: 0.42;
+}
+.tt-tgraph-wrap.is-tracing .tt-tgraph-node.is-hi {
+  opacity: 1;
+  border-color: #2d765a;
+  box-shadow: 0 4px 12px rgba(45, 118, 90, 0.22);
+}
+.tt-tgraph-ico {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex: 0 0 34px;
+}
+.tt-tgraph-node.is-tier3 .tt-tgraph-ico {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+}
+.tt-tgraph-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.81rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tt-tgraph-state {
+  font-size: 0.84rem;
+  flex-shrink: 0;
+}
+body.zhuyin-on.tt-body .tt-tgraph-legend,
+body.zhuyin-on.tt-body .tt-tgraph-legend *,
+body.zhuyin-on.tt-body .tt-tgraph-wrap,
+body.zhuyin-on.tt-body .tt-tgraph-wrap * {
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+}
+@media (max-width: 720px) {
+  .tt-tgraph-wrap {
+    padding: 4px 0;
+  }
+  .tt-tgraph-svg {
+    display: none;
+  }
+  .tt-tgraph-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .tt-tg-hint {
+    margin-left: 0;
+    width: 100%;
+  }
+}
