@@ -118,7 +118,10 @@
     <!-- Player Card with Dropdown Menu (Top-Right) -->
     <div class="tt-player-menu-anchor" id="playerMenuAnchor">
       <button type="button" id="btnPlayerMenu" class="tt-pill tt-player-pill tt-player-trigger" aria-expanded="false" aria-controls="playerMenuPopover">
-        <span id="hudRankIcon" class="tt-rank-ico">🌱</span>
+        <div class="tt-player-avatar-col">
+          <span id="hudRankIcon" class="tt-rank-ico">🌱</span>
+          <div id="hudBuffRow" class="tt-buff-row hidden"></div>
+        </div>
         <div class="tt-player-meta">
           <div class="tt-player-name-row">
             <strong id="hudName">小鎮旅人</strong>
@@ -127,7 +130,6 @@
           <div class="tt-player-sub">
             <span id="hudXp">0 XP</span><span id="hudCoins">🪙 120</span><span id="hudEnergy">⚡ 100/100</span>
           </div>
-          <div id="hudBuffRow" class="tt-buff-row hidden"></div>
         </div>
         <span id="hudMenuBadge" class="tt-menu-caret">☰</span>
       </button>

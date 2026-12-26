@@ -71,6 +71,26 @@ html, body.tt-body {
   padding: 6px 14px 6px 10px;
   border-radius: 16px;
 }
+.tt-player-avatar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.tt-player-avatar-col .tt-buff-row {
+  margin-top: 0;
+  justify-content: center;
+  gap: 2px;
+  flex-wrap: nowrap;
+}
+.tt-player-avatar-col .tt-buff-pill {
+  padding: 1px 5px;
+  font-size: 0.62rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
 .tt-rank-ico { font-size: 1.35rem; line-height: 1; }
 .tt-player-name-row { display: flex; align-items: center; gap: 6px; font-size: 0.92rem; }
 .tt-player-sub { font-size: 0.78rem; color: var(--muted, #6c655d); }
