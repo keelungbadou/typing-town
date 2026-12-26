@@ -7792,7 +7792,7 @@
                 <div class="plaza-ed-insp-line">
                   ${tr.active
                     ? `<em class="is-ok">✅ +${tr.tileCoins}🪙/回 · ✨+${tr.tileProsperity}</em>${prodDef ? ` · <span class="plaza-ed-insp-tag">產${escHtml(prodDef.name)}</span>` : ""}`
-                    : `<em class="is-warn">⚠️ ${escHtml(tr.violations?.[0]?.message || "停擺中")}</em>`}
+                    : `<em class="is-warn">⚠️ ${escHtml(tr.violations?.[0]?.message || "停擺中")}${tr.violations?.length > 1 ? `（共 ${tr.violations.length} 項未滿足）` : ""}</em>`}
                   ${upHtml}
                 </div>
               </div>

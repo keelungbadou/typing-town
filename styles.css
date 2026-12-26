@@ -9591,6 +9591,13 @@ body.zhuyin-on.tt-body #townPlannerSummary *,
 body.zhuyin-on.tt-body .tt-tc-rail-lbl {
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
 }
+body.zhuyin-on.tt-body #townPlannerSummary b,
+body.zhuyin-on.tt-body .tt-ov-card-head strong,
+body.zhuyin-on.tt-body .tt-tgraph-col-head,
+body.zhuyin-on.tt-body .tt-tree-qty,
+body.zhuyin-on.tt-body .tt-wm-metric b {
+  font-weight: 800 !important;
+}
 @media (max-width: 720px) {
   .tt-tp-shell {
     flex-direction: column;

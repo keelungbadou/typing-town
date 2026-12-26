@@ -31,9 +31,9 @@ function esc(s) {
 }
 
 const DISTRICT_RULE_BADGE = {
-  science_ecosystem_v1: { badge: "規則 A：相鄰與地形", detail: "生態食物鏈、水源與綠能選址" },
-  english_harbor_v1: { badge: "規則 B：序列與配方", detail: "英文 S → V → O 句型商店街與句子成分配方" },
-  math_geometry_v1: { badge: "規則 C：幾何與配平", detail: "面積周長最優化、分數供水 1.0 與預算配平" },
+  science_ecosystem_v1: { badge: "生態鏈與地形", detail: "生態食物鏈、水源與綠能選址" },
+  english_harbor_v1: { badge: "句型排列與配方", detail: "英文 S → V → O 句型商店街與句子成分配方" },
+  math_geometry_v1: { badge: "幾何與分數配平", detail: "面積周長最優化、分數供水 1.0 與預算配平" },
 };
 
 let _ctxRef = null;
@@ -204,6 +204,7 @@ export function renderWorldMapTab(p, te) {
       actionHtml = `<div class="tt-wm-actions"><button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚢 ${isAdmin ? "管理員免費開拓" : `購票開拓（${item.reqCoins} 🪙）`}</button></div>`;
     } else if (!item.unlocked) {
       const lacks = [];
+      if (item.prevLockedName) lacks.push(`先開拓「${item.prevLockedName}」`);
       if (empireProsperity < item.reqProsperity) lacks.push(`繁榮差 ${item.reqProsperity - empireProsperity}`);
       if (coinsHave < item.reqCoins) lacks.push(`金幣差 ${item.reqCoins - coinsHave}🪙`);
       actionHtml = `<div class="tt-wm-actions"><button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" disabled>🔒 ${esc(lacks.join("・") || "尚未達標")}</button></div>`;

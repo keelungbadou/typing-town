@@ -1442,6 +1442,12 @@ export function unlockOrSwitchDistrict(p, targetDistrictId) {
   const empireProsperity = getTotalEmpireProsperity(p);
   const isAdmin = p.role === "admin";
   if (!isAdmin) {
+    const orderIdx = DISTRICT_ORDER.indexOf(targetDistrictId);
+    const prevId = orderIdx > 0 ? DISTRICT_ORDER[orderIdx - 1] : "";
+    if (prevId && !te.unlockedDistricts.includes(prevId)) {
+      const prevDist = getDistrictExact(prevId);
+      return { ok: false, error: `請先開拓「${prevDist?.districtName || prevId}」再來挑戰「${target.districtName}」喔！` };
+    }
     if (empireProsperity < Number(req.prevDistrictProsperity || 0)) {
       return { ok: false, error: `總繁榮度需達 ${req.prevDistrictProsperity} 才能開拓「${target.districtName}」（目前 ${empireProsperity}）！` };
     }
@@ -1513,11 +1519,16 @@ export function getWorldDistrictCards(p) {
     const req = d.unlockRequirement || { coins: 0, prevDistrictProsperity: 0 };
     const prospNeed = Number(req.prevDistrictProsperity || 0);
     const coinsNeed = Number(req.coins || 0);
-    const canUnlock = !unlocked && (isAdmin || (empireProsperity >= prospNeed && coins >= coinsNeed));
+    const orderIdx = DISTRICT_ORDER.indexOf(d.districtId);
+    const prevId = orderIdx > 0 ? DISTRICT_ORDER[orderIdx - 1] : "";
+    const prevLocked = Boolean(prevId && !isAdmin && !te.unlockedDistricts.includes(prevId));
+    const prevLockedName = prevLocked ? (getDistrictExact(prevId)?.districtName || prevId) : "";
+    const canUnlock = !unlocked && (isAdmin || (!prevLocked && empireProsperity >= prospNeed && coins >= coinsNeed));
     return {
       district: d,
       unlocked,
       active,
+      prevLockedName,
       prosperity: ev?.totalProsperity || 0,
       coinsPerCycle: ev?.totalCoinsPerCycle || 0,
       activeBuildings: ev?.activeCount || 0,

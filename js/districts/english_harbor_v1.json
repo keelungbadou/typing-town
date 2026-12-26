@@ -374,7 +374,7 @@
         "grammar_hub"
       ],
       "sprite": "assets/district_sprites/bld_svo_cafe.webp",
-      "desc": "【序列規則 B】緊鄰一條依序排好的「主詞 → 動詞 → 受詞」橫排或直排商店街，每回合產出「雙語招牌菜單」！",
+      "desc": "【句型排列】緊鄰一條依序排好的「主詞 → 動詞 → 受詞」橫排或直排商店街，每回合產出「雙語招牌菜單」！",
       "rules": [
         {
           "type": "SEQUENCE",
@@ -416,7 +416,7 @@
         "grammar_hub"
       ],
       "sprite": "assets/district_sprites/bld_spring_well.webp",
-      "desc": "【配方規則 B】九宮格周圍集齊主詞、動詞、受詞三種攤位（不限方向順序），即可印製「雙語招牌菜單」！",
+      "desc": "【三合一配方】九宮格周圍集齊主詞、動詞、受詞三種攤位（不限方向順序），即可印製「雙語招牌菜單」！",
       "rules": [
         {
           "type": "RECIPE",

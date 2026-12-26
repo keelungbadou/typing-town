@@ -76,7 +76,7 @@ const GLOBAL_TAB_TITLES = {
   events: "⛵ 商船活動",
   arena: "📚 知識競技場",
   codex: "📖 圖鑑名片",
-  barter: "🧺 市集",
+  barter: "🧺 換料市集",
 };
 
 function syncGlobalSidebarActive() {
@@ -492,7 +492,9 @@ function renderTechTreeTab(p, te, district, dState) {
           ].filter(Boolean),
         }] : []),
       ],
-      footer: unlocked && !capped ? "點擊此節點即可前往 3D 場景直接建造" : "",
+      footer: capped
+        ? "已達本鎮上限，點此前往 3D 查看或升星"
+        : (unlocked ? "點擊此節點即可前往 3D 場景直接建造" : ""),
     });
 
     const statusIco = isBuiltAndActive ? "✅" : (unlocked ? "🔓" : "🔒");
@@ -534,7 +536,7 @@ function renderTechTreeTab(p, te, district, dState) {
       <span class="tt-tg-chip"><i class="is-done"></i>✅ 已運作</span>
       <span class="tt-tg-chip"><i class="is-open"></i>🔓 可建造</span>
       <span class="tt-tg-chip"><i class="is-lock"></i>🔒 待解鎖</span>
-      <span class="tt-tg-hint">停留看路線・點 ? 看規則・點節點直達 3D</span>
+      <span class="tt-tg-hint">點節點直達 3D・點 ? 看規則</span>
     </div>
 
     <div class="tt-tgraph-wrap" id="tpTechGraphWrap">
@@ -957,7 +959,7 @@ function renderBarterTab(p, te, district) {
 
   const swapPreview = (giveDef && getDef && giveDef.id !== getDef.id)
     ? (getUnlocked
-      ? `交出 ${swapRate.giveQty} 份「${giveDef.name}」➔ 換 ${swapRate.getQty} 份「${getDef.name}」${swapRate.isDowngrade ? " ⚠️（注意：二階換一階）" : ""}`
+      ? `交出 ${swapRate.giveQty} 份「${giveDef.name}」➔ 換 ${swapRate.getQty} 份「${getDef.name}」${swapRate.isDowngrade ? " ⚠️（高換低・較不划算）" : ""}`
       : `🔒 需先讓產出「${getDef.name}」的二階工坊運作後才可兌換`)
     : "請選擇兩種不同的原料";
 
@@ -1126,7 +1128,13 @@ async function onModalClick(e) {
       return;
     }
     if (def.maxPerDistrict && countPlacedById(dState, def.id) >= def.maxPerDistrict) {
-      setPlannerFeedback(`「${def.name}」在每個分鎮限蓋 ${def.maxPerDistrict} 座喔！`, true);
+      const existingKey = Object.entries(dState.placed || {}).find(([, cell]) => cell?.buildingId === def.id)?.[0] || "";
+      closeTownPlannerModal();
+      _ctx?.enterDistrict3DView?.(district.districtId, {
+        openEditor: true,
+        selectTileKey: existingKey,
+        feedback: `📍 已為你選取「${def.name}」（本鎮上限 ${def.maxPerDistrict} 座），可直接升星或調整位置！`,
+      });
       return;
     }
     closeTownPlannerModal();
