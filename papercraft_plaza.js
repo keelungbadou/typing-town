@@ -7442,6 +7442,8 @@
     let distSelectedScId = "";
     let distDraggingScId = "";
     const DIST_SCENERY_PALETTE = [
+      { kind: "prop", type: "lamp", label: "💡 街燈" },
+      { kind: "prop", type: "hangLantern", label: "🏮 吊燈架" },
       { kind: "tree", type: "pine", label: "🌲 松樹" },
       { kind: "tree", type: "sakura", label: "🌸 櫻花樹" },
       { kind: "tree", type: "ginkgo", label: "🍂 銀杏樹" },
@@ -7450,8 +7452,6 @@
       { kind: "prop", type: "flowerA", label: "🌼 花叢" },
       { kind: "prop", type: "berry", label: "🍓 漿果叢" },
       { kind: "prop", type: "sunflower", label: "🌻 向日葵" },
-      { kind: "prop", type: "lamp", label: "🏮 街燈" },
-      { kind: "prop", type: "hangLantern", label: "🪔 吊燈架" },
       { kind: "prop", type: "bench", label: "🪑 長椅" },
       { kind: "prop", type: "fence", label: "🪵 木柵欄" },
       { kind: "prop", type: "planter", label: "🪴 花槽" },
@@ -8080,10 +8080,27 @@
       }
       if (!edPaletteEl) return;
       if (distEdTab === "scenery" && isPlazaAdmin) {
-        const scBtns = DIST_SCENERY_PALETTE.map((it) =>
-          `<button type="button" class="plaza-ed-add-btn plaza-ed-sc-chip" data-dist-add-sc="${escHtml(it.kind)}:${escHtml(it.type)}">${escHtml(it.label)}</button>`
-        ).join("");
-        edPaletteEl.innerHTML = `<div class="plaza-ed-sc-inline">${scBtns}</div>`;
+        const lampTipIds = {
+          lamp: setDistTip("sc_prop_lamp", {
+            icon: "💡",
+            title: "街燈",
+            badge: "夜間大照明",
+            sections: [{ label: "✨ 功能說明", text: "夜晚自動點亮大範圍溫暖光圈，照亮周圍道路與小鎮景觀。" }],
+          }),
+          hangLantern: setDistTip("sc_prop_hangLantern", {
+            icon: "🏮",
+            title: "吊燈架",
+            badge: "夜間中照明",
+            sections: [{ label: "✨ 功能說明", text: "夜晚自動點亮中範圍柔光，適合點綴橋邊與廣場轉角。" }],
+          }),
+        };
+        edPaletteEl.innerHTML = DIST_SCENERY_PALETTE.map((it) => {
+          const parts = it.label.split(" ");
+          const ico = parts[0] || "";
+          const name = parts.slice(1).join(" ") || it.label;
+          const tipAttr = lampTipIds[it.type] ? ` data-tt-tip="${escHtml(lampTipIds[it.type])}"` : "";
+          return `<button type="button" class="plaza-ed-add-btn plaza-ed-uni-card" data-dist-add-sc="${escHtml(it.kind)}:${escHtml(it.type)}"${tipAttr}><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${escHtml(name)}</span></button>`;
+        }).join("");
         syncDistrictGuides();
         return;
       }
@@ -8109,7 +8126,13 @@
         edPaletteEl.innerHTML = hintOptions.map((b) => {
           const img = b.sprite ? `<img src="${escHtml(b.sprite)}" alt="" class="plaza-ed-sprite" loading="lazy" />` : `<span class="plaza-ed-ico">🧭</span>`;
           const priceTxt = snap.isAdmin ? "免費" : (freeH > 0 ? `免費×${freeH}` : `🪙${snap.fees?.hint ?? 10}`);
-          return `<button type="button" class="plaza-ed-add-btn plaza-ed-dist-card" data-dist-hint="${escHtml(b.id)}" title="在 3D 場景打亮最佳建議位置光柱">${img}<span class="plaza-ed-name">${escHtml(b.name)}</span><span class="plaza-ed-price">${priceTxt}</span></button>`;
+          const hTip = setDistTip(`d3d_hint_${b.id}`, {
+            icon: "🧭",
+            title: `${b.name}・最佳落點`,
+            badge: priceTxt,
+            sections: [{ label: "✨ 功能說明", text: "點選後將在 3D 場景點亮金色光柱，標記此建築最適合放置的位置。" }],
+          });
+          return `<button type="button" class="plaza-ed-add-btn plaza-ed-uni-card" data-dist-hint="${escHtml(b.id)}" data-tt-tip="${escHtml(hTip)}">${img}<span class="plaza-ed-name">${escHtml(b.name)}</span><span class="plaza-ed-price">${priceTxt}</span></button>`;
         }).join("") || `<div class="plaza-ed-dist-note"><span>尚未解鎖可提示的藍圖</span></div>`;
         syncDistrictGuides();
         return;
@@ -8187,7 +8210,10 @@
         const priceMap = opts.propPriceMap || {};
         const rentMap = opts.propRentMap || {};
         const isFree = !isGameMode && Boolean(opts.isEditorFree);
-        const entries = Object.entries(PROP_CATALOG).filter(([, def]) => def.cat === activeEdCat && !def.hideInPalette);
+        const LAMP_ORDER = { lamp: 0, hangLantern: 1 };
+        const entries = Object.entries(PROP_CATALOG)
+          .filter(([, def]) => def.cat === activeEdCat && !def.hideInPalette)
+          .sort(([a], [b]) => (LAMP_ORDER[a] ?? 99) - (LAMP_ORDER[b] ?? 99));
         edPaletteEl.innerHTML = entries.map(([type, def]) => {
           const parts = def.label.split(" ");
           const ico = parts[0] || "";
@@ -8200,8 +8226,23 @@
             : (isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`);
           const rentTag = ri && !ownedBiz
             ? `<span class="plaza-ed-rent">租+${ri.rent}/${ri.steps || 3}詞</span>`
-            : (type === "lamp" ? `<span class="plaza-ed-rent">夜間大照明</span>` : (type === "hangLantern" ? `<span class="plaza-ed-rent">夜間中照明</span>` : ""));
-          return `<button type="button" class="plaza-ed-add-btn${ownedBiz ? " is-owned-cap" : ""}" data-add-prop="${type}" title="${ownedBiz ? `${name}（營業建築限蓋 1 間）` : `新增${name}${ri ? `（打字 ${ri.steps || 3} 詞結算，首輪 +${ri.rent} 金幣、+${ri.xp} XP，限蓋 1 間）` : ""}`}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}${rentTag}</button>`;
+            : "";
+          let tipAttr = "";
+          if (type === "lamp" || type === "hangLantern") {
+            const lTip = setDistTip(`plaza_lamp_${type}`, {
+              icon: ico,
+              title: name,
+              badge: type === "lamp" ? "夜間大照明" : "夜間中照明",
+              sections: [{
+                label: "💡 照明效果",
+                text: type === "lamp"
+                  ? "夜晚提供大範圍暖黃照明，擺放後大幅提升夜間視野，不用像陸佃、江泌借月光讀書！"
+                  : "夜晚提供中範圍柔和照明，適合點綴屋簷、橋邊或巷口轉角。",
+              }],
+            });
+            tipAttr = ` data-tt-tip="${escHtml(lTip)}"`;
+          }
+          return `<button type="button" class="plaza-ed-add-btn plaza-ed-uni-card${ownedBiz ? " is-owned-cap" : ""}" data-add-prop="${type}"${tipAttr} title="${ownedBiz ? `${name}（營業建築限蓋 1 間）` : `新增${name}${ri ? `（打字 ${ri.steps || 3} 詞結算，首輪 +${ri.rent} 金幣、+${ri.xp} XP，限蓋 1 間）` : ""}`}"><span class="plaza-ed-ico">${ico}</span><span class="plaza-ed-name">${name}</span>${priceTag}${rentTag}</button>`;
         }).join("");
       }
     };
