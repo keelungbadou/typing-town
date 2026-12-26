@@ -712,82 +712,173 @@
           g.add(st);
         });
       } else if (terr === "mineral") {
-        // 寬闊立體岩脈基座 ＋ 5 柱閃耀藍金晶礦簇 ＋ 碎晶點綴
-        const rockBase = new THREE.Mesh(new THREE.DodecahedronGeometry(1.85, 0), sMat("#8d99a3"));
-        rockBase.scale.set(1.52, 0.46, 1.28);
-        rockBase.position.set(0, 0.36, 0);
-        rockBase.castShadow = true;
-        rockBase.receiveShadow = true;
-        const rockSide = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), sMat("#a6b1ba"));
-        rockSide.scale.set(1.25, 0.52, 1.1);
-        rockSide.position.set(1.35, 0.28, 0.65);
-        rockSide.castShadow = true;
-        g.add(rockBase, rockSide);
-        const mkCrystalMat = (hex, emiHex) => new THREE.MeshLambertMaterial({
-          color: hex,
-          emissive: emiHex,
-          emissiveIntensity: 0.26,
+        // 多層岩盤階地 ＋ 苔蘚石縫 ＋ 真正六角稜柱＋六面尖頂水晶簇（絕不用圓錐！）
+        const rockMatA = new THREE.MeshLambertMaterial({ color: "#7f8c96", flatShading: true });
+        const rockMatB = new THREE.MeshLambertMaterial({ color: "#9aa6af", flatShading: true });
+        const rockMatC = new THREE.MeshLambertMaterial({ color: "#68747e", flatShading: true });
+        [
+          [0, 0.28, 0, 2.35, 0.56, 2.0, rockMatA, 0.2],
+          [-1.05, 0.48, -0.45, 1.38, 0.68, 1.22, rockMatB, -0.5],
+          [1.12, 0.42, 0.52, 1.25, 0.58, 1.15, rockMatC, 0.7],
+          [0.35, 0.58, -0.82, 1.05, 0.62, 0.96, rockMatB, 1.1],
+        ].forEach(([rx, ry, rz, sx, sy, sz, rm, rotY]) => {
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), rm);
+          rock.scale.set(sx, sy, sz);
+          rock.position.set(rx, ry, rz);
+          rock.rotation.y = rotY;
+          rock.castShadow = true;
+          rock.receiveShadow = true;
+          g.add(rock);
         });
-        const spires = [
-          [-0.65, 1.52, -0.25, 0.56, 2.55, 0.22, 0.08, "#5fc8ec", "#2b94bd"],
-          [0.72, 1.28, 0.35, 0.48, 2.15, -0.26, 0.12, "#f6c948", "#c99212"],
-          [0.05, 1.12, -0.82, 0.40, 1.85, 0.06, -0.25, "#9fe7fa", "#46add1"],
-          [-1.38, 0.85, 0.55, 0.34, 1.42, 0.34, 0.18, "#4ba2ce", "#256d94"],
-          [1.65, 0.78, -0.35, 0.30, 1.28, -0.36, -0.14, "#ffe07d", "#d4a428"],
+        // 岩石縫隙點綴柔和苔蘚小草墊
+        const mossMat = new THREE.MeshLambertMaterial({ color: "#8cb06c", flatShading: true });
+        [[-1.65, 0.34, 0.65, 0.46], [1.45, 0.32, -0.78, 0.42], [0.15, 0.36, 1.25, 0.38]].forEach(([mx, my, mz, mr]) => {
+          const m = new THREE.Mesh(new THREE.DodecahedronGeometry(mr, 0), mossMat);
+          m.scale.set(1.3, 0.48, 1.1);
+          m.position.set(mx, my, mz);
+          g.add(m);
+        });
+        // 真正六角水晶稜柱（6 面棱身＋同角度 6 面尖頂＋微光透明感）
+        const makeQuartz = (rad, bodyH, tipH, hex, emiHex, op = 0.93) => {
+          const cg = new THREE.Group();
+          const cMat = new THREE.MeshLambertMaterial({
+            color: hex,
+            emissive: emiHex,
+            emissiveIntensity: 0.30,
+            flatShading: true,
+            transparent: op < 1,
+            opacity: op,
+          });
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.94, rad, bodyH, 6), cMat);
+          body.position.y = bodyH * 0.5;
+          body.castShadow = true;
+          const tip = new THREE.Mesh(new THREE.CylinderGeometry(0, rad * 0.94, tipH, 6), cMat);
+          tip.position.y = bodyH + tipH * 0.5;
+          tip.castShadow = true;
+          // 內部亮面棱芯增加通透折光感
+          const rimMat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.24 });
+          const glint = new THREE.Mesh(new THREE.CylinderGeometry(0, rad * 0.42, bodyH * 0.85 + tipH * 0.6, 6), rimMat);
+          glint.position.set(rad * 0.14, bodyH * 0.62, rad * 0.14);
+          cg.add(body, tip, glint);
+          return cg;
+        };
+        const clusters = [
+          [-0.52, 0.58, -0.22, 0.44, 1.55, 0.68, 0.16, 0.12, 0.4, "#5dc9ed", "#238db5", 0.92],
+          [0.62,  0.52,  0.22, 0.38, 1.28, 0.58, -0.20, 0.14, 1.1, "#f7ca4d", "#c98b0e", 0.94],
+          [0.08,  0.62, -0.68, 0.32, 1.18, 0.52, 0.08, -0.22, 0.8, "#9ce8fc", "#3ea8cc", 0.90],
+          [-1.22, 0.44,  0.42, 0.28, 0.92, 0.44, 0.32, 0.18, 1.5, "#4a9fcb", "#1f688f", 0.92],
+          [1.32,  0.40, -0.22, 0.26, 0.84, 0.40, -0.34, -0.14, 0.2, "#ffe17d", "#cc981d", 0.93],
+          [-0.12, 0.38,  0.76, 0.22, 0.66, 0.32, -0.12, 0.28, 2.0, "#b8f1ff", "#52b6d8", 0.88],
         ];
-        spires.forEach(([px, py, pz, rad, h, rz, rx, col, emi]) => {
-          const c = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), mkCrystalMat(col, emi));
-          c.position.set(px, py, pz);
-          c.rotation.set(rx, 0.3, rz);
-          c.castShadow = true;
-          g.add(c);
+        clusters.forEach(([px, py, pz, r, bh, th, rz, rx, ry, col, emi, op]) => {
+          const q = makeQuartz(r, bh, th, col, emi, op);
+          q.position.set(px, py, pz);
+          q.rotation.set(rx, ry, rz);
+          g.add(q);
         });
-        // 基部閃亮小晶屑
-        [[-2.05, -0.55, "#8fe0f5"], [2.25, 0.85, "#f7d463"], [0.25, 1.82, "#7ed4eb"]].forEach(([sx, sz, col]) => {
-          const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), mkCrystalMat(col, col));
-          sh.position.set(sx, 0.24, sz);
-          sh.rotation.set(0.4, 0.8, 0.2);
-          g.add(sh);
+        // 散落小水晶柱
+        [[-1.92, 0.16, -0.38, 0.16, 0.38, 0.18, "#8be2f7"], [1.96, 0.16, 0.72, 0.15, 0.34, 0.16, "#f7d463"]].forEach(([sx, sy, sz, sr, sbh, sth, col]) => {
+          const sq = makeQuartz(sr, sbh, sth, col, col, 0.92);
+          sq.position.set(sx, sy, sz);
+          sq.rotation.set(0.35, 0.8, 0.52);
+          g.add(sq);
         });
       } else if (terr === "coast") {
-        // 暖金沙灘弧丘 ＋ 清透淺藍潮汐水灣 ＋ 三根海港繫纜木樁 ＋ 大貝殼與珊瑚海星
+        // 內縮精緻沙灘灣（絕不超出邊框道路！）＋雙層水彩潮汐池＋麻繩繫纜木樁＋五角海星與扇貝
         const sand = new THREE.Mesh(
-          new THREE.CylinderGeometry(3.45, 3.65, 0.14, 22),
-          sMat("#edd7a9")
+          new THREE.CylinderGeometry(2.78, 2.96, 0.12, 24),
+          sMat("#eedbb2")
         );
-        sand.scale.set(1.08, 1, 0.94);
-        sand.position.set(0, 0.03, 0);
+        sand.scale.set(1.06, 1, 0.90);
+        sand.position.set(0, 0.02, 0);
         sand.receiveShadow = true;
-        const cove = new THREE.Mesh(
-          new THREE.CylinderGeometry(2.1, 2.15, 0.16, 18),
-          pMat("#73c4d9", 0.05)
+        const sandRim = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.38, 2.52, 0.13, 22),
+          sMat("#e2c794")
         );
-        cove.scale.set(1.12, 1, 0.72);
-        cove.position.set(0.45, 0.05, -0.45);
+        sandRim.scale.set(1.08, 1, 0.76);
+        sandRim.position.set(0.28, 0.03, -0.22);
+        const coveOuter = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.96, 2.02, 0.15, 22),
+          pMat("#8ed4e5", 0.04)
+        );
+        coveOuter.scale.set(1.10, 1, 0.72);
+        coveOuter.position.set(0.34, 0.045, -0.26);
+        const coveInner = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.42, 1.48, 0.17, 20),
+          pMat("#5ab4cc", 0.04)
+        );
+        coveInner.scale.set(1.10, 1, 0.70);
+        coveInner.position.set(0.42, 0.055, -0.32);
         const foam = new THREE.Mesh(
-          new THREE.TorusGeometry(1.98, 0.09, 6, 20),
+          new THREE.TorusGeometry(1.88, 0.065, 6, 24),
           sMat("#fffaf2")
         );
         foam.rotation.x = Math.PI / 2;
-        foam.scale.set(1.12, 0.72, 1);
-        foam.position.set(0.45, 0.13, -0.45);
-        g.add(sand, cove, foam);
-        // 三根海港繫纜木樁
-        [[-2.2, 0.95, 1.38], [-1.35, 1.48, 1.15], [-0.45, 1.25, 0.96]].forEach(([px, pz, h], idx) => {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, h, 8), sMat(idx % 2 ? "#a5794d" : "#8b623a"));
+        foam.scale.set(1.10, 0.72, 1);
+        foam.position.set(0.34, 0.125, -0.26);
+        g.add(sand, sandRim, coveOuter, coveInner, foam);
+
+        // 三根海港繫纜木樁 ＋ 麻繩連線
+        const postPts = [[-1.92, 0.62, 1.18], [-1.18, 1.12, 0.98], [-0.42, 0.96, 0.80]];
+        const postMatA = sMat("#8c633b");
+        const postMatB = sMat("#a87d52");
+        const capMat = sMat("#d7b992");
+        postPts.forEach(([px, pz, h], idx) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, h, 8), idx % 2 ? postMatB : postMatA);
           post.position.set(px, h * 0.5, pz);
           post.castShadow = true;
-          g.add(post);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.15, 0.04, 8), capMat);
+          cap.position.set(px, h + 0.01, pz);
+          g.add(post, cap);
         });
-        // 大扇貝與暖珊瑚海星
-        const shell = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.68, 7), pMat("#fce7d6", 0.04));
-        shell.rotation.set(0.25, 0.6, 1.15);
-        shell.position.set(1.75, 0.24, 1.05);
-        shell.castShadow = true;
-        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), pMat("#f07f66", 0.04));
-        star.scale.set(1.18, 0.28, 1.18);
-        star.position.set(-0.2, 0.18, -1.65);
-        g.add(shell, star);
+        const ropeMat = sMat("#c9ae7e");
+        for (let i = 0; i < 2; i++) {
+          const [x1, z1, h1] = postPts[i];
+          const [x2, z2, h2] = postPts[i + 1];
+          const curve = new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(x1, h1 * 0.76, z1),
+            new THREE.Vector3((x1 + x2) * 0.5, Math.min(h1, h2) * 0.55, (z1 + z2) * 0.5),
+            new THREE.Vector3(x2, h2 * 0.76, z2)
+          );
+          const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.035, 5, false), ropeMat);
+          g.add(rope);
+        }
+
+        // 真正五角立體海星
+        const starGrp = new THREE.Group();
+        const starMat = pMat("#ee7a60", 0.05);
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.12, 0.42, 5), starMat);
+          arm.rotation.z = -Math.PI / 2;
+          arm.rotation.y = a;
+          arm.scale.set(0.55, 1, 1);
+          arm.position.set(Math.cos(a) * 0.18, 0.06, -Math.sin(a) * 0.18);
+          starGrp.add(arm);
+        }
+        starGrp.position.set(-0.35, 0.08, -1.52);
+        starGrp.rotation.y = 0.4;
+        g.add(starGrp);
+
+        // 精緻貝殼 ＋ 白海卵石
+        const shellGrp = new THREE.Group();
+        const shellMat = pMat("#fce6d4", 0.04);
+        const shellBody = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), shellMat);
+        shellBody.scale.set(1.15, 0.55, 1.0);
+        const shellHinge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.18), pMat("#f2cfb4", 0.04));
+        shellHinge.position.set(0, 0.04, 0.28);
+        shellGrp.add(shellBody, shellHinge);
+        shellGrp.position.set(1.62, 0.08, 0.92);
+        shellGrp.rotation.y = -0.7;
+        g.add(shellGrp);
+
+        [[1.95, 0.10, -0.82, 0.18], [-1.72, 0.10, -0.78, 0.15], [0.65, 0.10, 1.48, 0.14]].forEach(([bx, by, bz, br]) => {
+          const st = new THREE.Mesh(new THREE.DodecahedronGeometry(br, 0), sMat("#f7f1e6"));
+          st.scale.set(1.25, 0.48, 1.0);
+          st.position.set(bx, by, bz);
+          g.add(st);
+        });
       }
       return g;
     };

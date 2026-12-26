@@ -633,6 +633,45 @@
         ctx.stroke();
       }
       ctx.restore();
+      // 恢復清溪跨格之間的精緻紙雕木板小橋（含木板紋、欄杆與端柱！）
+      const drawPlankBridge = (cx, cy, horizontal) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (!horizontal) ctx.rotate(Math.PI / 2);
+        const bw = 5.2 * ppu, bh = 2.65 * ppu;
+        ctx.fillStyle = "rgba(48, 64, 72, 0.26)";
+        drawRoundedRectPath(ctx, -bw / 2, -bh / 2 + 5, bw, bh, 5);
+        ctx.fill();
+        ctx.fillStyle = "#c99f6f";
+        ctx.strokeStyle = "#6e4e2e";
+        ctx.lineWidth = 2.2;
+        drawRoundedRectPath(ctx, -bw / 2, -bh / 2, bw, bh, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(110, 78, 46, 0.48)";
+        ctx.lineWidth = 1.3;
+        for (let px0 = -bw / 2 + 9; px0 < bw / 2 - 4; px0 += 9) {
+          ctx.beginPath(); ctx.moveTo(px0, -bh / 2 + 3); ctx.lineTo(px0, bh / 2 - 3); ctx.stroke();
+        }
+        // 上下木欄杆
+        ctx.fillStyle = "#8a5f38";
+        ctx.fillRect(-bw / 2 + 2, -bh / 2 - 2.5, bw - 4, 5);
+        ctx.fillRect(-bw / 2 + 2, bh / 2 - 2.5, bw - 4, 5);
+        // 四角小木柱頭
+        ctx.fillStyle = "#6e4a28";
+        [[-bw / 2 + 3, -bh / 2], [bw / 2 - 3, -bh / 2], [-bw / 2 + 3, bh / 2], [bw / 2 - 3, bh / 2]].forEach(([px0, py0]) => {
+          ctx.beginPath(); ctx.arc(px0, py0, 4.2, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+      };
+      for (const n of riverNodes) {
+        if (isUnlocked(n.r + 1, n.c) && terrAt(n.r + 1, n.c) === "river") {
+          drawPlankBridge(toPxX(n.x), toPxY(n.z + TILE_H * 0.5), true);
+        }
+        if (isUnlocked(n.r, n.c + 1) && terrAt(n.r, n.c + 1) === "river") {
+          drawPlankBridge(toPxX(n.x + TILE_W * 0.5), toPxY(n.z), false);
+        }
+      }
     }
 
     // 2) 已建建築暖石庭院基座（自然地形改採真 3D 丘陵／晶礦／海灣木樁，迷霧改採 3D 立體雲團！）
