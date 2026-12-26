@@ -70,8 +70,7 @@
 
   function footprintSizeOf(defOrTier) {
     const tier = typeof defOrTier === "number" ? defOrTier : Number(defOrTier?.tier || 1);
-    if (tier >= 3) return 3;
-    if (tier === 2) return 2;
+    if (tier >= 3) return 2;
     return 1;
   }
 
@@ -1571,86 +1570,73 @@
       }
 
       if (t === 2) {
-        // Tier 2（2×2）：完整 19.4×18.6 石材大庭院吃掉內部道路 ＋ 八角墊高基座 ＋ 四角庭院柱燈 ＋ 2.25× 宏偉尺度！
-        const slabH = 0.18;
-        const daisH = 0.22;
+        // Tier 2（佔 1×1 格，視覺放大 1.85× 填滿整格）：暖石方形庭院基座 ＋ 八角台座 ＋ 金銅邊框！
+        const slabH = 0.16;
+        const daisH = 0.16;
         const totalH = slabH + daisH;
-        const slab = new THREE.Mesh(
-          new THREE.BoxGeometry(TILE_W * 2 - 0.6, slabH, TILE_H * 2 - 0.6),
-          new THREE.MeshLambertMaterial({ color: "#e5dac3" })
-        );
-        slab.position.y = slabH * 0.5;
-        slab.receiveShadow = true;
         const border = new THREE.Mesh(
-          new THREE.BoxGeometry(TILE_W * 2 - 0.35, 0.08, TILE_H * 2 - 0.35),
+          new THREE.BoxGeometry(TILE_W - 0.55, 0.08, TILE_H - 0.55),
           new THREE.MeshLambertMaterial({ color: active ? "#c7b188" : "#9c9487" })
         );
         border.position.y = 0.04;
+        const slab = new THREE.Mesh(
+          new THREE.BoxGeometry(TILE_W - 0.85, slabH, TILE_H - 0.85),
+          new THREE.MeshLambertMaterial({ color: "#e8dec8" })
+        );
+        slab.position.y = slabH * 0.5;
+        slab.receiveShadow = true;
         const dais = new THREE.Mesh(
-          new THREE.CylinderGeometry(5.6, 6.2, daisH, 8),
-          new THREE.MeshLambertMaterial({ color: "#efe6d2" })
+          new THREE.CylinderGeometry(3.8, 4.15, daisH, 8),
+          new THREE.MeshLambertMaterial({ color: "#f3ead6" })
         );
         dais.position.y = slabH + daisH * 0.5;
         dais.receiveShadow = true;
         dais.castShadow = true;
         const trim = new THREE.Mesh(
-          new THREE.RingGeometry(5.35, 5.75, 8),
+          new THREE.RingGeometry(3.65, 3.92, 8),
           new THREE.MeshBasicMaterial({ color: active ? themeAccent : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.85 : 0.4 })
         );
         trim.rotation.x = -Math.PI / 2;
         trim.rotation.z = Math.PI / 8;
         trim.position.y = totalH + 0.02;
         bGrp.add(border, slab, dais, trim);
-
-        const lanternPostMat = new THREE.MeshLambertMaterial({ color: "#6d5844" });
-        const lanternGlowMat = new THREE.MeshBasicMaterial({ color: active ? "#ffd76e" : "#8e887e" });
-        const lx = TILE_W - 1.35;
-        const lz = TILE_H - 1.35;
-        [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]].forEach(([px, pz]) => {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.55, 6), lanternPostMat);
-          post.position.set(px, slabH + 0.775, pz);
-          post.castShadow = true;
-          const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), lanternGlowMat);
-          cap.position.set(px, slabH + 1.72, pz);
-          bGrp.add(post, cap);
-        });
-        content.scale.setScalar(2.25);
+        content.scale.setScalar(1.85);
         content.position.y = totalH;
         return;
       }
 
-      // Tier 3 奇觀（3×3）：完整 29.4×28.2 皇家大理石金邊廣場 ＋ 雙層聖殿高台 ＋ 巨型金環 ＋ 四角方尖碑 ＋ 3.35× 史詩奇觀！
+      // Tier 3 奇觀（真 2×2）：完整 19.4×18.6 皇家大理石金邊廣場吃掉內部道路 ＋ 雙層聖殿高台 ＋ 巨型金環 ＋ 四角方尖碑 ＋ 2.80× 史詩奇觀！
       const plazaH = 0.22;
-      const step1H = 0.22;
-      const step2H = 0.24;
+      const step1H = 0.20;
+      const step2H = 0.22;
       const totalH = plazaH + step1H + step2H;
       const outerBorder = new THREE.Mesh(
-        new THREE.BoxGeometry(TILE_W * 3 - 0.35, 0.10, TILE_H * 3 - 0.35),
+        new THREE.BoxGeometry(TILE_W * 2 - 0.35, 0.10, TILE_H * 2 - 0.35),
         new THREE.MeshLambertMaterial({ color: active ? "#d6a944" : "#8f877b" })
       );
       outerBorder.position.y = 0.05;
       const plaza = new THREE.Mesh(
-        new THREE.BoxGeometry(TILE_W * 3 - 0.65, plazaH, TILE_H * 3 - 0.65),
+        new THREE.BoxGeometry(TILE_W * 2 - 0.65, plazaH, TILE_H * 2 - 0.65),
         new THREE.MeshLambertMaterial({ color: "#ede4cf" })
       );
       plaza.position.y = plazaH * 0.5;
       plaza.receiveShadow = true;
       const step1 = new THREE.Mesh(
-        new THREE.CylinderGeometry(9.6, 10.3, step1H, 8),
+        new THREE.CylinderGeometry(7.2, 7.8, step1H, 8),
         new THREE.MeshLambertMaterial({ color: "#d8ccb3" })
       );
       step1.position.y = plazaH + step1H * 0.5;
       step1.receiveShadow = true;
       step1.castShadow = true;
       const step2 = new THREE.Mesh(
-        new THREE.CylinderGeometry(7.9, 8.6, step2H, 8),
+        new THREE.CylinderGeometry(5.9, 6.5, step2H, 8),
         new THREE.MeshLambertMaterial({ color: "#f6efe0" })
       );
       step2.position.y = plazaH + step1H + step2H * 0.5;
       step2.receiveShadow = true;
       step2.castShadow = true;
       const halo = new THREE.Mesh(
-        new THREE.RingGeometry(10.4, 11.2, 32),
+        new THREE.RingGeometry(7.85, 8.55, 32),
         new THREE.MeshBasicMaterial({
           color: active ? "#f5c242" : "#9b9387",
           side: THREE.DoubleSide,
@@ -1661,7 +1647,7 @@
       halo.rotation.x = -Math.PI / 2;
       halo.position.y = plazaH + 0.025;
       const innerRim = new THREE.Mesh(
-        new THREE.RingGeometry(7.55, 8.05, 8),
+        new THREE.RingGeometry(5.65, 6.08, 8),
         new THREE.MeshBasicMaterial({
           color: active ? themeAccent : "#8c857c",
           side: THREE.DoubleSide,
@@ -1676,20 +1662,20 @@
 
       const postMat = new THREE.MeshLambertMaterial({ color: "#f5eddc" });
       const capMat = new THREE.MeshBasicMaterial({ color: active ? "#ffcf4a" : "#9c968b" });
-      const ox = TILE_W * 1.5 - 2.1;
-      const oz = TILE_H * 1.5 - 2.1;
+      const ox = TILE_W - 1.55;
+      const oz = TILE_H - 1.55;
       [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz]].forEach(([px, pz]) => {
-        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 1.6), new THREE.MeshLambertMaterial({ color: "#cfc1a5" }));
-        plinth.position.set(px, plazaH + 0.275, pz);
-        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 3.2, 4), postMat);
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.45, 1.25), new THREE.MeshLambertMaterial({ color: "#cfc1a5" }));
+        plinth.position.set(px, plazaH + 0.225, pz);
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.40, 2.5, 4), postMat);
         pillar.rotation.y = Math.PI / 4;
-        pillar.position.set(px, plazaH + 2.15, pz);
+        pillar.position.set(px, plazaH + 1.70, pz);
         pillar.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), capMat);
-        cap.position.set(px, plazaH + 4.05, pz);
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), capMat);
+        cap.position.set(px, plazaH + 3.22, pz);
         bGrp.add(plinth, pillar, cap);
       });
-      content.scale.setScalar(3.35);
+      content.scale.setScalar(2.80);
       content.position.y = totalH;
     };
 

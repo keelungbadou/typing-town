@@ -45,12 +45,11 @@ export function getBuildingMap(district) {
 }
 
 /**
- * 建築佔地規格：一階 1×1、二階 2×2、三階奇觀 3×3（直接併吞內部道路形成完整大庭院！）
+ * 建築佔地規格：一階 1×1、二階 1×1（視覺放大 1.85× 填滿整格）、三階奇觀 2×2（吃掉內部道路形成皇家大廣場！）
  */
 export function getBuildingFootprintSize(defOrTier) {
   const tier = typeof defOrTier === "number" ? defOrTier : Number(defOrTier?.tier || 1);
-  if (tier >= 3) return 3;
-  if (tier === 2) return 2;
+  if (tier >= 3) return 2;
   return 1;
 }
 
@@ -435,7 +434,7 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
       const includeTags = Array.isArray(rule.includeTags) ? rule.includeTags : [];
 
       const visited = new Set([selfK]);
-      const queue = [{ r, c }];
+      const queue = [...ownCells.map((fc) => ({ r: fc.r, c: fc.c }))];
       const selfMetric = Number(def?.metrics?.[metricKey] || 0);
       let sum = Number.isFinite(selfMetric) ? selfMetric : 0;
       let connectedNodes = 0;
@@ -443,10 +442,12 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
       while (queue.length) {
         const cur = queue.shift();
         for (const nb of getNeighborCoords(dims, cur.r, cur.c, "4")) {
-          const nk = cellKey(nb.r, nb.c);
+          const rawNk = cellKey(nb.r, nb.c);
+          if (unlockedCells && !unlockedCells[rawNk]) continue;
+          const occ = occMap?.get(rawNk);
+          const nk = occ ? occ.anchorKey : rawNk;
           if (visited.has(nk)) continue;
-          if (unlockedCells && !unlockedCells[nk]) continue;
-          const nbPlaced = placedMap?.[nk];
+          const nbPlaced = occ ? occ.entry : placedMap?.[nk];
           if (!nbPlaced?.buildingId) continue;
           if (activeKeys && !activeKeys.has(nk) && nk !== selfK) continue;
           const nbDef = bldById[nbPlaced.buildingId];
@@ -457,7 +458,11 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
           connectedNodes += 1;
           const nv = Number(nbDef.metrics?.[metricKey] || 0);
           if (Number.isFinite(nv)) sum += nv;
-          queue.push(nb);
+          if (occ && occ.size > 1) {
+            for (const fc of getFootprintCells(occ.r, occ.c, occ.size)) queue.push({ r: fc.r, c: fc.c });
+          } else {
+            queue.push(nb);
+          }
         }
       }
       const rounded = Math.round(sum * 100) / 100;
@@ -501,14 +506,16 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
       const visited = new Set();
       const cluster = [];
       const queue = [];
-      const seeds = [{ r, c }, ...getNeighborCoords(dims, r, c, "4")];
+      const seeds = [...ownCells.map((fc) => ({ r: fc.r, c: fc.c })), ...getFootprintNeighbors(dims, r, c, footprintSize, "4")];
       for (const s of seeds) {
         const sk = cellKey(s.r, s.c);
         if (visited.has(sk)) continue;
         if (unlockedCells && !unlockedCells[sk]) continue;
-        const sp = placedMap?.[sk];
+        const occ = occMap?.get(sk);
+        const anchKey = occ ? occ.anchorKey : sk;
+        const sp = occ ? occ.entry : placedMap?.[sk];
         if (!sp?.buildingId) continue;
-        if (activeKeys && !activeKeys.has(sk) && sk !== selfK) continue;
+        if (activeKeys && !activeKeys.has(anchKey) && anchKey !== selfK) continue;
         const sDef = bldById[sp.buildingId];
         if (sDef && Array.isArray(sDef.tags) && sDef.tags.includes(targetTag)) {
           visited.add(sk);
@@ -522,9 +529,11 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
           const nk = cellKey(nb.r, nb.c);
           if (visited.has(nk)) continue;
           if (unlockedCells && !unlockedCells[nk]) continue;
-          const np = placedMap?.[nk];
+          const occ = occMap?.get(nk);
+          const anchKey = occ ? occ.anchorKey : nk;
+          const np = occ ? occ.entry : placedMap?.[nk];
           if (!np?.buildingId) continue;
-          if (activeKeys && !activeKeys.has(nk) && nk !== selfK) continue;
+          if (activeKeys && !activeKeys.has(anchKey) && anchKey !== selfK) continue;
           const nDef = bldById[np.buildingId];
           if (nDef && Array.isArray(nDef.tags) && nDef.tags.includes(targetTag)) {
             visited.add(nk);

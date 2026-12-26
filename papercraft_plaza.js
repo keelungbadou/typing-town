@@ -7494,7 +7494,7 @@
     const getDistrictBldById = (snap, id) => (snap?.district?.buildings || []).find((b) => b.id === id) || null;
     const getDistFootprintSize = (defOrTier) => {
       const t = typeof defOrTier === "number" ? defOrTier : Number(defOrTier?.tier || 1);
-      return t >= 3 ? 3 : (t === 2 ? 2 : 1);
+      return t >= 3 ? 2 : 1;
     };
     const resolveDistAnchor = (dist, r, c, size = 1) => {
       const mapRows = Array.isArray(dist?.terrainMap) ? dist.terrainMap.length : 0;
