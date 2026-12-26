@@ -295,7 +295,10 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
     titleEl.innerHTML = `<img src="${esc(district.emblemSprite || "assets/district_sprites/world_eco.webp")}" class="tt-tp-title-ico" alt="" /> ${esc(district.districtName)} ${renderTipBtn("tp_hub_guide", { label: "知識城鎮玩法說明", compact: true })}`;
   }
 
-  const unlockedLandCount = Object.keys(dState.unlockedCells || {}).length;
+  const unlockedLandCount = Object.keys(dState.unlockedCells || {}).filter((k) => {
+    const [rr, cc] = String(k).split(",").map(Number);
+    return Number.isInteger(rr) && Number.isInteger(cc) && rr >= 0 && rr < dims.rows && cc >= 0 && cc < dims.cols;
+  }).length;
   const totalLandCount = dims.total;
   const boostLeft = Math.max(0, DAILY_BOOST_ROUNDS - (te.dailyBoost?.used || 0));
   const summaryEl = document.getElementById("townPlannerSummary");
@@ -490,7 +493,7 @@ function renderTechTreeTab(p, te, district, dState) {
   return `
     <div class="tt-tp-mode-bar is-build">
       <span class="tt-sec-head-left">🌳 <b>三階分歧科技樹</b> ${renderTipBtn("tp_tech_guide", { label: "科技樹說明", compact: true })}</span>
-      <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-walk-3d-edit="${esc(district.districtId)}">🏠 回 3D 佈置</button>
+      <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-walk-3d-edit="${esc(district.districtId)}">🏗️ 回 3D 建設</button>
     </div>
 
     <div class="tt-tech-tree">
@@ -580,7 +583,7 @@ function renderOverviewTab(p, te, district, dState, evalRes) {
         ${renderTipBtn("tp_tax_guide", { label: "原料與稅收說明", compact: true })}
       </span>
       <span class="tt-badge">累計 ${te.stats?.taxCycles || 0} 回・${te.stats?.totalTaxCoins || 0}🪙</span>
-      <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-walk-3d-edit="${esc(district.districtId)}">🏠 進入 3D 佈置</button>
+      <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-walk-3d-edit="${esc(district.districtId)}">🏗️ 進入 3D 建設</button>
     </div>
 
     <div class="tt-tp-sec-head">✨ 強化建築狀態</div>

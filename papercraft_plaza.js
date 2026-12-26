@@ -7903,8 +7903,11 @@
         if (edRotateBtn) edRotateBtn.style.display = "none";
         if (edDistDemolishBtn) edDistDemolishBtn.style.display = "none";
         if (editorSelText) {
-          const { total } = getDistDims(snap?.district);
-          const unlCnt = Object.keys(snap?.dState?.unlockedCells || {}).length;
+          const { rows, cols, total } = getDistDims(snap?.district);
+          const unlCnt = Object.keys(snap?.dState?.unlockedCells || {}).filter((k) => {
+            const [rr, cc] = String(k).split(",").map(Number);
+            return Number.isInteger(rr) && Number.isInteger(cc) && rr >= 0 && rr < rows && cc >= 0 && cc < cols;
+          }).length;
           const ev = snap?.evalRes || {};
           if (distRelocateFromKey) editorSelText.textContent = "🚜 點選綠點空地完成搬遷（或按取消）";
           else if (distArmedBldId) {
@@ -8097,12 +8100,11 @@
         const scBtns = DIST_SCENERY_PALETTE.map((it) =>
           `<button type="button" class="plaza-ed-add-btn plaza-ed-sc-chip" data-dist-add-sc="${escHtml(it.kind)}:${escHtml(it.type)}">${escHtml(it.label)}</button>`
         ).join("");
-        edPaletteEl.innerHTML = `<div class="plaza-ed-sc-bar">
-          <div class="plaza-ed-sc-actions">
-            <button type="button" class="plaza-ed-mini-link is-primary" data-dist-save-scenery="1" title="將目前分鎮的週遭景物佈置存為全站預設">📌 存為全站預設</button>
-            <button type="button" class="plaza-ed-mini-link" data-dist-reset-scenery="1" title="還原這個分鎮的預設週遭景物">↺ 還原預設</button>
-          </div>
-          <div class="plaza-ed-sc-grid">${scBtns}</div>
+        edPaletteEl.innerHTML = `<div class="plaza-ed-sc-inline">
+          <button type="button" class="plaza-ed-mini-link is-primary" data-dist-save-scenery="1" title="將目前分鎮的週遭景物佈置存為全站預設">📌 存預設</button>
+          <button type="button" class="plaza-ed-mini-link" data-dist-reset-scenery="1" title="還原這個分鎮的預設週遭景物">↺ 還原</button>
+          <span class="plaza-ed-sc-div" aria-hidden="true"></span>
+          ${scBtns}
         </div>`;
         syncDistrictGuides();
         return;
@@ -8369,6 +8371,13 @@
         });
       };
       renderEditorPalette();
+      edPaletteEl.addEventListener("wheel", (e) => {
+        if (edPaletteEl.scrollWidth <= edPaletteEl.clientWidth + 1) return;
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
+          e.preventDefault();
+          edPaletteEl.scrollLeft += e.deltaY * 1.1;
+        }
+      }, { passive: false });
       edPaletteEl.addEventListener("click", async (e) => {
         if (e.target.closest("[data-tt-tip]")) return;
         const addScBtn = e.target.closest("[data-dist-add-sc]");
@@ -8941,7 +8950,7 @@
           distHoverTip.className = "plaza-dist-hover-tip is-fog";
           distHoverTip.innerHTML = `<div class="pdht-head"><span>🌫️ <b>神祕迷霧地塊</b></span><span class="pdht-coord">${escHtml(coordTxt)}</span></div>
             <div class="pdht-badge">尚未開墾</div>
-            <div class="pdht-desc">點「🏠 佈置 → 開墾迷霧」即可揭曉地形並擴建城鎮！</div>`;
+            <div class="pdht-desc">點「🏗️ 建設 → 開墾迷霧」即可揭曉地形並擴建城鎮！</div>`;
         } else {
           const tKey = dist.terrainMap?.[tile.r]?.[tile.c] || "plain";
           const tMeta = dist.terrainMeta?.[tKey] || { name: "肥沃平地", icon: "🌿", desc: "可建造地塊" };

@@ -8679,6 +8679,130 @@ body.zhuyin-on.tt-body #btnOpenTownPlanner * {
   }
   .tt-edge-lbl { display: none; }
 }
+/* === Compact Single-Row X-Scroll Build Dock (overrides giant .plaza-ed-add-btn!) === */
+#plazaEditorDock .plaza-editor-palette:has(.plaza-ed-dist-slot),
+#plazaEditorDock .plaza-editor-palette:has(.plaza-ed-sc-inline),
+#plazaEditorDock .plaza-editor-palette {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  grid-template-columns: none !important;
+  gap: 7px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  max-height: none !important;
+  padding: 2px 2px 6px !important;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.plaza-ed-dist-slot {
+  position: relative;
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+#plazaEditorDock .plaza-ed-dist-slot .plaza-ed-dist-card,
+#plazaEditorDock .plaza-ed-add-btn.plaza-ed-dist-card {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  gap: 7px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 6px 26px 6px 8px !important;
+  border-radius: 12px !important;
+  white-space: nowrap !important;
+}
+#plazaEditorDock .plaza-ed-dist-slot .plaza-ed-sprite {
+  width: 38px !important;
+  height: 38px !important;
+  margin: 0 !important;
+  flex: 0 0 38px !important;
+}
+#plazaEditorDock .plaza-ed-dist-body {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+  flex: 0 0 auto !important;
+}
+#plazaEditorDock .plaza-ed-dist-body .plaza-ed-name {
+  font-size: 0.84rem !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  max-width: none !important;
+}
+#plazaEditorDock .plaza-ed-dist-body .plaza-ed-cost-row {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  justify-content: flex-start !important;
+  gap: 3px !important;
+  margin-top: 1px !important;
+}
+#plazaEditorDock .plaza-ed-bp-tip {
+  position: absolute !important;
+  top: 4px !important;
+  right: 4px !important;
+  z-index: 3 !important;
+  width: 19px !important;
+  height: 19px !important;
+  font-size: 0.66rem !important;
+}
+.plaza-ed-sc-inline {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.plaza-ed-sc-div {
+  width: 1px;
+  height: 22px;
+  background: rgba(154, 130, 96, 0.35);
+  margin: 0 2px;
+  flex: 0 0 auto;
+}
+#plazaEditorDock .plaza-ed-add-btn.plaza-ed-sc-chip {
+  flex: 0 0 auto !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 34px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  gap: 3px !important;
+}
+.plaza-ed-add-btn.plaza-ed-dist-card[data-dist-hint] {
+  padding: 6px 10px 6px 8px !important;
+}
+/* Tighter dock vertical padding so 3D town stays spacious */
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock {
+  padding: 10px 14px 9px !important;
+  gap: 7px !important;
+}
+.plaza-ed-tab {
+  padding: 5px 11px !important;
+  font-size: 0.80rem !important;
+}
 @media (max-width: 1120px) {
   .tt-town-pills { display: none; }
   .tt-town-select { display: inline-block; }

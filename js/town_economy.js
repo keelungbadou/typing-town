@@ -270,7 +270,24 @@ export function ensureTownEngineDefaults(p) {
         ds.unlockedBuildings = [...new Set(Object.values(ds.placed).map((x) => x.buildingId))];
       }
     }
-    // 管理員全開放：全分鎮 54 格迷霧全開、全建築藍圖解鎖、全原料補足 99 份！
+  // 清理舊版 7×7 遺留的超界座標，避免出現 61/54 之類的錯誤格數統計
+  if (dist && te.districts[did]) {
+    const ds = te.districts[did];
+    const dims = getGridDims(dist);
+    for (const k of Object.keys(ds.unlockedCells || {})) {
+      const [rr, cc] = String(k).split(",").map(Number);
+      if (!Number.isInteger(rr) || !Number.isInteger(cc) || rr < 0 || rr >= dims.rows || cc < 0 || cc >= dims.cols) {
+        delete ds.unlockedCells[k];
+      }
+    }
+    for (const k of Object.keys(ds.placed || {})) {
+      const [rr, cc] = String(k).split(",").map(Number);
+      if (!Number.isInteger(rr) || !Number.isInteger(cc) || rr < 0 || rr >= dims.rows || cc < 0 || cc >= dims.cols) {
+        delete ds.placed[k];
+      }
+    }
+  }
+  // 管理員全開放：全分鎮 54 格迷霧全開、全建築藍圖解鎖、全原料補足 99 份！
     if (isAdmin && dist && te.districts[did]) {
       const ds = te.districts[did];
       const dims = getGridDims(dist);
@@ -788,7 +805,11 @@ export function upgradeBuildingStar(p, r, c) {
  * 迷霧土地漸進解鎖（水平擴張，必須緊鄰已解鎖土地，解鎖稀有地形！）
  */
 export function getFogUnlockCost(district, dState) {
-  const unlockedCnt = Object.keys(dState?.unlockedCells || {}).length;
+  const dims = getGridDims(district);
+  const unlockedCnt = Object.keys(dState?.unlockedCells || {}).filter((k) => {
+    const [rr, cc] = String(k).split(",").map(Number);
+    return Number.isInteger(rr) && Number.isInteger(cc) && rr >= 0 && rr < dims.rows && cc >= 0 && cc < dims.cols;
+  }).length;
   const extraCount = Math.max(0, unlockedCnt - 16);
   const cfg = district?.fogUnlockCost || { baseCoins: 35, stepCoins: 15, tier2MaterialId: "", tier2ThresholdUnlocked: 20 };
   const coins = cfg.baseCoins + extraCount * cfg.stepCoins;

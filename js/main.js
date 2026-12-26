@@ -2104,7 +2104,7 @@ function handleDistrict3DTileInteract(tile, districtId) {
   if (placed?.buildingId && tr?.active && bMap[placed.buildingId]) {
     const bDef = bMap[placed.buildingId];
     const lv = Math.max(1, Number(tr.level || placed.level || 1));
-    showToast(`🌟 ${bDef.name} ★Lv.${lv}（每回 +${tr.tileCoins || 0}🪙）・按選單「🏠 佈置」即可在 3D 實景調整！`, 3000);
+    showToast(`🌟 ${bDef.name} ★Lv.${lv}（每回 +${tr.tileCoins || 0}🪙）・按「📊 城鎮中心 → 🏗️ 建設」即可在 3D 實景調整！`, 3000);
     return;
   }
   plaza?.setEditorDockVisible?.(true, { selectDistrictTileKey: tile.key });
@@ -7700,9 +7700,9 @@ function bindEvents() {
     if (plaza?.setEditorDockVisible) {
       plaza.setEditorDockVisible(true);
       if (active3DWorldView !== "plaza") {
-        showToast("🏗️ 知識城鎮 3D 佈置：點選藍圖再點綠環空地建造・點建築可升星／搬遷／旋轉／拆除！");
+        showToast("🏗️ 知識城鎮 3D 建設：點選藍圖再點綠點空地建造・點建築可升星／搬遷／旋轉／拆除！");
       } else {
-        showToast("🏠 佈置模式：直接點選物件擺放，雙擊可拖曳移動，按右上角 ✕ 結束！");
+        showToast("🏗️ 建設模式：直接點選物件擺放，雙擊可拖曳移動，按右上角 ✕ 結束！");
       }
     } else {
       openDecorModal("");
@@ -8581,7 +8581,7 @@ async function init() {
             { label: "🏡 返回廣場", items: ["切回「🏡 主小鎮」可回到同學主廣場幫種田"] },
           ]
         : [
-            { label: "🏗️ 3D 建造與排錯", items: ["從「📊 城鎮中心 → 🏠 佈置」即可直接在 3D 實景蓋樓、開墾迷霧、升星、搬遷、旋轉或拆除", "滑鼠移到任一格可查看地形種類與加成效果"] },
+            { label: "🏗️ 3D 建造與排錯", items: ["從「📊 城鎮中心 → 🏗️ 建設」即可直接在 3D 實景蓋樓、開墾迷霧、升星、搬遷、旋轉或拆除", "滑鼠移到任一格可查看地形種類與加成效果"] },
             { label: "🧭 城鎮切換", items: ["點螢幕左右兩側固定的「‹ / ›」按鈕，隨時穿梭主小鎮、生態鎮、英語港與數學城"] },
           ],
       footer: dist?.districtSubtitle ? `✨ 本鎮主題：${dist.districtSubtitle}` : "",
