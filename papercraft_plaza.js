@@ -7571,35 +7571,8 @@
 
     const renderDistrictMetaBar = () => {
       if (!edDistMetaEl) return;
-      if (!editMode || activeWorldView === "plaza") {
-        edDistMetaEl.style.display = "none";
-        return;
-      }
-      const snap = getDistrictSnap();
-      if (!snap?.district || !snap?.dState) {
-        edDistMetaEl.style.display = "none";
-        return;
-      }
-      const dist = snap.district;
-      const dState = snap.dState;
-      const inv = snap.inventory || {};
-      const matChips = (dist.materials || []).map((m) => {
-        const qty = Number(inv[m.id] || 0);
-        const tipId = setDistTip(`d3d_mat_${m.id}`, {
-          icon: m.tier === 1 ? "🌱" : "⚙️",
-          title: m.name,
-          badge: m.tier === 1 ? "一階原料" : "二階產物",
-          kv: [
-            { k: "目前庫存", v: `${qty} 份` },
-            { k: "取得方式", v: m.tier === 1 ? "商店／競技場打字" : "二階工坊產出" },
-          ],
-          sections: m.encyclopediaConcept ? [{ label: "📘 學科小知識", text: m.encyclopediaConcept }] : [],
-        });
-        const img = m.sprite ? `<img src="${escHtml(m.sprite)}" alt="" class="plaza-ed-chip-ico" />` : (m.icon || "📦");
-        return `<button type="button" class="plaza-ed-mat-pill${qty > 0 ? " has-stock" : ""}" data-tt-tip="${escHtml(tipId)}" aria-expanded="false" aria-controls="richTooltipPopover" title="點擊查看 ${escHtml(m.name)} 說明">${img}<span>${escHtml(m.name)}</span><b>×${qty}</b></button>`;
-      }).join("");
-      edDistMetaEl.style.display = "flex";
-      edDistMetaEl.innerHTML = `<div class="plaza-ed-mat-strip">${matChips}</div>`;
+      edDistMetaEl.style.display = "none";
+      edDistMetaEl.innerHTML = "";
     };
 
     const renderDistrictInspectorBar = () => {
