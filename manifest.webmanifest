@@ -1,7 +1,7 @@
 {
   "name": "紙雕小鎮：打字物語",
   "short_name": "紙雕小鎮",
-  "description": "用打字探索 3D 紙雕小鎮、對話學習與經營農田！",
+  "description": "探索 3D 紙雕小鎮、進行跨領域情境問答、建設知識城鎮與經營農田！",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",
