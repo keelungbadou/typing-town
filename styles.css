@@ -9583,12 +9583,15 @@ body.zhuyin-on.tt-body .tt-tc-rail-lbl {
 }
 
 /* === Full-Height Left Sidebar + Inline Embedded Right Pane === */
+#townPlannerSummary.hidden {
+  display: none !important;
+}
 #townPlannerModal .tt-tp-modal-card {
   flex-direction: row !important;
   align-items: stretch !important;
   padding: 0 !important;
   overflow: hidden !important;
-  height: min(86dvh, 760px);
+  height: min(92dvh, 860px);
 }
 #townPlannerModal #townCenterQuickBar.tt-tc-quick-bar {
   flex: 0 0 124px;
@@ -9624,6 +9627,9 @@ body.zhuyin-on.tt-body .tt-tc-rail-lbl {
 .tt-tp-embed-host.hidden {
   display: none !important;
 }
+.tt-tp-embed-host.is-wardrobe {
+  overflow: hidden !important;
+}
 .tt-tp-embed-card {
   width: 100% !important;
   max-width: none !important;
@@ -9635,7 +9641,7 @@ body.zhuyin-on.tt-body .tt-tc-rail-lbl {
   box-shadow: none !important;
   border-radius: 0 !important;
 }
-.tt-tp-embed-card > .tt-modal-head [data-close-modal] {
+.tt-tp-embed-card > .tt-modal-head {
   display: none !important;
 }
 .pdw-overlay.is-embedded {
@@ -9649,6 +9655,8 @@ body.zhuyin-on.tt-body .tt-tc-rail-lbl {
   height: 100% !important;
   flex: 1 1 auto;
   min-height: 0;
+  display: flex !important;
+  flex-direction: column !important;
 }
 .pdw-overlay.is-embedded .pdw-modal {
   width: 100% !important;
@@ -9659,10 +9667,69 @@ body.zhuyin-on.tt-body .tt-tc-rail-lbl {
   border: 0 !important;
   background: transparent !important;
   border-radius: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
 }
+.pdw-overlay.is-embedded .pdw-head,
 .pdw-overlay.is-embedded .pdw-close-btn,
 .pdw-overlay.is-embedded .pdw-foot-right .pdw-btn-ghost {
   display: none !important;
+}
+.pdw-overlay.is-embedded .pdw-body {
+  display: grid !important;
+  grid-template-columns: minmax(380px, 46%) minmax(0, 1fr) !important;
+  gap: 14px !important;
+  padding: 4px 2px 8px !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+.pdw-overlay.is-embedded .pdw-preview-col {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.pdw-overlay.is-embedded .pdw-stage-card {
+  flex: 1 1 auto !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+.pdw-overlay.is-embedded .pdw-canvas-wrap {
+  flex: 1 1 auto !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+.pdw-overlay.is-embedded .pdw-picker-col {
+  height: 100% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+.pdw-overlay.is-embedded .pdw-grid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+.pdw-overlay.is-embedded .pdw-foot {
+  flex-shrink: 0 !important;
+  padding: 8px 2px 0 !important;
+  border-top: 1px dashed rgba(154, 128, 96, 0.28);
+  background: transparent !important;
+}
+@media (max-width: 860px) {
+  .pdw-overlay.is-embedded .pdw-body {
+    grid-template-columns: 1fr !important;
+    overflow-y: auto !important;
+  }
+  .pdw-overlay.is-embedded .pdw-stage-card {
+    min-height: 290px !important;
+  }
 }
 /* === Fix Selected / Hover District Card Text Contrast === */
 #plazaEditorDock .plaza-ed-dist-card.is-armed {

@@ -5832,6 +5832,7 @@ function openWardrobeModal({ hostEl = null, onClose = null } = {}) {
       profile.ownedWardrobe = [...set];
       saveProfile(profile);
       renderHud();
+      if (activeTownEmbedKey === "wardrobe") syncEmbedHeader("wardrobe");
       return { ok: true, coins: profile.coins, ownedIds: profile.ownedWardrobe };
     },
     onSave: (cfg) => {
@@ -7619,10 +7620,39 @@ function bindEvents() {
     const tabPane = $("townCenterTabPane");
     if (host) {
       host.innerHTML = "";
+      host.classList.remove("is-wardrobe");
       host.classList.add("hidden");
     }
+    const sumEl = $("townPlannerSummary");
+    sumEl?.classList.remove("hidden");
     tabPane?.classList.remove("hidden");
     syncSidebarActive("");
+  };
+
+  const syncEmbedHeader = (key) => {
+    const titleEl = $("townPlannerTitle");
+    const sumEl = $("townPlannerSummary");
+    const titles = {
+      quests: "📜 小鎮任務",
+      bag: "🎒 我的背包",
+      wardrobe: "🎨 我的衣櫥",
+    };
+    if (titleEl && titles[key]) {
+      titleEl.innerHTML = `<span class="tt-tp-title-inner">${titles[key]}</span>`;
+    }
+    if (!sumEl) return;
+    if (key === "wardrobe" && profile) {
+      const owned = Array.isArray(profile.ownedWardrobe) ? profile.ownedWardrobe.length : 0;
+      sumEl.classList.remove("hidden");
+      sumEl.innerHTML = `
+        <span class="tt-tp-hpill">🪙 <b>${Math.floor(Number(profile.coins || 0)).toLocaleString()}</b></span>
+        <span class="tt-tp-hpill">⭐ <b>${Math.floor(Number(profile.xp || 0)).toLocaleString()} XP</b></span>
+        <span class="tt-tp-hpill">👗 <b>${owned} 件</b></span>
+      `;
+    } else {
+      sumEl.innerHTML = "";
+      sumEl.classList.add("hidden");
+    }
   };
 
   const openTownEmbed = (key) => {
@@ -7637,7 +7667,9 @@ function bindEvents() {
     activeTownEmbedKey = key;
     tabPane.classList.add("hidden");
     host.classList.remove("hidden");
+    host.classList.toggle("is-wardrobe", key === "wardrobe");
     syncSidebarActive(key);
+    syncEmbedHeader(key);
 
     if (key === "quests" || key === "bag") {
       const modalId = key === "quests" ? "questsModal" : "bagModal";

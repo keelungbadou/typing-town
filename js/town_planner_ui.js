@@ -71,6 +71,13 @@ let _lastDistrictId = "";
 let _busy = false;
 
 const GLOBAL_NAV_TABS = new Set(["worldmap", "events", "arena", "codex", "barter"]);
+const GLOBAL_TAB_TITLES = {
+  worldmap: "🌍 世界地圖",
+  events: "⛵ 商船活動",
+  arena: "📚 知識競技場",
+  codex: "📖 圖鑑名片",
+  barter: "🧺 市集",
+};
 
 function syncGlobalSidebarActive() {
   const isGlobal = GLOBAL_NAV_TABS.has(_activeTab);
@@ -274,19 +281,23 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   const showPlazaNow = _viewingPlaza && !isGlobalTab;
 
   if (titleEl) {
-    const isAdmin = p.role === "admin";
-    const cycleList = ["plaza", ...DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)))];
-    const canCycle = cycleList.length > 1;
-    const prevBtn = canCycle
-      ? `<button type="button" class="tt-tp-dist-tri" data-tp-cycle-dist="-1" aria-label="切換上一個城鎮" title="切換上一個城鎮">◀</button>`
-      : "";
-    const nextBtn = canCycle
-      ? `<button type="button" class="tt-tp-dist-tri" data-tp-cycle-dist="1" aria-label="切換下一個城鎮" title="切換下一個城鎮">▶</button>`
-      : "";
-    const headName = showPlazaNow
-      ? `🏡 主小鎮`
-      : `<img src="${esc(district.emblemSprite || "assets/district_sprites/world_eco.webp")}" class="tt-tp-title-ico" alt="" />${esc(district.districtName)}`;
-    titleEl.innerHTML = `${prevBtn}<span class="tt-tp-title-inner">${headName}</span>${nextBtn}`;
+    if (isGlobalTab) {
+      titleEl.innerHTML = `<span class="tt-tp-title-inner">${esc(GLOBAL_TAB_TITLES[_activeTab] || "小鎮系統")}</span>`;
+    } else {
+      const isAdmin = p.role === "admin";
+      const cycleList = ["plaza", ...DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)))];
+      const canCycle = cycleList.length > 1;
+      const prevBtn = canCycle
+        ? `<button type="button" class="tt-tp-dist-tri" data-tp-cycle-dist="-1" aria-label="切換上一個城鎮" title="切換上一個城鎮">◀</button>`
+        : "";
+      const nextBtn = canCycle
+        ? `<button type="button" class="tt-tp-dist-tri" data-tp-cycle-dist="1" aria-label="切換下一個城鎮" title="切換下一個城鎮">▶</button>`
+        : "";
+      const headName = showPlazaNow
+        ? `🏡 主小鎮`
+        : `<img src="${esc(district.emblemSprite || "assets/district_sprites/world_eco.webp")}" class="tt-tp-title-ico" alt="" />${esc(district.districtName)}`;
+      titleEl.innerHTML = `${prevBtn}<span class="tt-tp-title-inner">${headName}</span>${nextBtn}`;
+    }
   }
 
   const unlockedLandCount = Object.keys(dState.unlockedCells || {}).filter((k) => {
@@ -297,7 +308,12 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   const boostLeft = Math.max(0, DAILY_BOOST_ROUNDS - (te.dailyBoost?.used || 0));
   const summaryEl = document.getElementById("townPlannerSummary");
   if (summaryEl) {
-    if (showPlazaNow) {
+    if (isGlobalTab) {
+      summaryEl.innerHTML = "";
+      summaryEl.classList.add("hidden");
+    } else {
+      summaryEl.classList.remove("hidden");
+      if (showPlazaNow) {
       const ps = _ctx?.getPlazaSummary?.() || {};
       summaryEl.innerHTML = `
         <span class="tt-tp-hpill">🪙 <b>${ps.coins ?? Math.floor(p.coins || 0)}</b></span>
@@ -345,6 +361,7 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
         <span class="tt-tp-hpill" data-tt-tip="tp_sum_land">✨ <b>${getTotalEmpireProsperity(p)}</b><small> ${unlockedLandCount}/${totalLandCount}</small></span>
         <span class="tt-tp-hpill ${boostLeft > 0 ? "is-boost" : ""}" data-tt-tip="tp_sum_boost">🔥 <b>${boostLeft > 0 ? `${boostLeft}/${DAILY_BOOST_ROUNDS}` : "1×"}</b></span>
       `;
+      }
     }
   }
 
