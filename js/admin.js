@@ -23,6 +23,13 @@ let mailFlaggedOnly = false;
 let mailHideNotices = false;
 let reportScope = "class"; // "class" | "student"
 let currentReport = null;
+let activeReportUid = "";
+const selectedReportUids = new Set();
+let reportIndexMap = {};
+let reportLoadSeq = 0;
+let batchReportResults = null;
+let batchRunning = false;
+let batchStopRequested = false;
 let noticePresetUids = null;
 let taEditingUid = "";
 let toastTimer = null;
@@ -138,7 +145,7 @@ function syncMailBadge() {
   badge.classList.toggle("hidden", flagCnt === 0);
 }
 
-function switchTab(tab) {
+function switchTab(tab, opts = {}) {
   currentTab = tab;
   document.querySelectorAll("[data-adm-tab]").forEach((b) => {
     b.classList.toggle("is-active", b.getAttribute("data-adm-tab") === tab);
@@ -148,11 +155,18 @@ function switchTab(tab) {
   $("adminPaneTeachers")?.classList.toggle("hidden", tab !== "teachers");
   $("adminPaneReports")?.classList.toggle("hidden", tab !== "reports");
   $("adminPaneSettings")?.classList.toggle("hidden", tab !== "settings");
-  if (tab === "mail" && backendOnline) loadMail();
+  if (tab === "mail" && backendOnline && !opts.skipLoad) loadMail();
   if (tab === "teachers") renderTeachersPane();
   if (tab === "reports") {
     populateReportSelectors();
-    loadCachedReportOnly();
+    if (!opts.skipLoad) {
+      loadReportIndex();
+      if (batchReportResults && reportScope === "student" && selectedReportUids.size >= 2) {
+        renderBatchReportSummary(batchReportResults);
+      } else {
+        loadCachedReportOnly();
+      }
+    }
   }
 }
 
@@ -237,7 +251,8 @@ function populateClassDropdowns() {
   };
   fill("admFilterClass", "全部班級");
   fill("admMailClassFilter", "全部班級");
-  fill("repClassSelect", staffRole === "teacher" ? "全部所管學生" : "全校總覽");
+  fill("repStuClassFilter", "全部班級");
+  populateReportClassSelect();
   const ntChips = $("newTeacherClassChips");
   if (ntChips) {
     ntChips.innerHTML = classes.map((c) => `
@@ -541,13 +556,7 @@ function wireUserCardActions(box) {
   });
   box.querySelectorAll("[data-open-report]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const uid = btn.getAttribute("data-open-report");
-      reportScope = "student";
-      switchTab("reports");
-      populateReportSelectors();
-      if ($("repStudentSelect")) $("repStudentSelect").value = uid;
-      syncReportScopeUi();
-      loadCachedReportOnly();
+      jumpToStudentReport(btn.getAttribute("data-open-report"));
     });
   });
   box.querySelectorAll("[data-send-one]").forEach((btn) => {
@@ -799,11 +808,15 @@ function renderTeachersPane() {
     }).join("") || `<div class="muted">目前尚無班級資料</div>`;
     clsGrid.querySelectorAll("[data-cls-rep]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const cls = btn.getAttribute("data-cls-rep");
         reportScope = "class";
-        switchTab("reports");
+        batchReportResults = null;
+        if ($("repClassSearch")) $("repClassSearch").value = "";
+        switchTab("reports", { skipLoad: true });
         populateReportSelectors();
-        if ($("repClassSelect")) $("repClassSelect").value = btn.getAttribute("data-cls-rep");
+        if ($("repClassSelect")) $("repClassSelect").value = cls;
         syncReportScopeUi();
+        loadReportIndex();
         loadCachedReportOnly();
       });
     });
@@ -838,17 +851,218 @@ function renderTaPicker(teacher, query) {
 }
 
 // === Adaptive AI Reports (會考網風格) ===
+function populateReportClassSelect() {
+  const sel = $("repClassSelect");
+  if (!sel) return;
+  const q = String($("repClassSearch")?.value || "").trim().toLowerCase();
+  const prev = sel.value || "all";
+  const allLabel = staffRole === "teacher" ? "全部所管學生" : "全校總覽";
+  const classes = getAllDetectedClasses().filter((c) => !q || c.toLowerCase().includes(q) || `${c}班`.toLowerCase().includes(q));
+  const opts = (!q || allLabel.toLowerCase().includes(q) || "全校".includes(q))
+    ? [`<option value="all">${allLabel}</option>`]
+    : [];
+  for (const c of classes) {
+    opts.push(`<option value="${esc(c)}">${esc(c)} 班</option>`);
+  }
+  sel.innerHTML = opts.join("") || `<option value="">找不到符合「${esc(q)}」的班級</option>`;
+  if (prev === "all" && opts.some((o) => o.includes('value="all"'))) sel.value = "all";
+  else if (classes.includes(prev)) sel.value = prev;
+  else if (classes.length) sel.value = classes[0];
+}
+
+function getAllReportableStudents() {
+  return allStudents.filter((u) => (u.role || "student") === "student");
+}
+
+function getReportStudentLabel(u) {
+  if (!u) return "未選擇學生";
+  return `${u.className ? `[${u.className}] ` : ""}${u.displayName || u.email || u.uid}`;
+}
+
+function isStudentAtRiskForPicker(u) {
+  const hasP = Number(u.totalRounds || 0) > 0 || Number(u.bestCpm || 0) > 0 || Number(u.bestWpm || 0) > 0;
+  const idle = daysSince(u.updatedAt);
+  if (!hasP || idle === null || idle >= 7) return true;
+  if (Number(u.avgAccuracy ?? 100) < 88) return true;
+  const ind = getIndRate(u);
+  const tot = Number(u?.eduStats?.independentHits || 0) + Number(u?.eduStats?.hintedHits || 0);
+  if (tot >= 5 && ind !== null && ind < 45) return true;
+  if (Number(u.energy ?? 100) < 15) return true;
+  return false;
+}
+
+function getFilteredReportStudents() {
+  const fCls = $("repStuClassFilter")?.value || "all";
+  const q = String($("repStuSearch")?.value || "").trim().toLowerCase();
+  const qf = $("repStuQuickFilter")?.value || "";
+  const sortBy = $("repStuSort")?.value || "class";
+
+  return getAllReportableStudents()
+    .filter((u) => {
+      if (fCls !== "all" && normClass(u.className) !== normClass(fCls)) return false;
+      const hasP = Number(u.totalRounds || 0) > 0 || Number(u.bestCpm || 0) > 0 || Number(u.bestWpm || 0) > 0;
+      const idle = daysSince(u.updatedAt);
+      const hasRep = Boolean(reportIndexMap[`stu_${u.uid}`]);
+      if (qf === "idle7" && idle !== null && idle < 7) return false;
+      if (qf === "lowAcc" && (!hasP || Number(u.avgAccuracy ?? 100) >= 90)) return false;
+      if (qf === "highHint") {
+        const ind = getIndRate(u);
+        const tot = Number(u?.eduStats?.independentHits || 0) + Number(u?.eduStats?.hintedHits || 0);
+        if (!(tot >= 5 && ind !== null && ind < 50)) return false;
+      }
+      if (qf === "lowEnergy" && Number(u.energy ?? 100) >= 20) return false;
+      if (qf === "untested" && hasP) return false;
+      if (qf === "hasReport" && !hasRep) return false;
+      if (qf === "noReport" && hasRep) return false;
+      if (!q) return true;
+      return String(u.displayName || "").toLowerCase().includes(q)
+        || String(u.nickname || "").toLowerCase().includes(q)
+        || String(u.email || "").toLowerCase().includes(q)
+        || String(u.className || "").toLowerCase().includes(q)
+        || String(u.seatNo || "").toLowerCase().includes(q)
+        || String(u.uid || "").toLowerCase().includes(q);
+    })
+    .sort((a, b) => {
+      if (sortBy === "xp") return (Number(b.xp) || 0) - (Number(a.xp) || 0);
+      if (sortBy === "cpm") return (Number(b.bestCpm) || 0) - (Number(a.bestCpm) || 0);
+      if (sortBy === "acc") return (Number(a.avgAccuracy ?? 100)) - (Number(b.avgAccuracy ?? 100));
+      if (sortBy === "ind") return (getIndRate(a) ?? 999) - (getIndRate(b) ?? 999);
+      const cmp = String(a.className || "zzz").localeCompare(String(b.className || "zzz"), "zh-Hant", { numeric: true });
+      if (cmp !== 0) return cmp;
+      return String(a.seatNo || "").localeCompare(String(b.seatNo || ""), "zh-Hant", { numeric: true })
+        || (Number(b.xp) || 0) - (Number(a.xp) || 0);
+    });
+}
+
+async function loadReportIndex() {
+  if (!backendOnline) return;
+  try {
+    const r = await fetch("/api/admin-ai-report?index=1", { credentials: "same-origin" });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok && j.index && typeof j.index === "object") {
+      reportIndexMap = j.index;
+      if (currentTab === "reports" && reportScope === "student") renderReportStudentPicker();
+    }
+  } catch {}
+}
+
+function renderReportStudentPicker() {
+  const box = $("repStudentPicker");
+  if (!box) return;
+  const list = getFilteredReportStudents();
+  const validUids = new Set(getAllReportableStudents().map((u) => u.uid));
+  for (const uid of [...selectedReportUids]) {
+    if (!validUids.has(uid)) selectedReportUids.delete(uid);
+  }
+  if (activeReportUid && !validUids.has(activeReportUid)) activeReportUid = "";
+  if (!activeReportUid && list.length) activeReportUid = list[0].uid;
+
+  const selCount = selectedReportUids.size;
+  if ($("repSelCount")) $("repSelCount").textContent = String(selCount);
+  $("repSelBadge")?.classList.toggle("hidden", selCount === 0);
+  $("btnRepClearSel")?.classList.toggle("hidden", selCount === 0);
+  const allChk = $("repSelectAllChk");
+  if (allChk) allChk.checked = list.length > 0 && list.every((u) => selectedReportUids.has(u.uid));
+  if ($("repStuCountMeta")) {
+    const total = getAllReportableStudents().length;
+    const cachedCnt = list.filter((u) => Boolean(reportIndexMap[`stu_${u.uid}`])).length;
+    $("repStuCountMeta").textContent = `符合 ${list.length} / 共 ${total} 位（已分析 ${cachedCnt} 位）`;
+  }
+
+  if (!list.length) {
+    box.innerHTML = `<div class="muted" style="grid-column:1/-1; text-align:center; padding:18px;">找不到符合篩選條件的學生</div>`;
+    syncReportTargetBar();
+    return;
+  }
+
+  box.innerHTML = list.map((u) => {
+    const isAct = u.uid === activeReportUid;
+    const isChk = selectedReportUids.has(u.uid);
+    const hasRep = Boolean(reportIndexMap[`stu_${u.uid}`]);
+    const isRisk = isStudentAtRiskForPicker(u);
+    const stTag = u.status === "rejected" ? " · 已拒絕" : (u.status === "pending" ? " · 待核准" : "");
+    return `
+      <div class="adm-rep-stu-item ${isAct ? "is-active" : ""} ${isChk ? "is-checked" : ""}" data-rep-item="${esc(u.uid)}">
+        <input type="checkbox" data-rep-chk="${esc(u.uid)}" ${isChk ? "checked" : ""} aria-label="勾選 ${esc(u.displayName || u.email)}" />
+        <button type="button" class="adm-rep-stu-btn" data-rep-pick="${esc(u.uid)}" title="點選查看或分析「${esc(getReportStudentLabel(u))}」">
+          <span class="adm-rep-stu-name">${esc(u.className ? `[${u.className}] ` : "")}${esc(u.displayName || u.email)}</span>
+          <span class="adm-rep-stu-sub">
+            ${hasRep ? `<span class="adm-rep-dot-ok" title="已有快取報告"></span>已分析` : (isRisk ? `<span class="adm-rep-dot-warn" title="需優先關注"></span>待關注` : "未分析")}
+            <span>· ${Number(u.bestCpm || 0)} 字/分${stTag}</span>
+          </span>
+        </button>
+      </div>
+    `;
+  }).join("");
+
+  box.querySelectorAll("[data-rep-chk]").forEach((chk) => {
+    chk.addEventListener("change", () => {
+      const uid = chk.getAttribute("data-rep-chk");
+      if (chk.checked) {
+        selectedReportUids.add(uid);
+        if (!activeReportUid) activeReportUid = uid;
+      } else {
+        selectedReportUids.delete(uid);
+      }
+      const item = chk.closest(".adm-rep-stu-item");
+      item?.classList.toggle("is-checked", chk.checked);
+      const nowSel = selectedReportUids.size;
+      if ($("repSelCount")) $("repSelCount").textContent = String(nowSel);
+      $("repSelBadge")?.classList.toggle("hidden", nowSel === 0);
+      $("btnRepClearSel")?.classList.toggle("hidden", nowSel === 0);
+      if (allChk) allChk.checked = list.length > 0 && list.every((u) => selectedReportUids.has(u.uid));
+      syncReportTargetBar();
+    });
+  });
+
+  box.querySelectorAll("[data-rep-pick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const uid = btn.getAttribute("data-rep-pick");
+      activeReportUid = uid;
+      batchReportResults = null;
+      box.querySelectorAll(".adm-rep-stu-item.is-active").forEach((el) => el.classList.remove("is-active"));
+      btn.closest(".adm-rep-stu-item")?.classList.add("is-active");
+      syncReportTargetBar();
+      loadCachedReportOnly();
+    });
+  });
+
+  syncReportTargetBar();
+}
+
+function syncReportTargetBar() {
+  const pill = $("repTargetSummary");
+  const genBtn = $("btnGenerateAiReport");
+  const batchBtn = $("btnBatchGenerateReport");
+  const batchCnt = $("repBatchBtnCount");
+  if (reportScope === "class") {
+    const val = $("repClassSelect")?.value || "";
+    const txt = val === "all"
+      ? (staffRole === "teacher" ? "全部所管學生" : "全校總覽")
+      : (val ? `${val} 班` : "未選擇班級");
+    if (pill) pill.textContent = `🏫 ${txt}`;
+    genBtn?.classList.remove("hidden");
+    batchBtn?.classList.add("hidden");
+    return;
+  }
+  const nSel = selectedReportUids.size;
+  if (nSel >= 2) {
+    if (pill) pill.textContent = `👥 已勾選 ${nSel} 位學生`;
+    if (batchCnt) batchCnt.textContent = String(nSel);
+    genBtn?.classList.add("hidden");
+    batchBtn?.classList.remove("hidden");
+  } else {
+    const targetUid = nSel === 1 ? [...selectedReportUids][0] : activeReportUid;
+    const stu = allStudents.find((x) => x.uid === targetUid);
+    if (pill) pill.textContent = stu ? `👤 ${getReportStudentLabel(stu)}` : "👤 尚未選擇學生";
+    genBtn?.classList.remove("hidden");
+    batchBtn?.classList.add("hidden");
+  }
+}
+
 function populateReportSelectors() {
   populateClassDropdowns();
-  const stuSel = $("repStudentSelect");
-  if (stuSel) {
-    const prev = stuSel.value;
-    const students = allStudents
-      .filter((u) => (u.role || "student") === "student" && u.status !== "rejected")
-      .sort((a, b) => String(a.className || "zzz").localeCompare(String(b.className || "zzz"), "zh-Hant", { numeric: true }) || (b.xp || 0) - (a.xp || 0));
-    stuSel.innerHTML = students.map((u) => `<option value="${esc(u.uid)}">${esc(u.className ? `[${u.className}] ` : "")}${esc(u.displayName || u.email)}</option>`).join("");
-    if (prev && students.some((u) => u.uid === prev)) stuSel.value = prev;
-  }
+  renderReportStudentPicker();
   syncReportScopeUi();
 }
 
@@ -856,22 +1070,78 @@ function syncReportScopeUi() {
   document.querySelectorAll("[data-rep-scope]").forEach((b) => {
     b.classList.toggle("is-active", b.getAttribute("data-rep-scope") === reportScope);
   });
-  $("repClassSelect")?.classList.toggle("hidden", reportScope !== "class");
-  $("repStudentSelect")?.classList.toggle("hidden", reportScope !== "student");
+  $("repClassControls")?.classList.toggle("hidden", reportScope !== "class");
+  $("repStudentControls")?.classList.toggle("hidden", reportScope !== "student");
+  syncReportTargetBar();
+}
+
+function resetReportStudentFilters() {
+  if ($("repStuClassFilter")) $("repStuClassFilter").value = "all";
+  if ($("repStuSearch")) $("repStuSearch").value = "";
+  $("repStuSearchClear")?.classList.add("hidden");
+  if ($("repStuQuickFilter")) $("repStuQuickFilter").value = "";
+  if ($("repStuSort")) $("repStuSort").value = "class";
+}
+
+function jumpToStudentReport(uid) {
+  if (!uid) return;
+  reportScope = "student";
+  batchReportResults = null;
+  activeReportUid = uid;
+  selectedReportUids.clear();
+  resetReportStudentFilters();
+  switchTab("reports", { skipLoad: true });
+  populateReportSelectors();
+  loadReportIndex();
+  const activeEl = $("repStudentPicker")?.querySelector(`[data-rep-item="${CSS.escape(uid)}"]`);
+  activeEl?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  loadCachedReportOnly();
+}
+
+function openBatchStudentReports(uids) {
+  const stuMap = new Map(getAllReportableStudents().map((u) => [u.uid, u]));
+  const stuUids = [...new Set((uids || []).filter((uid) => stuMap.has(uid)))];
+  if (!stuUids.length) { toast("請先勾選至少 1 位學生帳號"); return; }
+  if (stuUids.length === 1) { jumpToStudentReport(stuUids[0]); return; }
+  reportScope = "student";
+  batchReportResults = null;
+  currentReport = null;
+  resetReportStudentFilters();
+  selectedReportUids.clear();
+  stuUids.forEach((uid) => selectedReportUids.add(uid));
+  activeReportUid = stuUids[0];
+  switchTab("reports", { skipLoad: true });
+  populateReportSelectors();
+  loadReportIndex();
+  const bodyEl = $("admReportBody");
+  if (bodyEl) {
+    const names = stuUids.slice(0, 6).map((id) => getReportStudentLabel(stuMap.get(id))).join("、");
+    bodyEl.innerHTML = `<div class="muted" style="text-align:center; padding:34px 12px;">
+      已從帳號頁帶入 <strong>${stuUids.length} 位</strong>學生（${esc(names)}${stuUids.length > 6 ? "…" : ""}）。<br>
+      請點擊上方「✨ 批次分析（${stuUids.length} 位）」開始批次產生 AI 適性化報告。
+    </div>`;
+  }
+}
+
+function currentReportTargetUid() {
+  if (selectedReportUids.size === 1) return [...selectedReportUids][0];
+  return activeReportUid;
 }
 
 function currentReportKey() {
   if (reportScope === "student") {
-    const uid = $("repStudentSelect")?.value || "";
+    const uid = currentReportTargetUid();
     return uid ? `stu_${uid}` : "";
   }
-  const raw = String($("repClassSelect")?.value || "all").trim();
+  const raw = String($("repClassSelect")?.value || "").trim();
+  if (!raw) return "";
   const cls = raw.toUpperCase() === "ALL" ? "ALL" : normClass(raw);
   if (cls === "ALL") return staffRole === "teacher" ? `cls_T_${staffProfile?.uid || ""}` : "cls_ALL";
   return `cls_${cls}`;
 }
 
 async function loadCachedReportOnly() {
+  const seq = ++reportLoadSeq;
   const key = currentReportKey();
   const bodyEl = $("admReportBody");
   currentReport = null;
@@ -879,28 +1149,46 @@ async function loadCachedReportOnly() {
     if (bodyEl) bodyEl.innerHTML = `<div class="muted" style="text-align:center; padding:34px 12px;">選擇班級或學生後，點擊「✨ 產生／更新 AI 分析報告」。</div>`;
     return;
   }
-  if (bodyEl) bodyEl.innerHTML = `<div class="muted" style="text-align:center; padding:28px;">檢查已存報告中…</div>`;
+  const targetStu = reportScope === "student" ? allStudents.find((u) => u.uid === currentReportTargetUid()) : null;
+  const targetLabel = reportScope === "student"
+    ? (targetStu ? getReportStudentLabel(targetStu) : "此學生")
+    : (($("repClassSelect")?.value || "all") === "all" ? (staffRole === "teacher" ? "全部所管學生" : "全校總覽") : `${$("repClassSelect")?.value} 班`);
+
+  if (bodyEl) bodyEl.innerHTML = `<div class="muted" style="text-align:center; padding:28px;">檢查「${esc(targetLabel)}」的已存報告中…</div>`;
   try {
     const r = await fetch(`/api/admin-ai-report?key=${encodeURIComponent(key)}`, { credentials: "same-origin" });
     const j = await r.json().catch(() => ({}));
+    if (seq !== reportLoadSeq) return;
     if (r.ok && j.ok && j.report) {
+      reportIndexMap[key] = { updatedAt: j.report.updatedAt, aiUsed: Boolean(j.report.aiUsed) };
       currentReport = j.report;
       renderReport(j.report);
+      if (reportScope === "student") renderReportStudentPicker();
       return;
     }
   } catch {}
-  if (bodyEl) bodyEl.innerHTML = `<div class="muted" style="text-align:center; padding:34px 12px;">尚無此對象的快取報告，請點擊上方「✨ 產生／更新 AI 分析報告」。</div>`;
+  if (seq !== reportLoadSeq) return;
+  if (bodyEl) bodyEl.innerHTML = `<div class="muted" style="text-align:center; padding:34px 12px;">尚無「<strong>${esc(targetLabel)}</strong>」的快取報告，請點擊上方「✨ 產生／更新 AI 分析報告」。</div>`;
 }
 
 async function generateAiReport() {
+  if (batchRunning) return;
+  if (reportScope === "student" && selectedReportUids.size >= 2) {
+    await generateBatchAiReports();
+    return;
+  }
+  const seq = ++reportLoadSeq;
   const bodyEl = $("admReportBody");
   const btn = $("btnGenerateAiReport");
   if (!backendOnline) { toast("需連線後端才能產生 AI 分析報告"); return; }
+  const targetUid = currentReportTargetUid();
   const payload = reportScope === "student"
-    ? { scope: "student", uid: $("repStudentSelect")?.value || "" }
+    ? { scope: "student", uid: targetUid || "" }
     : { scope: "class", className: ($("repClassSelect")?.value || "ALL") };
   if (reportScope === "student" && !payload.uid) { toast("請先選擇學生"); return; }
+  if (reportScope === "class" && !payload.className) { toast("請先選擇班級"); return; }
   currentReport = null;
+  batchReportResults = null;
   if (btn) { btn.disabled = true; btn.textContent = "⏳ AI 分析中…"; }
   if (bodyEl) bodyEl.innerHTML = `<div class="muted" style="text-align:center; padding:36px;">✨ 正在彙整學習歷程並調用 AI 產生適性化分析報告，請稍候約 2～5 秒…</div>`;
   try {
@@ -911,20 +1199,106 @@ async function generateAiReport() {
       body: JSON.stringify(payload),
     });
     const j = await r.json().catch(() => ({}));
+    if (seq !== reportLoadSeq) return;
     if (!r.ok || !j.ok || !j.report) throw new Error(j.error || "報告產生失敗");
+    reportIndexMap[j.report.key] = { updatedAt: j.report.updatedAt, aiUsed: Boolean(j.report.aiUsed) };
     currentReport = j.report;
     renderReport(j.report);
+    if (reportScope === "student") renderReportStudentPicker();
     toast(j.report.aiUsed ? "✨ 已完成 AI 適性化分析報告！" : "ℹ️ AI 暫時繁忙，已產生數據結構化報告");
   } catch (err) {
+    if (seq !== reportLoadSeq) return;
     if (bodyEl) bodyEl.innerHTML = `<div class="badge badge-err" style="padding:10px 14px;">${esc(err?.message || "產生報告失敗")}</div>`;
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "✨ 產生／更新 AI 分析報告"; }
   }
 }
 
-function renderReport(rep) {
+async function generateBatchAiReports() {
+  if (batchRunning) return;
+  if (!backendOnline) { toast("需連線後端才能產生 AI 分析報告"); return; }
+  const uids = [...selectedReportUids];
+  if (uids.length < 2) { await generateAiReport(); return; }
+  const stuMap = new Map(getAllReportableStudents().map((u) => [u.uid, u]));
+  const queue = uids.filter((id) => stuMap.has(id));
+  if (!queue.length) { toast("找不到可分析的學生"); return; }
+
+  ++reportLoadSeq;
+  batchRunning = true;
+  batchStopRequested = false;
+  currentReport = null;
+  batchReportResults = [];
+
+  const progWrap = $("repBatchProgress");
+  const progText = $("repBatchProgText");
+  const progFill = $("repBatchProgFill");
+  const batchBtn = $("btnBatchGenerateReport");
+  const stopBtn = $("btnStopBatchReport");
+  progWrap?.classList.remove("hidden");
+  if (batchBtn) batchBtn.disabled = true;
+  if (stopBtn) stopBtn.disabled = false;
+
+  const total = queue.length;
+  let done = 0;
+  let nextIdx = 0;
+  const results = new Array(total);
   const bodyEl = $("admReportBody");
-  if (!bodyEl || !rep) return;
+
+  const updateProg = (label) => {
+    const pct = Math.round((done / total) * 100);
+    if (progText) progText.textContent = `批次分析進度 ${done}/${total}（${pct}%）${label ? ` · ${label}` : ""}`;
+    if (progFill) progFill.style.width = `${pct}%`;
+  };
+  updateProg("開始送出…");
+  if (bodyEl) bodyEl.innerHTML = `<div class="muted" style="text-align:center; padding:32px;">⏳ 正在批次產生 ${total} 位學生的 AI 適性化報告（同時處理 2 位，可隨時按「⏹ 停止」）…</div>`;
+
+  const worker = async () => {
+    while (!batchStopRequested) {
+      const idx = nextIdx++;
+      if (idx >= total) return;
+      const uid = queue[idx];
+      const stu = stuMap.get(uid);
+      const label = getReportStudentLabel(stu);
+      updateProg(`分析中：${label}`);
+      try {
+        const r = await fetch("/api/admin-ai-report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ scope: "student", uid }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok || !j.report) throw new Error(j.error || "產生失敗");
+        reportIndexMap[j.report.key] = { updatedAt: j.report.updatedAt, aiUsed: Boolean(j.report.aiUsed) };
+        results[idx] = { uid, label, ok: true, report: j.report, error: "" };
+      } catch (err) {
+        results[idx] = { uid, label, ok: false, report: null, error: err?.message || "產生失敗" };
+      }
+      done++;
+      updateProg(batchStopRequested ? "已請求停止…" : `完成：${label}`);
+    }
+  };
+
+  try {
+    await Promise.all([worker(), worker()]);
+  } finally {
+    batchRunning = false;
+    if (batchBtn) batchBtn.disabled = false;
+    if (stopBtn) stopBtn.disabled = true;
+  }
+
+  batchReportResults = results.filter(Boolean);
+  renderReportStudentPicker();
+  renderBatchReportSummary(batchReportResults);
+  const okCnt = batchReportResults.filter((x) => x.ok).length;
+  const aiCnt = batchReportResults.filter((x) => x.ok && x.report?.aiUsed).length;
+  if (progText) {
+    progText.textContent = `${batchStopRequested ? "已停止" : "已完成"}：成功 ${okCnt}/${total} 位（AI 生成 ${aiCnt} 位，備援 ${okCnt - aiCnt} 位）`;
+  }
+  toast(batchStopRequested ? `⏹ 已停止批次分析，已完成 ${okCnt} 位` : `✨ 批次分析完成！共 ${okCnt}/${total} 位`);
+}
+
+function buildReportInnerHtml(rep) {
   const a = rep.analysis || {};
   const m = rep.metrics || {};
   const isCls = rep.scope === "class";
@@ -975,7 +1349,7 @@ function renderReport(rep) {
         <div class="adm-r-card is-warn" style="margin-bottom:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <h4>🚨 優先關懷學生名單（共 ${m.atRisk.length} 人）</h4>
-            <button type="button" class="btn btn-primary btn-sm adm-no-print" id="btnNoticeAtRisk" data-risk-uids="${esc(riskUids.join(","))}">📨 一鍵寄關懷信</button>
+            <button type="button" class="btn btn-primary btn-sm adm-no-print" data-notice-risk-uids="${esc(riskUids.join(","))}">📨 一鍵寄關懷信</button>
           </div>
           <div style="display:grid; gap:6px;">
             ${m.atRisk.map((r) => `
@@ -1021,7 +1395,7 @@ function renderReport(rep) {
     `;
   }
 
-  bodyEl.innerHTML = `
+  return `
     <div class="adm-report-hero">
       <div class="adm-report-meta">
         <span>${isCls ? "🏫 班級適性化診斷報告" : "👤 個人適性化診斷報告"}</span>
@@ -1044,25 +1418,122 @@ function renderReport(rep) {
       <div class="adm-r-card"><h4>🧩 分組練習與個別化建議</h4>${ul(a.grouping_suggestions)}</div>
     </div>
   `;
+}
 
-  bodyEl.querySelector("#btnNoticeAtRisk")?.addEventListener("click", (e) => {
-    const uids = String(e.currentTarget.getAttribute("data-risk-uids") || "").split(",").filter(Boolean);
-    if (uids.length) openNoticeModal(uids);
-  });
-  bodyEl.querySelectorAll("[data-jump-stu]").forEach((btn) => {
+function renderBatchReportSummary(results) {
+  const bodyEl = $("admReportBody");
+  if (!bodyEl || !Array.isArray(results)) return;
+  const okItems = results.filter((x) => x.ok && x.report);
+  const aiCnt = okItems.filter((x) => x.report.aiUsed).length;
+  const riskItems = okItems.filter((x) => (x.report.metrics?.riskFlags || []).length > 0);
+  const practiced = okItems.filter((x) => x.report.metrics?.hasPractice);
+  const avgCpm = practiced.length ? Math.round(practiced.reduce((s, x) => s + Number(x.report.metrics?.bestCpm || 0), 0) / practiced.length) : 0;
+  const avgAcc = practiced.length ? Math.round(practiced.reduce((s, x) => s + Number(x.report.metrics?.avgAccuracy ?? 100), 0) / practiced.length) : null;
+  const riskUids = riskItems.map((x) => x.uid);
+
+  bodyEl.innerHTML = `
+    <div class="adm-report-hero">
+      <div class="adm-report-meta">
+        <span>👥 批次學生適性化診斷彙整</span>
+        <span class="badge" style="background:rgba(255,255,255,0.2); color:#fff;">成功 ${okItems.length} / ${results.length} 位</span>
+        <span>更新：${esc(formatDateTime(Date.now()))}</span>
+      </div>
+      <h3>批次個人分析結果總覽</h3>
+      <p style="margin:0; font-size:0.93rem; line-height:1.6;">已產生 ${okItems.length} 位學生的個別適性化報告（AI 生成 ${aiCnt} 位、數據結構化備援 ${okItems.length - aiCnt} 位），每位報告皆已儲存至快取，可個別展開查看或直接列印／下載完整彙整檔。</p>
+    </div>
+    <div class="adm-kpi-strip" style="margin-bottom:14px;">
+      <div class="adm-kpi-box"><span class="k-lbl">批次完成 / 失敗</span><span class="k-val">${okItems.length} / ${results.length - okItems.length}</span></div>
+      <div class="adm-kpi-box"><span class="k-lbl">已練習平均中打</span><span class="k-val">${avgCpm} 字/分</span></div>
+      <div class="adm-kpi-box"><span class="k-lbl">已練習平均正確率</span><span class="k-val">${avgAcc !== null ? `${avgAcc}%` : "—"}</span></div>
+      <div class="adm-kpi-box ${riskItems.length ? "is-warn" : ""}"><span class="k-lbl">含風險警示學生</span><span class="k-val">${riskItems.length} 位</span></div>
+    </div>
+    <div class="adm-r-card" style="margin-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <h4>📋 個別分析明細（共 ${results.length} 位）</h4>
+        ${riskUids.length ? `<button type="button" class="btn btn-primary btn-sm adm-no-print" data-notice-risk-uids="${esc(riskUids.join(","))}">📨 一鍵寄關懷信（${riskUids.length} 位）</button>` : ""}
+      </div>
+      <div class="adm-batch-list">
+        ${results.map((item) => {
+          if (!item.ok || !item.report) {
+            return `
+              <div class="adm-batch-stu-card is-err">
+                <div class="adm-batch-stu-head">
+                  <strong>${esc(item.label)}</strong>
+                  <span class="badge badge-err">✕ ${esc(item.error || "分析失敗")}</span>
+                </div>
+              </div>
+            `;
+          }
+          const m = item.report.metrics || {};
+          const flags = m.riskFlags || [];
+          return `
+            <div class="adm-batch-stu-card">
+              <div class="adm-batch-stu-head">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <strong>${esc(item.label)}</strong>
+                  <span class="badge">${item.report.aiUsed ? "✨ AI 生成" : "📊 數據備援"}</span>
+                  <span class="muted" style="font-size:0.82rem;">中打 ${m.bestCpm || 0} · 正確率 ${m.avgAccuracy ?? "—"}% · 獨立 ${m.independentRate ?? "—"}%</span>
+                  ${flags.map((f) => `<span class="badge badge-err">${esc(f)}</span>`).join("")}
+                </div>
+                <button type="button" class="btn btn-outline btn-sm adm-no-print" data-expand-batch="${esc(item.uid)}">展開完整報告</button>
+              </div>
+              <p style="font-size:0.86rem; color:#4b433b;">${esc(item.report.analysis?.overall_summary || "")}</p>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>
+    ${okItems.map((item) => `<div class="adm-batch-print-item">${buildReportInnerHtml(item.report)}</div>`).join("")}
+  `;
+
+  bodyEl.querySelectorAll("[data-notice-risk-uids]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      reportScope = "student";
-      syncReportScopeUi();
-      if ($("repStudentSelect")) $("repStudentSelect").value = btn.getAttribute("data-jump-stu");
-      loadCachedReportOnly();
+      const uids = String(btn.getAttribute("data-notice-risk-uids") || "").split(",").filter(Boolean);
+      if (uids.length) openNoticeModal(uids);
+    });
+  });
+  bodyEl.querySelectorAll("[data-expand-batch]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const uid = btn.getAttribute("data-expand-batch");
+      const found = results.find((x) => x.uid === uid && x.ok && x.report);
+      if (!found) return;
+      activeReportUid = uid;
+      currentReport = found.report;
+      renderReport(found.report, { showBackToBatch: true });
+      bodyEl.scrollIntoView({ block: "start", behavior: "smooth" });
     });
   });
 }
 
+function renderReport(rep, opts = {}) {
+  const bodyEl = $("admReportBody");
+  if (!bodyEl || !rep) return;
+  const backHtml = opts.showBackToBatch && Array.isArray(batchReportResults) && batchReportResults.length
+    ? `<div class="adm-no-print" style="margin-bottom:10px;"><button type="button" class="btn btn-outline btn-sm" id="btnBackToBatch">← 返回批次彙整總覽（${batchReportResults.length} 位）</button></div>`
+    : "";
+  bodyEl.innerHTML = backHtml + buildReportInnerHtml(rep);
+
+  bodyEl.querySelector("#btnBackToBatch")?.addEventListener("click", () => {
+    currentReport = null;
+    renderBatchReportSummary(batchReportResults);
+  });
+  bodyEl.querySelectorAll("[data-notice-risk-uids]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const uids = String(btn.getAttribute("data-notice-risk-uids") || "").split(",").filter(Boolean);
+      if (uids.length) openNoticeModal(uids);
+    });
+  });
+  bodyEl.querySelectorAll("[data-jump-stu]").forEach((btn) => {
+    btn.addEventListener("click", () => jumpToStudentReport(btn.getAttribute("data-jump-stu")));
+  });
+}
+
 function downloadReportHtml() {
-  if (!currentReport) { toast("請先產生報告"); return; }
+  const hasBatch = !currentReport && Array.isArray(batchReportResults) && batchReportResults.some((x) => x.ok);
+  if (!currentReport && !hasBatch) { toast("請先產生報告"); return; }
   const dateStr = new Date().toISOString().slice(0, 10);
-  const html = `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>${esc(currentReport.label)} - 適性化分析報告 (${dateStr})</title><style>
+  const titleLabel = hasBatch ? `批次個人報告_${batchReportResults.filter((x) => x.ok).length}位` : currentReport.label;
+  const html = `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>${esc(titleLabel)} - 適性化分析報告 (${dateStr})</title><style>
     @page{size:A4;margin:12mm}*{box-sizing:border-box}
     body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;max-width:960px;margin:20px auto;padding:0 16px;color:#2e3440;line-height:1.6}
     h3,h4{margin:0 0 8px;color:#21574c}ul{margin:0;padding-left:20px}p{margin:0}
@@ -1073,6 +1544,9 @@ function downloadReportHtml() {
     .adm-kpi-box .k-lbl{font-size:.78rem;color:#6c655d}.adm-kpi-box .k-val{font-size:1.2rem;font-weight:800;color:#21574c}
     .adm-r-card{border:1px solid #d7d0c0;border-radius:12px;padding:12px 14px;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .adm-r-card.is-good{border-left:4px solid #1f8a5b}.adm-r-card.is-warn{border-left:4px solid #d97706}.adm-r-card.is-focus{border-left:4px solid #2563eb}.adm-r-card.is-plan{border-left:4px solid #3d7a6e}
+    .adm-batch-list{display:grid;gap:8px}.adm-batch-stu-card{border:1px solid #d7d0c0;border-radius:10px;padding:10px 12px;break-inside:avoid}
+    .adm-batch-stu-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+    .adm-batch-print-item{page-break-before:always;break-before:page;margin-top:20px;padding-top:14px;border-top:2px dashed #d7d0c0}
     .adm-weak-chips{display:flex;flex-wrap:wrap;gap:6px}
     .adm-weak-chip{display:inline-block;padding:3px 9px;border-radius:999px;background:#fff2ee;border:1px solid #f5b7a7;color:#a93226;font-weight:700;font-size:.84rem;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .adm-risk-row{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:9px;background:#f9f5ec;border:1px solid #e2dac9;margin-bottom:6px;flex-wrap:wrap;break-inside:avoid}
@@ -1087,7 +1561,7 @@ function downloadReportHtml() {
   const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `紙雕小鎮_適性化報告_${currentReport.label.replace(/[^\w\u4e00-\u9fa5]/g, "_")}_${dateStr}.html`;
+  a.download = `紙雕小鎮_適性化報告_${titleLabel.replace(/[^\w\u4e00-\u9fa5]/g, "_")}_${dateStr}.html`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -1328,6 +1802,7 @@ function bindEvents() {
         else if (op === "reject") await applyStatus(uids, "rejected");
         else if (op === "delete") await deleteUsers(uids);
         else if (op === "notice") openNoticeModal(uids);
+        else if (op === "report") openBatchStudentReports(uids);
         else if (op === "reward") {
           const rawC = window.prompt(`發放金幣給已選的 ${uids.length} 位學生（輸入 0 表示不發金幣）：`, "50");
           if (rawC === null) return;
@@ -1448,13 +1923,54 @@ function bindEvents() {
   document.querySelectorAll("[data-rep-scope]").forEach((btn) => {
     btn.addEventListener("click", () => {
       reportScope = btn.getAttribute("data-rep-scope");
+      batchReportResults = null;
       syncReportScopeUi();
+      if (reportScope === "student") renderReportStudentPicker();
       loadCachedReportOnly();
     });
   });
-  $("repClassSelect")?.addEventListener("change", loadCachedReportOnly);
-  $("repStudentSelect")?.addEventListener("change", loadCachedReportOnly);
+  $("repClassSearch")?.addEventListener("input", () => {
+    populateReportClassSelect();
+    syncReportTargetBar();
+    loadCachedReportOnly();
+  });
+  $("repClassSelect")?.addEventListener("change", () => {
+    syncReportTargetBar();
+    loadCachedReportOnly();
+  });
+  const repSearchInp = $("repStuSearch");
+  repSearchInp?.addEventListener("input", () => {
+    $("repStuSearchClear")?.classList.toggle("hidden", !repSearchInp.value);
+    renderReportStudentPicker();
+  });
+  $("repStuSearchClear")?.addEventListener("click", () => {
+    if (repSearchInp) repSearchInp.value = "";
+    $("repStuSearchClear")?.classList.add("hidden");
+    renderReportStudentPicker();
+  });
+  ["repStuClassFilter", "repStuQuickFilter", "repStuSort"].forEach((id) => {
+    $(id)?.addEventListener("change", renderReportStudentPicker);
+  });
+  $("repSelectAllChk")?.addEventListener("change", (e) => {
+    const list = getFilteredReportStudents();
+    if (e.target.checked) list.forEach((u) => selectedReportUids.add(u.uid));
+    else list.forEach((u) => selectedReportUids.delete(u.uid));
+    renderReportStudentPicker();
+  });
+  $("btnRepClearSel")?.addEventListener("click", () => {
+    selectedReportUids.clear();
+    batchReportResults = null;
+    renderReportStudentPicker();
+    loadCachedReportOnly();
+  });
   $("btnGenerateAiReport")?.addEventListener("click", generateAiReport);
+  $("btnBatchGenerateReport")?.addEventListener("click", generateBatchAiReports);
+  $("btnStopBatchReport")?.addEventListener("click", () => {
+    batchStopRequested = true;
+    const btn = $("btnStopBatchReport");
+    if (btn) btn.disabled = true;
+    toast("正在停止剩餘批次任務…");
+  });
   $("btnPrintReport")?.addEventListener("click", () => window.print());
   $("btnDownloadReportHtml")?.addEventListener("click", downloadReportHtml);
 
@@ -1502,6 +2018,24 @@ function bindEvents() {
   });
 
   if (window.self !== window.top) {
+    document.documentElement.classList.add("is-embedded");
+    const nav = document.querySelector(".adm-nav-tabs");
+    if (nav && !nav.querySelector(".adm-nav-right")) {
+      const right = document.createElement("div");
+      right.className = "adm-nav-right";
+      const roleBadge = $("admRoleBadge");
+      const refreshBtn = $("btnRefreshAdmin");
+      const logoutBtn = $("btnAdminLogout");
+      if (roleBadge) right.appendChild(roleBadge);
+      if (refreshBtn) {
+        refreshBtn.textContent = "↻";
+        refreshBtn.title = "重新整理";
+        refreshBtn.setAttribute("aria-label", "重新整理");
+        right.appendChild(refreshBtn);
+      }
+      if (logoutBtn) right.appendChild(logoutBtn);
+      nav.appendChild(right);
+    }
     document.querySelectorAll('a[href="index.html"]').forEach((a) => {
       a.addEventListener("click", (e) => { e.preventDefault(); window.parent.postMessage({ type: "tt_close_admin_modal" }, window.location.origin); });
     });

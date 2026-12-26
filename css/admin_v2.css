@@ -2,6 +2,7 @@
 .adm-nav-tabs {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-bottom: 14px;
   padding: 6px;
@@ -9,6 +10,19 @@
   border: 1.5px solid var(--border);
   border-radius: 16px;
   box-shadow: 0 4px 14px rgba(42, 34, 24, 0.05);
+}
+.adm-nav-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+html.is-embedded .adm-topbar {
+  display: none !important;
+}
+html.is-embedded .adm-shell {
+  padding-top: 10px;
 }
 @media (max-width: 768px) {
   .adm-nav-tabs {
@@ -325,15 +339,232 @@
 
 /* AI Adaptive Analysis Report (會考網風格) */
 .adm-report-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
   gap: 10px;
   padding: 12px 14px;
   border-radius: 14px;
   background: #f6f1e6;
   border: 1.5px solid var(--border);
   margin-bottom: 14px;
+}
+.adm-rep-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.adm-rep-target-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #e6f2ee;
+  border: 1px solid rgba(61, 122, 110, 0.25);
+  color: #21574c;
+  font-size: 0.82rem;
+  font-weight: 800;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm-rep-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
+.adm-rep-stu-controls {
+  display: grid;
+  gap: 8px;
+}
+.adm-rep-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-strong, #d7d0c0);
+}
+.adm-rep-filter-row .adm-select {
+  width: auto;
+  min-width: 122px;
+  padding: 6px 10px;
+  font-size: 0.83rem;
+  border-radius: 9px;
+}
+.adm-rep-search {
+  width: 190px;
+  max-width: 100%;
+  padding: 6px 10px !important;
+  font-size: 0.84rem !important;
+}
+.adm-rep-search-wrap {
+  flex: 1 1 210px;
+  min-width: 170px;
+  max-width: 340px;
+}
+.adm-rep-picker-wrap {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #fffdf8;
+  overflow: hidden;
+}
+.adm-rep-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  background: #faf6ed;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+.adm-rep-meta {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+.adm-rep-picker-grid {
+  max-height: 210px;
+  overflow-y: auto;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 6px;
+}
+.adm-rep-stu-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border);
+  background: #fffdf8;
+  font-size: 0.83rem;
+  transition: border-color 0.12s ease, background 0.12s ease;
+  min-width: 0;
+}
+.adm-rep-stu-item:hover {
+  border-color: rgba(61, 122, 110, 0.55);
+  background: #f4f9f7;
+}
+.adm-rep-stu-item.is-active {
+  border-color: var(--primary, #3d7a6e);
+  background: #e6f2ee;
+  box-shadow: 0 0 0 2px rgba(61, 122, 110, 0.14);
+}
+.adm-rep-stu-item.is-checked {
+  background: #f2f8f6;
+}
+.adm-rep-stu-item input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--primary, #3d7a6e);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.adm-rep-stu-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  font: inherit;
+  color: #2c2620;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.adm-rep-stu-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm-rep-stu-sub {
+  font-size: 0.74rem;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adm-rep-dot-ok {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #16a34a;
+  flex-shrink: 0;
+  display: inline-block;
+}
+.adm-rep-dot-warn {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #d97706;
+  flex-shrink: 0;
+  display: inline-block;
+}
+.adm-batch-prog {
+  border: 1.5px solid rgba(61, 122, 110, 0.35);
+  background: #eef6f3;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  display: grid;
+  gap: 7px;
+}
+.adm-batch-prog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #21574c;
+  flex-wrap: wrap;
+}
+.adm-batch-list {
+  display: grid;
+  gap: 8px;
+}
+.adm-batch-stu-card {
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 14px;
+  background: #fffdf8;
+  display: grid;
+  gap: 6px;
+}
+.adm-batch-stu-card.is-err {
+  border-color: #f87171;
+  background: #fff5f5;
+}
+.adm-batch-stu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.adm-batch-print-item {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 2px dashed var(--border-strong, #d7d0c0);
+}
+@media (max-width: 768px) {
+  .adm-rep-actions { margin-left: 0; width: 100%; }
+  .adm-rep-search, .adm-rep-search-wrap { max-width: none; width: 100%; flex: 1 1 100%; }
+  .adm-rep-filter-row .adm-select { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .adm-rep-meta { margin-left: 0; width: 100%; }
 }
 .adm-report-seg {
   display: inline-flex;
@@ -505,10 +736,11 @@
 @page { size: A4; margin: 12mm; }
 @media print {
   html, body { background: #fff !important; }
-  .adm-topbar, .adm-nav-tabs, .adm-report-toolbar, .adm-no-print, #admToast, #versionBadge, #admFpsBadge, #adminGate,
+  .adm-topbar, .adm-nav-tabs, .adm-report-toolbar, .adm-batch-prog, .adm-no-print, #admToast, #versionBadge, #admFpsBadge, #adminGate,
   #adminPaneUsers, #adminPaneMail, #adminPaneTeachers, #adminPaneSettings { display: none !important; }
   .adm-shell { padding: 0 !important; max-width: none !important; }
   .card { border: none !important; box-shadow: none !important; padding: 0 !important; }
+  .adm-batch-print-item { page-break-before: always; break-before: page; border-top: none; margin-top: 0; padding-top: 0; }
   .adm-report-hero, .adm-bar-fill, .adm-weak-chip, .badge, .badge-err, .adm-r-card {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;

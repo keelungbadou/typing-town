@@ -247,6 +247,7 @@
               <button type="button" class="admin-batch-btn" data-batch-op="reject">拒絕</button>
               <button type="button" class="admin-batch-btn" data-batch-op="reward">🎁 發獎勵</button>
               <button type="button" class="admin-batch-btn" data-batch-op="notice">📢 寄通知</button>
+              <button type="button" class="admin-batch-btn" data-batch-op="report">📊 AI 分析</button>
               <button type="button" class="admin-batch-btn" data-batch-op="class" id="btnBatchClass">🏫 改班級</button>
               <button type="button" class="admin-batch-btn is-danger" data-batch-op="delete" id="btnBatchDelete">刪除</button>
             </div>
@@ -326,16 +327,77 @@
     <section id="adminPaneReports" class="hidden">
       <div class="card">
         <div class="adm-report-toolbar">
-          <div class="adm-report-seg" role="tablist">
-            <button type="button" class="is-active" data-rep-scope="class">🏫 班級綜合報告</button>
-            <button type="button" data-rep-scope="student">👤 個人診斷報告</button>
+          <div class="adm-rep-top-row">
+            <div class="adm-report-seg" role="tablist">
+              <button type="button" class="is-active" data-rep-scope="class">🏫 班級綜合報告</button>
+              <button type="button" data-rep-scope="student">👤 個人診斷報告</button>
+            </div>
+            <span id="repTargetSummary" class="adm-rep-target-pill">全校總覽</span>
+            <div class="adm-rep-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btnGenerateAiReport">✨ 產生／更新 AI 分析報告</button>
+              <button type="button" class="btn btn-primary btn-sm hidden" id="btnBatchGenerateReport">✨ 批次分析（<span id="repBatchBtnCount">0</span> 位）</button>
+              <button type="button" class="btn btn-outline btn-sm adm-no-print" id="btnPrintReport">🖨️ 列印／另存 PDF</button>
+              <button type="button" class="btn btn-outline btn-sm adm-no-print" id="btnDownloadReportHtml">⬇ 下載 HTML</button>
+            </div>
           </div>
-          <select id="repClassSelect" class="adm-select adm-rep-sel"></select>
-          <select id="repStudentSelect" class="adm-select adm-rep-sel hidden"></select>
-          <button type="button" class="btn btn-primary btn-sm" id="btnGenerateAiReport">✨ 產生／更新 AI 分析報告</button>
-          <button type="button" class="btn btn-outline btn-sm adm-no-print" id="btnPrintReport">🖨️ 列印／另存 PDF</button>
-          <button type="button" class="btn btn-outline btn-sm adm-no-print" id="btnDownloadReportHtml">⬇ 下載 HTML</button>
+
+          <div id="repClassControls" class="adm-rep-filter-row">
+            <input type="search" id="repClassSearch" class="adm-input adm-rep-search" placeholder="搜尋班級（如 601、5）…" autocomplete="off" />
+            <select id="repClassSelect" class="adm-select adm-rep-sel" aria-label="選擇班級"></select>
+          </div>
+
+          <div id="repStudentControls" class="adm-rep-stu-controls hidden">
+            <div class="adm-rep-filter-row">
+              <select id="repStuClassFilter" class="adm-select" aria-label="篩選學生班級">
+                <option value="all">全部班級</option>
+              </select>
+              <div class="admin-search-box adm-rep-search-wrap">
+                <svg class="admin-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" id="repStuSearch" class="admin-search-input" placeholder="搜尋姓名、暱稱、帳號、班級或座號…" autocomplete="off" />
+                <button type="button" id="repStuSearchClear" class="admin-search-clear hidden" aria-label="清除搜尋">✕</button>
+              </div>
+              <select id="repStuQuickFilter" class="adm-select" aria-label="條件篩選">
+                <option value="">全部狀態</option>
+                <option value="idle7">🔴 7天+未登／無紀錄</option>
+                <option value="lowAcc">🎯 正確率 &lt; 90%</option>
+                <option value="highHint">💡 高提示依賴</option>
+                <option value="lowEnergy">⚡ 低能量 (&lt;20)</option>
+                <option value="untested">🌱 尚未練習</option>
+                <option value="hasReport">✅ 已有快取報告</option>
+                <option value="noReport">⬜ 尚未產生報告</option>
+              </select>
+              <select id="repStuSort" class="adm-select" aria-label="學生排序">
+                <option value="class">排序：班級／座號</option>
+                <option value="xp">排序：XP 高→低</option>
+                <option value="cpm">排序：中打 高→低</option>
+                <option value="acc">排序：正確率 低→高</option>
+                <option value="ind">排序：獨立率 低→高</option>
+              </select>
+            </div>
+
+            <div class="adm-rep-picker-wrap">
+              <div class="adm-rep-picker-head">
+                <label class="admin-chk-label">
+                  <input type="checkbox" id="repSelectAllChk" />
+                  <span>全選篩選結果</span>
+                </label>
+                <button type="button" class="admin-ghost-btn hidden" id="btnRepClearSel">取消勾選</button>
+                <span id="repSelBadge" class="admin-sel-badge hidden">已勾選 <span id="repSelCount" class="admin-sel-num">0</span> 位</span>
+                <span id="repStuCountMeta" class="muted adm-rep-meta"></span>
+              </div>
+              <div id="repStudentPicker" class="adm-rep-picker-grid"></div>
+            </div>
+          </div>
         </div>
+
+        <div id="repBatchProgress" class="adm-batch-prog adm-no-print hidden">
+          <div class="adm-batch-prog-head">
+            <span id="repBatchProgText">準備批次分析…</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btnStopBatchReport">⏹ 停止</button>
+          </div>
+          <div class="adm-bar-track"><div id="repBatchProgFill" class="adm-bar-fill" style="width:0%"></div></div>
+        </div>
+
         <div id="admReportBody">
           <div class="muted" style="text-align:center; padding:34px 12px;">選擇班級或學生後，點擊上方「✨ 產生／更新 AI 分析報告」。</div>
         </div>

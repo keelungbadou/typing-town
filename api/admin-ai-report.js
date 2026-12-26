@@ -427,6 +427,30 @@ export default async function handler(req, res) {
     if (req.method === "GET") {
       res.setHeader("Cache-Control", "private, no-store");
       const url = new URL(req.url || "/", "http://127.0.0.1");
+      if (url.searchParams.get("index") === "1") {
+        const idx = (await rtdbGet("reports_index", {})) || {};
+        const allowed = {};
+        if (staff.role === "admin") {
+          for (const [k, v] of Object.entries(idx)) {
+            if (v && typeof v === "object") allowed[k] = v;
+          }
+        } else {
+          const allMap = (await rtdbGet("players", {})) || {};
+          for (const [k, v] of Object.entries(idx)) {
+            if (!v || typeof v !== "object") continue;
+            if (k.startsWith("cls_")) {
+              const isOwnAll = k === `cls_T_${staff.uid}`;
+              const cls = normalizeClassCode(k.slice(4));
+              if (isOwnAll || staff.assignedClasses.includes(cls)) allowed[k] = v;
+            } else if (k.startsWith("stu_")) {
+              const sUid = k.slice(4);
+              const target = allMap[sUid];
+              if (target && canStaffManagePlayer(staff, target)) allowed[k] = v;
+            }
+          }
+        }
+        return res.status(200).json({ ok: true, index: allowed });
+      }
       const key = sanitizeReportKey(url.searchParams.get("key") || "");
       if (!key) return res.status(400).json({ ok: false, error: "缺少報告 key" });
       if (staff.role === "teacher") {
@@ -448,6 +472,9 @@ export default async function handler(req, res) {
         }
       }
       const cached = await rtdbGet(`reports/${key}`, null);
+      if (cached && cached.updatedAt) {
+        rtdbSet(`reports_index/${key}`, { updatedAt: cached.updatedAt, aiUsed: Boolean(cached.aiUsed) }).catch(() => {});
+      }
       return res.status(200).json({ ok: true, report: cached });
     }
 
@@ -502,6 +529,7 @@ export default async function handler(req, res) {
         analysis: finalizeAnalysis(llm.ok ? llm.data : null, fb),
       };
       await rtdbSet(`reports/${reportKey}`, report).catch(() => {});
+      await rtdbSet(`reports_index/${reportKey}`, { updatedAt: report.updatedAt, aiUsed: report.aiUsed }).catch(() => {});
       return res.status(200).json({ ok: true, report });
     }
 
@@ -538,6 +566,7 @@ export default async function handler(req, res) {
       analysis: finalizeAnalysis(llm.ok ? llm.data : null, fb),
     };
     await rtdbSet(`reports/${reportKey}`, report).catch(() => {});
+    await rtdbSet(`reports_index/${reportKey}`, { updatedAt: report.updatedAt, aiUsed: report.aiUsed }).catch(() => {});
     return res.status(200).json({ ok: true, report });
   } catch (err) {
     console.error("[api/admin-ai-report]", err);
