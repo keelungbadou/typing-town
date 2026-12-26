@@ -491,7 +491,65 @@
     const isUnlocked = (r, c) => Boolean(dState.unlockedCells?.[`${r},${c}`]);
     const terrAt = (r, c) => (r >= 0 && r < GRID_SIZE && c >= 0 && c < GRID_SIZE && tMap[r]?.[c]) || "plain";
 
-    // 1) 連貫自然溪流（先畫所有相連溪流格之間的圓弧流路，完全消滅「藍色方格」感！）
+    // 1) 完整 7×7 格線石板道路網（全 8 條橫線＋8 條直線皆為溫潤紙雕小鎮道路，建築前不再額外畫突兀小路！）
+    const drawGridRoad = (x1, y1, x2, y2, wU = 1.18, alpha = 0.90) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "rgba(176, 156, 126, 0.88)";
+      ctx.lineWidth = (wU + 0.36) * ppu;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = "rgba(248, 241, 226, 0.94)";
+      ctx.lineWidth = (wU + 0.14) * ppu;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = theme.sceneryStyle === "harbor" ? "#ded3be" : (theme.sceneryStyle === "geometry" ? "#f0e5cc" : "#e9dec6");
+      ctx.lineWidth = wU * ppu;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.restore();
+    };
+    const roadStartPx = toPx(-HALF_BOARD);
+    const roadEndPx = toPx(HALF_BOARD);
+    for (let i = 0; i <= GRID_SIZE; i++) {
+      const pU = -HALF_BOARD + i * TILE_SIZE;
+      const pPx = toPx(pU);
+      const isOuter = i === 0 || i === GRID_SIZE;
+      const wU = isOuter ? 1.38 : 1.08;
+      drawGridRoad(roadStartPx, pPx, roadEndPx, pPx, wU, 0.92);
+      drawGridRoad(pPx, roadStartPx, pPx, roadEndPx, wU, 0.92);
+    }
+    // 路面手繪小圓石點綴（使用固定種子避免建造時石頭跳動）
+    {
+      const pebbleRng = makeSimpleRng(9127);
+      ctx.save();
+      for (let i = 0; i <= GRID_SIZE; i++) {
+        const pU = -HALF_BOARD + i * TILE_SIZE;
+        const pPx = toPx(pU);
+        for (let u = -HALF_BOARD + 1.0; u <= HALF_BOARD - 1.0; u += 2.2) {
+          const j1 = (pebbleRng() - 0.5) * 0.28;
+          ctx.fillStyle = pebbleRng() > 0.45 ? "rgba(255, 250, 238, 0.58)" : "rgba(190, 172, 142, 0.46)";
+          ctx.beginPath();
+          ctx.ellipse(toPx(u), pPx + j1 * ppu, 0.34 * ppu, 0.24 * ppu, (pebbleRng() - 0.5) * 0.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(pPx + j1 * ppu, toPx(u), 0.24 * ppu, 0.34 * ppu, (pebbleRng() - 0.5) * 0.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // 十字路口柔和圓角石坪
+      for (let r = 0; r <= GRID_SIZE; r++) {
+        for (let c = 0; c <= GRID_SIZE; c++) {
+          const ix = toPx(-HALF_BOARD + c * TILE_SIZE);
+          const iy = toPx(-HALF_BOARD + r * TILE_SIZE);
+          ctx.fillStyle = theme.sceneryStyle === "harbor" ? "#d9ceba" : (theme.sceneryStyle === "geometry" ? "#ece0c5" : "#e5d9bf");
+          ctx.beginPath();
+          ctx.arc(ix, iy, 0.88 * ppu, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 1.5) 連貫自然溪流（繪於路網上層保留完整自然水路，並在橫向格線交界處補上可愛小木橋！）
     const riverNodes = [];
     for (let r = 0; r < GRID_SIZE; r++) {
       for (let c = 0; c < GRID_SIZE; c++) {
@@ -510,11 +568,9 @@
         ctx.lineJoin = "round";
         for (const n of riverNodes) {
           const x0 = toPx(n.x), y0 = toPx(n.z);
-          // 單獨一格也畫柔和池塘
           ctx.beginPath();
           ctx.arc(x0, y0, (widthU * 0.5) * ppu, 0, Math.PI * 2);
           ctx.fill();
-          // 與右鄰／下鄰溪流自然連通
           if (isUnlocked(n.r, n.c + 1) && terrAt(n.r, n.c + 1) === "river") {
             const p2 = tileToWorld(n.r, n.c + 1);
             ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(toPx(p2.x), toPx(p2.z)); ctx.stroke();
@@ -543,69 +599,39 @@
         ctx.stroke();
       }
       ctx.restore();
-    }
-
-    // 1.5) 輕盈重劃區街廓分隔大道（淡色石板小徑，將 7×7 空間自然分出可漫步的小鎮街區！）
-    const drawAutoPath = (x1, y1, x2, y2, wU = 1.95, alpha = 0.72) => {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "rgba(182, 162, 132, 0.85)";
-      ctx.lineWidth = (wU + 0.42) * ppu;
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.strokeStyle = theme.sceneryStyle === "harbor" ? "#ded3be" : (theme.sceneryStyle === "geometry" ? "#f1e6ce" : "#e9dec6");
-      ctx.lineWidth = wU * ppu;
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.restore();
-    };
-    const isPlaced = (r, c) => Boolean(isUnlocked(r, c) && dState.placed?.[`${r},${c}`]?.buildingId);
-    // 淡淡的重劃區主十字林蔭步道（依建築間隙落於 tile 邊界，絕不切到建築！）
-    const alleyY = toPx(tileToWorld(3, 0).z + TILE_SIZE * 0.5);
-    const alleyX1 = toPx(tileToWorld(0, 1).x + TILE_SIZE * 0.5);
-    const alleyX2 = toPx(tileToWorld(0, 4).x + TILE_SIZE * 0.5);
-    drawAutoPath(toPx(-HALF_BOARD + 0.6), alleyY, toPx(HALF_BOARD - 0.6), alleyY, 1.35, 0.44);
-    drawAutoPath(alleyX1, toPx(-HALF_BOARD + 0.6), alleyX1, toPx(HALF_BOARD - 0.6), 1.35, 0.36);
-    drawAutoPath(alleyX2, toPx(-HALF_BOARD + 0.6), alleyX2, toPx(HALF_BOARD - 0.6), 1.35, 0.36);
-
-    // 自動長路：兩棟建築相鄰（上下／左右）時，自動鋪設溫潤紙雕石板小徑連接彼此！
-    const drawnLinks = [];
-    for (let r = 0; r < GRID_SIZE; r++) {
-      for (let c = 0; c < GRID_SIZE; c++) {
-        if (!isPlaced(r, c)) continue;
-        const p1 = tileToWorld(r, c);
-        if (c + 1 < GRID_SIZE && isPlaced(r, c + 1)) {
-          const p2 = tileToWorld(r, c + 1);
-          drawAutoPath(toPx(p1.x), toPx(p1.z), toPx(p2.x), toPx(p2.z), 1.85, 0.88);
-          drawnLinks.push([p1, p2]);
+      // 若兩格縱向／橫向溪流相接，於跨越格線道路處繪製精緻木板小橋
+      const drawPlankBridge = (cx, cy, horizontal) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (!horizontal) ctx.rotate(Math.PI / 2);
+        const bw = 4.2 * ppu, bh = 1.46 * ppu;
+        ctx.fillStyle = "rgba(62, 74, 82, 0.24)";
+        ctx.fillRect(-bw / 2, -bh / 2 + 4, bw, bh);
+        ctx.fillStyle = "#c89d6c";
+        ctx.strokeStyle = "#6e4e2e";
+        ctx.lineWidth = 2.0;
+        ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+        ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+        ctx.strokeStyle = "rgba(110, 78, 46, 0.45)";
+        ctx.lineWidth = 1.2;
+        for (let px0 = -bw / 2 + 10; px0 < bw / 2 - 4; px0 += 9) {
+          ctx.beginPath(); ctx.moveTo(px0, -bh / 2); ctx.lineTo(px0, bh / 2); ctx.stroke();
         }
-        if (r + 1 < GRID_SIZE && isPlaced(r + 1, c)) {
-          const p2 = tileToWorld(r + 1, c);
-          drawAutoPath(toPx(p1.x), toPx(p1.z), toPx(p2.x), toPx(p2.z), 1.85, 0.88);
-          drawnLinks.push([p1, p2]);
+        ctx.fillStyle = "#8a5f38";
+        ctx.fillRect(-bw / 2, -bh / 2 - 2, bw, 4);
+        ctx.fillRect(-bw / 2, bh / 2 - 2, bw, 4);
+        ctx.restore();
+      };
+      for (const n of riverNodes) {
+        if (isUnlocked(n.r + 1, n.c) && terrAt(n.r + 1, n.c) === "river") {
+          const midZ = n.z + TILE_SIZE * 0.5;
+          drawPlankBridge(toPx(n.x), toPx(midZ), true);
         }
-        // 靠南緣建築自動接通村莊南入口大道
-        if (r === GRID_SIZE - 1 || (!isPlaced(r + 1, c) && r >= 4)) {
-          const southEdge = toPx(HALF_BOARD + 1.8);
-          drawAutoPath(toPx(p1.x), toPx(p1.z), toPx(p1.x), southEdge, 1.55, 0.62);
+        if (isUnlocked(n.r, n.c + 1) && terrAt(n.r, n.c + 1) === "river") {
+          const midX = n.x + TILE_SIZE * 0.5;
+          drawPlankBridge(toPx(midX), toPx(n.z), false);
         }
       }
-    }
-    // 路面手繪小圓石點綴
-    if (drawnLinks.length > 0) {
-      ctx.save();
-      for (const [p1, p2] of drawnLinks) {
-        const steps = 4;
-        for (let s = 1; s < steps; s++) {
-          const t = s / steps;
-          const sx = toPx(p1.x + (p2.x - p1.x) * t) + (rng() - 0.5) * 8;
-          const sy = toPx(p1.z + (p2.z - p1.z) * t) + (rng() - 0.5) * 8;
-          ctx.fillStyle = s % 2 ? "rgba(255, 250, 238, 0.62)" : "rgba(196, 178, 148, 0.45)";
-          ctx.beginPath();
-          ctx.ellipse(sx, sy, 0.42 * ppu, 0.30 * ppu, rng() * Math.PI, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.restore();
     }
 
     // 2) 已建建築暖石庭院基座（自然地形改採真 3D 丘陵／晶礦／海灣木樁，迷霧改採 3D 立體雲團！）
@@ -1071,7 +1097,7 @@
       gridLinePts.push(new THREE.Vector3(p, 0.06, -HALF_BOARD), new THREE.Vector3(p, 0.06, HALF_BOARD));
     }
     const gridLinesGeo = new THREE.BufferGeometry().setFromPoints(gridLinePts);
-    const gridLinesMat = new THREE.LineBasicMaterial({ color: "#8c6d42", transparent: true, opacity: 0.14, depthWrite: false });
+    const gridLinesMat = new THREE.LineBasicMaterial({ color: "#8c6d42", transparent: true, opacity: 0.06, depthWrite: false });
     const gridLinesMesh = new THREE.LineSegments(gridLinesGeo, gridLinesMat);
     placementGuidesGroup.add(gridLinesMesh);
 

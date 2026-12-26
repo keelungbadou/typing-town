@@ -87,6 +87,8 @@ import {
   checkBuildingUnlocked,
   buildOnDistrictCell,
   upgradeBuildingStar,
+  getStarUpgradeCost,
+  getTotalEmpireProsperity,
   getFogUnlockCost,
   canUnlockFogCell,
   unlockFogCell,
@@ -95,6 +97,7 @@ import {
   requestArchitectHint,
   RELOCATE_FEE_COINS,
   DEMOLISH_FEE_COINS,
+  ARCHITECT_HINT_COINS,
 } from "./town_economy.js";
 import { getBuildingMap, getTerrainAt, previewPlacementRuleCheck } from "./rule_evaluator.js";
 import {
@@ -107,6 +110,8 @@ import {
 import {
   initRichTooltip,
   registerRichTip,
+  setDynamicRichTip,
+  clearDynamicRichTips,
   hideRichTooltip,
 } from "./rich_tooltip.js";
 
@@ -1865,9 +1870,9 @@ function syncVisitBannerText() {
   }
 }
 
-function openPlannerGuarded(tab = "grid", opts = {}) {
-  if (visitingPlayer) { showToast("👀 參訪同學小鎮時無法開啟自己的城鎮規劃喔！"); return; }
-  if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能規劃城鎮！"); return; }
+function openPlannerGuarded(tab = "overview", opts = {}) {
+  if (visitingPlayer) { showToast("👀 參訪同學小鎮時無法開啟自己的城鎮中心喔！"); return; }
+  if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能開啟城鎮中心！"); return; }
   closeAllFloatingPanels("townPlannerModal");
   openTownPlannerModal(tab, opts);
 }
@@ -1895,12 +1900,44 @@ function getEnrichedDistrictSnapshot(targetProf, districtId, { readOnly = false 
   if (!snap) return null;
   const te = targetProf?.townEngine || null;
   const isAdmin = !readOnly && targetProf?.role === "admin";
+  const bMap = snap.district ? getBuildingMap(snap.district) : {};
+  const starMultTable = [1.0, 1.35, 1.75, 2.2, 2.8];
+  const upgradeCosts = {};
+  if (snap.district && snap.dState?.placed) {
+    for (const [k, cell] of Object.entries(snap.dState.placed)) {
+      if (!cell?.buildingId) continue;
+      const def = bMap[cell.buildingId];
+      if (!def) continue;
+      const lv = Math.max(1, Number(cell.level || 1));
+      const maxLv = Math.max(1, Number(def.maxLevel || 5));
+      if (lv < maxLv) {
+        const up = getStarUpgradeCost(snap.district, def, lv);
+        upgradeCosts[k] = {
+          nextLv: up.nextLv,
+          coins: isAdmin ? 0 : up.coins,
+          mats: isAdmin ? {} : (up.mats || {}),
+          rawMats: up.mats || {},
+          nextMult: starMultTable[up.nextLv - 1] || 2.8,
+        };
+      }
+    }
+  }
   return {
     ...snap,
     inventory: te?.materials || {},
     freeHints: Number(te?.freeHints || 0),
     fogCost: isAdmin ? { coins: 0, mats: {} } : getFogUnlockCost(snap.district, snap.dState),
     isAdmin,
+    playerCoins: Number(targetProf?.coins || 0),
+    empireProsperity: getTotalEmpireProsperity(targetProf),
+    boostLeft: Math.max(0, DAILY_BOOST_ROUNDS - Number(te?.dailyBoost?.used || 0)),
+    boostMax: DAILY_BOOST_ROUNDS,
+    fees: {
+      relocate: isAdmin ? 0 : RELOCATE_FEE_COINS,
+      demolish: isAdmin ? 0 : DEMOLISH_FEE_COINS,
+      hint: isAdmin ? 0 : ARCHITECT_HINT_COINS,
+    },
+    upgradeCosts,
   };
 }
 
@@ -2169,7 +2206,12 @@ async function mountTown(visitTown = null) {
     readOnly: isVisiting,
     keepOnlyCoreBuildings: keepOnlyCore,
     hideRentBuildingsInEditor: true,
-    onOpenTownPlanner: isVisiting ? null : () => openPlannerGuarded("grid"),
+    onOpenTownPlanner: isVisiting ? null : (tab = "overview") => openPlannerGuarded(tab || "overview"),
+    richTip: {
+      set: setDynamicRichTip,
+      clear: clearDynamicRichTips,
+      hide: hideRichTooltip,
+    },
     onDistrictTileClick: (tile, did) => handleDistrict3DTileInteract(tile, did),
     onDistrictCheckUnlocked: (did, bldId) => {
       if (isVisiting) return { unlocked: false, reason: "參觀模式無法建造" };
@@ -7540,12 +7582,12 @@ function bindEvents() {
   $("btnSummonSubordinates")?.addEventListener("click", () => {
     if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
   }, true);
-  $("btnOpenTownPlanner")?.addEventListener("click", () => openPlannerGuarded("grid"));
-  $("btnOpenTownPlannerMenu")?.addEventListener("click", () => openPlannerGuarded("grid"));
+  $("btnOpenTownPlanner")?.addEventListener("click", () => openPlannerGuarded("overview"));
+  $("btnOpenTownPlannerMenu")?.addEventListener("click", () => openPlannerGuarded("overview"));
   $("btnOpenWorldMapMenu")?.addEventListener("click", () => openPlannerGuarded("worldmap"));
   $("btnOpenArenaMenu")?.addEventListener("click", () => openPlannerGuarded("arena"));
-  $("btnDecorGoPlanner")?.addEventListener("click", () => openPlannerGuarded("grid"));
-  $("btnRewardPlanner")?.addEventListener("click", () => openPlannerGuarded("grid"));
+  $("btnDecorGoPlanner")?.addEventListener("click", () => openPlannerGuarded("overview"));
+  $("btnRewardPlanner")?.addEventListener("click", () => openPlannerGuarded("overview"));
   initTownPlannerUI({
     getProfile: () => profile,
     getPlayerNickname: () => getPlayerNickname(profile),
@@ -7554,9 +7596,21 @@ function bindEvents() {
       closeTownPlannerModal();
       openWardrobeModal();
     },
-    enterDistrict3DView: (did) => {
+    enterDistrict3DView: (did, editorOpts = null) => {
       closeTownPlannerModal();
-      sync3DSignpostsAndView({ switchTo: did || "science_ecosystem_v1" });
+      const targetDid = did || "science_ecosystem_v1";
+      sync3DSignpostsAndView({ switchTo: targetDid });
+      if (editorOpts?.openEditor && !visitingPlayer) {
+        setTimeout(() => {
+          plaza?.setEditorDockVisible?.(true, {
+            selectDistrictTileKey: editorOpts.selectTileKey || "",
+            armedBldId: editorOpts.armedBldId || "",
+            distEdTab: editorOpts.distEdTab || "",
+            hintKey: editorOpts.hintKey || "",
+            feedback: editorOpts.feedback || "",
+          });
+        }, 120);
+      }
     },
     grantArenaXp: (xp) => {
       if (!profile) return;

@@ -2305,6 +2305,8 @@
               <button type="button" class="plaza-ed-btn plaza-ed-close-x" id="plazaEdCloseBtn" title="關閉佈置">✕</button>
             </div>
           </div>
+          <div class="plaza-ed-dist-meta" id="plazaEdDistMeta" style="display:none;"></div>
+          <div class="plaza-ed-dist-insp" id="plazaEdDistInsp" style="display:none;"></div>
           <div class="plaza-ed-tabs" id="plazaEditorTabs"></div>
           <div class="plaza-editor-palette" id="plazaEditorPalette"></div>
           <div id="plazaEdTypingFb" class="plaza-ed-typing-fb" style="min-height:0;"></div>
@@ -2358,6 +2360,8 @@
     const edResetBtn = containerEl.querySelector("#plazaEdResetBtn");
     const edClearBtn = containerEl.querySelector("#plazaEdClearBtn");
     const edCloseBtn = containerEl.querySelector("#plazaEdCloseBtn");
+    const edDistMetaEl = containerEl.querySelector("#plazaEdDistMeta");
+    const edDistInspEl = containerEl.querySelector("#plazaEdDistInsp");
     const edTabsEl = containerEl.querySelector("#plazaEditorTabs");
     const edPaletteEl = containerEl.querySelector("#plazaEditorPalette");
     const loadingEl = containerEl.querySelector(".plaza-loading-pill");
@@ -7480,6 +7484,339 @@
       district3d.setSelectedTile(distSelectedKey);
     };
 
+    const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const fmtDistCoord = (dist, r, c) => {
+      if (dist?.districtId === "math_geometry_v1") {
+        const cols = ["A", "B", "C", "D", "E", "F", "G"];
+        return `${cols[c] || c + 1}${r + 1} (${r + 1},${c + 1})`;
+      }
+      return `(${r + 1},${c + 1})`;
+    };
+    const countDistPlaced = (dState, bldId) => {
+      let n = 0;
+      Object.values(dState?.placed || {}).forEach((cell) => {
+        if (cell?.buildingId === bldId) n += 1;
+      });
+      return n;
+    };
+    const setDistTip = (id, payload) => {
+      opts.richTip?.set?.(id, payload);
+      return id;
+    };
+    const renderDistTipBtn = (tipId, label = "查看說明", extraCls = "") => {
+      if (!opts.richTip?.set) return "";
+      return `<button type="button" class="tt-info-btn is-compact ${extraCls}" data-tt-tip="${escHtml(tipId)}" aria-label="${escHtml(label)}" aria-expanded="false" aria-controls="richTooltipPopover" title="${escHtml(label)}">?</button>`;
+    };
+    const renderDistMatChips = (costObj, matDefs, inv, isAdmin, showHave = true) => {
+      const entries = Object.entries(costObj || {});
+      if (!entries.length) return `<span class="plaza-ed-cost-chip is-ok">無需原料</span>`;
+      return entries.map(([mid, qty]) => {
+        const md = matDefs[mid];
+        const ico = md?.sprite ? `<img src="${escHtml(md.sprite)}" alt="" class="plaza-ed-chip-ico" />` : (md?.icon || "📦");
+        const have = Number(inv[mid] || 0);
+        const short = !isAdmin && have < qty;
+        const txt = isAdmin ? `${md?.name || mid} 0` : (showHave ? `${have}/${qty}` : `${qty}`);
+        return `<span class="plaza-ed-cost-chip${short ? " is-short" : " is-ok"}" title="${escHtml(md?.name || mid)}（庫存 ${have} / 需 ${qty}）">${ico}${escHtml(txt)}</span>`;
+      }).join("");
+    };
+
+    const renderDistrictMetaBar = () => {
+      if (!edDistMetaEl) return;
+      if (!editMode || activeWorldView === "plaza") {
+        edDistMetaEl.style.display = "none";
+        return;
+      }
+      const snap = getDistrictSnap();
+      if (!snap?.district || !snap?.dState) {
+        edDistMetaEl.style.display = "none";
+        return;
+      }
+      const dist = snap.district;
+      const dState = snap.dState;
+      const evalRes = snap.evalRes || {};
+      const inv = snap.inventory || {};
+      const gs = Number(dist.gridSize || 7);
+      const unlockedCnt = Object.keys(dState.unlockedCells || {}).length;
+      const boostLeft = Number(snap.boostLeft || 0);
+      const boostMax = Number(snap.boostMax || 3);
+      const matChips = (dist.materials || []).map((m) => {
+        const qty = Number(inv[m.id] || 0);
+        const tipId = setDistTip(`d3d_mat_${m.id}`, {
+          icon: m.tier === 1 ? "🌱" : "⚙️",
+          title: m.name,
+          badge: m.tier === 1 ? "一階原料" : "二階產物",
+          kv: [
+            { k: "目前庫存", v: `${qty} 份` },
+            { k: "取得方式", v: m.tier === 1 ? "商店／競技場打字" : "二階工坊產出" },
+          ],
+          sections: m.encyclopediaConcept ? [{ label: "📘 學科小知識", text: m.encyclopediaConcept }] : [],
+        });
+        const img = m.sprite ? `<img src="${escHtml(m.sprite)}" alt="" class="plaza-ed-chip-ico" />` : (m.icon || "📦");
+        return `<button type="button" class="plaza-ed-mat-pill${qty > 0 ? " has-stock" : ""}" data-tt-tip="${escHtml(tipId)}" aria-expanded="false" aria-controls="richTooltipPopover" title="點擊查看 ${escHtml(m.name)} 說明">${img}<span>${escHtml(m.name)}</span><b>×${qty}</b></button>`;
+      }).join("");
+      const quickBtns = typeof opts.onOpenTownPlanner === "function"
+        ? `<div class="plaza-ed-quick-links">
+            <button type="button" class="plaza-ed-mini-link" data-open-town-planner="barter" title="缺原料嗎？前往市集以物易物或金幣補料">🧺 缺料換料</button>
+            <button type="button" class="plaza-ed-mini-link" data-open-town-planner="techtree" title="查看三階分歧科技樹與解鎖條件">🌳 科技樹</button>
+          </div>`
+        : "";
+      edDistMetaEl.style.display = "flex";
+      edDistMetaEl.innerHTML = `
+        <div class="plaza-ed-summary-pills">
+          <span class="plaza-ed-sum-pill" title="每完成一輪打字自動領取的稅收">💰 +${Number(evalRes.totalCoinsPerCycle || 0)}/回</span>
+          <span class="plaza-ed-sum-pill" title="運作中的建築數量">🏘️ ${Number(evalRes.activeCount || 0)}棟${Number(evalRes.inactiveCount || 0) > 0 ? ` <em class="is-warn">${evalRes.inactiveCount}⚠️</em>` : ""}</span>
+          <span class="plaza-ed-sum-pill" title="全城鎮總繁榮度">✨ ${Number(snap.empireProsperity || 0)}</span>
+          <span class="plaza-ed-sum-pill" title="已開墾土地格數">🗺️ ${unlockedCnt}/${gs * gs}</span>
+          ${boostLeft > 0 ? `<span class="plaza-ed-sum-pill is-boost" title="每日雙倍原料採集剩餘局數">🔥×2(${boostLeft}/${boostMax})</span>` : ""}
+        </div>
+        <div class="plaza-ed-mat-strip">${matChips}</div>
+        ${quickBtns}
+      `;
+    };
+
+    const renderDistrictInspectorBar = () => {
+      if (!edDistInspEl) return;
+      if (!editMode || activeWorldView === "plaza") {
+        edDistInspEl.style.display = "none";
+        return;
+      }
+      const snap = getDistrictSnap();
+      if (!snap?.district || !snap?.dState) {
+        edDistInspEl.style.display = "none";
+        return;
+      }
+      const dist = snap.district;
+      const dState = snap.dState;
+      const evalRes = snap.evalRes || {};
+      const inv = snap.inventory || {};
+      const matDefs = {};
+      (dist.materials || []).forEach((m) => { if (m?.id) matDefs[m.id] = m; });
+      const gs = Number(dist.gridSize || 7);
+      const freeH = Number(snap.freeHints || 0);
+      const hintFeeLabel = snap.isAdmin ? "免費" : (freeH > 0 ? `免×${freeH}` : `🪙${snap.fees?.hint ?? 10}`);
+      const countValidSpots = (bldId, excludeKey = "") => {
+        if (!bldId || !opts.onDistrictCheckPlacement) return 0;
+        let cnt = 0;
+        for (let rr = 0; rr < gs; rr++) {
+          for (let cc = 0; cc < gs; cc++) {
+            const kk = `${rr},${cc}`;
+            if (!dState.unlockedCells?.[kk]) continue;
+            if (dState.placed?.[kk]?.buildingId && kk !== excludeKey) continue;
+            if ((dist.terrainMap?.[rr]?.[cc] || "plain") === "river") continue;
+            const chk = opts.onDistrictCheckPlacement(activeWorldView, rr, cc, bldId, excludeKey);
+            if (chk?.ok) cnt += 1;
+          }
+        }
+        return cnt;
+      };
+
+      // Mode 1: Relocating a building
+      if (distRelocateFromKey) {
+        const srcCell = dState.placed?.[distRelocateFromKey];
+        const srcDef = srcCell ? getDistrictBldById(snap, srcCell.buildingId) : null;
+        const validCnt = srcDef ? countValidSpots(srcDef.id, distRelocateFromKey) : 0;
+        edDistInspEl.className = "plaza-ed-dist-insp is-reloc";
+        edDistInspEl.style.display = "flex";
+        edDistInspEl.innerHTML = `
+          <div class="plaza-ed-insp-main">
+            <span>🚜 <b>搬遷中：${escHtml(srcDef?.name || "建築")} ★Lv.${srcCell?.level || 1}</b> · ${validCnt > 0 ? `<em class="is-ok">✨ ${validCnt} 格可運作</em>` : `<em class="is-warn">⚠️ 無立即運作格</em>`}</span>
+          </div>
+          <div class="plaza-ed-insp-actions">
+            ${srcDef ? `<button type="button" class="plaza-ed-mini-link is-primary" data-dist-hint="${escHtml(srcDef.id)}" data-dist-exclude="${escHtml(distRelocateFromKey)}">🧭 找最佳格 (${hintFeeLabel})</button>` : ""}
+            <button type="button" class="plaza-ed-mini-link" data-dist-cancel-mode="1">取消</button>
+          </div>
+        `;
+        return;
+      }
+
+      // Mode 2: Blueprint armed for building
+      if (distArmedBldId) {
+        const ad = getDistrictBldById(snap, distArmedBldId);
+        if (ad) {
+          const validCnt = countValidSpots(ad.id, "");
+          const tipId = setDistTip("d3d_armed_rule", {
+            icon: "📐",
+            title: `${ad.name}・建造規則`,
+            badge: ad.tier === 3 ? "三階" : (ad.tier === 2 ? "二階" : "一階"),
+            kv: [
+              { k: "每回稅收", v: `+${ad.activeOutput?.coinsPerCycle || 0} 🪙` },
+              { k: "繁榮度", v: `+${ad.activeOutput?.prosperityScore || 0}` },
+            ],
+            sections: [
+              { label: "📌 運作條件", items: ad.rules?.length ? ad.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無特殊空間限制，蓋在非溪流空地即運作"] },
+              { label: "✨ 綠點與橘圈", items: ["綠點：蓋下立刻運作收稅", "橘圈：可先建造，之後再補齊相鄰建築"] },
+            ],
+          });
+          edDistInspEl.className = "plaza-ed-dist-insp is-build";
+          edDistInspEl.style.display = "flex";
+          edDistInspEl.innerHTML = `
+            <div class="plaza-ed-insp-main">
+              ${ad.sprite ? `<img src="${escHtml(ad.sprite)}" alt="" class="plaza-ed-insp-ico" />` : ""}
+              <span><b>建造：${escHtml(ad.name)}</b> · ${validCnt > 0 ? `<em class="is-ok">✨ ${validCnt} 格可運作</em>` : `<em class="is-warn">⚠️ 尚無立即運作格</em>`}</span>
+              ${renderDistTipBtn(tipId, "查看建造規則")}
+              <div class="plaza-ed-insp-costs">${renderDistMatChips(ad.costMaterials || ad.buildCost, matDefs, inv, snap.isAdmin, true)}</div>
+            </div>
+            <div class="plaza-ed-insp-actions">
+              <button type="button" class="plaza-ed-mini-link is-primary" data-dist-hint="${escHtml(ad.id)}">🧭 找最佳格 (${hintFeeLabel})</button>
+              <button type="button" class="plaza-ed-mini-link" data-dist-cancel-mode="1">取消</button>
+            </div>
+          `;
+          return;
+        }
+      }
+
+      // Mode 3: Selected tile inspector (building / fog / empty)
+      if (!distSelectedKey) {
+        edDistInspEl.style.display = "none";
+        return;
+      }
+      const [r, c] = distSelectedKey.split(",").map(Number);
+      if (!Number.isInteger(r) || !Number.isInteger(c)) {
+        edDistInspEl.style.display = "none";
+        return;
+      }
+      const isUnl = Boolean(dState.unlockedCells?.[distSelectedKey]);
+      const tKey = dist.terrainMap?.[r]?.[c] || "plain";
+      const tMeta = dist.terrainMeta?.[tKey] || { name: "肥沃平地", icon: "🌿", desc: "" };
+      const coordTxt = fmtDistCoord(dist, r, c);
+
+      // 3A: Locked fog tile
+      if (!isUnl) {
+        const canU = opts.onDistrictCanUnlockFog ? opts.onDistrictCanUnlockFog(activeWorldView, r, c) : false;
+        const fc = snap.fogCost || { coins: 0, mats: {} };
+        const fogCoins = typeof fc === "object" && fc !== null ? Number(fc.coins || 0) : Number(fc || 0);
+        const fogMats = typeof fc === "object" && fc !== null && fc.mats ? fc.mats : {};
+        const hasCoins = snap.isAdmin || Number(snap.playerCoins || 0) >= fogCoins;
+        const hasMats = snap.isAdmin || Object.entries(fogMats).every(([mid, qty]) => Number(inv[mid] || 0) >= qty);
+        const canBuy = canU && hasCoins && hasMats;
+        const fogTipId = setDistTip("d3d_insp_fog", {
+          icon: "🌫️",
+          title: `迷霧地塊 ${coordTxt}`,
+          badge: tMeta.rare ? `稀有・${tMeta.name}` : "可開墾擴張",
+          sections: [
+            {
+              label: "🗺️ 探索說明",
+              items: [
+                tMeta.rare ? `${tMeta.icon} ${tMeta.name}：${tMeta.desc}` : "開墾外圍迷霧有機會發現海岸（繁榮+20%）、高地、礦脈（稅收+25%）",
+                "須從已開發土地的上下左右相鄰格逐步向外擴張",
+              ],
+            },
+          ],
+        });
+        edDistInspEl.className = "plaza-ed-dist-insp is-fog";
+        edDistInspEl.style.display = "flex";
+        edDistInspEl.innerHTML = `
+          <div class="plaza-ed-insp-main">
+            <img src="assets/district_sprites/icon_fog.webp" alt="" class="plaza-ed-insp-ico" />
+            <span><b>🌫️ 迷霧 ${escHtml(coordTxt)}</b> · ${tMeta.rare ? `✨ 稀有「${escHtml(tMeta.icon)}${escHtml(tMeta.name)}」` : (canU ? "相鄰可開墾" : "🔒 需先開相鄰格")}</span>
+            ${renderDistTipBtn(fogTipId, "迷霧開墾說明")}
+            <div class="plaza-ed-insp-costs">
+              <span class="plaza-ed-cost-chip${hasCoins ? " is-ok" : " is-short"}">🪙 ${snap.isAdmin ? 0 : fogCoins}</span>
+              ${Object.keys(fogMats).length ? renderDistMatChips(fogMats, matDefs, inv, snap.isAdmin, true) : ""}
+            </div>
+          </div>
+          <div class="plaza-ed-insp-actions">
+            ${canU
+              ? `<button type="button" class="plaza-ed-mini-link is-primary" data-dist-unlock-fog="${r},${c}" ${canBuy ? "" : "disabled"}>${canBuy ? "🌫️ 開墾此格" : (!hasCoins ? "金幣不足" : "原料不足")}</button>`
+              : `<span class="plaza-ed-insp-tag">🔒 深層迷霧</span>`}
+          </div>
+        `;
+        return;
+      }
+
+      // 3B: Placed building
+      const placed = dState.placed?.[distSelectedKey];
+      if (placed?.buildingId) {
+        const def = getDistrictBldById(snap, placed.buildingId);
+        const tr = evalRes.tileResults?.[distSelectedKey];
+        if (def && tr) {
+          const lv = Math.max(1, Number(tr.level || placed.level || 1));
+          const maxLv = Math.max(1, Number(def.maxLevel || 5));
+          const stars = "★".repeat(lv) + "☆".repeat(Math.max(0, maxLv - lv));
+          const terrBonusNote = tKey === "mineral" ? " · 💎礦脈×1.25" : (tKey === "coast" ? " · 🏖️海岸繁榮×1.20" : "");
+          const prodDef = def.activeOutput?.producesMaterial?.id ? matDefs[def.activeOutput.producesMaterial.id] : null;
+          const upInfo = snap.upgradeCosts?.[distSelectedKey] || null;
+          const bldSections = [];
+          if (!tr.active && tr.violations?.length) {
+            bldSections.push({
+              label: "⚠️ 停擺原因",
+              tone: "warn",
+              items: tr.violations.map((v) => `${v.icon || "•"} ${v.message}`),
+            });
+          }
+          bldSections.push({
+            label: "📌 運作規則",
+            items: def.rules?.length ? def.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無空間限制・非溪流空地即運作"],
+          });
+          const bonusLines = [];
+          if (prodDef) bonusLines.push(`每回產出「${prodDef.name}」×${Math.max(1, Math.round(Number(def.activeOutput.producesMaterial.amount || 1) * (lv >= 4 ? 2 : 1)))}（Lv.4 起產量翻倍）`);
+          if (def.buff) bonusLines.push(`強化效果：${def.buff.label}`);
+          if (def.activeOutput?.yieldMultiplier > 1) bonusLines.push(`全鎮稅收總倍率 ×${def.activeOutput.yieldMultiplier}`);
+          if (def.desc) bonusLines.push(def.desc);
+          if (bonusLines.length) bldSections.push({ label: "✨ 效果與介紹", items: bonusLines });
+          const bldTipId = setDistTip("d3d_insp_bld", {
+            icon: "🏗️",
+            title: `${def.name} ★Lv.${lv}`,
+            badge: tr.active ? "運作中" : "停擺中",
+            kv: [
+              { k: "每回稅收", v: tr.active ? `+${tr.tileCoins} 🪙` : "0 🪙" },
+              { k: "繁榮度", v: tr.active ? `+${tr.tileProsperity}` : "0" },
+              { k: "星級倍率", v: `×${tr.starMult || 1}` },
+              { k: "相鄰 / 地形", v: `×${tr.spatialMult || 1}${terrBonusNote}` },
+            ],
+            sections: bldSections,
+          });
+          const upHtml = upInfo
+            ? `<div class="plaza-ed-insp-costs">
+                <span class="plaza-ed-insp-tag">⬆ Lv.${lv}→${upInfo.nextLv} (×${tr.starMult || 1}→×${upInfo.nextMult})</span>
+                <span class="plaza-ed-cost-chip${snap.isAdmin || Number(snap.playerCoins || 0) >= upInfo.coins ? " is-ok" : " is-short"}">🪙 ${upInfo.coins}</span>
+                ${Object.keys(upInfo.rawMats || {}).length ? renderDistMatChips(upInfo.rawMats, matDefs, inv, snap.isAdmin, true) : ""}
+              </div>`
+            : `<span class="plaza-ed-insp-tag is-max">👑 已達最高星級</span>`;
+          edDistInspEl.className = `plaza-ed-dist-insp ${tr.active ? "is-ok" : "is-alert"}`;
+          edDistInspEl.style.display = "flex";
+          edDistInspEl.innerHTML = `
+            <div class="plaza-ed-insp-main">
+              ${def.sprite ? `<img src="${escHtml(def.sprite)}" alt="" class="plaza-ed-insp-ico" />` : ""}
+              <div class="plaza-ed-insp-text">
+                <div class="plaza-ed-insp-line">
+                  <b>${escHtml(def.name)}</b> <span class="plaza-ed-star">${stars}</span>
+                  <span class="plaza-ed-insp-sub">${escHtml(coordTxt)} · ${escHtml(tMeta.icon)}${escHtml(tMeta.name)}${terrBonusNote}</span>
+                  ${renderDistTipBtn(bldTipId, "查看建築詳情與規則")}
+                </div>
+                <div class="plaza-ed-insp-line">
+                  ${tr.active
+                    ? `<em class="is-ok">✅ +${tr.tileCoins}🪙/回 · ✨+${tr.tileProsperity}</em>${prodDef ? ` · <span class="plaza-ed-insp-tag">產${escHtml(prodDef.name)}</span>` : ""}`
+                    : `<em class="is-warn">⚠️ ${escHtml(tr.violations?.[0]?.message || "停擺中")}</em>`}
+                  ${upHtml}
+                </div>
+              </div>
+            </div>
+            ${!tr.active ? `<div class="plaza-ed-insp-actions"><button type="button" class="plaza-ed-mini-link is-primary" data-dist-hint="${escHtml(def.id)}" data-dist-exclude="${escHtml(distSelectedKey)}">🧭 找落點 (${hintFeeLabel})</button></div>` : ""}
+          `;
+          return;
+        }
+      }
+
+      // 3C: Empty unlocked tile
+      const terrBonus = tKey === "mineral" ? "（稅收 +25%）" : (tKey === "coast" ? "（繁榮 +20%）" : "");
+      const terrTipId = setDistTip("d3d_insp_terr", {
+        icon: tMeta.icon || "🌿",
+        title: `${tMeta.name} ${coordTxt}`,
+        badge: tMeta.rare ? "稀有加成地形" : "可建造空地",
+        sections: [{ label: "📍 地形說明", text: `${tMeta.desc || "可建造地塊"}${terrBonus}` }],
+      });
+      edDistInspEl.className = "plaza-ed-dist-insp";
+      edDistInspEl.style.display = "flex";
+      edDistInspEl.innerHTML = `
+        <div class="plaza-ed-insp-main">
+          <span><b>${escHtml(tMeta.icon)} ${escHtml(tMeta.name)}${escHtml(terrBonus)}</b> · ${escHtml(coordTxt)}</span>
+          ${renderDistTipBtn(terrTipId, "查看地形說明")}
+          <span class="plaza-ed-insp-sub">${tKey === "river" ? "溪流無法直接蓋建築，但可供水力建築使用" : "點選下方藍圖即可建造於此空地"}</span>
+        </div>
+      `;
+    };
+
     const updateDistrictEditorBar = () => {
       const snap = getDistrictSnap();
       const placed = distSelectedKey ? snap?.dState?.placed?.[distSelectedKey] : null;
@@ -7492,36 +7829,53 @@
       if (edClearBtn) edClearBtn.style.display = "none";
       if (edResetBtn) edResetBtn.style.display = "none";
 
+      const relocFeeTxt = snap?.fees?.relocate ? `🪙${snap.fees.relocate}` : "免費";
+      const demFeeTxt = snap?.fees?.demolish ? `🪙${snap.fees.demolish}` : "免費";
       if (def && placed) {
         const lv = Math.max(1, Number(tr?.level || placed.level || 1));
+        const maxLv = Math.max(1, Number(def.maxLevel || 5));
         const coinsPer = tr?.tileCoins ?? def.activeOutput?.coinsPerCycle ?? 0;
-        const vioMsg = tr?.violations?.[0]?.message || "未符合規則";
-        const stTxt = tr?.active ? `🟢 +${coinsPer}🪙` : `⚠️ ${vioMsg}`;
-        if (editorSelText) editorSelText.textContent = `${def.name} Lv.${lv} · ${stTxt}`;
+        const stTxt = tr?.active ? `🟢 +${coinsPer}🪙` : `⚠️ 停擺中`;
+        if (editorSelText) editorSelText.textContent = `${def.name} Lv.${lv}/${maxLv} · ${stTxt}`;
         if (edDistUpgradeBtn) {
-          edDistUpgradeBtn.style.display = lv < 5 ? "" : "none";
+          edDistUpgradeBtn.style.display = lv < maxLv ? "" : "none";
           edDistUpgradeBtn.textContent = `⭐ 升星 Lv.${lv + 1}`;
+          const upInfo = snap?.upgradeCosts?.[distSelectedKey];
+          if (upInfo) {
+            const cOk = snap.isAdmin || Number(snap.playerCoins || 0) >= upInfo.coins;
+            const mOk = snap.isAdmin || Object.entries(upInfo.rawMats || {}).every(([mid, qty]) => Number(snap.inventory?.[mid] || 0) >= qty);
+            edDistUpgradeBtn.title = cOk && mOk ? `升至 Lv.${upInfo.nextLv}（稅率 ×${upInfo.nextMult}）` : "升星金幣或原料不足（詳見下方資訊列）";
+            edDistUpgradeBtn.classList.toggle("is-short-cost", !(cOk && mOk));
+          } else {
+            edDistUpgradeBtn.classList.remove("is-short-cost");
+          }
         }
         if (edDistRelocateBtn) {
           edDistRelocateBtn.style.display = "";
           edDistRelocateBtn.textContent = distRelocateFromKey === distSelectedKey ? "✕ 取消搬遷" : "🚜 搬遷";
+          edDistRelocateBtn.title = `搬遷至其他空地保留星級（${relocFeeTxt}）`;
         }
         if (edRotateBtn) edRotateBtn.style.display = "";
-        if (edDistDemolishBtn) edDistDemolishBtn.style.display = "";
+        if (edDistDemolishBtn) {
+          edDistDemolishBtn.style.display = "";
+          edDistDemolishBtn.title = `拆除並退還 50% 原料（${demFeeTxt}）`;
+        }
       } else {
         if (edDistUpgradeBtn) edDistUpgradeBtn.style.display = "none";
         if (edDistRelocateBtn) edDistRelocateBtn.style.display = "none";
         if (edRotateBtn) edRotateBtn.style.display = "none";
         if (edDistDemolishBtn) edDistDemolishBtn.style.display = "none";
         if (editorSelText) {
-          if (distRelocateFromKey) editorSelText.textContent = "🚜 點選綠色空地完成搬遷（或按取消）";
+          if (distRelocateFromKey) editorSelText.textContent = "🚜 點選綠點空地完成搬遷（或按取消）";
           else if (distArmedBldId) {
             const ad = getDistrictBldById(snap, distArmedBldId);
-            editorSelText.textContent = `🏗️ 放置「${ad?.name || distArmedBldId}」：點綠環地塊建造`;
+            editorSelText.textContent = `🏗️ 放置「${ad?.name || distArmedBldId}」：點綠點空地建造`;
           } else if (distEdTab === "fog") editorSelText.textContent = "🌫️ 點選亮藍迷霧雲團即可開墾擴地";
           else editorSelText.textContent = "👆 點空地建造藍圖・點建築可升星／搬遷／旋轉／拆除";
         }
       }
+      renderDistrictMetaBar();
+      renderDistrictInspectorBar();
       syncDistrictGuides();
     };
 
@@ -7550,15 +7904,25 @@
         return;
       }
 
-      // 2) 未解鎖迷霧 → 嘗試開墾
+      // 2) 未解鎖迷霧 → 選取顯示費用與地形；若可開墾且目前在開墾分頁或點第二次則立即開墾
       if (!isUnl) {
+        const shouldUnlockNow = distEdTab === "fog" || distSelectedKey === k;
+        distSelectedKey = k;
+        distArmedBldId = "";
+        distRelocateFromKey = "";
+        if (!shouldUnlockNow) {
+          updateDistrictEditorBar();
+          setEdFeedback("已選取迷霧地塊：查看上方費用，再點一次或按「開墾此格」即可解鎖！");
+          return;
+        }
         const res = opts.onDistrictUnlockFog?.(activeWorldView, tile.r, tile.c);
         if (res?.ok) {
           setEdFeedback(res.message || "🌫️ 成功開墾新土地！");
           renderEditorPalette();
           updateDistrictEditorBar();
-        } else if (res?.error) {
-          setEdFeedback(res.error, true);
+        } else {
+          updateDistrictEditorBar();
+          if (res?.error) setEdFeedback(res.error, true);
         }
         return;
       }
@@ -7599,11 +7963,14 @@
       stageEl.classList.toggle("is-editing", next);
       if (editorDockEl) editorDockEl.classList.toggle("is-open", next);
       if (!next) {
+        opts.richTip?.hide?.();
         selectProp("");
         distArmedBldId = "";
         distSelectedKey = "";
         distRelocateFromKey = "";
         distDraggingKey = "";
+        if (edDistMetaEl) edDistMetaEl.style.display = "none";
+        if (edDistInspEl) edDistInspEl.style.display = "none";
         district3d?.setEditMode?.(false);
         district3d?.clearArchitectBeacon?.();
         if (previewFullDefault) setPreviewFullDefault(false);
@@ -7611,10 +7978,28 @@
       } else {
         if (activeWorldView !== "plaza") {
           distSelectedKey = extra?.selectDistrictTileKey || "";
+          distArmedBldId = extra?.armedBldId || "";
           distRelocateFromKey = "";
+          if (extra?.distEdTab) {
+            distEdTab = extra.distEdTab;
+          } else if (distArmedBldId) {
+            const ad = getDistrictBldById(getDistrictSnap(), distArmedBldId);
+            const tNum = Number(ad?.tier || 1);
+            distEdTab = tNum === 3 ? "t3" : (tNum === 2 ? "t2" : "t1");
+          }
+          if (extra?.hintKey) {
+            const [hr, hc] = String(extra.hintKey).split(",").map(Number);
+            if (Number.isInteger(hr) && Number.isInteger(hc)) {
+              district3d?.showArchitectBeacon?.(hr, hc, 15000);
+            }
+          }
+          if (extra?.feedback) setEdFeedback(extra.feedback);
           district3d?.setEditMode?.(true);
+          renderEditorPalette();
           updateDistrictEditorBar();
         } else {
+          if (edDistMetaEl) edDistMetaEl.style.display = "none";
+          if (edDistInspEl) edDistInspEl.style.display = "none";
           if (edHideDollsBtn) edHideDollsBtn.style.display = "";
           if (edClearBtn) edClearBtn.style.display = (isGameMode && !isPlazaAdmin) ? "none" : "";
           if (edResetBtn) edResetBtn.style.display = isGameMode ? "none" : "";
@@ -7623,8 +8008,8 @@
           if (edDistDemolishBtn) edDistDemolishBtn.style.display = "none";
           district3d?.setEditMode?.(false);
           updateEditorUI();
+          renderEditorPalette();
         }
-        renderEditorPalette();
       }
       wake();
     };
@@ -7648,21 +8033,21 @@
           `<button type="button" class="plaza-ed-tab${distEdTab === t.key ? " is-active" : ""}" data-dist-tab="${t.key}">${t.label}${t.key === "fog" ? "" : ` <span>${t.cnt}</span>`}</button>`
         ).join("");
         const centerBtnHtml = typeof opts.onOpenTownPlanner === "function"
-          ? `<button type="button" class="plaza-ed-btn" data-open-town-planner="1" title="開啟科技樹、活動、市集與俯視圖">📊 城鎮中心</button>`
+          ? `<button type="button" class="plaza-ed-btn" data-open-town-planner="overview" title="開啟城鎮中心（總覽、科技樹、世界地圖、活動、市集）">📊 城鎮中心</button>`
           : "";
         edTabsEl.innerHTML = tabsHtml + centerBtnHtml;
       }
       if (!edPaletteEl) return;
+      const matDefs = {};
+      (dist.materials || []).forEach((m) => { if (m?.id) matDefs[m.id] = m; });
       if (distEdTab === "fog") {
         const fc = snap.fogCost;
         const fogCoins = typeof fc === "object" && fc !== null ? Number(fc.coins || 0) : Number(fc || 0);
         const fogMats = typeof fc === "object" && fc !== null && fc.mats ? fc.mats : {};
-        const matDefsFog = {};
-        (dist.materials || []).forEach((m) => { if (m?.id) matDefsFog[m.id] = m; });
-        const fogMatParts = Object.entries(fogMats).map(([mid, qty]) => `${matDefsFog[mid]?.icon || "📦"}${matDefsFog[mid]?.name || mid}×${qty}`);
+        const fogMatParts = Object.entries(fogMats).map(([mid, qty]) => `${matDefs[mid]?.icon || "📦"}${matDefs[mid]?.name || mid}×${qty}`);
         const nextFogFree = fogCoins <= 0 && fogMatParts.length === 0;
         const costLabel = nextFogFree ? "本次免費！" : `本次 ${fogCoins > 0 ? `🪙${fogCoins}` : ""}${fogMatParts.length ? ` ${fogMatParts.join(" ")}` : ""}`.trim();
-        edPaletteEl.innerHTML = `<div class="plaza-ed-dist-note"><span>🌫️ 點擊場景中亮藍色的迷霧雲團即可開墾</span><strong>${costLabel}</strong></div>`;
+        edPaletteEl.innerHTML = `<div class="plaza-ed-dist-note"><span>🌫️ 點擊場景中亮藍色的迷霧雲團即可開墾（或先點雲團看地形與費用）</span><strong>${costLabel}</strong></div>`;
         syncDistrictGuides();
         return;
       }
@@ -7673,17 +8058,15 @@
         });
         const freeH = Number(snap.freeHints || 0);
         edPaletteEl.innerHTML = hintOptions.map((b) => {
-          const img = b.sprite ? `<img src="${b.sprite}" alt="" class="plaza-ed-sprite" loading="lazy" />` : `<span class="plaza-ed-ico">🧭</span>`;
-          const priceTxt = snap.isAdmin ? "免費" : (freeH > 0 ? `免費×${freeH}` : `🪙10`);
-          return `<button type="button" class="plaza-ed-add-btn plaza-ed-dist-card" data-dist-hint="${b.id}" title="在 3D 場景打亮最佳建議位置光柱">${img}<span class="plaza-ed-name">${b.name}</span><span class="plaza-ed-price">${priceTxt}</span></button>`;
+          const img = b.sprite ? `<img src="${escHtml(b.sprite)}" alt="" class="plaza-ed-sprite" loading="lazy" />` : `<span class="plaza-ed-ico">🧭</span>`;
+          const priceTxt = snap.isAdmin ? "免費" : (freeH > 0 ? `免費×${freeH}` : `🪙${snap.fees?.hint ?? 10}`);
+          return `<button type="button" class="plaza-ed-add-btn plaza-ed-dist-card" data-dist-hint="${escHtml(b.id)}" title="在 3D 場景打亮最佳建議位置光柱">${img}<span class="plaza-ed-name">${escHtml(b.name)}</span><span class="plaza-ed-price">${priceTxt}</span></button>`;
         }).join("") || `<div class="plaza-ed-dist-note"><span>尚未解鎖可提示的藍圖</span></div>`;
         syncDistrictGuides();
         return;
       }
       const tierNum = distEdTab === "t3" ? 3 : (distEdTab === "t2" ? 2 : 1);
       const list = allBlds.filter((b) => Number(b.tier || 1) === tierNum);
-      const matDefs = {};
-      (dist.materials || []).forEach((m) => { if (m?.id) matDefs[m.id] = m; });
       const fmtUnlockReason = (ulk) => {
         if (!ulk || ulk.unlocked) return "";
         if (ulk.reason) return ulk.reason;
@@ -7693,16 +8076,38 @@
       edPaletteEl.innerHTML = list.map((b) => {
         const ulk = opts.onDistrictCheckUnlocked ? opts.onDistrictCheckUnlocked(activeWorldView, b.id) : { unlocked: true };
         const isLocked = !ulk?.unlocked;
-        const costObj = b.costMaterials || b.buildCost || {};
-        const costParts = Object.entries(costObj).map(([mid, qty]) => {
-          const ico = matDefs[mid]?.icon || "📦";
-          const have = Number(inv[mid] || 0);
-          const short = !snap.isAdmin && have < qty;
-          return `<span class="plaza-ed-cost-chip${short ? " is-short" : ""}">${ico}${qty}</span>`;
+        const placedCnt = countDistPlaced(dState, b.id);
+        const capped = Boolean(b.maxPerDistrict && placedCnt >= b.maxPerDistrict);
+        const prodName = b.activeOutput?.producesMaterial?.id ? (matDefs[b.activeOutput.producesMaterial.id]?.name || "") : "";
+        const bpTipId = setDistTip(`d3d_bp_${b.id}`, {
+          icon: b.tier === 3 ? "👑" : "📐",
+          title: b.name,
+          badge: b.tier === 3 ? "三階奇觀" : (b.tier === 2 ? "二階" : "一階"),
+          kv: [
+            { k: "每回稅收", v: `+${b.activeOutput?.coinsPerCycle || 0} 🪙` },
+            { k: "繁榮度", v: `+${b.activeOutput?.prosperityScore || 0}` },
+          ],
+          sections: [
+            { label: "📌 運作規則", items: b.rules?.length ? b.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無特殊空間限制・非溪流空地即運作"] },
+            ...(isLocked && Array.isArray(ulk?.missing) && ulk.missing.length ? [{ label: "🔒 解鎖前置", tone: "warn", items: ulk.missing.map((m) => `需先運作：${m}`) }] : []),
+            ...((prodName || b.buff || b.desc) ? [{
+              label: "✨ 效果與介紹",
+              items: [prodName ? `自動產出：${prodName}` : "", b.buff ? `強化效果：${b.buff.label}` : "", b.desc || ""].filter(Boolean),
+            }] : []),
+          ],
         });
-        const img = b.sprite ? `<img src="${b.sprite}" alt="" class="plaza-ed-sprite" loading="lazy" />` : `<span class="plaza-ed-ico">🏠</span>`;
+        const img = b.sprite ? `<img src="${escHtml(b.sprite)}" alt="" class="plaza-ed-sprite" loading="lazy" />` : `<span class="plaza-ed-ico">🏠</span>`;
         const isArmed = distArmedBldId === b.id;
-        return `<button type="button" class="plaza-ed-add-btn plaza-ed-dist-card${isArmed ? " is-armed" : ""}${isLocked ? " is-locked" : ""}" data-dist-bld="${b.id}"${isLocked ? ` aria-disabled="true"` : ""} title="${isLocked ? fmtUnlockReason(ulk) : `${b.name}（點選後點 3D 空地建造）`}">${img}<span class="plaza-ed-name">${isLocked ? "🔒 " : ""}${b.name}</span><span class="plaza-ed-cost-row">${isLocked ? `<span class="plaza-ed-rent">未解鎖</span>` : costParts.join("")}</span></button>`;
+        const statTxt = capped
+          ? `上限 ${placedCnt}/${b.maxPerDistrict}`
+          : (isLocked ? "點看前置" : `+${b.activeOutput?.coinsPerCycle || 0}🪙 · ✨${b.activeOutput?.prosperityScore || 0}`);
+        const costRowHtml = isLocked
+          ? `<span class="plaza-ed-rent">🔒 未解鎖</span>`
+          : renderDistMatChips(b.costMaterials || b.buildCost, matDefs, inv, snap.isAdmin, true);
+        return `<div class="plaza-ed-dist-slot">
+          <button type="button" class="plaza-ed-add-btn plaza-ed-dist-card${isArmed ? " is-armed" : ""}${isLocked ? " is-locked" : ""}${capped ? " is-owned-cap" : ""}" data-dist-bld="${escHtml(b.id)}"${(isLocked || capped) ? ` aria-disabled="true"` : ""} title="${escHtml(isLocked ? fmtUnlockReason(ulk) : (capped ? `${b.name} 已建上限 (${placedCnt}/${b.maxPerDistrict})` : `${b.name}（點選後點 3D 空地建造）`))}">${img}<span class="plaza-ed-name">${isLocked ? "🔒 " : ""}${escHtml(b.name)}</span><span class="plaza-ed-dist-stat">${escHtml(statTxt)}</span><span class="plaza-ed-cost-row">${costRowHtml}</span></button>
+          ${renderDistTipBtn(bpTipId, `查看 ${b.name} 規則與說明`, "plaza-ed-bp-tip")}
+        </div>`;
       }).join("");
       syncDistrictGuides();
     };
@@ -7748,14 +8153,80 @@
       }
     };
 
-    if (edTabsEl) {
-      edTabsEl.addEventListener("click", async (e) => {
-        if (e.target.closest("[data-open-town-planner]")) {
+    const handleOpenPlannerTrigger = (e) => {
+      const trigger = e.target.closest("[data-open-town-planner]");
+      if (!trigger) return false;
+      e.stopPropagation();
+      const rawTab = trigger.getAttribute("data-open-town-planner") || "overview";
+      const tab = rawTab === "1" ? "overview" : rawTab;
+      opts.richTip?.hide?.();
+      setEditorDockVisible(false);
+      if (typeof opts.onOpenTownPlanner === "function") opts.onOpenTownPlanner(tab);
+      return true;
+    };
+
+    const handleDistHintTrigger = (btn) => {
+      const bId = btn.dataset.distHint;
+      const excl = btn.dataset.distExclude || "";
+      const res = opts.onDistrictArchitectHint?.(activeWorldView, bId, excl);
+      if (res?.ok && res.hint) {
+        district3d?.showArchitectBeacon?.(res.hint.r, res.hint.c, 15000);
+        if (!excl) {
+          distArmedBldId = bId;
+          const tNum = Number(getDistrictBldById(getDistrictSnap(), bId)?.tier || 1);
+          distEdTab = tNum === 3 ? "t3" : (tNum === 2 ? "t2" : "t1");
+        }
+        renderEditorPalette();
+        updateDistrictEditorBar();
+        const cLbl = res.hint.coordLabel || fmtDistCoord(getDistrictSnap()?.district, res.hint.r, res.hint.c);
+        setEdFeedback(`🧭 金色光柱已標記建議位置（${cLbl}）！點它即可${excl ? "搬遷" : "建造"}。`);
+      } else {
+        setEdFeedback(res?.error || "目前找不到合適的建議空地喔！", true);
+      }
+    };
+
+    if (edDistMetaEl) {
+      edDistMetaEl.addEventListener("click", (e) => {
+        if (e.target.closest("[data-tt-tip]")) return;
+        handleOpenPlannerTrigger(e);
+      });
+    }
+    if (edDistInspEl) {
+      edDistInspEl.addEventListener("click", (e) => {
+        if (e.target.closest("[data-tt-tip]")) return;
+        if (handleOpenPlannerTrigger(e)) return;
+        if (e.target.closest("[data-dist-cancel-mode]")) {
           e.stopPropagation();
-          setEditorDockVisible(false);
-          if (typeof opts.onOpenTownPlanner === "function") opts.onOpenTownPlanner();
+          distArmedBldId = "";
+          distRelocateFromKey = "";
+          setEdFeedback("");
+          renderEditorPalette();
+          updateDistrictEditorBar();
           return;
         }
+        const fogBtn = e.target.closest("[data-dist-unlock-fog]");
+        if (fogBtn) {
+          e.stopPropagation();
+          const [fr, fc] = fogBtn.dataset.distUnlockFog.split(",").map(Number);
+          const res = opts.onDistrictUnlockFog?.(activeWorldView, fr, fc);
+          if (res?.ok) setEdFeedback(res.message || "🌫️ 成功開墾新土地！");
+          else if (res?.error) setEdFeedback(res.error, true);
+          renderEditorPalette();
+          updateDistrictEditorBar();
+          return;
+        }
+        const hBtn = e.target.closest("[data-dist-hint]");
+        if (hBtn) {
+          e.stopPropagation();
+          handleDistHintTrigger(hBtn);
+        }
+      });
+    }
+
+    if (edTabsEl) {
+      edTabsEl.addEventListener("click", async (e) => {
+        if (e.target.closest("[data-tt-tip]")) return;
+        if (handleOpenPlannerTrigger(e)) return;
         const pvBtn = e.target.closest("[data-toggle-preview]");
         if (pvBtn) {
           e.stopPropagation();
@@ -7828,14 +8299,21 @@
       };
       renderEditorPalette();
       edPaletteEl.addEventListener("click", (e) => {
+        if (e.target.closest("[data-tt-tip]")) return;
         const distBldBtn = e.target.closest("[data-dist-bld]");
         if (distBldBtn) {
           e.stopPropagation();
           const bId = distBldBtn.dataset.distBld;
+          const snap = getDistrictSnap();
+          const bDef = getDistrictBldById(snap, bId);
           const ulk = opts.onDistrictCheckUnlocked ? opts.onDistrictCheckUnlocked(activeWorldView, bId) : { unlocked: true };
           if (!ulk?.unlocked) {
             const miss = Array.isArray(ulk?.missing) && ulk.missing.length ? `尚未解鎖：${ulk.missing.join("、")}` : "";
-            setEdFb(ulk?.reason || miss || "尚未解鎖這棟藍圖，請先到「📊 城鎮中心 → 科技樹」研究！", true);
+            setEdFb(ulk?.reason || miss || "尚未解鎖這棟藍圖，請先到「🌳 科技樹」研究！", true);
+            return;
+          }
+          if (bDef?.maxPerDistrict && countDistPlaced(snap?.dState, bId) >= bDef.maxPerDistrict) {
+            setEdFb(`「${bDef.name}」在每個分鎮限蓋 ${bDef.maxPerDistrict} 座喔！`, true);
             return;
           }
           distRelocateFromKey = "";
@@ -7843,26 +8321,13 @@
           distArmedBldId = distArmedBldId === bId ? "" : bId;
           renderEditorPalette();
           updateDistrictEditorBar();
-          const bDef = getDistrictBldById(getDistrictSnap(), bId);
-          setEdFb(distArmedBldId ? `已選擇「${bDef?.name || bId}」！點選場景中綠環空地即可建造。` : "已取消放置。");
+          setEdFb(distArmedBldId ? `已選擇「${bDef?.name || bId}」！點選場景中綠點空地即可建造。` : "已取消放置。");
           return;
         }
         const distHintBtn = e.target.closest("[data-dist-hint]");
         if (distHintBtn) {
           e.stopPropagation();
-          const bId = distHintBtn.dataset.distHint;
-          const res = opts.onDistrictArchitectHint?.(activeWorldView, bId, "");
-          if (res?.ok && res.hint) {
-            district3d?.showArchitectBeacon?.(res.hint.r, res.hint.c, 15000);
-            distArmedBldId = bId;
-            distEdTab = String(Number(getDistrictBldById(getDistrictSnap(), bId)?.tier || 1) === 3 ? "t3" : (Number(getDistrictBldById(getDistrictSnap(), bId)?.tier || 1) === 2 ? "t2" : "t1"));
-            renderEditorPalette();
-            updateDistrictEditorBar();
-            const cLbl = res.hint.coordLabel || `${["A", "B", "C", "D", "E", "F", "G"][res.hint.c] || res.hint.c + 1}${res.hint.r + 1}`;
-            setEdFb(`🧭 金色光柱已標記建議位置（${cLbl}）！點它即可建造。`);
-          } else {
-            setEdFb(res?.error || "目前找不到合適的建議空地喔！", true);
-          }
+          handleDistHintTrigger(distHintBtn);
           return;
         }
         const btn = e.target.closest("[data-add-prop]");
@@ -14379,7 +14844,8 @@
       if (!district3d || !snapshot) return;
       district3d.refreshSnapshot(snapshot);
       if (editMode && activeWorldView !== "plaza") {
-        syncDistrictGuides();
+        renderEditorPalette();
+        updateDistrictEditorBar();
       }
       wake();
     };

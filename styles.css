@@ -7761,7 +7761,9 @@ body:has(.plaza-stage.is-editing) .tt-town-switcher-wrap {
 /* === Unified 3D District Editor Dock Cards === */
 .plaza-ed-dist-card {
   position: relative;
-  min-width: 96px;
+  min-width: 112px;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
 }
 .plaza-ed-dist-card.is-armed {
   border-color: #249e6b !important;
@@ -7771,6 +7773,9 @@ body:has(.plaza-stage.is-editing) .tt-town-switcher-wrap {
 .plaza-ed-dist-card.is-armed:hover .plaza-ed-name,
 .plaza-ed-dist-card.is-armed:active .plaza-ed-name,
 .plaza-ed-dist-card.is-armed:focus-visible .plaza-ed-name,
+.plaza-ed-dist-card.is-armed:hover .plaza-ed-dist-stat,
+.plaza-ed-dist-card.is-armed:active .plaza-ed-dist-stat,
+.plaza-ed-dist-card.is-armed:focus-visible .plaza-ed-dist-stat,
 .plaza-ed-dist-card.is-armed:hover .plaza-ed-rent,
 .plaza-ed-dist-card.is-armed:active .plaza-ed-rent,
 .plaza-ed-dist-card.is-armed:focus-visible .plaza-ed-rent,
@@ -7836,6 +7841,269 @@ body:has(.plaza-stage.is-editing) .tt-town-switcher-wrap {
   font-weight: 700;
 }
 
+/* === Unified 3D District Editor: Meta Bar, Live Inspector & Card Tooltips === */
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-dist-meta,
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-dist-insp {
+  display: none !important;
+}
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.is-collapsed .plaza-ed-bp-tip {
+  display: none !important;
+}
+.plaza-ed-dist-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: rgba(249, 244, 232, 0.92);
+  border: 1.5px solid rgba(173, 148, 108, 0.3);
+}
+.plaza-ed-summary-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.plaza-ed-sum-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 252, 245, 0.95);
+  border: 1px solid rgba(173, 148, 108, 0.35);
+  color: #46321d;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.plaza-ed-sum-pill .is-warn {
+  color: #b45309;
+  font-style: normal;
+}
+.plaza-ed-sum-pill.is-boost {
+  background: #fff3db;
+  border-color: rgba(217, 119, 6, 0.45);
+  color: #9a3412;
+}
+.plaza-ed-mat-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 1px;
+}
+.plaza-ed-mat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(160, 140, 110, 0.35);
+  background: rgba(255, 255, 255, 0.78);
+  color: #5c4b3a;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: transform 0.12s, background 0.12s, border-color 0.12s;
+}
+.plaza-ed-mat-pill.has-stock {
+  background: #f2fbf6;
+  border-color: rgba(36, 158, 107, 0.38);
+  color: #1d5740;
+}
+.plaza-ed-mat-pill:hover {
+  border-color: #249e6b;
+  transform: translateY(-1px);
+}
+.plaza-ed-mat-pill b {
+  font-weight: 900;
+}
+.plaza-ed-chip-ico {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  vertical-align: middle;
+  pointer-events: none;
+}
+.plaza-ed-quick-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+.plaza-ed-mini-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(160, 134, 96, 0.45);
+  background: #fffcf4;
+  color: #46321d;
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.plaza-ed-mini-link:hover:not(:disabled) {
+  background: #f5ebd4;
+  border-color: #8f6e3f;
+}
+.plaza-ed-mini-link.is-primary {
+  background: linear-gradient(180deg, #2d8a68 0%, #206b50 100%);
+  border-color: #1b5c44;
+  color: #fffdf7;
+}
+.plaza-ed-mini-link.is-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #339b74 0%, #24785a 100%);
+}
+.plaza-ed-mini-link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.plaza-ed-dist-insp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: rgba(255, 252, 245, 0.94);
+  border: 1.5px solid rgba(173, 148, 108, 0.35);
+  color: #3e2d1b;
+  font-size: 0.8rem;
+}
+.plaza-ed-dist-insp.is-ok {
+  background: linear-gradient(90deg, rgba(236, 253, 245, 0.96), rgba(255, 252, 245, 0.96));
+  border-color: rgba(36, 158, 107, 0.42);
+}
+.plaza-ed-dist-insp.is-alert {
+  background: linear-gradient(90deg, rgba(255, 244, 230, 0.97), rgba(255, 252, 245, 0.96));
+  border-color: rgba(217, 119, 6, 0.5);
+}
+.plaza-ed-dist-insp.is-build,
+.plaza-ed-dist-insp.is-reloc {
+  background: linear-gradient(90deg, rgba(236, 250, 244, 0.97), rgba(255, 252, 245, 0.97));
+  border-color: rgba(36, 158, 107, 0.48);
+}
+.plaza-ed-dist-insp.is-fog {
+  background: linear-gradient(90deg, rgba(238, 248, 255, 0.97), rgba(255, 252, 245, 0.96));
+  border-color: rgba(59, 130, 166, 0.45);
+}
+.plaza-ed-insp-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.plaza-ed-insp-ico {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+.plaza-ed-insp-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.plaza-ed-insp-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+}
+.plaza-ed-insp-sub {
+  color: #6f5a42;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.plaza-ed-insp-line .is-ok,
+.plaza-ed-insp-main .is-ok {
+  color: #166547;
+  font-style: normal;
+  font-weight: 800;
+}
+.plaza-ed-insp-line .is-warn,
+.plaza-ed-insp-main .is-warn {
+  color: #b45309;
+  font-style: normal;
+  font-weight: 800;
+}
+.plaza-ed-star {
+  color: #d97706;
+  letter-spacing: -1px;
+  font-size: 0.82rem;
+}
+.plaza-ed-insp-costs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+.plaza-ed-insp-tag {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #5d4a34;
+  background: rgba(235, 224, 200, 0.7);
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.plaza-ed-insp-tag.is-max {
+  background: #fff2cc;
+  color: #92400e;
+}
+.plaza-ed-insp-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+.plaza-ed-btn.is-short-cost {
+  opacity: 0.7;
+  border-style: dashed !important;
+}
+.plaza-ed-dist-slot {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+.plaza-ed-bp-tip {
+  position: absolute !important;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  width: 20px !important;
+  height: 20px !important;
+  font-size: 0.68rem !important;
+}
+.plaza-ed-dist-stat {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #6b563c;
+  white-space: nowrap;
+}
+.plaza-ed-dist-card.is-armed .plaza-ed-dist-stat {
+  color: #164734;
+}
+.plaza-ed-cost-chip.is-ok {
+  background: rgba(226, 247, 236, 0.92);
+  color: #1b5c44;
+}
+
 /* High-specificity Zhuyin overrides for new Town Switcher & District Editor buttons */
 body.zhuyin-on.tt-body #topHud #townSwitcherBar .tt-town-pill,
 body.zhuyin-on.tt-body #topHud #townSwitcherBar #townSwitcherSelect,
@@ -7845,9 +8113,14 @@ body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-tab,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-tab span,
 body.zhuyin-on.tt-body #plazaEditorDock [data-open-town-planner],
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-name,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-dist-stat,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-cost-chip,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-rent,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-price,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-meta,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-meta *,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-insp,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-insp *,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-note,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-note *,
 body.zhuyin-on.tt-body #plazaEditorDock #plazaEdDistUpgradeBtn,
@@ -7857,6 +8130,23 @@ body.zhuyin-on.tt-body #plazaEditorDock #plazaEdDistDemolishBtn {
   font-weight: 700 !important;
 }
 
+@media (max-height: 760px) {
+  .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock:not(.is-collapsed) {
+    max-height: 54vh !important;
+    overflow-y: auto !important;
+  }
+}
+@media (max-width: 720px) {
+  .plaza-ed-dist-meta,
+  .plaza-ed-dist-insp {
+    padding: 5px 8px;
+    font-size: 0.74rem;
+  }
+  .plaza-ed-quick-links {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
 @media (max-width: 1120px) {
   .tt-town-pills { display: none; }
   .tt-town-select { display: inline-block; }

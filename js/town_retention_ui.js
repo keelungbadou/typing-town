@@ -1234,7 +1234,7 @@ export async function handleRetentionClick(e, p) {
     _ctxRef.renderHud();
     _ctxRef.onTownMutated?.();
     const extraTxt = res.item.kind === "skin"
-      ? "並自動套用到 7×7 城鎮格線！"
+      ? "並自動套用到 3D 知識城鎮！"
       : `（已同步登上小鎮名片${res.item.wardrobeLabel ? `，並免費解鎖衣櫥頭飾「${res.item.wardrobeLabel}」` : ""}）！`;
     _setFeedbackCb?.(`✨ 季節限定兌換成功！已收藏「${res.item.name}」${extraTxt}`);
     _ctxRef.showToast?.(`✨ 已兌換季節限定「${res.item.name}」！`, 3600);
