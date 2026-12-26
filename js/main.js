@@ -2218,6 +2218,31 @@ async function mountTown(visitTown = null) {
     hideRentBuildingsInEditor: false,
     onOpenTownPlanner: isVisiting ? null : (tab = "overview") => openPlannerGuarded(tab || "overview"),
     districtSceneryEdits: townSettings?.districtSceneryEdits || getCachedTownSettings()?.districtSceneryEdits || {},
+    districtPersonalScenery: (() => {
+      const out = {};
+      const src = (isVisiting ? visitTown : profile)?.townEngine?.districts || {};
+      Object.entries(src).forEach(([did, st]) => {
+        if (Array.isArray(st?.personalScenery) && st.personalScenery.length) out[did] = st.personalScenery;
+      });
+      return out;
+    })(),
+    onDistrictSceneryCharge: (did, { price = 0 } = {}) => {
+      if (visitingPlayer || !profile) return { ok: false, error: "目前無法購買裝飾" };
+      const cost = Math.max(0, Math.floor(Number(price || 0)));
+      if ((profile.coins || 0) < cost) return { ok: false, error: `金幣不足！需要 ${cost} 🪙（目前 ${profile.coins || 0} 🪙）` };
+      profile.coins -= cost;
+      renderHud();
+      return { ok: true, coins: profile.coins };
+    },
+    onDistrictScenerySave: (did, list, refundCoins = 0) => {
+      if (visitingPlayer || !profile || !did) return;
+      const te = ensureTownEngineDefaults(profile);
+      if (!te.districts[did]) te.districts[did] = { placed: {}, unlockedCells: {}, unlockedBuildings: [], personalScenery: [] };
+      te.districts[did].personalScenery = Array.isArray(list) ? list : [];
+      if (refundCoins > 0) profile.coins = Math.max(0, Math.floor(Number(profile.coins || 0))) + Math.floor(refundCoins);
+      saveProfile(profile);
+      renderHud();
+    },
     onSaveDistrictScenery: isAdmin ? async (did, edits) => {
       const saved = await saveDistrictSceneryDefault(did, edits);
       if (saved) townSettings = saved;

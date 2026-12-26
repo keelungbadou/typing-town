@@ -989,9 +989,10 @@
       }
     };
 
-    const removeAddedItems = () => {
+    const removeAddedItems = ({ includePersonal = false } = {}) => {
       for (const [id, rec] of [...items.entries()]) {
         if (!rec.isUserAdded) continue;
+        if (rec.isPersonal && !includePersonal) continue;
         plazaKit?.unregisterSubtree?.(rec.obj);
         group.remove(rec.obj);
         items.delete(id);
@@ -999,6 +1000,36 @@
           if (animated[i].id === id) animated.splice(i, 1);
         }
       }
+    };
+
+    const removePersonalItems = () => {
+      for (const [id, rec] of [...items.entries()]) {
+        if (!rec.isPersonal) continue;
+        plazaKit?.unregisterSubtree?.(rec.obj);
+        group.remove(rec.obj);
+        items.delete(id);
+        for (let i = animated.length - 1; i >= 0; i--) {
+          if (animated[i].id === id) animated.splice(i, 1);
+        }
+      }
+    };
+
+    const applyPersonalItems = (list) => {
+      removePersonalItems();
+      (Array.isArray(list) ? list : []).forEach((a, idx) => {
+        if (!a || !a.type) return;
+        const obj = spawnSceneryAsset(a.kind === "tree" ? "tree" : "prop", a.type, 1950 + idx * 11);
+        if (!obj) return;
+        place(obj, Number(a.x || 0), Number(a.z || 0), Math.max(0.4, Math.min(2.6, Number(a.sc || 1))), Number(a.yaw || 0), "", 0, {
+          id: a.id || `psc_${Date.now()}_${idx}`,
+          isUserAdded: false,
+          isPersonal: true,
+          type: a.type,
+          kind: a.kind === "tree" ? "tree" : "prop",
+          cost: Math.max(0, Math.floor(Number(a.cost || 0))),
+        });
+      });
+      rebuildPickables();
     };
 
     const spawnSceneryAsset = (kind, type, seed = 900) => {
@@ -1078,7 +1109,7 @@
       });
     };
 
-    return { group, items, pickables, animated, place, spawnSceneryAsset, rebuildPickables, applyEdits, update, dispose };
+    return { group, items, pickables, animated, place, spawnSceneryAsset, rebuildPickables, applyEdits, applyPersonalItems, update, dispose };
   }
 
   // =========================================================================
@@ -1151,6 +1182,8 @@
         sceneryCache.set(districtId, sc);
         const savedEd = sceneryEditsByDistrict.get(districtId);
         if (savedEd) sc.applyEdits(savedEd);
+        const savedPers = personalSceneryByDistrict.get(districtId);
+        if (savedPers) sc.applyPersonalItems(savedPers);
       }
       activeScenery = sceneryCache.get(districtId) || null;
     };
@@ -1902,8 +1935,19 @@
       beaconRingMat.dispose();
     };
 
-    // === 管理員週遭景物編輯 API（各分鎮獨立 preset，存進 townSettings.districtSceneryEdits）===
+    // === 管理員週遭景物預設 + 學生自費個人景物（互不干擾，個人景物禁止放進主要 9×6 格子內）===
     const sceneryEditsByDistrict = new Map(); // districtId -> { moved, deleted, added }
+    const personalSceneryByDistrict = new Map(); // districtId -> [{ id, kind, type, x, z, yaw, sc, cost }]
+    const isInsideMainBoard = (x, z, pad = 4.2) => Math.abs(x) < HALF_W + pad && Math.abs(z) < HALF_H + pad;
+    const clampOutsideMainBoard = (x, z, pad = 4.8) => {
+      if (!isInsideMainBoard(x, z, pad)) return { x, z };
+      const limX = HALF_W + pad;
+      const limZ = HALF_H + pad;
+      const dx = limX - Math.abs(x);
+      const dz = limZ - Math.abs(z);
+      if (dx < dz) return { x: x >= 0 ? limX : -limX, z };
+      return { x, z: z >= 0 ? limZ : -limZ };
+    };
     const cloneEdits = (e) => ({
       moved: e?.moved && typeof e.moved === "object" ? JSON.parse(JSON.stringify(e.moved)) : {},
       deleted: Array.isArray(e?.deleted) ? [...e.deleted] : [],
@@ -1916,18 +1960,32 @@
       const sc = sceneryCache.get(districtId);
       if (sc) sc.applyEdits(cloned);
     };
+    const setDistrictPersonalScenery = (districtId, list) => {
+      if (!districtId) return;
+      const clean = Array.isArray(list) ? JSON.parse(JSON.stringify(list)) : [];
+      personalSceneryByDistrict.set(districtId, clean);
+      const sc = sceneryCache.get(districtId);
+      if (sc) sc.applyPersonalItems(clean);
+    };
     const ensureEditableEdits = (districtId) => {
       if (!sceneryEditsByDistrict.has(districtId)) {
         sceneryEditsByDistrict.set(districtId, { moved: {}, deleted: [], added: [] });
       }
       return sceneryEditsByDistrict.get(districtId);
     };
-    const pickSceneryAtRay = (raycaster) => {
+    const ensurePersonalList = (districtId) => {
+      if (!personalSceneryByDistrict.has(districtId)) personalSceneryByDistrict.set(districtId, []);
+      return personalSceneryByDistrict.get(districtId);
+    };
+    const pickSceneryAtRay = (raycaster, { onlyPersonal = false } = {}) => {
       if (!activeScenery || !raycaster || activeViewId === "plaza") return "";
       const hits = raycaster.intersectObjects(activeScenery.pickables, false);
       for (const h of hits) {
         const sid = h.object?.userData?.sceneryId;
-        if (sid && activeScenery.items.has(sid) && activeScenery.items.get(sid).obj.visible) return sid;
+        const rec = sid ? activeScenery.items.get(sid) : null;
+        if (!rec || !rec.obj.visible) continue;
+        if (onlyPersonal && !rec.isPersonal) continue;
+        return sid;
       }
       return "";
     };
@@ -1942,20 +2000,29 @@
       selBoxHelper.visible = true;
       return true;
     };
-    const moveScenery = (scId, x, z) => {
+    const moveScenery = (scId, x, z, { clampOutside = false } = {}) => {
       if (!activeScenery || activeViewId === "plaza") return false;
       const rec = activeScenery.items.get(scId);
       if (!rec) return false;
-      const ed = ensureEditableEdits(activeViewId);
-      const cx = Number(x.toFixed(2)), cz = Number(z.toFixed(2));
+      let tx = x, tz = z;
+      if (clampOutside || rec.isPersonal) {
+        const clamped = clampOutsideMainBoard(tx, tz, 4.8);
+        tx = clamped.x;
+        tz = clamped.z;
+      }
+      const cx = Number(tx.toFixed(2)), cz = Number(tz.toFixed(2));
       rec.obj.position.x = cx;
       rec.obj.position.z = cz;
       const a = activeScenery.animated.find((it) => it.id === scId);
       if (a) { a.baseX = cx; a.baseZ = cz; }
-      if (rec.isUserAdded) {
-        const entry = ed.added.find((it) => it.id === scId);
+      if (rec.isPersonal) {
+        const entry = ensurePersonalList(activeViewId).find((it) => it.id === scId);
+        if (entry) { entry.x = cx; entry.z = cz; }
+      } else if (rec.isUserAdded) {
+        const entry = ensureEditableEdits(activeViewId).added.find((it) => it.id === scId);
         if (entry) { entry.x = cx; entry.z = cz; }
       } else {
+        const ed = ensureEditableEdits(activeViewId);
         ed.moved[scId] = { ...(ed.moved[scId] || {}), x: cx, z: cz, yaw: Number(rec.obj.rotation.y.toFixed(3)), sc: Number(rec.obj.scale.x.toFixed(3)) };
       }
       selectSceneryById(scId);
@@ -1965,13 +2032,16 @@
       if (!activeScenery || activeViewId === "plaza") return false;
       const rec = activeScenery.items.get(scId);
       if (!rec) return false;
-      const ed = ensureEditableEdits(activeViewId);
       const ny = Number((rec.obj.rotation.y + dYaw).toFixed(3));
       rec.obj.rotation.y = ny;
-      if (rec.isUserAdded) {
-        const entry = ed.added.find((it) => it.id === scId);
+      if (rec.isPersonal) {
+        const entry = ensurePersonalList(activeViewId).find((it) => it.id === scId);
+        if (entry) entry.yaw = ny;
+      } else if (rec.isUserAdded) {
+        const entry = ensureEditableEdits(activeViewId).added.find((it) => it.id === scId);
         if (entry) entry.yaw = ny;
       } else {
+        const ed = ensureEditableEdits(activeViewId);
         ed.moved[scId] = { ...(ed.moved[scId] || {}), x: Number(rec.obj.position.x.toFixed(2)), z: Number(rec.obj.position.z.toFixed(2)), yaw: ny, sc: Number(rec.obj.scale.x.toFixed(3)) };
       }
       selectSceneryById(scId);
@@ -1981,44 +2051,74 @@
       if (!activeScenery || activeViewId === "plaza") return false;
       const rec = activeScenery.items.get(scId);
       if (!rec) return false;
-      const ed = ensureEditableEdits(activeViewId);
       const ns = Number(Math.max(0.4, Math.min(2.6, rec.obj.scale.x + dScale)).toFixed(2));
       rec.obj.scale.setScalar(ns);
-      if (rec.isUserAdded) {
-        const entry = ed.added.find((it) => it.id === scId);
+      if (rec.isPersonal) {
+        const entry = ensurePersonalList(activeViewId).find((it) => it.id === scId);
+        if (entry) entry.sc = ns;
+      } else if (rec.isUserAdded) {
+        const entry = ensureEditableEdits(activeViewId).added.find((it) => it.id === scId);
         if (entry) entry.sc = ns;
       } else {
+        const ed = ensureEditableEdits(activeViewId);
         ed.moved[scId] = { ...(ed.moved[scId] || {}), x: Number(rec.obj.position.x.toFixed(2)), z: Number(rec.obj.position.z.toFixed(2)), yaw: Number(rec.obj.rotation.y.toFixed(3)), sc: ns };
       }
       selectSceneryById(scId);
       return true;
     };
     const deleteScenery = (scId) => {
-      if (!activeScenery || activeViewId === "plaza") return false;
+      if (!activeScenery || activeViewId === "plaza") return { ok: false };
       const rec = activeScenery.items.get(scId);
-      if (!rec) return false;
-      const ed = ensureEditableEdits(activeViewId);
-      if (rec.isUserAdded) {
+      if (!rec) return { ok: false };
+      const wasPersonal = Boolean(rec.isPersonal);
+      const itemCost = Math.max(0, Math.floor(Number(rec.cost || 0)));
+      if (rec.isPersonal) {
         plazaKit?.unregisterSubtree?.(rec.obj);
         activeScenery.group.remove(rec.obj);
         activeScenery.items.delete(scId);
+        const nextList = ensurePersonalList(activeViewId).filter((it) => it.id !== scId);
+        personalSceneryByDistrict.set(activeViewId, nextList);
+      } else if (rec.isUserAdded) {
+        plazaKit?.unregisterSubtree?.(rec.obj);
+        activeScenery.group.remove(rec.obj);
+        activeScenery.items.delete(scId);
+        const ed = ensureEditableEdits(activeViewId);
         ed.added = ed.added.filter((it) => it.id !== scId);
       } else {
+        const ed = ensureEditableEdits(activeViewId);
         rec.obj.visible = false;
         if (!ed.deleted.includes(scId)) ed.deleted.push(scId);
         delete ed.moved[scId];
       }
       activeScenery.rebuildPickables();
       selBoxHelper.visible = false;
-      return true;
+      return { ok: true, isPersonal: wasPersonal, cost: itemCost };
     };
-    const addSceneryProp = (kind, type, x, z) => {
+    const addSceneryProp = (kind, type, x, z, { isPersonal = false, cost = 0 } = {}) => {
       if (!activeScenery || activeViewId === "plaza") return "";
+      let tx = x, tz = z;
+      if (isPersonal) {
+        const clamped = clampOutsideMainBoard(tx, tz, 5.2);
+        tx = clamped.x;
+        tz = clamped.z;
+      }
+      const cx = Number(tx.toFixed(2)), cz = Number(tz.toFixed(2));
+      if (isPersonal) {
+        const pList = ensurePersonalList(activeViewId);
+        const obj = activeScenery.spawnSceneryAsset(kind, type, 1950 + pList.length * 17);
+        if (!obj) return "";
+        const id = `psc_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+        const cleanCost = Math.max(0, Math.floor(Number(cost || 0)));
+        activeScenery.place(obj, cx, cz, 1, 0, "", 0, { id, isUserAdded: false, isPersonal: true, type, kind, cost: cleanCost });
+        pList.push({ id, type, kind, x: cx, z: cz, yaw: 0, sc: 1, cost: cleanCost });
+        activeScenery.rebuildPickables();
+        selectSceneryById(id);
+        return id;
+      }
       const ed = ensureEditableEdits(activeViewId);
       const obj = activeScenery.spawnSceneryAsset(kind, type, 950 + ed.added.length * 13);
       if (!obj) return "";
       const id = `user_sc_${Date.now()}_${Math.floor(Math.random() * 999)}`;
-      const cx = Number(x.toFixed(2)), cz = Number(z.toFixed(2));
       activeScenery.place(obj, cx, cz, 1, 0, "", 0, { id, isUserAdded: true, type, kind });
       ed.added.push({ id, type, kind, x: cx, z: cz, yaw: 0, sc: 1 });
       activeScenery.rebuildPickables();
@@ -2026,6 +2126,7 @@
       return id;
     };
     const getSceneryEdits = (districtId = activeViewId) => cloneEdits(sceneryEditsByDistrict.get(districtId));
+    const getPersonalScenery = (districtId = activeViewId) => JSON.parse(JSON.stringify(personalSceneryByDistrict.get(districtId) || []));
     const resetSceneryEdits = (districtId = activeViewId) => {
       setDistrictSceneryEdits(districtId, { moved: {}, deleted: [], added: [] });
       selBoxHelper.visible = false;
@@ -2053,6 +2154,10 @@
       tileToWorld,
       worldToTile,
       setDistrictSceneryEdits,
+      setDistrictPersonalScenery,
+      getPersonalScenery,
+      isInsideMainBoard,
+      clampOutsideMainBoard,
       pickSceneryAtRay,
       getSceneryObjById,
       selectSceneryById,
