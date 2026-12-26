@@ -166,7 +166,7 @@ export function renderHudTownPill() {
   const left = Math.max(0, DAILY_BOOST_ROUNDS - (te?.dailyBoost?.used || 0));
   const tax = evalRes?.totalCoinsPerCycle || 0;
   const boostTag = left > 0 ? `<span class="tt-tp-hud-boost">🔥×2(${left})</span>` : "";
-  btn.innerHTML = `📊 城鎮中心 <span class="tt-tp-hud-tax">+${tax}🪙/回</span>${boostTag}`;
+  btn.innerHTML = `<span class="tt-ptb-left">📊 城鎮中心</span><span class="tt-ptb-right"><span class="tt-tp-hud-tax">+${tax}🪙/回</span>${boostTag}</span>`;
 }
 
 function setPlannerFeedback(msg, isErr = false) {

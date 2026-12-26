@@ -86,7 +86,6 @@
       </div>
       <button type="button" id="btnPreviewFullTown" class="tt-pill tt-btn tt-scenic-btn" aria-pressed="false">🌄 欣賞完整小鎮風光</button>
       <button type="button" id="btnSummonSubordinates" data-summon-me="1" class="tt-pill tt-btn tt-summon-btn hidden" title="召喚比自己階級低的鎮民集合">📢 下屬集合</button>
-      <button type="button" id="btnDistHelp" class="tt-info-btn is-compact" data-tt-tip="tt_dist_3d_guide" aria-label="城鎮操作說明" title="查看操作說明">?</button>
     </div>
 
     <!-- Visit Mode Banner (Read-Only Walk) -->
@@ -562,7 +561,10 @@
     <div class="tt-modal-card tt-tp-modal-card">
       <div class="tt-modal-head tt-tp-modal-head">
         <h2 id="townPlannerTitle" class="hand-title">🏗️ 翡翠生態鎮</h2>
-        <button type="button" id="btnCloseTownPlanner" class="tt-icon-btn" aria-label="關閉">✕</button>
+        <div class="tt-tp-head-actions">
+          <button type="button" id="btnDistHelp" class="tt-info-btn" data-tt-tip="tt_dist_3d_guide" aria-label="3D 城鎮操作說明" title="3D 城鎮操作說明">?</button>
+          <button type="button" id="btnCloseTownPlanner" class="tt-icon-btn" aria-label="關閉">✕</button>
+        </div>
       </div>
       <div id="townPlannerSummary" class="tt-tp-summary"></div>
       <div id="townCenterQuickBar" class="tt-tc-quick-bar" aria-label="小鎮常用功能">
