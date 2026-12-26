@@ -2423,6 +2423,7 @@ async function mountTown(visitTown = null) {
     defaultPerfProfiles: townSettings?.perfProfiles || getCachedTownSettings()?.perfProfiles || null,
     propPriceMap,
     propRentMap: {},
+    singleBuildTypes: Object.keys(BUILDING_RENT_MAP),
     playerSpeed: 8.8,
     timeOfDay: TIME_MODES[timeIdx],
     defaultSceneEdits,
@@ -2435,11 +2436,10 @@ async function mountTown(visitTown = null) {
     },
     onRequestBuyProp: (type, def) => {
       if (isVisiting) return false;
-      // 經濟紅線：金幣不可直接購買核心機能建築，需於「知識城鎮」以原料＋學科規則建造！
-      if (BUILDING_RENT_MAP[type]) {
+      if (BUILDING_RENT_MAP[type] && countUserBusinessBuilding(type, profile) >= 1) {
         const nm = BUILDING_RENT_MAP[type].nameZh || def?.label || type;
-        showToast(`🏗️ 核心建築「${nm}」不可用金幣直購！請前往「知識城鎮」用學科原料建造！`, 3400);
-        return { ok: false, error: `核心建築不可用金幣直購，請至「知識城鎮」以原料建造！` };
+        showToast(`🏠 每種營業建築限蓋 1 間，你已經有「${nm}」囉！`, 3000);
+        return { ok: false, error: `每種營業建築限蓋 1 間，你已經有「${nm}」囉！` };
       }
       if (isAdmin) {
         showToast(`🛠️ 管理員免金幣擺放 ${def?.label || type}！可拖曳擺放，按「完成離開」返回`);
@@ -4697,19 +4697,20 @@ function openDecorModal(typed = "") {
   const modal = $("decorModal");
   const grid = $("decorGrid");
   modal.classList.remove("hidden");
-  $("decorCoinsBanner").textContent = `🪙 目前金幣：${profile.coins || 0}（本商店僅售裝飾與照明道具）`;
+  $("decorCoinsBanner").textContent = `🪙 目前金幣：${profile.coins || 0}（營業建築每種限蓋 1 間，可巡店採集原料）`;
   const norm = String(typed || "").trim();
-  // 經濟紅線：金幣商店僅開放裝飾、植栽與照明，核心機能建築皆由「知識城鎮」原料＋規則建造！
-  const pureDecorItems = DECOR_SHOP_ITEMS.filter((d) => !BUILDING_RENT_MAP[d.type]);
-  grid.innerHTML = pureDecorItems.map((d) => {
+  grid.innerHTML = DECOR_SHOP_ITEMS.map((d) => {
     const isMatch = norm && d.nameZh.startsWith(norm);
+    const isBiz = Boolean(BUILDING_RENT_MAP[d.type]);
+    const ownedBiz = isBiz && countUserBusinessBuilding(d.type, profile) >= 1;
     const lightTag = d.lightDesc ? `<span class="tt-decor-light-tag">${escapeHtml(d.lightDesc)}</span>` : "";
+    const bizTag = isBiz ? `<span class="tt-decor-light-tag">${ownedBiz ? "已蓋 1/1" : "限 1 間・巡店"}</span>` : "";
     return `
-      <div class="tt-decor-card ${isMatch ? "is-match" : ""}">
+      <div class="tt-decor-card ${isMatch ? "is-match" : ""}${ownedBiz ? " is-owned" : ""}">
         <span class="tt-decor-ico">${d.emoji}</span>
         <strong>${escapeHtml(d.nameZh)}</strong>
-        ${lightTag}
-        <span class="tt-decor-price">🪙 ${d.price}</span>
+        ${lightTag}${bizTag}
+        <span class="tt-decor-price">${ownedBiz ? "已擁有" : `🪙 ${d.price}`}</span>
       </div>
     `;
   }).join("");
@@ -4726,8 +4727,8 @@ async function handleDecorTypingSubmit(rawValue) {
     fb.classList.add("is-err");
     return;
   }
-  if (BUILDING_RENT_MAP[item.type]) {
-    fb.textContent = `🏗️ 「${item.nameZh}」屬於核心機能建築，不可用金幣直購！請到「🏗️ 知識城鎮」用原料建造！`;
+  if (BUILDING_RENT_MAP[item.type] && countUserBusinessBuilding(item.type, profile) >= 1) {
+    fb.textContent = `🏠 每種營業建築限蓋 1 間，你已經有「${item.nameZh}」囉！`;
     fb.classList.add("is-err");
     return;
   }

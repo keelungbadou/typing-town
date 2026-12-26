@@ -8310,6 +8310,7 @@
       if (edPaletteEl) {
         const priceMap = opts.propPriceMap || {};
         const rentMap = opts.propRentMap || {};
+        const singleSet = new Set(Array.isArray(opts.singleBuildTypes) ? opts.singleBuildTypes : []);
         const isFree = !isGameMode && Boolean(opts.isEditorFree);
         const LAMP_ORDER = { lamp: 0, hangLantern: 1 };
         const entries = Object.entries(PROP_CATALOG)
@@ -8321,7 +8322,8 @@
           const name = parts.slice(1).join(" ") || def.label;
           const price = Number(priceMap[type] || 80);
           const ri = rentMap[type];
-          const ownedBiz = Boolean(ri && Array.isArray(sceneEdits.added) && sceneEdits.added.some((a) => a && a.type === type && !(a.adminOnly && keepOnlyCore)));
+          const isSingle = Boolean(ri || singleSet.has(type));
+          const ownedBiz = Boolean(isSingle && Array.isArray(sceneEdits.added) && sceneEdits.added.some((a) => a && a.type === type && !(a.adminOnly && keepOnlyCore)));
           const priceTag = ownedBiz
             ? `<span class="plaza-ed-price">已蓋 1/1</span>`
             : (isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`);
@@ -8776,6 +8778,7 @@
           }
         }
         addPropFromCatalog(type);
+        renderEditorPalette();
         setEdFb(`✅ 已擺放「${nm}」！雙擊可拖曳移動。`);
       });
       if (edTypeInput) {
@@ -8869,6 +8872,7 @@
             }
           }
           addPropFromCatalog(type);
+          renderEditorPalette();
           edTypeInput.value = "";
           highlightEdMatches("");
           setEdFb(`✅ 已擺放「${hitName}」！雙擊可拖曳移動。`);
