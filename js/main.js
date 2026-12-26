@@ -76,6 +76,9 @@ import {
   ensureTownEngineDefaults,
   getActiveDistrictAndState,
   getActiveBuffs,
+  getCurrentSeason,
+  getActiveTitleObj,
+  syncUnlockedTitles,
   pickHarvestMaterialPrompt,
   settleTypingHarvestAndTaxCycle,
 } from "./town_economy.js";
@@ -116,6 +119,7 @@ let godzillaTimer = 0;
 let godzillaSecLeft = 0;
 let godzillaChant = "";
 let godzillaChantLang = "zh";
+let godzillaMistakes = 0;
 let townSettings = {
   classLangMode: "free",
   sandboxes: { enabled: false, unassignedMode: "own_class", groups: [] },
@@ -444,10 +448,11 @@ function renderHud() {
   if (!profile) return;
   const rank = getPlayerStanding(profile.uid);
   const { level } = calcLevelFromXp(profile.xp);
-  $("hudRankIcon").textContent = rank.icon;
+  const activeTitle = getActiveTitleObj(profile);
+  $("hudRankIcon").textContent = activeTitle?.icon || rank.icon;
   const hudLabel = getPlayerNickname(profile);
   $("hudName").textContent = isGuestProfile(profile) ? `${hudLabel} (試玩)` : hudLabel;
-  $("hudLevel").textContent = `Lv.${level} ${rank.title}`;
+  $("hudLevel").textContent = `Lv.${level} ${activeTitle?.name || rank.title}`;
   $("hudXp").textContent = `${profile.xp || 0} XP`;
   $("hudCoins").textContent = `🪙 ${profile.coins || 0}`;
   $("hudEnergy").textContent = `⚡ ${profile.energy}/${profile.maxEnergy}`;
@@ -694,6 +699,7 @@ function startGodzillaMinigame() {
   godzillaChantLang = (mode === "en_only" || Math.random() < enRatio) ? "en" : "zh";
   const pool = godzillaChantLang === "en" ? GODZILLA_CHANTS_EN : GODZILLA_CHANTS;
   godzillaChant = pool[Math.floor(Math.random() * pool.length)] || (godzillaChantLang === "en" ? "Go home monster" : "吉古拉快回家");
+  godzillaMistakes = 0;
   const slowFactor = 1 + Math.max(0, Number(getActiveBuffs(profile).slowTimer || 0));
   godzillaSecLeft = Math.round(45 * slowFactor);
   const gzTarget = $("godzillaTarget");
@@ -732,6 +738,7 @@ async function handleGodzillaSubmit(rawVal) {
   const val = String(rawVal || "").trim();
   if (!val || !godzillaChant) return;
   if (normalizeText(val, { loose: true, lang: godzillaChantLang }) !== normalizeText(godzillaChant, { loose: true, lang: godzillaChantLang })) {
+    godzillaMistakes += 1;
     $("godzillaFeedback").textContent = `差一點點喔！請打出「${godzillaChant}」`;
     $("godzillaFeedback").classList.add("is-err");
     return;
@@ -743,7 +750,7 @@ async function handleGodzillaSubmit(rawVal) {
   plaza?.resolveGodzilla?.(true);
   const harvest = settleTypingHarvestAndTaxCycle(profile, {
     isExact: true,
-    isZeroMistake: true,
+    isZeroMistake: godzillaMistakes === 0,
     lang: godzillaChantLang,
     combo: profile.combo || 0,
     difficulty: 3,
@@ -1749,9 +1756,11 @@ function handleDailyCheckIn() {
   profile.lastCheckInDate = today;
   const bonus = Math.min(80, 20 + profile.streakDays * 10);
   profile.coins = (profile.coins || 0) + bonus;
+  const newTitles = syncUnlockedTitles(profile);
   saveProfile(profile);
   renderHud();
-  setTimeout(() => showToast(`🎁 每日簽到（連續第 ${profile.streakDays} 天）！獲得 +${bonus} 🪙 金幣！`, 4500), 900);
+  const titleNote = newTitles?.length ? ` 🏷️ 解鎖稱號：${newTitles.map((t) => `${t.icon}${t.name}`).join("、")}！` : "";
+  setTimeout(() => showToast(`🎁 每日簽到（連續第 ${profile.streakDays} 天）！獲得 +${bonus} 🪙 金幣！${titleNote}`, 4800), 900);
 }
 
 function syncAdminFpsMeter() {
@@ -5975,8 +5984,32 @@ async function startLoading3DBench(currentProfile) {
   return handle;
 }
 
+let _seasonalFxAppliedKey = "";
+function applySeasonalAtmosphere() {
+  const season = getCurrentSeason();
+  if (!season || _seasonalFxAppliedKey === season.id) return;
+  _seasonalFxAppliedKey = season.id;
+  const plazaEl = $("plazaMount");
+  if (plazaEl && season.filterCss) plazaEl.style.filter = season.filterCss;
+  const fxLayer = $("seasonalFxLayer");
+  if (fxLayer) {
+    fxLayer.dataset.season = season.id;
+    const ch = season.particleChar || "✨";
+    const items = [];
+    for (let i = 0; i < 12; i++) {
+      const left = ((i * 8.3 + 3) % 96).toFixed(1);
+      const dur = (10 + (i % 5) * 2.4).toFixed(1);
+      const delay = (-(i * 1.35)).toFixed(1);
+      const size = (0.78 + (i % 3) * 0.2).toFixed(2);
+      items.push(`<span class="tt-sfx-p" style="left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s;font-size:${size}rem;">${ch}</span>`);
+    }
+    fxLayer.innerHTML = items.join("");
+  }
+}
+
 async function enterTownWithProfile(p) {
   await loadAllDistricts(["science_ecosystem_v1"]).catch(() => []);
+  applySeasonalAtmosphere();
   profile = ensureProfileDefaults(p);
   const riverExitPenalty = applyRiverExitPenaltyIfNeeded(profile);
   const principalExitPenalty = applyPrincipalExitPenaltyIfNeeded(profile);
@@ -7064,6 +7097,12 @@ function bindEvents() {
   $("btnRewardPlanner")?.addEventListener("click", () => openPlannerGuarded("grid"));
   initTownPlannerUI({
     getProfile: () => profile,
+    getPlayerNickname: () => getPlayerNickname(profile),
+    getEffectiveGrade: () => getEffectiveGrade(profile),
+    openWardrobe: () => {
+      closeTownPlannerModal();
+      openWardrobeModal();
+    },
     saveProfile,
     renderHud,
     showToast,

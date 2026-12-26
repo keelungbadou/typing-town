@@ -4974,6 +4974,7 @@ body.zhuyin-on .tt-goal-chars.is-long {
   min-width: 165px;
   flex: 1 1 175px;
 }
+.tt-tp-modal-head { flex-shrink: 0; }
 .tt-tp-modal-head h2 {
   display: inline-flex;
   align-items: center;
@@ -4998,7 +4999,9 @@ body.zhuyin-on .tt-goal-chars.is-long {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 8px 0;
+  flex-shrink: 0;
 }
+.tt-tp-modal-card > .tt-feedback { flex-shrink: 0; }
 .tt-tp-stat {
   padding: 7px 10px;
   border-radius: 12px;
@@ -5029,19 +5032,21 @@ body.zhuyin-on .tt-goal-chars.is-long {
 .tt-tp-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   margin-bottom: 10px;
   padding-bottom: 8px;
   border-bottom: 1.5px solid rgba(154, 128, 96, 0.25);
+  flex-shrink: 0;
 }
 .tt-tp-tab {
-  padding: 6px 12px;
+  padding: 5px 10px;
   border-radius: 999px;
   border: 1.5px solid rgba(154, 128, 96, 0.34);
   background: rgba(255, 253, 248, 0.85);
   color: #5b4c3d;
-  font-size: 0.84rem;
+  font-size: 0.81rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -5578,7 +5583,10 @@ body.zhuyin-on .tt-grid-rare-tag,
 body.zhuyin-on .tt-grid-hint-tag,
 body.zhuyin-on .tt-tech-inline-lock,
 body.zhuyin-on .tt-tech-inline-done,
-body.zhuyin-on .tt-tp-tier-tag {
+body.zhuyin-on .tt-tp-tier-tag,
+body.zhuyin-on .tt-ev-mult-pill,
+body.zhuyin-on .tt-ev-risk-badge,
+body.zhuyin-on .tt-ev-ladder-step {
   font-family: 'Noto Sans TC', system-ui, sans-serif !important;
 }
 .tt-grid-cell:focus-visible,
@@ -5890,14 +5898,32 @@ body.zhuyin-on .tt-tp-tier-tag {
   .tt-tech-tree { grid-template-columns: 1fr; }
   .tt-tech-arrow { transform: rotate(90deg); margin: -2px auto; }
 }
+@media (max-width: 900px) {
+  .tt-tp-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    padding: 2px 2px 8px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(154, 128, 96, 0.5) transparent;
+  }
+  .tt-tp-tabs::-webkit-scrollbar { height: 4px; }
+  .tt-tp-tabs::-webkit-scrollbar-thumb { background: rgba(154, 128, 96, 0.5); border-radius: 999px; }
+  .tt-tp-tab { flex-shrink: 0; white-space: nowrap; scroll-snap-align: start; }
+}
 @media (max-width: 860px) {
   .tt-tp-grid-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 780px) {
+  .tt-tp-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
   #townPlannerModal { padding: 6px; }
   .tt-tp-modal-card { padding: 12px 10px; border-radius: 16px; max-height: 94dvh; }
-  .tt-tp-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 6px; margin-bottom: 8px; }
-  .tt-tp-tab { flex-shrink: 0; white-space: nowrap; padding: 5px 10px; font-size: 0.8rem; }
+  .tt-tp-tabs { padding-bottom: 6px; margin-bottom: 8px; }
+  .tt-tp-tab { padding: 5px 10px; font-size: 0.79rem; }
   .tt-tp-grid-wrap { padding: 5px; border-radius: 12px; }
   .tt-tp-grid { gap: 3px; }
   .tt-grid-cell { border-radius: 7px; }
@@ -5905,6 +5931,356 @@ body.zhuyin-on .tt-tp-tier-tag {
   .tt-grid-cell.is-inactive-bld:hover .tt-grid-err-bubble,
   .tt-grid-cell.is-inactive-bld:focus-visible .tt-grid-err-bubble,
   .tt-grid-cell.is-inactive-bld.is-selected .tt-grid-err-bubble { display: none; }
+}
+
+/* === Phase 3: 升星外觀、季節濾鏡與飄落粒子、商船委託探險、圖鑑與小鎮名片 === */
+.tt-seasonal-fx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 4;
+}
+.tt-sfx-p {
+  position: absolute;
+  top: -32px;
+  opacity: 0.72;
+  user-select: none;
+  animation: ttSeasonFall 12s linear infinite;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.16));
+}
+@keyframes ttSeasonFall {
+  0% { transform: translate3d(0, -10px, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.75; }
+  85% { opacity: 0.65; }
+  100% { transform: translate3d(38px, 104vh, 0) rotate(220deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-seasonal-fx { display: none !important; }
+}
+/* 建築升星外觀（Lv.2 → Lv.5 漸進華麗） */
+.tt-grid-cell.is-active-bld.tt-star-lv-2 { border-color: #9e7b47; }
+.tt-grid-cell.is-active-bld.tt-star-lv-3 { border: 2px solid #2b8a63; box-shadow: inset 0 0 0 1px rgba(43, 138, 99, 0.35); }
+.tt-grid-cell.is-active-bld.tt-star-lv-4 { border: 2px solid #d4931d; box-shadow: inset 0 0 8px rgba(242, 186, 56, 0.42); }
+.tt-grid-cell.is-active-bld.tt-star-lv-5 {
+  border: 2px solid #e09612;
+  box-shadow: inset 0 0 12px rgba(255, 206, 74, 0.58), 0 0 8px rgba(224, 150, 18, 0.35);
+}
+.tt-grid-cell.tt-star-lv-4 .tt-grid-star-pill,
+.tt-grid-cell.tt-star-lv-5 .tt-grid-star-pill {
+  background: linear-gradient(135deg, #8e4e06, #b3670a);
+  color: #fffdf4;
+}
+/* 季節限定城鎮皮膚外框 */
+.tt-tp-grid-wrap.tt-skin-skin_spring_sakura {
+  background: linear-gradient(180deg, #fceef2 0%, #f5dde4 100%);
+  border-color: #df8fa7;
+}
+.tt-tp-grid-wrap.tt-skin-skin_summer_festival {
+  background: linear-gradient(180deg, #fff4df 0%, #f7dfb8 100%);
+  border-color: #d9822b;
+}
+.tt-tp-grid-wrap.tt-skin-skin_autumn_pumpkin {
+  background: linear-gradient(180deg, #fae9d7 0%, #efd2b5 100%);
+  border-color: #c76b2d;
+}
+.tt-tp-grid-wrap.tt-skin-skin_winter_snow {
+  background: linear-gradient(180deg, #ecf5fb 0%, #d8e8f3 100%);
+  border-color: #7ca8c7;
+}
+.tt-tp-upgrade-box {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #fffaf0 0%, #f9eed8 100%);
+  border: 1.5px solid rgba(206, 150, 44, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tt-tp-up-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: #6f450e;
+}
+.tt-tp-max-star-badge {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #fff5d6, #fae4a6);
+  border: 1.5px solid #d4961e;
+  color: #754708;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-align: center;
+}
+/* === 商船、委託、探險與季節活動 === */
+.tt-ev-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.tt-ev-card {
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.96);
+  border: 1.5px solid rgba(154, 128, 96, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tt-ev-card.is-merchant { border-color: rgba(45, 118, 138, 0.42); background: linear-gradient(145deg, #f8fcfd 0%, #f4efe2 100%); }
+.tt-ev-card.is-expedition { border-color: rgba(188, 116, 36, 0.45); background: linear-gradient(145deg, #fffaf0 0%, #f6ead6 100%); }
+.tt-ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.tt-ev-head > div { flex: 1 1 150px; min-width: 0; }
+.tt-ev-head > .tt-badge { flex-shrink: 0; white-space: nowrap; margin-left: auto; }
+.tt-ev-head h3 { margin: 0; font-size: 0.94rem; color: #244538; }
+.tt-ev-head small { color: #645749; font-size: 0.74rem; }
+.tt-ev-mult-pill {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #b85808;
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.tt-ev-deal-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px dashed rgba(45, 118, 90, 0.34);
+}
+.tt-ev-deal-info { flex: 1 1 130px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.82rem; }
+.tt-ev-exp-ladder { display: flex; flex-wrap: wrap; gap: 4px; }
+.tt-ev-ladder-step {
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(176, 132, 72, 0.32);
+  font-size: 0.71rem;
+  color: #5b4322;
+}
+.tt-ev-comm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.tt-ev-comm-card {
+  padding: 10px 11px;
+  border-radius: 13px;
+  background: rgba(255, 253, 248, 0.96);
+  border: 1.5px solid rgba(154, 128, 96, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tt-ev-comm-card.is-low { border-color: rgba(45, 138, 94, 0.45); }
+.tt-ev-comm-card.is-mid { border-color: rgba(212, 138, 32, 0.5); }
+.tt-ev-comm-card.is-high { border-color: rgba(204, 68, 56, 0.52); background: #fffaf8; }
+.tt-ev-comm-card.is-done { opacity: 0.68; }
+.tt-ev-comm-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.88rem; }
+.tt-ev-risk-badge { padding: 1px 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; }
+.tt-ev-risk-badge.is-low { background: #e3f5eb; color: #1d6245; }
+.tt-ev-risk-badge.is-mid { background: #fef1d8; color: #8c520d; }
+.tt-ev-risk-badge.is-high { background: #fdeae7; color: #9c251c; }
+.tt-ev-comm-desc { margin: 0; font-size: 0.77rem; color: #5b4e40; line-height: 1.4; flex: 1; }
+.tt-ev-comm-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.72rem; color: #475a51; font-weight: 700; }
+.tt-ev-comm-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding-top: 4px; border-top: 1px dashed rgba(154, 128, 96, 0.25); }
+.tt-ev-comm-reward { font-size: 0.75rem; font-weight: 800; color: #275d47; }
+/* 限時挑戰卡 */
+.tt-ev-challenge-card {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #fffdf8 0%, #f8efe0 100%);
+  border: 2px solid #c99238;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tt-ev-chal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.tt-ev-chal-head h3 { margin: 0; font-size: 1rem; color: #244538; }
+.tt-ev-chal-sub { font-size: 0.78rem; font-weight: 700; color: #23694e; }
+.tt-ev-chal-concept { font-size: 0.8rem; color: #55483a; background: rgba(45, 118, 90, 0.08); padding: 6px 10px; border-radius: 10px; }
+.tt-ev-chal-target {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff;
+  border: 2px dashed #4a8b70;
+  font-size: 1.18rem;
+  font-weight: 900;
+  color: #1f4436;
+  text-align: center;
+  letter-spacing: 0.04em;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tt-ev-pot-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #eef8f1;
+  border: 1.5px solid rgba(45, 118, 90, 0.4);
+  font-size: 0.88rem;
+  color: #1d543e;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tt-ev-next-preview {
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: #fff4e8;
+  border: 1.5px dashed rgba(204, 102, 36, 0.5);
+  font-size: 0.82rem;
+  color: #7a3c12;
+  line-height: 1.45;
+}
+.tt-ev-choice-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.tt-ev-choice-btns > button { flex: 1 1 200px; }
+.tt-gz-timer.is-urgent { background: #c93b2f !important; color: #fff !important; }
+/* 季節限定商店 */
+.tt-ev-season-box {
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fffdf8 0%, #f9eff2 100%);
+  border: 1.5px solid rgba(186, 126, 148, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.tt-ev-season-hero { display: flex; align-items: center; gap: 10px; }
+.tt-ev-season-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tt-ev-season-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1.5px solid rgba(154, 128, 96, 0.28);
+}
+.tt-ev-season-ico { font-size: 1.5rem; flex-shrink: 0; }
+.tt-ev-season-meta { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.82rem; }
+.tt-ev-season-meta small { font-size: 0.72rem; color: #675a4c; }
+.tt-ev-skin-closet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(255, 253, 248, 0.92);
+  border: 1px dashed rgba(154, 128, 96, 0.42);
+}
+.tt-ev-skin-closet-lbl { font-size: 0.76rem; font-weight: 800; color: #4e4234; }
+/* === 全圖鑑、稱號與小鎮名片 === */
+.tt-codex-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f4faf6 0%, #fcf4e2 100%);
+  border: 1.5px solid rgba(45, 118, 90, 0.35);
+}
+.tt-codex-bar { height: 10px; border-radius: 999px; background: rgba(45, 118, 90, 0.14); overflow: hidden; margin-top: 5px; }
+.tt-codex-fill { height: 100%; background: linear-gradient(90deg, #3c8f6c, #e2a22a); border-radius: 999px; transition: width 0.25s ease; }
+.tt-codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.tt-codex-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 253, 248, 0.96);
+  border: 1.5px solid rgba(45, 118, 90, 0.34);
+}
+.tt-codex-card.is-locked { background: #f2ede2; border-style: dashed; border-color: rgba(154, 128, 96, 0.4); opacity: 0.86; }
+.tt-codex-terr-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+.tt-codex-meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; }
+.tt-codex-meta span { font-size: 0.73rem; color: #5c5042; line-height: 1.38; }
+.tt-codex-sets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.tt-codex-set-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: rgba(255, 253, 248, 0.95);
+  border: 1.5px solid rgba(154, 128, 96, 0.32);
+}
+.tt-codex-set-card.is-done { border-color: #d4961e; background: #fff9e8; }
+.tt-codex-set-card > .tt-badge { flex-shrink: 0; white-space: nowrap; }
+.tt-codex-set-card strong { display: block; font-size: 0.84rem; color: #2a473a; }
+.tt-codex-set-card small { font-size: 0.72rem; color: #675a4c; }
+.tt-titles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.tt-title-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 253, 248, 0.96);
+  border: 1.5px solid rgba(154, 128, 96, 0.3);
+}
+.tt-title-card > button { flex-shrink: 0; white-space: nowrap; }
+.tt-title-card.is-equipped { border-color: #2d765a; background: #edf8f2; }
+.tt-title-card.is-locked { opacity: 0.72; background: #f3eee3; }
+.tt-title-meta { min-width: 0; }
+.tt-title-meta strong { display: block; font-size: 0.83rem; color: #244538; }
+.tt-title-meta small { font-size: 0.71rem; color: #6a5d4f; }
+.tt-card-studio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 252, 245, 0.9);
+  border: 1.5px dashed rgba(154, 128, 96, 0.45);
+}
+.tt-calling-card-canvas {
+  width: 100%;
+  max-width: 660px;
+  height: auto;
+  border-radius: 16px;
+  box-shadow: 0 8px 22px rgba(74, 56, 30, 0.16);
+}
+.tt-card-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+@media (max-width: 780px) {
+  .tt-ev-grid-2, .tt-ev-comm-grid, .tt-ev-season-list, .tt-codex-sets { grid-template-columns: 1fr; }
 }
 .tt-train-bar {
   width: 100%;

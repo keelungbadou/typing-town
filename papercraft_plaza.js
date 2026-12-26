@@ -14838,8 +14838,112 @@
     if (overlay.isConnected) drawPreview();
   }
 
+  async function renderPaperDollToCanvas(ctx, config, { cx = 140, baseY = 300, scale = 56 } = {}) {
+    if (!ctx) return false;
+    try {
+      const atlases = await loadWatercolorAtlases();
+      if (!atlases || typeof atlases !== "object") return false;
+      const isImgReady = (im) => Boolean(im && (im.naturalWidth || im.width) > 0 && (im.naturalHeight || im.height) > 0);
+      const cfg = (config && typeof config === "object") ? config : {};
+      const findItem = (cat, id) => {
+        const list = PAPERCRAFT_WARDROBE?.[cat];
+        if (!Array.isArray(list)) return null;
+        return list.find((x) => x.id === id) || null;
+      };
+      const faceIt   = findItem("face", cfg.face)     || PAPERCRAFT_WARDROBE.face[0];
+      const hairIt   = cfg.hair === "none" ? null : (findItem("hair", cfg.hair) || findItem("hair", "h_0"));
+      const outfitIt = findItem("outfit", cfg.outfit) || PAPERCRAFT_WARDROBE.outfit[0];
+      const legsIt   = findItem("legs", cfg.legs)     || PAPERCRAFT_WARDROBE.legs[0];
+      const hatIt    = findItem("hat", cfg.hat);
+      const propIt   = findItem("prop", cfg.prop);
+      const backIt   = findItem("back", cfg.back);
+
+      // 確認核心部位圖集皆已真實載入，否則回傳 false 觸發名片優雅降級繪製（絕不畫出空白或殘缺角色）
+      if (
+        !faceIt || !outfitIt || !legsIt ||
+        !isImgReady(atlases[faceIt.atlas]) ||
+        !isImgReady(atlases[outfitIt.atlas || "outfits"]) ||
+        !isImgReady(atlases[legsIt.atlas || "legs"])
+      ) {
+        return false;
+      }
+
+      const hairAtlas = (hairIt && hairIt.atlas && hairIt.cell != null) ? hairIt.atlas : "hairs";
+      const hairCell  = (hairIt && hairIt.atlas && hairIt.cell != null) ? hairIt.cell : -1;
+      const propAtlas = (propIt && propIt.atlas && propIt.cell != null) ? propIt.atlas : "props";
+      const propCell  = (propIt && propIt.atlas && propIt.cell != null) ? propIt.cell : 0;
+      const hatAtlas  = (hatIt && hatIt.atlas && hatIt.cell != null) ? hatIt.atlas : "hats";
+      const hatCell   = (hatIt && hatIt.atlas && hatIt.cell != null) ? hatIt.cell : -1;
+      const backAtlas = (backIt && backIt.atlas && backIt.cell != null) ? backIt.atlas : "props";
+      const backCell  = (backIt && backIt.atlas && backIt.cell != null) ? backIt.cell : -1;
+      const hairSplit = hairAtlasSplit(hairAtlas);
+      const safeTuning = cfg.tuning && typeof sanitizePaperDollTuning === "function"
+        ? sanitizePaperDollTuning(cfg.tuning)
+        : null;
+      const L = computeDollLayout({
+        faceAtlas: faceIt.atlas, faceCell: faceIt.cell,
+        hairAtlas, hairCell,
+        outfitAtlas: outfitIt.atlas || "outfits", outfitCell: outfitIt.cell,
+        legsAtlas: legsIt.atlas || "legs", legsCell: legsIt.cell,
+        hatAtlas, hatCell, propAtlas, propCell, backAtlas, backCell,
+        tuning: safeTuning,
+      });
+      const { zMap } = getDollLayerZMap(cfg.layerOrder || null, Boolean(L.back?.isFront));
+      const S = Number(scale) || 56;
+      const drawCell = (atlasKey, cellIdx, midX, midY, dw, dh) => {
+        const img = atlases[atlasKey];
+        if (!isImgReady(img) || cellIdx == null || cellIdx < 0) return;
+        const cellW = Math.round((img.naturalWidth || img.width || 1024) / 4);
+        const cellH = Math.round((img.naturalHeight || img.height || 1024) / 4);
+        const row = Math.floor(cellIdx / 4);
+        const col = cellIdx % 4;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, col * cellW, row * cellH, cellW, cellH, midX - dw / 2, midY - dh / 2, dw, dh);
+      };
+      const ops = [];
+      if (L.hair && hairCell >= 0) ops.push({ z: zMap.hairs_back, draw: () => drawCell(hairSplit.back, hairCell, cx + L.hair.x * S, baseY - L.hair.y * S, L.hair.w * S, L.hair.h * S) });
+      if (L.back) ops.push({ z: zMap.back, draw: () => drawCell(backAtlas, backCell, cx + L.back.x * S, baseY - L.back.y * S, L.back.w * S, L.back.h * S) });
+      ops.push({ z: zMap.legs, draw: () => drawCell(legsIt.atlas || "legs", legsIt.cell, cx + L.leg.x * S, baseY - L.leg.y * S, L.leg.w * S, L.leg.h * S) });
+      ops.push({
+        z: zMap.hands,
+        draw: () => {
+          const hImg = atlases.hands;
+          if (!isImgReady(hImg)) return;
+          const hCellW = Math.round((hImg.naturalWidth || hImg.width || 512) / 2);
+          const hHalfW = Math.round(hCellW / 2);
+          const hCellH = Math.round(hImg.naturalHeight || hImg.height || 256);
+          const hw = L.hand.w * S, hh = L.hand.h * S;
+          ctx.drawImage(hImg, L.hand.type * hCellW, 0, hHalfW, hCellH, cx + L.lCuff.x * S - hw / 2, baseY - L.hand.lY * S - hh / 2, hw, hh);
+          ctx.drawImage(hImg, L.hand.type * hCellW + hHalfW, 0, hHalfW, hCellH, cx + L.rCuff.x * S - hw / 2, baseY - L.hand.rY * S - hh / 2, hw, hh);
+        },
+      });
+      ops.push({ z: zMap.outfit, draw: () => drawCell(outfitIt.atlas || "outfits", outfitIt.cell, cx + L.out.x * S, baseY - L.out.y * S, L.out.w * S, L.out.h * S) });
+      ops.push({
+        z: zMap.neck,
+        draw: () => {
+          if (!isImgReady(atlases.neck)) return;
+          const nw = L.neck.w * S, nh = L.neck.h * S;
+          ctx.drawImage(atlases.neck, cx + L.neck.x * S - nw / 2, baseY - L.neck.y * S - nh / 2, nw, nh);
+        },
+      });
+      ops.push({ z: zMap.prop, draw: () => drawCell(propAtlas, propCell, cx + L.prop.x * S, baseY - L.prop.y * S, L.prop.w * S, L.prop.h * S) });
+      ops.push({ z: zMap.face, draw: () => drawCell(faceIt.atlas, faceIt.cell, cx + L.face.x * S, baseY - L.face.y * S, L.face.w * S, L.face.h * S) });
+      if (L.hair && hairCell >= 0) ops.push({ z: zMap.hair, draw: () => drawCell(hairSplit.front, hairCell, cx + L.hair.x * S, baseY - L.hair.y * S, L.hair.w * S, L.hair.h * S) });
+      if (L.hat) ops.push({ z: zMap.hat, draw: () => drawCell(hatAtlas, hatCell, cx + L.hat.x * S, baseY - L.hat.y * S, L.hat.w * S, L.hat.h * S) });
+      ops.sort((a, b) => a.z - b.z);
+      ctx.save();
+      ops.forEach((op) => op.draw());
+      ctx.restore();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   global.PAPERCRAFT_WARDROBE = PAPERCRAFT_WARDROBE;
   global.openPaperDollWardrobe = openPaperDollWardrobe;
+  global.renderPaperDollToCanvas = renderPaperDollToCanvas;
   global.PAPERCRAFT_RANK_META = OCCUPATIONS;
   global.preloadPapercraftPlaza = preloadPapercraftPlaza;
   global.mountPapercraftMiiPlaza = mountPapercraftMiiPlaza;
