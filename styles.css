@@ -8718,7 +8718,7 @@ body.zhuyin-on.tt-body #btnOpenTownPlanner * {
   max-width: none !important;
   min-height: 0 !important;
   height: auto !important;
-  padding: 6px 26px 6px 8px !important;
+  padding: 6px 10px 6px 8px !important;
   border-radius: 12px !important;
   white-space: nowrap !important;
 }
@@ -8847,4 +8847,365 @@ body.zhuyin-on.tt-body #btnOpenTownPlanner * {
   }
   .tt-dist-view-info small { display: none; }
   .tt-wm-btn-pair { grid-template-columns: 1fr; }
+}
+
+/* === Dock Scenery Header Presets & Empty Hint Collapse === */
+#plazaEditorDock .plaza-ed-btn.is-primary {
+  background: linear-gradient(135deg, #2d765a 0%, #1f5c45 100%);
+  border-color: #1f5c45;
+  color: #fffdf7;
+  font-weight: 800;
+}
+#plazaEditorDock .plaza-ed-btn.is-primary:hover {
+  filter: brightness(1.06);
+}
+#plazaEditorDock #plazaEdTypingFb:empty {
+  display: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+}
+.plaza-ed-hover-lbl,
+#townPlannerModal [data-tt-tip]:not(button):not(a):not([role="button"]),
+#plazaEditorDock [data-tt-tip]:not(button):not(a) {
+  cursor: help;
+}
+
+/* === Town Center Hierarchy: Primary Actions vs Secondary Underline Tabs === */
+#townCenterQuickBar #btnDecor {
+  background: linear-gradient(135deg, #2d765a 0%, #1f5c45 100%) !important;
+  border-color: #1e5640 !important;
+  color: #fffdf7 !important;
+  font-weight: 800 !important;
+  box-shadow: 0 2px 8px rgba(31, 92, 69, 0.24);
+}
+#townCenterQuickBar #btnDecor:hover {
+  filter: brightness(1.06);
+}
+#townPlannerTabs.tt-tp-tabs {
+  gap: 2px;
+  padding-bottom: 0;
+  margin-bottom: 12px;
+  border-bottom: 2px solid rgba(154, 128, 96, 0.22);
+}
+#townPlannerTabs .tt-tp-tab {
+  border: 0;
+  border-bottom: 2.5px solid transparent;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  color: #6b5a46;
+  padding: 7px 12px 8px;
+  margin-bottom: -2px;
+  font-size: 0.83rem;
+}
+#townPlannerTabs .tt-tp-tab:hover {
+  background: rgba(45, 118, 90, 0.08);
+  color: #215240;
+}
+#townPlannerTabs .tt-tp-tab.active {
+  background: rgba(45, 118, 90, 0.11);
+  border-bottom-color: #2d765a;
+  color: #1c4e3b;
+  font-weight: 800;
+}
+
+/* === Town Center Overview: Donuts, Horizontal Tax Bars & Resource Tree === */
+.tt-ov-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.tt-ov-card {
+  background: rgba(255, 253, 248, 0.94);
+  border: 1.5px solid rgba(154, 128, 96, 0.28);
+  border-radius: 16px;
+  padding: 11px 13px;
+  min-width: 0;
+}
+.tt-ov-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.tt-ov-card-head strong {
+  font-size: 0.88rem;
+  color: #244538;
+}
+.tt-ov-sub {
+  font-size: 0.75rem;
+  color: #7c6c58;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tt-ov-empty {
+  font-size: 0.82rem;
+  color: #7c6c58;
+  padding: 12px 8px;
+  text-align: center;
+  border-radius: 12px;
+  background: rgba(244, 238, 224, 0.6);
+}
+.tt-ov-donuts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 11px;
+}
+.tt-donut-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: rgba(246, 241, 230, 0.72);
+  border: 1px solid rgba(154, 128, 96, 0.2);
+}
+.tt-donut-item strong {
+  display: block;
+  font-size: 0.80rem;
+  color: #34291e;
+}
+.tt-donut-item small {
+  display: block;
+  font-size: 0.72rem;
+  color: #6b5e4f;
+  margin-top: 1px;
+}
+.tt-donut-svg {
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+}
+.tt-donut-bg {
+  fill: none;
+  stroke: rgba(154, 128, 96, 0.2);
+  stroke-width: 7;
+}
+.tt-donut-fg {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 34px 34px;
+  transition: stroke-dasharray 0.3s ease;
+}
+.tt-donut-fg.is-land { stroke: #2d765a; }
+.tt-donut-fg.is-active { stroke: #d99228; }
+.tt-donut-txt {
+  font-size: 13px;
+  font-weight: 900;
+  fill: #2f251b;
+}
+.tt-ov-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.tt-ov-bar-row {
+  display: grid;
+  grid-template-columns: minmax(76px, 118px) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 5px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+.tt-ov-bar-row:hover {
+  background: rgba(45, 118, 90, 0.08);
+}
+.tt-ov-bar-lbl {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #3d3124;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tt-ov-bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(154, 128, 96, 0.18);
+  overflow: hidden;
+}
+.tt-ov-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.28s ease;
+}
+.tt-ov-bar-fill.is-t1 { background: linear-gradient(90deg, #5da27e, #2d765a); }
+.tt-ov-bar-fill.is-t2 { background: linear-gradient(90deg, #e7b14a, #c77b1a); }
+.tt-ov-bar-fill.is-t3 { background: linear-gradient(90deg, #9d6be0, #6938ad); }
+.tt-ov-bar-fill.is-warn { background: #dc5c48; }
+.tt-ov-bar-val {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #244538;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tt-ov-tree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) 22px minmax(0, 1.12fr);
+  align-items: center;
+  gap: 2px;
+}
+.tt-tree-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.tt-tree-col-lbl {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #6b5e4f;
+  margin-bottom: 1px;
+  text-align: center;
+  white-space: nowrap;
+}
+.tt-tree-conn {
+  height: 100%;
+  min-height: 92px;
+  display: flex;
+  align-items: center;
+}
+.tt-tree-conn svg {
+  width: 22px;
+  height: 100%;
+  display: block;
+}
+.tt-tree-node {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 10px;
+  background: rgba(246, 241, 230, 0.7);
+  border: 1px solid rgba(154, 128, 96, 0.24);
+  min-width: 0;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.tt-tree-node.is-on {
+  background: #f0f7f2;
+  border-color: rgba(45, 118, 90, 0.42);
+}
+.tt-tree-node.is-off {
+  opacity: 0.62;
+}
+.tt-tree-node:hover {
+  border-color: #2d765a;
+}
+.tt-tree-ico {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex: 0 0 20px;
+}
+.tt-tree-emoji {
+  font-size: 0.96rem;
+  width: 20px;
+  text-align: center;
+  flex: 0 0 20px;
+}
+.tt-tree-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #34291e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tt-tree-qty {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #1f5c45;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tt-tree-node.is-off .tt-tree-qty {
+  color: #8a7b69;
+}
+.tt-ov-prod-card {
+  padding: 10px 12px;
+}
+.tt-ov-prod-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.tt-ov-prod-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 9px;
+  border-radius: 11px;
+  background: rgba(249, 245, 236, 0.85);
+  border: 1px solid rgba(154, 128, 96, 0.22);
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.tt-ov-prod-row:hover {
+  background: #f2f8f3;
+  border-color: rgba(45, 118, 90, 0.36);
+}
+.tt-ov-prod-row.is-inactive {
+  background: #fff6f2;
+  border-color: rgba(220, 92, 72, 0.35);
+}
+.tt-ov-prod-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.83rem;
+  color: #2f251b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tt-ov-prod-stat {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2d624c;
+  white-space: nowrap;
+}
+.tt-ov-prod-row.is-inactive .tt-ov-prod-stat {
+  color: #b84231;
+}
+body.zhuyin-on.tt-body .tt-ov-card,
+body.zhuyin-on.tt-body .tt-ov-card *,
+body.zhuyin-on.tt-body .tt-tree-node,
+body.zhuyin-on.tt-body .tt-tree-node *,
+body.zhuyin-on.tt-body #townPlannerTabs,
+body.zhuyin-on.tt-body #townPlannerTabs *,
+body.zhuyin-on.tt-body #townCenterQuickBar,
+body.zhuyin-on.tt-body #townCenterQuickBar * {
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+}
+@media (max-width: 900px) {
+  .tt-ov-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .tt-ov-tree {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .tt-tree-conn {
+    display: none;
+  }
+  .tt-ov-donuts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tt-ov-prod-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tt-ov-prod-stat {
+    margin-left: auto;
+  }
 }

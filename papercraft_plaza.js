@@ -2294,6 +2294,8 @@
               <button type="button" class="plaza-ed-btn" id="plazaEdHideDollsBtn" title="隱藏或顯示全部角色">👁️</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdScaleDownBtn" style="display:none;" title="縮小物件">－</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdScaleUpBtn" style="display:none;" title="放大物件">＋</button>
+              <button type="button" class="plaza-ed-btn is-primary" id="plazaEdScSaveBtn" style="display:none;" title="將目前分鎮的週遭景物存為全站預設">📌 存預設</button>
+              <button type="button" class="plaza-ed-btn" id="plazaEdScResetBtn" style="display:none;" title="還原這個分鎮的預設週遭景物">↺ 還原</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdDistUpgradeBtn" style="display:none;" title="升星強化建築">⭐ 升星</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdDistRelocateBtn" style="display:none;" title="搬遷到其他空地">🚜 搬遷</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdRotateBtn" style="display:none;">↻ 旋轉</button>
@@ -2351,6 +2353,8 @@
     const edHideDollsBtn = containerEl.querySelector("#plazaEdHideDollsBtn");
     const edScaleDownBtn = containerEl.querySelector("#plazaEdScaleDownBtn");
     const edScaleUpBtn = containerEl.querySelector("#plazaEdScaleUpBtn");
+    const edScSaveBtn = containerEl.querySelector("#plazaEdScSaveBtn");
+    const edScResetBtn = containerEl.querySelector("#plazaEdScResetBtn");
     const edDistUpgradeBtn = containerEl.querySelector("#plazaEdDistUpgradeBtn");
     const edDistRelocateBtn = containerEl.querySelector("#plazaEdDistRelocateBtn");
     const edDistDemolishBtn = containerEl.querySelector("#plazaEdDistDemolishBtn");
@@ -7466,6 +7470,11 @@
     const edTypeFbEl = containerEl.querySelector("#plazaEdTypingFb");
     const setEdFeedback = (msg, isErr = false) => {
       if (!edTypeFbEl) return;
+      if (activeWorldView !== "plaza" && !isErr) {
+        edTypeFbEl.textContent = "";
+        edTypeFbEl.classList.remove("is-err");
+        return;
+      }
       edTypeFbEl.textContent = msg || "";
       edTypeFbEl.classList.toggle("is-err", Boolean(isErr));
     };
@@ -7670,8 +7679,7 @@
           edDistInspEl.innerHTML = `
             <div class="plaza-ed-insp-main">
               ${ad.sprite ? `<img src="${escHtml(ad.sprite)}" alt="" class="plaza-ed-insp-ico" />` : ""}
-              <span><b>建造：${escHtml(ad.name)}</b> · ${validCnt > 0 ? `<em class="is-ok">✨ ${validCnt} 格可運作</em>` : `<em class="is-warn">⚠️ 尚無立即運作格</em>`}</span>
-              ${renderDistTipBtn(tipId, "查看建造規則")}
+              <span data-tt-tip="${escHtml(tipId)}" class="plaza-ed-hover-lbl"><b>建造：${escHtml(ad.name)}</b> · ${validCnt > 0 ? `<em class="is-ok">✨ ${validCnt} 格可運作</em>` : `<em class="is-warn">⚠️ 尚無立即運作格</em>`}</span>
               <div class="plaza-ed-insp-costs">${renderDistMatChips(ad.costMaterials || ad.buildCost, matDefs, inv, snap.isAdmin, true)}</div>
             </div>
             <div class="plaza-ed-insp-actions">
@@ -7726,8 +7734,7 @@
         edDistInspEl.innerHTML = `
           <div class="plaza-ed-insp-main">
             <img src="assets/district_sprites/icon_fog.webp" alt="" class="plaza-ed-insp-ico" />
-            <span><b>🌫️ 迷霧 ${escHtml(coordTxt)}</b> · ${tMeta.rare ? `✨ 稀有「${escHtml(tMeta.icon)}${escHtml(tMeta.name)}」` : (canU ? "相鄰可開墾" : "🔒 需先開相鄰格")}</span>
-            ${renderDistTipBtn(fogTipId, "迷霧開墾說明")}
+            <span data-tt-tip="${escHtml(fogTipId)}" class="plaza-ed-hover-lbl"><b>🌫️ 迷霧 ${escHtml(coordTxt)}</b> · ${tMeta.rare ? `✨ 稀有「${escHtml(tMeta.icon)}${escHtml(tMeta.name)}」` : (canU ? "相鄰可開墾" : "🔒 需先開相鄰格")}</span>
             <div class="plaza-ed-insp-costs">
               <span class="plaza-ed-cost-chip${hasCoins ? " is-ok" : " is-short"}">🪙 ${snap.isAdmin ? 0 : fogCoins}</span>
               ${Object.keys(fogMats).length ? renderDistMatChips(fogMats, matDefs, inv, snap.isAdmin, true) : ""}
@@ -7797,10 +7804,9 @@
             <div class="plaza-ed-insp-main">
               ${def.sprite ? `<img src="${escHtml(def.sprite)}" alt="" class="plaza-ed-insp-ico" />` : ""}
               <div class="plaza-ed-insp-text">
-                <div class="plaza-ed-insp-line">
+                <div class="plaza-ed-insp-line" data-tt-tip="${escHtml(bldTipId)}">
                   <b>${escHtml(def.name)}</b> <span class="plaza-ed-star">${stars}</span>
                   <span class="plaza-ed-insp-sub">${escHtml(coordTxt)} · ${escHtml(tMeta.icon)}${escHtml(tMeta.name)}${terrBonusNote}</span>
-                  ${renderDistTipBtn(bldTipId, "查看建築詳情與規則")}
                 </div>
                 <div class="plaza-ed-insp-line">
                   ${tr.active
@@ -7828,8 +7834,7 @@
       edDistInspEl.style.display = "flex";
       edDistInspEl.innerHTML = `
         <div class="plaza-ed-insp-main">
-          <span><b>${escHtml(tMeta.icon)} ${escHtml(tMeta.name)}${escHtml(terrBonus)}</b> · ${escHtml(coordTxt)}</span>
-          ${renderDistTipBtn(terrTipId, "查看地形說明")}
+          <span data-tt-tip="${escHtml(terrTipId)}" class="plaza-ed-hover-lbl"><b>${escHtml(tMeta.icon)} ${escHtml(tMeta.name)}${escHtml(terrBonus)}</b> · ${escHtml(coordTxt)}</span>
           <span class="plaza-ed-insp-sub">${tKey === "river" ? "溪流無法直接蓋建築，但可供水力建築使用" : "點選下方藍圖即可建造於此空地"}</span>
         </div>
       `;
@@ -7858,16 +7863,18 @@
         if (edScaleUpBtn) edScaleUpBtn.style.display = hasSelSc ? "" : "none";
         if (edRotateBtn) edRotateBtn.style.display = hasSelSc ? "" : "none";
         if (edDeleteBtn) edDeleteBtn.style.display = hasSelSc ? "" : "none";
+        if (edScSaveBtn) edScSaveBtn.style.display = "";
+        if (edScResetBtn) edScResetBtn.style.display = "";
         if (editorSelText) {
-          editorSelText.innerHTML = hasSelSc
-            ? `🌲 已選取週遭景物 · 可拖曳移動／縮放／旋轉／刪除`
-            : `🌲 <b>景物編輯</b> · 點擊週遭樹／房子／船／動物即可移動調整`;
+          editorSelText.textContent = hasSelSc ? "🌲 已選景物" : "🌲 週遭景物";
         }
         renderDistrictMetaBar();
         if (edDistInspEl) edDistInspEl.style.display = "none";
         syncDistrictGuides();
         return;
       }
+      if (edScSaveBtn) edScSaveBtn.style.display = "none";
+      if (edScResetBtn) edScResetBtn.style.display = "none";
       if (def && placed) {
         const lv = Math.max(1, Number(tr?.level || placed.level || 1));
         const maxLv = Math.max(1, Number(def.maxLevel || 5));
@@ -8100,12 +8107,7 @@
         const scBtns = DIST_SCENERY_PALETTE.map((it) =>
           `<button type="button" class="plaza-ed-add-btn plaza-ed-sc-chip" data-dist-add-sc="${escHtml(it.kind)}:${escHtml(it.type)}">${escHtml(it.label)}</button>`
         ).join("");
-        edPaletteEl.innerHTML = `<div class="plaza-ed-sc-inline">
-          <button type="button" class="plaza-ed-mini-link is-primary" data-dist-save-scenery="1" title="將目前分鎮的週遭景物佈置存為全站預設">📌 存預設</button>
-          <button type="button" class="plaza-ed-mini-link" data-dist-reset-scenery="1" title="還原這個分鎮的預設週遭景物">↺ 還原</button>
-          <span class="plaza-ed-sc-div" aria-hidden="true"></span>
-          ${scBtns}
-        </div>`;
+        edPaletteEl.innerHTML = `<div class="plaza-ed-sc-inline">${scBtns}</div>`;
         syncDistrictGuides();
         return;
       }
@@ -8175,10 +8177,7 @@
         const costRowHtml = isLocked
           ? `<span class="plaza-ed-rent">🔒 未解鎖</span>`
           : renderDistMatChips(b.costMaterials || b.buildCost, matDefs, inv, snap.isAdmin, true);
-        return `<div class="plaza-ed-dist-slot">
-          <button type="button" class="plaza-ed-add-btn plaza-ed-dist-card${isArmed ? " is-armed" : ""}${isLocked ? " is-locked" : ""}${capped ? " is-owned-cap" : ""}" data-dist-bld="${escHtml(b.id)}"${(isLocked || capped) ? ` aria-disabled="true"` : ""} title="${escHtml(isLocked ? fmtUnlockReason(ulk) : (capped ? `${b.name} 已建上限 (${placedCnt}/${b.maxPerDistrict})` : `${b.name}（點選後點 3D 空地建造）`))}">${img}<div class="plaza-ed-dist-body"><span class="plaza-ed-name">${isLocked ? "🔒 " : ""}${escHtml(b.name)}</span><span class="plaza-ed-dist-stat">${escHtml(statTxt)}</span><span class="plaza-ed-cost-row">${costRowHtml}</span></div></button>
-          ${renderDistTipBtn(bpTipId, `查看 ${b.name} 規則與說明`, "plaza-ed-bp-tip")}
-        </div>`;
+        return `<button type="button" class="plaza-ed-add-btn plaza-ed-dist-card${isArmed ? " is-armed" : ""}${isLocked ? " is-locked" : ""}${capped ? " is-owned-cap" : ""}" data-dist-bld="${escHtml(b.id)}" data-tt-tip="${escHtml(bpTipId)}"${(isLocked || capped) ? ` aria-disabled="true"` : ""}>${img}<div class="plaza-ed-dist-body"><span class="plaza-ed-name">${isLocked ? "🔒 " : ""}${escHtml(b.name)}</span><span class="plaza-ed-dist-stat">${escHtml(statTxt)}</span><span class="plaza-ed-cost-row">${costRowHtml}</span></div></button>`;
       }).join("");
       syncDistrictGuides();
     };
@@ -8605,6 +8604,37 @@
         }
       });
     }
+    if (edScSaveBtn) edScSaveBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (!isPlazaAdmin || activeWorldView === "plaza") return;
+      const edits = district3d?.getSceneryEdits?.(activeWorldView);
+      edScSaveBtn.disabled = true;
+      edScSaveBtn.textContent = "⏳ 儲存中…";
+      try {
+        if (typeof opts.onSaveDistrictScenery === "function") {
+          await opts.onSaveDistrictScenery(activeWorldView, edits);
+        }
+        edScSaveBtn.textContent = "✅ 已儲存";
+        setTimeout(() => { if (edScSaveBtn) edScSaveBtn.textContent = "📌 存預設"; }, 1400);
+      } catch (err) {
+        setEdFeedback(err?.message || "雲端儲存失敗（已暫存本機）", true);
+        edScSaveBtn.textContent = "📌 存預設";
+      } finally {
+        edScSaveBtn.disabled = false;
+      }
+    });
+    if (edScResetBtn) edScResetBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (!isPlazaAdmin || activeWorldView === "plaza") return;
+      const ok = window.ttConfirm
+        ? await window.ttConfirm("確定要還原這個分鎮的週遭景物到原始預設嗎？（需再按「存預設」才會覆蓋雲端）", { title: "還原週遭景物", okText: "確定還原", cancelText: "取消", danger: true })
+        : true;
+      if (!ok) return;
+      district3d?.resetSceneryEdits?.(activeWorldView);
+      distSelectedScId = "";
+      updateDistrictEditorBar();
+      wake();
+    });
     if (edScaleDownBtn) edScaleDownBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       if (activeWorldView !== "plaza" && distEdTab === "scenery" && distSelectedScId) {

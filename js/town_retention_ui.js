@@ -35,7 +35,7 @@ import {
 } from "./town_economy.js";
 import { getBuildingMap } from "./rule_evaluator.js";
 import { attachImeSafeInput } from "./typing_engine.js";
-import { clearDynamicRichTips, setDynamicRichTip, renderTipBtn } from "./rich_tooltip.js";
+import { clearDynamicRichTips, setDynamicRichTip } from "./rich_tooltip.js";
 
 function esc(s) {
   return String(s ?? "")
@@ -217,10 +217,10 @@ export function renderEventsTab(p, te, district, dState) {
       sections: [{ label: "✨ 物品介紹", text: item.desc }],
     });
     return `
-      <div class="tt-ev-season-item ${owned ? "is-owned" : ""}">
+      <div class="tt-ev-season-item ${owned ? "is-owned" : ""}" data-tt-tip="${sTip}">
         <div class="tt-ev-season-ico">${esc(item.icon)}</div>
         <div class="tt-ev-season-meta">
-          <strong class="tt-sec-head-left">${esc(item.name)} <span class="tt-tp-tier-tag ${item.kind === "skin" ? "t2" : "t3"}">${item.kind === "skin" ? "皮膚" : "飾品"}</span> ${renderTipBtn(sTip, { label: `查看 ${item.name}`, compact: true })}</strong>
+          <strong class="tt-sec-head-left">${esc(item.name)} <span class="tt-tp-tier-tag ${item.kind === "skin" ? "t2" : "t3"}">${item.kind === "skin" ? "皮膚" : "飾品"}</span></strong>
         </div>
         <div class="tt-ev-season-act">
           ${owned
@@ -261,7 +261,7 @@ export function renderEventsTab(p, te, district, dState) {
         <div class="tt-ev-head">
           <img src="assets/district_sprites/icon_merchant_ship.webp" class="tt-tp-sprite-md" alt="每日商船" />
           <div>
-            <h3 class="tt-sec-head-left">⛵ 每日商船 ${renderTipBtn("ev_ship_tip", { label: "每日商船說明", compact: true })}</h3>
+            <h3 class="tt-sec-head-left" data-tt-tip="ev_ship_tip">⛵ 每日商船</h3>
             <small>今日剩 <b>${isAdmin ? "∞（管理員）" : `${shipLeft}/${deal.maxTrades}`}</b> 趟</small>
           </div>
           <span class="tt-ev-mult-pill">🔥 ×${deal.bonusMult}</span>
@@ -285,7 +285,7 @@ export function renderEventsTab(p, te, district, dState) {
         <div class="tt-ev-head">
           <img src="assets/district_sprites/icon_expedition.webp" class="tt-tp-sprite-md" alt="秘境探險" />
           <div>
-            <h3 class="tt-sec-head-left">🧭 秘境探險 ${renderTipBtn("ev_exp_tip", { label: "秘境探險玩法說明", compact: true })}</h3>
+            <h3 class="tt-sec-head-left" data-tt-tip="ev_exp_tip">🧭 秘境探險</h3>
             <small>5 層遞進尋寶 · ${grade} 年級調校</small>
           </div>
           <span class="tt-badge">剩 ${isAdmin ? "∞" : `${expLeft}/${EXPEDITION_MAX_DAILY}`}</span>
@@ -305,10 +305,9 @@ export function renderEventsTab(p, te, district, dState) {
     </div>
 
     <!-- 3. 委託佈告欄（低／中／高風險） -->
-    <div class="tt-tp-sec-head tt-sec-head-left">
+    <div class="tt-tp-sec-head tt-sec-head-left" data-tt-tip="ev_comm_tip">
       <img src="assets/district_sprites/icon_commission.webp" style="width:22px;height:22px;" alt="" />
       <span>📋 每日委託佈告欄</span>
-      ${renderTipBtn("ev_comm_tip", { label: "每日委託規則說明", compact: true })}
     </div>
     <div class="tt-ev-comm-grid">
       ${comms.map((c) => {
@@ -324,11 +323,10 @@ export function renderEventsTab(p, te, district, dState) {
           sections: [{ label: "📜 任務說明", text: c.desc }],
         });
         return `
-          <div class="tt-ev-comm-card is-${c.risk} ${c.completed ? "is-done" : ""}">
+          <div class="tt-ev-comm-card is-${c.risk} ${c.completed ? "is-done" : ""}" data-tt-tip="${cTip}">
             <div class="tt-ev-comm-top">
               <span class="tt-ev-risk-badge is-${c.risk}">${esc(c.riskLabel)}</span>
               <strong style="flex:1;">${esc(c.title)}</strong>
-              ${renderTipBtn(cTip, { label: `查看 ${c.title} 詳情`, compact: true })}
             </div>
             <div class="tt-ev-comm-meta">
               <span>📝 ${c.targetCount}句</span>
@@ -347,10 +345,9 @@ export function renderEventsTab(p, te, district, dState) {
     </div>
 
     <!-- 4. 依真實月份自動切換之季節限定活動 -->
-    <div class="tt-tp-sec-head tt-sec-head-left">
+    <div class="tt-tp-sec-head tt-sec-head-left" data-tt-tip="ev_season_tip">
       <span>${esc(season.icon)} 季節限定・${esc(season.name)}</span>
       <span class="tt-badge">${season.months.map((m) => `${m}月`).join("・")}</span>
-      ${renderTipBtn("ev_season_tip", { label: "季節活動說明", compact: true })}
     </div>
     <section class="tt-ev-season-box">
       <div class="tt-ev-season-list">${seasonCards}</div>
@@ -647,13 +644,12 @@ export function renderCodexTab(p, te, district) {
         sections: [{ label: ok ? "📘 學科知識" : "🔒 解鎖方式", text: ok ? (m.encyclopediaConcept || m.typingPrompt) : lockedHint }],
       });
       return `
-        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}">
+        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
           <img src="${esc(m.sprite)}" class="tt-tp-sprite ${ok ? "" : "tt-tech-silhouette"}" alt="${esc(m.name)}" />
           <div class="tt-codex-meta">
             <strong>${ok ? esc(m.name) : "🔒 未收錄"}</strong>
             <small>${esc(m.districtName)}</small>
           </div>
-          ${renderTipBtn(tipId, { label: `查看 ${ok ? m.name : "解鎖方式"}`, compact: true })}
         </div>
       `;
     }).join("");
@@ -667,13 +663,12 @@ export function renderCodexTab(p, te, district) {
         sections: [{ label: ok ? "📖 建築介紹" : "🔒 解鎖方式", text: ok ? b.desc : "在城鎮格線成功建造並運作後點亮圖鑑" }],
       });
       return `
-        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}">
+        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
           <img src="${esc(b.sprite)}" class="tt-tp-sprite ${ok ? "" : "tt-tech-silhouette"}" alt="${esc(b.name)}" />
           <div class="tt-codex-meta">
             <strong>${ok ? esc(b.name) : "🔒 神秘建築"}</strong>
             <span class="tt-tp-tier-tag t${b.tier}">${tierZh(b.tier)}</span>
           </div>
-          ${renderTipBtn(tipId, { label: `查看 ${ok ? b.name : "解鎖方式"}`, compact: true })}
         </div>
       `;
     }).join("");
@@ -687,13 +682,12 @@ export function renderCodexTab(p, te, district) {
         sections: [{ label: ok ? "🗺️ 地形效果" : "🔒 探索方式", text: ok ? t.desc : "開墾外圍迷霧土地即可探索稀有地形奇觀" }],
       });
       return `
-        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}">
+        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
           <div class="tt-codex-terr-ico tt-terr-${esc(t.id)}">${ok ? esc(t.icon) : "🌫️"}</div>
           <div class="tt-codex-meta">
             <strong>${ok ? esc(t.name) : "🔒 未知地形"}</strong>
             ${t.rare ? `<span class="tt-tp-tier-tag t3">稀有</span>` : ""}
           </div>
-          ${renderTipBtn(tipId, { label: `查看 ${ok ? t.name : "探索方式"}`, compact: true })}
         </div>
       `;
     }).join("");
@@ -707,12 +701,11 @@ export function renderCodexTab(p, te, district) {
         sections: [{ label: "✨ 取得與說明", text: c.desc || "達成三階地標里程碑或季節限定商店兌換解鎖" }],
       });
       return `
-        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}">
+        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
           <img src="${esc(c.sprite)}" class="tt-tp-sprite ${ok ? "" : "tt-tech-silhouette"}" alt="${esc(c.name)}" />
           <div class="tt-codex-meta">
             <strong>${ok ? esc(c.name) : "🔒 未解鎖"}</strong>
           </div>
-          ${renderTipBtn(tipId, { label: `查看 ${ok ? c.name : "解鎖方式"}`, compact: true })}
         </div>
       `;
     }).join("");
@@ -762,7 +755,7 @@ export function renderCodexTab(p, te, district) {
     ` : ""}
 
     <!-- 2. 套裝收集里程碑 -->
-    <div class="tt-tp-sec-head tt-sec-head-left">🎀 套裝圖鑑 ${renderTipBtn("cx_sets_tip", { label: "套裝圖鑑說明", compact: true })}</div>
+    <div class="tt-tp-sec-head tt-sec-head-left" data-tt-tip="cx_sets_tip">🎀 套裝圖鑑</div>
     <div class="tt-codex-sets">
       ${sets.map((s) => `
         <div class="tt-codex-set-card ${s.completed ? "is-done" : ""}">
@@ -789,9 +782,9 @@ export function renderCodexTab(p, te, district) {
           sections: [{ label: "🏆 取得條件", text: `${t.desc}${isFutureDistrict ? "（未來分鎮即將開放）" : ""}` }],
         });
         return `
-          <div class="tt-title-card ${unlocked ? "is-unlocked" : "is-locked"} ${equipped ? "is-equipped" : ""}">
+          <div class="tt-title-card ${unlocked ? "is-unlocked" : "is-locked"} ${equipped ? "is-equipped" : ""}" data-tt-tip="${tTip}">
             <div class="tt-title-meta">
-              <strong class="tt-sec-head-left">${esc(t.icon)} ${esc(t.name)} ${renderTipBtn(tTip, { label: `查看 ${t.name} 解鎖條件`, compact: true })}</strong>
+              <strong class="tt-sec-head-left">${esc(t.icon)} ${esc(t.name)}</strong>
             </div>
             <button type="button" class="tt-pill tt-btn tt-btn-sm ${equipped ? "active" : ""}" data-tp-equip-title="${esc(t.id)}" ${unlocked && !equipped ? "" : "disabled"}>
               ${equipped ? "✅ 配戴中" : (unlocked ? "配戴" : (isFutureDistrict ? "🔜 即將開放" : "🔒 未解鎖"))}
@@ -802,14 +795,13 @@ export function renderCodexTab(p, te, district) {
     </div>
 
     <!-- 4. 匯出我的小鎮名片（2× HiDPI Canvas PNG） -->
-    <div class="tt-tp-sec-head tt-sec-head-left">
-      <img src="assets/district_sprites/icon_card_crest.webp" style="width:22px;height:22px;" alt="" />
-      <span>🖼️ 我的小鎮名片</span>
-      ${renderTipBtn(setDynamicRichTip("cx_card_tip", {
+    <div class="tt-tp-sec-head tt-sec-head-left" data-tt-tip="${setDynamicRichTip("cx_card_tip", {
         icon: "🖼️",
         title: "紙雕小鎮專屬名片",
         sections: [{ label: "✨ 名片內容", items: ["自動合成你的紙娃娃穿搭、配戴稱號、帝國繁榮度與最高階地標", "點「匯出 PNG」可下載高解析卡片收藏或分享"] }],
-      }), { label: "小鎮名片說明", compact: true })}
+      })}">
+      <img src="assets/district_sprites/icon_card_crest.webp" style="width:22px;height:22px;" alt="" />
+      <span>🖼️ 我的小鎮名片</span>
     </div>
     <div class="tt-card-studio">
       <canvas id="townCallingCardCanvas" width="1520" height="880" class="tt-calling-card-canvas" aria-label="我的紙雕小鎮名片預覽"></canvas>

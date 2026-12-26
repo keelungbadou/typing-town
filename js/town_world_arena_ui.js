@@ -20,7 +20,7 @@ import {
   drawLegacyArenaQuestion,
 } from "./town_data.js";
 import { attachImeSafeInput } from "./typing_engine.js";
-import { clearDynamicRichTips, setDynamicRichTip, renderTipBtn } from "./rich_tooltip.js";
+import { clearDynamicRichTips, setDynamicRichTip } from "./rich_tooltip.js";
 
 function esc(s) {
   return String(s ?? "")
@@ -224,14 +224,14 @@ export function renderWorldMapTab(p, te) {
     }
 
     return `
-      <div class="tt-wm-card ${item.active ? "is-active" : (item.unlocked ? "is-unlocked" : "is-locked")}">
+      <div class="tt-wm-card ${item.active ? "is-active" : (item.unlocked ? "is-unlocked" : "is-locked")}" data-tt-tip="${dTip}">
         <div class="tt-wm-card-top">
           <div class="tt-wm-island-wrap">
             <img src="${esc(d.emblemSprite)}" alt="${esc(d.districtName)}" class="tt-wm-island-img ${item.unlocked ? "" : "is-locked-img"}" />
           </div>
           <div class="tt-wm-card-head">
             <div class="tt-wm-title-row">
-              <h4 class="tt-sec-head-left">${esc(d.districtName)} ${renderTipBtn(dTip, { label: `查看 ${d.districtName} 規則與奇觀`, compact: true })}</h4>
+              <h4 class="tt-sec-head-left">${esc(d.districtName)}</h4>
               <span class="tt-badge ${item.active ? "is-ok" : (item.unlocked ? "is-ok" : "is-warn")}">${item.active ? "📍 目前所在" : (item.unlocked ? "✅ 已開拓" : "🔒 未開拓")}</span>
             </div>
             <div class="tt-wm-rule-pill">${esc(ruleMeta.badge)}</div>
@@ -266,7 +266,7 @@ export function renderWorldMapTab(p, te) {
   return `
     <div class="tt-wm-banner">
       <div class="tt-wm-banner-head">
-        <h4 class="tt-sec-head-left">🌍 世界地圖 ${renderTipBtn("wm_empire_tip", { label: "世界地圖說明", compact: true })}</h4>
+        <h4 class="tt-sec-head-left" data-tt-tip="wm_empire_tip">🌍 世界地圖</h4>
         <span class="tt-badge is-ok">已開拓 ${(te.unlockedDistricts || []).length}/${cards.length}</span>
       </div>
       <div class="tt-wm-shared-strip">
@@ -420,7 +420,7 @@ export function renderArenaTab(p, te, district) {
       <img src="assets/district_sprites/icon_arena.webp" alt="知識競技場" class="tt-arena-crest" />
       <div class="tt-arena-hero-info">
         <div class="tt-ev-head" style="margin:0;">
-          <h4 class="tt-sec-head-left">📚 知識競技場 ${renderTipBtn("wm_arena_tip", { label: "知識競技場規則說明", compact: true })}</h4>
+          <h4 class="tt-sec-head-left" data-tt-tip="wm_arena_tip">📚 知識競技場</h4>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <span class="tt-badge is-ok">答對 ${totalSolved} 題</span>
             <span class="tt-badge">${isAdmin ? "原料 ∞" : `今日原料 ${dailyLeft}/${ARENA_DAILY_MAT_CAP}`}</span>

@@ -4,9 +4,6 @@
 
 import {
   DAILY_BOOST_ROUNDS,
-  RELOCATE_FEE_COINS,
-  DEMOLISH_FEE_COINS,
-  ARCHITECT_HINT_COINS,
   HONOR_COSMETICS,
   TITLES_CATALOG,
   loadAllDistricts,
@@ -19,16 +16,12 @@ import {
   getBarterSwapRatio,
   barterBuyMaterial,
   barterSwapMaterials,
-  relocateDistrictBuilding,
-  demolishDistrictBuilding,
-  requestArchitectHint,
   getTotalEmpireProsperity,
   getActiveBuffs,
 } from "./town_economy.js";
 import {
   clearDynamicRichTips,
   setDynamicRichTip,
-  renderTipBtn,
   hideRichTooltip,
 } from "./rich_tooltip.js";
 import {
@@ -52,11 +45,9 @@ import {
   handleWorldArenaClick,
 } from "./town_world_arena_ui.js";
 import {
-  cellKey,
   parseCellKey,
   getGridDims,
   getBuildingMap,
-  getTerrainAt,
 } from "./rule_evaluator.js";
 
 function esc(s) {
@@ -72,9 +63,6 @@ let _activeTab = "overview";
 let _selectedCellKey = "";
 let _swapGiveId = "";
 let _swapGetId = "";
-let _relocateFromKey = "";
-let _lastArchitectHint = null;
-let _hintTargetBldId = "";
 let _lastDistrictId = "";
 let _busy = false;
 
@@ -111,8 +99,6 @@ export function initTownPlannerUI(ctx) {
     runWithBusyLock,
     onDistrictSwitched: () => {
       _selectedCellKey = "";
-      _relocateFromKey = "";
-      _lastArchitectHint = null;
       _swapGiveId = "";
       _swapGetId = "";
       _activeTab = "overview";
@@ -153,7 +139,6 @@ export function closeTownPlannerModal() {
   stopRetentionTimers();
   stopArenaTransientState();
   modal.classList.add("hidden");
-  _relocateFromKey = "";
   _ctx?.onClose?.();
 }
 
@@ -257,17 +242,12 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   if (_lastDistrictId !== district.districtId) {
     _lastDistrictId = district.districtId;
     _selectedCellKey = "";
-    _relocateFromKey = "";
-    _lastArchitectHint = null;
   }
   if (forceCellKey) {
     _selectedCellKey = forceCellKey;
   }
 
   const dims = getGridDims(district);
-  if (_relocateFromKey && !dState.placed?.[_relocateFromKey]?.buildingId) {
-    _relocateFromKey = "";
-  }
   if (_selectedCellKey) {
     const { r, c } = parseCellKey(_selectedCellKey);
     if (r < 0 || r >= dims.rows || c < 0 || c >= dims.cols) _selectedCellKey = "";
@@ -280,19 +260,8 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
 
   const titleEl = document.getElementById("townPlannerTitle");
   clearDynamicRichTips("tp_");
-  setDynamicRichTip("tp_hub_guide", {
-    icon: "🏗️",
-    title: `${district.districtName}・玩法重點`,
-    badge: "3 步驟",
-    sections: [
-      { label: "① 打字採集原料", items: ["到主小鎮商店、農田或競技場打字，穩定獲得學科原料"] },
-      { label: "② 依規則建城收稅", items: ["在格線點選建築放置；符合規則即自動運作並於每次打字收稅"] },
-      { label: "③ 擴張與升星", items: ["累積繁榮度開墾外圍迷霧、升星奇觀，並解鎖英語港與數學城"] },
-    ],
-    footer: district.districtSubtitle ? `✨ 本鎮特色：${district.districtSubtitle}` : "",
-  });
   if (titleEl) {
-    titleEl.innerHTML = `<img src="${esc(district.emblemSprite || "assets/district_sprites/world_eco.webp")}" class="tt-tp-title-ico" alt="" /> ${esc(district.districtName)} ${renderTipBtn("tp_hub_guide", { label: "知識城鎮玩法說明", compact: true })}`;
+    titleEl.innerHTML = `<img src="${esc(district.emblemSprite || "assets/district_sprites/world_eco.webp")}" class="tt-tp-title-ico" alt="" /> ${esc(district.districtName)}`;
   }
 
   const unlockedLandCount = Object.keys(dState.unlockedCells || {}).filter((k) => {
@@ -332,7 +301,6 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
     { id: "arena", label: "📚 競技場" },
     { id: "codex", label: "📖 圖鑑名片" },
     { id: "barter", label: "🧺 市集" },
-    { id: "tools", label: "🚜 搬遷提示" },
   ];
   if (!tabs.some((t) => t.id === _activeTab)) _activeTab = "overview";
   if (tabsEl) {
@@ -365,7 +333,6 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
     bodyEl.innerHTML = renderCodexTab(p, te, district);
     renderCallingCardCanvas(p);
   } else if (_activeTab === "barter") bodyEl.innerHTML = renderBarterTab(p, te, district);
-  else if (_activeTab === "tools") bodyEl.innerHTML = renderToolsTab(p, te, district, dState, evalRes);
   renderHudTownPill();
   if (!isChallengeRunning() && _activeTab !== "arena") restoreModalFocus(prevFocusSel);
 }
@@ -439,7 +406,7 @@ function renderTechTreeTab(p, te, district, dState) {
     });
 
     return `
-      <div class="tt-tech-node ${isTier3 ? "is-tier3" : ""} ${unlocked ? "is-unlocked" : "is-locked"} ${isBuiltAndActive ? "is-achieved" : ""}">
+      <div class="tt-tech-node ${isTier3 ? "is-tier3" : ""} ${unlocked ? "is-unlocked" : "is-locked"} ${isBuiltAndActive ? "is-achieved" : ""}" data-tt-tip="${tipId}">
         <div class="tt-tech-node-top">
           <div class="tt-tech-art-box ${!unlocked && isTier3 ? "is-mystery-bg" : ""}">
             <img src="${esc(b.sprite)}" class="tt-tech-art ${!unlocked ? "tt-tech-silhouette" : ""}" alt="${esc(b.name)}" />
@@ -450,7 +417,6 @@ function renderTechTreeTab(p, te, district, dState) {
               <span class="tt-tech-badges-inline">
                 ${isBuiltAndActive ? `<span class="tt-tech-inline-done">✅</span>` : ""}
                 <span class="tt-tp-tier-tag t${b.tier}">${tierZh(b.tier)}</span>
-                ${renderTipBtn(tipId, { label: `查看 ${b.name} 規則與獎勵`, compact: true })}
               </span>
             </div>
             <div class="tt-tech-yield">
@@ -492,7 +458,7 @@ function renderTechTreeTab(p, te, district, dState) {
 
   return `
     <div class="tt-tp-mode-bar is-build">
-      <span class="tt-sec-head-left">🌳 <b>三階分歧科技樹</b> ${renderTipBtn("tp_tech_guide", { label: "科技樹說明", compact: true })}</span>
+      <span class="tt-sec-head-left" data-tt-tip="tp_tech_guide" style="cursor:help;">🌳 <b>三階分歧科技樹</b></span>
       <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-walk-3d-edit="${esc(district.districtId)}">🏗️ 回 3D 建設</button>
     </div>
 
@@ -523,12 +489,62 @@ function renderTechTreeTab(p, te, district, dState) {
 // TAB 3: 原料與稅收總覽（Phase 1 保留並強化直達格線）
 // =========================================================================
 function renderOverviewTab(p, te, district, dState, evalRes) {
-  const boostLeft = Math.max(0, DAILY_BOOST_ROUNDS - (te.dailyBoost?.used || 0));
   const t1Mats = (district.materials || []).filter((m) => m.tier === 1);
   const t2Mats = (district.materials || []).filter((m) => m.tier === 2);
   const bldById = getBuildingMap(district);
+  const dims = getGridDims(district);
+  const unlockedCnt = Object.keys(dState.unlockedCells || {}).filter((k) => {
+    const [rr, cc] = String(k).split(",").map(Number);
+    return Number.isInteger(rr) && Number.isInteger(cc) && rr >= 0 && rr < dims.rows && cc >= 0 && cc < dims.cols;
+  }).length;
+  const totalLand = dims.total;
+  const landPct = totalLand > 0 ? Math.min(100, Math.round((unlockedCnt / totalLand) * 100)) : 0;
 
-  const renderMatCard = (m) => {
+  // === SVG 甜甜圈圖（土地開墾進度 ＋ 建築運作率）===
+  const placedEntries = Object.entries(dState.placed || {})
+    .map(([k, cell]) => ({ k, cell, def: bldById[cell.buildingId], res: evalRes.tileResults[k] }))
+    .filter((x) => x.def && x.res)
+    .sort((a, b) => (b.res.tileCoins || 0) - (a.res.tileCoins || 0));
+  const totalBlds = placedEntries.length;
+  const activeCnt = placedEntries.filter((x) => x.res.active).length;
+  const activePct = totalBlds > 0 ? Math.round((activeCnt / totalBlds) * 100) : 0;
+  const ringR = 26;
+  const ringC = 2 * Math.PI * ringR;
+  const landDash = (landPct / 100) * ringC;
+  const actDash = (activePct / 100) * ringC;
+
+  // === SVG 水平長條圖（各建築每回稅收貢獻）===
+  const maxCoins = Math.max(10, ...placedEntries.map((x) => x.res.tileCoins || 0));
+  const barsHtml = placedEntries.length
+    ? placedEntries.slice(0, 7).map((x) => {
+        const wPct = x.res.active ? Math.max(6, Math.round(((x.res.tileCoins || 0) / maxCoins) * 100)) : 4;
+        const barCls = !x.res.active ? "is-warn" : (x.def.tier === 3 ? "is-t3" : (x.def.tier === 2 ? "is-t2" : "is-t1"));
+        const tipId = setDynamicRichTip(`tp_bar_${x.k.replace(",", "_")}`, {
+          icon: x.def.tier === 3 ? "👑" : "🏗️",
+          title: `${x.def.name} ★Lv.${x.res.level}`,
+          badge: x.res.active ? "運作中" : "停擺中",
+          kv: [
+            { k: "每回稅收", v: x.res.active ? `+${x.res.tileCoins} 🪙` : "0 🪙" },
+            { k: "繁榮貢獻", v: `+${x.res.tileProsperity || 0}` },
+          ],
+          sections: x.res.active
+            ? (x.def.desc ? [{ label: "✨ 建築特色", text: x.def.desc }] : [])
+            : [{ label: "⚠️ 停擺原因", tone: "warn", items: (x.res.violations || []).map((v) => v.message) }],
+        });
+        return `
+          <div class="tt-ov-bar-row" data-tt-tip="${tipId}" data-tp-jump-cell="${esc(x.k)}" role="button" tabindex="0">
+            <span class="tt-ov-bar-lbl">${esc(x.def.name)}</span>
+            <div class="tt-ov-bar-track">
+              <div class="tt-ov-bar-fill ${barCls}" style="width:${wPct}%;"></div>
+            </div>
+            <span class="tt-ov-bar-val">${x.res.active ? `+${x.res.tileCoins}` : "⚠️0"}</span>
+          </div>
+        `;
+      }).join("")
+    : `<div class="tt-ov-empty">尚未建造建築，點上方「🏗️ 建設」開始打造城鎮！</div>`;
+
+  // === 資源與強化樹狀圖（一階原料 → 二階產物 → 強化增益）===
+  const renderTreeNode = (m) => {
     const qty = te.materials?.[m.id] || 0;
     const tipId = setDynamicRichTip(`tp_mat_${m.id}`, {
       icon: m.tier === 1 ? "🌱" : "⚙️",
@@ -538,92 +554,123 @@ function renderOverviewTab(p, te, district, dState, evalRes) {
       sections: m.encyclopediaConcept ? [{ label: "📘 學科小知識", text: m.encyclopediaConcept }] : [],
     });
     return `
-      <div class="tt-tp-mat-card ${qty > 0 ? "has-stock" : ""}">
-        <img src="${esc(m.sprite)}" class="tt-tp-sprite" alt="${esc(m.name)}" />
-        <div class="tt-tp-mat-info">
-          <strong>${esc(m.name)}</strong>
-          <span class="tt-tp-mat-tier">${m.tier === 1 ? "一階原料" : "二階產物"}</span>
-        </div>
-        ${renderTipBtn(tipId, { label: `查看 ${m.name} 說明`, compact: true })}
-        <span class="tt-tp-mat-qty">×${qty}</span>
+      <div class="tt-tree-node ${qty > 0 ? "is-on" : ""}" data-tt-tip="${tipId}">
+        <img src="${esc(m.sprite)}" alt="" class="tt-tree-ico" />
+        <span class="tt-tree-name">${esc(m.name)}</span>
+        <b class="tt-tree-qty">×${qty}</b>
       </div>
     `;
   };
 
-  const placedList = Object.entries(dState.placed || {}).map(([k, cell]) => {
-    const def = bldById[cell.buildingId];
-    const res = evalRes.tileResults[k];
-    if (!def || !res) return "";
+  const bf = getActiveBuffs(p);
+  const findBuffName = (type, fallback) => (district.buildings || []).find((b) => b.buff?.type === type)?.name || fallback;
+  const buffNodes = [
+    { id: "slow", icon: "🕰️", name: findBuffName("slow_timer", "紙雕鐘樓"), active: bf.slowTimer > 0, stat: bf.slowTimer > 0 ? `+${Math.round(bf.slowTimer * 100)}%` : "未建", detail: "延長限時委託、探險與吉古拉的倒數時間" },
+    { id: "combo", icon: "⚒️", name: findBuffName("combo_material", "鐵匠工坊"), active: bf.comboMaterial > 0, stat: bf.comboMaterial > 0 ? `+${Math.round(bf.comboMaterial * 100)}%` : "未建", detail: "打字達 3 連擊以上時額外多採集學科原料" },
+    { id: "hint", icon: "📚", name: findBuffName("free_hint_charge", "智慧圖書館"), active: bf.freeHintEvery > 0, stat: `剩 ${te.freeHints || 0}`, detail: `每連對 ${bf.freeHintEvery || 5} 題免費充能 1 次建築師提示（進度 ${te.hintChargeProgress || 0}/${bf.freeHintEvery || 5}）` },
+    { id: "bank", icon: "🏦", name: findBuffName("perfect_interest", "小鎮金庫銀行"), active: bf.perfectInterest > 0, stat: bf.perfectInterest > 0 ? `+${Math.round(bf.perfectInterest * 100)}%` : "未建", detail: "零失誤完成打字結算時加發城鎮稅收利息" },
+  ].map((c) => {
+    const bTip = setDynamicRichTip(`tp_buff_${c.id}`, {
+      icon: c.icon,
+      title: c.name,
+      badge: c.active ? "運作強化中" : "尚未建造",
+      sections: [{ label: "✨ 強化效果", text: c.detail }],
+    });
     return `
-      <div class="tt-tp-placed-row ${res.active ? "is-active" : "is-inactive"}">
-        <img src="${esc(def.sprite)}" class="tt-tp-sprite-sm" alt="${esc(def.name)}" />
-        <div class="tt-tp-placed-meta">
-          <strong>${esc(def.name)} <span class="tt-tp-star">★Lv.${res.level}</span></strong>
-          <span>${res.active ? `✅ +${res.tileCoins}🪙/回 · 繁榮+${res.tileProsperity}` : `⚠️ 停擺中`}</span>
-        </div>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-jump-cell="${esc(k)}">📍 3D 查看</button>
+      <div class="tt-tree-node tt-tree-buff ${c.active ? "is-on" : "is-off"}" data-tt-tip="${bTip}">
+        <span class="tt-tree-emoji">${c.icon}</span>
+        <span class="tt-tree-name">${esc(c.name)}</span>
+        <b class="tt-tree-qty">${esc(c.stat)}</b>
       </div>
     `;
   }).join("");
 
-  setDynamicRichTip("tp_tax_guide", {
-    icon: "📦",
-    title: "原料採集與自動收稅",
-    sections: [
-      { label: "🔥 每日黃金時段", items: [`每天前 ${DAILY_BOOST_ROUNDS} 局打字享 2 倍一階原料`, "領完後仍可 1× 無限打字採集與收稅"] },
-      { label: "💰 稅收結算", items: [`每完成一輪打字自動領取 +${evalRes.totalCoinsPerCycle} 🪙`, `累計已結算 ${te.stats?.taxCycles || 0} 回合（共 ${te.stats?.totalTaxCoins || 0} 🪙）`] },
-    ],
-  });
+  // === 精簡產線清單 ===
+  const placedRows = placedEntries.map((x) => {
+    const rTip = setDynamicRichTip(`tp_row_${x.k.replace(",", "_")}`, {
+      icon: x.res.active ? "✅" : "⚠️",
+      title: `${x.def.name} ★Lv.${x.res.level}`,
+      badge: x.res.active ? "運作中" : "停擺中",
+      kv: [{ k: "座標", v: fmtCoord(district, x.res.r, x.res.c) }, { k: "稅收／繁榮", v: `+${x.res.tileCoins}🪙 / +${x.res.tileProsperity}` }],
+      sections: x.res.active ? [] : [{ label: "⚠️ 停擺原因", tone: "warn", items: (x.res.violations || []).map((v) => v.message) }],
+    });
+    return `
+      <div class="tt-ov-prod-row ${x.res.active ? "is-active" : "is-inactive"}" data-tt-tip="${rTip}">
+        <img src="${esc(x.def.sprite)}" class="tt-tp-sprite-sm" alt="" />
+        <strong class="tt-ov-prod-name">${esc(x.def.name)} <span class="tt-tp-star">★${x.res.level}</span></strong>
+        <span class="tt-ov-prod-stat">${x.res.active ? `+${x.res.tileCoins}🪙 · ✨+${x.res.tileProsperity}` : "⚠️ 停擺中"}</span>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-jump-cell="${esc(x.k)}">📍 3D 調整</button>
+      </div>
+    `;
+  }).join("");
 
   return `
-    <div class="tt-tp-mode-bar ${boostLeft > 0 ? "is-build" : ""}">
-      <span class="tt-sec-head-left">
-        ${boostLeft > 0 ? `🔥 <b>雙倍時段剩 ${boostLeft}/${DAILY_BOOST_ROUNDS} 局</b>` : "🌿 <b>自由打字 1× 採集</b>"}
-        · 收稅 <b>+${evalRes.totalCoinsPerCycle}🪙/回</b>
-        ${renderTipBtn("tp_tax_guide", { label: "原料與稅收說明", compact: true })}
-      </span>
-      <span class="tt-badge">累計 ${te.stats?.taxCycles || 0} 回・${te.stats?.totalTaxCoins || 0}🪙</span>
-      <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-walk-3d-edit="${esc(district.districtId)}">🏗️ 進入 3D 建設</button>
+    <div class="tt-ov-grid">
+      <section class="tt-ov-card">
+        <div class="tt-ov-card-head">
+          <strong>📈 城鎮統計圖表</strong>
+          <span class="tt-ov-sub">累計 ${te.stats?.taxCycles || 0} 回・${te.stats?.totalTaxCoins || 0}🪙</span>
+        </div>
+        <div class="tt-ov-donuts">
+          <div class="tt-donut-item">
+            <svg viewBox="0 0 68 68" class="tt-donut-svg" aria-hidden="true">
+              <circle cx="34" cy="34" r="${ringR}" class="tt-donut-bg" />
+              <circle cx="34" cy="34" r="${ringR}" class="tt-donut-fg is-land" stroke-dasharray="${landDash.toFixed(1)} ${ringC.toFixed(1)}" />
+              <text x="34" y="38" text-anchor="middle" class="tt-donut-txt">${landPct}%</text>
+            </svg>
+            <div><strong>土地開墾</strong><small>${unlockedCnt} / ${totalLand} 格</small></div>
+          </div>
+          <div class="tt-donut-item">
+            <svg viewBox="0 0 68 68" class="tt-donut-svg" aria-hidden="true">
+              <circle cx="34" cy="34" r="${ringR}" class="tt-donut-bg" />
+              <circle cx="34" cy="34" r="${ringR}" class="tt-donut-fg is-active" stroke-dasharray="${actDash.toFixed(1)} ${ringC.toFixed(1)}" />
+              <text x="34" y="38" text-anchor="middle" class="tt-donut-txt">${activePct}%</text>
+            </svg>
+            <div><strong>建築運作率</strong><small>${activeCnt} / ${totalBlds} 棟正常</small></div>
+          </div>
+        </div>
+        <div class="tt-ov-bars">${barsHtml}</div>
+      </section>
+
+      <section class="tt-ov-card">
+        <div class="tt-ov-card-head">
+          <strong>🌿 資源與強化樹狀圖</strong>
+          <span class="tt-ov-sub">總倍率 ×${evalRes.globalYieldMult}</span>
+        </div>
+        <div class="tt-ov-tree">
+          <div class="tt-tree-col">
+            <div class="tt-tree-col-lbl">🌱 一階原料</div>
+            ${t1Mats.map(renderTreeNode).join("")}
+          </div>
+          <div class="tt-tree-conn" aria-hidden="true">
+            <svg viewBox="0 0 28 120" preserveAspectRatio="none">
+              <path d="M0,24 C14,24 14,60 28,60 M0,60 L28,60 M0,96 C14,96 14,60 28,60" fill="none" stroke="rgba(124,108,82,0.45)" stroke-width="2" />
+            </svg>
+          </div>
+          <div class="tt-tree-col">
+            <div class="tt-tree-col-lbl">⚙️ 二階產物</div>
+            ${t2Mats.map(renderTreeNode).join("")}
+          </div>
+          <div class="tt-tree-conn" aria-hidden="true">
+            <svg viewBox="0 0 28 120" preserveAspectRatio="none">
+              <path d="M0,30 C14,30 14,60 28,60 M0,90 C14,90 14,60 28,60" fill="none" stroke="rgba(45,126,94,0.45)" stroke-width="2" />
+            </svg>
+          </div>
+          <div class="tt-tree-col">
+            <div class="tt-tree-col-lbl">✨ 強化增益</div>
+            ${buffNodes}
+          </div>
+        </div>
+      </section>
     </div>
 
-    <div class="tt-tp-sec-head">✨ 強化建築狀態</div>
-    <div class="tt-tp-mat-grid">
-      ${(() => {
-        const bf = getActiveBuffs(p);
-        const findBuffName = (type, fallback) => (district.buildings || []).find((b) => b.buff?.type === type)?.name || fallback;
-        const cards = [
-          { id: "slow", icon: "🕰️", name: findBuffName("slow_timer", "紙雕鐘樓"), active: bf.slowTimer > 0, stat: bf.slowTimer > 0 ? `+${Math.round(bf.slowTimer * 100)}%` : "未建", detail: "延長限時委託、探險與吉古拉的倒數時間" },
-          { id: "combo", icon: "⚒️", name: findBuffName("combo_material", "鐵匠工坊"), active: bf.comboMaterial > 0, stat: bf.comboMaterial > 0 ? `+${Math.round(bf.comboMaterial * 100)}%` : "未建", detail: "打字達 3 連擊以上時額外多採集學科原料" },
-          { id: "hint", icon: "📚", name: findBuffName("free_hint_charge", "智慧圖書館"), active: bf.freeHintEvery > 0, stat: `剩 ${te.freeHints || 0} 次`, detail: `每連對 ${bf.freeHintEvery || 5} 題免費充能 1 次建築師提示（進度 ${te.hintChargeProgress || 0}/${bf.freeHintEvery || 5}）` },
-          { id: "bank", icon: "🏦", name: findBuffName("perfect_interest", "小鎮金庫銀行"), active: bf.perfectInterest > 0, stat: bf.perfectInterest > 0 ? `+${Math.round(bf.perfectInterest * 100)}%` : "未建", detail: "零失誤完成打字結算時加發城鎮稅收利息" },
-        ];
-        return cards.map((c) => {
-          const bTip = setDynamicRichTip(`tp_buff_${c.id}`, {
-            icon: c.icon,
-            title: c.name,
-            badge: c.active ? "運作強化中" : "尚未建造",
-            sections: [{ label: "✨ 強化效果", text: c.detail }],
-          });
-          return `
-            <div class="tt-tp-mat-card ${c.active ? "has-stock" : ""}">
-              <span style="font-size:1.35rem;">${c.icon}</span>
-              <div class="tt-tp-mat-info"><strong>${esc(c.name)}</strong></div>
-              ${renderTipBtn(bTip, { label: `${c.name}效果說明`, compact: true })}
-              <span class="tt-badge">${esc(c.stat)}</span>
-            </div>
-          `;
-        }).join("");
-      })()}
+    <div class="tt-ov-card tt-ov-prod-card">
+      <div class="tt-ov-card-head">
+        <strong>🏘️ 建築產線清單</strong>
+        <span class="tt-ov-sub">${totalBlds} 棟</span>
+      </div>
+      <div class="tt-ov-prod-list">${placedRows || '<div class="tt-ov-empty">尚未建造建築</div>'}</div>
     </div>
-
-    <div class="tt-tp-sec-head">🌱 一階原料</div>
-    <div class="tt-tp-mat-grid">${t1Mats.map(renderMatCard).join("")}</div>
-
-    <div class="tt-tp-sec-head">⚙️ 二階產物</div>
-    <div class="tt-tp-mat-grid">${t2Mats.map(renderMatCard).join("")}</div>
-
-    <div class="tt-tp-sec-head">🏘️ 運作產線明細（總倍率 ×${evalRes.globalYieldMult}）</div>
-    <div class="tt-tp-placed-list">${placedList || '<p class="muted">尚未建造建築</p>'}</div>
   `;
 }
 
@@ -689,7 +736,7 @@ function renderBarterTab(p, te, district) {
   return `
     <div class="tt-tp-swap-box">
       <div class="tt-sec-head-row" style="margin-bottom:8px;">
-        <span class="tt-tp-sec-head tt-sec-head-left" style="margin:0;">🔄 免金幣以物易物 ${renderTipBtn("tp_barter_guide", { label: "市集換料規則", compact: true })}</span>
+        <span class="tt-tp-sec-head tt-sec-head-left" data-tt-tip="tp_barter_guide" style="margin:0;cursor:help;">🔄 免金幣以物易物</span>
       </div>
       <div class="tt-tp-swap-row">
         <label>交出：
@@ -710,112 +757,6 @@ function renderBarterTab(p, te, district) {
 }
 
 // =========================================================================
-// TAB 5: 推土機搬遷與建築師提示（Phase 1 + 與 7×7 格線聯動高亮）
-// =========================================================================
-function renderToolsTab(p, te, district, dState, evalRes) {
-  const bldById = getBuildingMap(district);
-  const allBlds = district.buildings || [];
-  if (!allBlds.some((b) => b.id === _hintTargetBldId)) {
-    _hintTargetBldId = allBlds.find((b) => b.tier === 2)?.id || allBlds[0]?.id || "";
-  }
-  const isAdmin = p.role === "admin";
-  const hintFeeLabel = te.freeHints > 0
-    ? `免費使用（剩 ${te.freeHints} 次充能）`
-    : (isAdmin ? "管理員免費提示" : `🪙 ${ARCHITECT_HINT_COINS} 取得最佳落點`);
-
-  const emptySpots = [];
-  const dims = getGridDims(district);
-  for (let r = 0; r < dims.rows; r++) {
-    for (let c = 0; c < dims.cols; c++) {
-      const k = cellKey(r, c);
-      if (dState.unlockedCells?.[k] && !dState.placed?.[k]?.buildingId && getTerrainAt(district, r, c) !== "river") {
-        emptySpots.push({ r, c, k, terrain: district.terrainMeta?.[getTerrainAt(district, r, c)]?.name || "平地" });
-      }
-    }
-  }
-
-  const placedRows = Object.entries(dState.placed || {}).map(([k, cell]) => {
-    const def = bldById[cell.buildingId];
-    const res = evalRes.tileResults[k];
-    if (!def || !res) return "";
-    const isPickingDest = _relocateFromKey === k;
-    const isLastActive = res.active && evalRes.activeCount <= 1;
-    return `
-      <div class="tt-tp-tool-card ${isPickingDest ? "is-selected" : ""}">
-        <img src="${esc(def.sprite)}" class="tt-tp-sprite-sm" alt="${esc(def.name)}" />
-        <div class="tt-tp-tool-meta">
-          <strong>${esc(def.name)} ★Lv.${res.level} <small>${fmtCoord(district, res.r, res.c)}</small></strong>
-          <span>${res.active ? `✅ 運作中 (+${res.tileCoins}🪙)` : `⚠️ ${esc(res.violations[0]?.message || "停擺中")}`}</span>
-        </div>
-        <div class="tt-tp-tool-actions">
-          <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-reloc-pick="${esc(k)}">
-            ${isPickingDest ? "取消搬遷" : `🚜 搬遷 (${isAdmin ? "免費" : `${RELOCATE_FEE_COINS}🪙`})`}
-          </button>
-          <button type="button" class="tt-pill tt-btn tt-btn-sm tt-btn-danger-soft" data-tp-demolish="${esc(k)}" ${isLastActive ? 'disabled title="至少保留 1 棟運作建築以免稅收歸零"' : ""}>
-            🧱 拆除退料 (${isAdmin ? "免費" : `${DEMOLISH_FEE_COINS}🪙`})
-          </button>
-        </div>
-      </div>
-      ${isPickingDest ? `
-        <div class="tt-tp-reloc-targets">
-          <span>請點選要搬去的新空地（保留 Lv.${res.level} 星級）：</span>
-          <div class="tt-tp-spot-chips">
-            ${emptySpots.map((sp) => `
-              <button type="button" class="tt-tp-spot-chip" data-tp-reloc-to="${sp.r},${sp.c}">
-                ${fmtCoord(district, sp.r, sp.c)} ${esc(sp.terrain)}
-              </button>
-            `).join("") || "<em>目前沒有空地，可先拆除或開墾迷霧土地</em>"}
-          </div>
-        </div>
-      ` : ""}
-    `;
-  }).join("");
-
-  setDynamicRichTip("tp_hint_guide", {
-    icon: "🧭",
-    title: "建築師提示",
-    sections: [
-      { label: "✨ 功能說明", items: ["自動計算所選建築的最佳合規落點，並在 3D 小鎮以金色光柱標記", "優先消耗「智慧圖書館」免費提示充能"] },
-    ],
-  });
-  setDynamicRichTip("tp_bulldoze_guide", {
-    icon: "🚜",
-    title: "搬遷與拆屋規則",
-    sections: [
-      { label: "🚜 搬遷", items: [`保留原本建築星級（${isAdmin ? "管理員免費" : `${RELOCATE_FEE_COINS} 🪙`}）`] },
-      { label: "🧱 拆除退料", items: ["退還 50% 建造原料", "至少會保留最後 1 棟運作建築，避免稅收歸零"] },
-    ],
-  });
-
-  return `
-    <div class="tt-tp-hint-panel">
-      <div class="tt-sec-head-row" style="margin-bottom:8px;">
-        <span class="tt-tp-sec-head tt-sec-head-left" style="margin:0;">🧭 建築師落點提示 ${renderTipBtn("tp_hint_guide", { label: "建築師提示說明", compact: true })}</span>
-      </div>
-      <div class="tt-tp-swap-row">
-        <select class="tt-pop-select" data-tp-hint-bld>
-          ${allBlds.map((b) => `<option value="${esc(b.id)}" ${b.id === _hintTargetBldId ? "selected" : ""}>${tierZh(b.tier)} ${esc(b.name)}</option>`).join("")}
-        </select>
-        <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-ask-hint>${hintFeeLabel}</button>
-      </div>
-      ${_lastArchitectHint ? `
-        <div class="tt-tp-hint-result" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-          <span>${esc(_lastArchitectHint.reason)}</span>
-          ${_lastArchitectHint.key ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-jump-hint="${esc(_lastArchitectHint.key)}">🧭 前往 3D 落點</button>` : ""}
-        </div>
-      ` : ""}
-    </div>
-
-    <div class="tt-tp-sec-head tt-sec-head-left">
-      <img src="assets/district_sprites/icon_bulldozer.webp" style="width:22px;height:22px;" alt="" />
-      <span>推土機搬遷與拆除</span>
-      ${renderTipBtn("tp_bulldoze_guide", { label: "搬遷與拆除規則", compact: true })}
-    </div>
-    <div class="tt-tp-placed-list">${placedRows || '<p class="muted">目前沒有可調整的建築</p>'}</div>
-  `;
-}
-
-// =========================================================================
 // 事件委派與互動控制
 // =========================================================================
 function onModalChange(e) {
@@ -826,54 +767,6 @@ function onModalChange(e) {
   } else if (e.target.matches("[data-tp-swap-get]")) {
     _swapGetId = e.target.value;
     renderTownPlanner();
-  } else if (e.target.matches("[data-tp-hint-bld]")) {
-    _hintTargetBldId = e.target.value;
-    _lastArchitectHint = null;
-    renderTownPlanner();
-  }
-}
-
-async function performRelocate(p, fromR, fromC, toR, toC) {
-  _busy = true;
-  try {
-    const res = relocateDistrictBuilding(p, fromR, fromC, toR, toC);
-    if (!res.ok) {
-      setPlannerFeedback(res.error, true);
-      return;
-    }
-    _relocateFromKey = "";
-    _selectedCellKey = cellKey(toR, toC);
-    _lastArchitectHint = null;
-    await _ctx.saveProfile(p);
-    _ctx.renderHud();
-    _ctx.onTownMutated?.();
-    const rewardNote = res.rewards?.length ? ` 🎉 獲得 ${res.rewards.join("、")}！` : "";
-    setPlannerFeedback(res.tileRes?.active
-      ? `🚜 搬遷成功並立刻運作（保留星級・+${res.tileRes.tileCoins}🪙/回）！${rewardNote}`
-      : `🚜 搬遷成功（保留星級），目前提示：${res.tileRes?.violations?.[0]?.message || "請確認相鄰條件"}`);
-    if (res.rewards?.length) _ctx.showToast?.(`🎉 搬遷啟動地標！獲得 ${res.rewards.join("、")}！`, 4200);
-    renderTownPlanner();
-  } finally {
-    _busy = false;
-  }
-}
-
-async function performHint(p, bldId, excludeKey = "") {
-  _busy = true;
-  try {
-    const res = requestArchitectHint(p, bldId, excludeKey);
-    if (!res.ok) {
-      setPlannerFeedback(res.error, true);
-      return;
-    }
-    _lastArchitectHint = res.hint;
-    if (res.hint?.key) _selectedCellKey = res.hint.key;
-    await _ctx.saveProfile(p);
-    _ctx.renderHud();
-    setPlannerFeedback(`🧭 ${res.hint.reason}${res.usedFree ? "（使用免費充能！）" : ""}`);
-    renderTownPlanner();
-  } finally {
-    _busy = false;
   }
 }
 
@@ -915,22 +808,6 @@ async function onModalClick(e) {
     const { district } = getActiveDistrictAndState(p);
     closeTownPlannerModal();
     _ctx?.enterDistrict3DView?.(district.districtId, { openEditor: true, selectTileKey: key });
-    return;
-  }
-
-  const jumpHintBtn = e.target.closest("[data-tp-jump-hint]");
-  if (jumpHintBtn) {
-    const key = jumpHintBtn.dataset.tpJumpHint;
-    const { district } = getActiveDistrictAndState(p);
-    const bId = _hintTargetBldId || "";
-    const def = bId ? getBuildingMap(district)[bId] : null;
-    closeTownPlannerModal();
-    _ctx?.enterDistrict3DView?.(district.districtId, {
-      openEditor: true,
-      armedBldId: bId,
-      hintKey: key,
-      feedback: `🧭 金色光柱已標記「${def?.name || "建築"}」最佳位置！點選即可建造。`,
-    });
     return;
   }
 
@@ -1009,61 +886,6 @@ async function onModalClick(e) {
     } finally {
       _busy = false;
     }
-    return;
-  }
-
-  const relocPick = e.target.closest("[data-tp-reloc-pick]");
-  if (relocPick) {
-    const k = relocPick.dataset.tpRelocPick;
-    _relocateFromKey = _relocateFromKey === k ? "" : k;
-    renderTownPlanner();
-    return;
-  }
-
-  const relocTo = e.target.closest("[data-tp-reloc-to]");
-  if (relocTo && _relocateFromKey) {
-    const [fr, fc] = _relocateFromKey.split(",").map(Number);
-    const [tr, tc] = relocTo.dataset.tpRelocTo.split(",").map(Number);
-    await performRelocate(p, fr, fc, tr, tc);
-    return;
-  }
-
-  const demBtn = e.target.closest("[data-tp-demolish]");
-  if (demBtn) {
-    const [r, c] = demBtn.dataset.tpDemolish.split(",").map(Number);
-    _busy = true;
-    try {
-      const confirmed = typeof window.ttConfirm === "function"
-        ? await window.ttConfirm(`確定要花 ${p.role === "admin" ? "0" : DEMOLISH_FEE_COINS} 🪙 拆除這棟建築並退還 50% 原料嗎？`, {
-            title: "推土機拆除確認",
-            okText: "確定拆除",
-            cancelText: "先不要",
-            danger: true,
-          })
-        : true;
-      if (!confirmed || !isTownPlannerOpen()) return;
-      const res = demolishDistrictBuilding(p, r, c);
-      if (!res.ok) {
-        setPlannerFeedback(res.error, true);
-        return;
-      }
-      _relocateFromKey = "";
-      _lastArchitectHint = null;
-      await _ctx.saveProfile(p);
-      _ctx.renderHud();
-      _ctx.onTownMutated?.();
-      const rewardNote = res.rewards?.length ? ` 🎉 順帶啟動獲得 ${res.rewards.join("、")}！` : "";
-      setPlannerFeedback(`🧱 已拆除「${res.def?.name || "建築"}」，退還原料：${res.refunded.join("、") || "無"}！${rewardNote}`);
-      if (res.rewards?.length) _ctx.showToast?.(`🎉 清除阻擋後地標啟動！獲得 ${res.rewards.join("、")}！`, 4000);
-      renderTownPlanner();
-    } finally {
-      _busy = false;
-    }
-    return;
-  }
-
-  if (e.target.closest("[data-tp-ask-hint]")) {
-    await performHint(p, _hintTargetBldId, "");
     return;
   }
 

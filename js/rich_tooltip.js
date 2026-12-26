@@ -153,22 +153,69 @@ export function showRichTooltip(anchorEl, payload) {
   pop.classList.toggle("is-above", placedAbove);
 }
 
+let _hoverHideTimer = 0;
+
+function cancelHoverHide() {
+  if (_hoverHideTimer) {
+    clearTimeout(_hoverHideTimer);
+    _hoverHideTimer = 0;
+  }
+}
+
+function scheduleHoverHide() {
+  cancelHoverHide();
+  _hoverHideTimer = setTimeout(() => {
+    hideRichTooltip();
+  }, 120);
+}
+
 export function initRichTooltip() {
   if (_wired) return;
   _wired = true;
-  ensurePopoverEl();
+  const pop = ensurePopoverEl();
+
+  pop.addEventListener("mouseenter", cancelHoverHide);
+  pop.addEventListener("mouseleave", scheduleHoverHide);
+
+  const canHover = () => (typeof window !== "undefined" && (!window.matchMedia || window.matchMedia("(hover: hover)").matches));
+
+  document.addEventListener("mouseover", (e) => {
+    if (!canHover()) return;
+    const trigger = e.target.closest?.("[data-tt-tip]");
+    if (!trigger) return;
+    if (e.relatedTarget && trigger.contains(e.relatedTarget)) return;
+    cancelHoverHide();
+    const tipId = trigger.getAttribute("data-tt-tip");
+    const payload = resolvePayload(tipId);
+    if (payload) showRichTooltip(trigger, payload);
+  });
+
+  document.addEventListener("mouseout", (e) => {
+    if (!canHover()) return;
+    const trigger = e.target.closest?.("[data-tt-tip]");
+    if (!trigger) return;
+    const rel = e.relatedTarget;
+    if (rel && (trigger.contains(rel) || pop.contains(rel))) return;
+    scheduleHoverHide();
+  });
 
   document.addEventListener("click", (e) => {
     const closeBtn = e.target.closest?.("[data-rt-close]");
     if (closeBtn) {
       e.stopPropagation();
+      cancelHoverHide();
       hideRichTooltip();
       return;
     }
     const trigger = e.target.closest?.("[data-tt-tip]");
     if (trigger) {
+      const isInfoBtn = trigger.classList.contains("tt-info-btn");
+      const isInteractive = Boolean(trigger.matches("button, a, [role='button'], input, select, textarea"));
+      // 獨立 ? 按鈕隨時可點開；非按鈕之純說明標籤／卡片僅在無 hover 裝置（觸控）點擊開啟，避免干擾桌機按鈕功能
+      if (!isInfoBtn && (canHover() || isInteractive)) return;
       e.preventDefault();
       e.stopPropagation();
+      cancelHoverHide();
       if (_activeAnchor === trigger && _popEl && !_popEl.classList.contains("hidden")) {
         hideRichTooltip();
         return;
@@ -186,6 +233,7 @@ export function initRichTooltip() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && _popEl && !_popEl.classList.contains("hidden")) {
       e.stopPropagation();
+      cancelHoverHide();
       hideRichTooltip();
     }
   }, true);
@@ -193,8 +241,12 @@ export function initRichTooltip() {
   const onDocScroll = (e) => {
     if (!_popEl || _popEl.classList.contains("hidden")) return;
     if (e.target && e.target.closest?.("#richTooltipPopover")) return;
+    cancelHoverHide();
     hideRichTooltip();
   };
   document.addEventListener("scroll", onDocScroll, true);
-  window.addEventListener("resize", hideRichTooltip);
+  window.addEventListener("resize", () => {
+    cancelHoverHide();
+    hideRichTooltip();
+  });
 }
