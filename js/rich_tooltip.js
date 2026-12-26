@@ -170,6 +170,14 @@ export function showRichTooltip(anchorEl, payload) {
 }
 
 let _hoverHideTimer = 0;
+let _hoverShowTimer = 0;
+
+function cancelHoverShow() {
+  if (_hoverShowTimer) {
+    clearTimeout(_hoverShowTimer);
+    _hoverShowTimer = 0;
+  }
+}
 
 function cancelHoverHide() {
   if (_hoverHideTimer) {
@@ -179,6 +187,7 @@ function cancelHoverHide() {
 }
 
 function scheduleHoverHide() {
+  cancelHoverShow();
   cancelHoverHide();
   _hoverHideTimer = setTimeout(() => {
     hideRichTooltip();
@@ -202,9 +211,14 @@ export function initRichTooltip() {
     if (trigger.getAttribute("data-tt-trigger") === "click") return;
     if (e.relatedTarget && trigger.contains(e.relatedTarget)) return;
     cancelHoverHide();
+    cancelHoverShow();
+    const delayMs = trigger.classList.contains("tt-buff-pill") ? 480 : 280;
     const tipId = trigger.getAttribute("data-tt-tip");
-    const payload = resolvePayload(tipId);
-    if (payload) showRichTooltip(trigger, payload);
+    _hoverShowTimer = setTimeout(() => {
+      _hoverShowTimer = 0;
+      const payload = resolvePayload(tipId);
+      if (payload && trigger.isConnected) showRichTooltip(trigger, payload);
+    }, delayMs);
   });
 
   document.addEventListener("mouseout", (e) => {
@@ -214,10 +228,12 @@ export function initRichTooltip() {
     if (trigger.getAttribute("data-tt-trigger") === "click") return;
     const rel = e.relatedTarget;
     if (rel && (trigger.contains(rel) || pop.contains(rel))) return;
+    cancelHoverShow();
     scheduleHoverHide();
   });
 
   document.addEventListener("click", (e) => {
+    cancelHoverShow();
     const closeBtn = e.target.closest?.("[data-rt-close]");
     if (closeBtn) {
       e.stopPropagation();
