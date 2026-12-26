@@ -106,6 +106,7 @@ import {
   openTownPlannerModal,
   closeTownPlannerModal,
   showTownInfoView,
+  getTownPlannerViewTarget,
   isTownPlannerOpen,
   renderHudTownPill,
 } from "./town_planner_ui.js";
@@ -7640,6 +7641,7 @@ function bindEvents() {
         ov._closeWardrobe?.();
       }
     }
+    const wasEmbed = Boolean(activeTownEmbedKey);
     activeTownEmbedKey = "";
     const host = $("townCenterEmbedHost");
     const tabPane = $("townCenterTabPane");
@@ -7652,6 +7654,7 @@ function bindEvents() {
     sumEl?.classList.remove("hidden");
     tabPane?.classList.remove("hidden");
     syncSidebarActive("");
+    if (wasEmbed && isTownPlannerOpen()) showTownInfoView();
   };
 
   const syncEmbedHeader = (key) => {
@@ -7894,9 +7897,13 @@ function bindEvents() {
     }
   });
   $("btnDecor").addEventListener("click", () => {
+    const plannerTarget = isTownPlannerOpen() ? getTownPlannerViewTarget() : "";
     closeAllFloatingPanels("editor");
     if (visitingPlayer) { showToast("👀 參訪同學小鎮時無法佈置喔！"); return; }
     if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能佈置！"); return; }
+    if (plannerTarget && plannerTarget !== active3DWorldView) {
+      sync3DSignpostsAndView({ switchTo: plannerTarget, silent: true });
+    }
     if (plaza?.setEditorDockVisible) {
       plaza.setEditorDockVisible(true);
       if (active3DWorldView !== "plaza") {
@@ -8484,7 +8491,14 @@ function wireAppConfirmModal() {
   });
 
   document.querySelectorAll("[data-close-modal]").forEach((btn) => {
-    btn.addEventListener("click", () => $(btn.getAttribute("data-close-modal"))?.classList.add("hidden"));
+    btn.addEventListener("click", () => {
+      const mid = btn.getAttribute("data-close-modal");
+      if ((mid === "questsModal" && activeTownEmbedKey === "quests") || (mid === "bagModal" && activeTownEmbedKey === "bag")) {
+        clearTownEmbed();
+        return;
+      }
+      $(mid)?.classList.add("hidden");
+    });
   });
 
   document.addEventListener("click", (e) => {
@@ -8617,6 +8631,7 @@ function wireAppConfirmModal() {
       if (!$("adminPerfPanel")?.classList.contains("hidden")) { closePerfPanel(); return; }
       if (!$("fieldPlotModal")?.classList.contains("hidden")) { closeFieldPlotModal(); return; }
       if (!$("rentModal")?.classList.contains("hidden")) { closeRentModal(); return; }
+      if (activeTownEmbedKey && isTownPlannerOpen()) { clearTownEmbed(); return; }
       if (isTownPlannerOpen()) { closeTownPlannerModal(); return; }
       if (!$("decorModal").classList.contains("hidden")) { $("decorModal").classList.add("hidden"); return; }
       if (!$("statsModal")?.classList.contains("hidden")) { $("statsModal").classList.add("hidden"); return; }
@@ -8823,7 +8838,7 @@ async function init() {
             { label: "🎨 城鎮設計理念", text: info.design },
             { label: "🎮 核心玩法步驟", items: info.steps },
             { label: "💎 地形加成速覽", items: ["💎 水晶礦脈：蓋在上面稅收 +25%", "🏖️ 海岸灣：觀光繁榮度 +20%", "⛰️ 高地台地：風電／觀測最佳選址", "🌊 清澈溪流：不可蓋樓，提供鄰格水源與水力"] },
-            { label: "🧭 快捷操作", items: ["滑鼠移到任何卡片、原料或 3D 格子直接看排版說明（不需點 ?）", "左右兩側「‹ / ›」按鈕隨時切換四座城鎮", "點「🏗️ 建設」可直接點選／拖曳搬遷、升星、旋轉或拆除建築（管理員可編輯週遭景物並存預設）"] },
+            { label: "🧭 快捷操作", items: ["滑鼠移到卡片、原料或 3D 格子直接看說明；科技樹節點請點「?」看規則", "左右兩側「‹ / ›」按鈕隨時切換四座城鎮", "點「🏗️ 建設」可點選／拖曳搬遷、升星、旋轉或拆除建築；外圍空地也能自費擺景物裝飾（每人最多 60 件，刪除退 50%）"] },
           ],
       footer: dist?.districtSubtitle ? `✨ 本鎮主題：${dist.districtSubtitle}` : "✨ 每天前 3 局打字享 2× 雙倍學科原料採集！",
     };

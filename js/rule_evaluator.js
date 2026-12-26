@@ -618,7 +618,7 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
 
     const active = activeKeys.has(k) && violations.length === 0;
     const terrain = getTerrainAt(district, r, c);
-    // 星級倍率：Lv.1=1.0, Lv.2=1.35, Lv.3=1.75, Lv.4=2.2, Lv.5=2.8
+    // 星級倍率：Lv.1=1.0, Lv.2=1.25, Lv.3=1.5, Lv.4=1.8, Lv.5=2.1
     const starMult = [1.0, 1.25, 1.5, 1.8, 2.1][level - 1] || 1.0;
     // 空間優化相鄰加成（僅採計運作中相鄰建築，鼓勵不斷優化實質佈局！）
     const neighbors4 = getNeighborCoords(dims, r, c, "4");

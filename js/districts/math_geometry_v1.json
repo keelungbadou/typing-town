@@ -670,7 +670,7 @@
         "budget": -2
       },
       "sprite": "assets/district_sprites/bld_golden_citadel.webp",
-      "desc": "融合最緊湊幾何廣場、精準分數水塔與平衡市政預算的黃金紙雕奇觀！全鎮稅收 ×1.65 倍，解鎖「黃金幾何星盤徽章」與稱號！",
+      "desc": "融合最緊湊幾何廣場、精準分數水塔與平衡市政預算的黃金紙雕奇觀！全鎮稅收 ×1.68 倍，解鎖「黃金幾何星盤徽章」與稱號！",
       "rules": [
         {
           "type": "ADJACENCY",

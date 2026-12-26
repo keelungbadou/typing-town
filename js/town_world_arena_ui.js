@@ -172,9 +172,9 @@ export function renderWorldMapTab(p, te) {
   setDynamicRichTip("wm_empire_tip", {
     icon: "🌍",
     title: "跨學科城鎮帝國說明",
-    badge: "絕不洗掉重來",
+    badge: "跨分鎮共享進度",
     sections: [
-      { label: "🚂 自由往返", items: ["隨時透過世界地圖或 3D 左右木頭路牌穿梭所有已開拓分鎮"] },
+      { label: "🚂 自由往返", items: ["隨時透過世界地圖、螢幕左右「‹ / ›」或標題「◀ / ▶」穿梭所有已開拓分鎮"] },
       { label: "💎 100% 共通典藏", items: ["金幣、紙娃娃衣櫥、稱號、全圖鑑與等級全帳號完全共享"] },
     ],
   });

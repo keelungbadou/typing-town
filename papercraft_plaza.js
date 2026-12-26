@@ -7835,7 +7835,7 @@
 
       const relocFeeTxt = snap?.fees?.relocate ? `🪙${snap.fees.relocate}` : "免費";
       const demFeeTxt = snap?.fees?.demolish ? `🪙${snap.fees.demolish}` : "免費";
-      if (distEdTab === "scenery" && isPlazaAdmin) {
+      if (distEdTab === "scenery") {
         if (edDistUpgradeBtn) edDistUpgradeBtn.style.display = "none";
         if (edDistRelocateBtn) edDistRelocateBtn.style.display = "none";
         if (edDistDemolishBtn) edDistDemolishBtn.style.display = "none";
@@ -7844,10 +7844,12 @@
         if (edScaleUpBtn) edScaleUpBtn.style.display = hasSelSc ? "" : "none";
         if (edRotateBtn) edRotateBtn.style.display = hasSelSc ? "" : "none";
         if (edDeleteBtn) edDeleteBtn.style.display = hasSelSc ? "" : "none";
-        if (edScSaveBtn) edScSaveBtn.style.display = "";
-        if (edScResetBtn) edScResetBtn.style.display = "";
+        if (edScSaveBtn) edScSaveBtn.style.display = isPlazaAdmin ? "" : "none";
+        if (edScResetBtn) edScResetBtn.style.display = isPlazaAdmin ? "" : "none";
         if (editorSelText) {
-          editorSelText.textContent = hasSelSc ? "🌲 已選景物" : "🌲 週遭景物";
+          editorSelText.textContent = hasSelSc
+            ? (isPlazaAdmin ? "🌲 已選景物" : "🌲 已選個人裝飾（刪退 50%）")
+            : (isPlazaAdmin ? "🌲 週遭景物" : "🌲 外圍裝飾（限 9×6 格線外・最多 60 件）");
         }
         renderDistrictMetaBar();
         if (edDistInspEl) edDistInspEl.style.display = "none";
@@ -8095,13 +8097,13 @@
             icon: "💡",
             title: "街燈",
             badge: "夜間大照明",
-            sections: [{ label: "✨ 功能說明", text: "夜晚自動點亮大範圍溫暖光圈，只能擺在主要 9×6 格子外側。" }],
+            sections: [{ label: "✨ 功能說明", text: "夜晚點亮大範圍溫暖光圈。僅限擺在主要 9×6 格子外側（每人最多 60 件，刪除退 50%）。" }],
           }),
           hangLantern: setDistTip("sc_prop_hangLantern", {
             icon: "🏮",
             title: "吊燈架",
             badge: "夜間中照明",
-            sections: [{ label: "✨ 功能說明", text: "夜晚自動點亮中範圍柔光，適合點綴外圍道路與轉角。" }],
+            sections: [{ label: "✨ 功能說明", text: "夜晚點亮中範圍柔光。僅限擺在主要 9×6 格子外側（每人最多 60 件，刪除退 50%）。" }],
           }),
         };
         edPaletteEl.innerHTML = DIST_SCENERY_PALETTE.map((it) => {
@@ -8211,7 +8213,7 @@
           return `<button type="button" class="plaza-ed-tab${activeEdCat === c.key ? " is-active" : ""}" data-ed-cat="${c.key}">${c.label} <span>${cnt}</span></button>`;
         }).join("");
         const plannerHintHtml = hideRentBuildings && typeof opts.onOpenTownPlanner === "function"
-          ? `<button type="button" class="plaza-ed-btn" data-open-town-planner="1" title="核心機能建築需以學科原料建造">🏗️ 蓋核心建築</button>`
+          ? `<button type="button" class="plaza-ed-btn" data-open-town-planner="1" title="前往知識城鎮建造學科建築">🏗️ 前往知識城鎮</button>`
           : "";
         const defaultBtnHtml = isPlazaAdmin && typeof opts.onSetDefaultScene === "function"
           ? `<button type="button" class="plaza-ed-btn plaza-ed-set-default-btn" data-set-default-scene="1" title="將目前編好的場景設為全站小鎮預設佈置">📌 設為預設場景</button>`
@@ -8445,6 +8447,10 @@
               setEdFb(`✅ 已購買「${addScBtn.querySelector(".plaza-ed-name")?.textContent || ""}」（-${price}🪙）！可拖曳擺在主要格子外側。`);
               updateDistrictEditorBar();
               wake();
+            } else {
+              // 建立失敗時退還已扣金幣
+              if (price > 0) opts.onDistrictScenerySave?.(activeWorldView, district3d?.getPersonalScenery?.(activeWorldView) || [], price);
+              setEdFb("⚠️ 此裝飾暫時無法建立，已全額退回金幣。", true);
             }
             return;
           }
@@ -9301,6 +9307,23 @@
     const onTouchStart = (e) => {
       lastTouchInteractionMs = performance.now();
       if (e.target.closest(".plaza-top-actions, .plaza-hud-bar, .plaza-editor-dock")) return;
+      if (e.touches.length === 1 && editMode && activeWorldView !== "plaza" && distEdTab === "scenery") {
+        const t = e.touches[0];
+        const rect = canvas.getBoundingClientRect();
+        pointerNdc.x = ((t.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNdc.y = -((t.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNdc, camera);
+        const sid = district3d?.pickSceneryAtRay?.(raycaster, { onlyPersonal: !isPlazaAdmin }) || "";
+        if (sid) {
+          distSelectedScId = sid;
+          distDraggingScId = sid;
+          district3d?.selectSceneryById?.(sid);
+          updateDistrictEditorBar();
+          touchState = { mode: "move_dist_sc", moved: false, lx: t.clientX, ly: t.clientY };
+          dragMode = "move_dist_sc"; dragMoved = false;
+          return;
+        }
+      }
       if (e.touches.length === 1 && editMode && activeWorldView !== "plaza" && distSelectedKey) {
         const t = e.touches[0];
         const gHit = raycastGround(t.clientX, t.clientY);
@@ -9353,7 +9376,19 @@
     const onTouchMove = (e) => {
       if (!touchState) return;
       e.preventDefault();
-      if (e.touches.length === 1 && touchState.mode === "move_dist_bld" && distDraggingKey) {
+      if (e.touches.length === 1 && touchState.mode === "move_dist_sc" && distDraggingScId) {
+        const t = e.touches[0];
+        const dx = t.clientX - touchState.lx, dy = t.clientY - touchState.ly;
+        if (Math.hypot(dx, dy) > 4) { touchState.moved = true; dragMoved = true; }
+        touchState.lx = t.clientX; touchState.ly = t.clientY;
+        if (dragMoved) {
+          const hit = raycastGround(t.clientX, t.clientY);
+          if (hit) {
+            district3d?.moveScenery?.(distDraggingScId, hit.x, hit.z, { clampOutside: !isPlazaAdmin });
+            wake();
+          }
+        }
+      } else if (e.touches.length === 1 && touchState.mode === "move_dist_bld" && distDraggingKey) {
         const t = e.touches[0];
         const dx = t.clientX - touchState.lx, dy = t.clientY - touchState.ly;
         if (Math.hypot(dx, dy) > 5) { touchState.moved = true; dragMoved = true; }
@@ -9420,6 +9455,15 @@
     const onTouchEnd = (e) => {
       lastTouchInteractionMs = performance.now();
       if (!touchState) return;
+      if (touchState.mode === "move_dist_sc") {
+        distDraggingScId = "";
+        if (touchState.moved && !isPlazaAdmin && activeWorldView !== "plaza") {
+          opts.onDistrictScenerySave?.(activeWorldView, district3d?.getPersonalScenery?.(activeWorldView) || []);
+        }
+        touchState = null;
+        dragMode = null;
+        return;
+      }
       if (touchState.mode === "move_dist_bld") {
         district3d?.clearDragPreview?.();
         const fromKey = distDraggingKey;

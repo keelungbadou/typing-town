@@ -199,10 +199,21 @@ export default async function handler(req, res) {
                   const safeDists = {};
                   for (const [did, ds] of Object.entries(rawDists)) {
                     if (!ds || typeof ds !== "object") continue;
+                    const rawPers = Array.isArray(ds.personalScenery) ? ds.personalScenery : [];
+                    const safePers = rawPers.slice(0, 60).filter((it) => it && typeof it === "object" && typeof it.type === "string").map((it) => ({
+                      id: String(it.id || "").slice(0, 60),
+                      kind: it.kind === "tree" ? "tree" : "prop",
+                      type: String(it.type).slice(0, 32),
+                      x: Math.max(-145, Math.min(145, Number(it.x) || 0)),
+                      z: Math.max(-110, Math.min(110, Number(it.z) || 0)),
+                      yaw: Math.max(-Math.PI, Math.min(Math.PI, Number(it.yaw) || 0)),
+                      sc: Math.max(0.4, Math.min(2.0, Number(it.sc) || 1)),
+                    }));
                     safeDists[did] = {
                       unlockedCells: ds.unlockedCells && typeof ds.unlockedCells === "object" ? ds.unlockedCells : {},
                       placed: ds.placed && typeof ds.placed === "object" ? ds.placed : {},
                       activeSkin: typeof ds.activeSkin === "string" ? ds.activeSkin : "",
+                      personalScenery: safePers,
                     };
                   }
                   return {
@@ -705,8 +716,27 @@ export default async function handler(req, res) {
       }
       if (patch.xp !== undefined) patch.xp = Math.max(0, Math.floor(Number(patch.xp) || 0));
       if (patch.coins !== undefined) patch.coins = Math.max(0, Math.floor(Number(patch.coins) || 0));
-      if (patch.townEngine !== undefined && (!patch.townEngine || typeof patch.townEngine !== "object" || Array.isArray(patch.townEngine))) {
-        delete patch.townEngine;
+      if (patch.townEngine !== undefined) {
+        if (!patch.townEngine || typeof patch.townEngine !== "object" || Array.isArray(patch.townEngine)) {
+          delete patch.townEngine;
+        } else if (patch.townEngine.districts && typeof patch.townEngine.districts === "object") {
+          for (const ds of Object.values(patch.townEngine.districts)) {
+            if (!ds || typeof ds !== "object" || !Array.isArray(ds.personalScenery)) continue;
+            ds.personalScenery = ds.personalScenery
+              .slice(0, 60)
+              .filter((it) => it && typeof it === "object" && typeof it.type === "string")
+              .map((it) => ({
+                id: String(it.id || "").slice(0, 60),
+                kind: it.kind === "tree" ? "tree" : "prop",
+                type: String(it.type).slice(0, 32),
+                x: Math.max(-145, Math.min(145, Number(it.x) || 0)),
+                z: Math.max(-110, Math.min(110, Number(it.z) || 0)),
+                yaw: Math.max(-Math.PI, Math.min(Math.PI, Number(it.yaw) || 0)),
+                sc: Math.max(0.4, Math.min(2.0, Number(it.sc) || 1)),
+                cost: Math.max(0, Math.min(500, Math.floor(Number(it.cost) || 0))),
+              }));
+          }
+        }
       }
       if (patch.bestCpm !== undefined) patch.bestCpm = Math.max(0, Math.min(300, Math.round(Number(patch.bestCpm) || 0)));
       if (patch.bestWpm !== undefined) patch.bestWpm = Math.max(0, Math.min(250, Math.round(Number(patch.bestWpm) || 0)));

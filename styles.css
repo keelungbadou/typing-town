@@ -4092,8 +4092,9 @@ body.has-touch .tt-move-hint-bar {
   .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock {
     top: max(8px, env(safe-area-inset-top, 0px)) !important;
     bottom: auto !important;
-    max-height: none !important;
-    overflow-y: hidden !important;
+    max-height: 48dvh !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
     padding: 10px 12px !important;
     gap: 8px !important;
     border-radius: 18px !important;
@@ -8137,6 +8138,11 @@ body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-dist-stat,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-cost-chip,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-rent,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-price,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-uni-card .plaza-ed-name,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-uni-card .plaza-ed-price,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-uni-card .plaza-ed-rent,
+body.zhuyin-on.tt-body .tt-wm-metric b,
+body.zhuyin-on.tt-body .tt-wm-title-row h4,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-meta,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-meta *,
 body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-insp,
@@ -9400,8 +9406,8 @@ body.zhuyin-on.tt-body #townCenterQuickBar * {
   border-color: #c6861e;
 }
 .tt-tgraph-node.is-locked {
-  opacity: 0.7;
-  background: rgba(242, 238, 229, 0.85);
+  opacity: 0.82;
+  background: rgba(242, 238, 229, 0.88);
 }
 .tt-tgraph-wrap.is-tracing .tt-tgraph-node {
   opacity: 0.42;
@@ -9435,18 +9441,13 @@ body.zhuyin-on.tt-body #townCenterQuickBar * {
 .tt-tgraph-state {
   font-size: 0.84rem;
   flex-shrink: 0;
-  margin-left: 24px;
 }
 .tt-tgraph-q {
-  position: absolute;
-  right: 32px;
-  top: 50%;
-  transform: translateY(-50%);
+  position: static;
+  flex: 0 0 auto;
+  margin-left: 5px;
   z-index: 3;
-  width: 20px !important;
-  height: 20px !important;
-  font-size: 0.68rem !important;
-  opacity: 0.78;
+  opacity: 0.82;
 }
 .tt-tgraph-q:hover {
   opacity: 1;
@@ -9756,13 +9757,90 @@ body.zhuyin-on.tt-body .tt-tc-rail-lbl {
   background: transparent !important;
 }
 @media (max-width: 860px) {
-  .pdw-overlay.is-embedded .pdw-body {
-    grid-template-columns: 1fr !important;
+  .tt-tp-embed-host.is-wardrobe {
     overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pdw-overlay.is-embedded,
+  .pdw-overlay.is-embedded .pdw-modal {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .pdw-overlay.is-embedded .pdw-body {
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    overflow: visible !important;
+    gap: 10px !important;
+  }
+  .pdw-overlay.is-embedded .pdw-preview-col,
+  .pdw-overlay.is-embedded .pdw-picker-col {
+    height: auto !important;
+    flex: 0 0 auto !important;
+    overflow: visible !important;
   }
   .pdw-overlay.is-embedded .pdw-stage-card {
-    min-height: 290px !important;
+    min-height: 230px !important;
+    height: 260px !important;
   }
+  .pdw-overlay.is-embedded .pdw-grid {
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
+}
+@media (max-width: 640px) {
+  .tt-tp-modal-head {
+    gap: 8px;
+  }
+  #townPlannerTitle {
+    order: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .tt-tp-head-actions {
+    order: 2;
+    flex-shrink: 0;
+  }
+  #townPlannerSummary.tt-tp-summary {
+    order: 3;
+    flex: 0 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  #townPlannerModal #townCenterQuickBar.tt-tc-quick-bar {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  #townPlannerModal #townCenterQuickBar .tt-tc-quick-btn {
+    min-height: 38px;
+    padding: 7px 12px;
+  }
+}
+@media (max-width: 440px) {
+  .tt-ov-donuts {
+    grid-template-columns: 1fr;
+  }
+}
+@media (pointer: coarse) {
+  .tt-tp-dist-tri {
+    width: 34px;
+    height: 34px;
+    font-size: 0.85rem;
+  }
+}
+#plazaEditorDock .plaza-editor-palette {
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+}
+#townPlannerModal {
+  padding-top: max(6px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+}
+.tt-rich-tip {
+  max-height: min(74dvh, 460px);
 }
 /* === Fix Selected / Hover District Card Text Contrast === */
 #plazaEditorDock .plaza-ed-dist-card.is-armed {

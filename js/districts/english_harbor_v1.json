@@ -674,7 +674,7 @@
         "grand_harbor"
       ],
       "sprite": "assets/district_sprites/bld_grand_harbor.webp",
-      "desc": "匯流 S-V-O 商店街與海風貿易的紙雕大港奇觀！全鎮稅收 ×1.55 倍，並解鎖「語文大港桂冠」與專屬稱號！",
+      "desc": "匯流 S-V-O 商店街與海風貿易的紙雕大港奇觀！全鎮稅收 ×1.6 倍，並解鎖「語文大港桂冠」與專屬稱號！",
       "rules": [
         {
           "type": "SEQUENCE",

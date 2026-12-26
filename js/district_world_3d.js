@@ -1018,9 +1018,11 @@
       removePersonalItems();
       (Array.isArray(list) ? list : []).forEach((a, idx) => {
         if (!a || !a.type) return;
+        const scVal = Math.max(0.4, Math.min(2.0, Number(a.sc || 1)));
+        const clamped = clampOutsideMainBoard(Number(a.x || 0), Number(a.z || 0), getPersonalPadFor(a.kind, a.type, scVal));
         const obj = spawnSceneryAsset(a.kind === "tree" ? "tree" : "prop", a.type, 1950 + idx * 11);
         if (!obj) return;
-        place(obj, Number(a.x || 0), Number(a.z || 0), Math.max(0.4, Math.min(2.6, Number(a.sc || 1))), Number(a.yaw || 0), "", 0, {
+        place(obj, clamped.x, clamped.z, scVal, Number(a.yaw || 0), "", 0, {
           id: a.id || `psc_${Date.now()}_${idx}`,
           isUserAdded: false,
           isPersonal: true,
@@ -1044,6 +1046,7 @@
       const deleted = new Set(Array.isArray(edits?.deleted) ? edits.deleted : []);
       const added = Array.isArray(edits?.added) ? edits.added : [];
       for (const [id, rec] of items.entries()) {
+        if (rec.isPersonal) continue;
         rec.obj.visible = !deleted.has(id);
         const mv = moved[id];
         const x = Number.isFinite(mv?.x) ? mv.x : rec.defX;
@@ -1938,15 +1941,21 @@
     // === 管理員週遭景物預設 + 學生自費個人景物（互不干擾，個人景物禁止放進主要 9×6 格子內）===
     const sceneryEditsByDistrict = new Map(); // districtId -> { moved, deleted, added }
     const personalSceneryByDistrict = new Map(); // districtId -> [{ id, kind, type, x, z, yaw, sc, cost }]
+    const getPersonalPadFor = (kind, type, sc = 1) => {
+      const baseR = kind === "tree" ? 1.8 : ({ windmill: 2.8, cabin: 3.0, gazebo: 2.6, boat: 2.4, lamp: 1.0, hangLantern: 1.0 }[type] ?? 1.4);
+      return 4.6 + baseR * Math.max(0.4, Math.min(2.0, Number(sc || 1)));
+    };
     const isInsideMainBoard = (x, z, pad = 4.2) => Math.abs(x) < HALF_W + pad && Math.abs(z) < HALF_H + pad;
     const clampOutsideMainBoard = (x, z, pad = 4.8) => {
-      if (!isInsideMainBoard(x, z, pad)) return { x, z };
+      const safeX = Number.isFinite(Number(x)) ? Math.max(-VALLEY_W / 2 + 8, Math.min(VALLEY_W / 2 - 8, Number(x))) : HALF_W + pad;
+      const safeZ = Number.isFinite(Number(z)) ? Math.max(-VALLEY_H / 2 + 8, Math.min(VALLEY_H / 2 - 8, Number(z))) : 0;
+      if (!isInsideMainBoard(safeX, safeZ, pad)) return { x: safeX, z: safeZ };
       const limX = HALF_W + pad;
       const limZ = HALF_H + pad;
-      const dx = limX - Math.abs(x);
-      const dz = limZ - Math.abs(z);
-      if (dx < dz) return { x: x >= 0 ? limX : -limX, z };
-      return { x, z: z >= 0 ? limZ : -limZ };
+      const dx = limX - Math.abs(safeX);
+      const dz = limZ - Math.abs(safeZ);
+      if (dx < dz) return { x: safeX >= 0 ? limX : -limX, z: safeZ };
+      return { x: safeX, z: safeZ >= 0 ? limZ : -limZ };
     };
     const cloneEdits = (e) => ({
       moved: e?.moved && typeof e.moved === "object" ? JSON.parse(JSON.stringify(e.moved)) : {},
@@ -2004,9 +2013,10 @@
       if (!activeScenery || activeViewId === "plaza") return false;
       const rec = activeScenery.items.get(scId);
       if (!rec) return false;
-      let tx = x, tz = z;
+      let tx = Number(x), tz = Number(z);
+      if (!Number.isFinite(tx) || !Number.isFinite(tz)) return false;
       if (clampOutside || rec.isPersonal) {
-        const clamped = clampOutsideMainBoard(tx, tz, 4.8);
+        const clamped = clampOutsideMainBoard(tx, tz, getPersonalPadFor(rec.kind, rec.type, rec.obj.scale.x));
         tx = clamped.x;
         tz = clamped.z;
       }
@@ -2032,7 +2042,10 @@
       if (!activeScenery || activeViewId === "plaza") return false;
       const rec = activeScenery.items.get(scId);
       if (!rec) return false;
-      const ny = Number((rec.obj.rotation.y + dYaw).toFixed(3));
+      let ny = Number(rec.obj.rotation.y || 0) + dYaw;
+      while (ny > Math.PI) ny -= Math.PI * 2;
+      while (ny < -Math.PI) ny += Math.PI * 2;
+      ny = Number(ny.toFixed(3));
       rec.obj.rotation.y = ny;
       if (rec.isPersonal) {
         const entry = ensurePersonalList(activeViewId).find((it) => it.id === scId);
@@ -2051,11 +2064,16 @@
       if (!activeScenery || activeViewId === "plaza") return false;
       const rec = activeScenery.items.get(scId);
       if (!rec) return false;
-      const ns = Number(Math.max(0.4, Math.min(2.6, rec.obj.scale.x + dScale)).toFixed(2));
+      const maxSc = rec.isPersonal ? 2.0 : 2.6;
+      const ns = Number(Math.max(0.4, Math.min(maxSc, rec.obj.scale.x + dScale)).toFixed(2));
       rec.obj.scale.setScalar(ns);
       if (rec.isPersonal) {
+        const clamped = clampOutsideMainBoard(rec.obj.position.x, rec.obj.position.z, getPersonalPadFor(rec.kind, rec.type, ns));
+        const cx = Number(clamped.x.toFixed(2)), cz = Number(clamped.z.toFixed(2));
+        rec.obj.position.x = cx;
+        rec.obj.position.z = cz;
         const entry = ensurePersonalList(activeViewId).find((it) => it.id === scId);
-        if (entry) entry.sc = ns;
+        if (entry) { entry.sc = ns; entry.x = cx; entry.z = cz; }
       } else if (rec.isUserAdded) {
         const entry = ensureEditableEdits(activeViewId).added.find((it) => it.id === scId);
         if (entry) entry.sc = ns;

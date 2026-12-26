@@ -134,6 +134,13 @@ export function initTownPlannerUI(ctx) {
   document.getElementById("btnCloseTownPlanner")?.addEventListener("click", closeTownPlannerModal);
   modal.addEventListener("click", onModalClick);
   modal.addEventListener("change", onModalChange);
+  modal.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const roleBtn = e.target.closest?.('[role="button"]');
+    if (!roleBtn || roleBtn.tagName === "BUTTON") return;
+    e.preventDefault();
+    roleBtn.click();
+  });
   window.addEventListener("resize", () => {
     if (isTownPlannerOpen() && _activeTab === "techtree") drawTechTreeEdges();
   });
@@ -143,6 +150,13 @@ export function showTownInfoView({ viewPlaza = null } = {}) {
   if (typeof viewPlaza === "boolean") _viewingPlaza = viewPlaza;
   _activeTab = "overview";
   renderTownPlanner();
+}
+
+export function getTownPlannerViewTarget() {
+  if (GLOBAL_NAV_TABS.has(_activeTab)) return "";
+  if (_viewingPlaza && _activeTab !== "techtree") return "plaza";
+  const p = _ctx?.getProfile?.();
+  return p?.townEngine?.activeDistrictId || "";
 }
 
 export function isTownPlannerOpen() {
@@ -330,7 +344,7 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
           { k: "本次分鎮稅收", v: `+${evalRes.totalCoinsPerCycle} 🪙` },
           { k: "總倍率", v: `×${evalRes.globalYieldMult}` },
         ],
-        sections: [{ label: "📌 說明", text: "每次完成打字練習，運作中的建築會自動發放稅收金幣。" }],
+        sections: [{ label: "📌 說明", text: "每次完成打字練習，運作中的建築會自動發放稅收金幣（單回超過 180🪙 的部分以半額計算；能量不足時僅發 50%）。" }],
       });
       setDynamicRichTip("tp_sum_bld", {
         icon: "🏘️",
@@ -339,7 +353,7 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
           { k: "正常運作", v: `${evalRes.activeCount} 棟` },
           { k: "停擺中", v: `${evalRes.inactiveCount} 棟` },
         ],
-        sections: [{ label: "📌 說明", text: "停擺建築不計入稅收，請點「總覽」或「🏗️ 建設」檢查相鄰規則。" }],
+        sections: [{ label: "📌 說明", text: "停擺建築不計入稅收，請點「📊 城鎮資訊」或「🏗️ 建設」檢查相鄰規則。" }],
       });
       setDynamicRichTip("tp_sum_land", {
         icon: "✨",
@@ -577,7 +591,7 @@ function drawTechTreeEdges() {
   const roundedElbow = (x1, y1, midX, y2, x2) => {
     const dy = y2 - y1;
     if (Math.abs(dy) < 2) return `M${x1.toFixed(1)},${y1.toFixed(1)} H${x2.toFixed(1)}`;
-    const r = Math.min(7, Math.abs(dy) / 2, Math.abs(midX - x1), Math.abs(x2 - midX));
+    const r = Math.max(0, Math.min(7, Math.abs(dy) / 2, Math.abs(midX - x1), Math.abs(x2 - midX)));
     const s = dy > 0 ? 1 : -1;
     return [
       `M${x1.toFixed(1)},${y1.toFixed(1)}`,
@@ -610,7 +624,7 @@ function drawTechTreeEdges() {
       let d = "";
       if (Math.abs(tRect.left - fRect.left) < 40) {
         // 同欄前置依賴（如：牧場 → 銀行）：沿中欄右側外緣乾淨直角繞行，絕不穿過卡片！
-        const outerX = Math.max(midColRight, fromRightX, toRightX) + 12;
+        const outerX = Math.min(wRect.width - 2, Math.max(midColRight, fromRightX, toRightX) + 12);
         const r = Math.min(7, Math.abs(toY - fromY) / 2);
         const s = toY >= fromY ? 1 : -1;
         d = [
@@ -764,7 +778,7 @@ function renderOverviewTab(p, te, district, dState, evalRes) {
           </div>
         `;
       }).join("")
-    : `<div class="tt-ov-empty">尚未建造建築，點上方「🏗️ 建設」開始打造城鎮！</div>`;
+    : `<div class="tt-ov-empty">尚未建造建築，點左側「🏗️ 建設」開始打造城鎮！</div>`;
 
   // === 資源與強化樹狀圖（一階原料 → 二階產物 → 強化增益）===
   const renderTreeNode = (m) => {
@@ -773,7 +787,7 @@ function renderOverviewTab(p, te, district, dState, evalRes) {
       icon: m.tier === 1 ? "🌱" : "⚙️",
       title: m.name,
       badge: m.tier === 1 ? "一階原料" : "二階產物",
-      kv: [{ k: "目前庫存", v: `${qty} 份` }, { k: "取得方式", v: m.tier === 1 ? "商店／競技場打字" : "二階工坊產出" }],
+      kv: [{ k: "目前庫存", v: `${qty} 份` }, { k: "取得方式", v: m.tier === 1 ? "主小鎮／競技場打字採集（也可在市集補料）" : "二階工坊產出" }],
       sections: m.encyclopediaConcept ? [{ label: "📘 學科小知識", text: m.encyclopediaConcept }] : [],
     });
     return `

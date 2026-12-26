@@ -812,7 +812,7 @@ export function getFogUnlockCost(district, dState) {
   }).length;
   const extraCount = Math.max(0, unlockedCnt - 16);
   const cfg = district?.fogUnlockCost || { baseCoins: 35, stepCoins: 6, maxCoins: 150, tier2MaterialId: "", tier2ThresholdUnlocked: 20 };
-  const rawCoins = cfg.baseCoins + extraCount * cfg.stepCoins;
+  const rawCoins = Number(cfg.baseCoins ?? 35) + extraCount * Number(cfg.stepCoins ?? 6);
   const coins = Number.isFinite(cfg.maxCoins) ? Math.min(cfg.maxCoins, rawCoins) : rawCoins;
   const mats = {};
   if (cfg.tier2MaterialId && unlockedCnt >= (cfg.tier2ThresholdUnlocked || 20)) {
