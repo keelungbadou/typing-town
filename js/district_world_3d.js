@@ -68,6 +68,21 @@
     };
   }
 
+  function footprintSizeOf(defOrTier) {
+    const tier = typeof defOrTier === "number" ? defOrTier : Number(defOrTier?.tier || 1);
+    if (tier >= 3) return 3;
+    if (tier === 2) return 2;
+    return 1;
+  }
+
+  function footprintCenterWorld(r, c, size = 1) {
+    const s = Math.max(1, Math.floor(Number(size || 1)));
+    return {
+      x: ((c + (s - 1) / 2) - (GRID_COLS - 1) / 2) * TILE_W,
+      z: ((r + (s - 1) / 2) - (GRID_ROWS - 1) / 2) * TILE_H,
+    };
+  }
+
   function worldToTile(wx, wz) {
     const c = Math.floor((wx + HALF_W) / TILE_W);
     const r = Math.floor((wz + HALF_H) / TILE_H);
@@ -674,20 +689,36 @@
       }
     }
 
-    // 2) 已建建築暖石庭院基座（自然地形改採真 3D 丘陵／晶礦／海灣木樁，迷霧改採 3D 立體雲團！）
+    // 2) 已建建築暖石庭院基座（支援 1×1 / 2×2 / 3×3 直接吃掉內部道路，形成完整大廣場！）
+    const bldByIdOv = {};
+    (dist.buildings || []).forEach((b) => { if (b?.id) bldByIdOv[b.id] = b; });
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         if (!isUnlocked(r, c)) continue;
         const k = `${r},${c}`;
         const placed = dState.placed?.[k];
         if (!placed?.buildingId) continue;
-        const center = tileToWorld(r, c);
+        const sz = footprintSizeOf(bldByIdOv[placed.buildingId]);
+        const center = footprintCenterWorld(r, c, sz);
         const cx = toPxX(center.x);
         const cy = toPxY(center.z);
         const tr = evalRes?.tileResults?.[k];
 
         ctx.save();
-        if (tr && !tr.active) {
+        if (sz >= 2) {
+          const pw = (sz * TILE_W - 0.3) * ppu;
+          const ph = (sz * TILE_H - 0.3) * ppu;
+          const rad = (sz >= 3 ? 1.8 : 1.3) * ppu;
+          const x0 = cx - pw / 2;
+          const y0 = cy - ph / 2;
+          ctx.beginPath();
+          ctx.roundRect(x0, y0, pw, ph, rad);
+          ctx.fillStyle = tr && !tr.active ? "rgba(222, 110, 74, 0.34)" : theme.padCol;
+          ctx.fill();
+          ctx.lineWidth = Math.max(2, 0.35 * ppu);
+          ctx.strokeStyle = tr && !tr.active ? "rgba(204, 72, 42, 0.65)" : (sz >= 3 ? "rgba(208, 162, 66, 0.85)" : theme.padEdge);
+          ctx.stroke();
+        } else if (tr && !tr.active) {
           const wg = ctx.createRadialGradient(cx, cy, 0.8 * ppu, cx, cy, 2.9 * ppu);
           wg.addColorStop(0, "rgba(222, 90, 44, 0.36)");
           wg.addColorStop(0.72, "rgba(222, 90, 44, 0.14)");
@@ -1535,86 +1566,130 @@
       bGrp.add(content);
 
       if (t === 1) {
-        content.scale.setScalar(1.05);
+        content.scale.setScalar(1.12);
         return;
       }
 
       if (t === 2) {
-        const plinthH = 0.28;
-        const base = new THREE.Mesh(
-          new THREE.CylinderGeometry(3.25, 3.55, plinthH, 8),
-          new THREE.MeshLambertMaterial({ color: "#dfd5c0" })
+        // Tier 2（2×2）：完整 19.4×18.6 石材大庭院吃掉內部道路 ＋ 八角墊高基座 ＋ 四角庭院柱燈 ＋ 2.25× 宏偉尺度！
+        const slabH = 0.18;
+        const daisH = 0.22;
+        const totalH = slabH + daisH;
+        const slab = new THREE.Mesh(
+          new THREE.BoxGeometry(TILE_W * 2 - 0.6, slabH, TILE_H * 2 - 0.6),
+          new THREE.MeshLambertMaterial({ color: "#e5dac3" })
         );
-        base.position.y = plinthH * 0.5;
-        base.receiveShadow = true;
-        base.castShadow = true;
+        slab.position.y = slabH * 0.5;
+        slab.receiveShadow = true;
+        const border = new THREE.Mesh(
+          new THREE.BoxGeometry(TILE_W * 2 - 0.35, 0.08, TILE_H * 2 - 0.35),
+          new THREE.MeshLambertMaterial({ color: active ? "#c7b188" : "#9c9487" })
+        );
+        border.position.y = 0.04;
+        const dais = new THREE.Mesh(
+          new THREE.CylinderGeometry(5.6, 6.2, daisH, 8),
+          new THREE.MeshLambertMaterial({ color: "#efe6d2" })
+        );
+        dais.position.y = slabH + daisH * 0.5;
+        dais.receiveShadow = true;
+        dais.castShadow = true;
         const trim = new THREE.Mesh(
-          new THREE.RingGeometry(3.15, 3.42, 8),
-          new THREE.MeshBasicMaterial({ color: active ? "#c9b38a" : "#9c9487", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.85 : 0.45 })
+          new THREE.RingGeometry(5.35, 5.75, 8),
+          new THREE.MeshBasicMaterial({ color: active ? themeAccent : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.85 : 0.4 })
         );
         trim.rotation.x = -Math.PI / 2;
         trim.rotation.z = Math.PI / 8;
-        trim.position.y = plinthH + 0.015;
-        bGrp.add(base, trim);
-        content.scale.setScalar(1.42);
-        content.position.y = plinthH;
+        trim.position.y = totalH + 0.02;
+        bGrp.add(border, slab, dais, trim);
+
+        const lanternPostMat = new THREE.MeshLambertMaterial({ color: "#6d5844" });
+        const lanternGlowMat = new THREE.MeshBasicMaterial({ color: active ? "#ffd76e" : "#8e887e" });
+        const lx = TILE_W - 1.35;
+        const lz = TILE_H - 1.35;
+        [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]].forEach(([px, pz]) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.55, 6), lanternPostMat);
+          post.position.set(px, slabH + 0.775, pz);
+          post.castShadow = true;
+          const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), lanternGlowMat);
+          cap.position.set(px, slabH + 1.72, pz);
+          bGrp.add(post, cap);
+        });
+        content.scale.setScalar(2.25);
+        content.position.y = totalH;
         return;
       }
 
-      // Tier 3 奇觀：雙層皇家石階基座 ＋ 金色光環 ＋ 四角方尖碑燈柱 ＋ 1.85× 巨型建築比例！
-      const step1H = 0.24;
+      // Tier 3 奇觀（3×3）：完整 29.4×28.2 皇家大理石金邊廣場 ＋ 雙層聖殿高台 ＋ 巨型金環 ＋ 四角方尖碑 ＋ 3.35× 史詩奇觀！
+      const plazaH = 0.22;
+      const step1H = 0.22;
       const step2H = 0.24;
-      const totalH = step1H + step2H;
-      const step1 = new THREE.Mesh(
-        new THREE.CylinderGeometry(4.15, 4.45, step1H, 8),
-        new THREE.MeshLambertMaterial({ color: "#d4c8ae" })
+      const totalH = plazaH + step1H + step2H;
+      const outerBorder = new THREE.Mesh(
+        new THREE.BoxGeometry(TILE_W * 3 - 0.35, 0.10, TILE_H * 3 - 0.35),
+        new THREE.MeshLambertMaterial({ color: active ? "#d6a944" : "#8f877b" })
       );
-      step1.position.y = step1H * 0.5;
+      outerBorder.position.y = 0.05;
+      const plaza = new THREE.Mesh(
+        new THREE.BoxGeometry(TILE_W * 3 - 0.65, plazaH, TILE_H * 3 - 0.65),
+        new THREE.MeshLambertMaterial({ color: "#ede4cf" })
+      );
+      plaza.position.y = plazaH * 0.5;
+      plaza.receiveShadow = true;
+      const step1 = new THREE.Mesh(
+        new THREE.CylinderGeometry(9.6, 10.3, step1H, 8),
+        new THREE.MeshLambertMaterial({ color: "#d8ccb3" })
+      );
+      step1.position.y = plazaH + step1H * 0.5;
       step1.receiveShadow = true;
       step1.castShadow = true;
       const step2 = new THREE.Mesh(
-        new THREE.CylinderGeometry(3.52, 3.82, step2H, 8),
-        new THREE.MeshLambertMaterial({ color: "#efe6d2" })
+        new THREE.CylinderGeometry(7.9, 8.6, step2H, 8),
+        new THREE.MeshLambertMaterial({ color: "#f6efe0" })
       );
-      step2.position.y = step1H + step2H * 0.5;
+      step2.position.y = plazaH + step1H + step2H * 0.5;
       step2.receiveShadow = true;
       step2.castShadow = true;
       const halo = new THREE.Mesh(
-        new THREE.RingGeometry(4.36, 4.72, 24),
+        new THREE.RingGeometry(10.4, 11.2, 32),
         new THREE.MeshBasicMaterial({
           color: active ? "#f5c242" : "#9b9387",
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: active ? 0.78 : 0.35,
+          opacity: active ? 0.78 : 0.32,
         })
       );
       halo.rotation.x = -Math.PI / 2;
-      halo.position.y = 0.055;
+      halo.position.y = plazaH + 0.025;
       const innerRim = new THREE.Mesh(
-        new THREE.RingGeometry(3.38, 3.60, 8),
+        new THREE.RingGeometry(7.55, 8.05, 8),
         new THREE.MeshBasicMaterial({
           color: active ? themeAccent : "#8c857c",
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: active ? 0.88 : 0.4,
+          opacity: active ? 0.90 : 0.38,
         })
       );
       innerRim.rotation.x = -Math.PI / 2;
       innerRim.rotation.z = Math.PI / 8;
-      innerRim.position.y = totalH + 0.02;
-      bGrp.add(step1, step2, halo, innerRim);
+      innerRim.position.y = totalH + 0.025;
+      bGrp.add(outerBorder, plaza, step1, step2, halo, innerRim);
 
-      const postMat = new THREE.MeshLambertMaterial({ color: "#f3ebd9" });
+      const postMat = new THREE.MeshLambertMaterial({ color: "#f5eddc" });
       const capMat = new THREE.MeshBasicMaterial({ color: active ? "#ffcf4a" : "#9c968b" });
-      [[-3.02, -3.02], [3.02, -3.02], [-3.02, 3.02], [3.02, 3.02]].forEach(([px, pz]) => {
-        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.35, 6), postMat);
-        pillar.position.set(px, step1H + 0.675, pz);
+      const ox = TILE_W * 1.5 - 2.1;
+      const oz = TILE_H * 1.5 - 2.1;
+      [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz]].forEach(([px, pz]) => {
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 1.6), new THREE.MeshLambertMaterial({ color: "#cfc1a5" }));
+        plinth.position.set(px, plazaH + 0.275, pz);
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 3.2, 4), postMat);
+        pillar.rotation.y = Math.PI / 4;
+        pillar.position.set(px, plazaH + 2.15, pz);
         pillar.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), capMat);
-        cap.position.set(px, step1H + 1.52, pz);
-        bGrp.add(pillar, cap);
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), capMat);
+        cap.position.set(px, plazaH + 4.05, pz);
+        bGrp.add(plinth, pillar, cap);
       });
-      content.scale.setScalar(1.85);
+      content.scale.setScalar(3.35);
       content.position.y = totalH;
     };
 
@@ -1676,6 +1751,21 @@
 
       const nextSigMap = new Map();
       const hasPrev = initializedDistricts.has(dist.districtId);
+      // 預先標記所有被 2×2 / 3×3 建築佔據之子格（避免地形裝飾穿模）
+      const coveredByMulti = new Set();
+      for (const [ak, ap] of Object.entries(dState.placed || {})) {
+        if (!ap?.buildingId) continue;
+        const adef = bldById[ap.buildingId];
+        const sz = footprintSizeOf(adef);
+        if (sz <= 1) continue;
+        const [ar, ac] = ak.split(",").map(Number);
+        for (let dr = 0; dr < sz; dr++) {
+          for (let dc = 0; dc < sz; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            coveredByMulti.add(`${ar + dr},${ac + dc}`);
+          }
+        }
+      }
 
       // 3) 逐格建置真 3D 折紙建築、3D 自然地形與 3D 蓬鬆迷霧雲
       for (let r = 0; r < GRID_ROWS; r++) {
@@ -1698,6 +1788,8 @@
           if (placed?.buildingId) {
             const def = bldById[placed.buildingId];
             if (!def) continue;
+            const sz = footprintSizeOf(def);
+            const bPos = footprintCenterWorld(r, c, sz);
             const tr = evalRes?.tileResults?.[k];
             const active = Boolean(tr?.active);
             const lv = Math.max(1, Math.min(5, Number(tr?.level || placed.level || 1)));
@@ -1715,19 +1807,24 @@
             }
             wrapBuildingWithTierPresence(bGrp, def.tier || 1, active, getTheme(dist.districtId)?.subtitleColor || "#d4a442");
             const storedYaw = Number.isFinite(placed.yaw) ? placed.yaw : (localYawMap.get(sigKey) || 0);
-            bGrp.position.set(pos.x, 0, pos.z);
+            bGrp.position.set(bPos.x, 0, bPos.z);
             bGrp.rotation.y = storedYaw;
             bGrp.userData = {
               ...(bGrp.userData || {}),
               districtCellKey: k,
               r, c,
+              size: sz,
               buildingId: def.id,
               yaw: storedYaw,
               active,
               level: lv,
             };
             entitiesGroup.add(bGrp);
-            buildingGroupMap.set(k, bGrp);
+            for (let dr = 0; dr < sz; dr++) {
+              for (let dc = 0; dc < sz; dc++) {
+                buildingGroupMap.set(`${r + dr},${c + dc}`, bGrp);
+              }
+            }
 
             if (Array.isArray(bGrp.userData.spinners)) {
               bGrp.userData.spinners.forEach((sp) => {
@@ -1746,12 +1843,14 @@
               const bBox = new THREE.Box3().setFromObject(bGrp);
               const pinY = Math.max(2.8, bBox.max.y + 0.92);
               const pin = new THREE.Mesh(warnPinGeo, warnPinMat);
-              pin.position.set(pos.x, pinY, pos.z);
+              pin.position.set(bPos.x, pinY, bPos.z);
               entitiesGroup.add(pin);
               warnPinRefs.push({ mesh: pin, baseY: pinY, phase: r + c });
             }
             continue;
           }
+
+          if (coveredByMulti.has(k)) continue;
 
           // 空格且已解鎖：若有自然地形（highland / mineral / coast），擺放真 3D 地貌！
           const terr = tMap[r]?.[c] || "plain";
@@ -1837,33 +1936,46 @@
       return nextYaw;
     };
 
-    const showArchitectBeacon = (r, c, durationMs = 12000) => {
-      const pt = tileToWorld(r, c);
+    const showArchitectBeacon = (r, c, durationMs = 12000, size = 1) => {
+      const s = Math.max(1, Math.floor(Number(size || 1)));
+      const pt = footprintCenterWorld(r, c, s);
       beaconGroup.position.set(pt.x, 0, pt.z);
+      beaconGroup.scale.set(s > 1 ? s * 0.72 : 1, 1, s > 1 ? s * 0.72 : 1);
       beaconGroup.visible = true;
       beaconUntil = performance.now() + durationMs;
     };
 
     const clearArchitectBeacon = () => {
       beaconGroup.visible = false;
+      beaconGroup.scale.set(1, 1, 1);
       beaconUntil = 0;
     };
 
-    const setDragPreviewPos = (wx, wz, ok = true) => {
+    const setDragPreviewPos = (wx, wz, ok = true, size = 1, anchorR = null, anchorC = null) => {
       const tile = worldToTile(wx, wz);
-      if (!tile) {
+      if (!tile && (anchorR === null || anchorC === null)) {
         dragPreviewRing.visible = false;
         return null;
       }
-      const pt = tileToWorld(tile.r, tile.c);
+      const s = Math.max(1, Math.floor(Number(size || 1)));
+      const r = Number.isInteger(anchorR) ? anchorR : tile.r;
+      const c = Number.isInteger(anchorC) ? anchorC : tile.c;
+      const pt = footprintCenterWorld(r, c, s);
       dragPreviewRing.material = ok ? dragRingOkMat : dragRingBadMat;
-      dragPreviewRing.position.set(pt.x, 0.11, pt.z);
+      dragPreviewRing.position.set(pt.x, 0.14, pt.z);
+      dragPreviewRing.scale.set(s, s, 1);
       dragPreviewRing.visible = true;
-      return tile;
+      return tile || { r, c, key: `${r},${c}` };
     };
 
     const clearDragPreview = () => {
       dragPreviewRing.visible = false;
+      dragPreviewRing.scale.set(1, 1, 1);
+    };
+
+    const getAnchorKeyByTile = (key) => {
+      const grp = buildingGroupMap.get(key);
+      return grp?.userData?.districtCellKey || "";
     };
 
     const update = (elapsed, curYaw = 0) => {
@@ -2263,6 +2375,8 @@
       setHoverWorldPoint,
       pickTileFromWorldPoint,
       tileToWorld,
+      footprintCenterWorld,
+      getAnchorKeyByTile,
       worldToTile,
       setDistrictSceneryEdits,
       setDistrictPersonalScenery,

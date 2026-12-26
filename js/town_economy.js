@@ -11,6 +11,10 @@ import {
   getGridDims,
   getTerrainAt,
   getBuildingMap,
+  getBuildingFootprintSize,
+  resolveAnchorForTile,
+  buildOccupancyMap,
+  checkFootprintFit,
   evaluateDistrictGrid,
   computeArchitectHint,
 } from "./rule_evaluator.js";
@@ -676,14 +680,16 @@ export function buildOnDistrictCell(p, r, c, buildingId) {
   if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= dims.rows || c < 0 || c >= dims.cols) {
     return { ok: false, error: "座標超出城鎮格線範圍" };
   }
-  const k = cellKey(r, c);
-  if (!dState.unlockedCells[k]) return { ok: false, error: "這塊地還在迷霧中！請先開墾這格土地喔。" };
-  if (dState.placed[k]?.buildingId) return { ok: false, error: "這格已經有建築囉！想改建可用「推土機搬遷」。" };
-  if (getTerrainAt(district, r, c) === "river") return { ok: false, error: "溪流河面不能直接蓋建築喔！請蓋在河岸旁利用水源。" };
-
   const bldById = getBuildingMap(district);
   const def = bldById[buildingId];
   if (!def) return { ok: false, error: "找不到這個建築藍圖" };
+  const size = getBuildingFootprintSize(def);
+  const anchor = resolveAnchorForTile(dims, r, c, size);
+  const k = cellKey(anchor.r, anchor.c);
+  const fit = checkFootprintFit(district, dState.placed, dState.unlockedCells, anchor.r, anchor.c, size, "");
+  if (!fit.ok) {
+    return { ok: false, error: fit.reason };
+  }
 
   const isAdmin = p.role === "admin";
   const unlockChk = checkBuildingUnlocked(p, district, def);
@@ -724,6 +730,8 @@ export function buildOnDistrictCell(p, r, c, buildingId) {
 
   return {
     ok: true,
+    anchorKey: k,
+    size,
     tileRes,
     evalRes,
     def,
@@ -764,7 +772,9 @@ export function upgradeBuildingStar(p, r, c) {
   if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= dims.rows || c < 0 || c >= dims.cols) {
     return { ok: false, error: "座標超出城鎮格線範圍" };
   }
-  const k = cellKey(r, c);
+  const occMap = buildOccupancyMap(district, dState.placed);
+  const rawKey = cellKey(r, c);
+  const k = occMap.get(rawKey)?.anchorKey || rawKey;
   const cell = dState?.placed?.[k];
   if (!cell?.buildingId) return { ok: false, error: "這格沒有建築" };
   const def = getBuildingMap(district)[cell.buildingId];
@@ -882,14 +892,18 @@ export function relocateDistrictBuilding(p, fromR, fromC, toR, toC) {
   ) {
     return { ok: false, error: "搬遷座標超出範圍！" };
   }
-  const fk = cellKey(fromR, fromC);
-  const tk = cellKey(toR, toC);
-  if (fk === tk) return { ok: false, error: "起點和終點相同喔！" };
+  const occMap = buildOccupancyMap(district, dState.placed);
+  const rawFk = cellKey(fromR, fromC);
+  const fk = occMap.get(rawFk)?.anchorKey || rawFk;
   const src = dState.placed[fk];
   if (!src?.buildingId) return { ok: false, error: "這格沒有建築可以搬遷" };
-  if (!dState.unlockedCells[tk]) return { ok: false, error: "目標格還在迷霧中！" };
-  if (dState.placed[tk]?.buildingId) return { ok: false, error: "目標格已經有其他建築了！" };
-  if (getTerrainAt(district, toR, toC) === "river") return { ok: false, error: "不能搬到溪流水面上喔！" };
+  const def = getBuildingMap(district)[src.buildingId];
+  const size = getBuildingFootprintSize(def);
+  const toAnchor = resolveAnchorForTile(dims, toR, toC, size);
+  const tk = cellKey(toAnchor.r, toAnchor.c);
+  if (fk === tk) return { ok: false, error: "起點和終點相同喔！" };
+  const fit = checkFootprintFit(district, dState.placed, dState.unlockedCells, toAnchor.r, toAnchor.c, size, fk);
+  if (!fit.ok) return { ok: false, error: fit.reason };
   const isAdmin = p.role === "admin";
   const curCoins = Math.max(0, Math.floor(Number(p.coins || 0)));
   if (!isAdmin && curCoins < RELOCATE_FEE_COINS) {
@@ -901,7 +915,7 @@ export function relocateDistrictBuilding(p, fromR, fromC, toR, toC) {
   const evalRes = evaluateDistrictGrid(district, dState.placed, dState.unlockedCells);
   const rewards = syncActiveBuildingMilestones(p, te, district, dState, evalRes);
   const newTitles = syncUnlockedTitles(p);
-  return { ok: true, evalRes, tileRes: evalRes.tileResults[tk], rewards, newTitles };
+  return { ok: true, anchorKey: tk, size, evalRes, tileRes: evalRes.tileResults[tk], rewards, newTitles };
 }
 
 export function demolishDistrictBuilding(p, r, c) {
@@ -913,7 +927,9 @@ export function demolishDistrictBuilding(p, r, c) {
   if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= dims.rows || c < 0 || c >= dims.cols) {
     return { ok: false, error: "拆除座標超出城鎮格線範圍" };
   }
-  const k = cellKey(r, c);
+  const occMap = buildOccupancyMap(district, dState.placed);
+  const rawK = cellKey(r, c);
+  const k = occMap.get(rawK)?.anchorKey || rawK;
   const cell = dState.placed[k];
   if (!cell?.buildingId) return { ok: false, error: "這格沒有建築" };
   // 防卡關保底：不可拆除分鎮中最後 1 棟運作中建築，避免稅收歸零！

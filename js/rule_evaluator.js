@@ -45,6 +45,79 @@ export function getBuildingMap(district) {
 }
 
 /**
+ * 建築佔地規格：一階 1×1、二階 2×2、三階奇觀 3×3（直接併吞內部道路形成完整大庭院！）
+ */
+export function getBuildingFootprintSize(defOrTier) {
+  const tier = typeof defOrTier === "number" ? defOrTier : Number(defOrTier?.tier || 1);
+  if (tier >= 3) return 3;
+  if (tier === 2) return 2;
+  return 1;
+}
+
+export function getFootprintCells(r, c, size = 1) {
+  const s = Math.max(1, Math.floor(Number(size || 1)));
+  const out = [];
+  for (let dr = 0; dr < s; dr++) {
+    for (let dc = 0; dc < s; dc++) {
+      out.push({ r: r + dr, c: c + dc, key: cellKey(r + dr, c + dc) });
+    }
+  }
+  return out;
+}
+
+export function resolveAnchorForTile(dims, r, c, size = 1) {
+  const rows = typeof dims === "object" ? dims.rows : Number(dims || 6);
+  const cols = typeof dims === "object" ? dims.cols : Number(dims || 9);
+  const s = Math.max(1, Math.floor(Number(size || 1)));
+  if (s <= 1) return { r, c };
+  const off = s >= 3 ? Math.floor((s - 1) / 2) : 0;
+  return {
+    r: Math.max(0, Math.min(Math.max(0, rows - s), r - off)),
+    c: Math.max(0, Math.min(Math.max(0, cols - s), c - off)),
+  };
+}
+
+export function buildOccupancyMap(district, placedMap = {}, excludeAnchorKey = "") {
+  const bldById = getBuildingMap(district);
+  const occ = new Map();
+  for (const [k, cell] of Object.entries(placedMap || {})) {
+    if (!cell?.buildingId || (excludeAnchorKey && k === excludeAnchorKey)) continue;
+    const def = bldById[cell.buildingId];
+    const size = getBuildingFootprintSize(def);
+    const { r, c } = parseCellKey(k);
+    for (const fc of getFootprintCells(r, c, size)) {
+      occ.set(fc.key, { anchorKey: k, r, c, size, buildingId: cell.buildingId, entry: cell });
+    }
+  }
+  return occ;
+}
+
+export function checkFootprintFit(district, placedMap = {}, unlockedCells = null, r, c, size = 1, excludeAnchorKey = "") {
+  const dims = getGridDims(district);
+  const s = Math.max(1, Math.floor(Number(size || 1)));
+  if (!Number.isInteger(r) || !Number.isInteger(c)) {
+    return { ok: false, reason: "座標無效", code: "bounds", size: s };
+  }
+  if (r < 0 || c < 0 || r + s > dims.rows || c + s > dims.cols) {
+    return { ok: false, reason: `${s}×${s} 建築超出 ${dims.cols}×${dims.rows} 格線範圍`, code: "bounds", size: s };
+  }
+  const occ = buildOccupancyMap(district, placedMap, excludeAnchorKey);
+  const cells = getFootprintCells(r, c, s);
+  for (const fc of cells) {
+    if (unlockedCells && !unlockedCells[fc.key]) {
+      return { ok: false, reason: `${s}×${s} 範圍內還有迷霧地塊（需先全部開墾）`, code: "fog", cell: fc, size: s };
+    }
+    if (getTerrainAt(district, fc.r, fc.c) === "river") {
+      return { ok: false, reason: `${s}×${s} 範圍壓到清澈溪流，無法直接建造`, code: "river", cell: fc, size: s };
+    }
+    if (occ.has(fc.key)) {
+      return { ok: false, reason: `${s}×${s} 範圍與現有建築重疊`, code: "occupied", cell: fc, size: s };
+    }
+  }
+  return { ok: true, cells, size: s };
+}
+
+/**
  * 收集某一格的所有有效標籤（包含已開墾格地形標籤 + 運作中建築標籤；迷霧未開墾格不透漏任何地形！）
  */
 export function getCellTags(district, placedMap, r, c, bldById, opts = {}) {
@@ -54,6 +127,7 @@ export function getCellTags(district, placedMap, r, c, bldById, opts = {}) {
     unlockedCells = null,
     includeInactiveBuildings = false,
     selfKey = "",
+    occMap = null,
   } = opts || {};
   const k = cellKey(r, c);
   if (unlockedCells && !unlockedCells[k]) return tags; // 未開墾迷霧地塊不提供地形或建築標籤
@@ -62,9 +136,11 @@ export function getCellTags(district, placedMap, r, c, bldById, opts = {}) {
   if (terrain) tags.add(terrain);
   if (tMeta?.tag) tags.add(tMeta.tag);
   if (terrain === "river") tags.add("water"); // 溪流天然具水源屬性
-  const cell = placedMap?.[k];
+  const occ = occMap?.get(k) || null;
+  const bKey = occ ? occ.anchorKey : k;
+  const cell = occ ? occ.entry : placedMap?.[k];
   if (cell && cell.buildingId) {
-    const isAllowed = includeInactiveBuildings || !activeKeys || activeKeys.has(k) || (selfKey && selfKey === k);
+    const isAllowed = includeInactiveBuildings || !activeKeys || activeKeys.has(bKey) || (selfKey && selfKey === bKey);
     if (isAllowed) {
       const def = bldById[cell.buildingId];
       if (def && Array.isArray(def.tags)) {
@@ -88,33 +164,75 @@ function getNeighborCoords(dims, r, c, neighborhood = "8") {
   return out;
 }
 
+function getFootprintNeighbors(dims, r, c, size = 1, neighborhood = "8") {
+  const s = Math.max(1, Math.floor(Number(size || 1)));
+  if (s <= 1) return getNeighborCoords(dims, r, c, neighborhood);
+  const rows = typeof dims === "object" ? dims.rows : Number(dims || 6);
+  const cols = typeof dims === "object" ? dims.cols : Number(dims || 9);
+  const own = new Set();
+  for (let dr = 0; dr < s; dr++) {
+    for (let dc = 0; dc < s; dc++) own.add(cellKey(r + dr, c + dc));
+  }
+  const seen = new Set();
+  const out = [];
+  const dirs = String(neighborhood) === "4" ? DIRS_4 : DIRS_8;
+  for (let dr = 0; dr < s; dr++) {
+    for (let dc = 0; dc < s; dc++) {
+      for (const [ddr, ddc] of dirs) {
+        const nr = r + dr + ddr;
+        const nc = c + dc + ddc;
+        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+        const nk = cellKey(nr, nc);
+        if (own.has(nk) || seen.has(nk)) continue;
+        seen.add(nk);
+        out.push({ r: nr, c: nc });
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * 評估單一格子的單條規則
  */
-function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, activeKeys = null, unlockedCells = null }) {
+function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, activeKeys = null, unlockedCells = null, occMap = null, footprintSize = 1 }) {
   const dims = getGridDims(district);
   const type = String(rule?.type || "").toUpperCase();
   const icon = rule?.icon || "⚠️";
   const failMessage = rule?.failMessage || "尚未符合此建築的學科建造規則喔！";
   const selfK = cellKey(r, c);
+  const ownCells = getFootprintCells(r, c, footprintSize);
+  const ownTerrains = ownCells.map((fc) => getTerrainAt(district, fc.r, fc.c));
+  const countTaggedNeighbors = (neighbors, targetTag, includeInactive = false) => {
+    let cnt = 0;
+    const seenAnchors = new Set();
+    for (const nb of neighbors) {
+      const nbKey = cellKey(nb.r, nb.c);
+      const occ = occMap?.get(nbKey);
+      const tags = getCellTags(district, placedMap, nb.r, nb.c, bldById, {
+        activeKeys, unlockedCells, includeInactiveBuildings: includeInactive, occMap,
+      });
+      if (!tags.has(targetTag)) continue;
+      if (occ) {
+        const dk = `${occ.anchorKey}:${targetTag}`;
+        if (seenAnchors.has(dk)) continue;
+        seenAnchors.add(dk);
+      }
+      cnt += 1;
+    }
+    return cnt;
+  };
 
   // === 規則模組 A：相鄰與地形條件 ===
   if (type === "ADJACENCY") {
-    const neighbors = getNeighborCoords(dims, r, c, rule.neighborhood || "8");
+    const neighbors = getFootprintNeighbors(dims, r, c, footprintSize, rule.neighborhood || "8");
     const targetTag = rule.targetTag;
     const op = String(rule.operator || "REQUIRES_MIN").toUpperCase();
     if (op === "REQUIRES_MIN") {
-      let matches = 0;
-      let inactiveMatches = 0;
-      for (const nb of neighbors) {
-        const activeTags = getCellTags(district, placedMap, nb.r, nb.c, bldById, { activeKeys, unlockedCells, includeInactiveBuildings: false });
-        if (activeTags.has(targetTag)) {
-          matches += 1;
-        } else if (activeKeys) {
-          const allTags = getCellTags(district, placedMap, nb.r, nb.c, bldById, { activeKeys, unlockedCells, includeInactiveBuildings: true });
-          if (allTags.has(targetTag)) inactiveMatches += 1;
-        }
-      }
+      const matches = countTaggedNeighbors(neighbors, targetTag, false);
+      const inactiveMatches = activeKeys
+        ? Math.max(0, countTaggedNeighbors(neighbors, targetTag, true) - matches)
+        : 0;
       const rawNeed = Number(rule.count);
       const need = Math.max(1, Number.isFinite(rawNeed) ? Math.floor(rawNeed) : 1);
       if (matches < need) {
@@ -132,12 +250,7 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
       return { ok: true, bonusMatches: matches };
     }
     if (op === "FORBIDS") {
-      // 負面禁令（如污染設施）須偵測所有已放置建築，即使對方停擺仍不可緊鄰！
-      let matches = 0;
-      for (const nb of neighbors) {
-        const allTags = getCellTags(district, placedMap, nb.r, nb.c, bldById, { activeKeys, unlockedCells, includeInactiveBuildings: true });
-        if (allTags.has(targetTag)) matches += 1;
-      }
+      const matches = countTaggedNeighbors(neighbors, targetTag, true);
       if (matches > 0) {
         return {
           ok: false,
@@ -154,35 +267,26 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
   }
 
   if (type === "TERRAIN") {
-    const terrain = getTerrainAt(district, r, c);
     const allowed = Array.isArray(rule.terrains) ? rule.terrains : (rule.terrain ? [rule.terrain] : []);
     const op = String(rule.operator || "REQUIRES").toUpperCase();
-    if (op === "REQUIRES" && allowed.length && !allowed.includes(terrain)) {
+    if (op === "REQUIRES" && allowed.length && !ownTerrains.some((t) => allowed.includes(t))) {
       return { ok: false, ruleType: type, icon, missingTag: allowed[0], partialScore: 0, message: failMessage };
     }
-    if (op === "FORBIDS" && allowed.includes(terrain)) {
-      return { ok: false, ruleType: type, icon, missingTag: terrain, partialScore: 0, message: failMessage };
+    if (op === "FORBIDS" && ownTerrains.some((t) => allowed.includes(t))) {
+      return { ok: false, ruleType: type, icon, missingTag: ownTerrains.find((t) => allowed.includes(t)), partialScore: 0, message: failMessage };
     }
     return { ok: true, bonusMatches: 1 };
   }
 
   if (type === "TERRAIN_OR_ADJACENT") {
-    const terrain = getTerrainAt(district, r, c);
     const allowed = Array.isArray(rule.terrains) ? rule.terrains : [];
-    if (allowed.includes(terrain)) return { ok: true, bonusMatches: 2 };
-    const neighbors = getNeighborCoords(dims, r, c, rule.neighborhood || "8");
+    if (ownTerrains.some((t) => allowed.includes(t))) return { ok: true, bonusMatches: 2 };
+    const neighbors = getFootprintNeighbors(dims, r, c, footprintSize, rule.neighborhood || "8");
     const targetTag = rule.targetTag;
-    let matches = 0;
-    let inactiveMatches = 0;
-    for (const nb of neighbors) {
-      const activeTags = getCellTags(district, placedMap, nb.r, nb.c, bldById, { activeKeys, unlockedCells, includeInactiveBuildings: false });
-      if (activeTags.has(targetTag)) {
-        matches += 1;
-      } else if (activeKeys) {
-        const allTags = getCellTags(district, placedMap, nb.r, nb.c, bldById, { activeKeys, unlockedCells, includeInactiveBuildings: true });
-        if (allTags.has(targetTag)) inactiveMatches += 1;
-      }
-    }
+    const matches = countTaggedNeighbors(neighbors, targetTag, false);
+    const inactiveMatches = activeKeys
+      ? Math.max(0, countTaggedNeighbors(neighbors, targetTag, true) - matches)
+      : 0;
     const rawNeed = Number(rule.count);
     const need = Math.max(1, Number.isFinite(rawNeed) ? Math.floor(rawNeed) : 1);
     if (matches >= need) return { ok: true, bonusMatches: matches };
@@ -199,24 +303,35 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
 
   // === 規則模組 B：配方合成與序列條件（RECIPE & SEQUENCE） ===
   if (type === "RECIPE") {
-    // 檢查鄰格內是否具備配方所需的全部標籤數量（僅採計已開墾地形與運作中建築！）
     const reqMap = rule.recipe && typeof rule.recipe === "object" ? rule.recipe : {};
-    const neighbors = getNeighborCoords(dims, r, c, rule.neighborhood || "8");
-    const pool = [...neighbors, { r, c }];
+    const neighbors = getFootprintNeighbors(dims, r, c, footprintSize, rule.neighborhood || "8");
+    const pool = [...neighbors, ...ownCells];
     const counts = {};
     const allCounts = {};
+    const seenActAnch = new Set();
+    const seenAllAnch = new Set();
+    const ownSet = new Set(ownCells.map((fc) => fc.key));
     for (const pos of pool) {
-      const isSelf = pos.r === r && pos.c === c;
+      const pk = cellKey(pos.r, pos.c);
+      const isSelf = ownSet.has(pk);
+      const occ = occMap?.get(pk);
       const tags = getCellTags(district, placedMap, pos.r, pos.c, bldById, {
-        activeKeys,
-        unlockedCells,
-        includeInactiveBuildings: false,
-        selfKey: "",
+        activeKeys, unlockedCells, includeInactiveBuildings: false, selfKey: "", occMap,
       });
-      tags.forEach((t) => { counts[t] = (counts[t] || 0) + 1; });
+      tags.forEach((t) => {
+        if (occ && seenActAnch.has(`${occ.anchorKey}:${t}`)) return;
+        if (occ) seenActAnch.add(`${occ.anchorKey}:${t}`);
+        counts[t] = (counts[t] || 0) + 1;
+      });
       if (activeKeys && !isSelf) {
-        const allT = getCellTags(district, placedMap, pos.r, pos.c, bldById, { activeKeys, unlockedCells, includeInactiveBuildings: true });
-        allT.forEach((t) => { allCounts[t] = (allCounts[t] || 0) + 1; });
+        const allT = getCellTags(district, placedMap, pos.r, pos.c, bldById, {
+          activeKeys, unlockedCells, includeInactiveBuildings: true, occMap,
+        });
+        allT.forEach((t) => {
+          if (occ && seenAllAnch.has(`${occ.anchorKey}:${t}`)) return;
+          if (occ) seenAllAnch.add(`${occ.anchorKey}:${t}`);
+          allCounts[t] = (allCounts[t] || 0) + 1;
+        });
       }
     }
     const missing = [];
@@ -278,7 +393,7 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
     };
 
     let bestMatched = 0;
-    const anchors = [{ r, c }, ...getNeighborCoords(dims, r, c, "8")];
+    const anchors = [...ownCells, ...getFootprintNeighbors(dims, r, c, footprintSize, "8")];
     for (const anc of anchors) {
       for (let offset = 0; offset < len; offset++) {
         const hScore = scoreRun(anc.r, anc.c - offset, 0, 1);
@@ -511,13 +626,16 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     perfectInterest: 0,
   };
 
+  const occMap = buildOccupancyMap(district, placedMap);
   const validEntries = [];
   for (const [k, cell] of Object.entries(placedMap || {})) {
     if (!cell?.buildingId) continue;
     const def = bldById[cell.buildingId];
     if (!def) continue;
     const { r, c } = parseCellKey(k);
-    validEntries.push({ k, cell, def, r, c });
+    const size = getBuildingFootprintSize(def);
+    const cells = getFootprintCells(r, c, size);
+    validEntries.push({ k, cell, def, r, c, size, cells });
   }
 
   // Pass 1: 同步波次擴張（Synchronous Wave Expansion，消除擺放順序依賴！）
@@ -527,7 +645,7 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     const toAdd = [];
     for (const item of validEntries) {
       if (activeKeys.has(item.k)) continue;
-      if (unlockedCells && !unlockedCells[item.k]) continue;
+      if (unlockedCells && !item.cells.every((fc) => unlockedCells[fc.key])) continue;
       const rules = Array.isArray(item.def.rules) ? item.def.rules : [];
       let allOk = true;
       for (const rule of rules) {
@@ -540,6 +658,8 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
           def: item.def,
           activeKeys,
           unlockedCells,
+          occMap,
+          footprintSize: item.size,
         });
         if (!res.ok) {
           allOk = false;
@@ -560,7 +680,7 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     const toRemove = [];
     for (const ak of activeKeys) {
       const item = entryByKey.get(ak);
-      if (!item || (unlockedCells && !unlockedCells[ak])) {
+      if (!item || (unlockedCells && !item.cells.every((fc) => unlockedCells[fc.key]))) {
         toRemove.push(ak);
         continue;
       }
@@ -575,6 +695,8 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
           def: item.def,
           activeKeys,
           unlockedCells,
+          occMap,
+          footprintSize: item.size,
         });
         if (!res.ok) {
           toRemove.push(ak);
@@ -587,7 +709,7 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
   }
 
   // Pass 2: 依最終收斂之 activeKeys 計算各格白話違規訊息、星級、協同、稅收與繁榮度
-  for (const { k, cell, def, r, c } of validEntries) {
+  for (const { k, cell, def, r, c, size, cells } of validEntries) {
     const rawLv = Number(cell.level);
     const maxLv = Math.max(1, Number(def.maxLevel || 5));
     const level = Math.max(1, Math.min(maxLv, Number.isFinite(rawLv) ? Math.floor(rawLv) : 1));
@@ -606,6 +728,8 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
         def,
         activeKeys,
         unlockedCells,
+        occMap,
+        footprintSize: size,
       });
       if (!res.ok) {
         violations.push(res);
@@ -617,16 +741,20 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     }
 
     const active = activeKeys.has(k) && violations.length === 0;
-    const terrain = getTerrainAt(district, r, c);
+    const ownTerrains = cells.map((fc) => getTerrainAt(district, fc.r, fc.c));
+    const terrain = ownTerrains.includes("mineral")
+      ? "mineral"
+      : (ownTerrains.includes("coast") ? "coast" : getTerrainAt(district, r, c));
     // 星級倍率：Lv.1=1.0, Lv.2=1.25, Lv.3=1.5, Lv.4=1.8, Lv.5=2.1
     const starMult = [1.0, 1.25, 1.5, 1.8, 2.1][level - 1] || 1.0;
-    // 空間優化相鄰加成（僅採計運作中相鄰建築，鼓勵不斷優化實質佈局！）
-    const neighbors4 = getNeighborCoords(dims, r, c, "4");
-    let adjOccupied = 0;
+    // 空間優化相鄰加成（僅採計運作中相鄰建築，依 anchorKey 去重！）
+    const neighbors4 = getFootprintNeighbors(dims, r, c, size, "4");
+    const adjAnchors = new Set();
     for (const nb of neighbors4) {
-      const nbKey = cellKey(nb.r, nb.c);
-      if (activeKeys.has(nbKey)) adjOccupied += 1;
+      const occ = occMap.get(cellKey(nb.r, nb.c));
+      if (occ && activeKeys.has(occ.anchorKey)) adjAnchors.add(occ.anchorKey);
     }
+    const adjOccupied = adjAnchors.size;
     const spatialMult = 1 + Math.min(0.4, adjOccupied * 0.08 + ruleSynergy * 0.04);
     const terrainCoinMult = terrain === "mineral" ? 1.25 : 1.0;
     const terrainProspMult = terrain === "coast" ? 1.20 : 1.0;
@@ -666,6 +794,7 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
       key: k,
       r,
       c,
+      size,
       buildingId: def.id,
       level,
       active,
@@ -705,25 +834,25 @@ export function computeArchitectHint(district, placedMap = {}, unlockedCells = {
   const def = bldById[buildingId];
   if (!def) return null;
   const dims = getGridDims(district);
+  const size = getBuildingFootprintSize(def);
   const basePlaced = { ...(placedMap || {}) };
   if (excludeKey) delete basePlaced[excludeKey];
 
   let bestValid = null;
   let bestFallback = null;
 
-  for (let r = 0; r < dims.rows; r++) {
-    for (let c = 0; c < dims.cols; c++) {
+  for (let r = 0; r <= dims.rows - size; r++) {
+    for (let c = 0; c <= dims.cols - size; c++) {
       const k = cellKey(r, c);
       if (excludeKey && k === excludeKey) continue;
-      if (!unlockedCells[k]) continue;
-      if (basePlaced[k]?.buildingId) continue;
-      const terrain = getTerrainAt(district, r, c);
-      if (terrain === "river") continue; // 河面不可直接蓋建築
+      const fit = checkFootprintFit(district, basePlaced, unlockedCells, r, c, size, "");
+      if (!fit.ok) continue;
 
       const simPlaced = { ...basePlaced, [k]: { buildingId: def.id, level: 1 } };
       const simEval = evaluateDistrictGrid(district, simPlaced, unlockedCells);
       const res = simEval.tileResults[k];
       if (!res) continue;
+      const terrain = res.terrain || getTerrainAt(district, r, c);
 
       if (res.active) {
         const score = res.tileCoins * 10 + res.tileProsperity + (terrain === "mineral" || terrain === "coast" ? 30 : 0);
@@ -732,14 +861,14 @@ export function computeArchitectHint(district, placedMap = {}, unlockedCells = {
             key: k,
             r,
             c,
+            size,
             activeImmediately: true,
             score,
-            reason: `✨ 推薦第 ${r + 1} 列第 ${c + 1} 欄！蓋在這裡立刻符合規則並啟動（每回合 +${res.tileCoins} 🪙）！`,
+            reason: `✨ 推薦第 ${r + 1} 列第 ${c + 1} 欄（${size}×${size}）！蓋在這裡立刻符合規則並啟動（每回合 +${res.tileCoins} 🪙）！`,
           };
         }
       } else {
-        // 備案評分優先推薦「距離條件最近（partialScore 最高）」且緊鄰運作建築的格子！
-        const n4 = getNeighborCoords(dims, r, c, "4");
+        const n4 = getFootprintNeighbors(dims, r, c, size, "4");
         let adjBonus = 0;
         for (const nb of n4) {
           if (simEval.tileResults[cellKey(nb.r, nb.c)]?.active) adjBonus += 12;
@@ -750,9 +879,10 @@ export function computeArchitectHint(district, placedMap = {}, unlockedCells = {
             key: k,
             r,
             c,
+            size,
             activeImmediately: false,
             score,
-            reason: `💡 可先蓋在第 ${r + 1} 列第 ${c + 1} 欄，接著補齊：${res.violations[0]?.message || "對應相鄰建築"}`,
+            reason: `💡 可先蓋在第 ${r + 1} 列第 ${c + 1} 欄（${size}×${size}），接著補齊：${res.violations[0]?.message || "對應相鄰建築"}`,
           };
         }
       }
@@ -763,24 +893,24 @@ export function computeArchitectHint(district, placedMap = {}, unlockedCells = {
 }
 
 /**
- * 預覽將某建築放置於指定格子 (r, c) 時，是否立刻滿足所有規則（與 evaluateDistrictGrid 不動點判定 100% 同步！）
+ * 預覽將某建築放置於指定錨點 (r, c) 時，是否立刻滿足範圍與所有規則（與 evaluateDistrictGrid 同步！）
  */
 export function previewPlacementRuleCheck(district, placedMap = {}, r, c, buildingId, unlockedCells = null, excludeKey = "") {
   if (!district || !buildingId) return { ok: false, violations: [] };
-  const dims = getGridDims(district);
-  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= dims.rows || c < 0 || c >= dims.cols) {
-    return { ok: false, violations: [{ icon: "⚠️", message: "座標超出城鎮格線範圍" }] };
-  }
-  const k = cellKey(r, c);
-  if (unlockedCells && !unlockedCells[k]) {
-    return { ok: false, violations: [{ icon: "🌫️", message: "這塊地還在迷霧中" }] };
-  }
   const bldById = getBuildingMap(district);
   const def = bldById[buildingId];
   if (!def) return { ok: false, violations: [] };
-  const terrain = getTerrainAt(district, r, c);
-  if (terrain === "river") return { ok: false, violations: [{ icon: "🌊", message: "溪流河面不可直接蓋建築" }] };
-
+  const size = getBuildingFootprintSize(def);
+  const fit = checkFootprintFit(district, placedMap, unlockedCells, r, c, size, excludeKey);
+  if (!fit.ok) {
+    return {
+      ok: false,
+      fitOk: false,
+      size,
+      violations: [{ icon: fit.code === "river" ? "🌊" : (fit.code === "fog" ? "🌫️" : "⚠️"), message: fit.reason }],
+    };
+  }
+  const k = cellKey(r, c);
   const simPlaced = { ...(placedMap || {}) };
   if (excludeKey) delete simPlaced[excludeKey];
   simPlaced[k] = { buildingId: def.id, level: 1 };
@@ -788,6 +918,8 @@ export function previewPlacementRuleCheck(district, placedMap = {}, r, c, buildi
   const tileRes = simEval.tileResults[k];
   return {
     ok: Boolean(tileRes?.active),
+    fitOk: true,
+    size,
     violations: tileRes?.violations || [],
     tileRes,
   };

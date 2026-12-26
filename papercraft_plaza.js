@@ -7492,12 +7492,33 @@
 
     const getDistrictSnap = () => (district3d?.getLastSnapshot?.() || null);
     const getDistrictBldById = (snap, id) => (snap?.district?.buildings || []).find((b) => b.id === id) || null;
+    const getDistFootprintSize = (defOrTier) => {
+      const t = typeof defOrTier === "number" ? defOrTier : Number(defOrTier?.tier || 1);
+      return t >= 3 ? 3 : (t === 2 ? 2 : 1);
+    };
+    const resolveDistAnchor = (dist, r, c, size = 1) => {
+      const mapRows = Array.isArray(dist?.terrainMap) ? dist.terrainMap.length : 0;
+      const mapCols = mapRows > 0 && Array.isArray(dist.terrainMap[0]) ? dist.terrainMap[0].length : 0;
+      const rows = Math.max(1, Number(dist?.gridRows || mapRows || dist?.gridSize || 6));
+      const cols = Math.max(1, Number(dist?.gridCols || mapCols || dist?.gridSize || 9));
+      const s = Math.max(1, Math.floor(Number(size || 1)));
+      if (s <= 1) return { r, c };
+      const off = s >= 3 ? Math.floor((s - 1) / 2) : 0;
+      return {
+        r: Math.max(0, Math.min(Math.max(0, rows - s), r - off)),
+        c: Math.max(0, Math.min(Math.max(0, cols - s), c - off)),
+      };
+    };
+    const isDistCellOccupied = (snap, k) => {
+      if (snap?.dState?.placed?.[k]?.buildingId) return true;
+      return Boolean(district3d?.getAnchorKeyByTile?.(k));
+    };
     const getSelectedEmptyTileInfo = (snap = getDistrictSnap()) => {
       if (activeWorldView === "plaza" || !distSelectedKey || !snap?.district || !snap?.dState) return null;
       const [sr, sc] = distSelectedKey.split(",").map(Number);
       if (!Number.isInteger(sr) || !Number.isInteger(sc)) return null;
       const isUnl = Boolean(snap.dState.unlockedCells?.[distSelectedKey]);
-      const isOcc = Boolean(snap.dState.placed?.[distSelectedKey]?.buildingId);
+      const isOcc = isDistCellOccupied(snap, distSelectedKey);
       const terr = snap.district.terrainMap?.[sr]?.[sc] || "plain";
       if (!isUnl || isOcc || terr === "river") return null;
       return { r: sr, c: sc, key: distSelectedKey, terr };
@@ -7609,7 +7630,8 @@
           if (!isUnl) continue;
           const activePreviewId = distRelocateFromKey ? (placed[distRelocateFromKey]?.buildingId || "") : distArmedBldId;
           if (!activePreviewId) continue;
-          if (placed[k]?.buildingId && k !== distRelocateFromKey) continue;
+          const anchNow = district3d?.getAnchorKeyByTile?.(k) || (placed[k]?.buildingId ? k : "");
+          if (anchNow && anchNow !== distRelocateFromKey) continue;
           const terr = tMap[r]?.[c] || "plain";
           if (terr === "river") { guideMap[k] = "bad"; continue; }
           if (opts.onDistrictCheckPlacement) {
@@ -8009,15 +8031,16 @@
       const k = tile.key;
       const isUnl = Boolean(snap.dState.unlockedCells?.[k]);
       const placed = snap.dState.placed?.[k];
+      const hitAnchorKey = district3d?.getAnchorKeyByTile?.(k) || (placed?.buildingId ? k : "");
 
       // 1) 搬遷目標落點
-      if (distRelocateFromKey && k !== distRelocateFromKey) {
+      if (distRelocateFromKey && hitAnchorKey !== distRelocateFromKey) {
         if (!isUnl) { setEdFeedback("這格還是迷霧喔，先開墾才能搬遷過去！", true); return; }
         const [fr, fc] = distRelocateFromKey.split(",").map(Number);
         const res = opts.onDistrictRelocate?.(activeWorldView, fr, fc, tile.r, tile.c);
         if (res?.ok) {
           distRelocateFromKey = "";
-          distSelectedKey = k;
+          distSelectedKey = res.anchorKey || k;
           setEdFeedback(res.message || "✅ 搬遷完成！");
         } else {
           setEdFeedback(res?.error || "無法搬遷至此格", true);
@@ -8051,11 +8074,11 @@
         return;
       }
 
-      // 3) 已有建築 → 選取並顯示 3D 紅框與操作按鈕
-      if (placed?.buildingId) {
+      // 3) 已有建築（含 2×2 / 3×3 子格）→ 選取整個建築錨點
+      if (hitAnchorKey) {
         distArmedBldId = "";
         distRelocateFromKey = "";
-        distSelectedKey = k;
+        distSelectedKey = hitAnchorKey;
         renderEditorPalette();
         updateDistrictEditorBar();
         setEdFeedback("已選取建築：可直接拖曳搬遷，或按上方升星／旋轉／拆除。");
@@ -8066,7 +8089,7 @@
       if (distArmedBldId) {
         const res = opts.onDistrictBuild?.(activeWorldView, tile.r, tile.c, distArmedBldId);
         if (res?.ok) {
-          distSelectedKey = k;
+          distSelectedKey = res.anchorKey || k;
           district3d?.clearArchitectBeacon?.();
           setEdFeedback(res.message || "✅ 建造完成！");
         } else {
@@ -8280,9 +8303,11 @@
         const isArmed = distArmedBldId === b.id;
         const canBuyNow = Boolean(selEmpty && !isLocked && !capped);
         const buyLabel = isLocked ? "未解鎖" : (capped ? "已滿" : "購買");
+        const fpSz = getDistFootprintSize(b);
+        const fpLbl = `${fpSz}×${fpSz}`;
         const statTxt = capped
-          ? `上限 ${placedCnt}/${b.maxPerDistrict}`
-          : (isLocked ? "點看前置" : `+${b.activeOutput?.coinsPerCycle || 0}🪙 · ✨${b.activeOutput?.prosperityScore || 0}`);
+          ? `${fpLbl} · 上限 ${placedCnt}/${b.maxPerDistrict}`
+          : (isLocked ? `${fpLbl} · 點看前置` : `${fpLbl} · +${b.activeOutput?.coinsPerCycle || 0}🪙 · ✨${b.activeOutput?.prosperityScore || 0}`);
         const costRowHtml = isLocked
           ? `<span class="plaza-ed-rent">🔒 未解鎖</span>`
           : renderDistMatChips(b.costMaterials || b.buildCost, matDefs, inv, snap.isAdmin, true, true);
@@ -8369,7 +8394,7 @@
       const excl = btn.dataset.distExclude || "";
       const res = opts.onDistrictArchitectHint?.(activeWorldView, bId, excl);
       if (res?.ok && res.hint) {
-        district3d?.showArchitectBeacon?.(res.hint.r, res.hint.c, 15000);
+        district3d?.showArchitectBeacon?.(res.hint.r, res.hint.c, 15000, res.hint.size || 1);
         if (!excl) {
           distArmedBldId = bId;
           const tNum = Number(getDistrictBldById(getDistrictSnap(), bId)?.tier || 1);
@@ -8552,37 +8577,36 @@
         const hit = raycastGround(e.clientX, e.clientY);
         const snap = getDistrictSnap();
         const t = hit ? district3d?.worldToTile(hit.x, hit.z) : null;
-        distBpDrag.lastTile = t || null;
         if (!t || !snap?.district || !snap?.dState) {
+          distBpDrag.lastTile = null;
           district3d?.clearDragPreview?.();
           district3d?.clearCausalLinks?.();
           refreshDistrictStatusBar(`拖曳「${distBpDrag.bDef.name}」至空地格放開即可建造`);
           return;
         }
-        const isUnl = Boolean(snap.dState.unlockedCells?.[t.key]);
-        const isOcc = Boolean(snap.dState.placed?.[t.key]?.buildingId);
-        const terr = snap.district.terrainMap?.[t.r]?.[t.c] || "plain";
-        const canDrop = isUnl && !isOcc && terr !== "river";
-        let ruleOk = canDrop;
+        const sz = getDistFootprintSize(distBpDrag.bDef);
+        const anc = resolveDistAnchor(snap.district, t.r, t.c, sz);
+        distBpDrag.lastTile = { r: anc.r, c: anc.c, key: `${anc.r},${anc.c}`, size: sz };
+        let fitOk = true;
+        let ruleOk = true;
         let msg = "";
-        if (!isUnl) {
-          msg = "🌫️ 此格尚未開墾，無法直接建造";
-        } else if (isOcc) {
-          msg = "🏠 此格已有建築，請移至空地";
-        } else if (terr === "river") {
-          msg = "🌊 清澈溪流無法直接建造建築";
-        } else if (opts.onDistrictCheckPlacement) {
-          const chk = opts.onDistrictCheckPlacement(activeWorldView, t.r, t.c, distBpDrag.bId, "");
+        if (opts.onDistrictCheckPlacement) {
+          const chk = opts.onDistrictCheckPlacement(activeWorldView, anc.r, anc.c, distBpDrag.bId, "");
+          fitOk = chk?.fitOk !== false;
           ruleOk = Boolean(chk?.ok);
-          msg = chk?.ok
-            ? `📍 放開建造「${distBpDrag.bDef.name}」於 (${t.r + 1},${t.c + 1}) · ✅ 立即運作`
-            : `📍 放開建造「${distBpDrag.bDef.name}」於 (${t.r + 1},${t.c + 1}) · ⚠️ 條件未滿（可先建造）`;
+          if (!fitOk) {
+            msg = `🚫 ${chk?.violations?.[0]?.message || `無法於此放置 ${sz}×${sz} 建築`}`;
+          } else {
+            msg = chk?.ok
+              ? `📍 放開建造「${distBpDrag.bDef.name} (${sz}×${sz})」於 (${anc.r + 1},${anc.c + 1}) · ✅ 立即運作`
+              : `📍 放開建造「${distBpDrag.bDef.name} (${sz}×${sz})」於 (${anc.r + 1},${anc.c + 1}) · ⚠️ 條件未滿（可先建造）`;
+          }
         } else {
-          msg = `📍 放開建造「${distBpDrag.bDef.name}」於 (${t.r + 1},${t.c + 1})`;
+          msg = `📍 放開建造「${distBpDrag.bDef.name} (${sz}×${sz})」於 (${anc.r + 1},${anc.c + 1})`;
         }
-        if (hit) district3d?.setDragPreviewPos?.(hit.x, hit.z, canDrop && ruleOk);
-        district3d?.showCausalLinksFor?.(t.r, t.c, distBpDrag.bId);
-        refreshDistrictStatusBar(msg, !canDrop);
+        if (hit) district3d?.setDragPreviewPos?.(hit.x, hit.z, fitOk && ruleOk, sz, anc.r, anc.c);
+        district3d?.showCausalLinksFor?.(anc.r, anc.c, distBpDrag.bId);
+        refreshDistrictStatusBar(msg, !fitOk);
       });
       window.addEventListener("mouseup", () => {
         if (!distBpDrag) return;
@@ -8597,23 +8621,15 @@
           refreshDistrictStatusBar();
           return;
         }
-        const snap = getDistrictSnap();
-        const isUnl = Boolean(snap?.dState?.unlockedCells?.[tile.key]);
-        const isOcc = Boolean(snap?.dState?.placed?.[tile.key]?.buildingId);
-        const terr = snap?.district?.terrainMap?.[tile.r]?.[tile.c] || "plain";
-        if (!isUnl || isOcc || terr === "river") {
-          setEdFb(!isUnl ? "🌫️ 此格尚未開墾，無法建造。" : (isOcc ? "🏠 此格已有建築囉！" : "🌊 溪流無法直接蓋建築！"), true);
-          return;
-        }
         const res = opts.onDistrictBuild?.(activeWorldView, tile.r, tile.c, drag.bId);
         if (res?.ok) {
           distArmedBldId = "";
           distRelocateFromKey = "";
-          distSelectedKey = tile.key;
+          distSelectedKey = res.anchorKey || tile.key;
           district3d?.clearArchitectBeacon?.();
           renderEditorPalette();
           updateDistrictEditorBar();
-          setEdFb(res.message || `✅ 已建造「${drag.bDef.name}」！`);
+          setEdFb(res.message || `✅ 已建造「${drag.bDef.name} (${tile.size || 1}×${tile.size || 1})」！`);
         } else {
           renderEditorPalette();
           updateDistrictEditorBar();
@@ -8751,6 +8767,7 @@
           if (res?.ok) {
             distArmedBldId = "";
             distRelocateFromKey = "";
+            distSelectedKey = res.anchorKey || selEmpty.key;
             district3d?.clearArchitectBeacon?.();
             renderEditorPalette();
             updateDistrictEditorBar();
@@ -9217,8 +9234,9 @@
       if (editMode && activeWorldView !== "plaza" && e.button === 0 && distSelectedKey) {
         const gHit = raycastGround(e.clientX, e.clientY);
         const tile = district3d?.pickTileFromWorldPoint(gHit);
-        if (tile && tile.key === distSelectedKey && district3d?.getBuildingGroupByKey?.(tile.key)) {
-          distDraggingKey = tile.key;
+        const ak = tile ? (district3d?.getAnchorKeyByTile?.(tile.key) || tile.key) : "";
+        if (tile && ak === distSelectedKey && district3d?.getBuildingGroupByKey?.(ak)) {
+          distDraggingKey = ak;
           dragMode = "move_dist_bld";
           dragMoved = false;
           lastPx = e.clientX; lastPy = e.clientY;
@@ -9369,13 +9387,18 @@
           const hit = raycastGround(e.clientX, e.clientY);
           const snap = getDistrictSnap();
           const t = hit ? district3d?.worldToTile(hit.x, hit.z) : null;
-          let okDrop = Boolean(t && t.key !== distDraggingKey && snap?.dState?.unlockedCells?.[t.key] && !snap?.dState?.placed?.[t.key]?.buildingId && (snap?.district?.terrainMap?.[t.r]?.[t.c] !== "river"));
           const bId = snap?.dState?.placed?.[distDraggingKey]?.buildingId || "";
+          const bDef = getDistrictBldById(snap, bId);
+          const sz = getDistFootprintSize(bDef);
+          const anc = t && snap?.district ? resolveDistAnchor(snap.district, t.r, t.c, sz) : null;
+          let okDrop = Boolean(anc && `${anc.r},${anc.c}` !== distDraggingKey);
           if (okDrop && opts.onDistrictCheckPlacement && bId) {
-            okDrop = Boolean(opts.onDistrictCheckPlacement(activeWorldView, t.r, t.c, bId, distDraggingKey)?.ok);
+            const chk = opts.onDistrictCheckPlacement(activeWorldView, anc.r, anc.c, bId, distDraggingKey);
+            okDrop = Boolean(chk?.fitOk !== false && chk?.ok);
           }
-          if (hit) district3d?.setDragPreviewPos?.(hit.x, hit.z, okDrop);
-          if (t && bId) district3d?.showCausalLinksFor?.(t.r, t.c, bId);
+          if (hit && anc) district3d?.setDragPreviewPos?.(hit.x, hit.z, okDrop, sz, anc.r, anc.c);
+          else district3d?.clearDragPreview?.();
+          if (anc && bId) district3d?.showCausalLinksFor?.(anc.r, anc.c, bId);
           else district3d?.clearCausalLinks?.();
         }
         return;
@@ -9493,7 +9516,7 @@
             const [fr, fc] = fromKey.split(",").map(Number);
             const res = opts.onDistrictRelocate?.(activeWorldView, fr, fc, tile.r, tile.c);
             if (res?.ok) {
-              distSelectedKey = tile.key;
+              distSelectedKey = res.anchorKey || tile.key;
               setEdFeedback(res.message || "✅ 已拖曳搬遷完成！");
             } else {
               setEdFeedback(res?.error || "無法搬遷到該格", true);
@@ -9570,8 +9593,9 @@
         const t = e.touches[0];
         const gHit = raycastGround(t.clientX, t.clientY);
         const tile = district3d?.pickTileFromWorldPoint(gHit);
-        if (tile && tile.key === distSelectedKey && district3d?.getBuildingGroupByKey?.(tile.key)) {
-          distDraggingKey = tile.key;
+        const ak = tile ? (district3d?.getAnchorKeyByTile?.(tile.key) || tile.key) : "";
+        if (tile && ak === distSelectedKey && district3d?.getBuildingGroupByKey?.(ak)) {
+          distDraggingKey = ak;
           touchState = { mode: "move_dist_bld", moved: false, lx: t.clientX, ly: t.clientY };
           dragMode = "move_dist_bld"; dragMoved = false;
           return;
@@ -9718,7 +9742,7 @@
             const [fr, fc] = fromKey.split(",").map(Number);
             const res = opts.onDistrictRelocate?.(activeWorldView, fr, fc, tile.r, tile.c);
             if (res?.ok) {
-              distSelectedKey = tile.key;
+              distSelectedKey = res.anchorKey || tile.key;
               setEdFeedback(res.message || "✅ 已拖曳搬遷完成！");
             } else {
               setEdFeedback(res?.error || "無法搬遷到該格", true);
