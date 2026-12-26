@@ -10132,8 +10132,61 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
   object-fit: contain;
 }
 body.zhuyin-on.tt-body #plazaEditorDock #plazaEdTypingFb,
-body.zhuyin-on.tt-body .plaza-drag-ghost {
+body.zhuyin-on.tt-body .plaza-drag-ghost,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-buy-btn {
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+}
+#plazaEditorDock .plaza-ed-add-btn.plaza-ed-dist-card {
+  cursor: grab;
+  user-select: none;
+}
+#plazaEditorDock .plaza-ed-add-btn.plaza-ed-dist-card:active {
+  cursor: grabbing;
+}
+#plazaEditorDock .plaza-ed-dist-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+#plazaEditorDock .plaza-ed-dist-left .plaza-ed-sprite {
+  width: 34px !important;
+  height: 34px !important;
+  margin: 0 !important;
+}
+#plazaEditorDock .plaza-ed-buy-btn {
+  appearance: none;
+  border: 1px solid rgba(154, 128, 96, 0.35);
+  border-radius: 6px;
+  padding: 2px 8px;
+  min-height: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: not-allowed;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+#plazaEditorDock .plaza-ed-buy-btn.is-disabled {
+  background: #e5e1d8;
+  color: #8f877b;
+  border-color: rgba(130, 122, 110, 0.35);
+}
+#plazaEditorDock .plaza-ed-buy-btn.is-ready {
+  background: #1f7a5c;
+  color: #fffdf8;
+  border-color: #165e46;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(31, 122, 92, 0.28);
+}
+#plazaEditorDock .plaza-ed-buy-btn.is-ready:hover {
+  background: #165e46;
+  transform: translateY(-1px);
+}
+#plazaEditorDock .plaza-ed-buy-btn.is-ready:active {
+  transform: translateY(0);
 }
 .tt-rich-tip.is-wide {
   width: min(680px, calc(100vw - 24px)) !important;
