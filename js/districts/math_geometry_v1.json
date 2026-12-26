@@ -6,8 +6,9 @@
   "themeColor": "#8c5a18",
   "emblemSprite": "assets/district_sprites/world_math.webp",
   "unlockRequirement": { "coins": 360, "prevDistrictProsperity": 580 },
-  "gridSize": 7,
-  "initialUnlocked": { "minRow": 2, "maxRow": 5, "minCol": 2, "maxCol": 5 },
+  "gridCols": 9,
+  "gridRows": 6,
+  "initialUnlocked": { "minRow": 1, "maxRow": 4, "minCol": 3, "maxCol": 6 },
   "fogUnlockCost": { "baseCoins": 55, "stepCoins": 20, "tier2MaterialId": "prod_geo_blueprint", "tier2ThresholdUnlocked": 20 },
   "tagLabels": {
     "geo_tile": "單位方磚地基（每塊邊長 2、面積 4）",
@@ -25,13 +26,12 @@
     "mineral":  { "name": "幾何水晶礦脈", "icon": "💎", "tag": "mineral", "desc": "稀有礦脈地形！數學工坊稅收 +25%", "rare": true }
   },
   "terrainMap": [
-    ["highland", "highland", "plain",    "river",    "plain",    "mineral",  "mineral"],
-    ["highland", "plain",    "plain",    "river",    "plain",    "plain",    "mineral"],
-    ["plain",    "plain",    "plain",    "plain",    "plain",    "plain",    "mineral"],
-    ["plain",    "plain",    "plain",    "plain",    "plain",    "plain",    "plain"],
-    ["plain",    "plain",    "plain",    "plain",    "plain",    "plain",    "plain"],
-    ["coast",    "plain",    "plain",    "plain",    "plain",    "plain",    "highland"],
-    ["coast",    "river",    "plain",    "mineral",  "plain",    "highland", "highland"]
+    ["highland", "highland", "plain", "plain", "river",   "plain", "plain", "mineral",  "mineral"],
+    ["highland", "plain",    "plain", "plain", "river",   "plain", "plain", "mineral",  "plain"],
+    ["plain",    "plain",    "plain", "plain", "plain",   "plain", "plain", "plain",    "plain"],
+    ["plain",    "plain",    "plain", "plain", "plain",   "plain", "plain", "plain",    "plain"],
+    ["coast",    "plain",    "plain", "plain", "plain",   "plain", "plain", "highland", "highland"],
+    ["coast",    "river",    "plain", "plain", "mineral", "plain", "plain", "highland", "highland"]
   ],
   "materials": [
     {

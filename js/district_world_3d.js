@@ -7,13 +7,18 @@
 (function (global) {
   "use strict";
 
-  const GRID_SIZE = 7;
-  const TILE_SIZE = 6.6; // 擴大重劃區尺度：每格間距 +57%，建築間留出寬敞石板巷道，角色可自由穿梭！
-  const BOARD_SPAN = GRID_SIZE * TILE_SIZE; // 46.2 units
-  const HALF_BOARD = BOARD_SPAN / 2; // 23.1 units
-  const OVERLAY_SPAN = 56; // 覆蓋 46.2 單位城鎮核心 ＋ 柔和羽化邊緣
-  const VALLEY_W = 260;
-  const VALLEY_H = 220;
+  const GRID_COLS = 9;
+  const GRID_ROWS = 6;
+  const TILE_W = 10.0; // B2 長方形小鎮（9×6 = 54 格，單格近正方形寬敞庭院）
+  const TILE_H = 9.6;
+  const BOARD_W = GRID_COLS * TILE_W; // 90.0 units
+  const BOARD_H = GRID_ROWS * TILE_H; // 57.6 units
+  const HALF_W = BOARD_W / 2; // 45.0 units
+  const HALF_H = BOARD_H / 2; // 28.8 units
+  const OVERLAY_W = 106; // 覆蓋 90×57.6 核心 ＋ 座標銘牌／語序條／外緣道路
+  const OVERLAY_H = 74;
+  const VALLEY_W = 300;
+  const VALLEY_H = 230;
 
   const DISTRICT_THEMES = {
     science_ecosystem_v1: {
@@ -58,15 +63,15 @@
 
   function tileToWorld(r, c) {
     return {
-      x: (c - (GRID_SIZE - 1) / 2) * TILE_SIZE,
-      z: (r - (GRID_SIZE - 1) / 2) * TILE_SIZE,
+      x: (c - (GRID_COLS - 1) / 2) * TILE_W,
+      z: (r - (GRID_ROWS - 1) / 2) * TILE_H,
     };
   }
 
   function worldToTile(wx, wz) {
-    const c = Math.floor((wx + HALF_BOARD) / TILE_SIZE);
-    const r = Math.floor((wz + HALF_BOARD) / TILE_SIZE);
-    if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) return null;
+    const c = Math.floor((wx + HALF_W) / TILE_W);
+    const r = Math.floor((wz + HALF_H) / TILE_H);
+    if (r < 0 || r >= GRID_ROWS || c < 0 || c >= GRID_COLS) return null;
     return { r, c, key: `${r},${c}` };
   }
 
@@ -241,26 +246,26 @@
       }
       g.restore();
 
-      // 港島半島底盤（沙灘淺緣 → 暖石海堤 → 歐式海港石板廣場，擴大容納 46.2×46.2 寬敞街區！）
+      // 港島半島底盤（擴大容納 90×57.6 寬敞 9×6 長方形街區！）
       const drawIslandPath = (pad) => {
         drawRoundedRectPath(
           g,
-          px(-35 - pad),
-          pz(-27.5 - pad),
-          (70 + pad * 2) * PPU,
-          (58 + pad * 2) * PPU,
-          (14 + pad) * PPU
+          px(-58 - pad),
+          pz(-36.5 - pad),
+          (116 + pad * 2) * PPU,
+          (75 + pad * 2) * PPU,
+          (15 + pad) * PPU
         );
       };
       // 淺海沙岸泡浪
       g.fillStyle = "rgba(244, 236, 214, 0.55)";
-      drawIslandPath(4.0);
+      drawIslandPath(4.5);
       g.fill();
       g.fillStyle = "#d9c7a4";
-      drawIslandPath(2.0);
+      drawIslandPath(2.2);
       g.fill();
       g.fillStyle = "#b8ab9a";
-      drawIslandPath(0.7);
+      drawIslandPath(0.8);
       g.fill();
       g.fillStyle = "#ebe3d2";
       drawIslandPath(0);
@@ -271,10 +276,10 @@
       drawIslandPath(-0.4);
       g.clip();
       const STONE_COLS = ["#e2d9c8", "#d7cdbb", "#ece4d4", "#cfc4b2"];
-      const stepU = 2.4;
-      for (let gz = -27; gz <= 31; gz += stepU) {
-        const rowOff = (Math.round(gz) % 2) * 1.1;
-        for (let gx = -35; gx <= 35; gx += stepU) {
+      const stepU = 2.6;
+      for (let gz = -36; gz <= 38; gz += stepU) {
+        const rowOff = (Math.round(gz) % 2) * 1.2;
+        for (let gx = -58; gx <= 58; gx += stepU) {
           const sx = px(gx + rowOff), sy = pz(gz);
           g.fillStyle = STONE_COLS[Math.abs(Math.round(gx * 3 + gz * 5)) % STONE_COLS.length];
           g.strokeStyle = "rgba(128, 110, 88, 0.18)";
@@ -286,8 +291,8 @@
       }
       // 東西兩側港邊草坪花帶
       g.fillStyle = "rgba(186, 210, 146, 0.65)";
-      g.beginPath(); g.ellipse(px(-31.5), pz(-16), 6 * PPU, 9 * PPU, 0.2, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.ellipse(px(31.5), pz(-16), 6 * PPU, 9 * PPU, -0.2, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(px(-53.5), pz(-18), 6.5 * PPU, 11 * PPU, 0.2, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(px(53.5), pz(-18), 6.5 * PPU, 11 * PPU, -0.2, 0, Math.PI * 2); g.fill();
       g.restore();
 
       // 木頭碼頭棧橋（北、西、東三座伸入海灣！）
@@ -313,13 +318,13 @@
         }
         g.restore();
       };
-      drawWoodenPier(-3.4, -39.5, 6.8, 13.0, false); // 北方海港棧橋
-      drawWoodenPier(-47.0, -3.2, 13.0, 6.4, true);  // 西方貿易碼頭
-      drawWoodenPier(34.0, -3.2, 13.0, 6.4, true);   // 東方商船碼頭
+      drawWoodenPier(-3.4, -49.5, 6.8, 13.5, false); // 北方海港棧橋
+      drawWoodenPier(-71.0, -3.2, 13.5, 6.4, true);  // 西方貿易碼頭
+      drawWoodenPier(57.5, -3.2, 13.5, 6.4, true);   // 東方商船碼頭
 
       // 東西石板港街與南方港口入口大道
-      drawPebbleLane([[-35, 0], [-28, 26.8], [0, 27.2], [28, 26.8], [35, 0]], 4.4);
-      drawPebbleLane([[0, 27.2], [0, 34.5]], 5.2);
+      drawPebbleLane([[-58, 0], [-51, 34.0], [0, 34.4], [51, 34.0], [58, 0]], 4.6);
+      drawPebbleLane([[0, 30.0], [0, 42.5]], 5.4);
     } else if (theme.sceneryStyle === "geometry") {
       // === 📐 數學幾何城：暖金歐風學院山谷 ＋ 八角暖石天文廣場 ＋ 精緻星盤鑲嵌 ===
       g.fillStyle = "#d5dfa8";
@@ -346,22 +351,23 @@
 
       // 外圍草葉與小金花
       scatterGrassAndFlowers(isMobile ? 950 : 1450, (gx, gz) => (
-        Math.abs(gx) < 30 && Math.abs(gz - 1) < 28
+        Math.abs(gx) < 54 && Math.abs(gz - 1) < 38
       ));
 
-      // 石板林蔭大道（環繞 46.2×46.2 寬敞學院廣場，保留 A–G 座標圓石銘牌空間）
-      drawPebbleLane([[-120, 4.2], [-30.5, 4.2], [-27.5, 28.0], [27.5, 28.0], [30.5, 4.2], [120, 4.2]], 5.0);
-      drawPebbleLane([[0, -56], [0, 96]], 5.6);
+      // 石板林蔭大道（環繞 90×57.6 寬敞學院廣場，保留 A–I 座標圓石銘牌空間）
+      drawPebbleLane([[-142, 4.2], [-54.5, 4.2], [-51.0, 35.5], [51.0, 35.5], [54.5, 4.2], [142, 4.2]], 5.2);
+      drawPebbleLane([[0, -64], [0, -30.0]], 5.6);
+      drawPebbleLane([[0, 30.0], [0, 108]], 5.8);
 
       // 中央歐式學院暖石大廣場（圓角大石坪＋淡黃銅星盤紋，絕非格子！）
       g.save();
-      drawRoundedRectPath(g, px(-28.6), pz(-27.2), 57.2 * PPU, 55.6 * PPU, 9.5 * PPU);
+      drawRoundedRectPath(g, px(-52.5), pz(-35.5), 105.0 * PPU, 72.5 * PPU, 10.5 * PPU);
       g.fillStyle = "#c9ba9c";
       g.fill();
-      drawRoundedRectPath(g, px(-27.6), pz(-26.2), 55.2 * PPU, 53.6 * PPU, 8.8 * PPU);
+      drawRoundedRectPath(g, px(-51.3), pz(-34.3), 102.6 * PPU, 70.1 * PPU, 9.6 * PPU);
       g.fillStyle = "#f4ecda";
       g.fill();
-      drawRoundedRectPath(g, px(-26.6), pz(-25.2), 53.2 * PPU, 51.6 * PPU, 8.2 * PPU);
+      drawRoundedRectPath(g, px(-50.2), pz(-33.2), 100.4 * PPU, 67.9 * PPU, 9.0 * PPU);
       g.fillStyle = "#eae0c9";
       g.fill();
 
@@ -407,23 +413,25 @@
         plazaKit.addPencilHatching(g, 0, 0, W, H, "#7c9e64", 0.19, isMobile ? 300 : 460, r);
       }
 
-      const isNearRiver = (cx, cz) => Math.abs(cz - (-32.5 + Math.sin(cx * 0.055) * 1.4)) < 5.6;
+      const isNearRiver = (cx, cz) => Math.abs(cz - (-42.0 + Math.sin(cx * 0.048) * 1.6)) < 5.8;
 
       // 滿滿手繪草葉與五瓣小花（跟主廣場一模一樣！）
       scatterGrassAndFlowers(isMobile ? 1200 : 1850, (gx, gz) => (
         isNearRiver(gx, gz) ||
-        (Math.abs(gx) < 3.8 && gz > 23) ||
-        (Math.abs(gz - 27.0) < 3.6 && Math.abs(gx) < 32)
+        (Math.abs(gx) < 4.2 && gz > 28) ||
+        (Math.abs(gz - 34.0) < 3.8 && Math.abs(gx) < 54) ||
+        (Math.abs(gx) < 47 && Math.abs(gz) < 30.5)
       ));
 
-      // 石板村莊環城大道（寬敞環繞 46.2×46.2 生態聚落，連接北岸拱橋與南入口！）
-      drawPebbleLane([[-120, 4.2], [-31.5, 4.2], [-27.5, 26.8], [0, 27.2], [27.5, 26.8], [31.5, 4.2], [120, 4.2]], 5.4, isNearRiver);
-      drawPebbleLane([[0, -56], [0, -24.5]], 5.6, isNearRiver);
-      drawPebbleLane([[0, 27.2], [0, 96]], 6.0, isNearRiver);
+      // 石板村莊環城大道（寬敞連接 90×57.6 生態聚落東西聯外與北岸拱橋、南入口！）
+      drawPebbleLane([[-142, 0], [-46.0, 0]], 5.6, isNearRiver);
+      drawPebbleLane([[46.0, 0], [142, 0]], 5.6, isNearRiver);
+      drawPebbleLane([[0, -64], [0, -29.8]], 5.6, isNearRiver);
+      drawPebbleLane([[0, 29.8], [0, 108]], 6.0, isNearRiver);
 
-      // 村莊北側蜿蜒水彩溪流（與主廣場完全同款五層畫法！）
+      // 村莊北側蜿蜒水彩溪流（外推至 z=-42，完全不卡 9×6 街區！）
       const riverPts = [
-        [-128, -31.5], [-88, -34.0], [-48, -31.0], [-18, -33.0], [0, -32.5], [22, -34.0], [58, -31.0], [92, -33.5], [128, -31.0],
+        [-146, -41.0], [-102, -43.5], [-60, -40.5], [-24, -42.5], [0, -42.0], [26, -43.5], [64, -40.5], [104, -43.0], [146, -40.5],
       ];
       const strokeRiver = (col, widthW) => {
         g.save();
@@ -444,8 +452,8 @@
       g.strokeStyle = "rgba(255,253,248,0.82)";
       g.lineWidth = 2.2;
       g.lineCap = "round";
-      for (let x = -118; x <= 118; x += 6.2) {
-        const rz = -32.5 + Math.sin(x * 0.055) * 1.4;
+      for (let x = -138; x <= 138; x += 6.2) {
+        const rz = -42.0 + Math.sin(x * 0.048) * 1.6;
         g.beginPath();
         g.moveTo(px(x - 1.7), pz(rz));
         g.lineTo(px(x + 1.7), pz(rz + 0.2));
@@ -483,76 +491,98 @@
     const evalRes = snapshot.evalRes;
     const theme = getTheme(dist.districtId);
     const skin = SKIN_FRAME_ACCENTS[snapshot.skinId] || null;
-    const ppu = W / OVERLAY_SPAN;
-    const toPx = (u) => (u + OVERLAY_SPAN / 2) * ppu;
+    const ppuX = W / OVERLAY_W;
+    const ppuY = H / OVERLAY_H;
+    const ppu = (ppuX + ppuY) * 0.5;
+    const toPxX = (u) => (u + OVERLAY_W / 2) * ppuX;
+    const toPxY = (u) => (u + OVERLAY_H / 2) * ppuY;
+    const toPx = toPxX;
     const tMap = dist.terrainMap || [];
-    const rng = makeSimpleRng(4117);
 
     const isUnlocked = (r, c) => Boolean(dState.unlockedCells?.[`${r},${c}`]);
-    const terrAt = (r, c) => (r >= 0 && r < GRID_SIZE && c >= 0 && c < GRID_SIZE && tMap[r]?.[c]) || "plain";
+    const terrAt = (r, c) => (r >= 0 && r < GRID_ROWS && c >= 0 && c < GRID_COLS && tMap[r]?.[c]) || "plain";
 
-    // 1) 完整 7×7 格線石板道路網（全 8 條橫線＋8 條直線皆為溫潤紙雕小鎮道路，建築前不再額外畫突兀小路！）
-    const drawGridRoad = (x1, y1, x2, y2, wU = 1.18, alpha = 0.90) => {
+    // 1) 完整 9×6 主道路級鵝卵石路網（全 7 條橫線＋10 條直線皆比照主小鎮鵝卵石大道！）
+    const PEBBLE_COLS = ["#b9afa2", "#cfc6b8", "#c2b8aa", "#dbd2c4", "#afa598"];
+    const drawPebbleRoadSeg = (x1U, z1U, x2U, z2U, wU = 2.4) => {
+      const x1 = toPxX(x1U), y1 = toPxY(z1U);
+      const x2 = toPxX(x2U), y2 = toPxY(z2U);
       ctx.save();
-      ctx.globalAlpha = alpha;
       ctx.lineCap = "round";
-      ctx.strokeStyle = "rgba(176, 156, 126, 0.88)";
-      ctx.lineWidth = (wU + 0.36) * ppu;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#aba090";
+      ctx.lineWidth = (wU + 0.85) * ppu;
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.strokeStyle = "rgba(248, 241, 226, 0.94)";
-      ctx.lineWidth = (wU + 0.14) * ppu;
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.strokeStyle = theme.sceneryStyle === "harbor" ? "#ded3be" : (theme.sceneryStyle === "geometry" ? "#f0e5cc" : "#e9dec6");
+      ctx.strokeStyle = "#f5efe2";
+      ctx.lineWidth = (wU + 0.45) * ppu;
+      ctx.stroke();
+      ctx.strokeStyle = "#e3dccf";
       ctx.lineWidth = wU * ppu;
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.stroke();
       ctx.restore();
     };
-    const roadStartPx = toPx(-HALF_BOARD);
-    const roadEndPx = toPx(HALF_BOARD);
-    for (let i = 0; i <= GRID_SIZE; i++) {
-      const pU = -HALF_BOARD + i * TILE_SIZE;
-      const pPx = toPx(pU);
-      const isOuter = i === 0 || i === GRID_SIZE;
-      const wU = isOuter ? 1.38 : 1.08;
-      drawGridRoad(roadStartPx, pPx, roadEndPx, pPx, wU, 0.92);
-      drawGridRoad(pPx, roadStartPx, pPx, roadEndPx, wU, 0.92);
+
+    // 先畫所有道路基底（陰影框＋奶油石緣＋灰白水泥底）
+    for (let r = 0; r <= GRID_ROWS; r++) {
+      const zU = -HALF_H + r * TILE_H;
+      const isOuter = r === 0 || r === GRID_ROWS;
+      drawPebbleRoadSeg(-HALF_W, zU, HALF_W, zU, isOuter ? 3.2 : 2.35);
     }
-    // 路面手繪小圓石點綴（使用固定種子避免建造時石頭跳動）
-    {
-      const pebbleRng = makeSimpleRng(9127);
-      ctx.save();
-      for (let i = 0; i <= GRID_SIZE; i++) {
-        const pU = -HALF_BOARD + i * TILE_SIZE;
-        const pPx = toPx(pU);
-        for (let u = -HALF_BOARD + 1.0; u <= HALF_BOARD - 1.0; u += 2.2) {
-          const j1 = (pebbleRng() - 0.5) * 0.28;
-          ctx.fillStyle = pebbleRng() > 0.45 ? "rgba(255, 250, 238, 0.58)" : "rgba(190, 172, 142, 0.46)";
-          ctx.beginPath();
-          ctx.ellipse(toPx(u), pPx + j1 * ppu, 0.34 * ppu, 0.24 * ppu, (pebbleRng() - 0.5) * 0.8, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.ellipse(pPx + j1 * ppu, toPx(u), 0.24 * ppu, 0.34 * ppu, (pebbleRng() - 0.5) * 0.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      // 十字路口柔和圓角石坪
-      for (let r = 0; r <= GRID_SIZE; r++) {
-        for (let c = 0; c <= GRID_SIZE; c++) {
-          const ix = toPx(-HALF_BOARD + c * TILE_SIZE);
-          const iy = toPx(-HALF_BOARD + r * TILE_SIZE);
-          ctx.fillStyle = theme.sceneryStyle === "harbor" ? "#d9ceba" : (theme.sceneryStyle === "geometry" ? "#ece0c5" : "#e5d9bf");
-          ctx.beginPath();
-          ctx.arc(ix, iy, 0.88 * ppu, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.restore();
+    for (let c = 0; c <= GRID_COLS; c++) {
+      const xU = -HALF_W + c * TILE_W;
+      const isOuter = c === 0 || c === GRID_COLS;
+      drawPebbleRoadSeg(xU, -HALF_H, xU, HALF_H, isOuter ? 3.2 : 2.35);
     }
 
-    // 1.5) 連貫自然溪流（繪於路網上層保留完整自然水路，並在橫向格線交界處補上可愛小木橋！）
+    // 鋪滿真實手繪多色鵝卵石（使用固定種子避免建造時石頭跳動！）
+    {
+      const pebbleRng = makeSimpleRng(9127);
+      const drawPebbleStrip = (x0, z0, x1, z1, wU) => {
+        const horiz = Math.abs(z1 - z0) < 0.01;
+        const len = horiz ? Math.abs(x1 - x0) : Math.abs(z1 - z0);
+        const rows = wU >= 3.0 ? 3 : 2;
+        const steps = Math.max(4, Math.floor(len / 1.12));
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const cx = x0 + (x1 - x0) * t;
+          const cz = z0 + (z1 - z0) * t;
+          for (let ri = 0; ri < rows; ri++) {
+            const frac = (ri + 0.5) / rows - 0.5;
+            const off = frac * (wU * 0.72) + ((s + ri) % 2 ? 0.14 : -0.14);
+            const jx = horiz ? cx + (pebbleRng() - 0.5) * 0.18 : cx + off + (pebbleRng() - 0.5) * 0.14;
+            const jz = horiz ? cz + off + (pebbleRng() - 0.5) * 0.14 : cz + (pebbleRng() - 0.5) * 0.18;
+            ctx.save();
+            ctx.translate(toPxX(jx), toPxY(jz));
+            ctx.rotate((horiz ? 0 : Math.PI / 2) + (pebbleRng() - 0.5) * 0.55);
+            const rx = (0.36 + pebbleRng() * 0.22) * ppu;
+            const ry = (0.26 + pebbleRng() * 0.15) * ppu;
+            ctx.fillStyle = PEBBLE_COLS[(s * 3 + ri * 2) % PEBBLE_COLS.length];
+            ctx.strokeStyle = "rgba(116, 102, 86, 0.24)";
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      };
+      for (let r = 0; r <= GRID_ROWS; r++) {
+        const zU = -HALF_H + r * TILE_H;
+        const wU = (r === 0 || r === GRID_ROWS) ? 3.2 : 2.35;
+        drawPebbleStrip(-HALF_W, zU, HALF_W, zU, wU);
+      }
+      for (let c = 0; c <= GRID_COLS; c++) {
+        const xU = -HALF_W + c * TILE_W;
+        const wU = (c === 0 || c === GRID_COLS) ? 3.2 : 2.35;
+        drawPebbleStrip(xU, -HALF_H, xU, HALF_H, wU);
+      }
+    }
+
+    // 1.5) 連貫自然溪流（繪於路網上層保留完整自然水路，並在橫／縱向格線道路跨越處補上木板小橋！）
     const riverNodes = [];
-    for (let r = 0; r < GRID_SIZE; r++) {
-      for (let c = 0; c < GRID_SIZE; c++) {
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
         if (isUnlocked(r, c) && terrAt(r, c) === "river") {
           riverNodes.push({ r, c, ...tileToWorld(r, c) });
         }
@@ -567,35 +597,35 @@
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
         for (const n of riverNodes) {
-          const x0 = toPx(n.x), y0 = toPx(n.z);
+          const x0 = toPxX(n.x), y0 = toPxY(n.z);
           ctx.beginPath();
           ctx.arc(x0, y0, (widthU * 0.5) * ppu, 0, Math.PI * 2);
           ctx.fill();
           if (isUnlocked(n.r, n.c + 1) && terrAt(n.r, n.c + 1) === "river") {
             const p2 = tileToWorld(n.r, n.c + 1);
-            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(toPx(p2.x), toPx(p2.z)); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(toPxX(p2.x), toPxY(p2.z)); ctx.stroke();
           }
           if (isUnlocked(n.r + 1, n.c) && terrAt(n.r + 1, n.c) === "river") {
             const p2 = tileToWorld(n.r + 1, n.c);
-            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(toPx(p2.x), toPx(p2.z)); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(toPxX(p2.x), toPxY(p2.z)); ctx.stroke();
           }
         }
         ctx.restore();
       };
-      drawRiverLayer("rgba(197, 177, 144, 0.92)", 3.9);
-      drawRiverLayer("rgba(239, 230, 210, 0.94)", 3.45);
-      drawRiverLayer("#79bed0", 2.9);
-      drawRiverLayer("#a7dce8", 1.5);
+      drawRiverLayer("rgba(197, 177, 144, 0.92)", 4.6);
+      drawRiverLayer("rgba(239, 230, 210, 0.94)", 4.0);
+      drawRiverLayer("#79bed0", 3.35);
+      drawRiverLayer("#a7dce8", 1.7);
       // 水面柔和波光短線
       ctx.save();
       ctx.strokeStyle = "rgba(255, 253, 248, 0.85)";
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.4;
       ctx.lineCap = "round";
       for (const n of riverNodes) {
-        const cx = toPx(n.x), cy = toPx(n.z);
+        const cx = toPxX(n.x), cy = toPxY(n.z);
         ctx.beginPath();
-        ctx.moveTo(cx - 22, cy - 10); ctx.lineTo(cx + 12, cy - 10);
-        ctx.moveTo(cx - 8, cy + 12); ctx.lineTo(cx + 24, cy + 12);
+        ctx.moveTo(cx - 18, cy - 9); ctx.lineTo(cx + 10, cy - 9);
+        ctx.moveTo(cx - 6, cy + 10); ctx.lineTo(cx + 20, cy + 10);
         ctx.stroke();
       }
       ctx.restore();
@@ -604,8 +634,8 @@
         ctx.save();
         ctx.translate(cx, cy);
         if (!horizontal) ctx.rotate(Math.PI / 2);
-        const bw = 4.2 * ppu, bh = 1.46 * ppu;
-        ctx.fillStyle = "rgba(62, 74, 82, 0.24)";
+        const bw = 5.0 * ppu, bh = 2.55 * ppu;
+        ctx.fillStyle = "rgba(62, 74, 82, 0.26)";
         ctx.fillRect(-bw / 2, -bh / 2 + 4, bw, bh);
         ctx.fillStyle = "#c89d6c";
         ctx.strokeStyle = "#6e4e2e";
@@ -614,7 +644,7 @@
         ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
         ctx.strokeStyle = "rgba(110, 78, 46, 0.45)";
         ctx.lineWidth = 1.2;
-        for (let px0 = -bw / 2 + 10; px0 < bw / 2 - 4; px0 += 9) {
+        for (let px0 = -bw / 2 + 8; px0 < bw / 2 - 4; px0 += 8) {
           ctx.beginPath(); ctx.moveTo(px0, -bh / 2); ctx.lineTo(px0, bh / 2); ctx.stroke();
         }
         ctx.fillStyle = "#8a5f38";
@@ -624,26 +654,24 @@
       };
       for (const n of riverNodes) {
         if (isUnlocked(n.r + 1, n.c) && terrAt(n.r + 1, n.c) === "river") {
-          const midZ = n.z + TILE_SIZE * 0.5;
-          drawPlankBridge(toPx(n.x), toPx(midZ), true);
+          drawPlankBridge(toPxX(n.x), toPxY(n.z + TILE_H * 0.5), true);
         }
         if (isUnlocked(n.r, n.c + 1) && terrAt(n.r, n.c + 1) === "river") {
-          const midX = n.x + TILE_SIZE * 0.5;
-          drawPlankBridge(toPx(midX), toPx(n.z), false);
+          drawPlankBridge(toPxX(n.x + TILE_W * 0.5), toPxY(n.z), false);
         }
       }
     }
 
     // 2) 已建建築暖石庭院基座（自然地形改採真 3D 丘陵／晶礦／海灣木樁，迷霧改採 3D 立體雲團！）
-    for (let r = 0; r < GRID_SIZE; r++) {
-      for (let c = 0; c < GRID_SIZE; c++) {
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
         if (!isUnlocked(r, c)) continue;
         const k = `${r},${c}`;
         const placed = dState.placed?.[k];
         if (!placed?.buildingId) continue;
         const center = tileToWorld(r, c);
-        const cx = toPx(center.x);
-        const cy = toPx(center.z);
+        const cx = toPxX(center.x);
+        const cy = toPxY(center.z);
         const tr = evalRes?.tileResults?.[k];
 
         ctx.save();
@@ -682,10 +710,10 @@
       ctx.restore();
     }
 
-    // 4) 數學幾何城：於暖石廣場邊緣清晰鑲嵌大型圓石座標銘牌（A–G / 1–7）
+    // 4) 數學幾何城：於暖石廣場邊緣清晰鑲嵌大型圓石座標銘牌（A–I / 1–6）
     if (theme.sceneryStyle === "geometry") {
       ctx.save();
-      const cols = ["A", "B", "C", "D", "E", "F", "G"];
+      const cols = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
       ctx.font = '900 22px "Outfit", "Noto Sans TC", sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -699,13 +727,15 @@
         ctx.fillStyle = "#4d2f0c";
         ctx.fillText(txt, x, y + 1);
       };
-      const southY = toPx(HALF_BOARD + 1.45);
-      const westX = toPx(-HALF_BOARD - 1.65);
-      for (let i = 0; i < GRID_SIZE; i++) {
+      const southY = toPxY(HALF_H + 3.0);
+      const westX = toPxX(-HALF_W - 3.2);
+      for (let i = 0; i < GRID_COLS; i++) {
         const pt = tileToWorld(0, i);
-        drawPlaque(cols[i], toPx(pt.x), southY);
+        drawPlaque(cols[i] || String(i + 1), toPxX(pt.x), southY);
+      }
+      for (let i = 0; i < GRID_ROWS; i++) {
         const pr = tileToWorld(i, 0);
-        drawPlaque(String(i + 1), westX, toPx(pr.z));
+        drawPlaque(String(i + 1), westX, toPxY(pr.z));
       }
       ctx.restore();
     }
@@ -713,10 +743,10 @@
     // 5) 英語商業港：於石板港島南緣鑲嵌優雅黃銅語序引導（S 主詞 → V 動詞 → O 受詞）
     if (theme.sceneryStyle === "harbor") {
       ctx.save();
-      const ribbonY = toPx(HALF_BOARD + 1.25);
-      const xS = toPx(-13.2);
-      const xV = toPx(0);
-      const xO = toPx(13.2);
+      const ribbonY = toPxY(HALF_H + 2.9);
+      const xS = toPxX(-20.0);
+      const xV = toPxX(0);
+      const xO = toPxX(20.0);
 
       ctx.strokeStyle = "rgba(44, 96, 130, 0.42)";
       ctx.lineWidth = 4;
@@ -765,22 +795,47 @@
   }
 
   // =========================================================================
-  // 建置每座分鎮的真實 3D 紙雕遠景與城鎮環景（全用主廣場同款 P3 / 水彩素材！）
+  // 建置每座分鎮的真實 3D 紙雕遠景與城鎮環景（支援管理員編輯並存為全站預設！）
   // =========================================================================
   function buildDistrictScenery(THREE, districtId, plazaKit) {
     const theme = getTheme(districtId);
     const group = new THREE.Group();
     group.name = `scenery_${districtId}`;
-    const animated = []; // { obj, kind, baseY, baseZ, phase, yaw }
+    const animated = []; // { obj, id, kind, baseY, baseX, baseZ, yaw, phase }
+    const items = new Map(); // scId -> { id, obj, defX, defZ, defYaw, defSc, defY, animKind, isUserAdded, type, kind }
+    const pickables = []; // meshes stamped with userData.sceneryId
+    let scSeq = 0;
 
-    const place = (obj, x, z, sc = 1, yaw = 0, animKind = "", yOff = 0) => {
+    const stampScenery = (obj, scId) => {
+      if (!obj) return;
+      obj.traverse((o) => {
+        if (o.isMesh) {
+          o.userData = { ...(o.userData || {}), sceneryId: scId };
+          pickables.push(o);
+        }
+      });
+    };
+
+    const place = (obj, x, z, sc = 1, yaw = 0, animKind = "", yOff = 0, meta = {}) => {
       if (!obj) return null;
+      const scId = meta.id || `${theme.sceneryStyle}_${scSeq++}`;
       obj.position.set(x, yOff, z);
       obj.rotation.y = yaw;
       if (sc !== 1) obj.scale.setScalar(sc);
       group.add(obj);
+      stampScenery(obj, scId);
+      const rec = {
+        id: scId,
+        obj,
+        defX: x, defZ: z, defYaw: yaw, defSc: sc, defY: yOff,
+        animKind,
+        isUserAdded: Boolean(meta.isUserAdded),
+        type: meta.type || "",
+        kind: meta.kind || "prop",
+      };
+      items.set(scId, rec);
       if (animKind) {
-        animated.push({ obj, kind: animKind, baseY: yOff, baseX: x, baseZ: z, yaw, phase: (x * 0.37 + z * 0.21) });
+        animated.push({ obj, id: scId, kind: animKind, baseY: yOff, baseX: x, baseZ: z, yaw, phase: (x * 0.37 + z * 0.21) });
       }
       return obj;
     };
@@ -789,136 +844,192 @@
     if (plazaKit?.makeMountain) {
       const [cFar, cMid, cNear] = theme.mountainCols;
       const m1 = plazaKit.makeMountain(
-        [[-260, 0], [-225, 20], [-185, 11], [-145, 26], [-108, 12], [-72, 24], [-36, 13], [4, 28], [46, 13], [88, 25], [128, 12], [168, 23], [212, 13], [260, 0]],
-        cFar, -92, theme.sceneryStyle !== "geometry", 1511
+        [[-290, 0], [-250, 21], [-204, 11], [-162, 27], [-120, 12], [-78, 25], [-38, 13], [4, 29], [48, 13], [92, 26], [134, 12], [176, 24], [226, 13], [290, 0]],
+        cFar, -98, theme.sceneryStyle !== "geometry", 1511
       );
       const m2 = plazaKit.makeMountain(
-        [[-248, 0], [-204, 15], [-160, 8], [-118, 19], [-78, 9], [-38, 17.5], [0, 8.5], [40, 18], [84, 9.5], [126, 19], [170, 9], [214, 16], [248, 0]],
-        cMid, -72, false, 1622
+        [[-278, 0], [-230, 15], [-180, 8], [-132, 20], [-88, 9], [-42, 18], [0, 8.5], [44, 18.5], [90, 9.5], [138, 19.5], [188, 9], [238, 16], [278, 0]],
+        cMid, -78, false, 1622
       );
       const m3 = plazaKit.makeMountain(
-        [[-236, 0], [-188, 10.5], [-142, 6], [-96, 13], [-52, 6.5], [-10, 11.5], [34, 6.2], [78, 12.5], [124, 6.5], [174, 11.5], [236, 0]],
-        cNear, -54, false, 1733
+        [[-266, 0], [-212, 10.5], [-160, 6], [-108, 13], [-58, 6.5], [-10, 11.5], [38, 6.2], [86, 12.5], [138, 6.5], [192, 11.5], [266, 0]],
+        cNear, -60, false, 1733
       );
       group.add(m1, m2, m3);
     }
 
     if (plazaKit?.makeTree && plazaKit?.makeProp) {
       if (theme.sceneryStyle === "harbor") {
-        // === ⚓ 英語商業港：5 艘真實 3D 紙雕帆船、海港市集攤、貨箱、街燈、花槽、海畔樹木與貓狗 ===
+        // === ⚓ 英語商業港（外推適配 90×57.6 長方形港島）===
         [
-          [-46, -28, 1.18, 0.35], [46, -26, 1.24, -0.45], [-49, 18, 1.08, 0.5],
-          [48, 20, 1.12, -0.4], [18, -42, 1.08, -0.25],
+          [-68, -32, 1.18, 0.35], [68, -30, 1.24, -0.45], [-70, 22, 1.08, 0.5],
+          [69, 24, 1.12, -0.4], [26, -50, 1.1, -0.25],
         ].forEach(([x, z, sc, yaw]) => {
-          place(plazaKit.makeProp("boat"), x, z, sc, yaw, "boat", 0.08);
+          place(plazaKit.makeProp("boat"), x, z, sc, yaw, "boat", 0.08, { type: "boat", kind: "prop" });
         });
-
-        place(plazaKit.makeProp("stall", 961), -30.5, -19.5, 1.0, 0.25);
-        place(plazaKit.makeProp("stall", 962), 30.5, -19.5, 1.0, -0.25);
-        [[-39, -1.5], [39.5, -1.8], [-32, -22.5], [32, -22.5], [-3.8, -33.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("crate", 930 + i * 2), x, z, 1.08, i % 2 ? -0.3 : 0.25);
+        place(plazaKit.makeProp("stall", 961), -52.5, -24.5, 1.0, 0.25, "", 0, { type: "stall", kind: "prop" });
+        place(plazaKit.makeProp("stall", 962), 52.5, -24.5, 1.0, -0.25, "", 0, { type: "stall", kind: "prop" });
+        [[-63, -1.5], [63.5, -1.8], [-53, -29.5], [53, -29.5], [-3.8, -42.5]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("crate", 930 + i * 2), x, z, 1.08, i % 2 ? -0.3 : 0.25, "", 0, { type: "crate", kind: "prop" });
         });
-
-        [[-27.5, -24.5], [27.5, -24.5], [-27.5, 27.5], [27.5, 27.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("lamp", 851 + i * 3), x, z, 0.98, 0.2);
+        [[-48.5, -31.5], [48.5, -31.5], [-48.5, 32.5], [48.5, 32.5]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("lamp", 851 + i * 3), x, z, 1.0, 0.2, "", 0, { type: "lamp", kind: "prop" });
         });
-        [[-43, -3.5], [43, -3.5], [-4.8, -31]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("hangLantern", 875 + i * 2), x, z, 1.0, i === 0 ? 0.2 : -0.2);
+        [[-65, -3.5], [65, -3.5], [-5.2, -39]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("hangLantern", 875 + i * 2), x, z, 1.0, i === 0 ? 0.2 : -0.2, "", 0, { type: "hangLantern", kind: "prop" });
         });
-        place(plazaKit.makeProp("bench"), -14.5, 28.5, 1.0, 0.12);
-        place(plazaKit.makeProp("bench"), 14.5, 28.5, 1.0, -0.12);
-        [[-30.5, 23.5], [30.5, 23.5], [-31.5, -12.5], [31.5, -12.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("planter", 938 + i), x, z, 1.0, i % 2 ? -0.2 : 0.2);
+        place(plazaKit.makeProp("bench"), -24.0, 35.0, 1.0, 0.12, "", 0, { type: "bench", kind: "prop" });
+        place(plazaKit.makeProp("bench"), 24.0, 35.0, 1.0, -0.12, "", 0, { type: "bench", kind: "prop" });
+        [[-52.0, 27.5], [52.0, 27.5], [-52.5, -14.5], [52.5, -14.5]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("planter", 938 + i), x, z, 1.0, i % 2 ? -0.2 : 0.2, "", 0, { type: "planter", kind: "prop" });
         });
         [
-          ["pine", -33.5, -22.5, 1.2], ["sakura", 33.5, -21.8, 1.18],
-          ["matcha", -34.5, 19.5, 1.14], ["ginkgo", 34.5, 19.8, 1.16],
-        ].forEach(([k, x, z, sc], i) => place(plazaKit.makeTree(k, 760 + i), x, z, sc, i % 2 ? -0.2 : 0.2));
-        [[-31.5, -15.5, "flowerA"], [31.5, -15.5, "flowerB"], [-29.5, 26.8, "bushA"], [29.5, 26.8, "bushB"]].forEach(([x, z, k], i) => {
-          place(plazaKit.makeProp(k), x, z, 0.98, i % 2 ? -0.15 : 0.15);
+          ["pine", -54.5, -28.5, 1.24], ["sakura", 54.5, -27.8, 1.22],
+          ["matcha", -54.5, 22.5, 1.18], ["ginkgo", 54.5, 22.8, 1.2],
+        ].forEach(([k, x, z, sc], i) => place(plazaKit.makeTree(k, 760 + i), x, z, sc, i % 2 ? -0.2 : 0.2, "", 0, { type: k, kind: "tree" }));
+        [[-53.5, -18.5, "flowerA"], [53.5, -18.5, "flowerB"], [-51.5, 31.8, "bushA"], [51.5, 31.8, "bushB"]].forEach(([x, z, k], i) => {
+          place(plazaKit.makeProp(k), x, z, 1.0, i % 2 ? -0.15 : 0.15, "", 0, { type: k, kind: "prop" });
         });
-        place(plazaKit.makeProp("cat"), -18.5, 27.5, 1.0, 0.2);
-        place(plazaKit.makeProp("dog"), 18.8, 27.5, 1.0, -0.2);
+        place(plazaKit.makeProp("cat"), -29.5, 34.0, 1.0, 0.2, "", 0, { type: "cat", kind: "prop" });
+        place(plazaKit.makeProp("dog"), 29.8, 34.0, 1.0, -0.2, "", 0, { type: "dog", kind: "prop" });
       } else if (theme.sceneryStyle === "geometry") {
-        // === 📐 數學幾何城：觀星塔、鐘樓、涼亭、銀杏林、噴泉、街燈與咖啡座 ===
-        place(plazaKit.makeProp("clocktower"), -33.5, -25.5, 0.96, 0.18);
-        place(plazaKit.makeProp("observatory", 303), 33.5, -25.5, 1.05, -0.18);
-        place(plazaKit.makeProp("gazebo"), 34.5, 21.5, 0.98, -0.28);
-        place(plazaKit.makeProp("miniPond"), -34.5, 21.5, 1.1, 0);
-
+        // === 📐 數學幾何城（外推適配 90×57.6 歐風學院大廣場）===
+        place(plazaKit.makeProp("clocktower"), -58.0, -32.0, 1.0, 0.18, "", 0, { type: "clocktower", kind: "prop" });
+        place(plazaKit.makeProp("observatory", 303), 58.0, -32.0, 1.08, -0.18, "", 0, { type: "observatory", kind: "prop" });
+        place(plazaKit.makeProp("gazebo"), 58.5, 25.0, 1.0, -0.28, "", 0, { type: "gazebo", kind: "prop" });
+        place(plazaKit.makeProp("miniPond"), -58.5, 25.0, 1.15, 0, "", 0, { type: "miniPond", kind: "prop" });
         [
-          ["ginkgo", -44, -29, 1.38], ["pine", -18, -36, 1.46], ["ginkgo", 18, -36, 1.42],
-          ["matcha", 44, -29, 1.38], ["sakura", -44, -6, 1.3], ["ginkgo", 44, -6, 1.32],
-          ["matcha", -42, 24, 1.28], ["ginkgo", 43, 25, 1.28], ["pine", -54, -40, 1.62],
-          ["pine", 54, -40, 1.62], ["ginkgo", -30, -42, 1.5], ["matcha", 30, -42, 1.5],
-        ].forEach(([k, x, z, sc], i) => place(plazaKit.makeTree(k, 780 + i), x, z, sc, i % 2 ? -0.22 : 0.22));
-
-        [[-27.5, -24.8], [27.5, -24.8], [-27.5, 26.8], [27.5, 26.8]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("lamp", 856 + i * 3), x, z, 0.98, 0.2);
+          ["ginkgo", -69, -35, 1.4], ["pine", -28, -44, 1.48], ["ginkgo", 28, -44, 1.44],
+          ["matcha", 69, -35, 1.4], ["sakura", -69, -6, 1.32], ["ginkgo", 69, -6, 1.34],
+          ["matcha", -68, 28, 1.3], ["ginkgo", 68, 29, 1.3], ["pine", -80, -45, 1.62],
+          ["pine", 80, -45, 1.62], ["ginkgo", -44, -48, 1.5], ["matcha", 44, -48, 1.5],
+        ].forEach(([k, x, z, sc], i) => place(plazaKit.makeTree(k, 780 + i), x, z, sc, i % 2 ? -0.22 : 0.22, "", 0, { type: k, kind: "tree" }));
+        [[-48.5, -31.8], [48.5, -31.8], [-48.5, 32.8], [48.5, 32.8]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("lamp", 856 + i * 3), x, z, 1.0, 0.2, "", 0, { type: "lamp", kind: "prop" });
         });
-        place(plazaKit.makeProp("bench"), -14.2, 28.5, 1.0, 0.1);
-        place(plazaKit.makeProp("bench"), 14.2, 28.5, 1.0, -0.1);
-        place(plazaKit.makeProp("table"), -31.5, 13.5, 1.0, 0.15);
-        place(plazaKit.makeProp("table"), 31.8, 13.5, 1.0, -0.15);
-        [[-20, 28.2], [20, 28.2], [-29.5, -14.5], [29.5, -14.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("planter", 942 + i), x, z, 1.0, i % 2 ? -0.2 : 0.2);
+        place(plazaKit.makeProp("bench"), -24.0, 36.2, 1.0, 0.1, "", 0, { type: "bench", kind: "prop" });
+        place(plazaKit.makeProp("bench"), 24.0, 36.2, 1.0, -0.1, "", 0, { type: "bench", kind: "prop" });
+        place(plazaKit.makeProp("table"), -55.0, 14.5, 1.0, 0.15, "", 0, { type: "table", kind: "prop" });
+        place(plazaKit.makeProp("table"), 55.0, 14.5, 1.0, -0.15, "", 0, { type: "table", kind: "prop" });
+        [[-34, 35.8], [34, 35.8], [-53.5, -16.5], [53.5, -16.5]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("planter", 942 + i), x, z, 1.0, i % 2 ? -0.2 : 0.2, "", 0, { type: "planter", kind: "prop" });
         });
-        [[-36, -15, "bushA"], [36, -15, "bushB"], [-38, 14, "flowerA"], [38, 14, "flowerB"]].forEach(([x, z, k], i) => {
-          place(plazaKit.makeProp(k), x, z, 1.0, i % 2 ? -0.16 : 0.16);
+        [[-60, -16, "bushA"], [60, -16, "bushB"], [-62, 14, "flowerA"], [62, 14, "flowerB"]].forEach(([x, z, k], i) => {
+          place(plazaKit.makeProp(k), x, z, 1.0, i % 2 ? -0.16 : 0.16, "", 0, { type: k, kind: "prop" });
         });
-        place(plazaKit.makeProp("cat"), -22.5, 27.8, 1.0, 0.2);
-        place(plazaKit.makeProp("rabbit"), 22.5, 27.8, 1.0, -0.2);
+        place(plazaKit.makeProp("cat"), -38.5, 35.2, 1.0, 0.2, "", 0, { type: "cat", kind: "prop" });
+        place(plazaKit.makeProp("rabbit"), 38.5, 35.2, 1.0, -0.2, "", 0, { type: "rabbit", kind: "prop" });
       } else {
-        // === 🌿 翡翠生態鎮：100% 主廣場森谷風貌（拱橋、風車、木屋、松櫻林、蘆葦野鴨、森林小動物！）===
+        // === 🌿 翡翠生態鎮（外推適配 90×57.6 長方形森谷小鎮）===
         if (plazaKit.makeBridge) {
-          place(plazaKit.makeBridge(166), 0, -32.5, 1.02, 1.57);
+          place(plazaKit.makeBridge(166), 0, -42.0, 1.06, 1.57, "", 0, { type: "bridge", kind: "prop" });
         }
-        place(plazaKit.makeProp("windmill"), 34.5, -24.5, 1.02, -0.25);
-        place(plazaKit.makeProp("cabin", 248), -35.5, -24.5, 0.98, 0.22);
-
+        place(plazaKit.makeProp("windmill"), 58.5, -31.5, 1.06, -0.25, "", 0, { type: "windmill", kind: "prop" });
+        place(plazaKit.makeProp("cabin", 248), -58.5, -31.5, 1.02, 0.22, "", 0, { type: "cabin", kind: "prop" });
         [
-          ["pine", -46, -40, 1.55], ["pine", -25, -42, 1.52], ["ginkgo", -12, -40, 1.4],
-          ["sakura", 13, -41, 1.42], ["pine", 26, -42, 1.56], ["pine", 46, -40, 1.55],
-          ["matcha", -43, -18, 1.34], ["sakura", 43, -17, 1.34], ["ginkgo", -42, 6, 1.28],
-          ["matcha", 42, 6, 1.28], ["sakura", -40, 23, 1.26], ["pine", 41, 23, 1.32],
-          ["pine", -54, -14, 1.54], ["pine", 54, -14, 1.54],
-        ].forEach(([k, x, z, sc], i) => place(plazaKit.makeTree(k, 740 + i), x, z, sc, i % 2 ? -0.22 : 0.22));
-
-        [[-22, -29.0], [-10, -28.8], [10.5, -28.8], [22.5, -29.2], [-30, -35.6], [30, -35.8]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("reed"), x, z, 1.0 + (i % 3) * 0.1, i % 2 ? 0.16 : -0.16);
+          ["pine", -72, -48, 1.56], ["pine", -38, -50, 1.52], ["ginkgo", -18, -48, 1.42],
+          ["sakura", 19, -49, 1.44], ["pine", 39, -50, 1.56], ["pine", 72, -48, 1.56],
+          ["matcha", -67, -20, 1.38], ["sakura", 67, -19, 1.38], ["ginkgo", -66, 8, 1.32],
+          ["matcha", 66, 8, 1.32], ["sakura", -64, 27, 1.3], ["pine", 65, 27, 1.34],
+          ["pine", -78, -14, 1.56], ["pine", 78, -14, 1.56],
+        ].forEach(([k, x, z, sc], i) => place(plazaKit.makeTree(k, 740 + i), x, z, sc, i % 2 ? -0.22 : 0.22, "", 0, { type: k, kind: "tree" }));
+        [[-34, -38.4], [-15, -38.2], [15.5, -38.2], [35.5, -38.6], [-48, -45.2], [48, -45.4]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("reed"), x, z, 1.0 + (i % 3) * 0.1, i % 2 ? 0.16 : -0.16, "", 0, { type: "reed", kind: "prop" });
         });
-        [[-16.5, -32.6], [14.5, -32.8], [36.5, -31.8]].forEach(([x, z]) => {
-          place(plazaKit.makeProp("duck"), x, z, 0.98, 0.1, "duck", 0.08);
+        [[-26.5, -42.1], [24.5, -42.3], [58.5, -41.0]].forEach(([x, z]) => {
+          place(plazaKit.makeProp("duck"), x, z, 0.98, 0.1, "duck", 0.08, { type: "duck", kind: "prop" });
         });
-
         [
-          [-30, -20, "bushA"], [29.5, -19.5, "berry"], [-34, 16.5, "flowerA"], [34, 16.5, "flowerB"],
-          [-18, 28.0, "bushB"], [18, 28.0, "bushA"], [-38, -4.5, "berry"], [38, -4.5, "flowerA"],
-        ].forEach(([x, z, k], i) => place(plazaKit.makeProp(k), x, z, 1.0, i % 2 ? -0.15 : 0.15));
-        [[-32.5, -14.5], [32.5, -14.5], [-35.5, 22.5], [35.5, 22.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("rock"), x, z, 1.0, i % 2 ? 0.2 : -0.2);
-          place(plazaKit.makeProp("mushroom"), x + (i % 2 ? -1.2 : 1.2), z + 0.45, 0.95, 0.1);
+          [-53, -24, "bushA"], [52.5, -23.5, "berry"], [-56, 18.5, "flowerA"], [56, 18.5, "flowerB"],
+          [-30, 34.5, "bushB"], [30, 34.5, "bushA"], [-60, -4.5, "berry"], [60, -4.5, "flowerA"],
+        ].forEach(([x, z, k], i) => place(plazaKit.makeProp(k), x, z, 1.04, i % 2 ? -0.15 : 0.15, "", 0, { type: k, kind: "prop" }));
+        [[-54.5, -15.5], [54.5, -15.5], [-57.5, 25.5], [57.5, 25.5]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("rock"), x, z, 1.04, i % 2 ? 0.2 : -0.2, "", 0, { type: "rock", kind: "prop" });
+          place(plazaKit.makeProp("mushroom"), x + (i % 2 ? -1.4 : 1.4), z + 0.5, 0.98, 0.1, "", 0, { type: "mushroom", kind: "prop" });
         });
-        place(plazaKit.makeProp("sunflower"), -37, 17.5, 1.08, 0.16);
-        place(plazaKit.makeProp("sunflower"), 37, 17.2, 1.08, -0.16);
-        place(plazaKit.makeProp("fence"), -36.5, -12.5, 1.05, 0.15);
-        place(plazaKit.makeProp("fence"), 36.5, -12.5, 1.05, -0.15);
-        place(plazaKit.makeProp("cart"), -29.5, 22.5, 1.02, 0.22);
-        place(plazaKit.makeProp("bench"), -13.5, 28.6, 1.02, 0.12);
-        place(plazaKit.makeProp("bench"), 13.5, 28.6, 1.02, -0.12);
-        [[-27.5, -23.5], [27.5, -23.5], [-27.5, 27.2], [27.5, 27.2]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("hangLantern", 875 + i * 2), x, z, 1.02, i % 2 ? -0.22 : 0.22);
+        place(plazaKit.makeProp("sunflower"), -59, 19.5, 1.1, 0.16, "", 0, { type: "sunflower", kind: "prop" });
+        place(plazaKit.makeProp("sunflower"), 59, 19.2, 1.1, -0.16, "", 0, { type: "sunflower", kind: "prop" });
+        place(plazaKit.makeProp("fence"), -59.5, -13.5, 1.08, 0.15, "", 0, { type: "fence", kind: "prop" });
+        place(plazaKit.makeProp("fence"), 59.5, -13.5, 1.08, -0.15, "", 0, { type: "fence", kind: "prop" });
+        place(plazaKit.makeProp("cart"), -52.5, 25.5, 1.04, 0.22, "", 0, { type: "cart", kind: "prop" });
+        place(plazaKit.makeProp("bench"), -24.0, 35.0, 1.04, 0.12, "", 0, { type: "bench", kind: "prop" });
+        place(plazaKit.makeProp("bench"), 24.0, 35.0, 1.04, -0.12, "", 0, { type: "bench", kind: "prop" });
+        [[-48.5, -31.5], [48.5, -31.5], [-48.5, 32.8], [48.5, 32.8]].forEach(([x, z], i) => {
+          place(plazaKit.makeProp("hangLantern", 875 + i * 2), x, z, 1.04, i % 2 ? -0.22 : 0.22, "", 0, { type: "hangLantern", kind: "prop" });
         });
-
-        place(plazaKit.makeProp("deer"), -36.5, 11.8, 1.02, 0.25);
-        place(plazaKit.makeProp("sheep"), 36.2, 11.4, 1.02, -0.2);
-        place(plazaKit.makeProp("rabbit"), -21.5, 27.2, 1.02, 0.2);
-        place(plazaKit.makeProp("fox"), 25.5, -22.5, 1.02, -0.22);
+        place(plazaKit.makeProp("deer"), -59.5, 12.2, 1.04, 0.25, "", 0, { type: "deer", kind: "prop" });
+        place(plazaKit.makeProp("sheep"), 59.2, 11.8, 1.04, -0.2, "", 0, { type: "sheep", kind: "prop" });
+        place(plazaKit.makeProp("rabbit"), -34.5, 34.0, 1.04, 0.2, "", 0, { type: "rabbit", kind: "prop" });
+        place(plazaKit.makeProp("fox"), 40.5, -30.5, 1.04, -0.22, "", 0, { type: "fox", kind: "prop" });
       }
     }
 
+    const rebuildPickables = () => {
+      pickables.length = 0;
+      for (const rec of items.values()) {
+        if (!rec.obj.visible) continue;
+        rec.obj.traverse((o) => {
+          if (o.isMesh) {
+            o.userData = { ...(o.userData || {}), sceneryId: rec.id };
+            pickables.push(o);
+          }
+        });
+      }
+    };
+
+    const removeAddedItems = () => {
+      for (const [id, rec] of [...items.entries()]) {
+        if (!rec.isUserAdded) continue;
+        plazaKit?.unregisterSubtree?.(rec.obj);
+        group.remove(rec.obj);
+        items.delete(id);
+        for (let i = animated.length - 1; i >= 0; i--) {
+          if (animated[i].id === id) animated.splice(i, 1);
+        }
+      }
+    };
+
+    const spawnSceneryAsset = (kind, type, seed = 900) => {
+      if (kind === "tree" && plazaKit?.makeTree) return plazaKit.makeTree(type || "pine", seed);
+      if (plazaKit?.makeProp) return plazaKit.makeProp(type || "bushA", seed);
+      return null;
+    };
+
+    const applyEdits = (edits) => {
+      removeAddedItems();
+      const moved = edits?.moved && typeof edits.moved === "object" ? edits.moved : {};
+      const deleted = new Set(Array.isArray(edits?.deleted) ? edits.deleted : []);
+      const added = Array.isArray(edits?.added) ? edits.added : [];
+      for (const [id, rec] of items.entries()) {
+        rec.obj.visible = !deleted.has(id);
+        const mv = moved[id];
+        const x = Number.isFinite(mv?.x) ? mv.x : rec.defX;
+        const z = Number.isFinite(mv?.z) ? mv.z : rec.defZ;
+        const yaw = Number.isFinite(mv?.yaw) ? mv.yaw : rec.defYaw;
+        const sc = Number.isFinite(mv?.sc) ? Math.max(0.4, Math.min(2.6, mv.sc)) : rec.defSc;
+        rec.obj.position.set(x, rec.defY, z);
+        rec.obj.rotation.y = yaw;
+        rec.obj.scale.setScalar(sc);
+        const a = animated.find((it) => it.id === id);
+        if (a) { a.baseX = x; a.baseZ = z; a.yaw = yaw; }
+      }
+      added.forEach((a, idx) => {
+        if (!a || !a.type) return;
+        const obj = spawnSceneryAsset(a.kind === "tree" ? "tree" : "prop", a.type, 950 + idx * 7);
+        if (!obj) return;
+        place(obj, Number(a.x || 0), Number(a.z || 0), Math.max(0.4, Math.min(2.6, Number(a.sc || 1))), Number(a.yaw || 0), "", 0, {
+          id: a.id || `user_sc_${Date.now()}_${idx}`,
+          isUserAdded: true,
+          type: a.type,
+          kind: a.kind === "tree" ? "tree" : "prop",
+        });
+      });
+      rebuildPickables();
+    };
+
     const update = (elapsed) => {
       for (const a of animated) {
+        if (!a.obj.visible) continue;
         if (a.kind === "boat") {
           a.obj.position.y = a.baseY + Math.sin(elapsed * 1.65 + a.phase) * 0.18;
           a.obj.rotation.z = Math.sin(elapsed * 1.25 + a.phase) * 0.055;
@@ -955,7 +1066,7 @@
       });
     };
 
-    return { group, update, dispose };
+    return { group, items, pickables, animated, place, spawnSceneryAsset, rebuildPickables, applyEdits, update, dispose };
   }
 
   // =========================================================================
@@ -976,14 +1087,14 @@
     districtStage.visible = false;
     scene.add(districtStage);
 
-    // 城鎮核心動態地景覆蓋層（38×38 單位 / 1024px 超高清晰度透明貼圖，與底層山谷無縫融合！）
+    // 城鎮核心動態地景覆蓋層（1280×894px 超高銳度鵝卵石路網貼圖，覆蓋 106×74 單位！）
     const overlayCanvas = document.createElement("canvas");
-    overlayCanvas.width = 1024;
-    overlayCanvas.height = 1024;
+    overlayCanvas.width = 1280;
+    overlayCanvas.height = 894;
     const overlayTex = new THREE.CanvasTexture(overlayCanvas);
     overlayTex.colorSpace = THREE.SRGBColorSpace;
     overlayTex.anisotropy = safeAniso();
-    const overlayGeo = new THREE.PlaneGeometry(OVERLAY_SPAN, OVERLAY_SPAN);
+    const overlayGeo = new THREE.PlaneGeometry(OVERLAY_W, OVERLAY_H);
     const overlayMat = new THREE.MeshLambertMaterial({
       map: overlayTex,
       transparent: true,
@@ -1026,6 +1137,8 @@
         const sc = buildDistrictScenery(THREE, districtId, plazaKit);
         districtStage.add(sc.group);
         sceneryCache.set(districtId, sc);
+        const savedEd = sceneryEditsByDistrict.get(districtId);
+        if (savedEd) sc.applyEdits(savedEd);
       }
       activeScenery = sceneryCache.get(districtId) || null;
     };
@@ -1076,7 +1189,7 @@
     }
     const hoverTex = new THREE.CanvasTexture(hoverCanvas);
     hoverTex.colorSpace = THREE.SRGBColorSpace;
-    const hoverFrameGeo = new THREE.PlaneGeometry(TILE_SIZE - 0.16, TILE_SIZE - 0.16);
+    const hoverFrameGeo = new THREE.PlaneGeometry(TILE_W - 0.2, TILE_H - 0.2);
     const hoverFrameMat = new THREE.MeshBasicMaterial({ map: hoverTex, transparent: true, depthWrite: false });
     const hoverFrameMesh = new THREE.Mesh(hoverFrameGeo, hoverFrameMat);
     hoverFrameMesh.rotation.x = -Math.PI / 2;
@@ -1084,17 +1197,20 @@
     hoverFrameMesh.visible = false;
     districtStage.add(hoverFrameMesh);
 
-    // === 編輯模式專屬：柔和 7×7 暗線網格 + 綠／橘／紅／藍／金擺放光環 ===
+    // === 編輯模式專屬：極淡 9×6 輔助網格 + 綠／橘／紅／藍／金擺放光環 ===
     const placementGuidesGroup = new THREE.Group();
     placementGuidesGroup.name = "districtPlacementGuides";
     placementGuidesGroup.visible = false;
     districtStage.add(placementGuidesGroup);
 
     const gridLinePts = [];
-    for (let i = 0; i <= GRID_SIZE; i++) {
-      const p = -HALF_BOARD + i * TILE_SIZE;
-      gridLinePts.push(new THREE.Vector3(-HALF_BOARD, 0.06, p), new THREE.Vector3(HALF_BOARD, 0.06, p));
-      gridLinePts.push(new THREE.Vector3(p, 0.06, -HALF_BOARD), new THREE.Vector3(p, 0.06, HALF_BOARD));
+    for (let r = 0; r <= GRID_ROWS; r++) {
+      const z = -HALF_H + r * TILE_H;
+      gridLinePts.push(new THREE.Vector3(-HALF_W, 0.06, z), new THREE.Vector3(HALF_W, 0.06, z));
+    }
+    for (let c = 0; c <= GRID_COLS; c++) {
+      const x = -HALF_W + c * TILE_W;
+      gridLinePts.push(new THREE.Vector3(x, 0.06, -HALF_H), new THREE.Vector3(x, 0.06, HALF_H));
     }
     const gridLinesGeo = new THREE.BufferGeometry().setFromPoints(gridLinePts);
     const gridLinesMat = new THREE.LineBasicMaterial({ color: "#8c6d42", transparent: true, opacity: 0.06, depthWrite: false });
@@ -1169,7 +1285,7 @@
       const links = []; // { fromR, fromC, kind: "ok"|"water"|"bad" }
       const seen = new Set();
       const addLink = (nr, nc, kind) => {
-        if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) return;
+        if (nr < 0 || nr >= GRID_ROWS || nc < 0 || nc >= GRID_COLS) return;
         if (nr === r && nc === c) return;
         const lk = `${nr},${nc}:${kind}`;
         if (seen.has(lk)) return;
@@ -1189,7 +1305,7 @@
           const isForbid = rule.operator === "FORBIDS" || rule.operator === "FORBIDDEN";
           for (const [dr, dc] of offs) {
             const nr = r + dr, nc = c + dc;
-            if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+            if (nr < 0 || nr >= GRID_ROWS || nc < 0 || nc >= GRID_COLS) continue;
             if (!snap.dState.unlockedCells?.[`${nr},${nc}`]) continue;
             const nTerr = tMap[nr]?.[nc] || "plain";
             const nBldId = snap.dState.placed?.[`${nr},${nc}`]?.buildingId;
@@ -1201,7 +1317,7 @@
         } else if (rule.type === "TERRAIN_OR_ADJACENT" && Array.isArray(rule.terrains)) {
           for (const [dr, dc] of offs) {
             const nr = r + dr, nc = c + dc;
-            if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+            if (nr < 0 || nr >= GRID_ROWS || nc < 0 || nc >= GRID_COLS) continue;
             if (!snap.dState.unlockedCells?.[`${nr},${nc}`]) continue;
             const nTerr = tMap[nr]?.[nc] || "plain";
             if (rule.terrains.includes(nTerr)) addLink(nr, nc, nTerr === "river" || nTerr === "coast" ? "water" : "ok");
@@ -1422,8 +1538,8 @@
       const hasPrev = initializedDistricts.has(dist.districtId);
 
       // 3) 逐格建置真 3D 折紙建築、3D 自然地形與 3D 蓬鬆迷霧雲
-      for (let r = 0; r < GRID_SIZE; r++) {
-        for (let c = 0; c < GRID_SIZE; c++) {
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
           const k = `${r},${c}`;
           const sigKey = `${dist.districtId}:${k}`;
           const pos = tileToWorld(r, c);
@@ -1774,6 +1890,135 @@
       beaconRingMat.dispose();
     };
 
+    // === 管理員週遭景物編輯 API（各分鎮獨立 preset，存進 townSettings.districtSceneryEdits）===
+    const sceneryEditsByDistrict = new Map(); // districtId -> { moved, deleted, added }
+    const cloneEdits = (e) => ({
+      moved: e?.moved && typeof e.moved === "object" ? JSON.parse(JSON.stringify(e.moved)) : {},
+      deleted: Array.isArray(e?.deleted) ? [...e.deleted] : [],
+      added: Array.isArray(e?.added) ? JSON.parse(JSON.stringify(e.added)) : [],
+    });
+    const setDistrictSceneryEdits = (districtId, edits) => {
+      if (!districtId) return;
+      const cloned = cloneEdits(edits);
+      sceneryEditsByDistrict.set(districtId, cloned);
+      const sc = sceneryCache.get(districtId);
+      if (sc) sc.applyEdits(cloned);
+    };
+    const ensureEditableEdits = (districtId) => {
+      if (!sceneryEditsByDistrict.has(districtId)) {
+        sceneryEditsByDistrict.set(districtId, { moved: {}, deleted: [], added: [] });
+      }
+      return sceneryEditsByDistrict.get(districtId);
+    };
+    const pickSceneryAtRay = (raycaster) => {
+      if (!activeScenery || !raycaster || activeViewId === "plaza") return "";
+      const hits = raycaster.intersectObjects(activeScenery.pickables, false);
+      for (const h of hits) {
+        const sid = h.object?.userData?.sceneryId;
+        if (sid && activeScenery.items.has(sid) && activeScenery.items.get(sid).obj.visible) return sid;
+      }
+      return "";
+    };
+    const getSceneryObjById = (scId) => activeScenery?.items?.get(scId)?.obj || null;
+    const selectSceneryById = (scId) => {
+      const obj = scId ? getSceneryObjById(scId) : null;
+      if (!obj || !obj.visible) {
+        selBoxHelper.visible = false;
+        return false;
+      }
+      selBoxHelper.setFromObject(obj);
+      selBoxHelper.visible = true;
+      return true;
+    };
+    const moveScenery = (scId, x, z) => {
+      if (!activeScenery || activeViewId === "plaza") return false;
+      const rec = activeScenery.items.get(scId);
+      if (!rec) return false;
+      const ed = ensureEditableEdits(activeViewId);
+      const cx = Number(x.toFixed(2)), cz = Number(z.toFixed(2));
+      rec.obj.position.x = cx;
+      rec.obj.position.z = cz;
+      const a = activeScenery.animated.find((it) => it.id === scId);
+      if (a) { a.baseX = cx; a.baseZ = cz; }
+      if (rec.isUserAdded) {
+        const entry = ed.added.find((it) => it.id === scId);
+        if (entry) { entry.x = cx; entry.z = cz; }
+      } else {
+        ed.moved[scId] = { ...(ed.moved[scId] || {}), x: cx, z: cz, yaw: Number(rec.obj.rotation.y.toFixed(3)), sc: Number(rec.obj.scale.x.toFixed(3)) };
+      }
+      selectSceneryById(scId);
+      return true;
+    };
+    const rotateScenery = (scId, dYaw) => {
+      if (!activeScenery || activeViewId === "plaza") return false;
+      const rec = activeScenery.items.get(scId);
+      if (!rec) return false;
+      const ed = ensureEditableEdits(activeViewId);
+      const ny = Number((rec.obj.rotation.y + dYaw).toFixed(3));
+      rec.obj.rotation.y = ny;
+      if (rec.isUserAdded) {
+        const entry = ed.added.find((it) => it.id === scId);
+        if (entry) entry.yaw = ny;
+      } else {
+        ed.moved[scId] = { ...(ed.moved[scId] || {}), x: Number(rec.obj.position.x.toFixed(2)), z: Number(rec.obj.position.z.toFixed(2)), yaw: ny, sc: Number(rec.obj.scale.x.toFixed(3)) };
+      }
+      selectSceneryById(scId);
+      return true;
+    };
+    const scaleScenery = (scId, dScale) => {
+      if (!activeScenery || activeViewId === "plaza") return false;
+      const rec = activeScenery.items.get(scId);
+      if (!rec) return false;
+      const ed = ensureEditableEdits(activeViewId);
+      const ns = Number(Math.max(0.4, Math.min(2.6, rec.obj.scale.x + dScale)).toFixed(2));
+      rec.obj.scale.setScalar(ns);
+      if (rec.isUserAdded) {
+        const entry = ed.added.find((it) => it.id === scId);
+        if (entry) entry.sc = ns;
+      } else {
+        ed.moved[scId] = { ...(ed.moved[scId] || {}), x: Number(rec.obj.position.x.toFixed(2)), z: Number(rec.obj.position.z.toFixed(2)), yaw: Number(rec.obj.rotation.y.toFixed(3)), sc: ns };
+      }
+      selectSceneryById(scId);
+      return true;
+    };
+    const deleteScenery = (scId) => {
+      if (!activeScenery || activeViewId === "plaza") return false;
+      const rec = activeScenery.items.get(scId);
+      if (!rec) return false;
+      const ed = ensureEditableEdits(activeViewId);
+      if (rec.isUserAdded) {
+        plazaKit?.unregisterSubtree?.(rec.obj);
+        activeScenery.group.remove(rec.obj);
+        activeScenery.items.delete(scId);
+        ed.added = ed.added.filter((it) => it.id !== scId);
+      } else {
+        rec.obj.visible = false;
+        if (!ed.deleted.includes(scId)) ed.deleted.push(scId);
+        delete ed.moved[scId];
+      }
+      activeScenery.rebuildPickables();
+      selBoxHelper.visible = false;
+      return true;
+    };
+    const addSceneryProp = (kind, type, x, z) => {
+      if (!activeScenery || activeViewId === "plaza") return "";
+      const ed = ensureEditableEdits(activeViewId);
+      const obj = activeScenery.spawnSceneryAsset(kind, type, 950 + ed.added.length * 13);
+      if (!obj) return "";
+      const id = `user_sc_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+      const cx = Number(x.toFixed(2)), cz = Number(z.toFixed(2));
+      activeScenery.place(obj, cx, cz, 1, 0, "", 0, { id, isUserAdded: true, type, kind });
+      ed.added.push({ id, type, kind, x: cx, z: cz, yaw: 0, sc: 1 });
+      activeScenery.rebuildPickables();
+      selectSceneryById(id);
+      return id;
+    };
+    const getSceneryEdits = (districtId = activeViewId) => cloneEdits(sceneryEditsByDistrict.get(districtId));
+    const resetSceneryEdits = (districtId = activeViewId) => {
+      setDistrictSceneryEdits(districtId, { moved: {}, deleted: [], added: [] });
+      selBoxHelper.visible = false;
+    };
+
     return {
       districtStage,
       setActiveView,
@@ -1795,6 +2040,17 @@
       pickTileFromWorldPoint,
       tileToWorld,
       worldToTile,
+      setDistrictSceneryEdits,
+      pickSceneryAtRay,
+      getSceneryObjById,
+      selectSceneryById,
+      moveScenery,
+      rotateScenery,
+      scaleScenery,
+      deleteScenery,
+      addSceneryProp,
+      getSceneryEdits,
+      resetSceneryEdits,
       update,
       dispose,
     };

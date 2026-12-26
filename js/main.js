@@ -60,6 +60,7 @@ import {
   fetchTownSettings,
   getCachedTownSettings,
   savePerfProfilePreset,
+  saveDistrictSceneryDefault,
   fetchPlayerTown,
   visitFarmPlant,
   visitFarmCare,
@@ -522,7 +523,8 @@ function renderHud() {
   const redDot = `<span class="tt-notif-dot" aria-hidden="true"></span>`;
   $("btnQuests").innerHTML = hasClaimable ? `📜 任務 ${redDot}` : "📜 任務";
   if ($("btnFarm")) $("btnFarm").innerHTML = readyCropCount > 0 ? `🌱 農田 ${redDot}` : "🌱 農田";
-  $("hudMenuBadge").innerHTML = (hasClaimable || readyCropCount > 0) ? `☰ ${redDot}` : "☰";
+  if ($("btnOpenTownPlanner")) $("btnOpenTownPlanner").dataset.hasNotif = (hasClaimable || readyCropCount > 0) ? "1" : "0";
+  $("hudMenuBadge").innerHTML = "☰";
 
   const isAdmin = profile.role === "admin";
   $("btnLangToggle")?.classList.toggle("hidden", !isAdmin);
@@ -2207,6 +2209,12 @@ async function mountTown(visitTown = null) {
     keepOnlyCoreBuildings: keepOnlyCore,
     hideRentBuildingsInEditor: true,
     onOpenTownPlanner: isVisiting ? null : (tab = "overview") => openPlannerGuarded(tab || "overview"),
+    districtSceneryEdits: townSettings?.districtSceneryEdits || getCachedTownSettings()?.districtSceneryEdits || {},
+    onSaveDistrictScenery: isAdmin ? async (did, edits) => {
+      const saved = await saveDistrictSceneryDefault(did, edits);
+      if (saved) townSettings = saved;
+      return saved;
+    } : null,
     richTip: {
       set: setDynamicRichTip,
       clear: clearDynamicRichTips,
@@ -6629,9 +6637,9 @@ const GUIDE_STOPS = [
     cam: [0, 4.0, -4.0, 92],
   },
   {
-    title: "📊 城鎮中心・科技與活動",
-    tag: "核心新玩法",
-    desc: "點上方「📊 城鎮中心」研究科技樹、參與商船活動與市集；點選單「🏠 佈置」即可直接在 3D 城鎮實景蓋樓、開墾迷霧與搬遷調整，符合學科規則就會自動發放倍增稅收喔！",
+    title: "📊 城鎮中心・小鎮機能總樞紐",
+    tag: "核心功能",
+    desc: "任務、背包、農田、3D 佈置、衣櫥、日夜切換、科技樹、世界地圖、商船活動、競技場與市集都在上方「📊 城鎮中心」；右上個人選單只保留個人設定與系統選項喔！",
     cam: [0, 4.0, -4.0, 92],
     spotlight: "#btnOpenTownPlanner",
   },
@@ -6652,9 +6660,9 @@ const GUIDE_STOPS = [
     spotlight: "#btnLeaderboard",
   },
   {
-    title: "🧭 右上角個人選單",
-    tag: "功能都在這",
-    desc: "知識城鎮、任務、背包、3D 裝飾照明、紙娃娃衣櫥（純自由穿搭無測驗！）、雙語成績與設定都在這；遇見吉古拉記得打字趕跑牠！",
+    title: "⚙️ 右上角個人選單",
+    tag: "個人與系統",
+    desc: "這裡專放成績、個人設定、注音開關、遊戲介紹與更新遊戲；所有小鎮相關功能都整合在左上角的「📊 城鎮中心」囉！",
     cam: [0, 4.0, -4.0, 92],
     spotlight: "#playerMenuAnchor",
     openMenu: true,

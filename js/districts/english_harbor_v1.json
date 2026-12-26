@@ -6,8 +6,9 @@
   "themeColor": "#286588",
   "emblemSprite": "assets/district_sprites/world_harbor.webp",
   "unlockRequirement": { "coins": 220, "prevDistrictProsperity": 240 },
-  "gridSize": 7,
-  "initialUnlocked": { "minRow": 2, "maxRow": 5, "minCol": 2, "maxCol": 5 },
+  "gridCols": 9,
+  "gridRows": 6,
+  "initialUnlocked": { "minRow": 1, "maxRow": 4, "minCol": 3, "maxCol": 6 },
   "fogUnlockCost": { "baseCoins": 45, "stepCoins": 18, "tier2MaterialId": "prod_bilingual_menu", "tier2ThresholdUnlocked": 20 },
   "tagLabels": {
     "subj": "主詞 S（主詞字卡攤）",
@@ -28,13 +29,12 @@
     "mineral":  { "name": "琥珀鹽礦", "icon": "💎", "tag": "mineral", "desc": "稀有礦脈地形！商鋪稅收 +25%", "rare": true }
   },
   "terrainMap": [
-    ["coast",    "coast",    "plain",    "river",    "plain",    "coast",    "coast"],
-    ["coast",    "plain",    "plain",    "river",    "plain",    "plain",    "coast"],
-    ["plain",    "plain",    "plain",    "river",    "plain",    "plain",    "mineral"],
-    ["plain",    "plain",    "plain",    "plain",    "plain",    "plain",    "mineral"],
-    ["plain",    "plain",    "plain",    "plain",    "plain",    "plain",    "plain"],
-    ["highland", "river",    "plain",    "plain",    "plain",    "plain",    "coast"],
-    ["highland", "river",    "plain",    "mineral",  "plain",    "coast",    "coast"]
+    ["coast",    "coast", "plain", "plain", "river",   "plain", "plain", "coast",   "coast"],
+    ["coast",    "plain", "plain", "plain", "river",   "plain", "plain", "mineral", "coast"],
+    ["plain",    "plain", "plain", "plain", "river",   "plain", "plain", "mineral", "plain"],
+    ["plain",    "river", "plain", "plain", "plain",   "plain", "plain", "plain",   "plain"],
+    ["highland", "river", "plain", "plain", "plain",   "plain", "plain", "coast",   "coast"],
+    ["highland", "plain", "plain", "plain", "mineral", "plain", "plain", "coast",   "coast"]
   ],
   "materials": [
     {

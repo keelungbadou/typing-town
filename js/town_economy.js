@@ -8,6 +8,7 @@
 import {
   cellKey,
   parseCellKey,
+  getGridDims,
   getTerrainAt,
   getBuildingMap,
   evaluateDistrictGrid,
@@ -180,10 +181,11 @@ export function getCurrentSeason(d = new Date()) {
 }
 
 function buildInitialUnlockedCells(district) {
-  const bounds = district?.initialUnlocked || { minRow: 2, maxRow: 5, minCol: 2, maxCol: 5 };
+  const bounds = district?.initialUnlocked || { minRow: 1, maxRow: 4, minCol: 3, maxCol: 6 };
+  const dims = getGridDims(district);
   const unlocked = {};
-  for (let r = bounds.minRow; r <= bounds.maxRow; r++) {
-    for (let c = bounds.minCol; c <= bounds.maxCol; c++) {
+  for (let r = Math.max(0, bounds.minRow); r <= Math.min(dims.rows - 1, bounds.maxRow); r++) {
+    for (let c = Math.max(0, bounds.minCol); c <= Math.min(dims.cols - 1, bounds.maxCol); c++) {
       unlocked[cellKey(r, c)] = true;
     }
   }
@@ -195,20 +197,20 @@ function buildStarterPlacedMap(district) {
   const id = district?.districtId;
   if (id === "science_ecosystem_v1") {
     return {
-      "3,2": { buildingId: "bld_meadow", level: 1 },
-      "3,4": { buildingId: "bld_spring_well", level: 1 },
+      "2,3": { buildingId: "bld_meadow", level: 1 },
+      "3,5": { buildingId: "bld_spring_well", level: 1 },
     };
   }
   if (id === "english_harbor_v1") {
     return {
-      "3,2": { buildingId: "bld_word_subject", level: 1 },
+      "2,3": { buildingId: "bld_word_subject", level: 1 },
       "3,3": { buildingId: "bld_word_verb", level: 1 },
     };
   }
   if (id === "math_geometry_v1") {
     return {
-      "3,2": { buildingId: "bld_unit_block", level: 1 },
-      "3,3": { buildingId: "bld_pipe_half", level: 1 },
+      "2,3": { buildingId: "bld_unit_block", level: 1 },
+      "2,4": { buildingId: "bld_pipe_half", level: 1 },
     };
   }
   return {};
@@ -268,12 +270,12 @@ export function ensureTownEngineDefaults(p) {
         ds.unlockedBuildings = [...new Set(Object.values(ds.placed).map((x) => x.buildingId))];
       }
     }
-    // 管理員全開放：全分鎮 49 格迷霧全開、全建築藍圖解鎖、全原料補足 99 份！
+    // 管理員全開放：全分鎮 54 格迷霧全開、全建築藍圖解鎖、全原料補足 99 份！
     if (isAdmin && dist && te.districts[did]) {
       const ds = te.districts[did];
-      const sz = Number(dist.gridSize || 7);
-      for (let r = 0; r < sz; r++) {
-        for (let c = 0; c < sz; c++) {
+      const dims = getGridDims(dist);
+      for (let r = 0; r < dims.rows; r++) {
+        for (let c = 0; c < dims.cols; c++) {
           ds.unlockedCells[cellKey(r, c)] = true;
         }
       }
@@ -653,8 +655,8 @@ export function buildOnDistrictCell(p, r, c, buildingId) {
   if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const { district, dState } = getActiveDistrictAndState(p);
   if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
-  const size = Number(district.gridSize || 7);
-  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= size || c < 0 || c >= size) {
+  const dims = getGridDims(district);
+  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= dims.rows || c < 0 || c >= dims.cols) {
     return { ok: false, error: "座標超出城鎮格線範圍" };
   }
   const k = cellKey(r, c);
@@ -741,8 +743,8 @@ export function upgradeBuildingStar(p, r, c) {
   if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const { district, dState, evalRes: beforeEval } = getActiveDistrictAndState(p);
   if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
-  const size = Number(district.gridSize || 7);
-  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= size || c < 0 || c >= size) {
+  const dims = getGridDims(district);
+  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= dims.rows || c < 0 || c >= dims.cols) {
     return { ok: false, error: "座標超出城鎮格線範圍" };
   }
   const k = cellKey(r, c);
@@ -798,8 +800,8 @@ export function getFogUnlockCost(district, dState) {
 }
 
 export function canUnlockFogCell(district, dState, r, c, isAdmin = false) {
-  const size = Number(district?.gridSize || 7);
-  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= size || c < 0 || c >= size) return false;
+  const dims = getGridDims(district);
+  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= dims.rows || c < 0 || c >= dims.cols) return false;
   const k = cellKey(r, c);
   if (dState?.unlockedCells?.[k]) return false;
   if (isAdmin) return true;
@@ -849,12 +851,12 @@ export function relocateDistrictBuilding(p, fromR, fromC, toR, toC) {
   if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const { district, dState } = getActiveDistrictAndState(p);
   if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
-  const size = Number(district.gridSize || 7);
+  const dims = getGridDims(district);
   if (
     !Number.isInteger(fromR) || !Number.isInteger(fromC) ||
     !Number.isInteger(toR) || !Number.isInteger(toC) ||
-    fromR < 0 || fromR >= size || fromC < 0 || fromC >= size ||
-    toR < 0 || toR >= size || toC < 0 || toC >= size
+    fromR < 0 || fromR >= dims.rows || fromC < 0 || fromC >= dims.cols ||
+    toR < 0 || toR >= dims.rows || toC < 0 || toC >= dims.cols
   ) {
     return { ok: false, error: "搬遷座標超出範圍！" };
   }
@@ -885,8 +887,8 @@ export function demolishDistrictBuilding(p, r, c) {
   if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const { district, dState, evalRes: beforeEval } = getActiveDistrictAndState(p);
   if (!district || !dState || !beforeEval) return { ok: false, error: "分鎮尚未載入" };
-  const size = Number(district.gridSize || 7);
-  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= size || c < 0 || c >= size) {
+  const dims = getGridDims(district);
+  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= dims.rows || c < 0 || c >= dims.cols) {
     return { ok: false, error: "拆除座標超出城鎮格線範圍" };
   }
   const k = cellKey(r, c);
@@ -1499,7 +1501,7 @@ export function getWorldDistrictCards(p) {
       activeBuildings: ev?.activeCount || 0,
       inactiveBuildings: ev?.inactiveCount || 0,
       unlockedLand: ds ? Object.keys(ds.unlockedCells || {}).length : 0,
-      totalLand: Number(d.gridSize || 7) * Number(d.gridSize || 7),
+      totalLand: getGridDims(d).total,
       reqProsperity: prospNeed,
       reqCoins: coinsNeed,
       canUnlock,

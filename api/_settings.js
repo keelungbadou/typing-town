@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS = {
     groups: [],
   },
   perfProfiles: {}, // optional admin-saved cloud defaults per tier: { smooth?, standard?, high? }
+  districtSceneryEdits: {}, // optional admin-saved surrounding scenery presets per districtId
 };
 
 const clampNum = (v, min, max, fallback = null) => {
@@ -43,6 +44,44 @@ export function sanitizePerfProfile(raw) {
   if ([256, 512, 768, 1024, 1536, 2048].includes(Number(raw.mapSize))) out.mapSize = Number(raw.mapSize);
   if ([0, 2, 4].includes(Number(raw.samples))) out.samples = Number(raw.samples);
   return Object.keys(out).length > 0 ? out : null;
+}
+
+export function sanitizeDistrictSceneryEdits(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const moved = {};
+  if (raw.moved && typeof raw.moved === "object") {
+    let cnt = 0;
+    for (const [k, v] of Object.entries(raw.moved)) {
+      if (cnt++ >= 160) break;
+      const id = String(k || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
+      if (!id || !v || typeof v !== "object") continue;
+      const x = clampNum(v.x, -160, 160);
+      const z = clampNum(v.z, -140, 140);
+      const yaw = clampNum(v.yaw, -10, 10, 0);
+      const sc = clampNum(v.sc, 0.4, 2.6, 1);
+      if (x !== null && z !== null) moved[id] = { x: Number(x.toFixed(2)), z: Number(z.toFixed(2)), yaw: Number(yaw.toFixed(3)), sc: Number(sc.toFixed(2)) };
+    }
+  }
+  const deleted = Array.isArray(raw.deleted)
+    ? [...new Set(raw.deleted.map((s) => String(s || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48)).filter(Boolean))].slice(0, 160)
+    : [];
+  const added = [];
+  if (Array.isArray(raw.added)) {
+    for (const a of raw.added.slice(0, 120)) {
+      if (!a || typeof a !== "object") continue;
+      const id = String(a.id || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
+      const type = String(a.type || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+      const kind = a.kind === "tree" ? "tree" : "prop";
+      const x = clampNum(a.x, -160, 160);
+      const z = clampNum(a.z, -140, 140);
+      const yaw = clampNum(a.yaw, -10, 10, 0);
+      const sc = clampNum(a.sc, 0.4, 2.6, 1);
+      if (id && type && x !== null && z !== null) {
+        added.push({ id, type, kind, x: Number(x.toFixed(2)), z: Number(z.toFixed(2)), yaw: Number(yaw.toFixed(3)), sc: Number(sc.toFixed(2)) });
+      }
+    }
+  }
+  return { moved, deleted, added };
 }
 
 export function normalizeClassKey(raw) {
@@ -87,6 +126,13 @@ export function sanitizeSettings(raw) {
       if (cleaned) perfProfiles[tier] = cleaned;
     }
   }
+  const districtSceneryEdits = {};
+  if (src.districtSceneryEdits && typeof src.districtSceneryEdits === "object") {
+    for (const did of ["science_ecosystem_v1", "english_harbor_v1", "math_geometry_v1"]) {
+      const cleaned = sanitizeDistrictSceneryEdits(src.districtSceneryEdits[did]);
+      if (cleaned) districtSceneryEdits[did] = cleaned;
+    }
+  }
   return {
     classLangMode,
     sandboxes: {
@@ -95,6 +141,7 @@ export function sanitizeSettings(raw) {
       groups,
     },
     perfProfiles,
+    districtSceneryEdits,
   };
 }
 

@@ -317,9 +317,10 @@ export default async function handler(req, res) {
       if (action === "admin_save_settings") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
         const incoming = body.settings && typeof body.settings === "object" ? { ...body.settings } : {};
-        if (!("perfProfiles" in incoming)) {
+        if (!("perfProfiles" in incoming) || !("districtSceneryEdits" in incoming)) {
           const cur = await getTownSettings();
-          if (cur.perfProfiles && Object.keys(cur.perfProfiles).length > 0) incoming.perfProfiles = cur.perfProfiles;
+          if (!("perfProfiles" in incoming) && cur.perfProfiles && Object.keys(cur.perfProfiles).length > 0) incoming.perfProfiles = cur.perfProfiles;
+          if (!("districtSceneryEdits" in incoming) && cur.districtSceneryEdits && Object.keys(cur.districtSceneryEdits).length > 0) incoming.districtSceneryEdits = cur.districtSceneryEdits;
         }
         const saved = await saveTownSettings(incoming);
         return res.status(200).json({ ok: true, settings: saved });
@@ -336,6 +337,20 @@ export default async function handler(req, res) {
         if (body.profile === null) delete nextProfiles[tier];
         else nextProfiles[tier] = body.profile;
         const saved = await saveTownSettings({ ...cur, perfProfiles: nextProfiles });
+        return res.status(200).json({ ok: true, settings: saved });
+      }
+
+      if (action === "admin_save_district_scenery") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const districtId = String(body.districtId || "").trim();
+        if (!["science_ecosystem_v1", "english_harbor_v1", "math_geometry_v1"].includes(districtId)) {
+          return res.status(400).json({ ok: false, error: "無效的分鎮 ID" });
+        }
+        const cur = await getTownSettings();
+        const nextScenery = { ...(cur.districtSceneryEdits || {}) };
+        if (body.edits === null) delete nextScenery[districtId];
+        else nextScenery[districtId] = body.edits;
+        const saved = await saveTownSettings({ ...cur, districtSceneryEdits: nextScenery });
         return res.status(200).json({ ok: true, settings: saved });
       }
 

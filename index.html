@@ -134,23 +134,6 @@
 
       <div id="playerMenuPopover" class="tt-player-popover hidden" role="menu">
         <div class="tt-pop-section">
-          <div class="tt-pop-sec-label">小鎮功能</div>
-          <button type="button" id="btnOpenTownPlannerMenu" class="tt-pop-item tt-pop-full tt-pop-planner-cta">📊 城鎮中心・科技與活動</button>
-          <div class="tt-pop-grid">
-            <button type="button" id="btnOpenWorldMapMenu" class="tt-pop-item">🌍 世界地圖</button>
-            <button type="button" id="btnOpenArenaMenu" class="tt-pop-item">📚 知識競技場</button>
-          </div>
-          <div class="tt-pop-grid tt-pop-grid-3">
-            <button type="button" id="btnQuests" class="tt-pop-item">📜 任務</button>
-            <button type="button" id="btnBag" class="tt-pop-item">🎒 背包</button>
-            <button type="button" id="btnFarm" class="tt-pop-item">🌱 農田</button>
-            <button type="button" id="btnDecor" class="tt-pop-item">🏠 佈置</button>
-            <button type="button" id="btnWardrobe" class="tt-pop-item">👔 衣櫥</button>
-            <button type="button" id="btnTimeCycle" class="tt-pop-item">🕒 即時</button>
-          </div>
-        </div>
-
-        <div class="tt-pop-section">
           <div class="tt-pop-sec-label">個人與系統</div>
           <div class="tt-pop-grid">
             <button type="button" id="btnStats" class="tt-pop-item">📊 成績</button>
@@ -586,6 +569,14 @@
         <button type="button" id="btnCloseTownPlanner" class="tt-icon-btn" aria-label="關閉">✕</button>
       </div>
       <div id="townPlannerSummary" class="tt-tp-summary"></div>
+      <div id="townCenterQuickBar" class="tt-tc-quick-bar" aria-label="小鎮常用功能">
+        <button type="button" id="btnQuests" class="tt-tc-quick-btn">📜 任務</button>
+        <button type="button" id="btnBag" class="tt-tc-quick-btn">🎒 背包</button>
+        <button type="button" id="btnFarm" class="tt-tc-quick-btn">🌱 農田</button>
+        <button type="button" id="btnDecor" class="tt-tc-quick-btn">🏠 佈置</button>
+        <button type="button" id="btnWardrobe" class="tt-tc-quick-btn">👔 衣櫥</button>
+        <button type="button" id="btnTimeCycle" class="tt-tc-quick-btn">🕒 即時</button>
+      </div>
       <div id="townPlannerTabs" class="tt-tp-tabs" role="tablist"></div>
       <div id="townPlannerBody" class="tt-tp-body"></div>
       <div id="townPlannerFeedback" class="tt-feedback" role="status" aria-live="polite"></div>

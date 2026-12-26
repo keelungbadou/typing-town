@@ -6,8 +6,9 @@
   "themeColor": "#2d765a",
   "emblemSprite": "assets/district_sprites/world_eco.webp",
   "unlockRequirement": { "coins": 0, "prevDistrictProsperity": 0 },
-  "gridSize": 7,
-  "initialUnlocked": { "minRow": 2, "maxRow": 5, "minCol": 2, "maxCol": 5 },
+  "gridCols": 9,
+  "gridRows": 6,
+  "initialUnlocked": { "minRow": 1, "maxRow": 4, "minCol": 3, "maxCol": 6 },
   "fogUnlockCost": { "baseCoins": 35, "stepCoins": 15, "tier2MaterialId": "prod_wool", "tier2ThresholdUnlocked": 20 },
   "tagLabels": {
     "producer": "生產者（草地／花圃）",
@@ -26,13 +27,12 @@
     "mineral":  { "name": "水晶礦脈", "icon": "💎", "tag": "mineral", "desc": "稀有礦脈地形！工坊稅收 +25%", "rare": true }
   },
   "terrainMap": [
-    ["highland", "highland", "plain",    "river",    "plain",    "coast",    "coast"],
-    ["highland", "plain",    "plain",    "river",    "plain",    "plain",    "coast"],
-    ["plain",    "plain",    "plain",    "river",    "plain",    "plain",    "mineral"],
-    ["plain",    "plain",    "plain",    "plain",    "plain",    "plain",    "mineral"],
-    ["plain",    "plain",    "plain",    "plain",    "plain",    "plain",    "plain"],
-    ["plain",    "river",    "plain",    "plain",    "plain",    "plain",    "highland"],
-    ["coast",    "river",    "plain",    "mineral",  "plain",    "highland", "highland"]
+    ["highland", "highland", "plain", "plain", "river", "plain", "plain", "coast",    "coast"],
+    ["highland", "plain",    "plain", "plain", "river", "plain", "plain", "mineral",  "coast"],
+    ["plain",    "plain",    "plain", "plain", "river", "plain", "plain", "mineral",  "plain"],
+    ["plain",    "river",    "plain", "plain", "plain", "plain", "plain", "plain",    "plain"],
+    ["plain",    "river",    "plain", "plain", "plain", "plain", "plain", "highland", "highland"],
+    ["coast",    "coast",    "plain", "plain", "mineral", "plain", "plain", "highland", "highland"]
   ],
   "materials": [
     {

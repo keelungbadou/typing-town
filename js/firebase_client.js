@@ -351,6 +351,31 @@ export async function savePerfProfilePreset(tier, profileCfg) {
   return json.settings;
 }
 
+export async function saveDistrictSceneryDefault(districtId, edits) {
+  const cur = getCachedTownSettings();
+  const nextLocal = {
+    ...cur,
+    districtSceneryEdits: { ...(cur?.districtSceneryEdits || {}), [districtId]: edits },
+  };
+  _settingsCache = nextLocal;
+  writeLocal(LOCAL_SETTINGS_KEY, nextLocal);
+  const resp = await fetch("/api/players", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "admin_save_district_scenery", districtId, edits }),
+  });
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok || !json.ok) {
+    throw new Error(json.error || "雲端儲存分鎮景物預設失敗（已暫存於本機）");
+  }
+  if (json.settings) {
+    _settingsCache = json.settings;
+    writeLocal(LOCAL_SETTINGS_KEY, json.settings);
+  }
+  return json.settings;
+}
+
 export async function fetchDirectory(currentProfile) {
   const board = await fetchLeaderboard(currentProfile);
   if (Array.isArray(board) && board.length > 0) return board;

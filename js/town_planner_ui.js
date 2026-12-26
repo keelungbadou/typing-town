@@ -54,6 +54,7 @@ import {
 import {
   cellKey,
   parseCellKey,
+  getGridDims,
   getBuildingMap,
   getTerrainAt,
 } from "./rule_evaluator.js";
@@ -263,19 +264,18 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
     _selectedCellKey = forceCellKey;
   }
 
-  const size = Number(district.gridSize || 7);
+  const dims = getGridDims(district);
   if (_relocateFromKey && !dState.placed?.[_relocateFromKey]?.buildingId) {
     _relocateFromKey = "";
   }
   if (_selectedCellKey) {
     const { r, c } = parseCellKey(_selectedCellKey);
-    if (r < 0 || r >= size || c < 0 || c >= size) _selectedCellKey = "";
+    if (r < 0 || r >= dims.rows || c < 0 || c >= dims.cols) _selectedCellKey = "";
   }
   if (!_selectedCellKey) {
-    // 優先選取停擺中的建築以便零教師引導排錯，否則選第一棟建築或中央格
     const inactiveEntry = Object.entries(evalRes.tileResults || {}).find(([, tr]) => !tr.active);
     const anyPlacedKey = Object.keys(dState.placed || {})[0];
-    _selectedCellKey = inactiveEntry?.[0] || anyPlacedKey || "3,3";
+    _selectedCellKey = inactiveEntry?.[0] || anyPlacedKey || `${Math.floor(dims.rows / 2)},${Math.floor(dims.cols / 2)}`;
   }
 
   const titleEl = document.getElementById("townPlannerTitle");
@@ -296,7 +296,7 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   }
 
   const unlockedLandCount = Object.keys(dState.unlockedCells || {}).length;
-  const totalLandCount = size * size;
+  const totalLandCount = dims.total;
   const boostLeft = Math.max(0, DAILY_BOOST_ROUNDS - (te.dailyBoost?.used || 0));
   const summaryEl = document.getElementById("townPlannerSummary");
   if (summaryEl) {
@@ -367,7 +367,7 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   if (!isChallengeRunning() && _activeTab !== "arena") restoreModalFocus(prevFocusSel);
 }
 
-const GRID_COL_LETTERS = ["A", "B", "C", "D", "E", "F", "G"];
+const GRID_COL_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
 function fmtCoord(district, r, c) {
   if (district?.districtId === "math_geometry_v1") {
     return `${GRID_COL_LETTERS[c] || c + 1}${r + 1} (${r + 1},${c + 1})`;
@@ -721,9 +721,9 @@ function renderToolsTab(p, te, district, dState, evalRes) {
     : (isAdmin ? "管理員免費提示" : `🪙 ${ARCHITECT_HINT_COINS} 取得最佳落點`);
 
   const emptySpots = [];
-  const size = Number(district.gridSize || 7);
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
+  const dims = getGridDims(district);
+  for (let r = 0; r < dims.rows; r++) {
+    for (let c = 0; c < dims.cols; c++) {
       const k = cellKey(r, c);
       if (dState.unlockedCells?.[k] && !dState.placed?.[k]?.buildingId && getTerrainAt(district, r, c) !== "river") {
         emptySpots.push({ r, c, k, terrain: district.terrainMeta?.[getTerrainAt(district, r, c)]?.name || "平地" });
