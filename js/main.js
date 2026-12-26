@@ -93,6 +93,11 @@ import {
   isTownPlannerOpen,
   renderHudTownPill,
 } from "./town_planner_ui.js";
+import {
+  initRichTooltip,
+  registerRichTip,
+  hideRichTooltip,
+} from "./rich_tooltip.js";
 
 const AI_CFG_KEY = "typing_town_ai_cfg_v1";
 const TIME_MODES = ["realtime", "morning", "day", "sunset", "night"];
@@ -144,7 +149,7 @@ let nearestRentProp = null;
 let active3DWorldView = "plaza";
 let nearestSignpostSide = "";
 let nearestDistrictTile = null;
-let signpostMarkerEl = null;
+let signpostMarkerEls = { left: null, right: null };
 let worldCurtainTimer = 0;
 let worldCurtainHideTimer = 0;
 let activeRentProp = null;
@@ -1902,6 +1907,7 @@ function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
     nearestSignpostSide = "";
     nearestDistrictTile = null;
     if (!silent) closeAllFloatingPanels();
+    hideRichTooltip();
     if (stop.viewId !== "plaza" && !isVisiting) {
       const te = ensureTownEngineDefaults(profile);
       if (te && te.activeDistrictId !== stop.viewId) {
@@ -1930,13 +1936,8 @@ function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
     if (active3DWorldView !== "plaza") {
       if ($("distViewTitle")) {
         $("distViewTitle").textContent = isVisiting
-          ? `${stop.icon} ${stop.name}（參觀）`
+          ? `${stop.icon} ${stop.name}・參觀`
           : `${stop.icon} ${stop.name}`;
-      }
-      if ($("distViewSub")) {
-        $("distViewSub").textContent = isVisiting
-          ? "👀 觀摩同學的知識分鎮（點選地塊看看規則佈局）"
-          : (isTouchDevice ? "點選 3D 地塊即可直接規劃建造" : "點選 3D 地塊或按 Enter 直接規劃");
       }
     }
     if (isVisiting) syncVisitBannerText();
@@ -2039,9 +2040,11 @@ async function mountTown(visitTown = null) {
   active3DWorldView = "plaza";
   nearestSignpostSide = "";
   nearestDistrictTile = null;
+  hideRichTooltip();
   $("districtViewBar")?.classList.add("hidden");
   $("buildingMarkersLayer")?.classList.toggle("hidden", Boolean(visitTown));
-  signpostMarkerEl?.classList.add("hidden");
+  signpostMarkerEls.left?.classList.add("hidden");
+  signpostMarkerEls.right?.classList.add("hidden");
   if (typeof window.mountPapercraftMiiPlaza !== "function") {
     showToast("找不到 papercraft_plaza.js");
     return;
@@ -2673,54 +2676,70 @@ function startMarkerProjectionLoop() {
       }
     }
 
-    // Floating signpost prompt above whichever left/right 3D wooden signpost player walks near!
-    if (!signpostMarkerEl) {
-      signpostMarkerEl = document.createElement("button");
-      signpostMarkerEl.type = "button";
-      signpostMarkerEl.id = "signpostProximityMarker";
-      signpostMarkerEl.className = "tt-signpost-marker hidden";
-      signpostMarkerEl.addEventListener("click", (e) => {
+    // Always-visible crisp floating badges above BOTH Left & Right 3D wooden signposts!
+    const ensureSignBadge = (side) => {
+      if (signpostMarkerEls[side]) return signpostMarkerEls[side];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = side === "left" ? "signpostBadgeLeft" : "signpostBadgeRight";
+      btn.className = "tt-signpost-marker hidden";
+      btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (!panelOpen && nearestSignpostSide) handleSignpostTrigger(nearestSignpostSide);
+        if (!panelOpen) handleSignpostTrigger(side);
       });
-      document.body.appendChild(signpostMarkerEl);
-    }
-    const showSignPrompt = Boolean(!hideAll && !panelOpen && !previewFullTownOn && !isPlazaEditing() && nearestSignpostSide);
-    if (!showSignPrompt) {
-      signpostMarkerEl.classList.add("hidden");
-    } else {
-      const signPosMap = plaza.getActiveSignpostPositions?.();
-      const sp = signPosMap?.[nearestSignpostSide];
-      const ps = sp ? plaza.projectWorldToScreen(sp.x, 4.65, sp.z) : null;
-      if (!ps || !ps.visible) {
-        signpostMarkerEl.classList.add("hidden");
-      } else {
-        const isV = Boolean(visitingPlayer);
-        const targets = getWorldSwitchTargets(isV ? visitingPlayer : profile, active3DWorldView, { readOnly: isV });
-        const dest = nearestSignpostSide === "left" ? targets.prev : targets.next;
-        if (!dest || dest.viewId === active3DWorldView) {
-          signpostMarkerEl.classList.add("hidden");
-        } else {
-          const arrow = nearestSignpostSide === "left" ? "◀" : "▶";
-          const actWord = isTouchDevice ? "點我" : "Enter";
-          const txt = dest.unlocked
-            ? `${arrow} ${dest.icon} ${dest.name} · ${actWord}`
-            : (isTouchDevice ? `${arrow} 🔒 ${dest.name} · 購票` : `${arrow} 🔒 ${dest.name}（購票開拓）· ${actWord}`);
-          if (signpostMarkerEl._lastTxt !== txt) {
-            signpostMarkerEl._lastTxt = txt;
-            signpostMarkerEl.innerHTML = `<span id="signpostMarkerPill" class="tt-signpost-marker-pill">${escapeHtml(txt)}</span>`;
-            signpostMarkerEl.setAttribute("aria-label", txt);
-          }
-          signpostMarkerEl.classList.toggle("is-locked", !dest.unlocked);
-          signpostMarkerEl.classList.remove("hidden");
-          const halfW = Math.min(Math.floor(window.innerWidth / 2) - 8, Math.ceil((signpostMarkerEl.offsetWidth || 220) / 2) + 12);
-          const safeSx = Math.max(halfW, Math.min(window.innerWidth - halfW, Math.round(ps.x)));
-          const minSy = active3DWorldView !== "plaza" ? 150 : 122;
-          const maxSy = window.innerHeight - (isTouchDevice ? 92 : 24);
-          const safeSy = Math.max(minSy, Math.min(maxSy, Math.round(ps.y)));
-          signpostMarkerEl.style.transform = `translate(${safeSx}px, ${safeSy}px) translate(-50%, -100%)`;
+      document.body.appendChild(btn);
+      signpostMarkerEls[side] = btn;
+      return btn;
+    };
+    const canShowSigns = Boolean(!hideAll && !panelOpen && !previewFullTownOn && !isPlazaEditing() && profile && !$("topHud")?.classList.contains("hidden"));
+    const signPosMap = canShowSigns ? plaza.getActiveSignpostPositions?.() : null;
+    const isVSign = Boolean(visitingPlayer);
+    const signTargets = (canShowSigns && signPosMap)
+      ? getWorldSwitchTargets(isVSign ? visitingPlayer : profile, active3DWorldView, { readOnly: isVSign })
+      : null;
+
+    for (const side of ["left", "right"]) {
+      const btn = ensureSignBadge(side);
+      const sp = signPosMap?.[side];
+      const dest = signTargets ? (side === "left" ? signTargets.prev : signTargets.next) : null;
+      if (!canShowSigns || !sp || !dest || dest.viewId === active3DWorldView) {
+        btn.classList.add("hidden");
+        continue;
+      }
+      const ps = plaza.projectWorldToScreen(sp.x, 5.25, sp.z);
+      if (!ps || !ps.visible || ps.x < -60 || ps.x > window.innerWidth + 60 || ps.y < 20 || ps.y > window.innerHeight + 60) {
+        btn.classList.add("hidden");
+        continue;
+      }
+      const isNear = nearestSignpostSide === side;
+      const arrow = side === "left" ? "◀" : "▶";
+      const ico = dest.unlocked ? (dest.icon || "🗺️") : "🔒";
+      const nearHint = isNear ? (isTouchDevice ? " · 點我" : " · Enter") : "";
+      const txt = side === "left"
+        ? `${arrow} ${ico} ${dest.name}${nearHint}`
+        : `${ico} ${dest.name} ${arrow}${nearHint}`;
+      const pillId = side === "left" ? "signpostMarkerPillLeft" : "signpostMarkerPillRight";
+      if (btn._lastTxt !== txt) {
+        btn._lastTxt = txt;
+        btn.innerHTML = `<span id="${pillId}" class="tt-signpost-marker-pill">${escapeHtml(txt)}</span>`;
+        btn.setAttribute("aria-label", dest.unlocked ? `前往 ${dest.name}` : `${dest.name}（尚未開拓，點擊前往世界地圖）`);
+      }
+      btn.classList.toggle("is-locked", !dest.unlocked);
+      btn.classList.toggle("is-near", isNear);
+      btn.classList.remove("hidden");
+      const halfW = Math.min(Math.floor(window.innerWidth / 2) - 8, Math.ceil((btn.offsetWidth || 168) / 2) + 8);
+      const safeSx = Math.max(halfW, Math.min(window.innerWidth - halfW, Math.round(ps.x)));
+      let minSy = active3DWorldView !== "plaza" ? 136 : 108;
+      if (active3DWorldView !== "plaza") {
+        const barEl = $("districtViewBar");
+        if (barEl && !barEl.classList.contains("hidden")) {
+          const br = barEl.getBoundingClientRect();
+          if (br.bottom > 0) minSy = Math.max(minSy, Math.round(br.bottom) + 14);
         }
       }
+      const maxSy = window.innerHeight - (isTouchDevice ? 92 : 24);
+      const safeSy = Math.max(minSy, Math.min(maxSy, Math.round(ps.y)));
+      btn.style.transform = `translate(${safeSx}px, ${safeSy}px) translate(-50%, -100%)`;
     }
   };
   tick();
@@ -2826,7 +2845,7 @@ function syncTouchControls() {
   } else if (nearestRentProp) {
     const info = getBuildingRentInfo(nearestRentProp);
     ico.textContent = info?.stepDone > 0 ? (info?.emoji || "🏪") : "💰";
-    txt.textContent = info?.stepDone > 0 ? `營業 ${info.stepDone}/${info.steps}` : "營業";
+    txt.textContent = info?.stepDone > 0 ? `巡店 ${info.stepDone}/${info.steps}` : "巡店";
     btn.classList.remove("hidden");
     btn.classList.toggle("is-ready", Boolean(info && (info.tier === "full" || info.stepDone > 0)));
   } else {
@@ -3015,7 +3034,7 @@ function renderRentModal() {
 
 function openRentModal(prop) {
   if (!prop || !profile || visitingPlayer) return;
-  if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能營業收租！"); return; }
+  if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能巡店採原料！"); return; }
   activeRentProp = prop;
   ensureActiveRentPrompt(prop);
   const fb = $("rentModalFeedback");
@@ -3062,7 +3081,7 @@ async function handleRentTypingSubmit(rawValue) {
     await saveProfile(profile);
     if ($("rentTypingInput")) $("rentTypingInput").value = "";
     if (fb) {
-      fb.textContent = `✅ 營業進度 ${nextDone}/${info.steps}（${nextPct}%）！再打 ${info.steps - nextDone} 詞就結算租金～`;
+      fb.textContent = `✅ 巡店進度 ${nextDone}/${info.steps}（${nextPct}%）！再打 ${info.steps - nextDone} 詞就領取原料～`;
       fb.classList.remove("is-err");
     }
     renderRentModal();
@@ -3165,6 +3184,7 @@ function isAnyModalClosed() {
     ($("leaderboardModal")?.classList.contains("hidden") ?? true) &&
     $("guideModal").classList.contains("hidden") &&
     $("aiSettingsModal").classList.contains("hidden") &&
+    ($("appConfirmModal")?.classList.contains("hidden") ?? true) &&
     !document.getElementById("paperDollWardrobeOverlay")
   );
 }
@@ -8420,6 +8440,26 @@ function wireAppConfirmModal() {
 }
 
 async function init() {
+  initRichTooltip();
+  registerRichTip("tt_dist_3d_guide", () => {
+    const isV = Boolean(visitingPlayer);
+    const dist = getDistrictExact(active3DWorldView);
+    return {
+      icon: "🗺️",
+      title: dist ? `${dist.districtName}・3D 實景` : "3D 知識城鎮導覽",
+      badge: isV ? "參觀模式" : "自由漫步",
+      sections: isV
+        ? [
+            { label: "👀 參觀操作", items: ["點選地塊或走近按 Enter，查看同學的建築稅收與規則", "點左右木頭路牌可切換同學其他已開拓城鎮"] },
+            { label: "🏡 返回廣場", items: ["點上方「🏡 回主小鎮」可回到同學主廣場幫種田"] },
+          ]
+        : [
+            { label: "🏗️ 建造與排錯", items: ["點選 3D 城鎮空地或建築（或走近按 Enter），立即開啟該格規劃", "頭頂 ⚠️ 停擺建築可一鍵進去查看規則並搬遷調整"] },
+            { label: "🪧 城鎮切換", items: ["點左右木頭路牌或上方 ◀ ▶ 穿梭三座城鎮與主廣場"] },
+          ],
+      footer: dist?.districtSubtitle ? `✨ 本鎮主題：${dist.districtSubtitle}` : "",
+    };
+  });
   bindEvents();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});

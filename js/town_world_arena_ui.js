@@ -20,6 +20,7 @@ import {
   drawLegacyArenaQuestion,
 } from "./town_data.js";
 import { attachImeSafeInput } from "./typing_engine.js";
+import { clearDynamicRichTips, setDynamicRichTip, renderTipBtn } from "./rich_tooltip.js";
 
 function esc(s) {
   return String(s ?? "")
@@ -160,12 +161,23 @@ function isArenaAnswerCorrect(userRaw, targetRaw) {
 // TAB: 🌍 世界地圖（多主題分鎮切換 + 全帳號共通典藏看板）
 // =========================================================================
 export function renderWorldMapTab(p, te) {
+  clearDynamicRichTips("wm_");
   const cards = getWorldDistrictCards(p);
   const empireProsperity = getTotalEmpireProsperity(p);
   const enc = computeEncyclopediaStats(p);
   const activeTitle = getActiveTitleObj(p);
   const wardrobeCnt = Array.isArray(p?.ownedWardrobe) ? p.ownedWardrobe.length : 0;
   const isAdmin = p?.role === "admin";
+
+  setDynamicRichTip("wm_empire_tip", {
+    icon: "🌍",
+    title: "跨學科城鎮帝國說明",
+    badge: "絕不洗掉重來",
+    sections: [
+      { label: "🚂 自由往返", items: ["隨時透過世界地圖或 3D 左右木頭路牌穿梭所有已開拓分鎮"] },
+      { label: "💎 100% 共通典藏", items: ["金幣、紙娃娃衣櫥、稱號、全圖鑑與等級全帳號完全共享"] },
+    ],
+  });
 
   const cardsHtml = cards.map((item) => {
     const d = item.district;
@@ -177,27 +189,37 @@ export function renderWorldMapTab(p, te) {
     const coinsHave = Math.max(0, Math.floor(Number(p?.coins || 0)));
     const coinsPct = item.reqCoins > 0 ? Math.min(100, Math.round((coinsHave / item.reqCoins) * 100)) : 100;
 
+    const dTip = setDynamicRichTip(`wm_dist_${d.districtId}`, {
+      icon: "🗺️",
+      title: d.districtName,
+      badge: ruleMeta.badge,
+      sections: [
+        { label: "📐 核心玩法", items: [ruleMeta.detail, d.districtSubtitle || ""].filter(Boolean) },
+        { label: "👑 終極奇觀", items: [wonderTxt] },
+      ],
+    });
+
     let actionHtml = "";
     if (item.active) {
       actionHtml = `
         <div class="tt-wm-btn-pair">
           <button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-walk-3d="${esc(d.districtId)}">🚶 走進 3D 實景</button>
-          <button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🗺️ 2D 格線規劃</button>
+          <button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🗺️ 2D 規劃</button>
         </div>
       `;
     } else if (item.unlocked) {
       actionHtml = `
         <div class="tt-wm-btn-pair">
           <button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-walk-3d="${esc(d.districtId)}">🚶 走進 3D 實景</button>
-          <button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚂 切換 2D 規劃</button>
+          <button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚂 切換 2D</button>
         </div>
       `;
     } else if (item.canUnlock) {
-      actionHtml = `<button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚢 ${isAdmin ? "管理員免費開拓" : `購票開拓分鎮（${item.reqCoins} 🪙）`}</button>`;
+      actionHtml = `<button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚢 ${isAdmin ? "管理員免費開拓" : `購票開拓（${item.reqCoins} 🪙）`}</button>`;
     } else {
       const lacks = [];
-      if (empireProsperity < item.reqProsperity) lacks.push(`總繁榮還差 ${item.reqProsperity - empireProsperity}`);
-      if (coinsHave < item.reqCoins) lacks.push(`金幣還差 ${item.reqCoins - coinsHave} 🪙`);
+      if (empireProsperity < item.reqProsperity) lacks.push(`繁榮差 ${item.reqProsperity - empireProsperity}`);
+      if (coinsHave < item.reqCoins) lacks.push(`金幣差 ${item.reqCoins - coinsHave}🪙`);
       actionHtml = `<button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" disabled>🔒 ${esc(lacks.join("・") || "尚未達標")}</button>`;
     }
 
@@ -209,35 +231,33 @@ export function renderWorldMapTab(p, te) {
           </div>
           <div class="tt-wm-card-head">
             <div class="tt-wm-title-row">
-              <h4>${esc(d.districtName)}</h4>
-              <span class="tt-badge ${item.active ? "is-ok" : (item.unlocked ? "is-ok" : "is-warn")}">${item.active ? "📍 目前所在" : (item.unlocked ? "✅ 已開拓" : "🔒 迷霧航線")}</span>
+              <h4 class="tt-sec-head-left">${esc(d.districtName)} ${renderTipBtn(dTip, { label: `查看 ${d.districtName} 規則與奇觀`, compact: true })}</h4>
+              <span class="tt-badge ${item.active ? "is-ok" : (item.unlocked ? "is-ok" : "is-warn")}">${item.active ? "📍 目前所在" : (item.unlocked ? "✅ 已開拓" : "🔒 未開拓")}</span>
             </div>
-            <p class="tt-wm-sub">${esc(d.districtSubtitle || "")}</p>
-            <div class="tt-wm-rule-pill">${esc(ruleMeta.badge)} · ${esc(ruleMeta.detail)}</div>
+            <div class="tt-wm-rule-pill">${esc(ruleMeta.badge)}</div>
           </div>
         </div>
 
         ${item.unlocked ? `
           <div class="tt-wm-metrics">
-            <div class="tt-wm-metric"><span>💰 每回合稅收</span><b>+${item.coinsPerCycle} 🪙</b></div>
-            <div class="tt-wm-metric"><span>✨ 分鎮繁榮度</span><b>${item.prosperity}</b></div>
-            <div class="tt-wm-metric"><span>🏘️ 運作建築</span><b>${item.activeBuildings} 棟${item.inactiveBuildings > 0 ? ` (${item.inactiveBuildings}⚠️)` : ""}</b></div>
-            <div class="tt-wm-metric"><span>🗺️ 開墾土地</span><b>${item.unlockedLand}/${item.totalLand}</b></div>
+            <div class="tt-wm-metric"><span>💰 稅收</span><b>+${item.coinsPerCycle}🪙</b></div>
+            <div class="tt-wm-metric"><span>✨ 繁榮</span><b>${item.prosperity}</b></div>
+            <div class="tt-wm-metric"><span>🏘️ 建築</span><b>${item.activeBuildings}棟${item.inactiveBuildings > 0 ? `(${item.inactiveBuildings}⚠️)` : ""}</b></div>
+            <div class="tt-wm-metric"><span>🗺️ 土地</span><b>${item.unlockedLand}/${item.totalLand}</b></div>
           </div>
         ` : `
           <div class="tt-wm-reqs">
             <div class="tt-wm-req-row">
-              <span>⭐ 帝國總繁榮度（${empireProsperity} / ${item.reqProsperity}）</span>
+              <span>⭐ 繁榮（${empireProsperity}/${item.reqProsperity}）</span>
               <div class="tt-wm-bar" role="progressbar" aria-label="繁榮度開拓進度" aria-valuenow="${prospPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${prospPct}%"></i></div>
             </div>
             <div class="tt-wm-req-row">
-              <span>🪙 開拓船票費（${coinsHave} / ${item.reqCoins} 🪙）</span>
+              <span>🪙 船票（${coinsHave}/${item.reqCoins}）</span>
               <div class="tt-wm-bar" role="progressbar" aria-label="船票金幣進度" aria-valuenow="${coinsPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${coinsPct}%"></i></div>
             </div>
           </div>
         `}
 
-        <div class="tt-wm-wonder">👑 終極奇觀：<b>${esc(wonderTxt)}</b></div>
         <div class="tt-wm-actions">${actionHtml}</div>
       </div>
     `;
@@ -246,16 +266,15 @@ export function renderWorldMapTab(p, te) {
   return `
     <div class="tt-wm-banner">
       <div class="tt-wm-banner-head">
-        <h4>🌍 紙雕小鎮世界地圖・跨學科城鎮帝國</h4>
-        <span class="tt-badge is-ok">已開拓 ${(te.unlockedDistricts || []).length} / ${cards.length} 座分鎮</span>
+        <h4 class="tt-sec-head-left">🌍 世界地圖 ${renderTipBtn("wm_empire_tip", { label: "世界地圖說明", compact: true })}</h4>
+        <span class="tt-badge is-ok">已開拓 ${(te.unlockedDistricts || []).length}/${cards.length}</span>
       </div>
-      <p>解鎖新分鎮<strong>絕不洗掉重來</strong>！所有分鎮隨時自由搭車往返，並<strong>100% 共享</strong>下方全帳號典藏：</p>
       <div class="tt-wm-shared-strip">
-        <span class="tt-wm-shared-pill">🪙 共通金幣 <b>${Math.max(0, Math.floor(Number(p?.coins || 0)))}</b></span>
-        <span class="tt-wm-shared-pill">⭐ 帝國總繁榮 <b>${empireProsperity}</b></span>
-        <span class="tt-wm-shared-pill">👔 衣櫥收藏 <b>${wardrobeCnt} 件</b></span>
-        <span class="tt-wm-shared-pill">🏷️ 稱號 <b>${esc(activeTitle.icon)} ${esc(activeTitle.name)}</b></span>
-        <span class="tt-wm-shared-pill">📖 全圖鑑 <b>${enc.unlocked}/${enc.total} (${enc.pct}%)</b></span>
+        <span class="tt-wm-shared-pill">🪙 <b>${Math.max(0, Math.floor(Number(p?.coins || 0)))}</b></span>
+        <span class="tt-wm-shared-pill">⭐ 繁榮 <b>${empireProsperity}</b></span>
+        <span class="tt-wm-shared-pill">👔 衣櫥 <b>${wardrobeCnt}</b></span>
+        <span class="tt-wm-shared-pill">🏷️ <b>${esc(activeTitle.icon)}${esc(activeTitle.name)}</b></span>
+        <span class="tt-wm-shared-pill">📖 <b>${enc.pct}%</b></span>
       </div>
     </div>
 
@@ -386,15 +405,27 @@ export function renderArenaTab(p, te, district) {
     `;
   }
 
+  setDynamicRichTip("wm_arena_tip", {
+    icon: "📚",
+    title: "知識競技場規則",
+    badge: "3–6 年級五科",
+    sections: [
+      { label: "🎁 答對獎勵", items: ["每題獲得 +12 XP 與 +1 份當前分鎮一階原料", isAdmin ? "管理員每日原料不設上限" : `每日原料懸賞上限 ${ARENA_DAILY_MAT_CAP} 份，滿額後仍可無限練習拿 XP`] },
+      { label: "🛡️ 獨立設計", items: ["完整收納國、英、數、社、自舊題庫，不干擾主線商店打字"] },
+    ],
+  });
+
   return `
     <div class="tt-arena-hero">
       <img src="assets/district_sprites/icon_arena.webp" alt="知識競技場" class="tt-arena-crest" />
       <div class="tt-arena-hero-info">
-        <div class="tt-ev-head">
-          <h4>📚 知識競技場（跨年段題庫獨立懸賞）</h4>
-          <span class="tt-badge is-ok">累計答對 ${totalSolved} 題</span>
+        <div class="tt-ev-head" style="margin:0;">
+          <h4 class="tt-sec-head-left">📚 知識競技場 ${renderTipBtn("wm_arena_tip", { label: "知識競技場規則說明", compact: true })}</h4>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="tt-badge is-ok">答對 ${totalSolved} 題</span>
+            <span class="tt-badge">${isAdmin ? "原料 ∞" : `今日原料 ${dailyLeft}/${ARENA_DAILY_MAT_CAP}`}</span>
+          </div>
         </div>
-        <p>這裡獨立收納國語、英語、數學、社會、自然 3–6 年級完整學科題庫，<strong>絕不干擾主線商店打字採集節奏</strong>！每答對 1 題獲得 <b>+12 XP</b> 與 <b>+1 份「${esc(district?.districtName || "目前分鎮")}」一階原料</b>（${isAdmin ? "管理員無限領" : `今日原料懸賞剩 ${dailyLeft}/${ARENA_DAILY_MAT_CAP} 份`}），答對可獲得經驗值與建造原料，讓你的小鎮越建越繁榮！</p>
       </div>
     </div>
 

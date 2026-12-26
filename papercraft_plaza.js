@@ -2765,7 +2765,9 @@
     const paper = P3.paperTextures(renderer, { color: "#faf5ea", unitsPerTile: 6, mottle: 0.04, anisotropy: customAniso });
     const glowMeshes = [];
     const registerGlow = (node) => {
-      node.traverse((o) => { if (o.userData?.setGlow) glowMeshes.push(o); });
+      node.traverse((o) => {
+        if (o.userData?.setGlow && !glowMeshes.includes(o)) glowMeshes.push(o);
+      });
       return node;
     };
 
@@ -2773,9 +2775,7 @@
     scene.add(world);
     world.add(createValleyGround(THREE, P2, P3, paper, isMobile));
 
-    const district3d = typeof global.createDistrictWorld3D === "function"
-      ? global.createDistrictWorld3D({ THREE, paper, scene, world, getAniso: () => customAniso })
-      : null;
+    let district3d = null;
     let activeWorldView = "plaza";
     let districtSkyOverride = null;
     let savedPlazaPlayerPos = null;
@@ -5379,7 +5379,7 @@
         },
       });
       lantern.position.set(0.76, 1.44, 0.23);
-      lantern.traverse((o) => { if (o.userData?.setGlow) glowMeshes.push(o); });
+      registerGlow(lantern);
       grp.add(post, arm, brace, chain, lantern);
       return grp;
     };
@@ -5741,7 +5741,7 @@
         },
       });
       lantern.position.set(0, 3.38, 0.28);
-      lantern.traverse((o) => { if (o.userData?.setGlow) glowMeshes.push(o); });
+      registerGlow(lantern);
       const finial = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1, 0), goldMat);
       finial.position.y = 4.44;
       grp.add(baseStone, pole, collar, lantern, finial);
@@ -5821,6 +5821,202 @@
       sheep:       { cat: "animal", label: "🐑 綿羊",     obsR: 0,    rotMode: "card", build: () => makeAnimalCard(sheepPiece, 0.06, sheepMat, 1.85) },
       deer:        { cat: "animal", label: "🦌 小鹿",     obsR: 0,    rotMode: "card", build: () => makeAnimalCard(deerPiece, 0.06, deerMat, 1.5) },
     };
+
+    // Assemble Main-Plaza Papercraft Kit for 3D Knowledge Districts (100% identical watercolor paper craft & shared GPU materials!)
+    const sharedPlazaMats = new Set();
+    const collectSharedMat = (m) => {
+      if (!m) return;
+      if (Array.isArray(m)) m.forEach((x) => { if (x) sharedPlazaMats.add(x); });
+      else sharedPlazaMats.add(m);
+    };
+    [
+      matMatcha, matSakura, matGinkgo, matPine,
+      bushMatA, bushMatB, berryBushMat, flowerMatA, flowerMatB,
+      rockMat, mushMat, fenceMat, reedMat, duckMat, sunflowerMat,
+      catMat, dogMat, sheepMat, deerMat, rabbitMat, foxMat,
+      bladeMat,
+    ].forEach(collectSharedMat);
+    for (const sm of _smMatCache.values()) sharedPlazaMats.add(sm);
+
+    const buildDistrictMountain = (pts, color, zPos, snowCap = false, seed = 100) => {
+      const m = P3.makeCard(pts, {
+        paper, thickness: 0.34, edgeWidth: 0.18, ink: "#56636d", pxPerUnit: 14, seed,
+        back: "kraft", folds: ["bottom"],
+        paint: (P) => {
+          const { box, r } = P;
+          P.gradient(P2.shade(color, 0.22), P2.shade(color, -0.18), 0.6);
+          P.felt(0.75);
+          P.draw((g) => {
+            const xScale = box.w / 520;
+            const xMid = (box.x0 + box.x1) * 0.5;
+            const maxPeakY = Math.max(...pts.map((p) => p[1]), 1);
+            const yScale = box.h / maxPeakY;
+            for (let i = 1; i < pts.length - 1; i += 2) {
+              const [px0, py0] = pts[i];
+              const [pxNext] = pts[i + 1] || [px0 + 30, 0];
+              const cx = xMid + px0 * xScale;
+              const cy = box.y1 - py0 * yScale;
+              const nx = xMid + pxNext * xScale;
+              g.fillStyle = P2.shade(color, -0.22);
+              g.globalAlpha = 0.22;
+              g.beginPath();
+              g.moveTo(cx, cy);
+              g.lineTo(nx, box.y0);
+              g.lineTo(cx + (nx - cx) * 0.18, box.y0);
+              g.closePath();
+              g.fill();
+              g.strokeStyle = P2.shade(color, 0.34);
+              g.globalAlpha = 0.45;
+              g.lineWidth = 2.0;
+              g.beginPath();
+              g.moveTo(cx, cy);
+              g.lineTo(cx + (nx - cx) * 0.15, box.y0 + box.h * 0.12);
+              g.stroke();
+            }
+            g.globalAlpha = 1;
+            addPencilHatching(g, box.x0, box.y0, box.w, box.h, P2.shade(color, -0.32), 0.18, 56, r);
+          });
+          if (snowCap) {
+            P.layer((g) => {
+              g.fillRect(box.x0, box.y1 - box.h * 0.28, box.w, box.h * 0.28);
+            }, "#fcfaf4", { lip: 0.8, depth: 0.7 });
+          } else {
+            P.draw((g) => {
+              const mist = g.createLinearGradient(0, box.y0, 0, box.y0 + box.h * 0.36);
+              mist.addColorStop(0, "rgba(246,242,230,0.42)");
+              mist.addColorStop(1, "rgba(246,242,230,0)");
+              g.fillStyle = mist;
+              g.fillRect(box.x0, box.y0, box.w, box.h * 0.36);
+            });
+          }
+        },
+      });
+      m.position.set(0, 0, zPos);
+      m.castShadow = false;
+      m.receiveShadow = false;
+      return m;
+    };
+
+    const buildDistrictBridge = (seed = 166) => {
+      const bridgeRail = P2.drawnPiece((gg, ink) => {
+        gg.fillStyle = ink("#c99f74");
+        P2.draw2.poly(gg, [
+          [-6.2, 0], [6.2, 0], [6.2, 1.0], [4.0, 1.55], [1.8, 2.02], [0, 2.18],
+          [-1.8, 2.02], [-4.0, 1.55], [-6.2, 1.0],
+        ]);
+        gg.fillStyle = ink("#9e7650", "print");
+        for (let k = -5.2; k <= 5.2; k += 1.3) {
+          const archDrop = (k / 6.2) * (k / 6.2) * 0.95;
+          P2.draw2.rect(gg, k - 0.14, 0.15, 0.28, Math.max(0.65, 1.65 - archDrop), 0.04);
+        }
+      }, { w: 12.8, h: 2.5, res: 36, name: "dbridge" });
+      const bg = new THREE.Group();
+      const m1 = P3.makeCard(bridgeRail[0], { paint: bridgeRail[1], paper, thickness: 0.12, ink: "#594335", pxPerUnit: 26, seed, back: "mirror" });
+      m1.position.z = 1.48;
+      const m2 = P3.makeCard(bridgeRail[0], { paper, thickness: 0.12, materials: m1.material });
+      m2.position.z = -1.48;
+      const deckMat = P3.paperMaterial({ color: "#e3cba8", normalMap: paper.normalMap, normalScale: 0.2 });
+      const postMat = P3.paperMaterial({ color: "#8c6849", normalMap: paper.normalMap, normalScale: 0.22 });
+      const segs = 12, span = 12.2, segLen = span / segs;
+      for (let i = 0; i < segs; i++) {
+        const t0 = i / segs, t1 = (i + 1) / segs;
+        const x0 = -span * 0.5 + t0 * span, x1 = -span * 0.5 + t1 * span;
+        const y0 = 0.04 + 0.88 * Math.sin(t0 * Math.PI), y1 = 0.04 + 0.88 * Math.sin(t1 * Math.PI);
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.12, 0.16, 3.04), deckMat);
+        plank.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, 0);
+        plank.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+        bg.add(plank);
+      }
+      [[-5.95, 1.46], [-5.95, -1.46], [5.95, 1.46], [5.95, -1.46]].forEach(([px0, pz0]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.05, 0.28), postMat);
+        post.position.set(px0, 0.52, pz0);
+        bg.add(post);
+      });
+      bg.add(m1, m2);
+      return bg;
+    };
+
+    const sharedPlazaTexs = new Set([
+      paper?.map, paper?.normalMap, paper?.roughnessMap, paper?.albedoMap,
+      bladeMat?.map,
+    ].filter(Boolean));
+    const unregisterSubtree = (rootObj) => {
+      if (!rootObj) return;
+      const deadNodes = new Set();
+      rootObj.traverse((o) => { deadNodes.add(o); });
+      for (let i = glowMeshes.length - 1; i >= 0; i--) {
+        if (deadNodes.has(glowMeshes[i])) glowMeshes.splice(i, 1);
+      }
+      for (let i = windmillHubs.length - 1; i >= 0; i--) {
+        if (deadNodes.has(windmillHubs[i])) windmillHubs.splice(i, 1);
+      }
+    };
+    const isSharedMat = (m) => {
+      if (!m) return false;
+      if (sharedPlazaMats.has(m)) return true;
+      for (const sm of _smMatCache.values()) {
+        if (sm === m) return true;
+      }
+      return false;
+    };
+    const plazaKit = {
+      P2,
+      P3,
+      addPencilHatching,
+      sharedMats: sharedPlazaMats,
+      sharedTexs: sharedPlazaTexs,
+      isSharedMat,
+      unregisterSubtree,
+      makeMountain: buildDistrictMountain,
+      makeBridge: buildDistrictBridge,
+      makeTree: (kind, seed = 750) => {
+        if (kind === "pine") return P3.crossCard(pinePts, { paper, materials: matPine, seed });
+        if (kind === "sakura") return P3.crossCard(broadPts, { paper, materials: matSakura, seed });
+        if (kind === "ginkgo") return P3.crossCard(broadPts, { paper, materials: matGinkgo, seed });
+        return P3.crossCard(broadPts, { paper, materials: matMatcha, seed });
+      },
+      makeProp: (kind, seed = 900) => {
+        switch (kind) {
+          case "bushA": return P3.makeCard(bushPts, { paper, materials: bushMatA, thickness: 0.07 });
+          case "bushB": return P3.makeCard(bushPts, { paper, materials: bushMatB, thickness: 0.07 });
+          case "berry": return P3.makeCard(bushPts, { paper, materials: berryBushMat, thickness: 0.07 });
+          case "flowerA": return P3.makeCard(flowerPts, { paper, materials: flowerMatA, thickness: 0.07 });
+          case "flowerB": return P3.makeCard(flowerPts, { paper, materials: flowerMatB, thickness: 0.07 });
+          case "sunflower": return P3.makeCard(sunflowerPiece[0], { paper, thickness: 0.06, materials: sunflowerMat });
+          case "rock": return P3.makeCard(rockPiece[0], { paper, thickness: 0.08, materials: rockMat });
+          case "mushroom": return P3.makeCard(mushPiece[0], { paper, thickness: 0.05, materials: mushMat });
+          case "fence": return P3.makeCard(fencePiece[0], { paper, thickness: 0.07, materials: fenceMat });
+          case "reed": return P3.makeCard(reedPiece[0], { paper, thickness: 0.05, materials: reedMat });
+          case "duck": return P3.makeCard(duckPiece[0], { paper, thickness: 0.05, materials: duckMat });
+          case "cat": return makeAnimalCard(catPiece, 0.05, catMat, 1.45);
+          case "dog": return makeAnimalCard(dogPiece, 0.05, dogMat, 1.65);
+          case "rabbit": return makeAnimalCard(rabbitPiece, 0.05, rabbitMat, 1.35);
+          case "fox": return makeAnimalCard(foxPiece, 0.05, foxMat, 1.5);
+          case "sheep": return makeAnimalCard(sheepPiece, 0.06, sheepMat, 1.85);
+          case "deer": return makeAnimalCard(deerPiece, 0.06, deerMat, 1.5);
+          case "boat": return buildBoat3D();
+          case "bench": return buildBench3D();
+          case "table": return buildTable3D();
+          case "crate": return buildCrate3D(seed);
+          case "cart": return buildCart3D();
+          case "planter": return buildPlanter3D(seed);
+          case "hangLantern": return registerGlow(buildHangLantern3D(seed));
+          case "lamp": return registerGlow(buildLamp3D(seed));
+          case "stall": return buildMarketStall3D(seed % 2 ? "#467fa3" : "#d9725c", seed);
+          case "windmill": return registerGlow(buildWindmill());
+          case "cabin": return registerGlow(buildCabin3D(seed));
+          case "observatory": return registerGlow(buildObservatory3D(seed));
+          case "clocktower": return registerGlow(buildClocktower3D());
+          case "gazebo": return buildChineseGazebo3D(0.92);
+          case "miniPond": return buildMiniPond();
+          default: return null;
+        }
+      },
+    };
+
+    district3d = typeof global.createDistrictWorld3D === "function"
+      ? global.createDistrictWorld3D({ THREE, paper, scene, world, getAniso: () => customAniso, isMobile, plazaKit })
+      : null;
 
     sceneEdits.added.forEach((entry) => {
       const def = PROP_CATALOG[entry?.type];
@@ -10930,8 +11126,8 @@
               const px = d.root.position.x;
               const pz = d.root.position.z;
               if (activeWorldView !== "plaza") {
-                // 知識分鎮 3D 實景內：於 7×7 城鎮與左右路牌間自由漫步，不受主廣場障礙物與溪流影響！
-                const nx = Math.max(-23.5, Math.min(23.5, px + wx * step));
+                // 知識分鎮 3D 實景內：於城鎮與左右路牌間自由漫步，不受主廣場障礙物與溪流影響！
+                const nx = Math.max(-25.5, Math.min(25.5, px + wx * step));
                 const nz = Math.max(-19.5, Math.min(21.5, pz + wz * step));
                 d.root.position.x = nx;
                 d.root.position.z = nz;

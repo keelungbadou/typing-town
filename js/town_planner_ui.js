@@ -32,6 +32,12 @@ import {
   getActiveBuffs,
 } from "./town_economy.js";
 import {
+  clearDynamicRichTips,
+  setDynamicRichTip,
+  renderTipBtn,
+  hideRichTooltip,
+} from "./rich_tooltip.js";
+import {
   configureRetentionUI,
   stopRetentionTimers,
   isChallengeRunning,
@@ -154,6 +160,7 @@ export function openTownPlannerModal(tab = "", { selectCellKey = "" } = {}) {
 export function closeTownPlannerModal() {
   const modal = document.getElementById("townPlannerModal");
   if (!modal || modal.classList.contains("hidden")) return;
+  hideRichTooltip();
   stopRetentionTimers();
   stopArenaTransientState();
   modal.classList.add("hidden");
@@ -237,6 +244,7 @@ function countPlacedById(dState, bldId) {
 }
 
 export function renderTownPlanner({ forceCellKey = "" } = {}) {
+  hideRichTooltip();
   const p = _ctx?.getProfile?.();
   if (!p) return;
   const prevFocusSel = captureModalFocusSelector();
@@ -295,8 +303,20 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   }
 
   const titleEl = document.getElementById("townPlannerTitle");
+  clearDynamicRichTips("tp_");
+  setDynamicRichTip("tp_hub_guide", {
+    icon: "🏗️",
+    title: `${district.districtName}・玩法重點`,
+    badge: "3 步驟",
+    sections: [
+      { label: "① 打字採集原料", items: ["到主小鎮商店、農田或競技場打字，穩定獲得學科原料"] },
+      { label: "② 依規則建城收稅", items: ["在格線點選建築放置；符合規則即自動運作並於每次打字收稅"] },
+      { label: "③ 擴張與升星", items: ["累積繁榮度開墾外圍迷霧、升星奇觀，並解鎖英語港與數學城"] },
+    ],
+    footer: district.districtSubtitle ? `✨ 本鎮特色：${district.districtSubtitle}` : "",
+  });
   if (titleEl) {
-    titleEl.innerHTML = `<img src="${esc(district.emblemSprite || "assets/district_sprites/world_eco.webp")}" class="tt-tp-title-ico" alt="" /> ${esc(district.districtName)} <span class="tt-tp-sub-badge">${esc(district.districtSubtitle || "")}</span>`;
+    titleEl.innerHTML = `<img src="${esc(district.emblemSprite || "assets/district_sprites/world_eco.webp")}" class="tt-tp-title-ico" alt="" /> ${esc(district.districtName)} ${renderTipBtn("tp_hub_guide", { label: "知識城鎮玩法說明", compact: true })}`;
   }
 
   const unlockedLandCount = Object.keys(dState.unlockedCells || {}).length;
@@ -306,20 +326,20 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   if (summaryEl) {
     summaryEl.innerHTML = `
       <div class="tt-tp-stat">
-        <span class="tt-tp-stat-lbl">💰 每回合稅收</span>
+        <span class="tt-tp-stat-lbl">💰 每回稅收</span>
         <strong>+${evalRes.totalCoinsPerCycle} 🪙${evalRes.globalYieldMult > 1 ? ` <small>(×${evalRes.globalYieldMult})</small>` : ""}</strong>
       </div>
       <div class="tt-tp-stat">
         <span class="tt-tp-stat-lbl">🏘️ 運作建築</span>
-        <strong>${evalRes.activeCount} 棟${evalRes.inactiveCount > 0 ? ` <em class="is-warn">(${evalRes.inactiveCount} 停擺)</em>` : ""}</strong>
+        <strong>${evalRes.activeCount} 棟${evalRes.inactiveCount > 0 ? ` <em class="is-warn">(${evalRes.inactiveCount}⚠️)</em>` : ""}</strong>
       </div>
       <div class="tt-tp-stat">
         <span class="tt-tp-stat-lbl">✨ 繁榮 / 土地</span>
-        <strong>${getTotalEmpireProsperity(p)} <small>(${unlockedLandCount}/${totalLandCount}格)</small></strong>
+        <strong>${getTotalEmpireProsperity(p)} <small>(${unlockedLandCount}/${totalLandCount})</small></strong>
       </div>
       <div class="tt-tp-stat ${boostLeft > 0 ? "is-boost" : ""}">
-        <span class="tt-tp-stat-lbl">🔥 每日雙倍原料</span>
-        <strong>${boostLeft > 0 ? `剩 ${boostLeft} / ${DAILY_BOOST_ROUNDS} 局` : "今日已領完 (1× 無限玩)"}</strong>
+        <span class="tt-tp-stat-lbl">🔥 雙倍原料</span>
+        <strong>${boostLeft > 0 ? `剩 ${boostLeft}/${DAILY_BOOST_ROUNDS} 局` : "今日已用完 (1×)"}</strong>
       </div>
     `;
   }
@@ -373,6 +393,14 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   if (!isChallengeRunning() && _activeTab !== "arena") restoreModalFocus(prevFocusSel);
 }
 
+const GRID_COL_LETTERS = ["A", "B", "C", "D", "E", "F", "G"];
+function fmtCoord(district, r, c) {
+  if (district?.districtId === "math_geometry_v1") {
+    return `${GRID_COL_LETTERS[c] || c + 1}${r + 1} (${r + 1},${c + 1})`;
+  }
+  return `(${r + 1},${c + 1})`;
+}
+
 // =========================================================================
 // TAB 1: 互動 7×7 城鎮格線（即時規則預覽 + 白話視覺錯誤氣泡 + 迷霧土地開墾）
 // =========================================================================
@@ -385,15 +413,25 @@ function renderGridTab(p, te, district, dState, evalRes) {
   const relocCell = _relocateFromKey ? dState.placed?.[_relocateFromKey] : null;
   const relocDef = relocCell ? bldById[relocCell.buildingId] : null;
 
-  // 頂部精簡原料庫存列（不必切分頁就能邊看庫存邊蓋）
+  // 頂部精簡原料庫存列（支援手機／平板直接點一下開啟結構化小知識彈窗！）
   const matsStrip = (district.materials || []).map((m) => {
     const qty = te.materials?.[m.id] || 0;
+    const tipId = setDynamicRichTip(`tp_mat_${m.id}`, {
+      icon: m.tier === 1 ? "🌱" : "⚙️",
+      title: m.name,
+      badge: m.tier === 1 ? "一階原料" : "二階產物",
+      kv: [
+        { k: "目前庫存", v: `${qty} 份` },
+        { k: "取得方式", v: m.tier === 1 ? "商店／競技場打字" : "二階工坊產出" },
+      ],
+      sections: m.encyclopediaConcept ? [{ label: "📘 學科小知識", text: m.encyclopediaConcept }] : [],
+    });
     return `
-      <span class="tt-tp-mini-mat ${qty > 0 ? "has-stock" : ""}" title="${esc(m.name)}：${esc(m.encyclopediaConcept || "")}">
+      <button type="button" class="tt-tp-mini-mat ${qty > 0 ? "has-stock" : ""}" data-tt-tip="${tipId}" aria-label="查看 ${esc(m.name)} 說明（庫存 ${qty}）" aria-expanded="false" aria-controls="richTooltipPopover">
         <img src="${esc(m.sprite)}" alt="${esc(m.name)}" />
         <span>${esc(m.name)}</span>
         <b>×${qty}</b>
-      </span>
+      </button>
     `;
   }).join("");
 
@@ -415,41 +453,79 @@ function renderGridTab(p, te, district, dState, evalRes) {
     }
   }
 
-  // 模式提示列（行動端與平板一眼看懂停擺原因或規則條件！）
+  // 精簡模式標題列（詳細規則與操作全移入結構化 ? 彈窗！）
+  setDynamicRichTip("tp_grid_guide", {
+    icon: "🗺️",
+    title: "7×7 城鎮規劃操作",
+    sections: [
+      { label: "🏗️ 建造步驟", items: ["1. 先從下方「建築藍圖」點選想蓋的建築", "2. 格線會亮起 ✨ 綠框（立即可運作）與橘框（待補鄰居）", "3. 點空地立刻建造並同步顯示在 3D 城鎮中"] },
+      { label: "🌫️ 外圍迷霧", items: ["點緊鄰已開發格的迷霧可開墾，有機會發現稀有加成地形"] },
+    ],
+  });
+  setDynamicRichTip("tp_terrain_guide", {
+    icon: "⛰️",
+    title: "本鎮地形與加成",
+    sections: [
+      {
+        label: "📍 地形效果",
+        items: ["plain", "river", "highland", "coast", "mineral"].map((tk) => {
+          const tm = district.terrainMeta?.[tk];
+          if (!tm) return "";
+          const bonus = tk === "mineral" ? "（稅收 +25%）" : (tk === "coast" ? "（繁榮 +20%）" : "");
+          return `${tm.icon} ${tm.name}${bonus}：${tm.desc || "可建造地塊"}`;
+        }).filter(Boolean),
+      },
+    ],
+  });
+
   const selTileRes = _selectedCellKey ? evalRes.tileResults?.[_selectedCellKey] : null;
   const selBldDef = selTileRes ? bldById[selTileRes.buildingId] : null;
   let modeBannerHtml = "";
   if (relocDef) {
     modeBannerHtml = `
       <div class="tt-tp-mode-bar is-reloc">
-        <span>🚜 <b>推土機搬遷中：</b>點選任一空地放下 <b>${esc(relocDef.name)} ★Lv.${relocCell.level || 1}</b>（保留星級・${isAdmin ? "管理員免費" : `${RELOCATE_FEE_COINS}🪙`}｜${validSpotCount > 0 ? `✨ 綠框有 ${validSpotCount} 格可立刻運作` : "⚠️ 目前無立刻運作的綠框空地"}）</span>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-cancel-mode>取消搬遷</button>
+        <span>🚜 <b>搬遷中：${esc(relocDef.name)} ★Lv.${relocCell.level || 1}</b> · ${validSpotCount > 0 ? `✨ ${validSpotCount} 格可運作` : "⚠️ 無立即運作格"}</span>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-cancel-mode>取消</button>
       </div>
     `;
   } else if (armedDef) {
-    const ruleSummary = summarizeRuleText(armedDef);
-    const spotHint = validSpotCount > 0
-      ? `<em class="is-ok">✨ 綠框（${validSpotCount} 格）點一下立刻建造運作；橘框點一下可先看缺什麼！</em>`
-      : `<em class="is-warn-txt">⚠️ 目前尚無立刻符合規則的 ✨ 綠框空地，請先依條件補蓋鄰居或開墾迷霧！</em>`;
+    setDynamicRichTip("tp_armed_rule", {
+      icon: "📐",
+      title: `${armedDef.name}・建造規則`,
+      badge: tierZh(armedDef.tier),
+      kv: [
+        { k: "每回稅收", v: `+${armedDef.activeOutput?.coinsPerCycle || 0} 🪙` },
+        { k: "繁榮度", v: `+${armedDef.activeOutput?.prosperityScore || 0}` },
+      ],
+      sections: [
+        { label: "📌 運作條件", items: (armedDef.rules?.length ? armedDef.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無特殊空間限制，蓋在非溪流空地即運作"]) },
+        { label: "✨ 綠框與橘框", items: ["綠框：蓋下立刻運作收稅", "橘框：可先建造，之後再補齊相鄰建築"] },
+      ],
+    });
     modeBannerHtml = `
       <div class="tt-tp-mode-bar is-build">
-        <div class="tt-tp-mode-txt">
-          <div>📐 <b>建造模式：${esc(armedDef.name)}</b> — ${spotHint}</div>
-          <div class="tt-tp-mode-rule">規則：${esc(ruleSummary)}</div>
-        </div>
+        <span class="tt-sec-head-left">📐 <b>建造：${esc(armedDef.name)}</b> · ${validSpotCount > 0 ? `<em class="is-ok">✨ ${validSpotCount} 格合規</em>` : `<em class="is-warn-txt">⚠️ 尚無合規空地</em>`} ${renderTipBtn("tp_armed_rule", { label: "查看建造規則", compact: true })}</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-grid-hint="${esc(armedDef.id)}">🧭 幫找最佳格 (${te.freeHints > 0 ? `免費×${te.freeHints}` : (isAdmin ? "免費" : `${ARCHITECT_HINT_COINS}🪙`)})</button>
-          <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-cancel-mode>取消選取</button>
+          <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-grid-hint="${esc(armedDef.id)}">🧭 找最佳格 (${te.freeHints > 0 ? `免×${te.freeHints}` : (isAdmin ? "免費" : `${ARCHITECT_HINT_COINS}🪙`)})</button>
+          <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-cancel-mode>取消</button>
         </div>
       </div>
     `;
   } else if (selBldDef && selTileRes && !selTileRes.active) {
-    const v0 = selTileRes.violations?.[0];
+    setDynamicRichTip("tp_sel_alert", {
+      icon: "⚠️",
+      title: `${selBldDef.name}・停擺原因`,
+      badge: "稅收 0 🪙",
+      sections: [
+        { label: "📌 尚缺條件", tone: "warn", items: (selTileRes.violations || []).map((v) => `${v.icon || "•"} ${v.message}`) },
+        { label: "💡 解決方式", items: ["點「🧭 找落點」查看推薦位置，再用「🚜 搬遷」移動（保留星級）"] },
+      ],
+    });
     modeBannerHtml = `
       <div class="tt-tp-mode-bar is-alert">
-        <span>⚠️ <b>${esc(selBldDef.name)} 停擺中：</b>${esc(v0?.message || "尚未滿足學科建造規則")}</span>
+        <span class="tt-sec-head-left">⚠️ <b>${esc(selBldDef.name)} 停擺</b> ${renderTipBtn("tp_sel_alert", { label: "查看停擺原因", compact: true })}</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-grid-hint="${esc(selBldDef.id)}" data-tp-hint-exclude="${esc(_selectedCellKey)}">🧭 找最佳落點</button>
+          <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-grid-hint="${esc(selBldDef.id)}" data-tp-hint-exclude="${esc(_selectedCellKey)}">🧭 找落點</button>
           <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-grid-reloc="${esc(_selectedCellKey)}">🚜 搬遷</button>
         </div>
       </div>
@@ -457,8 +533,8 @@ function renderGridTab(p, te, district, dState, evalRes) {
   } else {
     modeBannerHtml = `
       <div class="tt-tp-mode-bar">
-        <span>🗺️ 點選格線可查看規則或開墾外圍迷霧稀有地形；從下方藍圖選建築即可建造！</span>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-tab="techtree">🌳 看完整科技樹</button>
+        <span class="tt-sec-head-left">🗺️ <b>7×7 城鎮藍圖</b> ${renderTipBtn("tp_grid_guide", { label: "城鎮規劃教學", compact: true })}</span>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-tab="techtree">🌳 科技樹</button>
       </div>
     `;
   }
@@ -570,23 +646,43 @@ function renderGridTab(p, te, district, dState, evalRes) {
     const isArmed = _selectedBuildId === b.id;
     const isTier3Locked = b.tier === 3 && !unlocked;
     const costHtml = renderCostChipsHtml(b.costMaterials, te, isAdmin);
+    const prodName = b.activeOutput?.producesMaterial ? (getMaterialDef(b.activeOutput.producesMaterial.id)?.name || "") : "";
+    const bpTipId = setDynamicRichTip(`tp_bp_${b.id}`, {
+      icon: b.tier === 3 ? "👑" : "📐",
+      title: b.name,
+      badge: tierZh(b.tier),
+      kv: [
+        { k: "每回稅收", v: `+${b.activeOutput?.coinsPerCycle || 0} 🪙` },
+        { k: "繁榮度", v: `+${b.activeOutput?.prosperityScore || 0}` },
+      ],
+      sections: [
+        { label: "📌 運作規則", items: b.rules?.length ? b.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無特殊空間限制・非溪流空地即運作"] },
+        ...(!unlocked && chk.missing?.length ? [{ label: "🔒 解鎖前置", tone: "warn", items: chk.missing.map((m) => `需先運作：${m}`) }] : []),
+        ...((prodName || b.buff || b.desc) ? [{
+          label: "✨ 效果與介紹",
+          items: [prodName ? `自動產出：${prodName}` : "", b.buff ? `強化效果：${b.buff.label}` : "", b.desc || ""].filter(Boolean),
+        }] : []),
+      ],
+    });
     return `
-      <button type="button"
-        class="tt-tp-bp-card ${isArmed ? "is-armed" : ""} ${!unlocked ? "is-locked" : ""} ${capped ? "is-capped" : ""}"
-        data-tp-pick-bp="${esc(b.id)}"
-        data-tp-bp-unlocked="${unlocked ? "1" : "0"}"
-        data-tp-bp-capped="${capped ? "1" : "0"}"
-        aria-disabled="${capped ? "true" : "false"}"
-        title="${esc(b.desc)}">
-        <div class="tt-tp-bp-head">
-          <img src="${esc(b.sprite)}" class="tt-tp-bp-ico ${!unlocked ? "tt-tech-silhouette" : ""}" alt="${esc(b.name)}" />
-          <div class="tt-tp-bp-meta">
-            <strong><span class="tt-tp-tier-tag t${b.tier}">${tierZh(b.tier)}</span> ${esc(b.name)}</strong>
-            <small>${capped ? `已達上限 (${placedCnt}/${b.maxPerDistrict})` : (!unlocked ? `🔒 需運作：${esc(chk.missing.join("、"))}` : `+${b.activeOutput?.coinsPerCycle || 0}🪙/回${b.activeOutput?.producesMaterial ? `・產${esc(getMaterialDef(b.activeOutput.producesMaterial.id)?.name || "")}` : ""}`)}</small>
+      <div class="tt-tp-bp-slot">
+        <button type="button"
+          class="tt-tp-bp-card ${isArmed ? "is-armed" : ""} ${!unlocked ? "is-locked" : ""} ${capped ? "is-capped" : ""}"
+          data-tp-pick-bp="${esc(b.id)}"
+          data-tp-bp-unlocked="${unlocked ? "1" : "0"}"
+          data-tp-bp-capped="${capped ? "1" : "0"}"
+          aria-disabled="${capped ? "true" : "false"}">
+          <div class="tt-tp-bp-head">
+            <img src="${esc(b.sprite)}" class="tt-tp-bp-ico ${!unlocked ? "tt-tech-silhouette" : ""}" alt="${esc(b.name)}" />
+            <div class="tt-tp-bp-meta" style="padding-right:24px;">
+              <strong><span class="tt-tp-tier-tag t${b.tier}">${tierZh(b.tier)}</span> ${esc(b.name)}</strong>
+              <small>${capped ? `上限 (${placedCnt}/${b.maxPerDistrict})` : (!unlocked ? `🔒 需運作：${esc(chk.missing.join("、"))}` : `+${b.activeOutput?.coinsPerCycle || 0}🪙${prodName ? `・產${esc(prodName)}` : ""}`)}</small>
+            </div>
           </div>
-        </div>
-        <div class="tt-tp-bp-costs">${isTier3Locked ? `<span class="tt-tp-cost-chip is-mystery">✨ 點我看科技樹剪影</span>` : costHtml}</div>
-      </button>
+          <div class="tt-tp-bp-costs">${isTier3Locked ? `<span class="tt-tp-cost-chip is-mystery">✨ 點我看科技樹剪影</span>` : costHtml}</div>
+        </button>
+        ${renderTipBtn(bpTipId, { label: `查看 ${b.name} 規則與說明`, compact: true, extraClass: "tt-tp-bp-tip" })}
+      </div>
     `;
   }).join("");
 
@@ -610,10 +706,10 @@ function renderGridTab(p, te, district, dState, evalRes) {
           ${["plain", "river", "highland", "coast", "mineral"].map((tk) => {
             const tm = district.terrainMeta?.[tk];
             if (!tm) return "";
-            const suffix = tk === "mineral" ? "(+25%稅收)" : (tk === "coast" ? "(+20%繁榮)" : (tk === "highland" && district.subject === "science" ? "(風電佳)" : ""));
-            return `<span>${esc(tm.icon)}${esc(tm.name)}${suffix}</span>`;
+            return `<span>${esc(tm.icon)}${esc(tm.name)}</span>`;
           }).join("")}
-          <span>🌫️迷霧(可開墾)</span>
+          <span>🌫️迷霧</span>
+          ${renderTipBtn("tp_terrain_guide", { label: "地形加成說明", compact: true })}
         </div>
       </div>
 
@@ -624,13 +720,13 @@ function renderGridTab(p, te, district, dState, evalRes) {
 
     <div class="tt-tp-bp-dock">
       <div class="tt-tp-bp-dock-head">
-        <span class="tt-tp-sec-head" style="margin:0;">📐 建築藍圖（點選後再點空地即可建造）</span>
+        <span class="tt-tp-sec-head tt-sec-head-left" style="margin:0;">📐 建築藍圖 ${renderTipBtn("tp_grid_guide", { label: "建造操作說明", compact: true })}</span>
         <div class="tt-tp-filter-row">
           ${[
             ["all", "全部"],
-            ["1", "一階基礎"],
-            ["2", "二階工坊/功能"],
-            ["3", "三階終極地標"],
+            ["1", "一階"],
+            ["2", "二階"],
+            ["3", "三階奇觀"],
           ].map(([k, lbl]) => `
             <button type="button" class="tt-tp-filter-chip ${_bpTierFilter === k ? "active" : ""}" data-tp-bp-filter="${k}">${lbl}</button>
           `).join("")}
@@ -661,25 +757,38 @@ function renderCellInspector(p, te, district, dState, evalRes, selKey, armedDef,
     const matCostHtml = matEntries.length
       ? renderCostChipsHtml(fogCost.mats, te, isAdmin)
       : `<span class="tt-tp-cost-chip is-ok">無需中階產物</span>`;
+    setDynamicRichTip("tp_insp_fog", {
+      icon: "🌫️",
+      title: `迷霧地塊 ${fmtCoord(district, r, c)}`,
+      badge: tMeta.rare ? `稀有・${tMeta.name}` : "可開墾擴張",
+      sections: [
+        {
+          label: "🗺️ 探索說明",
+          items: [
+            tMeta.rare ? `${tMeta.icon} ${tMeta.name}：${tMeta.desc}` : "開墾外圍迷霧有機會發現海岸（繁榮+20%）、高地、礦脈（稅收+25%）",
+            "須從已開發土地的上下左右相鄰格逐步向外擴張",
+          ],
+        },
+      ],
+    });
     return `
       <div class="tt-tp-inspector is-fog-card">
         <div class="tt-tp-insp-head">
           <img src="assets/district_sprites/icon_fog.webp" class="tt-tp-sprite-md" alt="迷霧土地" />
-          <div>
-            <strong>🌫️ 迷霧地塊（第 ${r + 1} 列第 ${c + 1} 欄）</strong>
-            <div class="tt-tp-insp-sub">${tMeta.rare ? `✨ 迷霧中偵測到稀有地形「${esc(tMeta.icon)} ${esc(tMeta.name)}」！` : "開墾後可擴張城鎮版圖！"}</div>
+          <div style="flex:1;min-width:0;">
+            <strong class="tt-sec-head-left">🌫️ 迷霧 ${fmtCoord(district, r, c)} ${renderTipBtn("tp_insp_fog", { label: "迷霧開墾說明", compact: true })}</strong>
+            <div class="tt-tp-insp-sub">${tMeta.rare ? `✨ 稀有「${esc(tMeta.icon)} ${esc(tMeta.name)}」` : (unlockable ? "相鄰可開墾" : "🔒 需先開相鄰格")}</div>
           </div>
         </div>
-        <p class="tt-tp-insp-desc">${tMeta.rare ? esc(tMeta.desc) : `逐步向外開墾迷霧地塊，探索${esc(district.terrainMeta?.coast?.name || "海岸")}（繁榮+20%）、${esc(district.terrainMeta?.highland?.name || "高地")}與${esc(district.terrainMeta?.mineral?.name || "礦脈")}（稅收+25%）等稀有地形！`}</p>
         <div class="tt-tp-insp-costs">
-          <span class="tt-tp-cost-chip ${hasCoins ? "is-ok" : "is-lack"}">🪙 ${isAdmin ? "0（管理員）" : fogCost.coins} 金幣</span>
+          <span class="tt-tp-cost-chip ${hasCoins ? "is-ok" : "is-lack"}">🪙 ${isAdmin ? "0" : fogCost.coins}</span>
           ${matCostHtml}
         </div>
         ${unlockable
           ? `<button type="button" class="tt-btn-primary tt-btn-sm" style="width:100%;" data-tp-unlock-fog="${r},${c}" ${canBuy ? "" : "disabled"}>
-              ${canBuy ? "🌫️ 立即開墾這塊土地！" : (!hasCoins ? `🪙 金幣不足（需 ${fogCost.coins}）` : "原料不足（可去市集換料）")}
+              ${canBuy ? "🌫️ 開墾土地" : (!hasCoins ? `金幣不足 (${fogCost.coins}🪙)` : "原料不足")}
             </button>`
-          : `<div class="tt-tp-err-box">🔒 需先開墾與此格上下左右相鄰的迷霧地塊，才能繼續向外擴張喔！</div>`}
+          : `<button type="button" class="tt-pill tt-btn tt-btn-sm" style="width:100%;" disabled>🔒 需先開墾相鄰地塊</button>`}
       </div>
     `;
   }
@@ -711,53 +820,77 @@ function renderCellInspector(p, te, district, dState, evalRes, selKey, armedDef,
       const nextStarMult = canUpgrade ? (starMultTable[upCost.nextLv - 1] || 2.8) : tileRes.starMult;
       const terrBonusNote = terrain === "mineral" ? " · 💎礦脈×1.25" : (terrain === "coast" ? " · 🏖️海岸繁榮×1.20" : "");
 
+      const bldSections = [];
+      if (!tileRes.active && tileRes.violations?.length) {
+        bldSections.push({
+          label: "⚠️ 停擺原因",
+          tone: "warn",
+          items: tileRes.violations.map((v) => `${v.icon || "•"} ${v.message}`),
+        });
+      }
+      bldSections.push({
+        label: "📌 運作規則",
+        items: def.rules?.length ? def.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無空間限制・非溪流空地即運作"],
+      });
+      const bonusLines = [];
+      if (prodDef) bonusLines.push(`每回產出「${prodDef.name}」×${Math.max(1, Math.round(Number(def.activeOutput.producesMaterial.amount || 1) * (tileRes.level >= 4 ? 2 : 1)))}（Lv.4 起產量翻倍）`);
+      if (def.buff) bonusLines.push(`強化效果：${def.buff.label}`);
+      if (def.activeOutput?.yieldMultiplier > 1) bonusLines.push(`全鎮稅收總倍率 ×${def.activeOutput.yieldMultiplier}`);
+      if (def.desc) bonusLines.push(def.desc);
+      if (bonusLines.length) bldSections.push({ label: "✨ 效果與介紹", items: bonusLines });
+
+      setDynamicRichTip("tp_insp_bld", {
+        icon: "🏗️",
+        title: `${def.name} ★Lv.${tileRes.level}`,
+        badge: tileRes.active ? "運作中" : "停擺中",
+        kv: [
+          { k: "每回稅收", v: tileRes.active ? `+${tileRes.tileCoins} 🪙` : "0 🪙" },
+          { k: "繁榮度", v: tileRes.active ? `+${tileRes.tileProsperity}` : "0" },
+          { k: "星級倍率", v: `×${tileRes.starMult}` },
+          { k: "相鄰 / 地形", v: `×${tileRes.spatialMult}${terrBonusNote}` },
+        ],
+        sections: bldSections,
+      });
+
       return `
         <div class="tt-tp-inspector ${tileRes.active ? "is-ok-card" : "is-warn-card"}">
           <div class="tt-tp-insp-head">
             <img src="${esc(def.sprite)}" class="tt-tp-sprite-md" alt="${esc(def.name)}" />
-            <div>
-              <strong>${esc(def.name)} <span class="tt-tp-star">${starsStr}</span></strong>
-              <div class="tt-tp-insp-sub">Lv.${tileRes.level}/${maxLv} · 第 ${r + 1} 列第 ${c + 1} 欄 · ${esc(tMeta.icon)} ${esc(tMeta.name)}</div>
+            <div style="flex:1;min-width:0;">
+              <strong class="tt-sec-head-left">${esc(def.name)} <span class="tt-tp-star">${starsStr}</span> ${renderTipBtn("tp_insp_bld", { label: "查看建築詳情與規則", compact: true })}</strong>
+              <div class="tt-tp-insp-sub">Lv.${tileRes.level}/${maxLv} · ${fmtCoord(district, r, c)} · ${esc(tMeta.icon)}${esc(tMeta.name)}</div>
             </div>
           </div>
 
           ${tileRes.active
             ? `<div class="tt-tp-ok-box">
-                ✅ <b>運作中！</b>每回合稅收 <b>+${tileRes.tileCoins} 🪙</b>｜繁榮度 <b>+${tileRes.tileProsperity}</b>
-                <br/><small>📐 佈局倍率：星級 ×${tileRes.starMult} · 相鄰加成 ×${tileRes.spatialMult}${terrBonusNote}</small>
-                ${prodDef ? `<br/>⚙️ 每回合自動產出：<b>${esc(prodDef.name)} ×${Math.max(1, Math.round(Number(def.activeOutput.producesMaterial.amount || 1) * (tileRes.level >= 4 ? 2 : 1)))}</b>${tileRes.level < 4 ? " <small>(Lv.4起×2)</small>" : " <small>(Lv.4+翻倍!)</small>"}` : ""}
-                ${def.buff ? `<br/>✨ 啟動強化：<b>${esc(def.buff.label)}</b>${tileRes.level > 1 ? ` <small>(Lv.${tileRes.level} 加強中!)</small>` : ""}` : ""}
-                ${def.activeOutput?.yieldMultiplier > 1 ? `<br/>👑 全鎮稅收總倍率 <b>×${def.activeOutput.yieldMultiplier}</b>！` : ""}
+                ✅ <b>+${tileRes.tileCoins} 🪙/回</b> · ✨ 繁榮 +${tileRes.tileProsperity}${prodDef ? ` · ⚙️ ${esc(prodDef.name)}` : ""}${def.activeOutput?.yieldMultiplier > 1 ? ` · 👑×${def.activeOutput.yieldMultiplier}` : ""}
               </div>`
             : `<div class="tt-tp-err-box">
-                <div class="tt-tp-err-title">⚠️ 建築目前停擺（稅收 0 🪙）——依下方提示補齊鄰居或搬遷即可啟動！</div>
+                <div class="tt-tp-err-title">⚠️ 停擺中（0 🪙）</div>
                 ${violationsHtml}
               </div>`}
 
-          ${!tileRes.active
-            ? `<div class="tt-tp-insp-tip">⭐ 請先讓「${esc(def.name)}」滿足學科規則開始運作，就能進行升星強化囉！</div>`
-            : (canUpgrade ? `
+          ${tileRes.active && canUpgrade ? `
             <div class="tt-tp-upgrade-box">
               <div class="tt-tp-up-head">
-                <strong>⬆️ 建築升星：Lv.${tileRes.level} ➔ Lv.${upCost.nextLv}</strong>
-                <span>稅收 ×${tileRes.starMult} ➔ <b>×${nextStarMult}</b>${prodDef && upCost.nextLv === 4 ? " · 🎉產量×2" : ""}${def.buff ? " · ✨強化升級" : ""}</span>
+                <strong>⬆️ 升星 Lv.${tileRes.level}➔${upCost.nextLv}</strong>
+                <span>×${tileRes.starMult}➔<b>×${nextStarMult}</b></span>
               </div>
               <div class="tt-tp-insp-costs">
-                <span class="tt-tp-cost-chip ${upHasCoins ? "is-ok" : "is-lack"}">🪙 ${isAdmin ? "0" : upCost.coins} 金幣</span>
+                <span class="tt-tp-cost-chip ${upHasCoins ? "is-ok" : "is-lack"}">🪙 ${isAdmin ? "0" : upCost.coins}</span>
                 ${renderCostChipsHtml(upCost.mats, te, isAdmin)}
               </div>
               <button type="button" class="tt-btn-primary tt-btn-sm" style="width:100%;" data-tp-upgrade-star="${r},${c}" ${upHasCoins && upHasMats ? "" : "disabled"}>
-                ${upHasCoins && upHasMats ? `⭐ 立即升星至 Lv.${upCost.nextLv}！` : "升星金幣或原料不足"}
+                ${upHasCoins && upHasMats ? `⭐ 升星至 Lv.${upCost.nextLv}` : "金幣或原料不足"}
               </button>
             </div>
-          ` : `<div class="tt-tp-max-star-badge">👑 已達滿星 Lv.${maxLv}・外觀與稅收最大化！</div>`)}
-
-          <p class="tt-tp-insp-desc">${esc(def.desc)}</p>
+          ` : (tileRes.active ? `<div class="tt-tp-max-star-badge">👑 已達滿星 Lv.${maxLv}</div>` : "")}
 
           <div class="tt-tp-insp-actions">
-            ${!tileRes.active ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-grid-hint="${esc(def.id)}" data-tp-hint-exclude="${esc(k)}">🧭 找最佳落點 (${te.freeHints > 0 ? `免費×${te.freeHints}` : (isAdmin ? "免費" : `${ARCHITECT_HINT_COINS}🪙`)})</button>` : ""}
-            <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-grid-reloc="${esc(k)}">🚜 格線搬遷 (${isAdmin ? "免費" : `${RELOCATE_FEE_COINS}🪙`})</button>
-            <button type="button" class="tt-pill tt-btn tt-btn-sm tt-btn-danger-soft" data-tp-demolish="${esc(k)}" ${isLastActive ? 'disabled title="至少保留 1 棟運作建築以免稅收歸零"' : ""}>🧱 拆除退料</button>
+            ${!tileRes.active ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-grid-hint="${esc(def.id)}" data-tp-hint-exclude="${esc(k)}">🧭 找落點 (${te.freeHints > 0 ? `免×${te.freeHints}` : (isAdmin ? "免費" : `${ARCHITECT_HINT_COINS}🪙`)})</button>` : ""}
+            <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-grid-reloc="${esc(k)}">🚜 搬遷 (${isAdmin ? "免費" : `${RELOCATE_FEE_COINS}🪙`})</button>
+            <button type="button" class="tt-pill tt-btn tt-btn-sm tt-btn-danger-soft" data-tp-demolish="${esc(k)}" ${isLastActive ? 'disabled title="至少保留 1 棟運作建築"' : ""}>🧱 拆除 (${isAdmin ? "免費" : `${DEMOLISH_FEE_COINS}🪙`})</button>
           </div>
         </div>
       `;
@@ -766,17 +899,23 @@ function renderCellInspector(p, te, district, dState, evalRes, selKey, armedDef,
 
   // 狀態 C：已開墾空地（含溪流）
   const isRiver = terrain === "river";
+  setDynamicRichTip("tp_insp_empty", {
+    icon: tMeta.icon || "🌿",
+    title: `${tMeta.name} ${fmtCoord(district, r, c)}`,
+    badge: isRiver ? "自然水系" : (tMeta.rare ? "稀有地形" : "可建造"),
+    sections: [
+      { label: "📍 地塊特性", items: [tMeta.desc || (isRiver ? "提供相鄰建築水源與水力，不可直接蓋屋" : "點選下方藍圖即可在此建造")] },
+    ],
+  });
   let armedPreviewHtml = "";
   if (armedDef && !isRiver) {
     const chk = previewPlacementRuleCheck(district, dState.placed, r, c, armedDef.id, dState.unlockedCells);
     armedPreviewHtml = `
       <div class="${chk.ok ? "tt-tp-ok-box" : "tt-tp-err-box"}" style="margin:6px 0;">
-        ${chk.ok
-          ? `✨ <b>完美落點！</b>在此建造「${esc(armedDef.name)}」會立刻滿足所有學科規則並開始收稅！`
-          : `⚠️ 若蓋在此格目前會先停擺：${esc(chk.violations[0]?.message || "")}（建議改選✨綠框格，或先放下再補鄰居！）`}
+        ${chk.ok ? `✨ 符合規則・建造即運作` : `⚠️ ${esc(chk.violations[0]?.message || "尚未滿足規則")}`}
       </div>
       <button type="button" class="tt-btn-primary tt-btn-sm" style="width:100%;" data-tp-build-here="${r},${c}">
-        ${chk.ok ? `🏗️ 在第 ${r + 1} 列第 ${c + 1} 欄建造「${esc(armedDef.name)}」` : `🏗️ 仍要先蓋在第 ${r + 1} 列第 ${c + 1} 欄`}
+        🏗️ 建造「${esc(armedDef.name)}」
       </button>
     `;
   }
@@ -785,13 +924,12 @@ function renderCellInspector(p, te, district, dState, evalRes, selKey, armedDef,
     <div class="tt-tp-inspector">
       <div class="tt-tp-insp-head">
         <span class="tt-tp-insp-terr-badge tt-terr-${esc(terrain)}">${esc(tMeta.icon)}</span>
-        <div>
-          <strong>${esc(tMeta.name)}（第 ${r + 1} 列第 ${c + 1} 欄）</strong>
-          <div class="tt-tp-insp-sub">${isRiver ? "自然水系・提供相鄰建築水源與水力" : "已開墾空地・可放置核心建築"}</div>
+        <div style="flex:1;min-width:0;">
+          <strong class="tt-sec-head-left">${esc(tMeta.name)} ${fmtCoord(district, r, c)} ${renderTipBtn("tp_insp_empty", { label: "查看地塊特性", compact: true })}</strong>
+          <div class="tt-tp-insp-sub">${isRiver ? "自然水系・提供水源" : "已開墾空地"}</div>
         </div>
       </div>
-      <p class="tt-tp-insp-desc">${esc(tMeta.desc || "選擇下方建築藍圖，再點此格即可建造！")}</p>
-      ${armedPreviewHtml || (isRiver ? "" : `<div class="tt-tp-insp-tip">💡 請從下方「📐 建築藍圖」選擇想蓋的建築，格線會自動用 ✨ 綠框標出符合規則的好位置！</div>`)}
+      ${armedPreviewHtml}
     </div>
   `;
 }
@@ -831,6 +969,31 @@ function renderTechTreeTab(p, te, district, dState) {
     const cosDef = b.unlockCosmeticId ? HONOR_COSMETICS.find((x) => x.id === b.unlockCosmeticId) : null;
     const titleDef = b.unlockTitleId ? TITLES_CATALOG.find((x) => x.id === b.unlockTitleId) : null;
 
+    const tipId = setDynamicRichTip(`tp_tech_${b.id}`, {
+      icon: isTier3 ? "👑" : "🏗️",
+      title: b.name,
+      badge: tierZh(b.tier),
+      kv: [
+        { k: "每回稅收", v: `+${b.activeOutput?.coinsPerCycle || 0} 🪙` },
+        { k: "繁榮度", v: `+${b.activeOutput?.prosperityScore || 0}` },
+      ],
+      sections: [
+        { label: "📌 運作規則", items: b.rules?.length ? b.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無空間限制・非溪流空地即運作"] },
+        ...(b.requiresUnlocked?.length ? [{ label: "🔑 解鎖前置（須先運作）", items: b.requiresUnlocked.map((id) => `${ownedActive.has(id) ? "✅" : "⬜"} ${bldById[id]?.name || id}`) }] : []),
+        ...((prodDef || b.buff || b.activeOutput?.yieldMultiplier > 1 || cosDef || titleDef || b.desc) ? [{
+          label: "✨ 特殊產出與說明",
+          items: [
+            prodDef ? `自動產出二階產物：${prodDef.name}` : "",
+            b.buff ? `強化效果：${b.buff.label}` : "",
+            b.activeOutput?.yieldMultiplier > 1 ? `全鎮稅收總倍率 ×${b.activeOutput.yieldMultiplier}` : "",
+            cosDef ? `榮譽配件：${cosDef.name}` : "",
+            titleDef ? `解鎖稱號：${titleDef.name}` : "",
+            b.desc || "",
+          ].filter(Boolean),
+        }] : []),
+      ],
+    });
+
     return `
       <div class="tt-tech-node ${isTier3 ? "is-tier3" : ""} ${unlocked ? "is-unlocked" : "is-locked"} ${isBuiltAndActive ? "is-achieved" : ""}">
         <div class="tt-tech-node-top">
@@ -841,36 +1004,26 @@ function renderTechTreeTab(p, te, district, dState) {
             <div class="tt-tech-title-row">
               <strong>${!unlocked && isTier3 ? `🔒 ${esc(b.name)}` : esc(b.name)}</strong>
               <span class="tt-tech-badges-inline">
-                ${!unlocked && isTier3 ? `<span class="tt-tech-inline-lock">🔒 神秘剪影</span>` : ""}
-                ${isBuiltAndActive ? `<span class="tt-tech-inline-done">✅ 已運作</span>` : ""}
+                ${isBuiltAndActive ? `<span class="tt-tech-inline-done">✅</span>` : ""}
                 <span class="tt-tp-tier-tag t${b.tier}">${tierZh(b.tier)}</span>
+                ${renderTipBtn(tipId, { label: `查看 ${b.name} 規則與獎勵`, compact: true })}
               </span>
             </div>
             <div class="tt-tech-yield">
-              💰 +${b.activeOutput?.coinsPerCycle || 0}🪙/回 · ✨ 繁榮+${b.activeOutput?.prosperityScore || 0}
-              ${b.activeOutput?.yieldMultiplier > 1 ? ` · <b>👑 全鎮×${b.activeOutput.yieldMultiplier}</b>` : ""}
-              ${prodDef ? ` · ⚙️ 產出「${esc(prodDef.name)}」` : ""}
-              ${b.buff ? ` · <b>${esc(b.buff.label)}</b>` : ""}
+              💰 +${b.activeOutput?.coinsPerCycle || 0}🪙 · ✨+${b.activeOutput?.prosperityScore || 0}${b.activeOutput?.yieldMultiplier > 1 ? ` · <b>×${b.activeOutput.yieldMultiplier}</b>` : ""}${prodDef ? ` · ⚙️${esc(prodDef.name)}` : ""}
             </div>
-            ${reqList ? `<div class="tt-tech-reqs">前置運作：${reqList}</div>` : ""}
+            ${reqList ? `<div class="tt-tech-reqs">${reqList}</div>` : ""}
           </div>
         </div>
 
-        <div class="tt-tech-rule-line">${esc(summarizeRuleText(b))}</div>
         <div class="tt-tech-costs">${renderCostChipsHtml(b.costMaterials, te, isAdmin)}</div>
-
-        ${isTier3 && (cosDef || titleDef) ? `
-          <div class="tt-tech-milestone">
-            🏆 運作解鎖：${cosDef ? `🎖️ 榮譽配件「${esc(cosDef.name)}」` : ""}${cosDef && titleDef ? " ＋ " : ""}${titleDef ? `🏷️ 稱號「${esc(titleDef.name)}」` : ""}
-          </div>
-        ` : ""}
 
         <div class="tt-tech-actions">
           ${unlocked
             ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-select-and-grid="${esc(b.id)}" ${capped ? "disabled" : ""}>
-                ${capped ? `已建上限 (${placedCnt}/${b.maxPerDistrict})` : "📐 選擇此藍圖前往格線建造"}
+                ${capped ? `已建上限 (${placedCnt}/${b.maxPerDistrict})` : "📐 前往格線建造"}
               </button>`
-            : `<span class="tt-tech-locked-hint">🔒 請先讓前置建築成功運作即可解鎖！</span>`}
+            : `<span class="tt-tech-locked-hint">🔒 需先運作前置建築</span>`}
         </div>
       </div>
     `;
@@ -883,31 +1036,39 @@ function renderTechTreeTab(p, te, district, dState) {
     </div>
   `).join("");
 
+  setDynamicRichTip("tp_tech_guide", {
+    icon: "🌳",
+    title: "三階分歧科技樹",
+    sections: [
+      { label: "🌱 一階基礎（1×）", items: ["建造門檻低，提供穩定保底稅收與原料循環"] },
+      { label: "⚙️ 二階分歧（2×–3×）", items: ["讓前置建築運作後解鎖，產出二階原料與打字強化 Buff"] },
+      { label: "👑 三階奇觀（5×+）", items: ["匯流雙支線解鎖，帶來全鎮稅收倍率、稱號與榮譽頭飾"] },
+    ],
+  });
+
   return `
-    <div class="tt-tp-banner is-golden">
-      <div class="tt-tp-banner-text">
-        <strong>🌳 三階分歧合成科技樹（一階保底 ➔ 二階支線分歧 ➔ 三階匯流奇觀）</strong><br/>
-        先蓋 <b>一階基礎建築</b>保底賺稅，再依喜好發展不同 <b>二階專業支線</b>產出二階產物，最後匯流解鎖 <b>三階神秘剪影終極地標</b>（全鎮稅收爆發＋榮譽頭飾）！
-      </div>
+    <div class="tt-tp-mode-bar is-build">
+      <span class="tt-sec-head-left">🌳 <b>三階分歧科技樹</b> ${renderTipBtn("tp_tech_guide", { label: "科技樹說明", compact: true })}</span>
+      <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-tab="grid">🗺️ 回格線</button>
     </div>
 
     <div class="tt-tech-tree">
       <section class="tt-tech-col">
-        <div class="tt-tech-col-head t1">🌱 一階基礎保底層（1× 穩定產稅）</div>
+        <div class="tt-tech-col-head t1">🌱 一階基礎</div>
         <div class="tt-tech-list">${t1.map((b) => renderNodeCard(b, false)).join("")}</div>
       </section>
 
       <div class="tt-tech-arrow" aria-hidden="true">➔</div>
 
       <section class="tt-tech-col">
-        <div class="tt-tech-col-head t2">⚙️ 二階分歧支線與強化（2×–3×）</div>
+        <div class="tt-tech-col-head t2">⚙️ 二階支線</div>
         ${t2GroupsHtml}
       </section>
 
       <div class="tt-tech-arrow" aria-hidden="true">➔</div>
 
       <section class="tt-tech-col">
-        <div class="tt-tech-col-head t3">👑 三階匯流終極地標（5×+ 奇觀）</div>
+        <div class="tt-tech-col-head t3">👑 三階奇觀</div>
         <div class="tt-tech-list">${t3.map((b) => renderNodeCard(b, true)).join("")}</div>
       </section>
     </div>
@@ -925,15 +1086,21 @@ function renderOverviewTab(p, te, district, dState, evalRes) {
 
   const renderMatCard = (m) => {
     const qty = te.materials?.[m.id] || 0;
-    const tip = m.encyclopediaConcept || "";
+    const tipId = setDynamicRichTip(`tp_mat_${m.id}`, {
+      icon: m.tier === 1 ? "🌱" : "⚙️",
+      title: m.name,
+      badge: m.tier === 1 ? "一階原料" : "二階產物",
+      kv: [{ k: "目前庫存", v: `${qty} 份` }, { k: "取得方式", v: m.tier === 1 ? "商店／競技場打字" : "二階工坊產出" }],
+      sections: m.encyclopediaConcept ? [{ label: "📘 學科小知識", text: m.encyclopediaConcept }] : [],
+    });
     return `
-      <div class="tt-tp-mat-card ${qty > 0 ? "has-stock" : ""}" title="${esc(tip)}">
+      <div class="tt-tp-mat-card ${qty > 0 ? "has-stock" : ""}">
         <img src="${esc(m.sprite)}" class="tt-tp-sprite" alt="${esc(m.name)}" />
         <div class="tt-tp-mat-info">
           <strong>${esc(m.name)}</strong>
-          <span class="tt-tp-mat-tier">${m.tier === 1 ? "一階原料・打字採集" : "二階產物・工坊合成"}</span>
-          ${tip ? `<span class="tt-tp-mat-tip">${esc(tip)}</span>` : ""}
+          <span class="tt-tp-mat-tier">${m.tier === 1 ? "一階原料" : "二階產物"}</span>
         </div>
+        ${renderTipBtn(tipId, { label: `查看 ${m.name} 說明`, compact: true })}
         <span class="tt-tp-mat-qty">×${qty}</span>
       </div>
     `;
@@ -948,59 +1115,70 @@ function renderOverviewTab(p, te, district, dState, evalRes) {
         <img src="${esc(def.sprite)}" class="tt-tp-sprite-sm" alt="${esc(def.name)}" />
         <div class="tt-tp-placed-meta">
           <strong>${esc(def.name)} <span class="tt-tp-star">★Lv.${res.level}</span></strong>
-          <span>${res.active ? `✅ 運作中・每回合稅收 +${res.tileCoins} 🪙（繁榮 +${res.tileProsperity}）` : `⚠️ ${esc(res.violations[0]?.message || "尚未滿足條件")}`}</span>
+          <span>${res.active ? `✅ +${res.tileCoins}🪙/回 · 繁榮+${res.tileProsperity}` : `⚠️ 停擺中`}</span>
         </div>
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-jump-cell="${esc(k)}">🗺️ 查看</button>
       </div>
     `;
   }).join("");
 
+  setDynamicRichTip("tp_tax_guide", {
+    icon: "📦",
+    title: "原料採集與自動收稅",
+    sections: [
+      { label: "🔥 每日黃金時段", items: [`每天前 ${DAILY_BOOST_ROUNDS} 局打字享 2 倍一階原料`, "領完後仍可 1× 無限打字採集與收稅"] },
+      { label: "💰 稅收結算", items: [`每完成一輪打字自動領取 +${evalRes.totalCoinsPerCycle} 🪙`, `累計已結算 ${te.stats?.taxCycles || 0} 回合（共 ${te.stats?.totalTaxCoins || 0} 🪙）`] },
+    ],
+  });
+
   return `
-    <div class="tt-tp-banner ${boostLeft > 0 ? "is-golden" : ""}">
-      <div class="tt-tp-banner-text">
-        ${boostLeft > 0
-          ? `<strong>🔥 每日黃金時段啟動中（剩 ${boostLeft} / ${DAILY_BOOST_ROUNDS} 局）</strong><br/>前往小鎮商店打字即可採集 <b>2 倍一階學科原料</b>，同時結算城鎮運作稅收 <b>+${evalRes.totalCoinsPerCycle} 🪙</b>！`
-          : `<strong>🌿 自由打字採集中</strong><br/>今日雙倍時段已領完，仍可無限打字採集 1 倍原料，並於每次結算領取城鎮稅收 <b>+${evalRes.totalCoinsPerCycle} 🪙</b>！`}
-      </div>
-      <div class="tt-tp-banner-kpi">
-        <span>累計結算</span>
-        <strong>${te.stats?.taxCycles || 0} 回合</strong>
-        <small>共收稅 ${te.stats?.totalTaxCoins || 0} 🪙</small>
-      </div>
+    <div class="tt-tp-mode-bar ${boostLeft > 0 ? "is-build" : ""}">
+      <span class="tt-sec-head-left">
+        ${boostLeft > 0 ? `🔥 <b>雙倍時段剩 ${boostLeft}/${DAILY_BOOST_ROUNDS} 局</b>` : "🌿 <b>自由打字 1× 採集</b>"}
+        · 收稅 <b>+${evalRes.totalCoinsPerCycle}🪙/回</b>
+        ${renderTipBtn("tp_tax_guide", { label: "原料與稅收說明", compact: true })}
+      </span>
+      <span class="tt-badge">累計 ${te.stats?.taxCycles || 0} 回・${te.stats?.totalTaxCoins || 0}🪙</span>
     </div>
 
-    <div class="tt-tp-sec-head">✨ 功能強化建築反饋狀態（蓋好即自動強化打字體驗！）</div>
+    <div class="tt-tp-sec-head">✨ 強化建築狀態</div>
     <div class="tt-tp-mat-grid">
       ${(() => {
         const bf = getActiveBuffs(p);
         const findBuffName = (type, fallback) => (district.buildings || []).find((b) => b.buff?.type === type)?.name || fallback;
         const cards = [
-          { icon: "🕰️", name: findBuffName("slow_timer", "紙雕鐘樓"), active: bf.slowTimer > 0, txt: bf.slowTimer > 0 ? `啟用中：限時挑戰倒數減緩 +${Math.round(bf.slowTimer * 100)}%` : "尚未建造（減緩委託／探險／吉古拉倒數）" },
-          { icon: "⚒️", name: findBuffName("combo_material", "鐵匠工坊"), active: bf.comboMaterial > 0, txt: bf.comboMaterial > 0 ? `啟用中：3連擊以上額外多採原料（倍率 +${Math.round(bf.comboMaterial * 100)}%）` : "尚未建造（連擊達 3 以上多採學科原料）" },
-          { icon: "📚", name: findBuffName("free_hint_charge", "智慧圖書館"), active: bf.freeHintEvery > 0, txt: bf.freeHintEvery > 0 ? `啟用中：充能進度 ${te.hintChargeProgress || 0}/${bf.freeHintEvery}（免費提示剩 ${te.freeHints || 0} 次）` : `尚未建造（每連對 5 題免費充能提示・目前剩 ${te.freeHints || 0} 次）` },
-          { icon: "🏦", name: findBuffName("perfect_interest", "小鎮金庫銀行"), active: bf.perfectInterest > 0, txt: bf.perfectInterest > 0 ? `啟用中：零失誤結算稅收利息 +${Math.round(bf.perfectInterest * 100)}%` : "尚未建造（零失誤打字結算加發稅收利息）" },
+          { id: "slow", icon: "🕰️", name: findBuffName("slow_timer", "紙雕鐘樓"), active: bf.slowTimer > 0, stat: bf.slowTimer > 0 ? `+${Math.round(bf.slowTimer * 100)}%` : "未建", detail: "延長限時委託、探險與吉古拉的倒數時間" },
+          { id: "combo", icon: "⚒️", name: findBuffName("combo_material", "鐵匠工坊"), active: bf.comboMaterial > 0, stat: bf.comboMaterial > 0 ? `+${Math.round(bf.comboMaterial * 100)}%` : "未建", detail: "打字達 3 連擊以上時額外多採集學科原料" },
+          { id: "hint", icon: "📚", name: findBuffName("free_hint_charge", "智慧圖書館"), active: bf.freeHintEvery > 0, stat: `剩 ${te.freeHints || 0} 次`, detail: `每連對 ${bf.freeHintEvery || 5} 題免費充能 1 次建築師提示（進度 ${te.hintChargeProgress || 0}/${bf.freeHintEvery || 5}）` },
+          { id: "bank", icon: "🏦", name: findBuffName("perfect_interest", "小鎮金庫銀行"), active: bf.perfectInterest > 0, stat: bf.perfectInterest > 0 ? `+${Math.round(bf.perfectInterest * 100)}%` : "未建", detail: "零失誤完成打字結算時加發城鎮稅收利息" },
         ];
-        return cards.map((c) => `
-          <div class="tt-tp-mat-card ${c.active ? "has-stock" : ""}">
-            <span style="font-size:1.5rem;">${c.icon}</span>
-            <div class="tt-tp-mat-info">
-              <strong>${c.name}</strong>
-              <span class="tt-tp-mat-tip">${c.txt}</span>
+        return cards.map((c) => {
+          const bTip = setDynamicRichTip(`tp_buff_${c.id}`, {
+            icon: c.icon,
+            title: c.name,
+            badge: c.active ? "運作強化中" : "尚未建造",
+            sections: [{ label: "✨ 強化效果", text: c.detail }],
+          });
+          return `
+            <div class="tt-tp-mat-card ${c.active ? "has-stock" : ""}">
+              <span style="font-size:1.35rem;">${c.icon}</span>
+              <div class="tt-tp-mat-info"><strong>${esc(c.name)}</strong></div>
+              ${renderTipBtn(bTip, { label: `${c.name}效果說明`, compact: true })}
+              <span class="tt-badge">${esc(c.stat)}</span>
             </div>
-            <span class="tt-badge">${c.active ? "已啟用" : "未建造"}</span>
-          </div>
-        `).join("");
+          `;
+        }).join("");
       })()}
     </div>
 
-    <div class="tt-tp-sec-head">🌱 一階學科原料庫存（走進商店打字採集）</div>
+    <div class="tt-tp-sec-head">🌱 一階原料</div>
     <div class="tt-tp-mat-grid">${t1Mats.map(renderMatCard).join("")}</div>
 
-    <div class="tt-tp-sec-head">⚙️ 二階合成產物庫存（運作中工坊自動產出）</div>
+    <div class="tt-tp-sec-head">⚙️ 二階產物</div>
     <div class="tt-tp-mat-grid">${t2Mats.map(renderMatCard).join("")}</div>
 
-    <div class="tt-tp-sec-head">🏘️ 城鎮運作產線明細（總倍率 ×${evalRes.globalYieldMult}）</div>
-    <div class="tt-tp-placed-list">${placedList || '<p class="muted">尚未建造核心建築喔！</p>'}</div>
+    <div class="tt-tp-sec-head">🏘️ 運作產線明細（總倍率 ×${evalRes.globalYieldMult}）</div>
+    <div class="tt-tp-placed-list">${placedList || '<p class="muted">尚未建造建築</p>'}</div>
   `;
 }
 
@@ -1054,17 +1232,20 @@ function renderBarterTab(p, te, district) {
       : `🔒 需先讓產出「${getDef.name}」的二階工坊運作後才可兌換`)
     : "請選擇兩種不同的原料";
 
-  return `
-    <div class="tt-tp-banner">
-      <img src="assets/district_sprites/icon_barter.webp" class="tt-tp-sprite-md" alt="" />
-      <div class="tt-tp-banner-text">
-        <strong>🧺 市集以物易物（防卡關潤滑劑）</strong><br/>
-        缺料時可用 <b>2 份多餘原料免金幣換 1 份缺料</b>，或用城鎮稅收金幣救急補料（二階產物需先讓對應工坊運作解鎖）。
-      </div>
-    </div>
+  setDynamicRichTip("tp_barter_guide", {
+    icon: "🧺",
+    title: "市集兌換規則",
+    sections: [
+      { label: "🔄 免金幣換料比例", items: ["同階交換：2 換 1", "一階換二階：5 換 1", "二階換一階：1 換 2（降階）"] },
+      { label: "🔒 二階產物門禁", items: ["二階產物須先讓對應二階工坊成功運作才會開放市集補料"] },
+    ],
+  });
 
+  return `
     <div class="tt-tp-swap-box">
-      <div class="tt-tp-sec-head" style="margin-top:0;">🔄 免金幣以物易物（同階 2 換 1｜一階換二階 5 換 1｜二階換一階 1 換 2）</div>
+      <div class="tt-sec-head-row" style="margin-bottom:8px;">
+        <span class="tt-tp-sec-head tt-sec-head-left" style="margin:0;">🔄 免金幣以物易物 ${renderTipBtn("tp_barter_guide", { label: "市集換料規則", compact: true })}</span>
+      </div>
       <div class="tt-tp-swap-row">
         <label>交出：
           <select id="selBarterGive" class="tt-pop-select" data-tp-swap-give>${optsGive}</select>
@@ -1073,12 +1254,12 @@ function renderBarterTab(p, te, district) {
         <label>換取：
           <select id="selBarterGet" class="tt-pop-select" data-tp-swap-get>${optsGet}</select>
         </label>
-        <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-do-swap ${getUnlocked && giveDef && getDef && giveDef.id !== getDef.id ? "" : "disabled"}>立即交換</button>
+        <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-do-swap ${getUnlocked && giveDef && getDef && giveDef.id !== getDef.id ? "" : "disabled"}>交換</button>
       </div>
       <div class="tt-tp-swap-preview ${swapRate.isDowngrade ? "is-warn" : ""}">${esc(swapPreview)}</div>
     </div>
 
-    <div class="tt-tp-sec-head">🪙 金幣救急補料（目前持有 ${p.coins || 0} 🪙）</div>
+    <div class="tt-tp-sec-head">🪙 金幣救急補料（持有 ${p.coins || 0} 🪙）</div>
     <div class="tt-tp-barter-grid">${buyCards}</div>
   `;
 }
@@ -1118,7 +1299,7 @@ function renderToolsTab(p, te, district, dState, evalRes) {
       <div class="tt-tp-tool-card ${isPickingDest ? "is-selected" : ""}">
         <img src="${esc(def.sprite)}" class="tt-tp-sprite-sm" alt="${esc(def.name)}" />
         <div class="tt-tp-tool-meta">
-          <strong>${esc(def.name)} ★Lv.${res.level} <small>（第 ${res.r + 1} 列第 ${res.c + 1} 欄）</small></strong>
+          <strong>${esc(def.name)} ★Lv.${res.level} <small>${fmtCoord(district, res.r, res.c)}</small></strong>
           <span>${res.active ? `✅ 運作中 (+${res.tileCoins}🪙)` : `⚠️ ${esc(res.violations[0]?.message || "停擺中")}`}</span>
         </div>
         <div class="tt-tp-tool-actions">
@@ -1136,7 +1317,7 @@ function renderToolsTab(p, te, district, dState, evalRes) {
           <div class="tt-tp-spot-chips">
             ${emptySpots.map((sp) => `
               <button type="button" class="tt-tp-spot-chip" data-tp-reloc-to="${sp.r},${sp.c}">
-                (${sp.r + 1},${sp.c + 1}) ${esc(sp.terrain)}
+                ${fmtCoord(district, sp.r, sp.c)} ${esc(sp.terrain)}
               </button>
             `).join("") || "<em>目前沒有空地，可先拆除或開墾迷霧土地</em>"}
           </div>
@@ -1145,14 +1326,26 @@ function renderToolsTab(p, te, district, dState, evalRes) {
     `;
   }).join("");
 
+  setDynamicRichTip("tp_hint_guide", {
+    icon: "🧭",
+    title: "建築師提示",
+    sections: [
+      { label: "✨ 功能說明", items: ["自動計算所選建築的最佳合規落點，並在 7×7 格線上發光標記", "優先消耗「智慧圖書館」免費提示充能"] },
+    ],
+  });
+  setDynamicRichTip("tp_bulldoze_guide", {
+    icon: "🚜",
+    title: "搬遷與拆屋規則",
+    sections: [
+      { label: "🚜 搬遷", items: [`保留原本建築星級（${isAdmin ? "管理員免費" : `${RELOCATE_FEE_COINS} 🪙`}）`] },
+      { label: "🧱 拆除退料", items: ["退還 50% 建造原料", "至少會保留最後 1 棟運作建築，避免稅收歸零"] },
+    ],
+  });
+
   return `
     <div class="tt-tp-hint-panel">
-      <div class="tt-tp-banner" style="margin-bottom:8px;">
-        <img src="assets/district_sprites/icon_architect.webp" class="tt-tp-sprite-md" alt="" />
-        <div class="tt-tp-banner-text">
-          <strong>🧭 建築師提示（零挫折落點建議）</strong><br/>
-          不確定某棟建築要蓋在哪格最賺、或怎麼符合學科規則嗎？讓紙雕建築師直接幫你算出最佳落點，並在 7×7 格線上發光標記！
-        </div>
+      <div class="tt-sec-head-row" style="margin-bottom:8px;">
+        <span class="tt-tp-sec-head tt-sec-head-left" style="margin:0;">🧭 建築師落點提示 ${renderTipBtn("tp_hint_guide", { label: "建築師提示說明", compact: true })}</span>
       </div>
       <div class="tt-tp-swap-row">
         <select class="tt-pop-select" data-tp-hint-bld>
@@ -1163,16 +1356,17 @@ function renderToolsTab(p, te, district, dState, evalRes) {
       ${_lastArchitectHint ? `
         <div class="tt-tp-hint-result" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
           <span>${esc(_lastArchitectHint.reason)}</span>
-          ${_lastArchitectHint.key ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-jump-cell="${esc(_lastArchitectHint.key)}">🗺️ 前往格線查看發光位置</button>` : ""}
+          ${_lastArchitectHint.key ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-jump-cell="${esc(_lastArchitectHint.key)}">🗺️ 前往格線</button>` : ""}
         </div>
       ` : ""}
     </div>
 
-    <div class="tt-tp-sec-head" style="display:flex;align-items:center;gap:6px;">
-      <img src="assets/district_sprites/icon_bulldozer.webp" style="width:24px;height:24px;" alt="" />
-      <span>推土機搬遷與拆屋重蓋（搬遷保留星級・拆除退還 50% 原料）</span>
+    <div class="tt-tp-sec-head tt-sec-head-left">
+      <img src="assets/district_sprites/icon_bulldozer.webp" style="width:22px;height:22px;" alt="" />
+      <span>推土機搬遷與拆除</span>
+      ${renderTipBtn("tp_bulldoze_guide", { label: "搬遷與拆除規則", compact: true })}
     </div>
-    <div class="tt-tp-placed-list">${placedRows || '<p class="muted">目前還沒有建築可以調整喔！</p>'}</div>
+    <div class="tt-tp-placed-list">${placedRows || '<p class="muted">目前沒有可調整的建築</p>'}</div>
   `;
 }
 

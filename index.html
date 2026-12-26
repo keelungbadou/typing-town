@@ -96,15 +96,15 @@
       <button type="button" id="btnExitVisit" class="tt-btn-primary tt-btn-sm">↩ 回到我的小鎮</button>
     </div>
 
-    <!-- 3D Knowledge District Top Navigation Pill (flex-flow row below HUD & Visit Banner, zero overlap on all viewports!) -->
+    <!-- 3D Knowledge District Top Navigation Pill (single-line compact bar + structured ? tooltip!) -->
     <div id="districtViewBar" class="tt-dist-view-wrap hidden" role="navigation" aria-label="3D 知識分鎮導覽">
       <div class="tt-pill tt-dist-view-bar">
-        <button type="button" id="btnDistPrev" class="tt-dist-nav-arrow" title="前往左側指標城鎮" aria-label="前往左側指標城鎮">◀</button>
+        <button type="button" id="btnDistPrev" class="tt-dist-nav-arrow" title="前往左側城鎮" aria-label="前往左側城鎮">◀</button>
         <div class="tt-dist-view-info">
           <strong id="distViewTitle">🌿 翡翠生態鎮</strong>
-          <small id="distViewSub">點選 3D 地塊或按 Enter 直接規劃</small>
         </div>
-        <button type="button" id="btnDistNext" class="tt-dist-nav-arrow" title="前往右側指標城鎮" aria-label="前往右側指標城鎮">▶</button>
+        <button type="button" id="btnDistHelp" class="tt-info-btn is-compact" data-tt-tip="tt_dist_3d_guide" aria-label="3D 城鎮操作說明" title="查看操作說明">?</button>
+        <button type="button" id="btnDistNext" class="tt-dist-nav-arrow" title="前往右側城鎮" aria-label="前往右側城鎮">▶</button>
         <button type="button" id="btnDistBackPlaza" class="tt-btn-primary tt-btn-sm">🏡 回主小鎮</button>
       </div>
     </div>
