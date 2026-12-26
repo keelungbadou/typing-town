@@ -1874,6 +1874,12 @@ function syncVisitBannerText() {
 function openPlannerGuarded(tab = "overview", opts = {}) {
   if (visitingPlayer) { showToast("👀 參訪同學小鎮時無法開啟自己的城鎮中心喔！"); return; }
   if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能開啟城鎮中心！"); return; }
+  if (profile && active3DWorldView && active3DWorldView !== "plaza" && getDistrictExact(active3DWorldView)) {
+    const te = ensureTownEngineDefaults(profile);
+    if (profile.role === "admin" || (te.unlockedDistricts || []).includes(active3DWorldView)) {
+      te.activeDistrictId = active3DWorldView;
+    }
+  }
   closeAllFloatingPanels("townPlannerModal");
   openTownPlannerModal(tab, opts);
 }
@@ -2207,7 +2213,7 @@ async function mountTown(visitTown = null) {
     playerUid: isVisiting ? visitTown.uid : profile.uid,
     readOnly: isVisiting,
     keepOnlyCoreBuildings: keepOnlyCore,
-    hideRentBuildingsInEditor: true,
+    hideRentBuildingsInEditor: false,
     onOpenTownPlanner: isVisiting ? null : (tab = "overview") => openPlannerGuarded(tab || "overview"),
     districtSceneryEdits: townSettings?.districtSceneryEdits || getCachedTownSettings()?.districtSceneryEdits || {},
     onSaveDistrictScenery: isAdmin ? async (did, edits) => {

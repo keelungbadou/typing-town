@@ -4,11 +4,14 @@
 
 import {
   DAILY_BOOST_ROUNDS,
+  DISTRICT_ORDER,
   HONOR_COSMETICS,
   TITLES_CATALOG,
   loadAllDistricts,
   ensureTownEngineDefaults,
   getActiveDistrictAndState,
+  getDistrictExact,
+  unlockOrSwitchDistrict,
   getMaterialDef,
   checkBuildingUnlocked,
   isMaterialUnlockedForBarter,
@@ -249,7 +252,16 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   const titleEl = document.getElementById("townPlannerTitle");
   clearDynamicRichTips("tp_");
   if (titleEl) {
-    titleEl.innerHTML = `<img src="${esc(district.emblemSprite || "assets/district_sprites/world_eco.webp")}" class="tt-tp-title-ico" alt="" /> ${esc(district.districtName)}`;
+    const isAdmin = p.role === "admin";
+    const cycleList = DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)));
+    const canCycle = cycleList.length > 1;
+    const prevBtn = canCycle
+      ? `<button type="button" class="tt-tp-dist-tri" data-tp-cycle-dist="-1" aria-label="切換上一個城鎮" title="切換上一個城鎮">◀</button>`
+      : "";
+    const nextBtn = canCycle
+      ? `<button type="button" class="tt-tp-dist-tri" data-tp-cycle-dist="1" aria-label="切換下一個城鎮" title="切換下一個城鎮">▶</button>`
+      : "";
+    titleEl.innerHTML = `${prevBtn}<span class="tt-tp-title-inner"><img src="${esc(district.emblemSprite || "assets/district_sprites/world_eco.webp")}" class="tt-tp-title-ico" alt="" />${esc(district.districtName)}</span>${nextBtn}`;
   }
 
   const unlockedLandCount = Object.keys(dState.unlockedCells || {}).filter((k) => {
@@ -890,6 +902,32 @@ async function onModalClick(e) {
       renderTownPlanner();
     } finally {
       _busy = false;
+    }
+    return;
+  }
+
+  const cycleBtn = e.target.closest("[data-tp-cycle-dist]");
+  if (cycleBtn) {
+    const dir = Number(cycleBtn.dataset.tpCycleDist || 1);
+    const te = ensureTownEngineDefaults(p);
+    const isAdmin = p.role === "admin";
+    const cycleList = DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)));
+    if (cycleList.length > 1) {
+      const curIdx = Math.max(0, cycleList.indexOf(te.activeDistrictId));
+      const nextId = cycleList[(curIdx + dir + cycleList.length) % cycleList.length];
+      _busy = true;
+      try {
+        const res = unlockOrSwitchDistrict(p, nextId);
+        if (res.ok) {
+          _ctx?.onBeforeTabSwitch?.();
+          await _ctx.saveProfile(p);
+          _ctx.renderHud();
+          renderHudTownPill();
+          renderTownPlanner();
+        }
+      } finally {
+        _busy = false;
+      }
     }
     return;
   }

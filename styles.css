@@ -9680,6 +9680,45 @@ body.zhuyin-on.tt-body .tt-tc-rail-lbl {
   cursor: pointer;
   transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
 }
+/* === Town Center Title Triangle Switchers === */
+#townPlannerTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.tt-tp-title-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.tt-tp-dist-tri {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(154, 128, 96, 0.36);
+  background: rgba(255, 253, 248, 0.94);
+  color: #3e2d1b;
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+.tt-tp-dist-tri:hover {
+  background: #e9f5ee;
+  border-color: #2d765a;
+  color: #1c4e3b;
+  transform: scale(1.06);
+}
+body.zhuyin-on.tt-body .tt-tp-dist-tri {
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+}
 .tt-wm-card.is-clickable:hover {
   transform: translateY(-2px);
   border-color: #2d765a;
