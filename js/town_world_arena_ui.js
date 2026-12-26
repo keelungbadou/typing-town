@@ -253,9 +253,39 @@ export function renderWorldMapTab(p, te) {
     `;
   }).join("");
 
+  const ps = _ctxRef?.getPlazaSummary?.() || {};
+  const plazaTip = setDynamicRichTip("wm_dist_plaza", {
+    icon: "🏡",
+    title: "紙雕主小鎮",
+    badge: "冒險主基地",
+    sections: [
+      { label: "✨ 核心機能", items: ["市政廳、麵包店、書局、郵局、車站與農田皆在此", "打字完成商店與農田任務可採集學科原料"] },
+    ],
+  });
+  const plazaCardHtml = `
+    <div class="tt-wm-card is-unlocked is-clickable" data-tp-walk-3d="plaza" role="button" tabindex="0" data-tt-tip="${plazaTip}">
+      <div class="tt-wm-card-top">
+        <div class="tt-wm-island-wrap" style="display:flex;align-items:center;justify-content:center;font-size:2.4rem;">🏡</div>
+        <div class="tt-wm-card-head">
+          <div class="tt-wm-title-row">
+            <h4 class="tt-sec-head-left">紙雕主小鎮</h4>
+            <span class="tt-badge is-ok">✅ 主基地</span>
+          </div>
+          <div class="tt-wm-rule-pill">日常打字・農田・商店街</div>
+        </div>
+      </div>
+      <div class="tt-wm-metrics">
+        <div class="tt-wm-metric"><span>🏘️ 商店</span><b>${(ps.buildings || []).length}間</b></div>
+        <div class="tt-wm-metric"><span>🌾 待收</span><b>${ps.readyCrops || 0}塊</b></div>
+        <div class="tt-wm-metric"><span>💡 燈具</span><b>${ps.lamps || 0}盞</b></div>
+        <div class="tt-wm-metric"><span>⚡ 能量</span><b>${ps.energy ?? p?.energy ?? 0}</b></div>
+      </div>
+    </div>
+  `;
+
   return `
     <div class="tt-wm-grid">
-      ${cardsHtml || `<div class="tt-tp-empty">分鎮資料載入中…</div>`}
+      ${plazaCardHtml}${cardsHtml || `<div class="tt-tp-empty">分鎮資料載入中…</div>`}
     </div>
   `;
 }
