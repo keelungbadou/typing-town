@@ -42,7 +42,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="紙雕小鎮" />
-  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -57,10 +57,9 @@
     }
   </script>
   <link rel="preload" href="papercraft_plaza.js" as="script" />
-  <link rel="preload" href="js/default_plaza_scene.json" as="fetch" crossorigin />
-  <link rel="preload" href="questions/shared/paired_edu.json" as="fetch" crossorigin />
-  <link rel="preload" href="questions/shared/town_prompts.json" as="fetch" crossorigin />
-  <link rel="preload" href="questions/shared/zh_practice.json" as="fetch" crossorigin />
+  <link rel="preload" href="questions/shared/paired_edu.json" as="fetch" crossorigin="use-credentials" />
+  <link rel="preload" href="questions/shared/town_prompts.json" as="fetch" crossorigin="use-credentials" />
+  <link rel="preload" href="questions/shared/zh_practice.json" as="fetch" crossorigin="use-credentials" />
   <link rel="modulepreload" href="vendor/three/three.module.js" />
   <link rel="modulepreload" href="vendor/three/three.core.js" />
   <link rel="modulepreload" href="js/main.js" />

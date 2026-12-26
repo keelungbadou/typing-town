@@ -151,6 +151,7 @@ export async function getCurrentSessionProfile() {
 }
 
 export async function loginWithEmail(email, password) {
+  let backendMissingConfig = false;
   try {
     const resp = await fetch("/api/auth", {
       method: "POST",
@@ -158,6 +159,16 @@ export async function loginWithEmail(email, password) {
       credentials: "same-origin",
       body: JSON.stringify({ action: "login", email, password }),
     });
+    const ct = String(resp.headers.get("content-type") || "");
+    if (!ct.includes("application/json")) {
+      if (resp.status === 404) {
+        throw new Error("登入服務無回應（404）：請確認網址與 Vercel 部署狀態是否正確。");
+      }
+      if (resp.status === 401 || resp.status === 403 || resp.redirected) {
+        throw new Error("預覽網址受 Vercel 驗證保護，請先重新整理頁面完成 Vercel 驗證後再登入。");
+      }
+      throw new Error(`登入伺服器回應異常（HTTP ${resp.status}），請稍後再試。`);
+    }
     const json = await resp.json();
     if (json.ok && json.user) {
       _backendConfigured = Boolean(json.configured);
@@ -165,7 +176,11 @@ export async function loginWithEmail(email, password) {
       writeLocal(LOCAL_PROFILE_KEY, json.user);
       return json.user;
     }
-    if (!json.fallback) throw new Error(json.error || "帳號或密碼錯誤");
+    if (json.error === "FIREBASE_NOT_CONFIGURED") {
+      backendMissingConfig = true;
+    } else if (!json.fallback) {
+      throw new Error(json.error || "帳號或密碼錯誤");
+    }
   } catch (err) {
     if (err && !/Failed to fetch|NetworkError/i.test(String(err.message))) throw err;
   }
@@ -173,7 +188,12 @@ export async function loginWithEmail(email, password) {
   // LocalStorage fallback
   const users = readLocal(LOCAL_USERS_KEY, {});
   const rec = users[String(email).toLowerCase()];
-  if (!rec || rec.password !== password) throw new Error("帳號或密碼錯誤");
+  if (!rec || rec.password !== password) {
+    if (backendMissingConfig && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)) {
+      throw new Error("此預覽環境尚未套用 Firebase 環境變數（請到 Vercel Settings → Environment Variables 勾選 Preview 範圍後重新部署）。");
+    }
+    throw new Error("帳號或密碼錯誤");
+  }
   if (rec.profile?.status === "pending") throw new Error("此帳號正在等待管理員核准，請稍後再試。");
   if (rec.profile?.status === "rejected") throw new Error("此帳號已被停用，請洽管理員。");
   markTabSessionAlive(true);
@@ -189,6 +209,10 @@ export async function registerWithEmail(email, password, displayName) {
       credentials: "same-origin",
       body: JSON.stringify({ action: "register", email, password, displayName }),
     });
+    const ct = String(resp.headers.get("content-type") || "");
+    if (!ct.includes("application/json")) {
+      throw new Error(`註冊服務回應異常（HTTP ${resp.status}），請重新整理頁面後再試。`);
+    }
     const json = await resp.json();
     if (json.ok && json.pending) {
       return { pending: true, message: json.message || "註冊成功，請等待管理員核准！" };

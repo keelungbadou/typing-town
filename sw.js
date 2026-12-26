@@ -1,12 +1,13 @@
 // 《紙雕小鎮：打字物語》輕量 PWA Service Worker
 // 策略：/api/* 一律走網路；圖片/字型/vendor/three 獨立長效快取；HTML 網路優先；JS/CSS/JSON 採 stale-while-revalidate（先秒開快取、背景更新）
-const CACHE_NAME = "typing-town-app-v193";
+const CACHE_NAME = "typing-town-app-v194";
 const STATIC_CACHE = "typing-town-static-v3";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./styles.css",
-  "./manifest.webmanifest",
+  "./reference/extracted/theme_tokens.css",
+  "./reference/extracted/leaderboard_plaza_styles.css",
   "./js/default_plaza_scene.json",
   "./js/districts/science_ecosystem_v1.json",
   "./js/districts/english_harbor_v1.json",
@@ -50,6 +51,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.endsWith("/manifest.webmanifest")) return;
 
   const isHeavyStatic = url.pathname.startsWith("/assets/")
     || url.pathname.startsWith("/vendor/three/")
@@ -101,7 +103,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(req)
       .then((resp) => {
-        if (resp && resp.status === 200) {
+        if (resp && resp.status === 200 && !resp.redirected) {
           const copy = resp.clone();
           caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
         }
