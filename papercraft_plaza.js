@@ -8424,6 +8424,12 @@
           const baseX = myDoll ? myDoll.root.position.x + 4.5 : 52;
           const baseZ = myDoll ? myDoll.root.position.z : 12;
           if (!isPlazaAdmin) {
+            const MAX_PERSONAL_SCENERY = 60;
+            const curPersonal = district3d?.getPersonalScenery?.(activeWorldView) || [];
+            if (curPersonal.length >= MAX_PERSONAL_SCENERY) {
+              setEdFb(`🌲 此分鎮個人裝飾已達上限（${MAX_PERSONAL_SCENERY}/${MAX_PERSONAL_SCENERY}），可先刪除部分舊裝飾（退 50%）再購買喔！`, true);
+              return;
+            }
             if (typeof opts.onDistrictSceneryCharge === "function") {
               const charged = opts.onDistrictSceneryCharge(activeWorldView, { kind, type, price });
               if (!charged?.ok) {

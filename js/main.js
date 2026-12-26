@@ -1910,7 +1910,7 @@ function getEnrichedDistrictSnapshot(targetProf, districtId, { readOnly = false 
   const te = targetProf?.townEngine || null;
   const isAdmin = !readOnly && targetProf?.role === "admin";
   const bMap = snap.district ? getBuildingMap(snap.district) : {};
-  const starMultTable = [1.0, 1.35, 1.75, 2.2, 2.8];
+  const starMultTable = [1.0, 1.25, 1.5, 1.8, 2.1];
   const upgradeCosts = {};
   if (snap.district && snap.dState?.placed) {
     for (const [k, cell] of Object.entries(snap.dState.placed)) {
@@ -1926,7 +1926,7 @@ function getEnrichedDistrictSnapshot(targetProf, districtId, { readOnly = false 
           coins: isAdmin ? 0 : up.coins,
           mats: isAdmin ? {} : (up.mats || {}),
           rawMats: up.mats || {},
-          nextMult: starMultTable[up.nextLv - 1] || 2.8,
+          nextMult: starMultTable[up.nextLv - 1] || 2.1,
         };
       }
     }

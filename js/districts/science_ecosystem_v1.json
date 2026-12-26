@@ -5,11 +5,25 @@
   "subject": "science",
   "themeColor": "#2d765a",
   "emblemSprite": "assets/district_sprites/world_eco.webp",
-  "unlockRequirement": { "coins": 0, "prevDistrictProsperity": 0 },
+  "unlockRequirement": {
+    "coins": 0,
+    "prevDistrictProsperity": 0
+  },
   "gridCols": 9,
   "gridRows": 6,
-  "initialUnlocked": { "minRow": 1, "maxRow": 4, "minCol": 3, "maxCol": 6 },
-  "fogUnlockCost": { "baseCoins": 35, "stepCoins": 15, "tier2MaterialId": "prod_wool", "tier2ThresholdUnlocked": 20 },
+  "initialUnlocked": {
+    "minRow": 1,
+    "maxRow": 4,
+    "minCol": 3,
+    "maxCol": 6
+  },
+  "fogUnlockCost": {
+    "baseCoins": 35,
+    "stepCoins": 6,
+    "tier2MaterialId": "prod_wool",
+    "tier2ThresholdUnlocked": 20,
+    "maxCoins": 150
+  },
   "tagLabels": {
     "producer": "生產者（草地／花圃）",
     "water": "水源（溪流／泉眼／濕地）",
@@ -20,19 +34,107 @@
     "polluter": "排煙設施（鐵匠工坊）"
   },
   "terrainMeta": {
-    "plain":    { "name": "肥沃平地", "icon": "🌿", "tag": "plain", "desc": "適合建置草地與基礎設施" },
-    "river":    { "name": "清澈溪流", "icon": "🌊", "tag": "river", "desc": "相鄰建築享有水源與水力條件" },
-    "highland": { "name": "清風高地", "icon": "⛰️", "tag": "highland", "desc": "稀有高地地形！風力發電最佳選址（迷霧解鎖）", "rare": true },
-    "coast":    { "name": "翡翠海岸", "icon": "🏖️", "tag": "coast", "desc": "稀有海岸地形！海風充沛適合風力發電，生態與觀光繁榮度 +20%", "rare": true },
-    "mineral":  { "name": "水晶礦脈", "icon": "💎", "tag": "mineral", "desc": "稀有礦脈地形！工坊稅收 +25%", "rare": true }
+    "plain": {
+      "name": "肥沃平地",
+      "icon": "🌿",
+      "tag": "plain",
+      "desc": "適合建置草地與基礎設施"
+    },
+    "river": {
+      "name": "清澈溪流",
+      "icon": "🌊",
+      "tag": "river",
+      "desc": "相鄰建築享有水源與水力條件"
+    },
+    "highland": {
+      "name": "清風高地",
+      "icon": "⛰️",
+      "tag": "highland",
+      "desc": "稀有高地地形！風力發電最佳選址（迷霧解鎖）",
+      "rare": true
+    },
+    "coast": {
+      "name": "翡翠海岸",
+      "icon": "🏖️",
+      "tag": "coast",
+      "desc": "稀有海岸地形！海風充沛適合風力發電，生態與觀光繁榮度 +20%",
+      "rare": true
+    },
+    "mineral": {
+      "name": "水晶礦脈",
+      "icon": "💎",
+      "tag": "mineral",
+      "desc": "稀有礦脈地形！工坊稅收 +25%",
+      "rare": true
+    }
   },
   "terrainMap": [
-    ["highland", "highland", "plain", "plain", "river", "plain", "plain", "coast",    "coast"],
-    ["highland", "plain",    "plain", "plain", "river", "plain", "plain", "mineral",  "coast"],
-    ["plain",    "plain",    "plain", "plain", "river", "plain", "plain", "mineral",  "plain"],
-    ["plain",    "river",    "plain", "plain", "plain", "plain", "plain", "plain",    "plain"],
-    ["plain",    "river",    "plain", "plain", "plain", "plain", "plain", "highland", "highland"],
-    ["coast",    "coast",    "plain", "plain", "mineral", "plain", "plain", "highland", "highland"]
+    [
+      "highland",
+      "highland",
+      "plain",
+      "plain",
+      "river",
+      "plain",
+      "plain",
+      "coast",
+      "coast"
+    ],
+    [
+      "highland",
+      "plain",
+      "plain",
+      "plain",
+      "river",
+      "plain",
+      "plain",
+      "mineral",
+      "coast"
+    ],
+    [
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "river",
+      "plain",
+      "plain",
+      "mineral",
+      "plain"
+    ],
+    [
+      "plain",
+      "river",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain"
+    ],
+    [
+      "plain",
+      "river",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "highland",
+      "highland"
+    ],
+    [
+      "coast",
+      "coast",
+      "plain",
+      "plain",
+      "mineral",
+      "plain",
+      "plain",
+      "highland",
+      "highland"
+    ]
   ],
   "materials": [
     {
@@ -41,10 +143,25 @@
       "tier": 1,
       "typingPrompt": "光合作用",
       "promptsByGrade": {
-        "3": ["光合作用", "種子發芽", "植物生長", "陽光空氣水"],
-        "4": ["光合作用製造養分", "葉綠體吸收陽光", "植物是生產者"],
-        "5": ["植物行光合作用釋放氧氣", "生產者是食物鏈的起點"],
-        "6": ["綠色植物透過葉綠體行光合作用", "生態系能量由生產者開始流動"]
+        "3": [
+          "光合作用",
+          "種子發芽",
+          "植物生長",
+          "陽光空氣水"
+        ],
+        "4": [
+          "光合作用製造養分",
+          "葉綠體吸收陽光",
+          "植物是生產者"
+        ],
+        "5": [
+          "植物行光合作用釋放氧氣",
+          "生產者是食物鏈的起點"
+        ],
+        "6": [
+          "綠色植物透過葉綠體行光合作用",
+          "生態系能量由生產者開始流動"
+        ]
       },
       "tag": "producer",
       "sprite": "assets/district_sprites/mat_grass.webp",
@@ -57,10 +174,25 @@
       "tier": 1,
       "typingPrompt": "水循環",
       "promptsByGrade": {
-        "3": ["水循環", "清澈溪水", "節約用水", "雨水滋潤"],
-        "4": ["蒸發凝結成雲朵", "水循環維持生命", "保護河流不污染"],
-        "5": ["水蒸氣遇冷凝結成雲再降下雨水", "濕地能自然過濾淨化水源"],
-        "6": ["太陽熱能驅動地球水循環", "水資源保育與生態平衡息息相關"]
+        "3": [
+          "水循環",
+          "清澈溪水",
+          "節約用水",
+          "雨水滋潤"
+        ],
+        "4": [
+          "蒸發凝結成雲朵",
+          "水循環維持生命",
+          "保護河流不污染"
+        ],
+        "5": [
+          "水蒸氣遇冷凝結成雲再降下雨水",
+          "濕地能自然過濾淨化水源"
+        ],
+        "6": [
+          "太陽熱能驅動地球水循環",
+          "水資源保育與生態平衡息息相關"
+        ]
       },
       "tag": "water",
       "sprite": "assets/district_sprites/mat_water.webp",
@@ -73,10 +205,25 @@
       "tier": 1,
       "typingPrompt": "風力發電",
       "promptsByGrade": {
-        "3": ["風力發電", "清涼微風", "潔淨空氣", "風車轉動"],
-        "4": ["空氣流動形成風", "再生能源無污染", "高地風勢最穩定"],
-        "5": ["冷熱空氣對流產生自然風力", "風力發電能減少二氧化碳排放"],
-        "6": ["氣壓差驅動大氣流動形成風能", "高地與海岸是風力發電的理想選址"]
+        "3": [
+          "風力發電",
+          "清涼微風",
+          "潔淨空氣",
+          "風車轉動"
+        ],
+        "4": [
+          "空氣流動形成風",
+          "再生能源無污染",
+          "高地風勢最穩定"
+        ],
+        "5": [
+          "冷熱空氣對流產生自然風力",
+          "風力發電能減少二氧化碳排放"
+        ],
+        "6": [
+          "氣壓差驅動大氣流動形成風能",
+          "高地與海岸是風力發電的理想選址"
+        ]
       },
       "tag": "wind",
       "sprite": "assets/district_sprites/mat_wind.webp",
@@ -89,10 +236,25 @@
       "tier": 1,
       "typingPrompt": "太陽能",
       "promptsByGrade": {
-        "3": ["太陽能", "溫暖陽光", "節能減碳", "明亮光線"],
-        "4": ["太陽提供光與熱", "綠能守護地球村", "陽光幫植物長大"],
-        "5": ["太陽能板將光能轉換成電能", "永續能源讓城鎮充滿活力"],
-        "6": ["太陽能是地球多數生態與再生能源的源頭", "多元綠能互補可穩定城鎮供電"]
+        "3": [
+          "太陽能",
+          "溫暖陽光",
+          "節能減碳",
+          "明亮光線"
+        ],
+        "4": [
+          "太陽提供光與熱",
+          "綠能守護地球村",
+          "陽光幫植物長大"
+        ],
+        "5": [
+          "太陽能板將光能轉換成電能",
+          "永續能源讓城鎮充滿活力"
+        ],
+        "6": [
+          "太陽能是地球多數生態與再生能源的源頭",
+          "多元綠能互補可穩定城鎮供電"
+        ]
       },
       "tag": "solar",
       "sprite": "assets/district_sprites/mat_sun.webp",
@@ -134,8 +296,12 @@
       "tier": 1,
       "branch": "core",
       "maxLevel": 5,
-      "costMaterials": { "mat_grass": 2 },
-      "tags": ["producer"],
+      "costMaterials": {
+        "mat_grass": 2
+      },
+      "tags": [
+        "producer"
+      ],
       "sprite": "assets/district_sprites/bld_meadow.webp",
       "desc": "基礎生產者，行光合作用提供生態牧場食物來源，獨立穩定產稅（1x）。",
       "rules": [],
@@ -151,8 +317,12 @@
       "tier": 1,
       "branch": "core",
       "maxLevel": 5,
-      "costMaterials": { "mat_water": 2 },
-      "tags": ["water"],
+      "costMaterials": {
+        "mat_water": 2
+      },
+      "tags": [
+        "water"
+      ],
       "sprite": "assets/district_sprites/bld_spring_well.webp",
       "desc": "引出純淨地下水源，能為「濕地保護區」提供水源並解鎖水資源工坊（註：水力磨坊需蓋在流動的「清澈溪流」旁才能推動水車），穩定產稅（1x）。",
       "rules": [],
@@ -168,8 +338,13 @@
       "tier": 1,
       "branch": "core",
       "maxLevel": 5,
-      "costMaterials": { "mat_sun": 2 },
-      "tags": ["producer", "solar"],
+      "costMaterials": {
+        "mat_sun": 2
+      },
+      "tags": [
+        "producer",
+        "solar"
+      ],
       "sprite": "assets/district_sprites/bld_solar_patch.webp",
       "desc": "向陽而生的向日葵花圃，行光合作用屬於「生產者」，建成後可解鎖綠能科技支線，穩定產稅（1x）！",
       "rules": [],
@@ -186,9 +361,17 @@
       "branch": "eco_branch",
       "branchName": "🌿 生態牧場支線",
       "maxLevel": 5,
-      "requiresUnlocked": ["bld_meadow"],
-      "costMaterials": { "mat_grass": 2, "mat_water": 1 },
-      "tags": ["pasture", "primary_consumer"],
+      "requiresUnlocked": [
+        "bld_meadow"
+      ],
+      "costMaterials": {
+        "mat_grass": 2,
+        "mat_water": 1
+      },
+      "tags": [
+        "pasture",
+        "primary_consumer"
+      ],
       "sprite": "assets/district_sprites/bld_pasture.webp",
       "desc": "草食動物（初級消費者）牧場，運作時每回合產出「有機羊毛」與 2.5x 金幣稅收！",
       "rules": [
@@ -205,7 +388,10 @@
       "activeOutput": {
         "coinsPerCycle": 16,
         "prosperityScore": 36,
-        "producesMaterial": { "id": "prod_wool", "amount": 1 }
+        "producesMaterial": {
+          "id": "prod_wool",
+          "amount": 1
+        }
       }
     },
     {
@@ -215,9 +401,18 @@
       "branch": "eco_branch",
       "branchName": "🌿 生態牧場支線",
       "maxLevel": 5,
-      "requiresUnlocked": ["bld_spring_well"],
-      "costMaterials": { "mat_water": 2, "mat_grass": 1 },
-      "tags": ["wetland", "decomposer", "water"],
+      "requiresUnlocked": [
+        "bld_spring_well"
+      ],
+      "costMaterials": {
+        "mat_water": 2,
+        "mat_grass": 1
+      },
+      "tags": [
+        "wetland",
+        "decomposer",
+        "water"
+      ],
       "sprite": "assets/district_sprites/bld_wetland_park.webp",
       "desc": "「地球之腎」！濕地裡豐富的細菌、真菌等微生物（分解者）能分解落葉、淨化水質，每回合產出「生態堆肥」。",
       "rules": [
@@ -234,7 +429,10 @@
       "activeOutput": {
         "coinsPerCycle": 15,
         "prosperityScore": 34,
-        "producesMaterial": { "id": "prod_compost", "amount": 1 }
+        "producesMaterial": {
+          "id": "prod_compost",
+          "amount": 1
+        }
       }
     },
     {
@@ -244,15 +442,26 @@
       "branch": "tech_branch",
       "branchName": "⚡ 綠能科技支線",
       "maxLevel": 5,
-      "requiresUnlocked": ["bld_solar_patch"],
-      "costMaterials": { "mat_wind": 2, "mat_sun": 1 },
-      "tags": ["clean_energy", "wind"],
+      "requiresUnlocked": [
+        "bld_solar_patch"
+      ],
+      "costMaterials": {
+        "mat_wind": 2,
+        "mat_sun": 1
+      },
+      "tags": [
+        "clean_energy",
+        "wind"
+      ],
       "sprite": "assets/district_sprites/bld_wind_turbine.webp",
       "desc": "捕捉清風轉化為零碳排「綠色電力」，建在高地、海岸或河谷風口旁風勢最佳！",
       "rules": [
         {
           "type": "TERRAIN_OR_ADJACENT",
-          "terrains": ["highland", "coast"],
+          "terrains": [
+            "highland",
+            "coast"
+          ],
           "targetTag": "river",
           "neighborhood": "8",
           "icon": "🌬️",
@@ -262,7 +471,10 @@
       "activeOutput": {
         "coinsPerCycle": 18,
         "prosperityScore": 40,
-        "producesMaterial": { "id": "prod_clean_energy", "amount": 1 }
+        "producesMaterial": {
+          "id": "prod_clean_energy",
+          "amount": 1
+        }
       }
     },
     {
@@ -272,9 +484,17 @@
       "branch": "tech_branch",
       "branchName": "⚡ 綠能科技支線",
       "maxLevel": 5,
-      "requiresUnlocked": ["bld_spring_well"],
-      "costMaterials": { "mat_water": 2, "mat_wind": 1 },
-      "tags": ["clean_energy", "hydro"],
+      "requiresUnlocked": [
+        "bld_spring_well"
+      ],
+      "costMaterials": {
+        "mat_water": 2,
+        "mat_wind": 1
+      },
+      "tags": [
+        "clean_energy",
+        "hydro"
+      ],
       "sprite": "assets/district_sprites/bld_hydro_mill.webp",
       "desc": "利用溪流水力轉動木輪發電，每回合穩定產出「綠色電力」！",
       "rules": [
@@ -291,7 +511,10 @@
       "activeOutput": {
         "coinsPerCycle": 17,
         "prosperityScore": 38,
-        "producesMaterial": { "id": "prod_clean_energy", "amount": 1 }
+        "producesMaterial": {
+          "id": "prod_clean_energy",
+          "amount": 1
+        }
       }
     },
     {
@@ -302,14 +525,30 @@
       "branchName": "✨ 功能強化建築",
       "maxLevel": 5,
       "maxPerDistrict": 1,
-      "requiresUnlocked": ["bld_meadow"],
-      "costMaterials": { "mat_wind": 2, "mat_sun": 2 },
-      "tags": ["civic", "buff_clocktower"],
+      "requiresUnlocked": [
+        "bld_meadow"
+      ],
+      "costMaterials": {
+        "mat_wind": 2,
+        "mat_sun": 2
+      },
+      "tags": [
+        "civic",
+        "buff_clocktower"
+      ],
       "sprite": "assets/district_sprites/bld_clocktower.webp",
       "desc": "【打字強化效果】限時挑戰與探險倒數減緩 20%，讓你從容打字不手抖！",
-      "buff": { "type": "slow_timer", "value": 0.2, "label": "⏱️ 倒數減緩 20%" },
+      "buff": {
+        "type": "slow_timer",
+        "value": 0.2,
+        "label": "⏱️ 倒數減緩 20%"
+      },
       "rules": [],
-      "activeOutput": { "coinsPerCycle": 12, "prosperityScore": 32, "producesMaterial": null }
+      "activeOutput": {
+        "coinsPerCycle": 12,
+        "prosperityScore": 32,
+        "producesMaterial": null
+      }
     },
     {
       "id": "bld_blacksmith",
@@ -319,14 +558,31 @@
       "branchName": "✨ 功能強化建築",
       "maxLevel": 5,
       "maxPerDistrict": 1,
-      "requiresUnlocked": ["bld_solar_patch"],
-      "costMaterials": { "mat_sun": 2, "mat_grass": 2 },
-      "tags": ["workshop", "buff_blacksmith", "polluter"],
+      "requiresUnlocked": [
+        "bld_solar_patch"
+      ],
+      "costMaterials": {
+        "mat_sun": 2,
+        "mat_grass": 2
+      },
+      "tags": [
+        "workshop",
+        "buff_blacksmith",
+        "polluter"
+      ],
       "sprite": "assets/district_sprites/bld_blacksmith.webp",
       "desc": "【打字強化效果】連擊（Combo）達 3 以上時，原料採集額外 +1～+2 份！（鍛造爐會排煙，規劃時記得遠離未來的生態巨蛋喔！）",
-      "buff": { "type": "combo_material", "value": 0.35, "label": "⚒️ 連擊（Combo）原料倍率提升" },
+      "buff": {
+        "type": "combo_material",
+        "value": 0.35,
+        "label": "⚒️ 連擊（Combo）原料倍率提升"
+      },
       "rules": [],
-      "activeOutput": { "coinsPerCycle": 13, "prosperityScore": 34, "producesMaterial": null }
+      "activeOutput": {
+        "coinsPerCycle": 13,
+        "prosperityScore": 34,
+        "producesMaterial": null
+      }
     },
     {
       "id": "bld_library",
@@ -336,14 +592,30 @@
       "branchName": "✨ 功能強化建築",
       "maxLevel": 5,
       "maxPerDistrict": 1,
-      "requiresUnlocked": ["bld_spring_well"],
-      "costMaterials": { "mat_grass": 2, "mat_water": 2 },
-      "tags": ["civic", "buff_library"],
+      "requiresUnlocked": [
+        "bld_spring_well"
+      ],
+      "costMaterials": {
+        "mat_grass": 2,
+        "mat_water": 2
+      },
+      "tags": [
+        "civic",
+        "buff_library"
+      ],
       "sprite": "assets/district_sprites/bld_library.webp",
       "desc": "【打字強化效果】每連對 5 次自動充能 1 次免費「建築師提示」！",
-      "buff": { "type": "free_hint_charge", "every": 5, "label": "📚 每連對 5 題免費提示" },
+      "buff": {
+        "type": "free_hint_charge",
+        "every": 5,
+        "label": "📚 每連對 5 題免費提示"
+      },
       "rules": [],
-      "activeOutput": { "coinsPerCycle": 12, "prosperityScore": 36, "producesMaterial": null }
+      "activeOutput": {
+        "coinsPerCycle": 12,
+        "prosperityScore": 36,
+        "producesMaterial": null
+      }
     },
     {
       "id": "bld_bank",
@@ -353,14 +625,30 @@
       "branchName": "✨ 功能強化建築",
       "maxLevel": 5,
       "maxPerDistrict": 1,
-      "requiresUnlocked": ["bld_pasture"],
-      "costMaterials": { "prod_wool": 1, "mat_sun": 2 },
-      "tags": ["civic", "buff_bank"],
+      "requiresUnlocked": [
+        "bld_pasture"
+      ],
+      "costMaterials": {
+        "prod_wool": 1,
+        "mat_sun": 2
+      },
+      "tags": [
+        "civic",
+        "buff_bank"
+      ],
       "sprite": "assets/district_sprites/bld_bank.webp",
       "desc": "【打字強化效果】零失誤打字結算時，城鎮稅收額外發放 +15% 利息！",
-      "buff": { "type": "perfect_interest", "value": 0.15, "label": "🏦 零失誤稅收 +15% 利息" },
+      "buff": {
+        "type": "perfect_interest",
+        "value": 0.15,
+        "label": "🏦 零失誤稅收 +15% 利息"
+      },
       "rules": [],
-      "activeOutput": { "coinsPerCycle": 16, "prosperityScore": 42, "producesMaterial": null }
+      "activeOutput": {
+        "coinsPerCycle": 16,
+        "prosperityScore": 42,
+        "producesMaterial": null
+      }
     },
     {
       "id": "bld_eco_dome",
@@ -370,9 +658,18 @@
       "branchName": "👑 終極匯流地標",
       "maxLevel": 5,
       "maxPerDistrict": 1,
-      "requiresUnlocked": ["bld_pasture", "bld_wind_turbine"],
-      "costMaterials": { "prod_wool": 3, "prod_clean_energy": 3 },
-      "tags": ["landmark", "eco_dome"],
+      "requiresUnlocked": [
+        "bld_pasture",
+        "bld_wind_turbine"
+      ],
+      "costMaterials": {
+        "prod_wool": 3,
+        "prod_clean_energy": 3
+      },
+      "tags": [
+        "landmark",
+        "eco_dome"
+      ],
       "sprite": "assets/district_sprites/bld_eco_dome.webp",
       "desc": "匯流生態牧場與綠能科技的玻璃穹頂奇觀！全鎮稅收 ×1.5 倍並解鎖專屬榮譽護目鏡與稱號！",
       "rules": [
@@ -420,15 +717,28 @@
       "branchName": "👑 終極匯流地標",
       "maxLevel": 5,
       "maxPerDistrict": 1,
-      "requiresUnlocked": ["bld_wetland_park", "bld_hydro_mill"],
-      "costMaterials": { "prod_compost": 3, "prod_clean_energy": 3 },
-      "tags": ["landmark", "biosphere"],
+      "requiresUnlocked": [
+        "bld_wetland_park",
+        "bld_hydro_mill"
+      ],
+      "costMaterials": {
+        "prod_compost": 3,
+        "prod_clean_energy": 3
+      },
+      "tags": [
+        "landmark",
+        "biosphere"
+      ],
       "sprite": "assets/district_sprites/bld_biosphere_ark.webp",
       "desc": "透過植物光合作用、濕地分解養分與綠電控溫打造的自給奇幻溫室！全鎮稅收 ×1.6 倍並解鎖「首席水利安全帽」與稱號！",
       "rules": [
         {
           "type": "RECIPE",
-          "recipe": { "producer": 1, "decomposer": 1, "clean_energy": 1 },
+          "recipe": {
+            "producer": 1,
+            "decomposer": 1,
+            "clean_energy": 1
+          },
           "neighborhood": "8",
           "icon": "♻️",
           "failMessage": "生命方舟溫室周圍需集齊永續溫室循環配方：生產者（草地／花圃）＋分解者（濕地）＋潔淨能源（風電／水力）！"

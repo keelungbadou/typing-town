@@ -619,7 +619,7 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     const active = activeKeys.has(k) && violations.length === 0;
     const terrain = getTerrainAt(district, r, c);
     // 星級倍率：Lv.1=1.0, Lv.2=1.35, Lv.3=1.75, Lv.4=2.2, Lv.5=2.8
-    const starMult = [1.0, 1.35, 1.75, 2.2, 2.8][level - 1] || 1.0;
+    const starMult = [1.0, 1.25, 1.5, 1.8, 2.1][level - 1] || 1.0;
     // 空間優化相鄰加成（僅採計運作中相鄰建築，鼓勵不斷優化實質佈局！）
     const neighbors4 = getNeighborCoords(dims, r, c, "4");
     let adjOccupied = 0;
@@ -679,7 +679,9 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     };
   }
 
-  const totalCoinsPerCycle = Math.round(rawCoinsPerCycle * globalYieldMult);
+  const rawTotalCoins = Math.round(rawCoinsPerCycle * globalYieldMult);
+  // 軟上限防通膨：單回超過 180 🪙 的部分半額計算，維持主小鎮與商店長期價值
+  const totalCoinsPerCycle = rawTotalCoins <= 180 ? rawTotalCoins : Math.round(180 + (rawTotalCoins - 180) * 0.5);
 
   return {
     tileResults,

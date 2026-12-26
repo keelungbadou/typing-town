@@ -5,11 +5,25 @@
   "subject": "english",
   "themeColor": "#286588",
   "emblemSprite": "assets/district_sprites/world_harbor.webp",
-  "unlockRequirement": { "coins": 220, "prevDistrictProsperity": 240 },
+  "unlockRequirement": {
+    "coins": 220,
+    "prevDistrictProsperity": 240
+  },
   "gridCols": 9,
   "gridRows": 6,
-  "initialUnlocked": { "minRow": 1, "maxRow": 4, "minCol": 3, "maxCol": 6 },
-  "fogUnlockCost": { "baseCoins": 45, "stepCoins": 18, "tier2MaterialId": "prod_bilingual_menu", "tier2ThresholdUnlocked": 20 },
+  "initialUnlocked": {
+    "minRow": 1,
+    "maxRow": 4,
+    "minCol": 3,
+    "maxCol": 6
+  },
+  "fogUnlockCost": {
+    "baseCoins": 45,
+    "stepCoins": 8,
+    "tier2MaterialId": "prod_bilingual_menu",
+    "tier2ThresholdUnlocked": 20,
+    "maxCoins": 180
+  },
   "tagLabels": {
     "subj": "主詞 S（主詞字卡攤）",
     "verb": "動詞 V（動詞烘焙坊）",
@@ -22,19 +36,107 @@
     "polluter": "排煙設施（港灣鍛造廠）"
   },
   "terrainMeta": {
-    "plain":    { "name": "石板港街", "icon": "🧱", "tag": "plain", "desc": "平坦的商業港石板地，適合排成 S-V-O 句型商店街" },
-    "river":    { "name": "海港水道", "icon": "🌊", "tag": "river", "desc": "商船進出的水道，相鄰碼頭即可卸貨營運" },
-    "coast":    { "name": "蔚藍港灣", "icon": "🏖️", "tag": "coast", "desc": "稀有海岸地形！商船直靠碼頭且觀光繁榮度 +20%", "rare": true },
-    "highland": { "name": "燈塔丘陵", "icon": "⛰️", "tag": "highland", "desc": "稀有高地地形！視野遼闊適合貿易指引（迷霧解鎖）", "rare": true },
-    "mineral":  { "name": "琥珀鹽礦", "icon": "💎", "tag": "mineral", "desc": "稀有礦脈地形！商鋪稅收 +25%", "rare": true }
+    "plain": {
+      "name": "石板港街",
+      "icon": "🧱",
+      "tag": "plain",
+      "desc": "平坦的商業港石板地，適合排成 S-V-O 句型商店街"
+    },
+    "river": {
+      "name": "海港水道",
+      "icon": "🌊",
+      "tag": "river",
+      "desc": "商船進出的水道，相鄰碼頭即可卸貨營運"
+    },
+    "coast": {
+      "name": "蔚藍港灣",
+      "icon": "🏖️",
+      "tag": "coast",
+      "desc": "稀有海岸地形！商船直靠碼頭且觀光繁榮度 +20%",
+      "rare": true
+    },
+    "highland": {
+      "name": "燈塔丘陵",
+      "icon": "⛰️",
+      "tag": "highland",
+      "desc": "稀有高地地形！視野遼闊適合貿易指引（迷霧解鎖）",
+      "rare": true
+    },
+    "mineral": {
+      "name": "琥珀鹽礦",
+      "icon": "💎",
+      "tag": "mineral",
+      "desc": "稀有礦脈地形！商鋪稅收 +25%",
+      "rare": true
+    }
   },
   "terrainMap": [
-    ["coast",    "coast", "plain", "plain", "river",   "plain", "plain", "coast",   "coast"],
-    ["coast",    "plain", "plain", "plain", "river",   "plain", "plain", "mineral", "coast"],
-    ["plain",    "plain", "plain", "plain", "river",   "plain", "plain", "mineral", "plain"],
-    ["plain",    "river", "plain", "plain", "plain",   "plain", "plain", "plain",   "plain"],
-    ["highland", "river", "plain", "plain", "plain",   "plain", "plain", "coast",   "coast"],
-    ["highland", "plain", "plain", "plain", "mineral", "plain", "plain", "coast",   "coast"]
+    [
+      "coast",
+      "coast",
+      "plain",
+      "plain",
+      "river",
+      "plain",
+      "plain",
+      "coast",
+      "coast"
+    ],
+    [
+      "coast",
+      "plain",
+      "plain",
+      "plain",
+      "river",
+      "plain",
+      "plain",
+      "mineral",
+      "coast"
+    ],
+    [
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "river",
+      "plain",
+      "plain",
+      "mineral",
+      "plain"
+    ],
+    [
+      "plain",
+      "river",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain"
+    ],
+    [
+      "highland",
+      "river",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "plain",
+      "coast",
+      "coast"
+    ],
+    [
+      "highland",
+      "plain",
+      "plain",
+      "plain",
+      "mineral",
+      "plain",
+      "plain",
+      "coast",
+      "coast"
+    ]
   ],
   "materials": [
     {
@@ -43,10 +145,25 @@
       "tier": 1,
       "typingPrompt": "I like apples",
       "promptsByGrade": {
-        "3": ["I like apples", "She is happy", "The cat runs", "We play games"],
-        "4": ["My friend reads books", "The cute dog jumps", "Our teacher smiles"],
-        "5": ["Our class visits the harbor", "Every student brings a book"],
-        "6": ["The brave sailor explores the harbor", "Good friends share stories together"]
+        "3": [
+          "I like apples",
+          "She is happy",
+          "The cat runs",
+          "We play games"
+        ],
+        "4": [
+          "My friend reads books",
+          "The cute dog jumps",
+          "Our teacher smiles"
+        ],
+        "5": [
+          "Our class visits the harbor",
+          "Every student brings a book"
+        ],
+        "6": [
+          "The brave sailor explores the harbor",
+          "Good friends share stories together"
+        ]
       },
       "tag": "subj",
       "sprite": "assets/district_sprites/mat_word_scroll.webp",
@@ -59,10 +176,26 @@
       "tier": 1,
       "typingPrompt": "open the door",
       "promptsByGrade": {
-        "3": ["open the door", "read a book", "drink water", "sing a song"],
-        "4": ["bake warm bread", "ride a blue bike", "write a nice note"],
-        "5": ["build a paper town", "carry fresh fruit", "learn new words"],
-        "6": ["design a bright harbor shop", "practice English sentences daily"]
+        "3": [
+          "open the door",
+          "read a book",
+          "drink water",
+          "sing a song"
+        ],
+        "4": [
+          "bake warm bread",
+          "ride a blue bike",
+          "write a nice note"
+        ],
+        "5": [
+          "build a paper town",
+          "carry fresh fruit",
+          "learn new words"
+        ],
+        "6": [
+          "design a bright harbor shop",
+          "practice English sentences daily"
+        ]
       },
       "tag": "verb",
       "sprite": "assets/district_sprites/mat_word_scroll.webp",
@@ -75,10 +208,26 @@
       "tier": 1,
       "typingPrompt": "sweet apples",
       "promptsByGrade": {
-        "3": ["sweet apples", "warm bread", "a paper boat", "a sunny day"],
-        "4": ["a sweet cake", "a bright lantern", "a friendly letter"],
-        "5": ["a golden compass", "a bilingual menu", "a harbor postcard"],
-        "6": ["an exciting harbor adventure", "a wonderful bilingual guidebook"]
+        "3": [
+          "sweet apples",
+          "warm bread",
+          "a paper boat",
+          "a sunny day"
+        ],
+        "4": [
+          "a sweet cake",
+          "a bright lantern",
+          "a friendly letter"
+        ],
+        "5": [
+          "a golden compass",
+          "a bilingual menu",
+          "a harbor postcard"
+        ],
+        "6": [
+          "an exciting harbor adventure",
+          "a wonderful bilingual guidebook"
+        ]
       },
       "tag": "obj",
       "sprite": "assets/district_sprites/mat_word_scroll.webp",
@@ -91,10 +240,25 @@
       "tier": 1,
       "typingPrompt": "blue harbor",
       "promptsByGrade": {
-        "3": ["blue harbor", "fresh breeze", "paper ship", "welcome home"],
-        "4": ["sail on the sea", "welcome new guests", "bright harbor light"],
-        "5": ["ships arrive with treasures", "trade spices at the port"],
-        "6": ["ships cross the ocean with gentle winds", "harbor lanterns glow warmly at dusk"]
+        "3": [
+          "blue harbor",
+          "fresh breeze",
+          "paper ship",
+          "welcome home"
+        ],
+        "4": [
+          "sail on the sea",
+          "welcome new guests",
+          "bright harbor light"
+        ],
+        "5": [
+          "ships arrive with treasures",
+          "trade spices at the port"
+        ],
+        "6": [
+          "ships cross the ocean with gentle winds",
+          "harbor lanterns glow warmly at dusk"
+        ]
       },
       "tag": "spice",
       "sprite": "assets/district_sprites/mat_wind.webp",
@@ -129,12 +293,21 @@
       "tier": 1,
       "branch": "core",
       "maxLevel": 5,
-      "costMaterials": { "mat_subj_card": 2 },
-      "tags": ["subj", "word_part"],
+      "costMaterials": {
+        "mat_subj_card": 2
+      },
+      "tags": [
+        "subj",
+        "word_part"
+      ],
       "sprite": "assets/district_sprites/bld_meadow.webp",
       "desc": "提供句型主角「主詞 (S)」！排在「動詞烘焙坊」左邊或上方即可開啟 S-V-O 黃金商店街。",
       "rules": [],
-      "activeOutput": { "coinsPerCycle": 7, "prosperityScore": 14, "producesMaterial": null }
+      "activeOutput": {
+        "coinsPerCycle": 7,
+        "prosperityScore": 14,
+        "producesMaterial": null
+      }
     },
     {
       "id": "bld_word_verb",
@@ -142,12 +315,21 @@
       "tier": 1,
       "branch": "core",
       "maxLevel": 5,
-      "costMaterials": { "mat_verb_card": 2 },
-      "tags": ["verb", "word_part"],
+      "costMaterials": {
+        "mat_verb_card": 2
+      },
+      "tags": [
+        "verb",
+        "word_part"
+      ],
       "sprite": "assets/district_sprites/bld_svo_cafe.webp",
       "desc": "提供活力「動詞 (V)」！站在主詞與受詞中間，串起完整的英文句型街區。",
       "rules": [],
-      "activeOutput": { "coinsPerCycle": 7, "prosperityScore": 14, "producesMaterial": null }
+      "activeOutput": {
+        "coinsPerCycle": 7,
+        "prosperityScore": 14,
+        "producesMaterial": null
+      }
     },
     {
       "id": "bld_word_object",
@@ -155,12 +337,21 @@
       "tier": 1,
       "branch": "core",
       "maxLevel": 5,
-      "costMaterials": { "mat_obj_card": 2 },
-      "tags": ["obj", "word_part"],
+      "costMaterials": {
+        "mat_obj_card": 2
+      },
+      "tags": [
+        "obj",
+        "word_part"
+      ],
       "sprite": "assets/district_sprites/bld_solar_patch.webp",
       "desc": "提供「受詞 (O)」禮品！接在動詞後面即可湊齊 S → V → O 完整英文句型！",
       "rules": [],
-      "activeOutput": { "coinsPerCycle": 7, "prosperityScore": 14, "producesMaterial": null }
+      "activeOutput": {
+        "coinsPerCycle": 7,
+        "prosperityScore": 14,
+        "producesMaterial": null
+      }
     },
     {
       "id": "bld_svo_cafe",
@@ -169,15 +360,29 @@
       "branch": "grammar_branch",
       "branchName": "📝 句型商店街支線",
       "maxLevel": 5,
-      "requiresUnlocked": ["bld_word_subject", "bld_word_verb"],
-      "costMaterials": { "mat_subj_card": 2, "mat_verb_card": 2, "mat_obj_card": 1 },
-      "tags": ["svo_shop", "grammar_hub"],
+      "requiresUnlocked": [
+        "bld_word_subject",
+        "bld_word_verb"
+      ],
+      "costMaterials": {
+        "mat_subj_card": 2,
+        "mat_verb_card": 2,
+        "mat_obj_card": 1
+      },
+      "tags": [
+        "svo_shop",
+        "grammar_hub"
+      ],
       "sprite": "assets/district_sprites/bld_svo_cafe.webp",
       "desc": "【序列規則 B】緊鄰一條依序排好的「主詞 → 動詞 → 受詞」橫排或直排商店街，每回合產出「雙語招牌菜單」！",
       "rules": [
         {
           "type": "SEQUENCE",
-          "order": ["subj", "verb", "obj"],
+          "order": [
+            "subj",
+            "verb",
+            "obj"
+          ],
           "icon": "🔤",
           "failMessage": "周圍必須有橫向（左→右）或縱向（上→下）連續排列的「主詞 → 動詞 → 受詞」商店街喔！"
         }
@@ -185,7 +390,10 @@
       "activeOutput": {
         "coinsPerCycle": 20,
         "prosperityScore": 44,
-        "producesMaterial": { "id": "prod_bilingual_menu", "amount": 1 }
+        "producesMaterial": {
+          "id": "prod_bilingual_menu",
+          "amount": 1
+        }
       }
     },
     {
@@ -195,15 +403,28 @@
       "branch": "grammar_branch",
       "branchName": "📝 句型商店街支線",
       "maxLevel": 5,
-      "requiresUnlocked": ["bld_word_object"],
-      "costMaterials": { "mat_subj_card": 1, "mat_obj_card": 2, "mat_harbor_spice": 1 },
-      "tags": ["phrase_hub", "grammar_hub"],
+      "requiresUnlocked": [
+        "bld_word_object"
+      ],
+      "costMaterials": {
+        "mat_subj_card": 1,
+        "mat_obj_card": 2,
+        "mat_harbor_spice": 1
+      },
+      "tags": [
+        "phrase_hub",
+        "grammar_hub"
+      ],
       "sprite": "assets/district_sprites/bld_spring_well.webp",
       "desc": "【配方規則 B】九宮格周圍集齊主詞、動詞、受詞三種攤位（不限方向順序），即可印製「雙語招牌菜單」！",
       "rules": [
         {
           "type": "RECIPE",
-          "recipe": { "subj": 1, "verb": 1, "obj": 1 },
+          "recipe": {
+            "subj": 1,
+            "verb": 1,
+            "obj": 1
+          },
           "neighborhood": "8",
           "icon": "📖",
           "failMessage": "雙語詞彙工坊周圍需要同時集齊主詞、動詞、受詞三種攤位！"
@@ -212,7 +433,10 @@
       "activeOutput": {
         "coinsPerCycle": 18,
         "prosperityScore": 40,
-        "producesMaterial": { "id": "prod_bilingual_menu", "amount": 1 }
+        "producesMaterial": {
+          "id": "prod_bilingual_menu",
+          "amount": 1
+        }
       }
     },
     {
@@ -222,15 +446,25 @@
       "branch": "trade_branch",
       "branchName": "⛵ 海岸貿易支線",
       "maxLevel": 5,
-      "requiresUnlocked": ["bld_word_verb"],
-      "costMaterials": { "mat_harbor_spice": 2, "mat_verb_card": 1 },
-      "tags": ["trade_hub", "port"],
+      "requiresUnlocked": [
+        "bld_word_verb"
+      ],
+      "costMaterials": {
+        "mat_harbor_spice": 2,
+        "mat_verb_card": 1
+      },
+      "tags": [
+        "trade_hub",
+        "port"
+      ],
       "sprite": "assets/district_sprites/bld_hydro_mill.webp",
       "desc": "建在「蔚藍港灣」或緊鄰「海港水道」即可迎接商船卸貨，每回合產出「港口貿易證書」！",
       "rules": [
         {
           "type": "TERRAIN_OR_ADJACENT",
-          "terrains": ["coast"],
+          "terrains": [
+            "coast"
+          ],
           "targetTag": "river",
           "neighborhood": "8",
           "icon": "⚓",
@@ -240,7 +474,10 @@
       "activeOutput": {
         "coinsPerCycle": 19,
         "prosperityScore": 42,
-        "producesMaterial": { "id": "prod_trade_charter", "amount": 1 }
+        "producesMaterial": {
+          "id": "prod_trade_charter",
+          "amount": 1
+        }
       }
     },
     {
@@ -250,9 +487,17 @@
       "branch": "trade_branch",
       "branchName": "⛵ 海岸貿易支線",
       "maxLevel": 5,
-      "requiresUnlocked": ["bld_word_subject"],
-      "costMaterials": { "mat_harbor_spice": 2, "mat_subj_card": 1 },
-      "tags": ["trade_hub", "beacon"],
+      "requiresUnlocked": [
+        "bld_word_subject"
+      ],
+      "costMaterials": {
+        "mat_harbor_spice": 2,
+        "mat_subj_card": 1
+      },
+      "tags": [
+        "trade_hub",
+        "beacon"
+      ],
       "sprite": "assets/district_sprites/bld_wind_turbine.webp",
       "desc": "緊鄰至少 2 座英文句型元件攤位就能為遠方船隻翻譯電報，每回合穩定產出「港口貿易證書」！",
       "rules": [
@@ -269,7 +514,10 @@
       "activeOutput": {
         "coinsPerCycle": 18,
         "prosperityScore": 40,
-        "producesMaterial": { "id": "prod_trade_charter", "amount": 1 }
+        "producesMaterial": {
+          "id": "prod_trade_charter",
+          "amount": 1
+        }
       }
     },
     {
@@ -280,14 +528,30 @@
       "branchName": "✨ 功能強化建築",
       "maxLevel": 5,
       "maxPerDistrict": 1,
-      "requiresUnlocked": ["bld_word_subject"],
-      "costMaterials": { "mat_harbor_spice": 2, "mat_subj_card": 2 },
-      "tags": ["civic", "buff_clocktower"],
+      "requiresUnlocked": [
+        "bld_word_subject"
+      ],
+      "costMaterials": {
+        "mat_harbor_spice": 2,
+        "mat_subj_card": 2
+      },
+      "tags": [
+        "civic",
+        "buff_clocktower"
+      ],
       "sprite": "assets/district_sprites/bld_clocktower.webp",
       "desc": "【打字強化效果】限時挑戰與探險倒數減緩 20%，從容拼出完整英文句子！",
-      "buff": { "type": "slow_timer", "value": 0.2, "label": "⏱️ 倒數減緩 20%" },
+      "buff": {
+        "type": "slow_timer",
+        "value": 0.2,
+        "label": "⏱️ 倒數減緩 20%"
+      },
       "rules": [],
-      "activeOutput": { "coinsPerCycle": 13, "prosperityScore": 34, "producesMaterial": null }
+      "activeOutput": {
+        "coinsPerCycle": 13,
+        "prosperityScore": 34,
+        "producesMaterial": null
+      }
     },
     {
       "id": "bld_harbor_forge",
@@ -297,14 +561,31 @@
       "branchName": "✨ 功能強化建築",
       "maxLevel": 5,
       "maxPerDistrict": 1,
-      "requiresUnlocked": ["bld_word_verb"],
-      "costMaterials": { "mat_verb_card": 2, "mat_obj_card": 2 },
-      "tags": ["workshop", "buff_blacksmith", "polluter"],
+      "requiresUnlocked": [
+        "bld_word_verb"
+      ],
+      "costMaterials": {
+        "mat_verb_card": 2,
+        "mat_obj_card": 2
+      },
+      "tags": [
+        "workshop",
+        "buff_blacksmith",
+        "polluter"
+      ],
       "sprite": "assets/district_sprites/bld_blacksmith.webp",
       "desc": "【打字強化效果】連擊達 3 以上時原料額外加碼！（爐煙較濃，規劃時請遠離未來的國際語文大港！）",
-      "buff": { "type": "combo_material", "value": 0.35, "label": "⚒️ 連擊原料倍率提升" },
+      "buff": {
+        "type": "combo_material",
+        "value": 0.35,
+        "label": "⚒️ 連擊原料倍率提升"
+      },
       "rules": [],
-      "activeOutput": { "coinsPerCycle": 14, "prosperityScore": 36, "producesMaterial": null }
+      "activeOutput": {
+        "coinsPerCycle": 14,
+        "prosperityScore": 36,
+        "producesMaterial": null
+      }
     },
     {
       "id": "bld_harbor_lib",
@@ -314,14 +595,30 @@
       "branchName": "✨ 功能強化建築",
       "maxLevel": 5,
       "maxPerDistrict": 1,
-      "requiresUnlocked": ["bld_word_object"],
-      "costMaterials": { "mat_subj_card": 2, "mat_obj_card": 2 },
-      "tags": ["civic", "buff_library"],
+      "requiresUnlocked": [
+        "bld_word_object"
+      ],
+      "costMaterials": {
+        "mat_subj_card": 2,
+        "mat_obj_card": 2
+      },
+      "tags": [
+        "civic",
+        "buff_library"
+      ],
       "sprite": "assets/district_sprites/bld_library.webp",
       "desc": "【打字強化效果】每連對 5 次自動充能 1 次免費「建築師提示」！",
-      "buff": { "type": "free_hint_charge", "every": 5, "label": "📚 每連對 5 題免費提示" },
+      "buff": {
+        "type": "free_hint_charge",
+        "every": 5,
+        "label": "📚 每連對 5 題免費提示"
+      },
       "rules": [],
-      "activeOutput": { "coinsPerCycle": 13, "prosperityScore": 38, "producesMaterial": null }
+      "activeOutput": {
+        "coinsPerCycle": 13,
+        "prosperityScore": 38,
+        "producesMaterial": null
+      }
     },
     {
       "id": "bld_harbor_bank",
@@ -331,14 +628,30 @@
       "branchName": "✨ 功能強化建築",
       "maxLevel": 5,
       "maxPerDistrict": 1,
-      "requiresUnlocked": ["bld_svo_cafe"],
-      "costMaterials": { "prod_bilingual_menu": 1, "mat_harbor_spice": 2 },
-      "tags": ["civic", "buff_bank"],
+      "requiresUnlocked": [
+        "bld_svo_cafe"
+      ],
+      "costMaterials": {
+        "prod_bilingual_menu": 1,
+        "mat_harbor_spice": 2
+      },
+      "tags": [
+        "civic",
+        "buff_bank"
+      ],
       "sprite": "assets/district_sprites/bld_bank.webp",
       "desc": "【打字強化效果】零失誤打字結算時，城鎮稅收額外發放 +15% 利息！",
-      "buff": { "type": "perfect_interest", "value": 0.15, "label": "🏦 零失誤稅收 +15% 利息" },
+      "buff": {
+        "type": "perfect_interest",
+        "value": 0.15,
+        "label": "🏦 零失誤稅收 +15% 利息"
+      },
       "rules": [],
-      "activeOutput": { "coinsPerCycle": 17, "prosperityScore": 44, "producesMaterial": null }
+      "activeOutput": {
+        "coinsPerCycle": 17,
+        "prosperityScore": 44,
+        "producesMaterial": null
+      }
     },
     {
       "id": "bld_grand_harbor",
@@ -348,15 +661,28 @@
       "branchName": "👑 終極匯流地標",
       "maxLevel": 5,
       "maxPerDistrict": 1,
-      "requiresUnlocked": ["bld_svo_cafe", "bld_trade_pier"],
-      "costMaterials": { "prod_bilingual_menu": 3, "prod_trade_charter": 3 },
-      "tags": ["landmark", "grand_harbor"],
+      "requiresUnlocked": [
+        "bld_svo_cafe",
+        "bld_trade_pier"
+      ],
+      "costMaterials": {
+        "prod_bilingual_menu": 3,
+        "prod_trade_charter": 3
+      },
+      "tags": [
+        "landmark",
+        "grand_harbor"
+      ],
       "sprite": "assets/district_sprites/bld_grand_harbor.webp",
       "desc": "匯流 S-V-O 商店街與海風貿易的紙雕大港奇觀！全鎮稅收 ×1.55 倍，並解鎖「語文大港桂冠」與專屬稱號！",
       "rules": [
         {
           "type": "SEQUENCE",
-          "order": ["subj", "verb", "obj"],
+          "order": [
+            "subj",
+            "verb",
+            "obj"
+          ],
           "icon": "🔤",
           "failMessage": "國際語文大港旁必須連著一條「主詞 → 動詞 → 受詞」S-V-O 完整商店街！"
         },
@@ -379,9 +705,9 @@
         }
       ],
       "activeOutput": {
-        "coinsPerCycle": 72,
-        "prosperityScore": 180,
-        "yieldMultiplier": 1.55,
+        "coinsPerCycle": 105,
+        "prosperityScore": 280,
+        "yieldMultiplier": 1.6,
         "producesMaterial": null
       },
       "unlockCosmeticId": "cosmetic_svo_crown",
