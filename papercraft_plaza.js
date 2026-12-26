@@ -15223,6 +15223,8 @@
     nobilityTitle = "平民",
     onPurchase = null,
     onSave = null,
+    hostEl = null,
+    onClose = null,
   } = {}) {
     const existing = document.getElementById("paperDollWardrobeOverlay");
     if (existing) {
@@ -15286,7 +15288,7 @@
 
     const overlay = document.createElement("div");
     overlay.id = "paperDollWardrobeOverlay";
-    overlay.className = "pdw-overlay";
+    overlay.className = hostEl ? "pdw-overlay is-embedded" : "pdw-overlay";
     overlay.innerHTML = `
       <div class="pdw-modal" role="dialog" aria-modal="true" aria-label="我的衣櫥">
         <div class="pdw-head">
@@ -15359,11 +15361,15 @@
         </div>
       </div>
     `;
-    const sbw = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
-    document.documentElement.style.setProperty("--pdw-sbw", `${sbw}px`);
-    document.documentElement.classList.add("pdw-scroll-lock");
-    document.body.classList.add("pdw-scroll-lock");
-    document.body.appendChild(overlay);
+    if (hostEl) {
+      hostEl.appendChild(overlay);
+    } else {
+      const sbw = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+      document.documentElement.style.setProperty("--pdw-sbw", `${sbw}px`);
+      document.documentElement.classList.add("pdw-scroll-lock");
+      document.body.classList.add("pdw-scroll-lock");
+      document.body.appendChild(overlay);
+    }
     overlay.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); }, true);
     overlay.addEventListener("wheel", (e) => {
       const scroller = e.target.closest(".pdw-picker-col, .pdw-grid, .pdw-body");
@@ -16384,10 +16390,13 @@
       window.removeEventListener("mouseup", stopNudgeHold);
       window.removeEventListener("touchend", stopNudgeHold);
       window.removeEventListener("keydown", onWinKeyDown);
-      document.documentElement.classList.remove("pdw-scroll-lock");
-      document.body.classList.remove("pdw-scroll-lock");
-      document.documentElement.style.removeProperty("--pdw-sbw");
+      if (!hostEl) {
+        document.documentElement.classList.remove("pdw-scroll-lock");
+        document.body.classList.remove("pdw-scroll-lock");
+        document.documentElement.style.removeProperty("--pdw-sbw");
+      }
       overlay.remove();
+      onClose?.();
     };
     overlay._closeWardrobe = closeModal;
     overlay.querySelectorAll("[data-pdw-close]").forEach((b) => b.addEventListener("click", closeModal));

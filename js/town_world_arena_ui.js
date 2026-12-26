@@ -200,31 +200,21 @@ export function renderWorldMapTab(p, te) {
     });
 
     let actionHtml = "";
-    if (item.active) {
-      actionHtml = `
-        <div class="tt-wm-btn-pair">
-          <button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-walk-3d="${esc(d.districtId)}">🚶 走進 3D 實景</button>
-          <button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🗺️ 2D 規劃</button>
-        </div>
-      `;
-    } else if (item.unlocked) {
-      actionHtml = `
-        <div class="tt-wm-btn-pair">
-          <button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-walk-3d="${esc(d.districtId)}">🚶 走進 3D 實景</button>
-          <button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚂 切換 2D</button>
-        </div>
-      `;
-    } else if (item.canUnlock) {
-      actionHtml = `<button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚢 ${isAdmin ? "管理員免費開拓" : `購票開拓（${item.reqCoins} 🪙）`}</button>`;
-    } else {
+    if (!item.unlocked && item.canUnlock) {
+      actionHtml = `<div class="tt-wm-actions"><button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚢 ${isAdmin ? "管理員免費開拓" : `購票開拓（${item.reqCoins} 🪙）`}</button></div>`;
+    } else if (!item.unlocked) {
       const lacks = [];
       if (empireProsperity < item.reqProsperity) lacks.push(`繁榮差 ${item.reqProsperity - empireProsperity}`);
       if (coinsHave < item.reqCoins) lacks.push(`金幣差 ${item.reqCoins - coinsHave}🪙`);
-      actionHtml = `<button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" disabled>🔒 ${esc(lacks.join("・") || "尚未達標")}</button>`;
+      actionHtml = `<div class="tt-wm-actions"><button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" disabled>🔒 ${esc(lacks.join("・") || "尚未達標")}</button></div>`;
     }
 
+    const cardClickAttrs = item.unlocked
+      ? `data-tp-walk-3d="${esc(d.districtId)}" role="button" tabindex="0"`
+      : "";
+
     return `
-      <div class="tt-wm-card ${item.active ? "is-active" : (item.unlocked ? "is-unlocked" : "is-locked")}" data-tt-tip="${dTip}">
+      <div class="tt-wm-card ${item.active ? "is-active" : (item.unlocked ? "is-unlocked is-clickable" : "is-locked")}" ${cardClickAttrs} data-tt-tip="${dTip}">
         <div class="tt-wm-card-top">
           <div class="tt-wm-island-wrap">
             <img src="${esc(d.emblemSprite)}" alt="${esc(d.districtName)}" class="tt-wm-island-img ${item.unlocked ? "" : "is-locked-img"}" />
@@ -258,26 +248,12 @@ export function renderWorldMapTab(p, te) {
           </div>
         `}
 
-        <div class="tt-wm-actions">${actionHtml}</div>
+        ${actionHtml}
       </div>
     `;
   }).join("");
 
   return `
-    <div class="tt-wm-banner">
-      <div class="tt-wm-banner-head">
-        <h4 class="tt-sec-head-left" data-tt-tip="wm_empire_tip">🌍 世界地圖</h4>
-        <span class="tt-badge is-ok">已開拓 ${(te.unlockedDistricts || []).length}/${cards.length}</span>
-      </div>
-      <div class="tt-wm-shared-strip">
-        <span class="tt-wm-shared-pill">🪙 <b>${Math.max(0, Math.floor(Number(p?.coins || 0)))}</b></span>
-        <span class="tt-wm-shared-pill">⭐ 繁榮 <b>${empireProsperity}</b></span>
-        <span class="tt-wm-shared-pill">👔 衣櫥 <b>${wardrobeCnt}</b></span>
-        <span class="tt-wm-shared-pill">🏷️ <b>${esc(activeTitle.icon)}${esc(activeTitle.name)}</b></span>
-        <span class="tt-wm-shared-pill">📖 <b>${enc.pct}%</b></span>
-      </div>
-    </div>
-
     <div class="tt-wm-grid">
       ${cardsHtml || `<div class="tt-tp-empty">分鎮資料載入中…</div>`}
     </div>

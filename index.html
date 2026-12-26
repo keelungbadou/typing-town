@@ -559,29 +559,29 @@
   <!-- Knowledge Town Planner & Economy Hub Modal (Phase 1–4 Unified Papercraft Hub) -->
   <div id="townPlannerModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="知識城鎮與資源中心">
     <div class="tt-modal-card tt-tp-modal-card">
-      <div class="tt-modal-head tt-tp-modal-head">
-        <h2 id="townPlannerTitle" class="hand-title">🏗️ 翡翠生態鎮</h2>
-        <div id="townPlannerSummary" class="tt-tp-summary"></div>
-        <div class="tt-tp-head-actions">
-          <button type="button" id="btnDistHelp" class="tt-info-btn" data-tt-tip="tt_dist_3d_guide" aria-label="3D 城鎮操作說明" title="3D 城鎮操作說明">?</button>
-          <button type="button" id="btnCloseTownPlanner" class="tt-icon-btn" aria-label="關閉">✕</button>
+      <aside id="townCenterQuickBar" class="tt-tc-quick-bar" aria-label="小鎮主要功能">
+        <span class="tt-tc-rail-lbl">主要功能</span>
+        <button type="button" id="btnDecor" class="tt-tc-quick-btn">🏗️ 建設</button>
+        <button type="button" id="btnQuests" class="tt-tc-quick-btn" data-tc-embed="quests">📜 任務</button>
+        <button type="button" id="btnBag" class="tt-tc-quick-btn" data-tc-embed="bag">🎒 背包</button>
+        <button type="button" id="btnWardrobe" class="tt-tc-quick-btn" data-tc-embed="wardrobe">👔 衣櫥</button>
+        <button type="button" id="btnTimeCycle" class="tt-tc-quick-btn">🕒 即時</button>
+      </aside>
+      <div class="tt-tp-right">
+        <div class="tt-modal-head tt-tp-modal-head">
+          <h2 id="townPlannerTitle" class="hand-title">🏗️ 翡翠生態鎮</h2>
+          <div id="townPlannerSummary" class="tt-tp-summary"></div>
+          <div class="tt-tp-head-actions">
+            <button type="button" id="btnDistHelp" class="tt-info-btn" data-tt-tip="tt_dist_3d_guide" aria-label="3D 城鎮操作說明" title="3D 城鎮操作說明">?</button>
+            <button type="button" id="btnCloseTownPlanner" class="tt-icon-btn" aria-label="關閉">✕</button>
+          </div>
         </div>
-      </div>
-      <div class="tt-tp-shell">
-        <aside id="townCenterQuickBar" class="tt-tc-quick-bar" aria-label="小鎮主要功能">
-          <span class="tt-tc-rail-lbl">主要功能</span>
-          <button type="button" id="btnDecor" class="tt-tc-quick-btn">🏗️ 建設</button>
-          <button type="button" id="btnQuests" class="tt-tc-quick-btn">📜 任務</button>
-          <button type="button" id="btnBag" class="tt-tc-quick-btn">🎒 背包</button>
-          <button type="button" id="btnFarm" class="tt-tc-quick-btn">🌱 農田</button>
-          <button type="button" id="btnWardrobe" class="tt-tc-quick-btn">👔 衣櫥</button>
-          <button type="button" id="btnTimeCycle" class="tt-tc-quick-btn">🕒 即時</button>
-        </aside>
-        <div class="tt-tp-main">
+        <div id="townCenterTabPane" class="tt-tp-main">
           <div id="townPlannerTabs" class="tt-tp-tabs" role="tablist"></div>
           <div id="townPlannerBody" class="tt-tp-body"></div>
           <div id="townPlannerFeedback" class="tt-feedback" role="status" aria-live="polite"></div>
         </div>
+        <div id="townCenterEmbedHost" class="tt-tp-embed-host hidden"></div>
       </div>
     </div>
   </div>

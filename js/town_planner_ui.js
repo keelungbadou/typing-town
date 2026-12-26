@@ -141,6 +141,7 @@ export function closeTownPlannerModal() {
   hideRichTooltip();
   stopRetentionTimers();
   stopArenaTransientState();
+  _ctx?.onBeforeClose?.();
   modal.classList.add("hidden");
   _ctx?.onClose?.();
 }
@@ -491,32 +492,70 @@ function drawTechTreeEdges() {
     nodeMap.set(el.dataset.tgId, el);
   });
 
+  // 取得同欄外緣安全繞道座標（避免 T2→T2 如「牧場 → 銀行」斜切穿過卡片！）
+  const midCol = wrap.querySelector(".tt-tgraph-grid > .tt-tgraph-col:nth-child(2)");
+  const midColRight = midCol ? (midCol.getBoundingClientRect().right - wRect.left) : 0;
+
+  // 依一階起點配置柔和軌道分層，讓每條直角折線彼此不擠在同一條垂直線
+  const laneMap = new Map();
+  let laneIdx = 0;
+  const getLaneOffset = (fromId) => {
+    if (!laneMap.has(fromId)) laneMap.set(fromId, laneIdx++);
+    const idx = laneMap.get(fromId);
+    return (idx - 1) * 7;
+  };
+
+  const roundedElbow = (x1, y1, midX, y2, x2) => {
+    const dy = y2 - y1;
+    if (Math.abs(dy) < 2) return `M${x1.toFixed(1)},${y1.toFixed(1)} H${x2.toFixed(1)}`;
+    const r = Math.min(7, Math.abs(dy) / 2, Math.abs(midX - x1), Math.abs(x2 - midX));
+    const s = dy > 0 ? 1 : -1;
+    return [
+      `M${x1.toFixed(1)},${y1.toFixed(1)}`,
+      `H${(midX - r).toFixed(1)}`,
+      `Q${midX.toFixed(1)},${y1.toFixed(1)} ${midX.toFixed(1)},${(y1 + s * r).toFixed(1)}`,
+      `V${(y2 - s * r).toFixed(1)}`,
+      `Q${midX.toFixed(1)},${y2.toFixed(1)} ${(midX + r).toFixed(1)},${y2.toFixed(1)}`,
+      `H${x2.toFixed(1)}`,
+    ].join(" ");
+  };
+
   const paths = [];
   nodeMap.forEach((toEl, toId) => {
     const reqs = (toEl.dataset.tgReqs || "").split(",").filter(Boolean);
     if (!reqs.length) return;
     const tRect = toEl.getBoundingClientRect();
-    const toX = tRect.left - wRect.left;
-    const toY = tRect.top - wRect.top + tRect.height / 2;
+    const toLeftX = tRect.left - wRect.left;
     const toRightX = tRect.right - wRect.left;
+    const toY = tRect.top - wRect.top + tRect.height / 2;
 
     reqs.forEach((fromId) => {
       const fromEl = nodeMap.get(fromId);
       if (!fromEl) return;
       const fRect = fromEl.getBoundingClientRect();
-      const fromX = fRect.right - wRect.left;
+      const fromRightX = fRect.right - wRect.left;
       const fromY = fRect.top - wRect.top + fRect.height / 2;
       const activeEdge = fromEl.classList.contains("is-achieved");
       const cls = `tt-tg-edge ${activeEdge ? "is-active" : "is-locked"}`;
 
       let d = "";
-      if (Math.abs(toX - fromX) < 36) {
-        // 同欄前置依賴（如：二階牧場 → 二階銀行），改走右側平滑圓弧避免穿過卡片
-        const arcX = Math.max(fromX, toRightX) + 18;
-        d = `M${fromX.toFixed(1)},${fromY.toFixed(1)} C${arcX.toFixed(1)},${fromY.toFixed(1)} ${arcX.toFixed(1)},${toY.toFixed(1)} ${toRightX.toFixed(1)},${toY.toFixed(1)}`;
+      if (Math.abs(tRect.left - fRect.left) < 40) {
+        // 同欄前置依賴（如：牧場 → 銀行）：沿中欄右側外緣乾淨直角繞行，絕不穿過卡片！
+        const outerX = Math.max(midColRight, fromRightX, toRightX) + 12;
+        const r = Math.min(7, Math.abs(toY - fromY) / 2);
+        const s = toY >= fromY ? 1 : -1;
+        d = [
+          `M${fromRightX.toFixed(1)},${fromY.toFixed(1)}`,
+          `H${(outerX - r).toFixed(1)}`,
+          `Q${outerX.toFixed(1)},${fromY.toFixed(1)} ${outerX.toFixed(1)},${(fromY + s * r).toFixed(1)}`,
+          `V${(toY - s * r).toFixed(1)}`,
+          `Q${outerX.toFixed(1)},${toY.toFixed(1)} ${(outerX - r).toFixed(1)},${toY.toFixed(1)}`,
+          `H${toRightX.toFixed(1)}`,
+        ].join(" ");
       } else {
-        const dx = Math.max(24, (toX - fromX) * 0.52);
-        d = `M${fromX.toFixed(1)},${fromY.toFixed(1)} C${(fromX + dx).toFixed(1)},${fromY.toFixed(1)} ${(toX - dx).toFixed(1)},${toY.toFixed(1)} ${toX.toFixed(1)},${toY.toFixed(1)}`;
+        const baseMidX = (fromRightX + toLeftX) / 2;
+        const offset = Math.max(-12, Math.min(12, getLaneOffset(fromId)));
+        d = roundedElbow(fromRightX, fromY, baseMidX + offset, toY, toLeftX);
       }
       paths.push(`<path class="${cls}" data-from="${esc(fromId)}" data-to="${esc(toId)}" d="${d}" />`);
     });
@@ -857,6 +896,7 @@ async function onModalClick(e) {
 
   const tabBtn = e.target.closest("[data-tp-tab]");
   if (tabBtn) {
+    _ctx?.onBeforeTabSwitch?.();
     const nextTab = tabBtn.dataset.tpTab;
     if (_activeTab === "events" && nextTab !== "events") stopRetentionTimers();
     if (_activeTab === "arena" && nextTab !== "arena") stopArenaTransientState();

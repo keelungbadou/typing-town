@@ -9263,19 +9263,19 @@ body.zhuyin-on.tt-body #townCenterQuickBar * {
   transition: stroke 0.16s ease, stroke-width 0.16s ease, opacity 0.16s ease;
 }
 .tt-tg-edge.is-active {
-  stroke: rgba(45, 118, 90, 0.62);
+  stroke: rgba(45, 118, 90, 0.34);
 }
 .tt-tg-edge.is-locked {
-  stroke: rgba(154, 128, 96, 0.42);
+  stroke: rgba(154, 128, 96, 0.28);
   stroke-dasharray: 4 4;
 }
 .tt-tgraph-wrap.is-tracing .tt-tg-edge {
-  opacity: 0.16;
+  opacity: 0.10;
 }
 .tt-tgraph-wrap.is-tracing .tt-tg-edge.is-hi {
   opacity: 1;
   stroke: #2d765a;
-  stroke-width: 3;
+  stroke-width: 2.6;
   stroke-dasharray: none;
 }
 .tt-tgraph-grid {
@@ -9558,5 +9558,114 @@ body.zhuyin-on.tt-body .tt-tc-rail-lbl {
     padding: 6px 11px;
     border-radius: 999px;
     font-size: 0.80rem;
+  }
+}
+
+/* === Full-Height Left Sidebar + Inline Embedded Right Pane === */
+#townPlannerModal .tt-tp-modal-card {
+  flex-direction: row !important;
+  align-items: stretch !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  height: min(86dvh, 760px);
+}
+#townPlannerModal #townCenterQuickBar.tt-tc-quick-bar {
+  flex: 0 0 124px;
+  border-radius: 0;
+  border: 0;
+  border-right: 1.5px solid rgba(154, 128, 96, 0.24);
+  background: linear-gradient(180deg, #f3ebda 0%, #ebe0cb 100%);
+  padding: 16px 10px 14px;
+  gap: 8px;
+}
+#townPlannerModal .tt-tc-quick-btn.is-active {
+  background: #fff7e2 !important;
+  border-color: #2d765a !important;
+  color: #1c4e3b !important;
+  box-shadow: inset 3px 0 0 #2d765a;
+}
+.tt-tp-right {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px 12px;
+  overflow: hidden;
+}
+.tt-tp-embed-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.tt-tp-embed-host.hidden {
+  display: none !important;
+}
+.tt-tp-embed-card {
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 2px 2px 8px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.tt-tp-embed-card > .tt-modal-head [data-close-modal] {
+  display: none !important;
+}
+.pdw-overlay.is-embedded {
+  position: static !important;
+  inset: auto !important;
+  z-index: 1 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.pdw-overlay.is-embedded .pdw-modal {
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  max-height: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+}
+.pdw-overlay.is-embedded .pdw-close-btn,
+.pdw-overlay.is-embedded .pdw-foot-right .pdw-btn-ghost {
+  display: none !important;
+}
+.tt-wm-card.is-clickable {
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.tt-wm-card.is-clickable:hover {
+  transform: translateY(-2px);
+  border-color: #2d765a;
+  box-shadow: 0 8px 20px rgba(45, 118, 90, 0.16);
+}
+@media (max-width: 720px) {
+  #townPlannerModal .tt-tp-modal-card {
+    flex-direction: column !important;
+    height: auto;
+    max-height: 94dvh;
+  }
+  #townPlannerModal #townCenterQuickBar.tt-tc-quick-bar {
+    flex: 0 0 auto;
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1.5px solid rgba(154, 128, 96, 0.24);
+    padding: 8px 10px;
+  }
+  .tt-tp-right {
+    padding: 10px 12px;
   }
 }

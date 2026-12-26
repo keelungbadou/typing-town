@@ -522,7 +522,6 @@ function renderHud() {
   const readyCropCount = countReadyCrops();
   const redDot = `<span class="tt-notif-dot" aria-hidden="true"></span>`;
   $("btnQuests").innerHTML = hasClaimable ? `📜 任務 ${redDot}` : "📜 任務";
-  if ($("btnFarm")) $("btnFarm").innerHTML = readyCropCount > 0 ? `🌱 農田 ${redDot}` : "🌱 農田";
   if ($("btnOpenTownPlanner")) $("btnOpenTownPlanner").dataset.hasNotif = (hasClaimable || readyCropCount > 0) ? "1" : "0";
   $("hudMenuBadge").innerHTML = "☰";
 
@@ -2418,7 +2417,7 @@ function updateVisitUi() {
     syncVisitBannerText();
     if ($("visitTicketsLeft")) $("visitTicketsLeft").textContent = `🎫 剩 ${profile?.visitTickets || 0} 次`;
   }
-  ["btnQuests", "btnBag", "btnFarm", "btnDecor", "btnWardrobe", "btnOpenTownPlanner", "btnOpenTownPlannerMenu", "btnOpenWorldMapMenu", "btnOpenArenaMenu"].forEach((id) => {
+  ["btnQuests", "btnBag", "btnDecor", "btnWardrobe", "btnOpenTownPlanner", "btnOpenTownPlannerMenu", "btnOpenWorldMapMenu", "btnOpenArenaMenu"].forEach((id) => {
     $(id)?.classList.toggle("hidden", isVisiting);
   });
   $("btnAdminPanelLink")?.classList.toggle("hidden", isVisiting || profile?.role !== "admin");
@@ -5496,7 +5495,8 @@ function openQuestsModal(typed = "") {
   const modal = $("questsModal");
   const list = $("questsList");
   const fb = $("questFeedback");
-  modal.classList.remove("hidden");
+  const card = list?.closest(".tt-modal-card");
+  if (!card || card.parentElement === modal) modal.classList.remove("hidden");
   const qs = ensureDailyQuestState(profile);
   const quests = getActiveQuests(profile);
   const badge = $("questsTierBadge");
@@ -5636,7 +5636,8 @@ function openBagModal(typed = "") {
   const pager = $("bagPager");
   const pageInfo = $("bagPageInfo");
   const fb = $("bagFeedback");
-  modal.classList.remove("hidden");
+  const card = grid?.closest(".tt-modal-card");
+  if (!card || card.parentElement === modal) modal.classList.remove("hidden");
   $("bagEnergyBanner").textContent = `⚡ 目前能量：${profile.energy} / ${profile.maxEnergy}`;
   const ownedEntries = Object.entries(profile.inventory || {})
     .filter(([, qty]) => qty > 0)
@@ -5798,7 +5799,7 @@ async function handleBagTypingSubmit(rawValue) {
   openBagModal("");
 }
 
-function openWardrobeModal() {
+function openWardrobeModal({ hostEl = null, onClose = null } = {}) {
   if (typeof window.openPaperDollWardrobe !== "function") {
     showToast("衣櫥系統尚未載入");
     return;
@@ -5813,6 +5814,8 @@ function openWardrobeModal() {
     currentConfig: profile.paperDoll || null,
     displayName: profile.displayName || "小鎮旅人",
     nobilityTitle: getPlayerStanding(profile.uid).title,
+    hostEl,
+    onClose,
     onPurchase: (toBuy, totalCost) => {
       if (!isAdmin && (profile.coins || 0) < totalCost) return { ok: false };
       if (!isAdmin) profile.coins -= totalCost;
@@ -7577,7 +7580,91 @@ function bindEvents() {
     $("btnPlayerMenu").setAttribute("aria-expanded", String(open));
   });
 
-  $("btnQuests").addEventListener("click", () => { closeAllFloatingPanels("questsModal"); openQuestsModal(""); });
+  let activeTownEmbedKey = "";
+  let townEmbedOriginalParent = null;
+  let townEmbedOriginalCard = null;
+
+  const syncSidebarActive = (key) => {
+    document.querySelectorAll("#townCenterQuickBar [data-tc-embed]").forEach((btn) => {
+      btn.classList.toggle("is-active", Boolean(key && btn.dataset.tcEmbed === key));
+    });
+  };
+
+  const clearTownEmbed = () => {
+    if (townEmbedOriginalCard && townEmbedOriginalParent) {
+      townEmbedOriginalCard.classList.remove("tt-tp-embed-card");
+      townEmbedOriginalParent.appendChild(townEmbedOriginalCard);
+      townEmbedOriginalParent.classList.add("hidden");
+    }
+    townEmbedOriginalCard = null;
+    townEmbedOriginalParent = null;
+    if (activeTownEmbedKey === "wardrobe") {
+      const ov = document.getElementById("paperDollWardrobeOverlay");
+      if (ov) {
+        activeTownEmbedKey = "";
+        ov._closeWardrobe?.();
+      }
+    }
+    activeTownEmbedKey = "";
+    const host = $("townCenterEmbedHost");
+    const tabPane = $("townCenterTabPane");
+    if (host) {
+      host.innerHTML = "";
+      host.classList.add("hidden");
+    }
+    tabPane?.classList.remove("hidden");
+    syncSidebarActive("");
+  };
+
+  const openTownEmbed = (key) => {
+    const host = $("townCenterEmbedHost");
+    const tabPane = $("townCenterTabPane");
+    if (!host || !tabPane || !isTownPlannerOpen()) return false;
+    if (activeTownEmbedKey === key) {
+      clearTownEmbed();
+      return true;
+    }
+    clearTownEmbed();
+    activeTownEmbedKey = key;
+    tabPane.classList.add("hidden");
+    host.classList.remove("hidden");
+    syncSidebarActive(key);
+
+    if (key === "quests" || key === "bag") {
+      const modalId = key === "quests" ? "questsModal" : "bagModal";
+      const modalEl = $(modalId);
+      const cardEl = modalEl?.querySelector(".tt-modal-card");
+      if (modalEl && cardEl) {
+        townEmbedOriginalParent = modalEl;
+        townEmbedOriginalCard = cardEl;
+        modalEl.classList.add("hidden");
+        cardEl.classList.add("tt-tp-embed-card");
+        host.appendChild(cardEl);
+        if (key === "quests") openQuestsModal("");
+        else { bagPage = 0; openBagModal(""); }
+      }
+      return true;
+    }
+    if (key === "wardrobe") {
+      openWardrobeModal({
+        hostEl: host,
+        onClose: () => {
+          if (activeTownEmbedKey === "wardrobe") {
+            activeTownEmbedKey = "";
+            clearTownEmbed();
+          }
+        },
+      });
+      return true;
+    }
+    return false;
+  };
+
+  $("btnQuests").addEventListener("click", () => {
+    if (isTownPlannerOpen() && openTownEmbed("quests")) return;
+    closeAllFloatingPanels("questsModal");
+    openQuestsModal("");
+  });
   $("btnTownPrev")?.addEventListener("click", (e) => {
     const vid = e.currentTarget?.dataset?.townView;
     if (vid) sync3DSignpostsAndView({ switchTo: vid });
@@ -7639,6 +7726,8 @@ function bindEvents() {
       syncTouchControls();
       plaza?.setPlayerMoveLock?.(true);
     },
+    onBeforeClose: clearTownEmbed,
+    onBeforeTabSwitch: clearTownEmbed,
     onClose: () => {
       syncMovementInput();
       syncTouchControls();
@@ -7647,20 +7736,11 @@ function bindEvents() {
       }
     },
   });
-  $("btnBag").addEventListener("click", () => { closeAllFloatingPanels("bagModal"); bagPage = 0; openBagModal(""); });
-  $("btnFarm")?.addEventListener("click", () => {
-    closeAllFloatingPanels("typing");
-    if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能種田！"); return; }
-    if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
-    const readyIdx = (profile?.farmPlots || []).findIndex((sl, i) => isPlotUnlocked(i) && sl && getCropGrowthInfo(sl).ready);
-    if (readyIdx >= 0 && FARM_PLOT_COORDS[readyIdx]) {
-      const fp = FARM_PLOT_COORDS[readyIdx];
-      plaza?.teleportPlayerToPos?.(fp.x, fp.z + 4.5);
-      showToast(`🌾 已來到第 ${readyIdx + 1} 塊成熟農地！按 Enter 收成～`);
-      return;
-    }
-    const farmLm = getLandmarkByKey("farm");
-    if (farmLm) openLandmarkInteraction(farmLm, "shop");
+  $("btnBag").addEventListener("click", () => {
+    if (isTownPlannerOpen() && openTownEmbed("bag")) return;
+    closeAllFloatingPanels("bagModal");
+    bagPage = 0;
+    openBagModal("");
   });
   $("btnPreviewFullTown")?.addEventListener("click", () => {
     if (!previewFullTownOn && active3DWorldView !== "plaza") {
@@ -8109,7 +8189,11 @@ function bindEvents() {
     if (guideIdx >= GUIDE_STOPS.length - 1) closeGuideModal();
     else { guideIdx += 1; renderGuideSlide(); }
   });
-  $("btnWardrobe").addEventListener("click", () => { closeAllFloatingPanels(); openWardrobeModal(); });
+  $("btnWardrobe").addEventListener("click", () => {
+    if (isTownPlannerOpen() && openTownEmbed("wardrobe")) return;
+    closeAllFloatingPanels();
+    openWardrobeModal();
+  });
   $("btnRewardWardrobe").addEventListener("click", () => { closeAllFloatingPanels(); openWardrobeModal(); });
   $("btnLeaderboard").addEventListener("click", () => { toggleLeaderboardDrawer(); });
 
