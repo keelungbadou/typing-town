@@ -9926,20 +9926,17 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
   display: none !important;
 }
 
-/* === Grand Papercraft Auth Hero (Strictly No Zhuyin!) === */
-body.zhuyin-on.tt-body #authOverlay,
-body.zhuyin-on.tt-body #authOverlay *,
-body.zhuyin-on #authOverlay,
-body.zhuyin-on #authOverlay *,
-#authOverlay,
-#authOverlay * {
+/* === Grand Papercraft Auth Hero (Strictly No Zhuyin — beats (2,1,1) global rule!) === */
+#authOverlay#authOverlay#authOverlay,
+#authOverlay#authOverlay#authOverlay *,
+#authOverlay#authOverlay#authOverlay input::placeholder {
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
 }
-body.zhuyin-on.tt-body #authOverlay .tt-auth-title {
+#authOverlay#authOverlay#authOverlay .tt-auth-title {
   font-weight: 900 !important;
 }
-body.zhuyin-on.tt-body #authOverlay .tt-tab,
-body.zhuyin-on.tt-body #authOverlay .tt-btn-primary {
+#authOverlay#authOverlay#authOverlay .tt-tab,
+#authOverlay#authOverlay#authOverlay .tt-btn-primary {
   font-weight: 800 !important;
 }
 .tt-auth-backdrop {
