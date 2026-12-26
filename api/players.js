@@ -187,6 +187,31 @@ export default async function handler(req, res) {
             unlockedFarmPlots: Number(target.unlockedFarmPlots || 0),
             unlockedPlots: normalizeUnlockedPlots(target.unlockedPlots, target.unlockedFarmPlots),
             sceneEdits: target.sceneEdits || null,
+            townEngine: target.townEngine && typeof target.townEngine === "object"
+              ? (() => {
+                  const rawUnl = target.townEngine.unlockedDistricts;
+                  const unlArr = Array.isArray(rawUnl)
+                    ? rawUnl.filter((x) => typeof x === "string")
+                    : (rawUnl && typeof rawUnl === "object" ? Object.values(rawUnl).filter((x) => typeof x === "string") : []);
+                  const rawDists = target.townEngine.districts && typeof target.townEngine.districts === "object"
+                    ? target.townEngine.districts
+                    : {};
+                  const safeDists = {};
+                  for (const [did, ds] of Object.entries(rawDists)) {
+                    if (!ds || typeof ds !== "object") continue;
+                    safeDists[did] = {
+                      unlockedCells: ds.unlockedCells && typeof ds.unlockedCells === "object" ? ds.unlockedCells : {},
+                      placed: ds.placed && typeof ds.placed === "object" ? ds.placed : {},
+                      activeSkin: typeof ds.activeSkin === "string" ? ds.activeSkin : "",
+                    };
+                  }
+                  return {
+                    activeDistrictId: typeof target.townEngine.activeDistrictId === "string" ? target.townEngine.activeDistrictId : "science_ecosystem_v1",
+                    unlockedDistricts: unlArr.length ? unlArr : ["science_ecosystem_v1"],
+                    districts: safeDists,
+                  };
+                })()
+              : null,
           },
         });
       }

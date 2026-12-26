@@ -2258,7 +2258,7 @@
         gameMoveX = lx / Math.max(1, len);
         gameMoveZ = lz / Math.max(1, len);
         gameMoveActive = true;
-        gameCameraFollow = true;
+        if (activeWorldView === "plaza") gameCameraFollow = true;
       } else {
         gameMoveX = 0;
         gameMoveZ = 0;
@@ -2772,6 +2772,13 @@
     const world = new THREE.Group();
     scene.add(world);
     world.add(createValleyGround(THREE, P2, P3, paper, isMobile));
+
+    const district3d = typeof global.createDistrictWorld3D === "function"
+      ? global.createDistrictWorld3D({ THREE, paper, scene, world, getAniso: () => customAniso })
+      : null;
+    let activeWorldView = "plaza";
+    let districtSkyOverride = null;
+    let savedPlazaPlayerPos = null;
 
     const hinges = [];
     const addHinged = (node, x, z, yaw = 0, delay = 0, rest = 0, size = 0.22) => {
@@ -6460,12 +6467,18 @@
         nightAmt = 1;
       }
 
+      if (districtSkyOverride) {
+        const dSkyCol = new THREE.Color(districtSkyOverride);
+        // 在知識分鎮內保留日夜色溫變化，白天顯示各鎮專屬天空色，黃昏／夜晚柔和過渡
+        cSky.copy(dSkyCol).lerp(skySunset, sunsetAmt * 0.65).lerp(skyNight, nightAmt * 0.72);
+      }
       scene.background.copy(cSky);
       currentNightAmt = nightAmt;
+      const lightNight = activeWorldView === "plaza" ? nightAmt : Math.min(nightAmt, 0.34);
       lights.key.color.copy(cKey);
-      lights.key.intensity = 2.75 * (1 - nightAmt * 0.78) + sunsetAmt * 0.25;
-      lights.fill.intensity = 0.95 * (1 - nightAmt * 0.78);
-      lights.sky.intensity = 0.52 * (1 - nightAmt * 0.74);
+      lights.key.intensity = 2.75 * (1 - lightNight * 0.78) + sunsetAmt * 0.25;
+      lights.fill.intensity = 0.95 * (1 - lightNight * 0.78);
+      lights.sky.intensity = 0.52 * (1 - lightNight * 0.74);
       updateDynamicSunShadows(h, nightAmt, sunsetAmt);
       shadowForceDirty = true;
       P3.PAPER_LIGHT.leak.value.copy(cLeak);
@@ -6654,6 +6667,7 @@
     };
 
     const triggerSummonRally = (callerIdx) => {
+      if (activeWorldView !== "plaza") return;
       const caller = dolls[callerIdx];
       if (!caller) return;
       const lowerDolls = dolls.filter((d) => d.idx !== callerIdx && d.rankTier > caller.rankTier);
@@ -6963,8 +6977,9 @@
       if (Array.isArray(newOwnedIds)) old.item.ownedWardrobe = [...newOwnedIds];
       const pos = old.root.position.clone();
       const rotY = old.root.rotation.y;
-      // Remove old meshes from scene & pickables
-      world.remove(old.root);
+      const hostParent = old.root.parent || ((activeWorldView !== "plaza" && idx === myIndex && district3d) ? district3d.districtStage : world);
+      // Remove old meshes from active parent scene & pickables
+      hostParent.remove(old.root);
       for (let k = pickables.length - 1; k >= 0; k--) {
         if (pickables[k].userData.dollIndex === idx) pickables.splice(k, 1);
       }
@@ -6980,7 +6995,7 @@
       const fresh = createDieCutPaperDoll(THREE, P2, P3, paper, old.item, idx, sharedCache, wcAtlases);
       fresh.root.position.copy(pos);
       fresh.root.rotation.y = rotY;
-      world.add(fresh.root);
+      hostParent.add(fresh.root);
       fresh.root.traverse((o) => { if (o.isMesh && !o.userData.isDecor) { o.userData.dollIndex = idx; pickables.push(o); } });
       Object.assign(old, {
         root: fresh.root, bodyPivot: fresh.bodyPivot, headGroup: fresh.headGroup,
@@ -6991,7 +7006,7 @@
         dollScale: fresh.dollScale, headWorldOffset: fresh.headWorldOffset,
         resolvedConfig: fresh.resolvedConfig, autoPropAtlas: fresh.autoPropAtlas, autoPropCell: fresh.autoPropCell,
       });
-      focusOnDoll(idx);
+      if (activeWorldView === "plaza") focusOnDoll(idx);
       showSpeechBubble(old, "✨ 換上全新水彩紙娃娃造型啦！🎨", 4.2, true);
     };
 
@@ -7517,7 +7532,19 @@
       return hits.length > 0 && hits[0].object.userData.propId ? hits[0].object.userData.propId : "";
     };
 
+    const pickSignpostAtPointer = (clientX, clientY) => {
+      if (!district3d || editMode) return null;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(district3d.getActiveSignpostHitMeshes(), false);
+      return hits.length > 0 ? hits[0].object : null;
+    };
+
     const pickAtPointer = (clientX, clientY) => {
+      if (activeWorldView !== "plaza") return -1;
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return -1;
       pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -7603,6 +7630,7 @@
     };
 
     let lastHoverPickMs = 0;
+    let lastTouchInteractionMs = 0;
     const onWheel = (e) => {
       if (e.target && e.target.closest && e.target.closest(".plaza-editor-dock, .plaza-top-actions")) return;
       e.preventDefault();
@@ -7611,6 +7639,7 @@
     };
     const onContextMenu = (e) => { e.preventDefault(); e.stopPropagation(); };
     const onMouseDown = (e) => {
+      if (performance.now() - lastTouchInteractionMs < 500) return;
       if (e.button === 1) { e.preventDefault(); dragMode = "pan"; dragMoved = false; lastPx = e.clientX; lastPy = e.clientY; stageEl.classList.add("is-panning"); return; }
       if (e.target.closest(".plaza-top-actions, .plaza-hud-bar, .plaza-editor-dock")) return;
       if (editMode && e.button === 0 && selectedPropId) {
@@ -7625,7 +7654,7 @@
         }
       }
       const lblBtn = e.target.closest(".plaza-label");
-      const hitIdx = lblBtn ? parseInt(lblBtn.dataset.dollIdx || "-1", 10) : pickAtPointer(e.clientX, e.clientY);
+      const hitIdx = activeWorldView !== "plaza" ? -1 : (lblBtn ? parseInt(lblBtn.dataset.dollIdx || "-1", 10) : pickAtPointer(e.clientX, e.clientY));
       if (e.button === 2) {
         e.preventDefault();
         // Right-click hold on a resident turns them 360° in place!
@@ -7652,6 +7681,7 @@
       }
     };
     const onMouseMove = (e) => {
+      if (performance.now() - lastTouchInteractionMs < 500) return;
       if (dragMode === "move_prop" && draggingPropId) {
         const dx = e.clientX - lastPx, dy = e.clientY - lastPy;
         if (Math.hypot(dx, dy) > 3) dragMoved = true;
@@ -7709,15 +7739,33 @@
         panFocusByScreenDelta(dx, dy);
         return;
       }
-      if (e.target.closest("button")) return;
+      if (e.target.closest("button") || !stageEl.contains(e.target) || opts.isPaused?.()) {
+        district3d?.setHoverSignpostMesh(null);
+        district3d?.setHoverWorldPoint(null);
+        return;
+      }
       const nowPick = performance.now();
       if (nowPick - lastHoverPickMs < 48) return;
       lastHoverPickMs = nowPick;
+      const hitSignMesh = pickSignpostAtPointer(e.clientX, e.clientY);
+      district3d?.setHoverSignpostMesh(hitSignMesh);
+      if (hitSignMesh) {
+        district3d?.setHoverWorldPoint(null);
+        canvas.style.cursor = "pointer";
+        return;
+      }
+      if (activeWorldView !== "plaza") {
+        const gHit = raycastGround(e.clientX, e.clientY);
+        const hTile = district3d?.setHoverWorldPoint(gHit);
+        canvas.style.cursor = hTile ? "pointer" : "default";
+        return;
+      }
       const hitIdx = pickAtPointer(e.clientX, e.clientY);
       canvas.style.cursor = hitIdx >= 0 ? "grab" : "default";
       if (hitIdx !== hoveredIdx) { hoveredIdx = hitIdx; if (pinnedIdx < 0) syncHighlight(hoveredIdx); }
     };
     const onMouseUp = (e) => {
+      if (performance.now() - lastTouchInteractionMs < 500) { dragMode = null; return; }
       if (!dragMode) return;
       const prevMode = dragMode; dragMode = null;
       stageEl.classList.remove("is-dragging", "is-panning");
@@ -7734,6 +7782,21 @@
         return;
       }
       if (prevMode === "pan" && !dragMoved && !e.target.closest("button")) {
+        if (!editMode) {
+          const hitSign = pickSignpostAtPointer(e.clientX, e.clientY);
+          if (hitSign?.userData?.signpostSide) {
+            opts.onSignpostClick?.(hitSign.userData.signpostSide);
+            return;
+          }
+          if (activeWorldView !== "plaza") {
+            const gHit = raycastGround(e.clientX, e.clientY);
+            const tile = district3d?.pickTileFromWorldPoint(gHit);
+            if (tile) {
+              opts.onDistrictTileClick?.(tile, activeWorldView);
+              return;
+            }
+          }
+        }
         if (editMode) selectProp("");
         if (pinnedIdx >= 0) { pinnedIdx = -1; hoveredIdx = -1; updateSelectedSummonBtn(-1); syncHighlight(-1); }
       }
@@ -7743,6 +7806,7 @@
     let lastTouchTapPropId = "";
     let touchState = null;
     const onTouchStart = (e) => {
+      lastTouchInteractionMs = performance.now();
       if (e.target.closest(".plaza-top-actions, .plaza-hud-bar, .plaza-editor-dock")) return;
       if (e.touches.length === 1 && editMode) {
         const t = e.touches[0];
@@ -7766,7 +7830,7 @@
       if (e.touches.length === 1) {
         const t = e.touches[0];
         const lblBtn = e.target.closest(".plaza-label");
-        const hitIdx = lblBtn ? parseInt(lblBtn.dataset.dollIdx || "-1", 10) : pickAtPointer(t.clientX, t.clientY);
+        const hitIdx = activeWorldView !== "plaza" ? -1 : (lblBtn ? parseInt(lblBtn.dataset.dollIdx || "-1", 10) : pickAtPointer(t.clientX, t.clientY));
         if (hitIdx >= 0 && dolls[hitIdx]) {
           touchState = { mode: "move_doll", moved: false, lx: t.clientX, ly: t.clientY };
           dragMode = "move_doll"; turningDollIdx = hitIdx; dragMoved = false;
@@ -7831,6 +7895,7 @@
       }
     };
     const onTouchEnd = (e) => {
+      lastTouchInteractionMs = performance.now();
       if (!touchState) return;
       if (touchState.mode === "move_prop") {
         if (draggingPropId && dragMoved) {
@@ -7841,11 +7906,33 @@
       } else if (touchState.mode === "move_doll") {
         finishDollDrag("move_doll");
       } else if (touchState.mode === "pan" && !touchState.moved && e.changedTouches.length === 1) {
+        if (!editMode) {
+          const ct = e.changedTouches[0];
+          const hitSign = pickSignpostAtPointer(ct.clientX, ct.clientY);
+          if (hitSign?.userData?.signpostSide) {
+            opts.onSignpostClick?.(hitSign.userData.signpostSide);
+            if (e.touches.length === 0) { touchState = null; dragMode = null; }
+            return;
+          }
+          if (activeWorldView !== "plaza") {
+            const gHit = raycastGround(ct.clientX, ct.clientY);
+            const tile = district3d?.pickTileFromWorldPoint(gHit);
+            if (tile) {
+              opts.onDistrictTileClick?.(tile, activeWorldView);
+              if (e.touches.length === 0) { touchState = null; dragMode = null; }
+              return;
+            }
+          }
+        }
         if (pinnedIdx >= 0) { pinnedIdx = -1; hoveredIdx = -1; updateSelectedSummonBtn(-1); syncHighlight(-1); }
       }
       if (e.touches.length === 0) { touchState = null; dragMode = null; }
     };
-    const onStageLeave = () => { if (pinnedIdx < 0 && hoveredIdx >= 0) { hoveredIdx = -1; syncHighlight(-1); } };
+    const onStageLeave = () => {
+      district3d?.setHoverSignpostMesh(null);
+      district3d?.setHoverWorldPoint(null);
+      if (pinnedIdx < 0 && hoveredIdx >= 0) { hoveredIdx = -1; syncHighlight(-1); }
+    };
 
     dolls.forEach((d, idx) => {
       d.labelEl.addEventListener("mouseenter", () => { hoveredIdx = idx; if (pinnedIdx < 0) syncHighlight(idx); });
@@ -8174,8 +8261,8 @@
         ? Math.max(0, Math.ceil(playerGuideUfo.secLeft))
         : 0;
       return {
-        nightAmt: currentNightAmt,
-        isNight: currentNightAmt >= 0.55,
+        nightAmt: activeWorldView === "plaza" ? currentNightAmt : 0,
+        isNight: activeWorldView === "plaza" && currentNightAmt >= 0.55,
         lampCount,
         lanternCount,
         totalLamps: lampCount + lanternCount,
@@ -8577,7 +8664,7 @@
     ];
 
     const summonAlienVisitor = (item, rankNum = 17) => {
-      if (!item) return;
+      if (!item || activeWorldView !== "plaza") return false;
       cleanupAlienVisit();
       dismissRally(true);
       dismissWardRally(true);
@@ -9202,7 +9289,7 @@
     };
 
     const triggerPrincipalPatrol = () => {
-      if (principalEvent || godzillaEvent || theaterEvent || alienVisit || playerRiverFall || playerTrainLaunch || editMode || hideDolls || dolls.length === 0) return false;
+      if (activeWorldView !== "plaza" || principalEvent || godzillaEvent || theaterEvent || alienVisit || playerRiverFall || playerTrainLaunch || editMode || hideDolls || dolls.length === 0) return false;
       dismissRally(false);
       dismissWardRally(false);
       gameMoveActive = false;
@@ -9380,6 +9467,7 @@
     };
 
     const triggerTheater = (id, forceAllow = false) => {
+      if (activeWorldView !== "plaza") return false;
       if (!id) id = THEATER_CATALOG[nextTheaterIdx]?.id || (isGameMode ? "principal" : "godzilla");
       if (id === "principal") return Boolean(triggerPrincipalPatrol());
       if (id === "godzilla") return Boolean(triggerGodzilla());
@@ -9871,7 +9959,7 @@
     };
 
     const triggerGodzilla = () => {
-      if (principalEvent || godzillaEvent || theaterEvent || alienVisit || playerRiverFall || playerTrainLaunch || editMode || hideDolls || dolls.length === 0) return false;
+      if (activeWorldView !== "plaza" || principalEvent || godzillaEvent || theaterEvent || alienVisit || playerRiverFall || playerTrainLaunch || editMode || hideDolls || dolls.length === 0) return false;
       dismissRally(false);
       dismissWardRally(false);
       const gzMesh = createGodzillaMesh();
@@ -10023,7 +10111,7 @@
 
       if (activeRally && nowMs >= activeRally.endTime) dismissRally(false);
       if (activeWardRally && nowMs >= activeWardRally.endTime) dismissWardRally(false);
-      if (!principalEvent && !godzillaEvent && !theaterEvent && !alienVisit && !playerRiverFall && !playerTrainLaunch && !editMode && !hideDolls && !tourMode && nowMs * 0.001 >= nextGodzillaAt && elapsed > 45) {
+      if (activeWorldView === "plaza" && !principalEvent && !godzillaEvent && !theaterEvent && !alienVisit && !playerRiverFall && !playerTrainLaunch && !editMode && !hideDolls && !tourMode && nowMs * 0.001 >= nextGodzillaAt && elapsed > 45) {
         if (isGameMode && typeof opts.isPaused === "function" && opts.isPaused()) {
           nextGodzillaAt = nowMs * 0.001 + 12;
         } else if (isGameMode) {
@@ -10055,7 +10143,11 @@
         }
       }
 
-      // Hinges & breeze (skip idle sway in smooth mode to keep static building matrices frozen!)
+      // Update 3D Left/Right Signposts & Knowledge District animations (low-cost InstancedMesh)
+      district3d?.update(elapsed, curYaw);
+
+      // Hinges & breeze (skip idle sway in smooth mode or while viewing a 3D Knowledge District!)
+      if (activeWorldView === "plaza") {
       for (let i = 0; i < hinges.length; i++) {
         const hg = hinges[i];
         if (autoSmoothMode && isGameMode && !hg.pending && Math.abs((hg.spring?.v) || 0) < 0.002 && Math.abs(((hg.spring?.x) ?? hg.open) - hg.open) < 0.002) {
@@ -10064,6 +10156,7 @@
         const sw = P3.windSway(elapsed, hg.group.position.x, hg.group.position.z);
         hg.sway = (Number.isFinite(sw) ? sw : 0) * 0.01;
         hg.update(dt);
+      }
       }
 
       // Passing Countryside Paper Train Fleet! (rotates between Enoden, Shinkansen, Steam SL & Freight/Scenic!)
@@ -10155,8 +10248,8 @@
         b.wL.rotation.z = flap; b.wR.rotation.z = -flap;
       });
 
-      // Quirky Mountain Monsters Easter Egg peeking between mountains (paused during theaters)
-      if (theaterEvent || godzillaEvent) {
+      // Quirky Mountain Monsters Easter Egg peeking between mountains (paused during theaters or inside 3D Knowledge Districts)
+      if (activeWorldView !== "plaza" || theaterEvent || godzillaEvent) {
         if (mountainGag.active) {
           mountainGag.active = false;
           mGoofL.visible = false; mGoofR.visible = false; mBonk.visible = false;
@@ -10836,6 +10929,14 @@
               const step = gamePlayerSpeed * Math.min(dt, 0.05);
               const px = d.root.position.x;
               const pz = d.root.position.z;
+              if (activeWorldView !== "plaza") {
+                // 知識分鎮 3D 實景內：於 7×7 城鎮與左右路牌間自由漫步，不受主廣場障礙物與溪流影響！
+                const nx = Math.max(-23.5, Math.min(23.5, px + wx * step));
+                const nz = Math.max(-19.5, Math.min(21.5, pz + wz * step));
+                d.root.position.x = nx;
+                d.root.position.z = nz;
+                d.root.position.y = 0;
+              } else {
               let nx = Math.max(-65.5, Math.min(60.5, px + wx * step));
               let nz = Math.max(-44.5, Math.min(46.0, pz + wz * step));
               const allowDais = Boolean(d.item?.isChampion) || Math.hypot(px, pz + 5.2) < 5.05;
@@ -10877,9 +10978,10 @@
                 d.root.position.x = nx;
                 d.root.position.z = nz;
               }
-              const moved = Math.hypot(d.root.position.x - px, d.root.position.z - pz);
               const onDais = Math.hypot(d.root.position.x, d.root.position.z + 5.2) < 3.6;
               d.root.position.y = onDais ? 1.0 : bridgeHeightAt(d.root.position.x, d.root.position.z);
+              }
+              const moved = Math.hypot(d.root.position.x - px, d.root.position.z - pz);
               if (moved > 0.015) {
                 // Clamp facing to ±45° relative to camera so flat paper-doll never turns into a thin line!
                 let relAng = Math.atan2(wx, wz) - curYaw;
@@ -10899,6 +11001,7 @@
                 d.state = "player_walk";
                 // Random chance to slip into the river when crossing a bridge or walking right along the riverbank!
                 if (
+                  activeWorldView === "plaza" &&
                   !opts.readOnly &&
                   !editMode &&
                   !playerTrainLaunch &&
@@ -10971,9 +11074,9 @@
               d.rightArm.rotation.z = -0.12;
               d.state = "player_idle";
             }
-            // Check if a moving train bumps the player (while walking OR standing still on the tracks!)
+            // Check if a moving train bumps the player (while walking OR standing still on the tracks — Main Plaza only!)
             const trainMoving = trainState === "run" || trainState === "evac_in" || trainState === "evac_out";
-            if (trainMoving && !playerTrainLaunch && playerTrainHitCooldown <= 0) {
+            if (activeWorldView === "plaza" && trainMoving && !playerTrainLaunch && playerTrainHitCooldown <= 0) {
               const curPx = d.root.position.x;
               const curPz = d.root.position.z;
               const hitX = Math.abs(curPx - trainX) < 11.4;
@@ -12688,23 +12791,27 @@
           if (p >= 1) disposeGuideUfo();
         }
         if (playerGuideUfo) {
-          projVec.set(gu.ufoGroup.position.x, gu.ufoGroup.position.y + 2.35, gu.ufoGroup.position.z);
-          projVec.project(camera);
-          if (projVec.z <= 1) {
-            const padX = Math.min(180, stageW * 0.28);
-            const ux = Math.max(padX, Math.min(stageW - padX, Math.round((projVec.x * 0.5 + 0.5) * stageW * 2) * 0.5));
-            const uy = Math.max(92, Math.min(stageH - 80, Math.round((-projVec.y * 0.5 + 0.5) * stageH * 2) * 0.5));
-            gu.ufoWrapEl.style.opacity = "";
-            gu.ufoWrapEl.style.transform = `translate3d(${ux}px, ${uy}px, 0) translate(-50%, calc(-100% - 14px))`;
-          } else {
+          if (activeWorldView !== "plaza") {
             gu.ufoWrapEl.style.opacity = "0";
+          } else {
+            projVec.set(gu.ufoGroup.position.x, gu.ufoGroup.position.y + 2.35, gu.ufoGroup.position.z);
+            projVec.project(camera);
+            if (projVec.z <= 1) {
+              const padX = Math.min(180, stageW * 0.28);
+              const ux = Math.max(padX, Math.min(stageW - padX, Math.round((projVec.x * 0.5 + 0.5) * stageW * 2) * 0.5));
+              const uy = Math.max(92, Math.min(stageH - 80, Math.round((-projVec.y * 0.5 + 0.5) * stageH * 2) * 0.5));
+              gu.ufoWrapEl.style.opacity = "";
+              gu.ufoWrapEl.style.transform = `translate3d(${ux}px, ${uy}px, 0) translate(-50%, calc(-100% - 14px))`;
+            } else {
+              gu.ufoWrapEl.style.opacity = "0";
+            }
           }
         }
       }
 
       // Night-vision pitch-black darkness mask + perspective-accurate light cutouts for Lamps, Lanterns & Alien Guide Light!
       if (nightCtx) {
-        if (currentNightAmt < 0.08 || stageW < 10 || stageH < 10) {
+        if (currentNightAmt < 0.08 || stageW < 10 || stageH < 10 || activeWorldView !== "plaza") {
           if (nightCanvas.style.display !== "none") nightCanvas.style.display = "none";
         } else {
           if (nightCanvas.style.display !== "block") nightCanvas.style.display = "block";
@@ -12837,16 +12944,20 @@
           if (p >= 1) disposeRescueUfo();
         }
         if (playerTrainRescueUfo) {
-          projVec.set(ru.ufoGroup.position.x, ru.ufoGroup.position.y + 2.35, ru.ufoGroup.position.z);
-          projVec.project(camera);
-          if (projVec.z <= 1) {
-            const padX = Math.min(180, stageW * 0.28);
-            const ux = Math.max(padX, Math.min(stageW - padX, Math.round((projVec.x * 0.5 + 0.5) * stageW * 2) * 0.5));
-            const uy = Math.max(92, Math.min(stageH - 80, Math.round((-projVec.y * 0.5 + 0.5) * stageH * 2) * 0.5));
-            ru.ufoWrapEl.style.opacity = "";
-            ru.ufoWrapEl.style.transform = `translate3d(${ux}px, ${uy}px, 0) translate(-50%, calc(-100% - 14px))`;
-          } else {
+          if (activeWorldView !== "plaza") {
             ru.ufoWrapEl.style.opacity = "0";
+          } else {
+            projVec.set(ru.ufoGroup.position.x, ru.ufoGroup.position.y + 2.35, ru.ufoGroup.position.z);
+            projVec.project(camera);
+            if (projVec.z <= 1) {
+              const padX = Math.min(180, stageW * 0.28);
+              const ux = Math.max(padX, Math.min(stageW - padX, Math.round((projVec.x * 0.5 + 0.5) * stageW * 2) * 0.5));
+              const uy = Math.max(92, Math.min(stageH - 80, Math.round((-projVec.y * 0.5 + 0.5) * stageH * 2) * 0.5));
+              ru.ufoWrapEl.style.opacity = "";
+              ru.ufoWrapEl.style.transform = `translate3d(${ux}px, ${uy}px, 0) translate(-50%, calc(-100% - 14px))`;
+            } else {
+              ru.ufoWrapEl.style.opacity = "0";
+            }
           }
         }
       }
@@ -12867,7 +12978,7 @@
           const dz = d.root.position.z - myDollRef.root.position.z;
           nearPeer = (dx * dx + dz * dz) <= peerRevealDistSq || i === activeFocus || d.bubbleTimer > 0;
         }
-        if (alienVisit || hideDolls || !d.root.visible || !nearPeer || (inTheater && d.bubbleTimer <= 0)) {
+        if (alienVisit || hideDolls || !d.root.visible || !nearPeer || (inTheater && d.bubbleTimer <= 0) || (activeWorldView !== "plaza" && i !== myIndex)) {
           if (d._lastVis !== false) { d.wrapEl.style.opacity = "0"; d.wrapEl.style.pointerEvents = "none"; d._lastVis = false; }
           continue;
         }
@@ -12966,6 +13077,13 @@
       document.removeEventListener("click", onDocClick);
       window.removeEventListener("keydown", onEditorKeyDown);
       cleanupAlienVisit();
+      if (district3d) {
+        const myDollRef = myIndex >= 0 ? dolls[myIndex] : null;
+        if (myDollRef?.root && myDollRef.root.parent === district3d.districtStage) {
+          world.add(myDollRef.root);
+        }
+        district3d.dispose();
+      }
       if (post) post.dispose();
       scene.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
@@ -13503,6 +13621,84 @@
       wake();
     };
 
+    const setWorldView = (viewId = "plaza", snapshot = null, signpostTargets = null) => {
+      if (!district3d) return false;
+      const nextView = viewId || "plaza";
+      if (nextView !== "plaza" && !snapshot) return false;
+      const prevView = activeWorldView;
+      const myDoll = myIndex >= 0 ? dolls[myIndex] : null;
+      if (nextView !== "plaza") {
+        if (editMode) setEditorDockVisible(false);
+        if (myDoll && playerTrainLaunch) cancelPlayerTrainLaunch(myDoll);
+        dismissRally(true);
+        dismissWardRally(true);
+        cleanupAlienVisit();
+        hideMountainBubbles();
+      }
+      if (prevView === "plaza" && nextView !== "plaza" && myDoll) {
+        savedPlazaPlayerPos = { x: myDoll.root.position.x, y: myDoll.root.position.y, z: myDoll.root.position.z };
+      }
+      activeWorldView = nextView;
+      if (signpostTargets) district3d.setSignpostTargets(signpostTargets);
+      const res = district3d.setActiveView(nextView, snapshot);
+      if (res.inDistrict) {
+        world.visible = false;
+        if (myDoll?.root && myDoll.root.parent !== district3d.districtStage) {
+          district3d.districtStage.add(myDoll.root);
+        }
+        if (myDoll) {
+          myDoll.root.position.set(0, 0, 17.6);
+          myDoll.facing = 0;
+          myDoll.root.rotation.y = 0;
+        }
+        districtSkyOverride = res.skyHex;
+        targetFocus.set(0, 1.0, 2.0);
+        focusPoint.set(0, 1.0, 2.0);
+        targetDist = isMobile ? 56 : 46;
+        gameCameraFollow = false;
+      } else {
+        if (myDoll?.root && myDoll.root.parent !== world) {
+          world.add(myDoll.root);
+        }
+        if (myDoll && savedPlazaPlayerPos) {
+          myDoll.root.position.set(savedPlazaPlayerPos.x, savedPlazaPlayerPos.y, savedPlazaPlayerPos.z);
+        }
+        world.visible = true;
+        districtSkyOverride = null;
+        if (myDoll) {
+          targetFocus.set(myDoll.root.position.x, myDoll.root.position.y + 1.2, myDoll.root.position.z);
+          focusPoint.copy(targetFocus);
+        }
+        targetDist = DEFAULT_DIST;
+        gameCameraFollow = isGameMode;
+      }
+      applyTimeOfDay(simHour);
+      shadowForceDirty = true;
+      wake();
+      return true;
+    };
+
+    const updateSignpostTargets = (targets) => {
+      if (!district3d || !targets) return;
+      district3d.setSignpostTargets(targets);
+      wake();
+    };
+
+    const refreshDistrict3DSnapshot = (snapshot) => {
+      if (!district3d || !snapshot) return;
+      district3d.refreshSnapshot(snapshot);
+      wake();
+    };
+
+    const getActiveWorldView = () => activeWorldView;
+    const getActiveSignpostPositions = () => (district3d ? district3d.getActiveSignpostPositions() : null);
+    const getDistrictTileAtPlayer = () => {
+      if (!district3d || activeWorldView === "plaza") return null;
+      const myDoll = myIndex >= 0 ? dolls[myIndex] : null;
+      if (!myDoll) return null;
+      return district3d.worldToTile(myDoll.root.position.x, myDoll.root.position.z);
+    };
+
     _activeInstance = {
       dispose, wake, triggerSummonRally, dismissRally, triggerWardCuddle, dismissWardRally,
       focusOnDoll, focusDollByUid, summonAlienVisitor, triggerGodzilla, triggerTheater, applyTimeOfDay,
@@ -13517,6 +13713,9 @@
       triggerPrincipalPatrol, resolvePrincipalPatrol,
       getNightVisionState, activateAlienGuideLight,
       captureTrainSprite, getActiveTrainId: () => getTrainVariant()?.id || "enoden",
+      // 3D Left/Right Signposts & Knowledge District World View API
+      setWorldView, updateSignpostTargets, refreshDistrict3DSnapshot,
+      getActiveWorldView, getActiveSignpostPositions, getDistrictTileAtPlayer,
     };
     return _activeInstance;
   }

@@ -96,6 +96,19 @@
       <button type="button" id="btnExitVisit" class="tt-btn-primary tt-btn-sm">↩ 回到我的小鎮</button>
     </div>
 
+    <!-- 3D Knowledge District Top Navigation Pill (flex-flow row below HUD & Visit Banner, zero overlap on all viewports!) -->
+    <div id="districtViewBar" class="tt-dist-view-wrap hidden" role="navigation" aria-label="3D 知識分鎮導覽">
+      <div class="tt-pill tt-dist-view-bar">
+        <button type="button" id="btnDistPrev" class="tt-dist-nav-arrow" title="前往左側指標城鎮" aria-label="前往左側指標城鎮">◀</button>
+        <div class="tt-dist-view-info">
+          <strong id="distViewTitle">🌿 翡翠生態鎮</strong>
+          <small id="distViewSub">點選 3D 地塊或按 Enter 直接規劃</small>
+        </div>
+        <button type="button" id="btnDistNext" class="tt-dist-nav-arrow" title="前往右側指標城鎮" aria-label="前往右側指標城鎮">▶</button>
+        <button type="button" id="btnDistBackPlaza" class="tt-btn-primary tt-btn-sm">🏡 回主小鎮</button>
+      </div>
+    </div>
+
     <!-- Player Card with Dropdown Menu (Top-Right) -->
     <div class="tt-player-menu-anchor" id="playerMenuAnchor">
       <button type="button" id="btnPlayerMenu" class="tt-pill tt-player-pill tt-player-trigger" aria-expanded="false" aria-controls="playerMenuPopover">
@@ -1034,6 +1047,15 @@
     </div>
   </div>
 
+  <!-- Papercraft Scene Switch Curtain (3D Left/Right Signpost Transition) -->
+  <div id="worldSwitchCurtain" class="tt-world-curtain hidden" aria-hidden="true">
+    <div class="tt-world-curtain-card">
+      <span id="worldCurtainIcon" class="tt-world-curtain-ico">🌿</span>
+      <strong id="worldCurtainTitle">翡翠生態鎮</strong>
+      <small id="worldCurtainSub">自然生態鏈・綠能選址</small>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="tt-toast hidden"></div>
   <!-- HUD Metric Tooltip (hover on desktop / long-press on mobile) -->
@@ -1043,6 +1065,7 @@
   <!-- Bottom-Right Commit Version Badge (admin only) -->
   <div id="versionBadge" class="tt-version-badge hidden" aria-label="版本號"></div>
 
+  <script defer src="js/district_world_3d.js"></script>
   <script defer src="papercraft_plaza.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>

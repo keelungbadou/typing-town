@@ -137,7 +137,7 @@ export function isTownPlannerOpen() {
   return Boolean(m && !m.classList.contains("hidden"));
 }
 
-export function openTownPlannerModal(tab = "") {
+export function openTownPlannerModal(tab = "", { selectCellKey = "" } = {}) {
   const p = _ctx?.getProfile?.();
   if (!p) return;
   ensureTownEngineDefaults(p);
@@ -148,7 +148,7 @@ export function openTownPlannerModal(tab = "") {
   if (!modal) return;
   modal.classList.remove("hidden");
   _ctx?.onOpen?.();
-  renderTownPlanner();
+  renderTownPlanner({ forceCellKey: selectCellKey });
 }
 
 export function closeTownPlannerModal() {
@@ -236,7 +236,7 @@ function countPlacedById(dState, bldId) {
   return Object.values(dState?.placed || {}).filter((x) => x?.buildingId === bldId).length;
 }
 
-export function renderTownPlanner() {
+export function renderTownPlanner({ forceCellKey = "" } = {}) {
   const p = _ctx?.getProfile?.();
   if (!p) return;
   const prevFocusSel = captureModalFocusSelector();
@@ -253,12 +253,12 @@ export function renderTownPlanner() {
       `;
     }
     loadAllDistricts().then((loaded) => {
-      if (loaded?.length && isTownPlannerOpen()) renderTownPlanner();
+      if (loaded?.length && isTownPlannerOpen()) renderTownPlanner({ forceCellKey });
     });
     return;
   }
 
-  // 分鎮切換時自動重置暫存選取狀態
+  // 分鎮切換時自動重置暫存選取狀態；若本次由 3D 點擊指定地塊則保留該格！
   if (_lastDistrictId !== district.districtId) {
     _lastDistrictId = district.districtId;
     _selectedCellKey = "";
@@ -266,6 +266,9 @@ export function renderTownPlanner() {
     _relocateFromKey = "";
     _hintHighlightKey = "";
     _lastArchitectHint = null;
+  }
+  if (forceCellKey) {
+    _selectedCellKey = forceCellKey;
   }
 
   const size = Number(district.gridSize || 7);
@@ -477,7 +480,7 @@ function renderGridTab(p, te, district, dState, evalRes) {
       const edgeCls = `${r <= 1 ? "is-edge-top" : ""}${c <= 1 ? " is-edge-left" : ""}${c >= size - 2 ? " is-edge-right" : ""}`;
 
       if (!unlocked) {
-        const unlockable = canUnlockFogCell(district, dState, r, c);
+        const unlockable = canUnlockFogCell(district, dState, r, c, isAdmin);
         const rareBadgeHtml = unlockable && tMeta.rare ? `<span class="tt-grid-fog-rare">${esc(tMeta.icon)}</span>` : "";
         const priceTag = unlockable ? (isAdmin ? "免費" : `🪙${fogCost.coins}`) : "🔒";
         const ariaLbl = unlockable
@@ -591,7 +594,7 @@ function renderGridTab(p, te, district, dState, evalRes) {
     <div class="tt-tp-mini-mat-bar">
       <div class="tt-tp-mini-mat-list">${matsStrip}</div>
       <div class="tt-tp-mini-mat-right">
-        <span class="tt-tp-mini-hint">⌨️ 進商店打字採集原料</span>
+        <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-walk-3d="${esc(district.districtId)}" title="關閉規劃器並直接走進此分鎮的 3D 紙雕實景世界">🚶 走進 3D 實景</button>
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-tab="barter">🧺 缺料換料</button>
       </div>
     </div>
@@ -650,7 +653,7 @@ function renderCellInspector(p, te, district, dState, evalRes, selKey, armedDef,
 
   // 狀態 A：迷霧土地
   if (!unlocked) {
-    const unlockable = canUnlockFogCell(district, dState, r, c);
+    const unlockable = canUnlockFogCell(district, dState, r, c, isAdmin);
     const hasCoins = isAdmin || (p.coins || 0) >= fogCost.coins;
     const matEntries = Object.entries(fogCost.mats || {});
     const hasMats = isAdmin || matEntries.every(([mid, need]) => (te.materials?.[mid] || 0) >= need);
@@ -1204,6 +1207,7 @@ async function performBuild(p, r, c, bldId) {
     _lastArchitectHint = null;
     await _ctx.saveProfile(p);
     _ctx.renderHud();
+    _ctx.onTownMutated?.();
     const rewardNote = res.rewards?.length ? ` 🎉 獲得 ${res.rewards.join("、")}！` : "";
     if (res.tileRes?.active) {
       setPlannerFeedback(`✅ 已建成「${res.def.name}」並立刻運作（+${res.tileRes.tileCoins}🪙/回）！${rewardNote}`);
@@ -1236,6 +1240,7 @@ async function performRelocate(p, fromR, fromC, toR, toC) {
     _lastArchitectHint = null;
     await _ctx.saveProfile(p);
     _ctx.renderHud();
+    _ctx.onTownMutated?.();
     const rewardNote = res.rewards?.length ? ` 🎉 獲得 ${res.rewards.join("、")}！` : "";
     setPlannerFeedback(res.tileRes?.active
       ? `🚜 搬遷成功並立刻運作（保留星級・+${res.tileRes.tileCoins}🪙/回）！${rewardNote}`
@@ -1313,6 +1318,14 @@ async function onModalClick(e) {
     _selectedBuildId = "";
     setPlannerFeedback("");
     renderTownPlanner();
+    return;
+  }
+
+  const walk3dBtn = e.target.closest("[data-tp-walk-3d]");
+  if (walk3dBtn) {
+    const targetDid = walk3dBtn.dataset.tpWalk3d;
+    closeTownPlannerModal();
+    _ctx?.enterDistrict3DView?.(targetDid);
     return;
   }
 
@@ -1457,6 +1470,7 @@ async function onModalClick(e) {
       _selectedCellKey = cellKey(r, c);
       await _ctx.saveProfile(p);
       _ctx.renderHud();
+      _ctx.onTownMutated?.();
       const rareTxt = res.tMeta?.rare ? `✨ 發現稀有地形「${res.tMeta.icon} ${res.tMeta.name}」— ${res.tMeta.desc}` : `發現「${res.tMeta?.icon || "🌿"} ${res.tMeta?.name || "平地"}」`;
       const rewardNote = res.rewards?.length ? ` 🎉 順帶啟動獲得 ${res.rewards.join("、")}！` : "";
       setPlannerFeedback(`🌫️ 開墾成功！${rareTxt}${rewardNote}`);
@@ -1551,6 +1565,7 @@ async function onModalClick(e) {
       _lastArchitectHint = null;
       await _ctx.saveProfile(p);
       _ctx.renderHud();
+      _ctx.onTownMutated?.();
       const rewardNote = res.rewards?.length ? ` 🎉 順帶啟動獲得 ${res.rewards.join("、")}！` : "";
       setPlannerFeedback(`🧱 已拆除「${res.def?.name || "建築"}」，退還原料：${res.refunded.join("、") || "無"}！${rewardNote}`);
       if (res.rewards?.length) _ctx.showToast?.(`🎉 清除阻擋後地標啟動！獲得 ${res.rewards.join("、")}！`, 4000);
@@ -1574,6 +1589,7 @@ async function onModalClick(e) {
       }
       await _ctx.saveProfile(p);
       _ctx.renderHud();
+      _ctx.onTownMutated?.();
       const tNote = res.newTitles?.length ? ` 🏷️ 解鎖新稱號：${res.newTitles.map((t) => `${t.icon}${t.name}`).join("、")}！` : "";
       setPlannerFeedback(`⭐ 升星成功！「${res.def.name}」已升級為 ★Lv.${res.level}！${tNote}`);
       _ctx.showToast?.(`⭐ 「${res.def.name}」升至 Lv.${res.level}！稅收與繁榮度大幅提升！`, 3400);

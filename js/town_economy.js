@@ -26,6 +26,11 @@ export const DISTRICT_ORDER = [
   "math_geometry_v1",
 ];
 
+export const WORLD_VIEW_ORDER = [
+  "plaza",
+  ...DISTRICT_ORDER,
+];
+
 // 預設常駐紙雕榮譽飾品（由三階地標里程碑解鎖，同時免費贈送對應紙娃娃頭飾，絕不塞測驗！）
 export const HONOR_COSMETICS = [
   { id: "cosmetic_eco_goggles", districtId: "science_ecosystem_v1", wardrobeUnlockId: "htm_3", wardrobeLabel: "龐克黃銅目鏡", name: "生態探險家護目鏡", sprite: "assets/district_sprites/cosmetic_eco_goggles.webp", setId: "set_eco_pioneer", desc: "建成「未來生態巨蛋」頒發的榮譽勳章，並免費解鎖衣櫥頭飾「龐克黃銅目鏡」！" },
@@ -236,6 +241,12 @@ export function ensureTownEngineDefaults(p) {
   if (!Array.isArray(te.unlockedDistricts) || !te.unlockedDistricts.length) {
     te.unlockedDistricts = ["science_ecosystem_v1"];
   }
+  const isAdmin = p.role === "admin";
+  if (isAdmin) {
+    for (const did of DISTRICT_ORDER) {
+      if (!te.unlockedDistricts.includes(did)) te.unlockedDistricts.push(did);
+    }
+  }
   if (!te.materials || typeof te.materials !== "object") {
     te.materials = { mat_grass: 2, mat_water: 2 };
   }
@@ -255,6 +266,22 @@ export function ensureTownEngineDefaults(p) {
       if (!ds.placed || typeof ds.placed !== "object") ds.placed = {};
       if (!Array.isArray(ds.unlockedBuildings)) {
         ds.unlockedBuildings = [...new Set(Object.values(ds.placed).map((x) => x.buildingId))];
+      }
+    }
+    // 管理員全開放：全分鎮 49 格迷霧全開、全建築藍圖解鎖、全原料補足 99 份！
+    if (isAdmin && dist && te.districts[did]) {
+      const ds = te.districts[did];
+      const sz = Number(dist.gridSize || 7);
+      for (let r = 0; r < sz; r++) {
+        for (let c = 0; c < sz; c++) {
+          ds.unlockedCells[cellKey(r, c)] = true;
+        }
+      }
+      for (const b of (dist.buildings || [])) {
+        if (b?.id && !ds.unlockedBuildings.includes(b.id)) ds.unlockedBuildings.push(b.id);
+      }
+      for (const m of (dist.materials || [])) {
+        if (m?.id && Number(te.materials[m.id] || 0) < 99) te.materials[m.id] = 99;
       }
     }
   }
@@ -312,6 +339,40 @@ export function ensureTownEngineDefaults(p) {
   for (const ds of Object.values(te.districts)) {
     for (const bid of (ds.unlockedBuildings || [])) {
       if (!te.encyclopedia.buildings.includes(bid)) te.encyclopedia.buildings.push(bid);
+    }
+  }
+
+  // 管理員全開放：解鎖全稱號、全四季皮膚、全榮譽與季節飾品（含衣櫥頭飾）及全圖鑑！
+  if (isAdmin) {
+    for (const t of TITLES_CATALOG) {
+      if (!te.unlockedTitles.includes(t.id)) te.unlockedTitles.push(t.id);
+    }
+    for (const s of Object.values(SEASONS_CATALOG)) {
+      for (const it of (s.shopItems || [])) {
+        if (it.kind === "skin") {
+          if (!te.ownedSkins.includes(it.id)) te.ownedSkins.push(it.id);
+        } else {
+          if (!te.ownedHonorCosmetics.includes(it.id)) te.ownedHonorCosmetics.push(it.id);
+          if (!te.encyclopedia.cosmetics.includes(it.id)) te.encyclopedia.cosmetics.push(it.id);
+          if (it.wardrobeUnlockId) grantWardrobeUnlock(p, it.wardrobeUnlockId);
+        }
+      }
+    }
+    for (const hc of HONOR_COSMETICS) {
+      if (!te.ownedHonorCosmetics.includes(hc.id)) te.ownedHonorCosmetics.push(hc.id);
+      if (!te.encyclopedia.cosmetics.includes(hc.id)) te.encyclopedia.cosmetics.push(hc.id);
+      if (hc.wardrobeUnlockId) grantWardrobeUnlock(p, hc.wardrobeUnlockId);
+    }
+    for (const dist of getAllDistricts()) {
+      for (const m of (dist.materials || [])) {
+        if (m?.id && !te.encyclopedia.concepts.includes(m.id)) te.encyclopedia.concepts.push(m.id);
+      }
+      for (const b of (dist.buildings || [])) {
+        if (b?.id && !te.encyclopedia.buildings.includes(b.id)) te.encyclopedia.buildings.push(b.id);
+      }
+      for (const tk of Object.keys(dist.terrainMeta || {})) {
+        if (!te.encyclopedia.terrains.includes(tk)) te.encyclopedia.terrains.push(tk);
+      }
     }
   }
   return te;
@@ -540,6 +601,7 @@ export function settleTypingHarvestAndTaxCycle(p, {
  * 檢查建築是否已達解鎖前置條件（Tier 2 / Tier 3 科技樹）
  */
 export function checkBuildingUnlocked(p, district, bldDef) {
+  if (p?.role === "admin") return { unlocked: true, missing: [] };
   const te = ensureTownEngineDefaults(p);
   const ds = te?.districts?.[district?.districtId];
   const reqs = Array.isArray(bldDef?.requiresUnlocked) ? bldDef.requiresUnlocked : [];
@@ -735,11 +797,12 @@ export function getFogUnlockCost(district, dState) {
   return { coins, mats };
 }
 
-export function canUnlockFogCell(district, dState, r, c) {
+export function canUnlockFogCell(district, dState, r, c, isAdmin = false) {
   const size = Number(district?.gridSize || 7);
   if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= size || c < 0 || c >= size) return false;
   const k = cellKey(r, c);
   if (dState?.unlockedCells?.[k]) return false;
+  if (isAdmin) return true;
   const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   return dirs.some(([dr, dc]) => Boolean(dState?.unlockedCells?.[cellKey(r + dr, c + dc)]));
 }
@@ -749,11 +812,11 @@ export function unlockFogCell(p, r, c) {
   if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const { district, dState } = getActiveDistrictAndState(p);
   if (!district || !dState) return { ok: false, error: "分鎮尚未載入" };
-  if (!canUnlockFogCell(district, dState, r, c)) {
+  const isAdmin = p.role === "admin";
+  if (!canUnlockFogCell(district, dState, r, c, isAdmin)) {
     return { ok: false, error: "請選擇緊鄰已開發土地的迷霧地塊開墾喔！" };
   }
   const cost = getFogUnlockCost(district, dState);
-  const isAdmin = p.role === "admin";
   if (!isAdmin) {
     if ((p.coins || 0) < cost.coins) return { ok: false, error: `開墾金幣不足（需要 ${cost.coins} 🪙）` };
     for (const [mid, need] of Object.entries(cost.mats)) {
@@ -987,14 +1050,15 @@ export function tradeWithMerchantShip(p) {
   if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const deal = getDailyMerchantDeal(p);
   if (!deal.wantMat) return { ok: false, error: "今日商船尚未靠岸" };
-  if (deal.traded >= deal.maxTrades) return { ok: false, error: "今日商船收購額度已滿，明天再來喔！" };
+  const isAdmin = p.role === "admin";
+  if (!isAdmin && deal.traded >= deal.maxTrades) return { ok: false, error: "今日商船收購額度已滿，明天再來喔！" };
   const have = te.materials[deal.wantMat.id] || 0;
-  if (have < deal.needQty) {
+  if (!isAdmin && have < deal.needQty) {
     return { ok: false, error: `庫存「${deal.wantMat.name}」不足（需要 ${deal.needQty} 份，目前 ${have} 份）！` };
   }
-  te.materials[deal.wantMat.id] = Math.max(0, have - deal.needQty);
+  if (!isAdmin) te.materials[deal.wantMat.id] = Math.max(0, have - deal.needQty);
   p.coins = Math.max(0, Math.floor(Number(p.coins || 0))) + deal.rewardCoins;
-  te.dailyEvents.merchantTraded += 1;
+  if (!isAdmin) te.dailyEvents.merchantTraded += 1;
   return { ok: true, deal };
 }
 
@@ -1023,6 +1087,7 @@ export function getDailyCommissions(p, grade = 5) {
   const hasT2 = t2Unlocked.length > 0;
   const mB = hasT2 ? t2Unlocked[hash % t2Unlocked.length] : mA2;
   const scale = getGradeTimeScale(grade);
+  const isAdmin = p?.role === "admin";
   const doneSet = new Set(te?.dailyEvents?.completedCommissions || []);
   return [
     {
@@ -1036,7 +1101,7 @@ export function getDailyCommissions(p, grade = 5) {
       timeLimitSec: Math.round(45 * scale),
       rewardCoins: 20,
       rewardMat: { id: mA.id, name: mA.name, amount: 3 },
-      completed: doneSet.has("comm_low"),
+      completed: !isAdmin && doneSet.has("comm_low"),
     },
     {
       id: "comm_mid",
@@ -1051,7 +1116,7 @@ export function getDailyCommissions(p, grade = 5) {
       timeLimitSec: Math.round(42 * scale),
       rewardCoins: 45,
       rewardMat: { id: mB.id, name: mB.name, amount: hasT2 ? 1 : 4 },
-      completed: doneSet.has("comm_mid"),
+      completed: !isAdmin && doneSet.has("comm_mid"),
     },
     {
       id: "comm_high",
@@ -1066,7 +1131,7 @@ export function getDailyCommissions(p, grade = 5) {
       timeLimitSec: Math.round(40 * scale),
       rewardCoins: 90,
       rewardMat: { id: mB.id, name: mB.name, amount: hasT2 ? 2 : 6 },
-      completed: doneSet.has("comm_high"),
+      completed: !isAdmin && doneSet.has("comm_high"),
     },
   ];
 }
@@ -1074,13 +1139,16 @@ export function getDailyCommissions(p, grade = 5) {
 export function completeCommissionReward(p, commOrId, grade = 5) {
   const te = ensureTownEngineDefaults(p);
   if (!te) return { ok: false, error: "玩家資料尚未載入" };
+  const isAdmin = p.role === "admin";
   const id = typeof commOrId === "string" ? commOrId : commOrId?.id;
   const comm = getDailyCommissions(p, grade).find((c) => c.id === id);
   if (!comm) return { ok: false, error: "找不到此委託任務" };
-  if (te.dailyEvents.completedCommissions.includes(comm.id)) {
+  if (!isAdmin && te.dailyEvents.completedCommissions.includes(comm.id)) {
     return { ok: false, error: "今天已經領取過這份委託獎勵囉！" };
   }
-  te.dailyEvents.completedCommissions.push(comm.id);
+  if (!te.dailyEvents.completedCommissions.includes(comm.id)) {
+    te.dailyEvents.completedCommissions.push(comm.id);
+  }
   p.coins = Math.max(0, Math.floor(Number(p.coins || 0))) + Number(comm.rewardCoins || 0);
   if (comm.rewardMat?.id) {
     te.materials[comm.rewardMat.id] = (te.materials[comm.rewardMat.id] || 0) + Number(comm.rewardMat.amount || 1);
@@ -1437,4 +1505,86 @@ export function getWorldDistrictCards(p) {
       canUnlock,
     };
   });
+}
+
+const VIEW_ICON_MAP = {
+  plaza: "🏡",
+  science_ecosystem_v1: "🌿",
+  english_harbor_v1: "⚓",
+  math_geometry_v1: "📐",
+};
+
+/**
+ * 計算左右 3D 指標路牌的目標資訊（四站循環：主小鎮廣場 ⇄ 翡翠生態鎮 ⇄ 英語商業港 ⇄ 數學幾何城）
+ * 支援自己的城鎮與參訪同學的小鎮（readOnly）；未載入的分鎮會自動略過以確保安全！
+ */
+export function getWorldSwitchTargets(p, currentView = "plaza", { readOnly = false } = {}) {
+  const te = readOnly ? (p?.townEngine || null) : ensureTownEngineDefaults(p);
+  const isAdmin = !readOnly && p?.role === "admin";
+  const unlockedSet = new Set(
+    isAdmin
+      ? DISTRICT_ORDER
+      : (Array.isArray(te?.unlockedDistricts) && te.unlockedDistricts.length ? te.unlockedDistricts : ["science_ecosystem_v1"])
+  );
+
+  const stops = [
+    {
+      viewId: "plaza",
+      name: "主小鎮廣場",
+      subtitle: "商店街・農田・車站",
+      icon: "🏡",
+      themeColor: "#3d7a6e",
+      unlocked: true,
+      reqText: "",
+    },
+  ];
+  for (const did of DISTRICT_ORDER) {
+    const dist = getDistrictExact(did);
+    if (!dist) continue;
+    const isUnl = isAdmin || unlockedSet.has(did);
+    // 參訪同學時只列出同學已開拓的分鎮（避免看到鎖定牌卻無法替同學購票）
+    if (readOnly && !isUnl) continue;
+    const req = dist.unlockRequirement || { coins: 0, prevDistrictProsperity: 0 };
+    stops.push({
+      viewId: did,
+      name: dist.districtName,
+      subtitle: dist.districtSubtitle || "",
+      icon: VIEW_ICON_MAP[did] || "🗺️",
+      themeColor: dist.themeColor || "#2d765a",
+      sprite: dist.emblemSprite || "",
+      unlocked: isUnl,
+      reqText: isUnl ? "" : `需繁榮 ${req.prevDistrictProsperity || 0}・${req.coins || 0} 🪙`,
+    });
+  }
+
+  let idx = stops.findIndex((s) => s.viewId === currentView);
+  if (idx < 0) idx = 0;
+  const len = stops.length;
+  const prev = stops[(idx - 1 + len) % len];
+  const next = stops[(idx + 1) % len];
+  return { current: stops[idx], prev, next, stops };
+}
+
+/**
+ * 產生指定分鎮的 3D 實景渲染快照（無副作用，支援自己或參訪同學的唯讀資料！）
+ */
+export function buildDistrict3DSnapshot(p, districtId, { readOnly = false } = {}) {
+  const dist = getDistrictExact(districtId);
+  if (!dist) return null;
+  let ds = null;
+  if (readOnly) {
+    ds = p?.townEngine?.districts?.[districtId] || createDistrictState(dist);
+  } else {
+    const te = ensureTownEngineDefaults(p);
+    if (!te.districts[districtId]) te.districts[districtId] = createDistrictState(dist);
+    ds = te.districts[districtId];
+  }
+  const evalRes = evaluateDistrictGrid(dist, ds.placed, ds.unlockedCells);
+  return {
+    district: dist,
+    dState: ds,
+    evalRes,
+    skinId: ds.activeSkin || "",
+    readOnly: Boolean(readOnly),
+  };
 }

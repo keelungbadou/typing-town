@@ -7280,3 +7280,192 @@ body.zhuyin-on #townPlannerModal #townPlannerBody .tt-arena-prompt {
   .tt-arena-input-bar { flex-wrap: wrap; }
   .tt-arena-input-bar .tt-btn-primary { width: 100%; }
 }
+
+/* === 3D 左右指標路牌・知識分鎮導覽列與紙雕過場轉場 === */
+.tt-wm-btn-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.tt-dist-view-wrap {
+  order: 4;
+  flex: 0 0 100%;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  margin-top: 2px;
+}
+.tt-dist-view-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  max-width: min(96vw, 580px);
+  background: rgba(255, 252, 244, 0.96);
+  border: 1.5px solid rgba(138, 108, 72, 0.45);
+  box-shadow: 0 8px 22px rgba(68, 50, 26, 0.18);
+  pointer-events: auto;
+}
+.tt-dist-view-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 0 4px;
+}
+.tt-dist-view-info strong {
+  font-size: 0.9rem;
+  color: #204838;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tt-dist-view-info small {
+  font-size: 0.72rem;
+  color: #665848;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+.tt-dist-nav-arrow {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(138, 108, 72, 0.44);
+  background: #fff9ec;
+  color: #543e28;
+  font-size: 0.88rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.tt-dist-nav-arrow:hover {
+  background: #f2e4c9;
+  transform: scale(1.06);
+}
+.tt-dist-nav-arrow:focus-visible,
+.tt-btn-primary:focus-visible,
+.tt-btn:focus-visible,
+.tt-touch-action-btn:focus-visible,
+.tt-signpost-marker:focus-visible {
+  outline: 2.5px solid #d97706;
+  outline-offset: 2px;
+}
+.tt-signpost-marker {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 22;
+  pointer-events: auto;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  border-radius: 999px;
+}
+.tt-signpost-marker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 13px;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fffaf0 0%, #f5e6c8 100%);
+  border: 2px solid #7c5938;
+  color: #2c4337;
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(68, 48, 22, 0.24);
+}
+.tt-signpost-marker.is-locked .tt-signpost-marker-pill {
+  background: #f3ede2;
+  border-color: #9e8c76;
+  color: #685a4a;
+}
+.tt-world-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 4200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 252, 243, 0.96) 0%, rgba(235, 222, 198, 0.95) 100%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.tt-world-curtain.is-show {
+  opacity: 1;
+}
+.tt-world-curtain-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 20px 34px;
+  max-width: calc(100vw - 32px);
+  border-radius: 22px;
+  background: #fffdf7;
+  border: 2.5px solid #8a6944;
+  box-shadow: 0 14px 36px rgba(68, 48, 24, 0.22);
+  text-align: center;
+}
+.tt-world-curtain-ico {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+.tt-world-curtain-card strong {
+  font-size: 1.2rem;
+  color: #224738;
+}
+.tt-world-curtain-card small {
+  font-size: 0.84rem;
+  color: #695b4a;
+}
+body.zhuyin-on.tt-body #topHud #districtViewBar #distViewSub,
+body.zhuyin-on.tt-body #topHud #districtViewBar #btnDistPrev,
+body.zhuyin-on.tt-body #topHud #districtViewBar #btnDistNext,
+body.zhuyin-on.tt-body #topHud #districtViewBar #btnDistBackPlaza,
+body.zhuyin-on.tt-body #signpostProximityMarker.tt-signpost-marker #signpostMarkerPill,
+body.zhuyin-on.tt-body #worldSwitchCurtain #worldCurtainSub,
+body.zhuyin-on.tt-body #touchControls #touchActionBtn #touchActionText,
+body.zhuyin-on.tt-body #townPlannerModal #townPlannerBody .tt-tp-mini-mat-right button {
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+  font-weight: 700 !important;
+}
+body:has(.plaza-stage.is-editing) .tt-dist-view-wrap {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-world-curtain {
+    transition: none;
+  }
+}
+@media (pointer: coarse) {
+  .tt-dist-nav-arrow {
+    width: 42px;
+    height: 42px;
+    font-size: 1rem;
+  }
+}
+@media (max-width: 640px) {
+  .tt-dist-view-bar {
+    padding: 5px 7px;
+    gap: 5px;
+  }
+  .tt-dist-view-info strong {
+    font-size: 0.84rem;
+  }
+  .tt-dist-view-info small { display: none; }
+  .tt-wm-btn-pair { grid-template-columns: 1fr; }
+}

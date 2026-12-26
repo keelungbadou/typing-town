@@ -161,7 +161,7 @@ export function renderEventsTab(p, te, district, dState) {
   const wantMat = deal.wantMat;
   const haveQty = wantMat ? (te.materials?.[wantMat.id] || 0) : 0;
   const shipLeft = Math.max(0, deal.maxTrades - deal.traded);
-  const canShipTrade = Boolean(wantMat && shipLeft > 0 && haveQty >= deal.needQty);
+  const canShipTrade = Boolean(wantMat && (isAdmin || (shipLeft > 0 && haveQty >= deal.needQty)));
 
   const comms = getDailyCommissions(p, grade);
   const expUsed = te.dailyEvents?.expeditionRuns || 0;
@@ -222,7 +222,7 @@ export function renderEventsTab(p, te, district, dState) {
           <img src="assets/district_sprites/icon_merchant_ship.webp" class="tt-tp-sprite-md" alt="每日商船" />
           <div>
             <h3>⛵ 每日高倍率收購商船</h3>
-            <small>每日刷新高價訂單 · 今日剩 <b>${shipLeft}/${deal.maxTrades}</b> 趟</small>
+            <small>每日刷新高價訂單 · 今日剩 <b>${isAdmin ? "∞（管理員）" : `${shipLeft}/${deal.maxTrades}`}</b> 趟</small>
           </div>
           <span class="tt-ev-mult-pill">🔥 ×${deal.bonusMult}</span>
         </div>
@@ -234,7 +234,7 @@ export function renderEventsTab(p, te, district, dState) {
               <small>目前庫存：${haveQty} 份 ➔ 可換得 <b style="color:#9e5c10;">+${deal.rewardCoins} 🪙</b></small>
             </div>
             <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-merchant-sell ${canShipTrade ? "" : "disabled"}>
-              ${shipLeft <= 0 ? "今日已滿" : (haveQty >= deal.needQty ? `⛵ 出售 (+${deal.rewardCoins}🪙)` : "庫存不足")}
+              ${isAdmin ? `⛵ 管理員示範出售 (+${deal.rewardCoins}🪙)` : (shipLeft <= 0 ? "今日已滿" : (haveQty >= deal.needQty ? `⛵ 出售 (+${deal.rewardCoins}🪙)` : "庫存不足"))}
             </button>
           </div>
         ` : `<p class="muted">今日商船航行中…</p>`}
@@ -1140,6 +1140,7 @@ export async function handleRetentionClick(e, p) {
     }
     await _ctxRef.saveProfile(p);
     _ctxRef.renderHud();
+    _ctxRef.onTownMutated?.();
     const extraTxt = res.item.kind === "skin"
       ? "並自動套用到 7×7 城鎮格線！"
       : `（已同步登上小鎮名片${res.item.wardrobeLabel ? `，並免費解鎖衣櫥頭飾「${res.item.wardrobeLabel}」` : ""}）！`;
@@ -1158,6 +1159,7 @@ export async function handleRetentionClick(e, p) {
       return true;
     }
     await _ctxRef.saveProfile(p);
+    _ctxRef.onTownMutated?.();
     _setFeedbackCb?.(res.activeSkin ? "🎨 已套用季節限定建築皮膚到城鎮格線！" : "已恢復經典手作木紋格線風格。");
     if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
     return true;

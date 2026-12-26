@@ -179,9 +179,19 @@ export function renderWorldMapTab(p, te) {
 
     let actionHtml = "";
     if (item.active) {
-      actionHtml = `<button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🗺️ 回到目前分鎮格線</button>`;
+      actionHtml = `
+        <div class="tt-wm-btn-pair">
+          <button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-walk-3d="${esc(d.districtId)}">🚶 走進 3D 實景</button>
+          <button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🗺️ 2D 格線規劃</button>
+        </div>
+      `;
     } else if (item.unlocked) {
-      actionHtml = `<button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚂 搭乘列車前往此分鎮</button>`;
+      actionHtml = `
+        <div class="tt-wm-btn-pair">
+          <button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-walk-3d="${esc(d.districtId)}">🚶 走進 3D 實景</button>
+          <button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚂 切換 2D 規劃</button>
+        </div>
+      `;
     } else if (item.canUnlock) {
       actionHtml = `<button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚢 ${isAdmin ? "管理員免費開拓" : `購票開拓分鎮（${item.reqCoins} 🪙）`}</button>`;
     } else {
@@ -489,7 +499,8 @@ async function handleArenaSubmit() {
       const rw = claimArenaQuizReward(p);
       let rewardMsg = `✨ 獲得 +${rw.xp} XP`;
       if (rw.matGranted) {
-        rewardMsg += ` ＋ 「${rw.matGranted.name}」×${rw.matGranted.amount}（今日剩 ${rw.dailyLeft}/${ARENA_DAILY_MAT_CAP}）`;
+        const capNote = p.role === "admin" ? "管理員無限領" : `今日剩 ${rw.dailyLeft}/${ARENA_DAILY_MAT_CAP}`;
+        rewardMsg += ` ＋ 「${rw.matGranted.name}」×${rw.matGranted.amount}（${capNote}）`;
       } else {
         rewardMsg += "（今日原料懸賞已領滿，仍可無限練習拿 XP！）";
       }
