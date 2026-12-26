@@ -84,9 +84,9 @@
         <button type="button" id="btnLeaderboard" class="tt-pill tt-btn tt-lb-trigger" aria-expanded="false" aria-controls="leaderboardListDrawer">📋 榜單</button>
         <div id="leaderboardListDrawer" class="lb-list-drawer hidden" role="region" aria-label="努力值完整排行榜列表" tabindex="-1"></div>
       </div>
-      <button type="button" id="btnOpenTownPlanner" class="tt-pill tt-btn tt-tp-hud-btn" title="開啟城鎮中心（總覽、科技樹、世界地圖、商船活動、競技場與市集）">📊 城鎮中心 <span class="tt-tp-hud-tax">+12🪙/回</span></button>
       <button type="button" id="btnPreviewFullTown" class="tt-pill tt-btn tt-scenic-btn" aria-pressed="false">🌄 欣賞完整小鎮風光</button>
       <button type="button" id="btnSummonSubordinates" data-summon-me="1" class="tt-pill tt-btn tt-summon-btn hidden" title="召喚比自己階級低的鎮民集合">📢 下屬集合</button>
+      <button type="button" id="btnDistHelp" class="tt-info-btn is-compact" data-tt-tip="tt_dist_3d_guide" aria-label="城鎮操作說明" title="查看操作說明">?</button>
     </div>
 
     <!-- Visit Mode Banner (Read-Only Walk) -->
@@ -96,43 +96,37 @@
       <button type="button" id="btnExitVisit" class="tt-btn-primary tt-btn-sm">↩ 回到我的小鎮</button>
     </div>
 
-    <!-- Unified Clean Town Switcher Bar (4 pills on desktop, compact select on mobile; replaces 3D signposts) -->
-    <div id="townSwitcherBar" class="tt-town-switcher-wrap" role="navigation" aria-label="城鎮切換">
-      <div class="tt-pill tt-town-switcher">
-        <div class="tt-town-pills" id="townSwitcherPills">
-          <button type="button" class="tt-town-pill is-active" data-town-view="plaza" aria-pressed="true">🏡 主小鎮</button>
-          <button type="button" class="tt-town-pill" data-town-view="science_ecosystem_v1" aria-pressed="false">🌿 生態鎮</button>
-          <button type="button" class="tt-town-pill" data-town-view="english_harbor_v1" aria-pressed="false">⚓ 英語港</button>
-          <button type="button" class="tt-town-pill" data-town-view="math_geometry_v1" aria-pressed="false">📐 數學城</button>
-        </div>
-        <select id="townSwitcherSelect" class="tt-town-select" aria-label="切換城鎮">
-          <option value="plaza">🏡 主小鎮</option>
-          <option value="science_ecosystem_v1">🌿 生態鎮</option>
-          <option value="english_harbor_v1">⚓ 英語港</option>
-          <option value="math_geometry_v1">📐 數學城</option>
-        </select>
-        <button type="button" id="btnDistHelp" class="tt-info-btn is-compact" data-tt-tip="tt_dist_3d_guide" aria-label="城鎮操作說明" title="查看操作說明">?</button>
-      </div>
-    </div>
+    <!-- Fixed Left/Right Screen-Edge Town Switcher Buttons -->
+    <button type="button" id="btnTownPrev" class="tt-town-edge-btn is-left" data-town-view="math_geometry_v1" aria-label="切換到上一個城鎮">
+      <span class="tt-edge-arrow" aria-hidden="true">‹</span>
+      <span class="tt-edge-body"><span class="tt-edge-ico" aria-hidden="true">📐</span><span class="tt-edge-lbl">數學城</span></span>
+    </button>
+    <button type="button" id="btnTownNext" class="tt-town-edge-btn is-right" data-town-view="science_ecosystem_v1" aria-label="切換到下一個城鎮">
+      <span class="tt-edge-body"><span class="tt-edge-ico" aria-hidden="true">🌿</span><span class="tt-edge-lbl">生態鎮</span></span>
+      <span class="tt-edge-arrow" aria-hidden="true">›</span>
+    </button>
 
-    <!-- Player Card with Dropdown Menu (Top-Right) -->
+    <!-- Player Card with Town Center Row & Dropdown Menu (Top-Right) -->
     <div class="tt-player-menu-anchor" id="playerMenuAnchor">
-      <button type="button" id="btnPlayerMenu" class="tt-pill tt-player-pill tt-player-trigger" aria-expanded="false" aria-controls="playerMenuPopover">
-        <div class="tt-player-avatar-col">
-          <span id="hudRankIcon" class="tt-rank-ico">🌱</span>
-          <div id="hudBuffRow" class="tt-buff-row hidden"></div>
-        </div>
-        <div class="tt-player-meta">
-          <div class="tt-player-name-row">
-            <strong id="hudName">小鎮旅人</strong>
-            <span id="hudLevel" class="tt-badge">Lv.1</span>
+      <div class="tt-pill tt-player-card">
+        <button type="button" id="btnPlayerMenu" class="tt-player-pill tt-player-trigger" aria-expanded="false" aria-controls="playerMenuPopover">
+          <div class="tt-player-avatar-col">
+            <span id="hudRankIcon" class="tt-rank-ico">🌱</span>
+            <div id="hudBuffRow" class="tt-buff-row hidden"></div>
           </div>
-          <div class="tt-player-sub">
-            <span id="hudXp">0 XP</span><span id="hudCoins">🪙 120</span><span id="hudEnergy">⚡ 100/100</span>
+          <div class="tt-player-meta">
+            <div class="tt-player-name-row">
+              <strong id="hudName">小鎮旅人</strong>
+              <span id="hudLevel" class="tt-badge">Lv.1</span>
+            </div>
+            <div class="tt-player-sub">
+              <span id="hudXp">0 XP</span><span id="hudCoins">🪙 120</span><span id="hudEnergy">⚡ 100/100</span>
+            </div>
           </div>
-        </div>
-        <span id="hudMenuBadge" class="tt-menu-caret">☰</span>
-      </button>
+          <span id="hudMenuBadge" class="tt-menu-caret">☰</span>
+        </button>
+        <button type="button" id="btnOpenTownPlanner" class="tt-tp-hud-btn tt-player-town-btn" title="開啟城鎮中心（總覽、任務、背包、農田、佈置、科技樹、世界地圖、活動、競技場與市集）">📊 城鎮中心 <span class="tt-tp-hud-tax">+12🪙/回</span></button>
+      </div>
 
       <div id="playerMenuPopover" class="tt-player-popover hidden" role="menu">
         <div class="tt-pop-section">

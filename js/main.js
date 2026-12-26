@@ -1944,47 +1944,48 @@ function getEnrichedDistrictSnapshot(targetProf, districtId, { readOnly = false 
 }
 
 function renderTownSwitcherBar() {
-  const wrap = $("townSwitcherBar");
-  if (!wrap || !profile) return;
+  const prevBtn = $("btnTownPrev");
+  const nextBtn = $("btnTownNext");
+  if ((!prevBtn && !nextBtn) || !profile) return;
   const isVisiting = Boolean(visitingPlayer);
   const targetProf = isVisiting ? visitingPlayer : profile;
   const curTargets = getWorldSwitchTargets(targetProf, active3DWorldView, { readOnly: isVisiting });
   const stopById = {};
   (curTargets?.stops || []).forEach((s) => { if (s?.viewId) stopById[s.viewId] = s; });
 
-  const labels = {
-    plaza: "🏡 主小鎮",
-    science_ecosystem_v1: "🌿 生態鎮",
-    english_harbor_v1: "⚓ 英語港",
-    math_geometry_v1: "📐 數學城",
+  const order = ["plaza", "science_ecosystem_v1", "english_harbor_v1", "math_geometry_v1"];
+  const meta = {
+    plaza: { ico: "🏡", name: "主小鎮" },
+    science_ecosystem_v1: { ico: "🌿", name: "生態鎮" },
+    english_harbor_v1: { ico: "⚓", name: "英語港" },
+    math_geometry_v1: { ico: "📐", name: "數學城" },
   };
-  wrap.querySelectorAll(".tt-town-pill").forEach((btn) => {
-    const vid = btn.getAttribute("data-town-view") || "plaza";
-    const stop = stopById[vid];
-    const isAct = active3DWorldView === vid;
-    const isLocked = vid !== "plaza" && stop && !stop.unlocked;
-    const baseLabel = labels[vid] || vid;
-    btn.textContent = isLocked ? `🔒 ${baseLabel.split(" ").slice(1).join(" ")}` : baseLabel;
-    btn.classList.toggle("is-active", isAct);
-    btn.classList.toggle("is-locked", Boolean(isLocked));
-    btn.classList.toggle("hidden", Boolean(isVisiting && isLocked));
-    btn.setAttribute("aria-pressed", String(isAct));
-    btn.title = isLocked ? `尚未開拓（${stop?.reqText || "至世界地圖購票"}）` : baseLabel;
-  });
+  const available = isVisiting
+    ? order.filter((vid) => vid === "plaza" || stopById[vid]?.unlocked)
+    : order;
+  const curIdx = Math.max(0, available.indexOf(active3DWorldView));
+  const hideBoth = available.length <= 1;
+  const prevId = available[(curIdx - 1 + available.length) % available.length];
+  const nextId = available[(curIdx + 1) % available.length];
 
-  const sel = $("townSwitcherSelect");
-  if (sel) {
-    Array.from(sel.options).forEach((opt) => {
-      const vid = opt.value;
-      const stop = stopById[vid];
-      const isLocked = vid !== "plaza" && stop && !stop.unlocked;
-      const baseLabel = labels[vid] || vid;
-      opt.textContent = isLocked ? `🔒 ${baseLabel.split(" ").slice(1).join(" ")}` : baseLabel;
-      opt.hidden = Boolean(isVisiting && isLocked);
-      opt.disabled = Boolean(isVisiting && isLocked);
-    });
-    sel.value = active3DWorldView;
-  }
+  const applyEdge = (btn, vid, dirLbl) => {
+    if (!btn) return;
+    btn.classList.toggle("hidden", hideBoth);
+    if (hideBoth || !vid) return;
+    const stop = stopById[vid];
+    const isLocked = vid !== "plaza" && stop && !stop.unlocked;
+    const m = meta[vid] || { ico: "🏡", name: vid };
+    btn.dataset.townView = vid;
+    btn.classList.toggle("is-locked", Boolean(isLocked));
+    const icoEl = btn.querySelector(".tt-edge-ico");
+    const lblEl = btn.querySelector(".tt-edge-lbl");
+    if (icoEl) icoEl.textContent = isLocked ? "🔒" : m.ico;
+    if (lblEl) lblEl.textContent = m.name;
+    btn.title = isLocked ? `${m.name}（尚未開拓：${stop?.reqText || "至世界地圖解鎖"}）` : `前往${m.name}`;
+    btn.setAttribute("aria-label", `${dirLbl}：${m.name}${isLocked ? "（尚未解鎖）" : ""}`);
+  };
+  applyEdge(prevBtn, prevId, "上一個城鎮");
+  applyEdge(nextBtn, nextId, "下一個城鎮");
 }
 
 function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
@@ -7577,15 +7578,13 @@ function bindEvents() {
   });
 
   $("btnQuests").addEventListener("click", () => { closeAllFloatingPanels("questsModal"); openQuestsModal(""); });
-  $("townSwitcherPills")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-town-view]");
-    if (!btn) return;
-    const vid = btn.getAttribute("data-town-view") || "plaza";
-    sync3DSignpostsAndView({ switchTo: vid });
+  $("btnTownPrev")?.addEventListener("click", (e) => {
+    const vid = e.currentTarget?.dataset?.townView;
+    if (vid) sync3DSignpostsAndView({ switchTo: vid });
   });
-  $("townSwitcherSelect")?.addEventListener("change", (e) => {
-    const vid = e.target.value || "plaza";
-    sync3DSignpostsAndView({ switchTo: vid });
+  $("btnTownNext")?.addEventListener("click", (e) => {
+    const vid = e.currentTarget?.dataset?.townView;
+    if (vid) sync3DSignpostsAndView({ switchTo: vid });
   });
   $("btnSummonSubordinates")?.addEventListener("click", () => {
     if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
