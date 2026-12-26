@@ -3212,6 +3212,7 @@ body.zhuyin-on .tt-player-popover {
   font-size: clamp(0.95rem, 2vw, 1.04rem);
   line-height: 1.7;
   color: #3a342c;
+  white-space: pre-line;
 }
 .tt-guide-close {
   flex: 0 0 auto;
