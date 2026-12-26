@@ -437,17 +437,26 @@ function renderTechTreeTab(p, te, district, dState) {
     const stateCls = `${isTier3 ? "is-tier3" : ""} ${isBuiltAndActive ? "is-achieved" : ""} ${unlocked ? "is-unlocked" : "is-locked"} ${capped ? "is-capped" : ""}`;
 
     return `
-      <button type="button"
-        class="tt-tgraph-node ${stateCls}"
-        data-tg-id="${esc(b.id)}"
-        data-tg-reqs="${esc(reqIds.join(","))}"
-        data-tp-select-and-grid="${esc(b.id)}"
-        data-tt-tip="${tipId}"
-        data-tt-side="right">
-        <img src="${esc(b.sprite)}" class="tt-tgraph-ico ${!unlocked ? "tt-tech-silhouette" : ""}" alt="" />
-        <span class="tt-tgraph-name">${esc(b.name)}</span>
-        <span class="tt-tgraph-state" aria-hidden="true">${statusIco}</span>
-      </button>
+      <div class="tt-tgraph-node-slot">
+        <button type="button"
+          class="tt-tgraph-node ${stateCls}"
+          data-tg-id="${esc(b.id)}"
+          data-tg-reqs="${esc(reqIds.join(","))}"
+          data-tp-select-and-grid="${esc(b.id)}">
+          <img src="${esc(b.sprite)}" class="tt-tgraph-ico ${!unlocked ? "tt-tech-silhouette" : ""}" alt="" />
+          <span class="tt-tgraph-name">${esc(b.name)}</span>
+          <span class="tt-tgraph-state" aria-hidden="true">${statusIco}</span>
+        </button>
+        <button type="button"
+          class="tt-info-btn is-compact tt-tgraph-q"
+          data-tt-tip="${tipId}"
+          data-tt-trigger="click"
+          data-tt-side="right"
+          aria-label="查看 ${esc(b.name)} 規則與原料"
+          aria-expanded="false"
+          aria-controls="richTooltipPopover"
+          title="查看 ${esc(b.name)} 規則">?</button>
+      </div>
     `;
   };
 
@@ -463,7 +472,7 @@ function renderTechTreeTab(p, te, district, dState) {
       <span class="tt-tg-chip"><i class="is-done"></i>✅ 已運作</span>
       <span class="tt-tg-chip"><i class="is-open"></i>🔓 可建造</span>
       <span class="tt-tg-chip"><i class="is-lock"></i>🔒 待解鎖</span>
-      <span class="tt-tg-hint">停留看規則・點節點直達 3D 建造</span>
+      <span class="tt-tg-hint">停留看路線・點 ? 看規則・點節點直達 3D</span>
     </div>
 
     <div class="tt-tgraph-wrap" id="tpTechGraphWrap">

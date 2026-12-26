@@ -198,6 +198,7 @@ export function initRichTooltip() {
     if (!canHover()) return;
     const trigger = e.target.closest?.("[data-tt-tip]");
     if (!trigger) return;
+    if (trigger.getAttribute("data-tt-trigger") === "click") return;
     if (e.relatedTarget && trigger.contains(e.relatedTarget)) return;
     cancelHoverHide();
     const tipId = trigger.getAttribute("data-tt-tip");
@@ -209,6 +210,7 @@ export function initRichTooltip() {
     if (!canHover()) return;
     const trigger = e.target.closest?.("[data-tt-tip]");
     if (!trigger) return;
+    if (trigger.getAttribute("data-tt-trigger") === "click") return;
     const rel = e.relatedTarget;
     if (rel && (trigger.contains(rel) || pop.contains(rel))) return;
     scheduleHoverHide();

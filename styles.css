@@ -9328,6 +9328,12 @@ body.zhuyin-on.tt-body #townCenterQuickBar * {
   justify-content: center;
   gap: 14px;
 }
+.tt-tgraph-node-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
 .tt-tgraph-node {
   display: flex;
   align-items: center;
@@ -9396,6 +9402,21 @@ body.zhuyin-on.tt-body #townCenterQuickBar * {
 .tt-tgraph-state {
   font-size: 0.84rem;
   flex-shrink: 0;
+  margin-left: 24px;
+}
+.tt-tgraph-q {
+  position: absolute;
+  right: 32px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 20px !important;
+  height: 20px !important;
+  font-size: 0.68rem !important;
+  opacity: 0.78;
+}
+.tt-tgraph-q:hover {
+  opacity: 1;
 }
 body.zhuyin-on.tt-body .tt-tgraph-legend,
 body.zhuyin-on.tt-body .tt-tgraph-legend *,
