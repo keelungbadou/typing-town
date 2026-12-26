@@ -259,23 +259,44 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   const boostLeft = Math.max(0, DAILY_BOOST_ROUNDS - (te.dailyBoost?.used || 0));
   const summaryEl = document.getElementById("townPlannerSummary");
   if (summaryEl) {
+    setDynamicRichTip("tp_sum_tax", {
+      icon: "💰",
+      title: "每回稅收",
+      kv: [
+        { k: "本次分鎮稅收", v: `+${evalRes.totalCoinsPerCycle} 🪙` },
+        { k: "總倍率", v: `×${evalRes.globalYieldMult}` },
+      ],
+      sections: [{ label: "📌 說明", text: "每次完成打字練習，運作中的建築會自動發放稅收金幣。" }],
+    });
+    setDynamicRichTip("tp_sum_bld", {
+      icon: "🏘️",
+      title: "運作建築",
+      kv: [
+        { k: "正常運作", v: `${evalRes.activeCount} 棟` },
+        { k: "停擺中", v: `${evalRes.inactiveCount} 棟` },
+      ],
+      sections: [{ label: "📌 說明", text: "停擺建築不計入稅收，請點「總覽」或「🏗️ 建設」檢查相鄰規則。" }],
+    });
+    setDynamicRichTip("tp_sum_land", {
+      icon: "✨",
+      title: "繁榮與土地",
+      kv: [
+        { k: "帝國總繁榮", v: `${getTotalEmpireProsperity(p)}` },
+        { k: "本鎮已開墾", v: `${unlockedLandCount}/${totalLandCount} 格` },
+      ],
+      sections: [{ label: "📌 說明", text: "繁榮度用於開拓新分鎮；開墾迷霧土地可探索水晶礦脈等稀有地形。" }],
+    });
+    setDynamicRichTip("tp_sum_boost", {
+      icon: "🔥",
+      title: "黃金雙倍採集",
+      kv: [{ k: "今日剩餘", v: boostLeft > 0 ? `${boostLeft}/${DAILY_BOOST_ROUNDS} 局` : "已用完 (1×)" }],
+      sections: [{ label: "📌 說明", text: "每日最初幾局打字享 2× 雙倍學科原料採集。" }],
+    });
     summaryEl.innerHTML = `
-      <div class="tt-tp-stat">
-        <span class="tt-tp-stat-lbl">💰 每回稅收</span>
-        <strong>+${evalRes.totalCoinsPerCycle} 🪙${evalRes.globalYieldMult > 1 ? ` <small>(×${evalRes.globalYieldMult})</small>` : ""}</strong>
-      </div>
-      <div class="tt-tp-stat">
-        <span class="tt-tp-stat-lbl">🏘️ 運作建築</span>
-        <strong>${evalRes.activeCount} 棟${evalRes.inactiveCount > 0 ? ` <em class="is-warn">(${evalRes.inactiveCount}⚠️)</em>` : ""}</strong>
-      </div>
-      <div class="tt-tp-stat">
-        <span class="tt-tp-stat-lbl">✨ 繁榮 / 土地</span>
-        <strong>${getTotalEmpireProsperity(p)} <small>(${unlockedLandCount}/${totalLandCount})</small></strong>
-      </div>
-      <div class="tt-tp-stat ${boostLeft > 0 ? "is-boost" : ""}">
-        <span class="tt-tp-stat-lbl">🔥 雙倍原料</span>
-        <strong>${boostLeft > 0 ? `剩 ${boostLeft}/${DAILY_BOOST_ROUNDS} 局` : "今日已用完 (1×)"}</strong>
-      </div>
+      <span class="tt-tp-hpill" data-tt-tip="tp_sum_tax">💰 <b>+${evalRes.totalCoinsPerCycle}</b><small>/回${evalRes.globalYieldMult > 1 ? ` ×${evalRes.globalYieldMult}` : ""}</small></span>
+      <span class="tt-tp-hpill ${evalRes.inactiveCount > 0 ? "is-warn" : ""}" data-tt-tip="tp_sum_bld">🏘️ <b>${evalRes.activeCount}棟</b>${evalRes.inactiveCount > 0 ? ` <em>${evalRes.inactiveCount}⚠️</em>` : ""}</span>
+      <span class="tt-tp-hpill" data-tt-tip="tp_sum_land">✨ <b>${getTotalEmpireProsperity(p)}</b><small> ${unlockedLandCount}/${totalLandCount}</small></span>
+      <span class="tt-tp-hpill ${boostLeft > 0 ? "is-boost" : ""}" data-tt-tip="tp_sum_boost">🔥 <b>${boostLeft > 0 ? `${boostLeft}/${DAILY_BOOST_ROUNDS}` : "1×"}</b></span>
     `;
   }
 
