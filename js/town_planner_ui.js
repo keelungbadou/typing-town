@@ -80,12 +80,13 @@ const GLOBAL_TAB_TITLES = {
 };
 
 function syncGlobalSidebarActive() {
-  const isGlobal = GLOBAL_NAV_TABS.has(_activeTab);
+  const isSideTab = GLOBAL_NAV_TABS.has(_activeTab) || _activeTab === "techtree";
   document.querySelectorAll("#townCenterQuickBar [data-tp-nav]").forEach((btn) => {
     btn.classList.toggle("is-active", btn.dataset.tpNav === _activeTab);
   });
   const infoBtn = document.getElementById("btnTownInfo");
-  if (infoBtn && isGlobal) infoBtn.classList.remove("is-active");
+  if (infoBtn && isSideTab) infoBtn.classList.remove("is-active");
+  else if (infoBtn && !isSideTab) infoBtn.classList.add("is-active");
 }
 
 function tierZh(t) {
@@ -140,7 +141,7 @@ export function initTownPlannerUI(ctx) {
 
 export function showTownInfoView({ viewPlaza = null } = {}) {
   if (typeof viewPlaza === "boolean") _viewingPlaza = viewPlaza;
-  if (GLOBAL_NAV_TABS.has(_activeTab)) _activeTab = "overview";
+  _activeTab = "overview";
   renderTownPlanner();
 }
 
@@ -278,14 +279,14 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   const titleEl = document.getElementById("townPlannerTitle");
   clearDynamicRichTips("tp_");
   const isGlobalTab = GLOBAL_NAV_TABS.has(_activeTab);
-  const showPlazaNow = _viewingPlaza && !isGlobalTab;
+  const showPlazaNow = _viewingPlaza && !isGlobalTab && _activeTab !== "techtree";
 
   if (titleEl) {
     if (isGlobalTab) {
       titleEl.innerHTML = `<span class="tt-tp-title-inner">${esc(GLOBAL_TAB_TITLES[_activeTab] || "小鎮系統")}</span>`;
     } else {
       const isAdmin = p.role === "admin";
-      const cycleList = ["plaza", ...DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)))];
+      const cycleList = [...(_activeTab !== "techtree" ? ["plaza"] : []), ...DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)))];
       const canCycle = cycleList.length > 1;
       const prevBtn = canCycle
         ? `<button type="button" class="tt-tp-dist-tri" data-tp-cycle-dist="-1" aria-label="切換上一個城鎮" title="切換上一個城鎮">◀</button>`
@@ -367,20 +368,8 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
 
   const tabsEl = document.getElementById("townPlannerTabs");
   if (tabsEl) {
-    if (showPlazaNow || isGlobalTab) {
-      tabsEl.classList.add("hidden");
-      tabsEl.innerHTML = "";
-    } else {
-      tabsEl.classList.remove("hidden");
-      const tabs = [
-        { id: "overview", label: `📊 總覽${evalRes.inactiveCount > 0 ? ` (${evalRes.inactiveCount}⚠️)` : ""}` },
-        { id: "techtree", label: "🌳 科技樹" },
-      ];
-      if (!tabs.some((t) => t.id === _activeTab)) _activeTab = "overview";
-      tabsEl.innerHTML = tabs.map((t) => `
-        <button type="button" role="tab" aria-selected="${_activeTab === t.id ? "true" : "false"}" class="tt-tp-tab ${_activeTab === t.id ? "active" : ""}" data-tp-tab="${t.id}">${t.label}</button>
-      `).join("");
-    }
+    tabsEl.classList.add("hidden");
+    tabsEl.innerHTML = "";
   }
 
   syncGlobalSidebarActive();
@@ -1030,7 +1019,7 @@ async function onModalClick(e) {
     const dir = Number(cycleBtn.dataset.tpCycleDist || 1);
     const te = ensureTownEngineDefaults(p);
     const isAdmin = p.role === "admin";
-    const cycleList = ["plaza", ...DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)))];
+    const cycleList = [...(_activeTab !== "techtree" ? ["plaza"] : []), ...DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)))];
     if (cycleList.length > 1) {
       const curKey = _viewingPlaza ? "plaza" : te.activeDistrictId;
       const curIdx = Math.max(0, cycleList.indexOf(curKey));
