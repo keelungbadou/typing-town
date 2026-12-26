@@ -315,11 +315,12 @@ export function attachImeSafeInput(inputEl, { onProgress, onSubmit, onCancel, is
   };
   const handleKeyDown = (e) => {
     if (e.key === "Escape") {
+      if (composing || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
       onCancel?.();
       return;
     }
-    if (e.key === "Enter" && !composing && !e.isComposing) {
+    if (e.key === "Enter" && !composing && !e.isComposing && e.keyCode !== 229) {
       e.preventDefault();
       const chk = checkAntiCheat(inputEl.value);
       if (!chk.ok) {

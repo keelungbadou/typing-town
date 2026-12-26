@@ -42,6 +42,16 @@ import {
   handleRetentionClick,
 } from "./town_retention_ui.js";
 import {
+  configureWorldArenaUI,
+  stopArenaTransientState,
+  isArenaResultShowing,
+  shouldArenaAutoFocusInput,
+  renderWorldMapTab,
+  renderArenaTab,
+  bindArenaInputGuards,
+  handleWorldArenaClick,
+} from "./town_world_arena_ui.js";
+import {
   cellKey,
   parseCellKey,
   getBuildingMap,
@@ -95,6 +105,25 @@ export function initTownPlannerUI(ctx) {
     isEventsViewActive: () => isTownPlannerOpen() && _activeTab === "events",
     runWithBusyLock,
   });
+  configureWorldArenaUI({
+    ctx,
+    rerender: renderTownPlanner,
+    setFeedback: setPlannerFeedback,
+    isPlannerOpen: isTownPlannerOpen,
+    isArenaViewActive: () => isTownPlannerOpen() && _activeTab === "arena",
+    runWithBusyLock,
+    onDistrictSwitched: () => {
+      _selectedCellKey = "";
+      _selectedBuildId = "";
+      _relocateFromKey = "";
+      _hintHighlightKey = "";
+      _lastArchitectHint = null;
+      _swapGiveId = "";
+      _swapGetId = "";
+      _activeTab = "grid";
+      if (isTownPlannerOpen()) renderTownPlanner();
+    },
+  });
   const modal = document.getElementById("townPlannerModal");
   if (!modal || modal._wired) return;
   modal._wired = true;
@@ -113,6 +142,7 @@ export function openTownPlannerModal(tab = "") {
   if (!p) return;
   ensureTownEngineDefaults(p);
   if (tab && tab !== "events") stopRetentionTimers();
+  if (tab && tab !== "arena") stopArenaTransientState();
   if (tab) _activeTab = tab;
   const modal = document.getElementById("townPlannerModal");
   if (!modal) return;
@@ -125,6 +155,7 @@ export function closeTownPlannerModal() {
   const modal = document.getElementById("townPlannerModal");
   if (!modal || modal.classList.contains("hidden")) return;
   stopRetentionTimers();
+  stopArenaTransientState();
   modal.classList.add("hidden");
   _relocateFromKey = "";
   _selectedBuildId = "";
@@ -183,7 +214,8 @@ function captureModalFocusSelector() {
   for (const attr of [
     "data-tp-cell", "data-tp-tab", "data-tp-pick-bp", "data-tp-bp-filter",
     "data-tp-select-and-grid", "data-tp-codex-sub", "data-tp-equip-title",
-    "data-tp-toggle-skin", "data-tp-upgrade-star",
+    "data-tp-toggle-skin", "data-tp-upgrade-star", "data-tp-world-go",
+    "data-tp-arena-subj", "data-tp-arena-grade", "data-tp-arena-hint", "data-tp-arena-next",
   ]) {
     const val = act.getAttribute(attr);
     if (val !== null) return `[${attr}="${val.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`;
@@ -220,7 +252,7 @@ export function renderTownPlanner() {
         </div>
       `;
     }
-    loadAllDistricts([te?.activeDistrictId || "science_ecosystem_v1"]).then((loaded) => {
+    loadAllDistricts().then((loaded) => {
       if (loaded?.length && isTownPlannerOpen()) renderTownPlanner();
     });
     return;
@@ -292,12 +324,14 @@ export function renderTownPlanner() {
   const tabsEl = document.getElementById("townPlannerTabs");
   const tabs = [
     { id: "grid", label: `🗺️ 城鎮格線${evalRes.inactiveCount > 0 ? ` (${evalRes.inactiveCount}⚠️)` : ""}` },
-    { id: "techtree", label: "🌳 合成科技樹" },
-    { id: "events", label: "⛵ 商船與活動" },
-    { id: "codex", label: "📖 圖鑑與名片" },
-    { id: "overview", label: "📦 原料與稅收" },
-    { id: "barter", label: "🧺 市集以物易物" },
-    { id: "tools", label: "🚜 搬遷與提示" },
+    { id: "techtree", label: "🌳 科技樹" },
+    { id: "worldmap", label: "🌍 世界地圖" },
+    { id: "events", label: "⛵ 商船活動" },
+    { id: "arena", label: "📚 競技場" },
+    { id: "codex", label: "📖 圖鑑名片" },
+    { id: "overview", label: "📦 原料稅收" },
+    { id: "barter", label: "🧺 市集" },
+    { id: "tools", label: "🚜 搬遷提示" },
   ];
   if (!tabs.some((t) => t.id === _activeTab)) _activeTab = "grid";
   if (tabsEl) {
@@ -310,9 +344,22 @@ export function renderTownPlanner() {
   if (!bodyEl) return;
   if (_activeTab === "grid") bodyEl.innerHTML = renderGridTab(p, te, district, dState, evalRes);
   else if (_activeTab === "techtree") bodyEl.innerHTML = renderTechTreeTab(p, te, district, dState);
+  else if (_activeTab === "worldmap") bodyEl.innerHTML = renderWorldMapTab(p, te);
   else if (_activeTab === "events") {
     bodyEl.innerHTML = renderEventsTab(p, te, district, dState);
     if (isChallengeRunning()) bindChallengeInputGuards();
+  } else if (_activeTab === "arena") {
+    bodyEl.innerHTML = renderArenaTab(p, te, district);
+    const keepControlFocus = prevFocusSel && /^\[data-tp-arena-(subj|grade|hint)=/.test(prevFocusSel);
+    const autoFocusInput = !keepControlFocus && shouldArenaAutoFocusInput();
+    bindArenaInputGuards({ shouldFocusInput: autoFocusInput });
+    if (keepControlFocus) {
+      restoreModalFocus(prevFocusSel);
+    } else if (isArenaResultShowing()) {
+      restoreModalFocus('[data-tp-arena-next="1"]');
+    } else if (!autoFocusInput && prevFocusSel) {
+      restoreModalFocus(prevFocusSel);
+    }
   } else if (_activeTab === "codex") {
     bodyEl.innerHTML = renderCodexTab(p, te, district);
     renderCallingCardCanvas(p);
@@ -320,7 +367,7 @@ export function renderTownPlanner() {
   else if (_activeTab === "barter") bodyEl.innerHTML = renderBarterTab(p, te, district);
   else if (_activeTab === "tools") bodyEl.innerHTML = renderToolsTab(p, te, district, dState, evalRes);
   renderHudTownPill();
-  if (!isChallengeRunning()) restoreModalFocus(prevFocusSel);
+  if (!isChallengeRunning() && _activeTab !== "arena") restoreModalFocus(prevFocusSel);
 }
 
 // =========================================================================
@@ -483,8 +530,11 @@ function renderGridTab(p, te, district, dState, evalRes) {
           </button>
         `);
       } else {
+        const highlandTag = district.subject === "science"
+          ? "風電佳"
+          : (tMeta.name ? String(tMeta.name).slice(0, 4) : "高地");
         const rareBadge = tMeta.rare
-          ? `<span class="tt-grid-rare-tag">${terrain === "mineral" ? "+25%稅" : (terrain === "coast" ? "+20%繁" : "風電佳")}</span>`
+          ? `<span class="tt-grid-rare-tag">${terrain === "mineral" ? "+25%稅" : (terrain === "coast" ? "+20%繁" : esc(highlandTag))}</span>`
           : "";
         const ariaLbl = `第 ${r + 1} 列第 ${c + 1} 欄 ${tMeta.name}${terrain === "river" ? " 不可建造" : " 空地"}`;
         cellsHtml.push(`
@@ -554,11 +604,12 @@ function renderGridTab(p, te, district, dState, evalRes) {
           ${cellsHtml.join("")}
         </div>
         <div class="tt-tp-grid-legend">
-          <span>🌿平地</span>
-          <span>🌊溪流(水源)</span>
-          <span>⛰️高地(風電佳)</span>
-          <span>🏖️海岸(+20%繁榮)</span>
-          <span>💎礦脈(+25%稅收)</span>
+          ${["plain", "river", "highland", "coast", "mineral"].map((tk) => {
+            const tm = district.terrainMeta?.[tk];
+            if (!tm) return "";
+            const suffix = tk === "mineral" ? "(+25%稅收)" : (tk === "coast" ? "(+20%繁榮)" : (tk === "highland" && district.subject === "science" ? "(風電佳)" : ""));
+            return `<span>${esc(tm.icon)}${esc(tm.name)}${suffix}</span>`;
+          }).join("")}
           <span>🌫️迷霧(可開墾)</span>
         </div>
       </div>
@@ -616,7 +667,7 @@ function renderCellInspector(p, te, district, dState, evalRes, selKey, armedDef,
             <div class="tt-tp-insp-sub">${tMeta.rare ? `✨ 迷霧中偵測到稀有地形「${esc(tMeta.icon)} ${esc(tMeta.name)}」！` : "開墾後可擴張城鎮版圖！"}</div>
           </div>
         </div>
-        <p class="tt-tp-insp-desc">${tMeta.rare ? esc(tMeta.desc) : "逐步向外開墾迷霧地塊，尋找海岸（繁榮+20%）、高地（風電選址）與水晶礦脈（稅收+25%）等稀有地形！"}</p>
+        <p class="tt-tp-insp-desc">${tMeta.rare ? esc(tMeta.desc) : `逐步向外開墾迷霧地塊，探索${esc(district.terrainMeta?.coast?.name || "海岸")}（繁榮+20%）、${esc(district.terrainMeta?.highland?.name || "高地")}與${esc(district.terrainMeta?.mineral?.name || "礦脈")}（稅收+25%）等稀有地形！`}</p>
         <div class="tt-tp-insp-costs">
           <span class="tt-tp-cost-chip ${hasCoins ? "is-ok" : "is-lack"}">🪙 ${isAdmin ? "0（管理員）" : fogCost.coins} 金幣</span>
           ${matCostHtml}
@@ -919,11 +970,12 @@ function renderOverviewTab(p, te, district, dState, evalRes) {
     <div class="tt-tp-mat-grid">
       ${(() => {
         const bf = getActiveBuffs(p);
+        const findBuffName = (type, fallback) => (district.buildings || []).find((b) => b.buff?.type === type)?.name || fallback;
         const cards = [
-          { icon: "🕰️", name: "紙雕鐘樓", active: bf.slowTimer > 0, txt: bf.slowTimer > 0 ? `啟用中：限時挑戰倒數減緩 +${Math.round(bf.slowTimer * 100)}%` : "尚未建造（減緩委託／探險／吉古拉倒數）" },
-          { icon: "⚒️", name: "鐵匠工坊", active: bf.comboMaterial > 0, txt: bf.comboMaterial > 0 ? `啟用中：3連擊以上額外多採原料（倍率 +${Math.round(bf.comboMaterial * 100)}%）` : "尚未建造（連擊達 3 以上多採學科原料）" },
-          { icon: "📚", name: "智慧圖書館", active: bf.freeHintEvery > 0, txt: bf.freeHintEvery > 0 ? `啟用中：充能進度 ${te.hintChargeProgress || 0}/${bf.freeHintEvery}（免費提示剩 ${te.freeHints || 0} 次）` : `尚未建造（每連對 5 題免費充能提示・目前剩 ${te.freeHints || 0} 次）` },
-          { icon: "🏦", name: "小鎮金庫銀行", active: bf.perfectInterest > 0, txt: bf.perfectInterest > 0 ? `啟用中：零失誤結算稅收利息 +${Math.round(bf.perfectInterest * 100)}%` : "尚未建造（零失誤打字結算加發稅收利息）" },
+          { icon: "🕰️", name: findBuffName("slow_timer", "紙雕鐘樓"), active: bf.slowTimer > 0, txt: bf.slowTimer > 0 ? `啟用中：限時挑戰倒數減緩 +${Math.round(bf.slowTimer * 100)}%` : "尚未建造（減緩委託／探險／吉古拉倒數）" },
+          { icon: "⚒️", name: findBuffName("combo_material", "鐵匠工坊"), active: bf.comboMaterial > 0, txt: bf.comboMaterial > 0 ? `啟用中：3連擊以上額外多採原料（倍率 +${Math.round(bf.comboMaterial * 100)}%）` : "尚未建造（連擊達 3 以上多採學科原料）" },
+          { icon: "📚", name: findBuffName("free_hint_charge", "智慧圖書館"), active: bf.freeHintEvery > 0, txt: bf.freeHintEvery > 0 ? `啟用中：充能進度 ${te.hintChargeProgress || 0}/${bf.freeHintEvery}（免費提示剩 ${te.freeHints || 0} 次）` : `尚未建造（每連對 5 題免費充能提示・目前剩 ${te.freeHints || 0} 次）` },
+          { icon: "🏦", name: findBuffName("perfect_interest", "小鎮金庫銀行"), active: bf.perfectInterest > 0, txt: bf.perfectInterest > 0 ? `啟用中：零失誤結算稅收利息 +${Math.round(bf.perfectInterest * 100)}%` : "尚未建造（零失誤打字結算加發稅收利息）" },
         ];
         return cards.map((c) => `
           <div class="tt-tp-mat-card ${c.active ? "has-stock" : ""}">
@@ -1229,7 +1281,7 @@ async function onModalClick(e) {
   if (e.target.closest("[data-tp-retry-load]")) {
     _busy = true;
     try {
-      await loadAllDistricts([p?.townEngine?.activeDistrictId || "science_ecosystem_v1"]);
+      await loadAllDistricts();
       renderTownPlanner();
     } finally {
       _busy = false;
@@ -1241,6 +1293,7 @@ async function onModalClick(e) {
   if (tabBtn) {
     const nextTab = tabBtn.dataset.tpTab;
     if (_activeTab === "events" && nextTab !== "events") stopRetentionTimers();
+    if (_activeTab === "arena" && nextTab !== "arena") stopArenaTransientState();
     _activeTab = nextTab;
     setPlannerFeedback("");
     renderTownPlanner();
@@ -1536,9 +1589,11 @@ async function onModalClick(e) {
     return;
   }
 
-  // Phase 3 長線留存分頁事件委派（商船、委託、探險、季節商店、圖鑑、稱號、小鎮名片）
+  // Phase 4（世界地圖、知識競技場）與 Phase 3（商船、委託、探險、季節商店、圖鑑、稱號、名片）委派
   _busy = true;
   try {
+    const handledWorldArena = await handleWorldArenaClick(e.target, p);
+    if (handledWorldArena) return;
     const handled = await handleRetentionClick(e, p);
     if (handled) return;
   } finally {

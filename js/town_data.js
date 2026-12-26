@@ -1,6 +1,8 @@
 // 紙雕小鎮：打字物語 — 商店老闆（伴讀動態立繪）、真實建築座標、道具、任務與分級句庫
 // 座標對齊 js/default_plaza_scene.json（會考網管理員預設佈局）
 import {
+  TEXTBOOK_CLOZE_ZH,
+  TEXTBOOK_CLOZE_EN,
   getClozePoolForShop,
   buildZhClozeGoal,
   buildEnClozeGoal,
@@ -867,6 +869,13 @@ export function initQuestionBanks(initialGrade = null) {
   return _sharedBanksPromise;
 }
 
+const _loadedGradeBanks = new Set();
+
+export function isGradeQuestionBankLoaded(grade = 3) {
+  const gKey = String([3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3);
+  return _loadedGradeBanks.has(gKey);
+}
+
 export function ensureGradeQuestionBanks(grade = 3) {
   const gNum = [3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3;
   const gKey = String(gNum);
@@ -905,6 +914,7 @@ export function ensureGradeQuestionBanks(grade = 3) {
         SOCIAL_QUIZ_BY_GRADE[gKey] = Array.isArray(socialPack?.quiz) ? socialPack.quiz : [];
         SCIENCE_QUIZ_BY_GRADE[gKey] = Array.isArray(sciencePack?.quiz) ? sciencePack.quiz : [];
         SAA_CONCEPT_BANKS.science[gKey] = Array.isArray(sciencePack?.concepts) ? sciencePack.concepts : [];
+        _loadedGradeBanks.add(gKey);
         return true;
       })
       .catch((err) => {
@@ -1096,338 +1106,335 @@ function pickConceptQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
 }
 
 function drawFromBag(bags, key, list) {
-  if (!bags[key] || bags[key].length === 0) {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  if (!bags[key] || bags[key].length === 0 || bags[key]._len !== list.length) {
     const bag = list.map((_, i) => i);
     for (let i = bag.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [bag[i], bag[j]] = [bag[j], bag[i]];
     }
+    bag._len = list.length;
     bags[key] = bag;
   }
   return list[bags[key].pop()];
 }
 
-export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1, grade = 3, userText = "", weakChars = [], isExactMatch = false }) {
+export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1, grade = 3, userText = "", weakChars = [], isExactMatch = false, includeLegacyQuiz = false }) {
   const lv = [1, 2, 3, 4, 5].includes(Number(difficulty)) ? Number(difficulty) : 1;
   const g = [3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3;
-  const isEduMode = g >= 4;
   const meta = DIFFICULTY_META[lv] || DIFFICULTY_META[1];
   const isEn = lang === "en";
   const quick = !isExactMatch ? matchLocalQuickReply(userText, landmark, lang) : null;
 
-  // === 4～6 年級：教學導向模式（真填空＋開放式情境思辨，不再以照抄句型為目標！）===
-  if (isEduMode && !quick) {
-    const useScenario = Math.random() < 0.5;
-    if (isEn) {
-      if (Math.random() < 0.22) {
-        const cEn = pickConceptQuizReply({ subject: "en", grade: g, isExactMatch, weakChars, meta, independent: true });
-        if (cEn) return cEn;
-      }
-      if (useScenario && EDU_SCENARIOS_EN[landmark.key]?.length) {
-        const sc = drawFromBag(_clozeBags, `sc:${landmark.key}:en`, EDU_SCENARIOS_EN[landmark.key]);
-        const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
-        return {
-          source: "local",
-          npcReply: praise ? `${praise} ${sc.q}` : sc.q,
-          npcReplyZh: praise ? `很棒！${sc.zhSub}` : sc.zhSub,
-          wordAlign: sc.wordAlign || null,
-          mood: "happy",
-          typingGoal: {
-            kind: "scenario",
-            sentence: sc.sample,
-            zhSub: "",
-            keywords: sc.keywords || [],
-            hintWords: sc.hintWords || "",
-            knowledge: sc.knowledge || "",
-            focusChars: [],
-          },
-          bonusTip: `用英文回答 · 採集原料+1 & 收城鎮稅（XP ×1.2）`,
-        };
-      }
-      const clozePoolEn = getClozePoolForShop(g, landmark.key, true);
-      if (clozePoolEn.length) {
-        const item = drawFromBag(_clozeBags, `${landmark.key}:${g}:en`, clozePoolEn);
-        const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
-        const filled = String(item.rawEn || "").replace("___", item.goalEn).trim();
-        return {
-          source: "local",
-          npcReply: praise ? `${praise} ${item.npcEn}` : item.npcEn,
-          npcReplyZh: praise ? `很棒！${item.npcZh}` : item.npcZh,
-          mood: "happy",
-          typingGoal: {
-            kind: "cloze",
-            answer: item.goalEn,
-            sentence: item.goalEn,
-            zhSub: item.goalZh,
-            knowledge: `完整例句：${filled}`,
-            focusChars: [],
-          },
-          bonusTip: `想出空格單字 · 採集原料+1 & 收城鎮稅（XP ×1.2）`,
-        };
-      }
-    } else {
-      // 4～6 年級國語穿插：修辭（G5-6）、照樣造句、照樣寫短語、改錯字、注音寫國字
-      const zhPick = Math.random();
-      if (g >= 5 && EDU_RHETORIC_G56.length && zhPick < 0.22) {
-        const rh = drawFromBag(_clozeBags, "rhetoric:g56:zh", EDU_RHETORIC_G56);
-        const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
-        if (rh.kind === "cloze") {
-          return {
-            source: "local",
-            npcReply: praise ? `${praise} ${rh.q}` : rh.q,
-            npcReplyZh: "",
-            mood: "happy",
-            typingGoal: {
-              kind: "cloze",
-              answer: rh.answer,
-              sentence: rh.answer,
-              zhSub: "",
-              knowledge: rh.knowledge || "",
-              focusChars: [],
-            },
-            bonusTip: `修辭小挑戰 · 獨立思考 +6 XP・採集原料＋收稅`,
-          };
-        }
-        return {
-          source: "local",
-          npcReply: praise ? `${praise} ${rh.q}` : rh.q,
-          npcReplyZh: "",
-          mood: "happy",
-          typingGoal: {
-            kind: "scenario",
-            sentence: rh.sample,
-            zhSub: "",
-            keywords: rh.keywords || [],
-            hintWords: rh.hintWords || "",
-            knowledge: rh.knowledge || "",
-            focusChars: [],
-          },
-          bonusTip: `修辭造句挑戰 · 獨立思考 +6 XP・採集原料＋收稅`,
-        };
-      }
-      // 約 22% 機率穿插學力檢測概念類似題（附解析：國語／數學／自然）
-      if (Math.random() < 0.22) {
-        const cSubj = chooseConceptSubjectForShop(landmark.key);
-        const cReply = pickConceptQuizReply({ subject: cSubj, grade: g, isExactMatch, weakChars, meta, independent: true });
-        if (cReply) return cReply;
-      }
-      // 約 32% 機率穿插 108 課綱數學／社會／自然小挑戰（依商店主題加權）
-      if (Math.random() < 0.32) {
-        const subj = chooseSubjectForShop(landmark.key);
-        const subjReply = pickSubjectQuizReply({ subject: subj, grade: g, isExactMatch, weakChars, meta, independent: true });
-        if (subjReply) return subjReply;
-      }
-      if (zhPick < (g >= 5 ? 0.58 : 0.42)) {
-        const subPools = [
-          { key: `zh:pat_sent:${g}`, list: getZhPracticePool(ZH_PATTERN_SENTENCES, g), tip: "照樣造句 · 採集原料＋收城鎮稅" },
-          { key: `zh:pat_phr:${g}`, list: getZhPracticePool(ZH_PATTERN_PHRASES, g), tip: "照樣寫短語 · 採集原料＋收城鎮稅" },
-          { key: `zh:fix_typo:${g}`, list: getZhPracticePool(ZH_FIX_TYPOS, g), tip: "改錯字挑戰 · 採集原料＋收城鎮稅" },
-          { key: `zh:zhuyin_hz:${g}`, list: getZhPracticePool(ZH_ZHUYIN_TO_HANZI, g), tip: "注音寫國字 · 採集原料＋收城鎮稅" },
-        ];
-        const chosen = subPools[Math.floor(Math.random() * subPools.length)];
-        const item = drawFromBag(_clozeBags, chosen.key, chosen.list);
-        const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
-        if (item.kind === "cloze") {
-          return {
-            source: "local",
-            npcReply: praise ? `${praise} ${item.q}` : item.q,
-            npcReplyZh: "",
-            mood: "happy",
-            typingGoal: {
-              kind: "cloze",
-              answer: item.answer,
-              sentence: item.answer,
-              zhSub: "",
-              knowledge: item.knowledge || "",
-              focusChars: [],
-            },
-            bonusTip: chosen.tip,
-          };
-        }
-        return {
-          source: "local",
-          npcReply: praise ? `${praise} ${item.q}` : item.q,
-          npcReplyZh: "",
-          mood: "happy",
-          typingGoal: {
-            kind: "scenario",
-            sentence: item.sample,
-            zhSub: "",
-            keywords: item.keywords || [],
-            hintWords: item.hintWords || "",
-            knowledge: item.knowledge || "",
-            focusChars: [],
-          },
-          bonusTip: chosen.tip,
-        };
-      }
-      if (useScenario && EDU_SCENARIOS_ZH[landmark.key]?.length) {
-        const sc = drawFromBag(_clozeBags, `sc:${landmark.key}:zh`, EDU_SCENARIOS_ZH[landmark.key]);
-        const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
-        return {
-          source: "local",
-          npcReply: praise ? `${praise} ${sc.q}` : sc.q,
-          npcReplyZh: "",
-          mood: "happy",
-          typingGoal: {
-            kind: "scenario",
-            sentence: sc.sample,
-            zhSub: "",
-            keywords: sc.keywords || [],
-            hintWords: sc.hintWords || "",
-            knowledge: sc.knowledge || "",
-            focusChars: [],
-          },
-          bonusTip: `用自己的話回答 · 獨立思考 +6 XP・採集原料＋收稅`,
-        };
-      }
-      const clozePoolZh = getClozePoolForShop(g, landmark.key, false);
-      if (clozePoolZh.length) {
-        const item = drawFromBag(_clozeBags, `${landmark.key}:${g}:zh`, clozePoolZh);
-        const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
-        const filled = String(item.rawSent || "").replace("＿＿", item.goal).trim();
-        return {
-          source: "local",
-          npcReply: praise ? `${praise} ${item.npc}` : item.npc,
-          npcReplyZh: "",
-          mood: "happy",
-          typingGoal: {
-            kind: "cloze",
-            answer: item.goal,
-            sentence: item.goal,
-            zhSub: "",
-            knowledge: `完整例句：${filled}`,
-            focusChars: [],
-          },
-          bonusTip: `想出空格詞彙 · 獨立思考 +6 XP・採集原料＋收稅`,
-        };
-      }
-    }
-  }
-
-  // 非自由提問時約 35% 機率穿插該年級國語／英文課本填空詞挑戰（3 年級照打模式）
-  const useCloze = !quick && Math.random() < 0.35;
-
-  if (isEn) {
-    if (!quick && Math.random() < 0.22) {
-      const cEn = pickConceptQuizReply({ subject: "en", grade: g, isExactMatch, weakChars, meta, independent: isEduMode });
-      if (cEn) return cEn;
-    }
-    if (useCloze) {
-      const clozePoolEn = getClozePoolForShop(g, landmark.key, true);
-      if (clozePoolEn.length) {
-        const item = drawFromBag(_clozeBags, `${landmark.key}:${g}:en`, clozePoolEn);
-        const goalText = buildEnClozeGoal(item.rawEn, item.goalEn, lv);
-        const modeTag = lv <= 2 ? "Type the word" : "Fill & type";
-        const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
-        return {
-          source: "local",
-          npcReply: praise ? `${praise} ${item.npcEn}` : item.npcEn,
-          npcReplyZh: praise ? `太棒了！${item.npcZh}` : item.npcZh,
-          mood: "happy",
-          typingGoal: { sentence: goalText, zhSub: lv <= 2 ? item.goalZh : `把「${item.goalZh}」填進去一起打！`, focusChars: weakChars.slice(0, 2) },
-          bonusTip: `${meta.label} · ${modeTag} · 英文原料+1 & 收城鎮稅`,
-        };
-      }
-    }
-    const poolEn = getPairedPoolForLevel(PAIRED_EDU_EN, PAIRED_EDU_EN_TIERS, landmark.key, lv);
-    const pair = drawFromBag(_pairedBags, `${landmark.key}:en:${lv}`, poolEn);
-    const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
-    const leadEn = quick ? quick.en : praise;
-    const leadZh = quick ? quick.zh : (praise ? "太棒了！" : "");
-    return {
-      source: "local",
-      npcReply: leadEn ? `${leadEn} ${pair.npcEn}` : pair.npcEn,
-      npcReplyZh: leadZh ? `${leadZh}${pair.npcZh}` : pair.npcZh,
-      mood: "happy",
-      typingGoal: { sentence: pair.goalEn, zhSub: pair.goalZh, focusChars: weakChars.slice(0, 2) },
-      bonusTip: `${meta.label} · 英文原料+1 & 收城鎮稅（XP ×1.2）`,
-    };
-  }
-
-  if (useCloze) {
-    // 3 年級也穿插學力檢測概念類似題（附解析：國語／數學／自然）
-    if (Math.random() < 0.22) {
-      const cSubj = chooseConceptSubjectForShop(landmark.key);
-      const cReply = pickConceptQuizReply({ subject: cSubj, grade: g, isExactMatch, weakChars, meta, independent: false });
-      if (cReply) return cReply;
-    }
-    // 3 年級也穿插 108 課綱數學／社會／自然小挑戰（短詞輸入友善設計）
-    if (Math.random() < 0.32) {
-      const subj = chooseSubjectForShop(landmark.key);
-      const subjReply = pickSubjectQuizReply({ subject: subj, grade: g, isExactMatch, weakChars, meta, independent: false });
-      if (subjReply) return subjReply;
-    }
-    // 3 年級國語也穿插符合年段的「改錯字／注音寫國字／基礎短語」！
-    if (Math.random() < 0.36) {
-      const r3 = Math.random();
-      const chosen3 = r3 < 0.4
-        ? { key: "zh:g3_typo", list: getZhPracticePool(ZH_FIX_TYPOS, g), tip: "改錯字" }
-        : r3 < 0.8
-          ? { key: "zh:g3_zy", list: getZhPracticePool(ZH_ZHUYIN_TO_HANZI, g), tip: "注音寫國字" }
-          : { key: "zh:g3_phr", list: getZhPracticePool(ZH_PATTERN_PHRASES, g), tip: "照樣寫短語" };
-      const item = drawFromBag(_clozeBags, chosen3.key, chosen3.list);
-      const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
-      if (item.kind === "cloze") {
-        return {
-          source: "local",
-          npcReply: praise ? `${praise} ${item.q}` : item.q,
-          npcReplyZh: "",
-          mood: "happy",
-          typingGoal: {
-            kind: "cloze",
-            answer: item.answer,
-            sentence: item.answer,
-            zhSub: "",
-            knowledge: item.knowledge || "",
-            focusChars: weakChars.slice(0, 2),
-          },
-          bonusTip: `${chosen3.tip} · 採集原料＋收城鎮稅`,
-        };
-      }
+  // Phase 4 規格 §5.4 舊題庫隔離：
+  // 主線商店對話維持純粹流暢的「生活禮儀／雙語打字採集心流」，絕不再隨機打斷塞入跨科測驗！
+  // 所有 1,145+ 跨年段學科題庫皆完整保留於「📚 知識競技場（drawLegacyArenaQuestion）」。
+  if (includeLegacyQuiz && !quick) {
+    const subj = isEn ? "en" : chooseSubjectForShop(landmark.key);
+    const legacy = drawLegacyArenaQuestion(subj, g);
+    if (legacy) {
       return {
         source: "local",
-        npcReply: praise ? `${praise} ${item.q}` : item.q,
+        npcReply: `${legacy.badge}：${legacy.question}`,
         npcReplyZh: "",
         mood: "happy",
         typingGoal: {
-          kind: "scenario",
-          sentence: item.sample,
+          kind: legacy.kind || "cloze",
+          answer: legacy.answer,
+          sentence: legacy.answer,
+          hint: legacy.hint || "",
           zhSub: "",
-          keywords: item.keywords || [],
-          hintWords: item.hintWords || "",
-          knowledge: item.knowledge || "",
-          focusChars: weakChars.slice(0, 2),
+          knowledge: legacy.knowledge || "",
+          focusChars: [],
         },
-        bonusTip: `${chosen3.tip} · 採集原料＋收城鎮稅`,
-      };
-    }
-    const clozePoolZh = getClozePoolForShop(g, landmark.key, false);
-    if (clozePoolZh.length) {
-      const item = drawFromBag(_clozeBags, `${landmark.key}:${g}:zh`, clozePoolZh);
-      const goalText = buildZhClozeGoal(item.rawSent, item.goal, lv);
-      const tipTail = lv <= 2 ? "打出空格裡的詞" : "把答案填進去打出來";
-      const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
-      return {
-        source: "local",
-        npcReply: praise ? `${praise} ${item.npc}` : item.npc,
-        npcReplyZh: "",
-        mood: "happy",
-        typingGoal: { sentence: goalText, zhSub: "", focusChars: weakChars.slice(0, 2) },
-        bonusTip: `${meta.label} · ${tipTail} · 採集原料＋收城鎮稅`,
+        bonusTip: `${legacy.subjectLabel}懸賞 · 知識競技場`,
       };
     }
   }
+
+  if (isEn) {
+    const poolEn = getPairedPoolForLevel(PAIRED_EDU_EN, PAIRED_EDU_EN_TIERS, landmark.key, lv);
+    if (Array.isArray(poolEn) && poolEn.length) {
+      const pair = drawFromBag(_pairedBags, `${landmark.key}:en:${lv}`, poolEn);
+      const praise = isExactMatch ? drawFromBag(_praiseBags, "en", PRAISE_REPLY_POOL.en) : "";
+      const leadEn = quick ? quick.en : praise;
+      const leadZh = quick ? quick.zh : (praise ? "太棒了！" : "");
+      return {
+        source: "local",
+        npcReply: leadEn ? `${leadEn} ${pair.npcEn}` : pair.npcEn,
+        npcReplyZh: leadZh ? `${leadZh}${pair.npcZh}` : pair.npcZh,
+        mood: "happy",
+        typingGoal: { sentence: pair.goalEn, zhSub: pair.goalZh, focusChars: weakChars.slice(0, 2) },
+        bonusTip: `${meta.label} · 英文原料+1 & 結算城鎮稅收（XP ×1.2）`,
+      };
+    }
+    const fallbackEn = landmark?.typingGoals?.en?.[Math.min(3, lv)] || landmark?.typingGoals?.en?.[1] || [{ en: "Welcome to our town!", zh: "歡迎來到我們的小鎮！" }];
+    const pickedEn = fallbackEn[Math.floor(Math.random() * fallbackEn.length)];
+    return {
+      source: "local",
+      npcReply: quick ? quick.en : `Welcome to ${landmark?.nameEn || "Town"}!`,
+      npcReplyZh: quick ? quick.zh : `歡迎來到${landmark?.nameZh || "小鎮"}！`,
+      mood: "happy",
+      typingGoal: { sentence: pickedEn.en || String(pickedEn), zhSub: pickedEn.zh || "", focusChars: weakChars.slice(0, 2) },
+      bonusTip: `${meta.label} · 英文原料+1 & 結算城鎮稅收（XP ×1.2）`,
+    };
+  }
+
   const poolZh = getPairedPoolForLevel(PAIRED_EDU_ZH, PAIRED_EDU_ZH_TIERS, landmark.key, lv);
-  const pair = drawFromBag(_pairedBags, `${landmark.key}:zh:${lv}`, poolZh);
-  const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
-  const lead = quick || praise;
+  if (Array.isArray(poolZh) && poolZh.length) {
+    const pair = drawFromBag(_pairedBags, `${landmark.key}:zh:${lv}`, poolZh);
+    const praise = isExactMatch ? drawFromBag(_praiseBags, "zh", PRAISE_REPLY_POOL.zh) : "";
+    const lead = quick || praise;
+    return {
+      source: "local",
+      npcReply: lead ? `${lead} ${pair.npc}` : pair.npc,
+      npcReplyZh: "",
+      mood: "happy",
+      typingGoal: { sentence: pair.goal, zhSub: "", focusChars: weakChars.slice(0, 2) },
+      bonusTip: `${meta.label} · 採集一階原料＋結算城鎮稅收`,
+    };
+  }
+  const fallbackZh = landmark?.typingGoals?.zh?.[Math.min(3, lv)] || landmark?.typingGoals?.zh?.[1] || ["歡迎來到紙雕小鎮！"];
+  const pickedZh = fallbackZh[Math.floor(Math.random() * fallbackZh.length)];
   return {
     source: "local",
-    npcReply: lead ? `${lead} ${pair.npc}` : pair.npc,
+    npcReply: quick || `歡迎來到${landmark?.nameZh || "紙雕小鎮"}！一起來打字採集原料吧！`,
     npcReplyZh: "",
     mood: "happy",
-    typingGoal: { sentence: pair.goal, zhSub: "", focusChars: weakChars.slice(0, 2) },
+    typingGoal: { sentence: String(pickedZh), zhSub: "", focusChars: weakChars.slice(0, 2) },
     bonusTip: `${meta.label} · 採集一階原料＋結算城鎮稅收`,
   };
+}
+
+/**
+ * Phase 4 規格 §5.4：獨立「📚 知識競技場（舊跨年段題庫懸賞）」題庫抽取引擎
+ * 完整保留並統合既有 1,145+ 跨年段學科題庫（國語、英語、數學、社會、自然，涵蓋 3–6 年級），
+ * 不再干擾主線商店打字採集心流！
+ */
+const ARENA_SUBJECT_META = {
+  zh: { id: "zh", label: "國語", icon: "📖" },
+  en: { id: "en", label: "英語", icon: "🔤" },
+  math: { id: "math", label: "數學", icon: "🧮" },
+  social: { id: "social", label: "社會", icon: "🏛️" },
+  science: { id: "science", label: "自然", icon: "🔬" },
+};
+
+function buildArenaPoolFor(subject, grade) {
+  const gNum = [3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3;
+  const gKey = String(gNum);
+  const out = [];
+
+  if (subject === "math") {
+    (MATH_QUIZ_BY_GRADE[gKey] || []).forEach((it, idx) => {
+      if (!it?.q || !it?.answer) return;
+      out.push({
+        id: `math_q_${gKey}_${idx}`,
+        subject: "math",
+        subjectLabel: "數學",
+        badge: "🧮 數學懸賞題",
+        question: it.q,
+        answer: String(it.answer).trim(),
+        hint: it.hint || "",
+        knowledge: it.knowledge || "",
+        kind: "cloze",
+      });
+    });
+    (SAA_CONCEPT_BANKS.math[gKey] || []).forEach((it, idx) => {
+      if (!it?.q || !it?.answer) return;
+      out.push({
+        id: `math_c_${gKey}_${idx}`,
+        subject: "math",
+        subjectLabel: "數學",
+        badge: "🧮 數學概念題",
+        question: it.q,
+        answer: String(it.answer).trim(),
+        hint: it.hint || "",
+        knowledge: it.knowledge || "",
+        kind: "cloze",
+      });
+    });
+  } else if (subject === "social") {
+    (SOCIAL_QUIZ_BY_GRADE[gKey] || []).forEach((it, idx) => {
+      if (!it?.q || !it?.answer) return;
+      out.push({
+        id: `soc_q_${gKey}_${idx}`,
+        subject: "social",
+        subjectLabel: "社會",
+        badge: "🏛️ 社會懸賞題",
+        question: it.q,
+        answer: String(it.answer).trim(),
+        hint: it.hint || "",
+        knowledge: it.knowledge || "",
+        kind: "cloze",
+      });
+    });
+  } else if (subject === "science") {
+    (SCIENCE_QUIZ_BY_GRADE[gKey] || []).forEach((it, idx) => {
+      if (!it?.q || !it?.answer) return;
+      out.push({
+        id: `sci_q_${gKey}_${idx}`,
+        subject: "science",
+        subjectLabel: "自然",
+        badge: "🔬 自然懸賞題",
+        question: it.q,
+        answer: String(it.answer).trim(),
+        hint: it.hint || "",
+        knowledge: it.knowledge || "",
+        kind: "cloze",
+      });
+    });
+    (SAA_CONCEPT_BANKS.science[gKey] || []).forEach((it, idx) => {
+      if (!it?.q || !it?.answer) return;
+      out.push({
+        id: `sci_c_${gKey}_${idx}`,
+        subject: "science",
+        subjectLabel: "自然",
+        badge: "🔬 自然概念題",
+        question: it.q,
+        answer: String(it.answer).trim(),
+        hint: it.hint || "",
+        knowledge: it.knowledge || "",
+        kind: "cloze",
+      });
+    });
+  } else if (subject === "en") {
+    (SAA_CONCEPT_BANKS.en[gKey] || []).forEach((it, idx) => {
+      if (!it?.q || !it?.answer) return;
+      out.push({
+        id: `en_c_${gKey}_${idx}`,
+        subject: "en",
+        subjectLabel: "英語",
+        badge: "🔤 英語概念題",
+        question: it.q,
+        answer: String(it.answer).trim(),
+        hint: it.hint || it.blankGloss || "",
+        knowledge: it.knowledge || "",
+        kind: "cloze",
+      });
+    });
+    const exactEn = Array.isArray(TEXTBOOK_CLOZE_EN[gKey]) ? TEXTBOOK_CLOZE_EN[gKey] : [];
+    const seenEn = new Set();
+    exactEn.forEach((it, idx) => {
+      if (!it?.rawEn || !it?.goalEn || seenEn.has(it.rawEn)) return;
+      seenEn.add(it.rawEn);
+      const ans = String(it.goalEn).trim();
+      const filled = String(it.rawEn).replace("___", ans).trim();
+      const cleanZh = String(it.rawZh || String(it.npcZh || "").replace(/（提示：[^）]*）/, "")).trim();
+      out.push({
+        id: `en_cl_${gKey}_${idx}`,
+        subject: "en",
+        subjectLabel: "英語",
+        badge: "🔤 英語課本填空",
+        question: cleanZh ? `${it.rawEn}（中文語境：${cleanZh}）` : `${it.rawEn}（請填入空格英文單字）`,
+        answer: ans,
+        hint: it.goalZh
+          ? `中文意思：${it.goalZh}（${ans.length} 個字母，首字母 ${ans[0]}）`
+          : `共 ${ans.length} 個字母，首字母 ${ans[0]}`,
+        knowledge: `完整例句：${filled}${cleanZh ? `（${cleanZh}）` : ""}`,
+        kind: "cloze",
+      });
+    });
+  } else {
+    // 國語（概念題 + 改錯字 + 注音寫國字 + 修辭填空 + 課本詞彙填空）
+    (SAA_CONCEPT_BANKS.zh[gKey] || []).forEach((it, idx) => {
+      if (!it?.q || !it?.answer) return;
+      out.push({
+        id: `zh_c_${gKey}_${idx}`,
+        subject: "zh",
+        subjectLabel: "國語",
+        badge: "📖 國語概念題",
+        question: it.q,
+        answer: String(it.answer).trim(),
+        hint: it.hint || "",
+        knowledge: it.knowledge || "",
+        kind: "cloze",
+      });
+    });
+    getZhPracticePool(ZH_FIX_TYPOS, gNum).forEach((it, idx) => {
+      if (it?.kind !== "cloze" || !it?.q || !it?.answer) return;
+      out.push({
+        id: `zh_ft_${gKey}_${idx}`,
+        subject: "zh",
+        subjectLabel: "國語",
+        badge: "✏️ 改錯字挑戰",
+        question: it.q,
+        answer: String(it.answer).trim(),
+        hint: it.hint || "",
+        knowledge: it.knowledge || "",
+        kind: "cloze",
+      });
+    });
+    getZhPracticePool(ZH_ZHUYIN_TO_HANZI, gNum).forEach((it, idx) => {
+      if (it?.kind !== "cloze" || !it?.q || !it?.answer) return;
+      out.push({
+        id: `zh_zy_${gKey}_${idx}`,
+        subject: "zh",
+        subjectLabel: "國語",
+        badge: "ㄅ 注音寫國字",
+        question: it.q,
+        answer: String(it.answer).trim(),
+        hint: it.hint || "",
+        knowledge: it.knowledge || "",
+        kind: "cloze",
+      });
+    });
+    if (gNum >= 5) {
+      (EDU_RHETORIC_G56 || []).forEach((it, idx) => {
+        if (it?.kind !== "cloze" || !it?.q || !it?.answer) return;
+        out.push({
+          id: `zh_rh_${gKey}_${idx}`,
+          subject: "zh",
+          subjectLabel: "國語",
+          badge: "✨ 修辭小挑戰",
+          question: it.q,
+          answer: String(it.answer).trim(),
+          hint: it.hint || "",
+          knowledge: it.knowledge || "",
+          kind: "cloze",
+        });
+      });
+    }
+    const exactZh = Array.isArray(TEXTBOOK_CLOZE_ZH[gKey]) ? TEXTBOOK_CLOZE_ZH[gKey] : [];
+    const seenZh = new Set();
+    exactZh.forEach((it, idx) => {
+      if (!it?.rawSent || !it?.goal || seenZh.has(it.rawSent)) return;
+      seenZh.add(it.rawSent);
+      const ans = String(it.goal).trim();
+      const filled = String(it.rawSent).replace("＿＿", ans).trim();
+      const rawHint = String(it.rawHint || (String(it.npc || "").match(/（提示：([^）]+)）/)?.[1] || "")).trim();
+      out.push({
+        id: `zh_cl_${gKey}_${idx}`,
+        subject: "zh",
+        subjectLabel: "國語",
+        badge: "📖 國語詞彙填空",
+        question: `請填入空格詞彙：${it.rawSent}`,
+        answer: ans,
+        hint: rawHint ? `語義提示：${rawHint}（共 ${[...ans].length} 個字）` : `共 ${[...ans].length} 個字`,
+        knowledge: `完整例句：${filled}`,
+        kind: "cloze",
+      });
+    });
+  }
+  return out;
+}
+
+export function getLegacyArenaCounts(grade = 5) {
+  const gNum = [3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 5;
+  const counts = {};
+  let total = 0;
+  for (const key of Object.keys(ARENA_SUBJECT_META)) {
+    const n = buildArenaPoolFor(key, gNum).length;
+    counts[key] = n;
+    total += n;
+  }
+  return { grade: gNum, counts, total, subjects: ARENA_SUBJECT_META };
+}
+
+export function drawLegacyArenaQuestion(subject = "math", grade = 5) {
+  const subj = ARENA_SUBJECT_META[subject] ? subject : "math";
+  const gNum = [3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 5;
+  const pool = buildArenaPoolFor(subj, gNum);
+  if (!pool.length) return null;
+  const item = drawFromBag(_clozeBags, `arena:${subj}:${gNum}`, pool);
+  return { ...item, grade: gNum };
 }

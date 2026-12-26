@@ -1991,7 +1991,7 @@ function updateVisitUi() {
       : `👀 正在參觀「${nm}」的小鎮（走到農地可幫種植／照顧，收成歸原主人）`;
     if ($("visitTicketsLeft")) $("visitTicketsLeft").textContent = `🎫 剩 ${profile?.visitTickets || 0} 次`;
   }
-  ["btnQuests", "btnBag", "btnFarm", "btnDecor", "btnWardrobe", "btnOpenTownPlanner", "btnOpenTownPlannerMenu"].forEach((id) => {
+  ["btnQuests", "btnBag", "btnFarm", "btnDecor", "btnWardrobe", "btnOpenTownPlanner", "btnOpenTownPlannerMenu", "btnOpenWorldMapMenu", "btnOpenArenaMenu"].forEach((id) => {
     $(id)?.classList.toggle("hidden", isVisiting);
   });
   $("btnAdminPanelLink")?.classList.toggle("hidden", isVisiting || profile?.role !== "admin");
@@ -2955,7 +2955,7 @@ function renderGoalSentence(typed = "") {
     return;
   }
   box.classList.remove("hidden");
-  const lang = activeChatLang || profile?.lang || "zh";
+  const lang = currentGoal?.goalLang || activeChatLang || profile?.lang || "zh";
   const tgt = currentGoal.sentence;
   const kind = currentGoal.kind || "copy";
   const isEduTask = kind === "cloze" || kind === "scenario";
@@ -3032,7 +3032,7 @@ function renderGoalSentence(typed = "") {
   const isFreeTyping = normCur.length > 0 && firstTgt && firstTgt !== firstTyped && !(normCur.length >= 2 && overlapRatio >= 0.45);
 
   const isMultiWordEn = lang === "en" && /[A-Za-z]/.test(tgt) && tgt.trim().split(/\s+/).length >= 2;
-  const showInlineGoalGloss = isMultiWordEn && (kind === "copy" || goalHintLevel >= 2);
+  const showInlineGoalGloss = isMultiWordEn && (kind === "copy" || kind === "material_harvest" || goalHintLevel >= 2);
   let charStates = null;
   if (isFreeTyping || !trimmed) {
     $("metricAcc").textContent = isFreeTyping ? "自由輸入" : "100%";
@@ -3217,7 +3217,8 @@ function applyDialoguePayload(data, { preserveHintLevel = false } = {}) {
   const mainReply = String(data.npcReply || "");
   const zhEl = $("npcReplyZh");
   const blankGloss = resolveBlankGlossZh(mainReply, data.typingGoal);
-  const hasWordAlign = renderNpcReplyLine(mainReply, data.wordAlign, activeChatLang, { blankGloss });
+  const replyLangForGloss = data.npcReplyIsZh ? "zh" : activeChatLang;
+  const hasWordAlign = renderNpcReplyLine(mainReply, data.wordAlign, replyLangForGloss, { blankGloss });
   const showReplyZh = !hasWordAlign && activeChatLang === "en" && data.npcReplyZh && String(data.npcReplyZh).trim().toLowerCase() !== mainReply.trim().toLowerCase();
   if (showReplyZh) {
     zhEl.textContent = data.npcReplyZh;
@@ -3253,7 +3254,8 @@ function applyDialoguePayload(data, { preserveHintLevel = false } = {}) {
   const goalEl = $("goalChars");
   if (goalEl) {
     const sLen = String(currentGoal?.sentence || "").length;
-    goalEl.classList.toggle("is-long", (activeChatLang === "en" ? sLen >= 34 : sLen >= 18));
+    const effGoalLang = currentGoal?.goalLang || activeChatLang;
+    goalEl.classList.toggle("is-long", (effGoalLang === "en" ? sLen >= 34 : sLen >= 18));
   }
   renderGoalSentence("");
   renderPortrait(activeLandmark, data.mood === "happy" ? "happy" : "idle");
@@ -4392,7 +4394,14 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
     if (!panelOpen || activeLandmark !== landmark) return;
     applyDialoguePayload(aiPayload);
   } else {
-    const harvestPayload = activeChatLang === "zh" ? buildMaterialHarvestDialogue(landmark) : null;
+    const isEnDistrict = activeHarvestPrompt?.district?.subject === "english";
+    const wantHarvest = isEnDistrict || activeChatLang === "zh";
+    const harvestPayload = wantHarvest ? buildMaterialHarvestDialogue(landmark) : null;
+    if (harvestPayload && isEnDistrict) {
+      activeChatLang = "en";
+      syncDlgLangUi();
+    }
+    if (wantHarvest && !isEnDistrict) shopHarvestTurnCount += 1;
     const payload = harvestPayload || buildLocalFallbackReply({
       landmark,
       lang: activeChatLang,
@@ -4421,17 +4430,23 @@ async function performSkipGoal(reqLandmark = activeLandmark, reqSeq = null) {
   }
   currentTurnMistakes = 0;
   refreshHarvestBannerForTurn(reqLandmark.key);
-  const nextSkipLang = rollLangByGrade();
-  const nextPayload = isFullAiModeActive()
-    ? await fetchNpcDialogue(reqLandmark, "", nextSkipLang)
-    : ((nextSkipLang === "zh" && Math.random() < 0.55 && buildMaterialHarvestDialogue(reqLandmark))
-      || buildLocalFallbackReply({
-        landmark: reqLandmark,
-        lang: nextSkipLang,
-        difficulty: getAutoDifficulty(),
-        grade: getEffectiveGrade(),
-        weakChars: getTopWeakChars(3),
-      }));
+  let nextSkipLang = rollLangByGrade();
+  const isEnDistrict = activeHarvestPrompt?.district?.subject === "english";
+  let nextPayload;
+  if (isFullAiModeActive()) {
+    nextPayload = await fetchNpcDialogue(reqLandmark, "", nextSkipLang);
+  } else {
+    const useHarvest = (nextSkipLang === "zh" || isEnDistrict) && Math.random() < 0.65;
+    const hp = useHarvest ? buildMaterialHarvestDialogue(reqLandmark) : null;
+    if (hp && isEnDistrict) nextSkipLang = "en";
+    nextPayload = hp || buildLocalFallbackReply({
+      landmark: reqLandmark,
+      lang: nextSkipLang,
+      difficulty: getAutoDifficulty(),
+      grade: getEffectiveGrade(),
+      weakChars: getTopWeakChars(3),
+    });
+  }
   if (!panelOpen || activeLandmark !== reqLandmark) return;
   if (reqSeq !== null && reqSeq !== chatReqSeq) return;
   activeChatLang = nextSkipLang;
@@ -4451,6 +4466,7 @@ function closeTypingPanel() {
   if (farmTickTimer) { clearInterval(farmTickTimer); farmTickTimer = 0; }
   if (autoCloseTimer) { clearTimeout(autoCloseTimer); autoCloseTimer = 0; }
   shopChatTurns = 0;
+  shopHarvestTurnCount = 0;
   if ($("typingInput")) $("typingInput").disabled = false;
   if ($("btnSubmitTyping")) $("btnSubmitTyping").disabled = false;
   $("rpgDimBackdrop").classList.add("hidden");
@@ -4493,20 +4509,29 @@ function grantTier1RawMaterial(p, amount = 1) {
   return { id: picked.id, name: picked.name, amount: n };
 }
 
+let shopHarvestTurnCount = 0;
+
 function buildMaterialHarvestDialogue(landmark) {
   if (!activeHarvestPrompt?.material || !activeHarvestPrompt?.promptText) return null;
   const m = activeHarvestPrompt.material;
+  const d = activeHarvestPrompt.district;
   const sentence = String(activeHarvestPrompt.promptText || "").trim();
   if (!sentence) return null;
   const concept = String(m.encyclopediaConcept || m.typingPrompt || "").trim();
+  const isEnDistrict = d?.subject === "english";
+  const leadIcon = isEnDistrict ? "⚓" : (d?.subject === "math" ? "📐" : "🌿");
   return {
-    npcReply: `🌿 來採集「${m.name}」吧！${concept || "打出下方概念句子即可收穫原料並觸發城鎮稅收！"}`,
-    bonusTip: landmark?.bonusTipZh || "打字採原料蓋城鎮，運作中建築會自動結算金幣稅收！",
+    npcReply: `${leadIcon} 來採集「${m.name}」吧！${concept || "打出下方概念句子即可收穫原料並觸發城鎮稅收！"}`,
+    npcReplyIsZh: true,
+    bonusTip: isEnDistrict
+      ? "英語商業港採集：照打英文句型可享英文原料 +1（XP ×1.2）並結算城鎮稅收！"
+      : (landmark?.bonusTipZh || "打字採原料蓋城鎮，運作中建築會自動結算金幣稅收！"),
     mood: "happy",
     typingGoal: {
       sentence,
       knowledge: concept,
       kind: "material_harvest",
+      goalLang: isEnDistrict ? "en" : "zh",
       materialId: m.id,
     },
     source: "material_harvest",
@@ -4566,7 +4591,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const meta = DIFFICULTY_META[lv] || DIFFICULTY_META[1];
   const lowEnergyMode = (profile.energy || 0) < meta.energyCost;
 
-  const lang = activeChatLang || profile.lang || "zh";
+  const lang = currentGoal?.goalLang || activeChatLang || profile.lang || "zh";
   const hasGoal = Boolean(currentGoal && currentGoal.sentence);
 
   // 若學生卡關想跳過目前題目，打「換一句／換一題／跳過」走與按鈕相同的收費換題機制
@@ -4914,7 +4939,7 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
 
   pushHistory(reqLandmark.key, "user", val);
   const nextTurnIdx = shopChatTurns + 1;
-  const nextTurnLang = resolveTurnLang(nextTurnIdx);
+  let nextTurnLang = resolveTurnLang(nextTurnIdx);
   // 先刷新下一回合的採集原料，再據此生成下一題！
   refreshHarvestBannerForTurn(reqLandmark.key);
   let payload;
@@ -4927,9 +4952,21 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
     payload = await fetchNpcDialogue(reqLandmark, val, nextTurnLang, { autoFallbackJudge: true, questionText: prevQuestionText });
     if (!panelOpen || activeLandmark !== reqLandmark || mySeq !== chatReqSeq) return;
   } else {
-    const nextHarvestPayload = (nextTurnLang === "zh" && nextTurnIdx % 2 === 0)
-      ? buildMaterialHarvestDialogue(reqLandmark)
-      : null;
+    const isEnDistrict = activeHarvestPrompt?.district?.subject === "english";
+    let nextHarvestPayload = null;
+    if (isEnDistrict) {
+      // 英語商業港：每 2 局穩定穿插英語採集句並同步切為英文打字模式！
+      if (nextTurnIdx % 2 === 0) {
+        nextHarvestPayload = buildMaterialHarvestDialogue(reqLandmark);
+        if (nextHarvestPayload) nextTurnLang = "en";
+      }
+    } else if (nextTurnLang === "zh") {
+      // 非英語分鎮：改以中文回合獨立計數（每第 1、3、5 個中文回合皆必出分鎮概念句），徹底消除 5 年級偶數回合皆英文導致的 0% 死區！
+      if (shopHarvestTurnCount % 2 === 0) {
+        nextHarvestPayload = buildMaterialHarvestDialogue(reqLandmark);
+      }
+      shopHarvestTurnCount += 1;
+    }
     payload = nextHarvestPayload || buildLocalFallbackReply({
       landmark: reqLandmark,
       lang: nextTurnLang,
@@ -6008,7 +6045,7 @@ function applySeasonalAtmosphere() {
 }
 
 async function enterTownWithProfile(p) {
-  await loadAllDistricts(["science_ecosystem_v1"]).catch(() => []);
+  await loadAllDistricts().catch(() => []);
   applySeasonalAtmosphere();
   profile = ensureProfileDefaults(p);
   const riverExitPenalty = applyRiverExitPenaltyIfNeeded(profile);
@@ -7093,6 +7130,8 @@ function bindEvents() {
   };
   $("btnOpenTownPlanner")?.addEventListener("click", () => openPlannerGuarded("grid"));
   $("btnOpenTownPlannerMenu")?.addEventListener("click", () => openPlannerGuarded("grid"));
+  $("btnOpenWorldMapMenu")?.addEventListener("click", () => openPlannerGuarded("worldmap"));
+  $("btnOpenArenaMenu")?.addEventListener("click", () => openPlannerGuarded("arena"));
   $("btnDecorGoPlanner")?.addEventListener("click", () => openPlannerGuarded("grid"));
   $("btnRewardPlanner")?.addEventListener("click", () => openPlannerGuarded("grid"));
   initTownPlannerUI({
@@ -7102,6 +7141,16 @@ function bindEvents() {
     openWardrobe: () => {
       closeTownPlannerModal();
       openWardrobeModal();
+    },
+    grantArenaXp: (xp) => {
+      if (!profile) return;
+      profile.xp = Math.max(0, Math.floor(Number(profile.xp || 0))) + Math.max(0, Math.floor(Number(xp || 0)));
+      renderHud();
+    },
+    onTownMutated: () => {
+      renderHud();
+      renderHudTownPill();
+      if (panelOpen && activeLandmark) refreshHarvestBannerForTurn(activeLandmark.key);
     },
     saveProfile,
     renderHud,
@@ -8026,7 +8075,7 @@ async function init() {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
   const qBankPromise = initQuestionBanks().catch(() => false);
-  const distPromise = loadAllDistricts(["science_ecosystem_v1"]).catch(() => []);
+  const distPromise = loadAllDistricts().catch(() => []);
   fetch("/api/version")
     .then((r) => r.json())
     .then((j) => {

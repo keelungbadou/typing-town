@@ -589,7 +589,7 @@ export function renderCodexTab(p, te, district) {
     listHtml = stats.concepts.list.map((m) => {
       const ok = stats.concepts.unlockedIds.has(m.id);
       const lockedHint = m.tier === 2
-        ? "讓對應的二階工坊（牧場／濕地／風電／水力）順利運作，或完成中高難度委託／探險即可解鎖！"
+        ? "讓對應分鎮的二階工坊順利運作，或完成中高難度委託／探險即可解鎖！"
         : "走進商店打字採集，或在委託／探險中練習即可解鎖這條學科圖鑑！";
       return `
         <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}">
@@ -763,6 +763,7 @@ export async function renderCallingCardCanvas(p) {
   const title = getActiveTitleObj(p);
   const stats = computeEncyclopediaStats(p);
   const sets = getUnlockedCosmeticSets(p);
+  const hasEmpireFrame = sets.find((s) => s.id === "set_empire_triad")?.completed;
   const hasEcoFrame = sets.find((s) => s.id === "set_eco_pioneer")?.completed;
   const hasSeasonFrame = sets.find((s) => s.id === "set_seasonal")?.completed;
   const nick = _ctxRef?.getPlayerNickname?.() || p.nickname || p.displayName || "小鎮旅人";
@@ -832,17 +833,35 @@ export async function renderCallingCardCanvas(p) {
   drawRoundedRect(ctx, 0, 0, W, H, 24);
   ctx.fill();
 
-  // 雙層木紋／套裝流光邊框
+  // 雙層木紋／套裝流光邊框（最高優先級：三大分鎮總督星光框 > 四季流轉框 > 翡翠流光框 > 經典木框）
   ctx.lineWidth = 8;
-  ctx.strokeStyle = hasSeasonFrame ? "#d9822b" : (hasEcoFrame ? "#2d8a64" : "#bfa37a");
+  if (hasEmpireFrame) {
+    const empGrad = ctx.createLinearGradient(0, 0, W, H);
+    empGrad.addColorStop(0, "#d4961e");
+    empGrad.addColorStop(0.5, "#7048a8");
+    empGrad.addColorStop(1, "#2a7c8c");
+    ctx.strokeStyle = empGrad;
+  } else {
+    ctx.strokeStyle = hasSeasonFrame ? "#d9822b" : (hasEcoFrame ? "#2d8a64" : "#bfa37a");
+  }
   drawRoundedRect(ctx, 10, 10, W - 20, H - 20, 20);
   ctx.stroke();
   ctx.lineWidth = 2;
   ctx.setLineDash([7, 5]);
-  ctx.strokeStyle = hasSeasonFrame ? "#f4b942" : (hasEcoFrame ? "#55b689" : "#d7c3a1");
+  ctx.strokeStyle = hasEmpireFrame ? "#f5c84c" : (hasSeasonFrame ? "#f4b942" : (hasEcoFrame ? "#55b689" : "#d7c3a1"));
   drawRoundedRect(ctx, 22, 22, W - 44, H - 44, 14);
   ctx.stroke();
   ctx.setLineDash([]);
+  if (hasEmpireFrame) {
+    ctx.font = 'bold 14px "Noto Sans TC", sans-serif';
+    ctx.fillStyle = "#c98b14";
+    ctx.textAlign = "center";
+    ctx.fillText("✦", 28, 34);
+    ctx.fillText("✦", W - 28, 34);
+    ctx.fillText("✦", 28, H - 22);
+    ctx.fillText("✦", W - 28, H - 22);
+    ctx.textAlign = "left";
+  }
 
   // 左側紙娃娃展示框
   ctx.fillStyle = "rgba(255, 250, 239, 0.94)";

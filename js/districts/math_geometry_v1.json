@@ -1,0 +1,399 @@
+{
+  "districtId": "math_geometry_v1",
+  "districtName": "數學幾何城",
+  "districtSubtitle": "幾何面積周長・分數供水配平",
+  "subject": "math",
+  "themeColor": "#8c5a18",
+  "emblemSprite": "assets/district_sprites/world_math.webp",
+  "unlockRequirement": { "coins": 360, "prevDistrictProsperity": 580 },
+  "gridSize": 7,
+  "initialUnlocked": { "minRow": 2, "maxRow": 5, "minCol": 2, "maxCol": 5 },
+  "fogUnlockCost": { "baseCoins": 55, "stepCoins": 20, "tier2MaterialId": "prod_geo_blueprint", "tier2ThresholdUnlocked": 20 },
+  "tagLabels": {
+    "geo_tile": "單位方磚地基（每塊邊長 2、面積 4）",
+    "frac_pipe": "分數水管（1/2 或 1/4 流量）",
+    "geo_hub": "緊湊幾何廣場",
+    "flow_hub": "分數配平水塔",
+    "budget_hub": "市政平衡議廳",
+    "polluter": "排煙設施（齒輪鑄造廠）"
+  },
+  "terrainMeta": {
+    "plain":    { "name": "方格藍圖地", "icon": "📐", "tag": "plain", "desc": "精準的 2×2 座標石板，適合鋪設幾何地基與分數管線" },
+    "river":    { "name": "運河渠道", "icon": "🌊", "tag": "river", "desc": "流經城市邊緣的幾何運河" },
+    "highland": { "name": "星象觀測台地", "icon": "⛰️", "tag": "highland", "desc": "稀有高地地形！觀測角度與天體軌道的絕佳地點", "rare": true },
+    "coast":    { "name": "黃金螺旋灣", "icon": "🏖️", "tag": "coast", "desc": "稀有海岸地形！幾何觀光繁榮度 +20%", "rare": true },
+    "mineral":  { "name": "幾何水晶礦脈", "icon": "💎", "tag": "mineral", "desc": "稀有礦脈地形！數學工坊稅收 +25%", "rare": true }
+  },
+  "terrainMap": [
+    ["highland", "highland", "plain",    "river",    "plain",    "mineral",  "mineral"],
+    ["highland", "plain",    "plain",    "river",    "plain",    "plain",    "mineral"],
+    ["plain",    "plain",    "plain",    "plain",    "plain",    "plain",    "mineral"],
+    ["plain",    "plain",    "plain",    "plain",    "plain",    "plain",    "plain"],
+    ["plain",    "plain",    "plain",    "plain",    "plain",    "plain",    "plain"],
+    ["coast",    "plain",    "plain",    "plain",    "plain",    "plain",    "highland"],
+    ["coast",    "river",    "plain",    "mineral",  "plain",    "highland", "highland"]
+  ],
+  "materials": [
+    {
+      "id": "mat_unit_sq",
+      "name": "單位方磚",
+      "tier": 1,
+      "typingPrompt": "正方形面積",
+      "promptsByGrade": {
+        "3": ["正方形四邊相等", "周長是外圍各邊相加", "長方形對邊等長", "方格計算面積"],
+        "4": ["長方形面積等於長乘以寬", "正方形周長等於邊長乘以四", "面積單位是平方公分"],
+        "5": ["同面積方磚排成正方形周長最短", "平行四邊形面積是底乘以高", "三角形面積是底乘以高除以二"],
+        "6": ["緊湊排列能有效縮短城鎮圍牆周長", "複合圖形可以分割或填補來算面積"]
+      },
+      "tag": "geo_tile",
+      "sprite": "assets/district_sprites/mat_unit_sq.webp",
+      "barterBuyCoins": 28,
+      "encyclopediaConcept": "相同面積下，形狀越接近正方形，共享邊越多、外圍周長越短！例如 4 塊邊長 2 的方磚，2×2 周長僅 16，1×4 卻高達 20。"
+    },
+    {
+      "id": "mat_frac_pipe",
+      "name": "分數水管",
+      "tier": 1,
+      "typingPrompt": "分數加法",
+      "promptsByGrade": {
+        "3": ["兩個二分之一等於一", "四個四分之一合起來是一", "平分成四等分"],
+        "4": ["四分之二和二分之一一樣大", "同分母相加分母不變", "真分數小於一"],
+        "5": ["異分母分數先通分再相加", "二分之一加四分之一再加四分之一等於一", "擴分與約分不改變分數的大小"],
+        "6": ["分數配平管線讓水壓剛好維持一倍", "通分後即可精準驗算管線總流量"]
+      },
+      "tag": "frac_pipe",
+      "sprite": "assets/district_sprites/mat_frac_pipe.webp",
+      "barterBuyCoins": 28,
+      "encyclopediaConcept": "分數表示整體的一部分：1/2 + 1/2 = 1，或者 1/2 + 1/4 + 1/4 = 1，利用通分可以精準調配城鎮供水總流量！"
+    },
+    {
+      "id": "mat_ratio_gear",
+      "name": "比例齒輪",
+      "tier": 1,
+      "typingPrompt": "收支平衡",
+      "promptsByGrade": {
+        "3": ["乘法與除法互相驗算", "加法與減法仔細算", "收支要平衡"],
+        "4": ["先乘除後加減算得準", "有括號要先算括號裡面", "收入大於支出最安心"],
+        "5": ["比率等於部分除以全部", "預算收入大於支出才能穩健建設"],
+        "6": ["最簡整數比能清楚呈現兩量關係", "正比關係中兩數的比值永遠固定"]
+      },
+      "tag": "budget_gear",
+      "sprite": "assets/district_sprites/mat_ratio_gear.webp",
+      "barterBuyCoins": 28,
+      "encyclopediaConcept": "城市運作講究收支平衡與比例關係：總稅收預算必須大於或等於設施維護支出（總和 ≥ 0），城市才能永續運轉！"
+    },
+    {
+      "id": "mat_angle_stone",
+      "name": "黃金角石",
+      "tier": 1,
+      "typingPrompt": "三角形內角和",
+      "promptsByGrade": {
+        "3": ["圓心到圓周距離相等", "直徑長度是半徑的兩倍", "正方形四個角都是直角"],
+        "4": ["直角剛好是九十度", "平角是一百八十度", "銳角小於九十度"],
+        "5": ["線對稱圖形對折會完全重合", "三角形內角和是一百八十度"],
+        "6": ["圓周率大約是三點一四", "同圓中扇形面積與圓心角成正比", "黃金比例讓紙雕聖殿既穩固又優美"]
+      },
+      "tag": "angle",
+      "sprite": "assets/district_sprites/mat_sun.webp",
+      "barterBuyCoins": 30,
+      "encyclopediaConcept": "角度與對稱是建築結構穩定的秘密：直角 90 度撐起方正樑柱，三角形穩定結構讓大型穹頂堅固不變形。"
+    },
+    {
+      "id": "prod_geo_blueprint",
+      "name": "精密幾何藍圖",
+      "tier": 2,
+      "typingPrompt": "",
+      "tag": "tier2_geo_product",
+      "sprite": "assets/district_sprites/prod_clean_energy.webp",
+      "barterBuyCoins": 165,
+      "encyclopediaConcept": "唯有將單位方磚排成面積等於 16 且周長不超過 16 的最緊湊 2×2 正方形，幾何廣場才能繪製出精密幾何藍圖！"
+    },
+    {
+      "id": "prod_harmonic_core",
+      "name": "配平水壓核心",
+      "tier": 2,
+      "typingPrompt": "",
+      "tag": "tier2_flow_product",
+      "sprite": "assets/district_sprites/prod_compost.webp",
+      "barterBuyCoins": 165,
+      "encyclopediaConcept": "分數供水網路總流量精準配平至 1.0（或市政預算維持收支平衡 ≥ 0）所凝結而成的核心產物！"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "bld_unit_block",
+      "name": "單位方磚地基",
+      "tier": 1,
+      "branch": "core",
+      "maxLevel": 5,
+      "costMaterials": { "mat_unit_sq": 2 },
+      "tags": ["geo_tile"],
+      "metrics": { "budget": 1 },
+      "sprite": "assets/district_sprites/bld_solar_patch.webp",
+      "desc": "每塊邊長 2、面積 4 平方單位！把 4 塊拼成緊湊的 2×2 正方形（周長 16）即可啟動幾何廣場，並提供市政預算 +1。",
+      "rules": [],
+      "activeOutput": { "coinsPerCycle": 8, "prosperityScore": 15, "producesMaterial": null }
+    },
+    {
+      "id": "bld_pipe_half",
+      "name": "1/2 主幹水管",
+      "tier": 1,
+      "branch": "core",
+      "maxLevel": 5,
+      "costMaterials": { "mat_frac_pipe": 2 },
+      "tags": ["frac_pipe"],
+      "metrics": { "flowValue": 0.5, "budget": 1 },
+      "sprite": "assets/district_sprites/bld_spring_well.webp",
+      "desc": "提供「1/2（0.5）」水壓流量＋預算 +1！串接兩條 1/2，或 1/2 + 1/4 + 1/4 就能剛好配平至 1.0！",
+      "rules": [],
+      "activeOutput": { "coinsPerCycle": 8, "prosperityScore": 15, "producesMaterial": null }
+    },
+    {
+      "id": "bld_pipe_quarter",
+      "name": "1/4 支線水管",
+      "tier": 1,
+      "branch": "core",
+      "maxLevel": 5,
+      "costMaterials": { "mat_frac_pipe": 1, "mat_angle_stone": 1 },
+      "tags": ["frac_pipe"],
+      "metrics": { "flowValue": 0.25, "budget": 1 },
+      "sprite": "assets/district_sprites/bld_hydro_mill.webp",
+      "desc": "提供「1/4（0.25）」細部水壓流量＋預算 +1！搭配 1/2 主幹水管即可湊出精準 1.0 水壓！",
+      "rules": [],
+      "activeOutput": { "coinsPerCycle": 8, "prosperityScore": 15, "producesMaterial": null }
+    },
+    {
+      "id": "bld_budget_mint",
+      "name": "比例稅收所",
+      "tier": 1,
+      "branch": "core",
+      "maxLevel": 5,
+      "costMaterials": { "mat_ratio_gear": 2 },
+      "tags": ["budget_node"],
+      "metrics": { "budget": 3 },
+      "sprite": "assets/district_sprites/bld_meadow.webp",
+      "desc": "穩健管理城鎮比例財政，提供全分鎮市政預算「+3」，讓高階設施收支維持平衡！",
+      "rules": [],
+      "activeOutput": { "coinsPerCycle": 9, "prosperityScore": 16, "producesMaterial": null }
+    },
+    {
+      "id": "bld_square_plaza",
+      "name": "緊湊幾何廣場",
+      "tier": 2,
+      "branch": "geo_branch",
+      "branchName": "📏 幾何規劃支線",
+      "maxLevel": 5,
+      "requiresUnlocked": ["bld_unit_block"],
+      "costMaterials": { "mat_unit_sq": 2, "mat_angle_stone": 2 },
+      "tags": ["geo_hub"],
+      "metrics": { "budget": -1 },
+      "sprite": "assets/district_sprites/bld_wind_turbine.webp",
+      "desc": "【幾何配平規則 C】上下左右緊鄰 4 塊拼成「2×2 正方形」的單位方磚（總面積 = 16 且周長 ≤ 16，排成 1×4 長條會超標！維護預算 -1），每回合產出「精密幾何藍圖」！",
+      "rules": [
+        {
+          "type": "BALANCE",
+          "mode": "CLUSTER_GEOMETRY",
+          "targetTag": "geo_tile",
+          "unitSide": 2,
+          "targetArea": 16,
+          "exactArea": true,
+          "maxPerimeter": 16,
+          "icon": "📐",
+          "failMessage": "上下左右相連的「單位方磚地基」必須剛好排成面積 16、周長 ≤ 16 的緊湊 2×2 正方形！"
+        }
+      ],
+      "activeOutput": {
+        "coinsPerCycle": 22,
+        "prosperityScore": 48,
+        "producesMaterial": { "id": "prod_geo_blueprint", "amount": 1 }
+      }
+    },
+    {
+      "id": "bld_aqueduct_hub",
+      "name": "分數配平水塔",
+      "tier": 2,
+      "branch": "flow_branch",
+      "branchName": "💧 分數配平支線",
+      "maxLevel": 5,
+      "requiresUnlocked": ["bld_pipe_half"],
+      "costMaterials": { "mat_frac_pipe": 2, "mat_ratio_gear": 1 },
+      "tags": ["flow_hub"],
+      "metrics": { "flowValue": 0, "budget": -1 },
+      "sprite": "assets/district_sprites/bld_hydro_mill.webp",
+      "desc": "【分數配平規則 C】上下左右連通的「分數水管」總流量必須恰好等於 1.0（例：1/2 + 1/4 + 1/4 = 1；維護預算 -1），每回合產出「配平水壓核心」！",
+      "rules": [
+        {
+          "type": "BALANCE",
+          "mode": "NETWORK_SUM",
+          "includeTags": ["frac_pipe"],
+          "metricKey": "flowValue",
+          "targetSum": 1.0,
+          "tolerance": 0.015,
+          "icon": "💧",
+          "failMessage": "與水塔四向連通的「分數水管」總流量必須剛好等於 1.0（例如 1/2 + 1/2 或 1/2 + 1/4 + 1/4）！"
+        }
+      ],
+      "activeOutput": {
+        "coinsPerCycle": 22,
+        "prosperityScore": 48,
+        "producesMaterial": { "id": "prod_harmonic_core", "amount": 1 }
+      }
+    },
+    {
+      "id": "bld_budget_hall",
+      "name": "市政平衡議廳",
+      "tier": 2,
+      "branch": "flow_branch",
+      "branchName": "💧 分數配平支線",
+      "maxLevel": 5,
+      "requiresUnlocked": ["bld_unit_block", "bld_pipe_half"],
+      "costMaterials": { "mat_ratio_gear": 2, "mat_angle_stone": 1 },
+      "tags": ["budget_hub"],
+      "metrics": { "budget": -3 },
+      "sprite": "assets/district_sprites/bld_bank.webp",
+      "desc": "【預算配平規則 C】需消耗預算 -3，只要全分鎮市政預算總和維持 ≥ 0（收支平衡），每回合即可產出「配平水壓核心」！",
+      "rules": [
+        {
+          "type": "BALANCE",
+          "mode": "DISTRICT_SUM_MIN",
+          "metricKey": "budget",
+          "minSum": 0,
+          "icon": "⚖️",
+          "failMessage": "全分鎮市政預算必須維持收支平衡（總值 ≥ 0），快增建「比例稅收所（+3）」或基礎地基吧！"
+        }
+      ],
+      "activeOutput": {
+        "coinsPerCycle": 20,
+        "prosperityScore": 45,
+        "producesMaterial": { "id": "prod_harmonic_core", "amount": 1 }
+      }
+    },
+    {
+      "id": "bld_math_clock",
+      "name": "幾何精密鐘樓",
+      "tier": 2,
+      "branch": "buff_branch",
+      "branchName": "✨ 功能強化建築",
+      "maxLevel": 5,
+      "maxPerDistrict": 1,
+      "requiresUnlocked": ["bld_unit_block"],
+      "costMaterials": { "mat_ratio_gear": 2, "mat_angle_stone": 2 },
+      "tags": ["civic", "buff_clocktower"],
+      "sprite": "assets/district_sprites/bld_clocktower.webp",
+      "desc": "【打字強化效果】限時挑戰與探險倒數減緩 20%，從容驗算不心急！",
+      "buff": { "type": "slow_timer", "value": 0.2, "label": "⏱️ 倒數減緩 20%" },
+      "rules": [],
+      "activeOutput": { "coinsPerCycle": 14, "prosperityScore": 36, "producesMaterial": null }
+    },
+    {
+      "id": "bld_math_forge",
+      "name": "齒輪鑄造工坊",
+      "tier": 2,
+      "branch": "buff_branch",
+      "branchName": "✨ 功能強化建築",
+      "maxLevel": 5,
+      "maxPerDistrict": 1,
+      "requiresUnlocked": ["bld_pipe_half"],
+      "costMaterials": { "mat_ratio_gear": 2, "mat_unit_sq": 2 },
+      "tags": ["workshop", "buff_blacksmith", "polluter"],
+      "sprite": "assets/district_sprites/bld_blacksmith.webp",
+      "desc": "【打字強化效果】連擊達 3 以上時原料額外加碼！（鑄爐會排煙，請遠離未來的黃金幾何聖殿！）",
+      "buff": { "type": "combo_material", "value": 0.35, "label": "⚒️ 連擊原料倍率提升" },
+      "rules": [],
+      "activeOutput": { "coinsPerCycle": 15, "prosperityScore": 38, "producesMaterial": null }
+    },
+    {
+      "id": "bld_math_lib",
+      "name": "幾何算學圖書館",
+      "tier": 2,
+      "branch": "buff_branch",
+      "branchName": "✨ 功能強化建築",
+      "maxLevel": 5,
+      "maxPerDistrict": 1,
+      "requiresUnlocked": ["bld_unit_block"],
+      "costMaterials": { "mat_unit_sq": 2, "mat_frac_pipe": 2 },
+      "tags": ["civic", "buff_library"],
+      "sprite": "assets/district_sprites/bld_library.webp",
+      "desc": "【打字強化效果】每連對 5 次自動充能 1 次免費「建築師提示」！",
+      "buff": { "type": "free_hint_charge", "every": 5, "label": "📚 每連對 5 題免費提示" },
+      "rules": [],
+      "activeOutput": { "coinsPerCycle": 14, "prosperityScore": 40, "producesMaterial": null }
+    },
+    {
+      "id": "bld_math_bank",
+      "name": "黃金比例金庫",
+      "tier": 2,
+      "branch": "buff_branch",
+      "branchName": "✨ 功能強化建築",
+      "maxLevel": 5,
+      "maxPerDistrict": 1,
+      "requiresUnlocked": ["bld_square_plaza"],
+      "costMaterials": { "prod_geo_blueprint": 1, "mat_ratio_gear": 2 },
+      "tags": ["civic", "buff_bank"],
+      "sprite": "assets/district_sprites/bld_bank.webp",
+      "desc": "【打字強化效果】零失誤打字結算時，城鎮稅收額外發放 +15% 利息！",
+      "buff": { "type": "perfect_interest", "value": 0.15, "label": "🏦 零失誤稅收 +15% 利息" },
+      "rules": [],
+      "activeOutput": { "coinsPerCycle": 18, "prosperityScore": 46, "producesMaterial": null }
+    },
+    {
+      "id": "bld_golden_citadel",
+      "name": "黃金幾何聖殿",
+      "tier": 3,
+      "branch": "convergence",
+      "branchName": "👑 終極匯流地標",
+      "maxLevel": 5,
+      "maxPerDistrict": 1,
+      "requiresUnlocked": ["bld_square_plaza", "bld_aqueduct_hub"],
+      "costMaterials": { "prod_geo_blueprint": 3, "prod_harmonic_core": 3 },
+      "tags": ["landmark", "golden_citadel"],
+      "metrics": { "budget": -2 },
+      "sprite": "assets/district_sprites/bld_golden_citadel.webp",
+      "desc": "融合最緊湊幾何廣場、精準分數水塔與平衡市政預算的黃金紙雕奇觀！全鎮稅收 ×1.65 倍，解鎖「黃金幾何星盤徽章」與稱號！",
+      "rules": [
+        {
+          "type": "ADJACENCY",
+          "operator": "REQUIRES_MIN",
+          "targetTag": "geo_hub",
+          "count": 1,
+          "neighborhood": "8",
+          "icon": "📐",
+          "failMessage": "黃金幾何聖殿周圍需要至少 1 座運作中的「緊湊幾何廣場」奠基！"
+        },
+        {
+          "type": "ADJACENCY",
+          "operator": "REQUIRES_MIN",
+          "targetTag": "flow_hub",
+          "count": 1,
+          "neighborhood": "8",
+          "icon": "💧",
+          "failMessage": "黃金幾何聖殿周圍需要至少 1 座運作中的「分數配平水塔」穩定供水！"
+        },
+        {
+          "type": "BALANCE",
+          "mode": "DISTRICT_SUM_MIN",
+          "metricKey": "budget",
+          "minSum": 0,
+          "icon": "⚖️",
+          "failMessage": "黃金幾何聖殿需消耗預算 -2，請確保全分鎮市政預算總和維持 ≥ 0！"
+        },
+        {
+          "type": "ADJACENCY",
+          "operator": "FORBIDS",
+          "targetTag": "polluter",
+          "neighborhood": "8",
+          "icon": "🚫",
+          "failMessage": "黃金幾何聖殿旁不能緊鄰會排煙的「齒輪鑄造工坊」喔！"
+        }
+      ],
+      "activeOutput": {
+        "coinsPerCycle": 80,
+        "prosperityScore": 200,
+        "yieldMultiplier": 1.65,
+        "producesMaterial": null
+      },
+      "unlockCosmeticId": "cosmetic_geo_monocle",
+      "unlockTitleId": "title_math_sage"
+    }
+  ]
+}

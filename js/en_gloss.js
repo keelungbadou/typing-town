@@ -412,6 +412,27 @@ const EN_DICT = {
   rainy: "下雨的", windy: "多風的", raise: "舉起",
   running: "跑步", sister: "姊妹", station: "車站",
   toy: "玩具", umbrella: "雨傘", wall: "牆壁", window: "窗戶",
+  // Phase 4 英語商業港（english_harbor_v1）主題詞彙
+  harbor: "海港", port: "港口", sailor: "水手",
+  explore: "探索", explores: "探索",
+  design: "設計", sentence: "句子", sentences: "句子",
+  lantern: "燈籠", lanterns: "燈籠", compass: "指南針",
+  bilingual: "雙語的", menu: "菜單", postcard: "明信片",
+  exciting: "令人興奮的", adventure: "冒險", guidebook: "導覽手冊",
+  sail: "航行", sailing: "航行", guest: "客人", guests: "客人",
+  ship: "船", ships: "船隻", arrive: "抵達",
+  treasure: "寶藏", treasures: "寶藏",
+  trade: "貿易", spice: "香料", spices: "香料",
+  ocean: "海洋", glow: "發光", warmly: "溫暖地", dusk: "黃昏",
+  welcome: "歡迎", brave: "勇敢的", gentle: "溫柔的",
+  wind: "風", winds: "微風", breeze: "微風", daily: "每天",
+  carry: "搬運", bright: "明亮的", colorful: "繽紛的",
+  together: "一起", every: "每一個", stories: "故事",
+  visits: "拜訪", brings: "帶來", build: "建造", builds: "建造",
+  paper: "紙雕", town: "小鎮",
+  fresh: "新鮮的", note: "紙條", nice: "親切的",
+  sweet: "香甜的", friendly: "友善的", golden: "金色的",
+  wonderful: "精彩的", practice: "練習",
 };
 
 function cleanWord(tok) {

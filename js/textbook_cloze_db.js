@@ -49,6 +49,7 @@ function buildZhEntries(g, list) {
     const shop = inferShopTopic(`${sent} ${goal} ${hint}`, false);
     return {
       rawSent: sent,
+      rawHint: hint || "",
       grade: Number(g),
       shop,
       npc: `${sent}（提示：${hint}）`,
@@ -62,6 +63,7 @@ function buildEnEntries(g, list) {
     const shop = inferShopTopic(`${en} ${goalEn}`, true);
     return {
       rawEn: en,
+      rawZh: zh || "",
       grade: Number(g),
       shop,
       npcEn: en,

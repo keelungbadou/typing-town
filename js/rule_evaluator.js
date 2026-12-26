@@ -248,39 +248,48 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
     const len = order.length;
     if (len === 0) return { ok: true, bonusMatches: 0 };
 
-    const checkRun = (sr, sc, dr, dc) => {
+    const scoreRun = (sr, sc, dr, dc) => {
+      let matched = 0;
       for (let i = 0; i < len; i++) {
         const rr = sr + dr * i;
         const cc = sc + dc * i;
-        if (rr < 0 || rr >= size || cc < 0 || cc >= size) return false;
+        if (rr < 0 || rr >= size || cc < 0 || cc >= size) return -1;
+        if (unlockedCells && !unlockedCells[cellKey(rr, cc)]) return -1;
         const tags = getCellTags(district, placedMap, rr, cc, bldById, {
           activeKeys,
           unlockedCells,
           includeInactiveBuildings: false,
           selfKey: selfK,
         });
-        if (!tags.has(order[i])) return false;
+        if (tags.has(order[i])) matched += 1;
       }
-      return true;
+      return matched;
     };
 
-    let found = false;
+    let bestMatched = 0;
     const anchors = [{ r, c }, ...getNeighborCoords(size, r, c, "8")];
     for (const anc of anchors) {
       for (let offset = 0; offset < len; offset++) {
-        if (checkRun(anc.r, anc.c - offset, 0, 1)) { found = true; break; }
-        if (checkRun(anc.r - offset, anc.c, 1, 0)) { found = true; break; }
+        const hScore = scoreRun(anc.r, anc.c - offset, 0, 1);
+        if (hScore > bestMatched) bestMatched = hScore;
+        if (bestMatched >= len) break;
+        const vScore = scoreRun(anc.r - offset, anc.c, 1, 0);
+        if (vScore > bestMatched) bestMatched = vScore;
+        if (bestMatched >= len) break;
       }
-      if (found) break;
+      if (bestMatched >= len) break;
     }
-    if (!found) {
+    if (bestMatched < len) {
+      const tagLabels = { ...(district?.tagLabels || {}), ...(rule.tagLabels || {}) };
+      const seqLabel = order.map((t) => tagLabels[t] || t).join(" → ");
       return {
         ok: false,
         ruleType: type,
         icon,
-        missingTag: order.join("→"),
-        partialScore: 0,
-        message: failMessage,
+        missingTag: seqLabel,
+        progress: `${bestMatched}/${len}`,
+        partialScore: bestMatched / len,
+        message: `${failMessage}（目標排列：${seqLabel}，目前最高符合 ${bestMatched}/${len}）`,
       };
     }
     return { ok: true, bonusMatches: len };
@@ -291,63 +300,90 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
     const mode = String(rule.mode || "NETWORK_SUM").toUpperCase();
 
     if (mode === "NETWORK_SUM") {
-      // BFS 計算與本建築相連（四向）且帶指定標籤的建築數值總和（如分數供水網路 1/2 + 1/4 + 1/4 = 1.0）
+      // BFS 計算與本建築相連（四向）且帶指定標籤的「已開墾、運作中」建築數值總和（如分數供水網路 1/2 + 1/4 + 1/4 = 1.0）
       const metricKey = rule.metricKey || "flowValue";
-      const targetSum = Number(rule.targetSum ?? 1.0);
-      const tol = Number(rule.tolerance ?? 0.015);
+      const rawTarget = Number(rule.targetSum ?? 1.0);
+      const targetSum = Number.isFinite(rawTarget) ? rawTarget : 1.0;
+      const rawTol = Number(rule.tolerance ?? 0.015);
+      const tol = Number.isFinite(rawTol) && rawTol >= 0 ? rawTol : 0.015;
       const includeTags = Array.isArray(rule.includeTags) ? rule.includeTags : [];
 
-      const visited = new Set([cellKey(r, c)]);
+      const visited = new Set([selfK]);
       const queue = [{ r, c }];
-      let sum = Number(def?.metrics?.[metricKey] || 0);
+      const selfMetric = Number(def?.metrics?.[metricKey] || 0);
+      let sum = Number.isFinite(selfMetric) ? selfMetric : 0;
+      let connectedNodes = 0;
 
       while (queue.length) {
         const cur = queue.shift();
         for (const nb of getNeighborCoords(size, cur.r, cur.c, "4")) {
           const nk = cellKey(nb.r, nb.c);
           if (visited.has(nk)) continue;
+          if (unlockedCells && !unlockedCells[nk]) continue;
           const nbPlaced = placedMap?.[nk];
           if (!nbPlaced?.buildingId) continue;
+          if (activeKeys && !activeKeys.has(nk) && nk !== selfK) continue;
           const nbDef = bldById[nbPlaced.buildingId];
           if (!nbDef) continue;
           const nbTags = nbDef.tags || [];
           if (includeTags.length && !includeTags.some((t) => nbTags.includes(t))) continue;
           visited.add(nk);
-          sum += Number(nbDef.metrics?.[metricKey] || 0);
+          connectedNodes += 1;
+          const nv = Number(nbDef.metrics?.[metricKey] || 0);
+          if (Number.isFinite(nv)) sum += nv;
           queue.push(nb);
         }
       }
       const rounded = Math.round(sum * 100) / 100;
-      if (Math.abs(sum - targetSum) > tol) {
+      const fracHint = ({
+        0.25: "（1/4）",
+        0.5: "（1/2）",
+        0.75: "（3/4）",
+        1: "（4/4）",
+        1.25: "（5/4，超過囉！）",
+        1.5: "（3/2，超過囉！）",
+      })[rounded] || "";
+      if (!Number.isFinite(sum) || !Number.isFinite(targetSum) || Math.abs(sum - targetSum) > tol) {
+        const diff = Math.abs(sum - targetSum);
+        const partialScore = connectedNodes > 0
+          ? Math.max(0.05, Math.min(0.95, 1 - diff / Math.max(0.5, targetSum)))
+          : 0;
+        const dirTip = sum < targetSum ? "還不夠，試著再接一條分數水管！" : "水壓太高超標了，拆一條或改換較小分數水管！";
         return {
           ok: false,
           ruleType: type,
           icon,
-          progress: `${rounded} / ${targetSum}`,
-          message: `${failMessage}（目前連線總和：${rounded}，目標：${targetSum}）`,
+          progress: `${rounded}${fracHint} / ${targetSum}`,
+          partialScore,
+          message: `${failMessage}（目前連線總和：${rounded}${fracHint}，目標：${targetSum}；${dirTip}）`,
         };
       }
-      return { ok: true, bonusMatches: 2 };
+      return { ok: true, bonusMatches: Math.min(3, Math.max(1, connectedNodes)) };
     }
 
     if (mode === "CLUSTER_GEOMETRY") {
-      // BFS 計算與本建築相連（四向）且帶目標標籤的連通區塊「總面積」與「周長」
-      // 例：每塊方磚面積 4 平方單位（邊長 2）或面積 1 平方單位（邊長 1）
+      // BFS 計算與本建築相連（四向）且帶目標標籤的「已開墾、運作中」連通區塊「總面積」與「周長」
+      // 例：4 格邊長 2 的方磚排成 2×2 正方形 → 面積 16、周長 16（合格）；排成 1×4 長條 → 面積 16、周長 20（超標！）
       const targetTag = rule.targetTag || "geo_tile";
-      const unitSide = Math.max(1, Number(rule.unitSide || 2));
-      const targetArea = Number(rule.targetArea || 16);
-      const maxPerimeter = Number(rule.maxPerimeter || 16);
+      const rawSide = Number(rule.unitSide || 2);
+      const unitSide = Math.max(1, Number.isFinite(rawSide) ? rawSide : 2);
+      const rawArea = Number(rule.targetArea || 16);
+      const targetArea = Math.max(1, Number.isFinite(rawArea) ? rawArea : 16);
+      const rawPerim = Number(rule.maxPerimeter || 16);
+      const maxPerimeter = Math.max(4, Number.isFinite(rawPerim) ? rawPerim : 16);
 
       const visited = new Set();
       const cluster = [];
       const queue = [];
-      // 從自身四鄰或自身啟動 BFS
       const seeds = [{ r, c }, ...getNeighborCoords(size, r, c, "4")];
       for (const s of seeds) {
         const sk = cellKey(s.r, s.c);
         if (visited.has(sk)) continue;
+        if (unlockedCells && !unlockedCells[sk]) continue;
         const sp = placedMap?.[sk];
-        const sDef = sp?.buildingId ? bldById[sp.buildingId] : null;
+        if (!sp?.buildingId) continue;
+        if (activeKeys && !activeKeys.has(sk) && sk !== selfK) continue;
+        const sDef = bldById[sp.buildingId];
         if (sDef && Array.isArray(sDef.tags) && sDef.tags.includes(targetTag)) {
           visited.add(sk);
           queue.push(s);
@@ -359,8 +395,11 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
         for (const nb of getNeighborCoords(size, cur.r, cur.c, "4")) {
           const nk = cellKey(nb.r, nb.c);
           if (visited.has(nk)) continue;
+          if (unlockedCells && !unlockedCells[nk]) continue;
           const np = placedMap?.[nk];
-          const nDef = np?.buildingId ? bldById[np.buildingId] : null;
+          if (!np?.buildingId) continue;
+          if (activeKeys && !activeKeys.has(nk) && nk !== selfK) continue;
+          const nDef = bldById[np.buildingId];
           if (nDef && Array.isArray(nDef.tags) && nDef.tags.includes(targetTag)) {
             visited.add(nk);
             queue.push(nb);
@@ -379,38 +418,55 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
       const area = cluster.length * unitSide * unitSide;
       const perimeter = perimeterEdges * unitSide;
       const areaOk = rule.exactArea ? (area === targetArea) : (area >= targetArea);
-      const perimOk = perimeter <= maxPerimeter;
+      const perimOk = cluster.length > 0 && perimeter <= maxPerimeter;
       if (!areaOk || !perimOk) {
+        const areaRatio = targetArea > 0
+          ? (area <= targetArea ? area / targetArea : Math.max(0.2, 1 - (area - targetArea) / targetArea))
+          : 0;
+        const partialScore = Math.max(0, Math.min(0.92, areaRatio * (perimOk ? 0.9 : 0.65)));
+        let geoTip = "";
+        if (area < targetArea) geoTip = `還差 ${targetArea - area} 平方單位面積`;
+        else if (rule.exactArea && area > targetArea) geoTip = `面積多了 ${area - targetArea} 平方單位，請精簡地基方磚`;
+        else if (!perimOk) geoTip = `排得太長太分散，周長 ${perimeter} 超過 ${maxPerimeter}！試試排成緊湊的正方形！`;
         return {
           ok: false,
           ruleType: type,
           icon,
           progress: `面積 ${area}/${targetArea} · 周長 ${perimeter}≤${maxPerimeter}`,
-          message: `${failMessage}（目前面積 ${area}、周長 ${perimeter}；需面積${rule.exactArea ? "=" : "≥"}${targetArea} 且周長≤${maxPerimeter}）`,
+          partialScore,
+          message: `${failMessage}（目前面積 ${area}、周長 ${perimeter}；${geoTip}）`,
         };
       }
       return { ok: true, bonusMatches: 2 };
     }
 
     if (mode === "DISTRICT_SUM_MIN") {
-      // 全分鎮市政預算或能量配平檢查
+      // 全分鎮市政預算或能量配平檢查（滿足不動點單調性：正向收入僅採計運作中建築，負向支出永遠計入所有已放置建築！）
       const metricKey = rule.metricKey || "budget";
       const minSum = Number(rule.minSum ?? 0);
       let total = 0;
-      for (const cell of Object.values(placedMap || {})) {
+      for (const [ck, cell] of Object.entries(placedMap || {})) {
         if (!cell?.buildingId) continue;
+        if (unlockedCells && !unlockedCells[ck]) continue;
         const d = bldById[cell.buildingId];
-        if (d?.metrics && Number.isFinite(Number(d.metrics[metricKey]))) {
-          total += Number(d.metrics[metricKey]);
+        const v = Number(d?.metrics?.[metricKey]);
+        if (!Number.isFinite(v) || v === 0) continue;
+        if (v < 0) {
+          total += v; // 負向消耗恆計入，防靠停擺偷渡預算
+        } else if (!activeKeys || activeKeys.has(ck)) {
+          total += v; // 正向收入僅採計已運作中建築（杜絕未啟動建築靠自身正預算自舉！）
         }
       }
       if (total < minSum) {
+        const deficit = minSum - total;
+        const partialScore = Math.max(0, Math.min(0.9, 1 - deficit / Math.max(4, Math.abs(minSum) + 4)));
         return {
           ok: false,
           ruleType: type,
           icon,
-          progress: `${total} / ${minSum}`,
-          message: `${failMessage}（目前總值 ${total}，需 ≥ ${minSum}）`,
+          progress: `${total} / ≥${minSum}`,
+          partialScore,
+          message: `${failMessage}（目前全分鎮預算總值 ${total}，尚缺 ${deficit} 才能達標 ≥ ${minSum}！）`,
         };
       }
       return { ok: true, bonusMatches: 1 };
@@ -453,10 +509,11 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     validEntries.push({ k, cell, def, r, c });
   }
 
-  // Pass 1: 最小不動點收斂（最多 N+1 輪，單調遞增保證唯一解與高速收斂）
+  // Pass 1: 同步波次擴張（Synchronous Wave Expansion，消除擺放順序依賴！）
+  // 先讓所有無規則 T1 建築於第 0 波同時進入 activeKeys，再逐波擴張相依建築
   const activeKeys = new Set();
   for (let pass = 0; pass <= validEntries.length; pass++) {
-    let changed = false;
+    const toAdd = [];
     for (const item of validEntries) {
       if (activeKeys.has(item.k)) continue;
       if (unlockedCells && !unlockedCells[item.k]) continue;
@@ -478,12 +535,44 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
           break;
         }
       }
-      if (allOk) {
-        activeKeys.add(item.k);
-        changed = true;
+      if (allOk) toAdd.push(item.k);
+    }
+    if (!toAdd.length) break;
+    toAdd.forEach((k) => activeKeys.add(k));
+  }
+
+  // Pass 1.5: 單調剪枝收斂（Monotone Pruning）
+  // 針對非單調規則（如 NETWORK_SUM=1.0、CLUSTER_GEOMETRY 面積=16）移除因後續鄰居加入而超標失效的建築，
+  // 並連帶撤銷依賴它的下游 T3 奇觀與空間協同，保證 <= N 輪嚴格遞減終止、絕不震盪，且維持 k∈activeKeys ⇔ active===true！
+  const entryByKey = new Map(validEntries.map((it) => [it.k, it]));
+  for (let prune = 0; prune <= validEntries.length; prune++) {
+    const toRemove = [];
+    for (const ak of activeKeys) {
+      const item = entryByKey.get(ak);
+      if (!item || (unlockedCells && !unlockedCells[ak])) {
+        toRemove.push(ak);
+        continue;
+      }
+      const rules = Array.isArray(item.def.rules) ? item.def.rules : [];
+      for (const rule of rules) {
+        const res = evaluateSingleRule(rule, {
+          district,
+          placedMap,
+          bldById,
+          r: item.r,
+          c: item.c,
+          def: item.def,
+          activeKeys,
+          unlockedCells,
+        });
+        if (!res.ok) {
+          toRemove.push(ak);
+          break;
+        }
       }
     }
-    if (!changed) break;
+    if (!toRemove.length) break;
+    toRemove.forEach((k) => activeKeys.delete(k));
   }
 
   // Pass 2: 依最終收斂之 activeKeys 計算各格白話違規訊息、星級、協同、稅收與繁榮度

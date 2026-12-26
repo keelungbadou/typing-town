@@ -110,6 +110,7 @@ export const TITLES_CATALOG = [
 
 export const COSMETIC_SETS = [
   { id: "set_eco_pioneer", name: "翡翠先鋒榮譽套裝", items: ["cosmetic_eco_goggles", "cosmetic_hydro_helmet"], rewardFrame: "🌿 翡翠流光名片框" },
+  { id: "set_empire_triad", name: "三大分鎮總督榮譽套裝", items: ["cosmetic_eco_goggles", "cosmetic_svo_crown", "cosmetic_geo_monocle"], rewardFrame: "👑 跨界總督星光名片框" },
   { id: "set_seasonal", name: "四季風物詩典藏套裝", items: ["cosmetic_season_sakura", "cosmetic_season_fan", "cosmetic_season_hat", "cosmetic_season_wreath"], rewardFrame: "✨ 四季流轉動態框" },
 ];
 
@@ -119,6 +120,10 @@ const _districtLoading = {};
 
 export function registerDistrict(data) {
   if (data && data.districtId) _districtsById[data.districtId] = data;
+}
+
+export function getDistrictExact(id) {
+  return _districtsById[id] || null;
 }
 
 export function getDistrict(id) {
@@ -237,15 +242,15 @@ export function ensureTownEngineDefaults(p) {
   if (!te.districts || typeof te.districts !== "object") {
     te.districts = {};
   }
-  // 確保當前已解鎖的分鎮都已初始化
+  // 確保當前已解鎖的分鎮都已初始化（僅使用精準比對避免未載入 JSON 誤用生態鎮初始化！）
   for (const did of te.unlockedDistricts) {
-    const dist = getDistrict(did);
+    const dist = getDistrictExact(did);
     if (!te.districts[did] || typeof te.districts[did] !== "object") {
-      te.districts[did] = createDistrictState(dist || { districtId: did });
+      if (dist) te.districts[did] = createDistrictState(dist);
     } else {
       const ds = te.districts[did];
       if (!ds.unlockedCells || typeof ds.unlockedCells !== "object" || Object.keys(ds.unlockedCells).length === 0) {
-        ds.unlockedCells = buildInitialUnlockedCells(dist);
+        if (dist) ds.unlockedCells = buildInitialUnlockedCells(dist);
       }
       if (!ds.placed || typeof ds.placed !== "object") ds.placed = {};
       if (!Array.isArray(ds.unlockedBuildings)) {
@@ -267,11 +272,13 @@ export function ensureTownEngineDefaults(p) {
       merchantMaxTrades: 3,
       completedCommissions: [],
       expeditionRuns: 0,
+      arenaMatClaimed: 0,
     };
   }
   te.dailyEvents.merchantTraded = Math.max(0, Math.floor(Number(te.dailyEvents.merchantTraded || 0)));
   te.dailyEvents.merchantMaxTrades = Math.max(1, Math.floor(Number(te.dailyEvents.merchantMaxTrades || 3)));
   te.dailyEvents.expeditionRuns = Math.max(0, Math.floor(Number(te.dailyEvents.expeditionRuns || 0)));
+  te.dailyEvents.arenaMatClaimed = Math.max(0, Math.floor(Number(te.dailyEvents.arenaMatClaimed || 0)));
   if (!Array.isArray(te.dailyEvents.completedCommissions)) te.dailyEvents.completedCommissions = [];
 
   // 圖書館免費提示充能
@@ -293,7 +300,7 @@ export function ensureTownEngineDefaults(p) {
   if (!te.stats || typeof te.stats !== "object") {
     te.stats = {};
   }
-  for (const sk of ["taxCycles", "totalTaxCoins", "perfectRounds", "highRiskWins", "materialsHarvested"]) {
+  for (const sk of ["taxCycles", "totalTaxCoins", "perfectRounds", "highRiskWins", "materialsHarvested", "arenaCorrect"]) {
     te.stats[sk] = Math.max(0, Math.floor(Number(te.stats[sk] || 0)));
   }
 
@@ -327,7 +334,7 @@ export function getTotalEmpireProsperity(p) {
   if (!te) return 0;
   let sum = 0;
   for (const did of (te.unlockedDistricts || [])) {
-    const dist = getDistrict(did);
+    const dist = getDistrictExact(did);
     const ds = te.districts?.[did];
     if (dist && ds) {
       sum += evaluateDistrictGrid(dist, ds.placed, ds.unlockedCells).totalProsperity;
@@ -363,6 +370,16 @@ export function pickHarvestMaterialPrompt(p, grade = 5, landmarkKey = "") {
     else if (landmarkKey === "fountain" || landmarkKey === "gazebo") chosen = t1Mats.find((m) => m.id === "mat_water");
     else if (landmarkKey === "station" || landmarkKey === "postoffice") chosen = t1Mats.find((m) => m.id === "mat_wind");
     else if (landmarkKey === "market" || landmarkKey === "bookshop") chosen = t1Mats.find((m) => m.id === "mat_sun");
+  } else if (district.districtId === "english_harbor_v1") {
+    if (landmarkKey === "townhall" || landmarkKey === "bookshop") chosen = t1Mats.find((m) => m.id === "mat_subj_card");
+    else if (landmarkKey === "bakery" || landmarkKey === "farm") chosen = t1Mats.find((m) => m.id === "mat_verb_card");
+    else if (landmarkKey === "market" || landmarkKey === "postoffice") chosen = t1Mats.find((m) => m.id === "mat_obj_card");
+    else if (landmarkKey === "station" || landmarkKey === "fountain" || landmarkKey === "gazebo") chosen = t1Mats.find((m) => m.id === "mat_harbor_spice");
+  } else if (district.districtId === "math_geometry_v1") {
+    if (landmarkKey === "townhall" || landmarkKey === "market") chosen = t1Mats.find((m) => m.id === "mat_unit_sq");
+    else if (landmarkKey === "fountain" || landmarkKey === "farm") chosen = t1Mats.find((m) => m.id === "mat_frac_pipe");
+    else if (landmarkKey === "station" || landmarkKey === "postoffice") chosen = t1Mats.find((m) => m.id === "mat_ratio_gear");
+    else if (landmarkKey === "bakery" || landmarkKey === "gazebo" || landmarkKey === "bookshop") chosen = t1Mats.find((m) => m.id === "mat_angle_stone");
   }
   if (!chosen || Math.random() < 0.35) {
     chosen = t1Mats[Math.floor(Math.random() * t1Mats.length)];
@@ -1322,8 +1339,8 @@ export function computeEncyclopediaStats(p) {
  */
 export function unlockOrSwitchDistrict(p, targetDistrictId) {
   const te = ensureTownEngineDefaults(p);
-  const target = getDistrict(targetDistrictId);
-  if (!target) return { ok: false, error: "找不到該主題分鎮" };
+  const target = getDistrictExact(targetDistrictId);
+  if (!target) return { ok: false, error: "該主題分鎮尚未載入完成，請稍後再試！" };
   if (te.unlockedDistricts.includes(targetDistrictId)) {
     te.activeDistrictId = targetDistrictId;
     if (!te.districts[targetDistrictId]) te.districts[targetDistrictId] = createDistrictState(target);
@@ -1344,10 +1361,80 @@ export function unlockOrSwitchDistrict(p, targetDistrictId) {
   te.unlockedDistricts.push(targetDistrictId);
   te.districts[targetDistrictId] = createDistrictState(target);
   te.activeDistrictId = targetDistrictId;
-  // 贈送新分鎮啟動原料包避免新手空手卡關
+  // 贈送新分鎮啟動原料包避免新手空手卡關，並同步登錄初始建築進圖鑑
   (target.materials || []).filter((m) => m.tier === 1).slice(0, 2).forEach((m) => {
     te.materials[m.id] = (te.materials[m.id] || 0) + 2;
   });
+  for (const bid of (te.districts[targetDistrictId].unlockedBuildings || [])) {
+    if (!te.encyclopedia.buildings.includes(bid)) te.encyclopedia.buildings.push(bid);
+  }
   const newTitles = syncUnlockedTitles(p);
   return { ok: true, unlocked: true, district: target, newTitles };
+}
+
+/**
+ * 知識競技場（舊跨年段題庫獨立懸賞入口）結算：
+ * 嚴守經濟紅線（絕不直接撒金幣！），答對穩定給予 +12 XP 與每日上限 15 份之當前分鎮一階原料！
+ */
+export const ARENA_DAILY_MAT_CAP = 15;
+
+export function claimArenaQuizReward(p) {
+  const te = ensureTownEngineDefaults(p);
+  if (!te) return { ok: false, error: "玩家資料尚未載入" };
+  const { district } = getActiveDistrictAndState(p);
+  te.stats.arenaCorrect = (te.stats.arenaCorrect || 0) + 1;
+  let matGranted = null;
+  const isAdmin = p.role === "admin";
+  if (isAdmin || te.dailyEvents.arenaMatClaimed < ARENA_DAILY_MAT_CAP) {
+    const t1 = (district?.materials || []).filter((m) => Number(m.tier) === 1);
+    if (t1.length) {
+      const m = t1[Math.floor(Math.random() * t1.length)];
+      te.materials[m.id] = (te.materials[m.id] || 0) + 1;
+      if (!isAdmin) te.dailyEvents.arenaMatClaimed += 1;
+      matGranted = { id: m.id, name: m.name, sprite: m.sprite, amount: 1 };
+    }
+  }
+  const newTitles = syncUnlockedTitles(p);
+  return {
+    ok: true,
+    xp: 12,
+    matGranted,
+    dailyLeft: Math.max(0, ARENA_DAILY_MAT_CAP - (te.dailyEvents.arenaMatClaimed || 0)),
+    totalArenaCorrect: te.stats.arenaCorrect,
+    newTitles,
+  };
+}
+
+/**
+ * 彙整世界地圖三座主題分鎮卡片資訊（總繁榮度、稅收、開拓進度與共通典藏狀態）
+ */
+export function getWorldDistrictCards(p) {
+  const te = ensureTownEngineDefaults(p);
+  const empireProsperity = getTotalEmpireProsperity(p);
+  const coins = Math.max(0, Math.floor(Number(p?.coins || 0)));
+  const isAdmin = p?.role === "admin";
+  return getAllDistricts().map((d) => {
+    const unlocked = te.unlockedDistricts.includes(d.districtId);
+    const active = te.activeDistrictId === d.districtId;
+    const ds = te.districts?.[d.districtId];
+    const ev = (unlocked && ds) ? evaluateDistrictGrid(d, ds.placed, ds.unlockedCells) : null;
+    const req = d.unlockRequirement || { coins: 0, prevDistrictProsperity: 0 };
+    const prospNeed = Number(req.prevDistrictProsperity || 0);
+    const coinsNeed = Number(req.coins || 0);
+    const canUnlock = !unlocked && (isAdmin || (empireProsperity >= prospNeed && coins >= coinsNeed));
+    return {
+      district: d,
+      unlocked,
+      active,
+      prosperity: ev?.totalProsperity || 0,
+      coinsPerCycle: ev?.totalCoinsPerCycle || 0,
+      activeBuildings: ev?.activeCount || 0,
+      inactiveBuildings: ev?.inactiveCount || 0,
+      unlockedLand: ds ? Object.keys(ds.unlockedCells || {}).length : 0,
+      totalLand: Number(d.gridSize || 7) * Number(d.gridSize || 7),
+      reqProsperity: prospNeed,
+      reqCoins: coinsNeed,
+      canUnlock,
+    };
+  });
 }
