@@ -661,62 +661,152 @@
       }
     };
 
-    // 真 3D 地形物件（消滅「畫在草地上的圓圈與方塊」！）
+    // 真 3D 地形物件（放大適配 10.0×9.6 寬敞地塊，鮮明且具繪本紙雕層次！）
     const buildTerrainFeature3D = (terr, districtId) => {
       const g = new THREE.Group();
+      const isMath = districtId === "math_geometry_v1";
+      const isHarbor = districtId === "english_harbor_v1";
       if (terr === "highland") {
-        // 立體柔和緩坡草丘＋點綴野花／小樹苗
-        const hill = new THREE.Mesh(
-          new THREE.SphereGeometry(2.0, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.42),
-          sMat(districtId === "math_geometry_v1" ? "#cdd696" : "#a9cb84")
+        // 雙層立體柔和草坡台地 ＋ 觀測小木旗 ＋ 野花叢
+        const baseCol = isMath ? "#b9c774" : (isHarbor ? "#94b986" : "#8fb868");
+        const topCol = isMath ? "#dce39b" : (isHarbor ? "#b8d6a3" : "#b8dc8a");
+        const hillLow = new THREE.Mesh(
+          new THREE.SphereGeometry(3.6, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.44),
+          sMat(baseCol)
         );
-        hill.scale.set(1.02, 0.24, 0.96);
-        hill.position.y = -0.02;
-        hill.receiveShadow = true;
-        g.add(hill);
+        hillLow.scale.set(1.06, 0.24, 0.96);
+        hillLow.position.y = -0.04;
+        hillLow.receiveShadow = true;
+        const hillTop = new THREE.Mesh(
+          new THREE.SphereGeometry(2.25, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.46),
+          sMat(topCol)
+        );
+        hillTop.scale.set(1.04, 0.34, 0.95);
+        hillTop.position.set(-0.35, 0.32, -0.32);
+        hillTop.castShadow = true;
+        hillTop.receiveShadow = true;
+        g.add(hillLow, hillTop);
+        // 可愛迎風小三角旗，讓人一眼認出是高地！
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.55, 6), sMat("#7b5a36"));
+        pole.position.set(1.65, 1.02, -0.85);
+        pole.castShadow = true;
+        const pennant = new THREE.Mesh(
+          new THREE.ConeGeometry(0.32, 0.85, 3),
+          pMat(isMath ? "#f0b443" : "#e5735c", 0.06)
+        );
+        pennant.rotation.z = -Math.PI / 2;
+        pennant.scale.set(1, 1, 0.25);
+        pennant.position.set(2.05, 1.58, -0.85);
+        g.add(pole, pennant);
         if (plazaKit?.makeProp) {
-          const fl = plazaKit.makeProp("flowerA");
-          fl.scale.setScalar(0.55); fl.position.set(0.85, 0.26, -0.75);
-          g.add(fl);
+          const fl1 = plazaKit.makeProp("flowerA");
+          fl1.scale.setScalar(0.78); fl1.position.set(-1.75, 0.32, 1.35);
+          const fl2 = plazaKit.makeProp("flowerB");
+          fl2.scale.setScalar(0.68); fl2.position.set(1.15, 0.48, 1.25);
+          g.add(fl1, fl2);
         }
+        // 三顆可愛淺石踏腳階
+        [[-0.35, 1.85], [0.15, 1.4], [0.55, 0.9]].forEach(([sx, sz], i) => {
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.12, 7), sMat("#e9e0ce"));
+          st.position.set(sx, 0.22 + i * 0.16, sz);
+          g.add(st);
+        });
       } else if (terr === "mineral") {
-        // 扎根 y = 0 的立體灰岩層＋藍金晶礦簇
-        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 0), sMat("#9ca6ad"));
-        rock.scale.set(1.45, 0.48, 1.25); rock.position.y = 0.22; rock.castShadow = true; rock.receiveShadow = true;
-        const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.25, 5), pMat("#7ed4eb", 0.08));
-        c1.position.set(-0.35, 0.72, -0.15); c1.rotation.z = 0.22; c1.castShadow = true;
-        const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.98, 5), pMat("#f2ca58", 0.08));
-        c2.position.set(0.45, 0.58, 0.25); c2.rotation.z = -0.28; c2.castShadow = true;
-        const c3 = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.74, 5), pMat("#a6e6f5", 0.08));
-        c3.position.set(0.05, 0.48, -0.45); c3.rotation.x = -0.22;
-        g.add(rock, c1, c2, c3);
+        // 寬闊立體岩脈基座 ＋ 5 柱閃耀藍金晶礦簇 ＋ 碎晶點綴
+        const rockBase = new THREE.Mesh(new THREE.DodecahedronGeometry(1.85, 0), sMat("#8d99a3"));
+        rockBase.scale.set(1.52, 0.46, 1.28);
+        rockBase.position.set(0, 0.36, 0);
+        rockBase.castShadow = true;
+        rockBase.receiveShadow = true;
+        const rockSide = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), sMat("#a6b1ba"));
+        rockSide.scale.set(1.25, 0.52, 1.1);
+        rockSide.position.set(1.35, 0.28, 0.65);
+        rockSide.castShadow = true;
+        g.add(rockBase, rockSide);
+        const mkCrystalMat = (hex, emiHex) => new THREE.MeshLambertMaterial({
+          color: hex,
+          emissive: emiHex,
+          emissiveIntensity: 0.26,
+        });
+        const spires = [
+          [-0.65, 1.52, -0.25, 0.56, 2.55, 0.22, 0.08, "#5fc8ec", "#2b94bd"],
+          [0.72, 1.28, 0.35, 0.48, 2.15, -0.26, 0.12, "#f6c948", "#c99212"],
+          [0.05, 1.12, -0.82, 0.40, 1.85, 0.06, -0.25, "#9fe7fa", "#46add1"],
+          [-1.38, 0.85, 0.55, 0.34, 1.42, 0.34, 0.18, "#4ba2ce", "#256d94"],
+          [1.65, 0.78, -0.35, 0.30, 1.28, -0.36, -0.14, "#ffe07d", "#d4a428"],
+        ];
+        spires.forEach(([px, py, pz, rad, h, rz, rx, col, emi]) => {
+          const c = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), mkCrystalMat(col, emi));
+          c.position.set(px, py, pz);
+          c.rotation.set(rx, 0.3, rz);
+          c.castShadow = true;
+          g.add(c);
+        });
+        // 基部閃亮小晶屑
+        [[-2.05, -0.55, "#8fe0f5"], [2.25, 0.85, "#f7d463"], [0.25, 1.82, "#7ed4eb"]].forEach(([sx, sz, col]) => {
+          const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), mkCrystalMat(col, col));
+          sh.position.set(sx, 0.24, sz);
+          sh.rotation.set(0.4, 0.8, 0.2);
+          g.add(sh);
+        });
       } else if (terr === "coast") {
-        // 沙岸貝殼與海港木樁
-        const post1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.78, 8), sMat("#966e48"));
-        post1.position.set(-1.35, 0.39, 1.15); post1.castShadow = true;
-        const post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.62, 8), sMat("#a87d52"));
-        post2.position.set(-0.92, 0.31, 1.28);
-        const shell = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.32, 6), pMat("#f7e8d8"));
-        shell.rotation.z = 0.9; shell.position.set(0.95, 0.12, 0.65);
-        g.add(post1, post2, shell);
+        // 暖金沙灘弧丘 ＋ 清透淺藍潮汐水灣 ＋ 三根海港繫纜木樁 ＋ 大貝殼與珊瑚海星
+        const sand = new THREE.Mesh(
+          new THREE.CylinderGeometry(3.45, 3.65, 0.14, 22),
+          sMat("#edd7a9")
+        );
+        sand.scale.set(1.08, 1, 0.94);
+        sand.position.set(0, 0.03, 0);
+        sand.receiveShadow = true;
+        const cove = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.1, 2.15, 0.16, 18),
+          pMat("#73c4d9", 0.05)
+        );
+        cove.scale.set(1.12, 1, 0.72);
+        cove.position.set(0.45, 0.05, -0.45);
+        const foam = new THREE.Mesh(
+          new THREE.TorusGeometry(1.98, 0.09, 6, 20),
+          sMat("#fffaf2")
+        );
+        foam.rotation.x = Math.PI / 2;
+        foam.scale.set(1.12, 0.72, 1);
+        foam.position.set(0.45, 0.13, -0.45);
+        g.add(sand, cove, foam);
+        // 三根海港繫纜木樁
+        [[-2.2, 0.95, 1.38], [-1.35, 1.48, 1.15], [-0.45, 1.25, 0.96]].forEach(([px, pz, h], idx) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, h, 8), sMat(idx % 2 ? "#a5794d" : "#8b623a"));
+          post.position.set(px, h * 0.5, pz);
+          post.castShadow = true;
+          g.add(post);
+        });
+        // 大扇貝與暖珊瑚海星
+        const shell = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.68, 7), pMat("#fce7d6", 0.04));
+        shell.rotation.set(0.25, 0.6, 1.15);
+        shell.position.set(1.75, 0.24, 1.05);
+        shell.castShadow = true;
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), pMat("#f07f66", 0.04));
+        star.scale.set(1.18, 0.28, 1.18);
+        star.position.set(-0.2, 0.18, -1.65);
+        g.add(shell, star);
       }
       return g;
     };
 
-    // 蓬鬆立體暖白紙雕迷霧雲團（取代平面重複雲貼圖！）
+    // 蓬鬆立體暖白紙雕迷霧雲團（放大貼合 10.0×9.6 寬敞地塊！）
     const buildFogCloudCluster = (seed = 1) => {
       const g = new THREE.Group();
       const mat = sMat("#f4efe4", 0.12);
       const puffs = [
-        [0, 0.55, 0, 1.38, 0.62, 1.28],
-        [-0.95, 0.42, 0.35, 0.92, 0.52, 0.88],
-        [0.92, 0.46, -0.28, 0.98, 0.55, 0.92],
-        [0.25, 0.44, 0.78, 0.86, 0.48, 0.82],
+        [0, 0.85, 0, 2.25, 0.92, 2.08],
+        [-1.55, 0.62, 0.55, 1.52, 0.78, 1.42],
+        [1.52, 0.68, -0.45, 1.62, 0.82, 1.50],
+        [0.42, 0.66, 1.25, 1.42, 0.72, 1.32],
+        [-0.35, 0.64, -1.2, 1.38, 0.70, 1.28],
       ];
       puffs.forEach(([px, py, pz, sx, sy, sz], idx) => {
         const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), mat);
         m.scale.set(sx, sy, sz);
-        m.position.set(px, py + Math.sin(seed + idx) * 0.05, pz);
+        m.position.set(px, py + Math.sin(seed + idx) * 0.08, pz);
         m.rotation.y = (seed * 0.7 + idx * 1.1) % Math.PI;
         m.castShadow = true;
         g.add(m);

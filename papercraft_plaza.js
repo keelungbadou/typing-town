@@ -8906,6 +8906,88 @@
         }
       }
     };
+    const distHoverTip = document.createElement("div");
+    distHoverTip.id = "districtHoverTip";
+    distHoverTip.className = "plaza-dist-hover-tip hidden";
+    distHoverTip.setAttribute("role", "tooltip");
+    if (stageEl) stageEl.appendChild(distHoverTip);
+    let lastDistTipKey = "";
+    const hideDistrictHoverTip = () => {
+      if (!distHoverTip.classList.contains("hidden")) {
+        distHoverTip.classList.add("hidden");
+      }
+      lastDistTipKey = "";
+    };
+    const updateDistrictHoverTip = (tile, clientX, clientY) => {
+      if (!tile || activeWorldView === "plaza" || opts.isPaused?.() || dragMode) {
+        hideDistrictHoverTip();
+        return;
+      }
+      const snap = getDistrictSnap();
+      if (!snap?.district || !snap?.dState) {
+        hideDistrictHoverTip();
+        return;
+      }
+      const dist = snap.district;
+      const dState = snap.dState;
+      const isUnl = Boolean(dState.unlockedCells?.[tile.key]);
+      const placed = dState.placed?.[tile.key] || null;
+      const tr = snap.evalRes?.tileResults?.[tile.key] || null;
+      const contentKey = `${dist.districtId}:${tile.key}:${isUnl ? 1 : 0}:${placed?.buildingId || ""}:${tr?.active ? 1 : 0}:${tr?.level || 0}`;
+      if (contentKey !== lastDistTipKey) {
+        lastDistTipKey = contentKey;
+        const coordTxt = fmtDistCoord(dist, tile.r, tile.c);
+        if (!isUnl) {
+          distHoverTip.className = "plaza-dist-hover-tip is-fog";
+          distHoverTip.innerHTML = `<div class="pdht-head"><span>🌫️ <b>神祕迷霧地塊</b></span><span class="pdht-coord">${escHtml(coordTxt)}</span></div>
+            <div class="pdht-badge">尚未開墾</div>
+            <div class="pdht-desc">點「🏠 佈置 → 開墾迷霧」即可揭曉地形並擴建城鎮！</div>`;
+        } else {
+          const tKey = dist.terrainMap?.[tile.r]?.[tile.c] || "plain";
+          const tMeta = dist.terrainMeta?.[tKey] || { name: "肥沃平地", icon: "🌿", desc: "可建造地塊" };
+          const bonusMap = {
+            mineral: { txt: "💎 稅收 +25%", cls: "is-mineral" },
+            coast: { txt: "🏖️ 繁榮度 +20%", cls: "is-coast" },
+            highland: { txt: dist.subject === "science" ? "⛰️ 風電最佳選址" : "⛰️ 稀有高地加成", cls: "is-highland" },
+            river: { txt: "🌊 提供水源／水力（不可蓋樓）", cls: "is-river" },
+            plain: { txt: "✨ 一般可建空地", cls: "is-plain" },
+          };
+          const bonus = bonusMap[tKey] || bonusMap.plain;
+          let bldHtml = "";
+          if (placed?.buildingId) {
+            const bDef = getDistrictBldById(snap, placed.buildingId);
+            if (bDef) {
+              const lv = Math.max(1, Number(tr?.level || placed.level || 1));
+              const stHtml = tr?.active
+                ? `<em class="is-ok">🟢 +${tr.tileCoins}🪙/回</em>`
+                : `<em class="is-warn">⚠️ 停擺中</em>`;
+              bldHtml = `<div class="pdht-bld"><span><b>${escHtml(bDef.name)}</b> ★Lv.${lv}</span>${stHtml}</div>`;
+            }
+          }
+          distHoverTip.className = `plaza-dist-hover-tip is-terr-${escHtml(tKey)}`;
+          distHoverTip.innerHTML = `<div class="pdht-head"><span>${escHtml(tMeta.icon || "🌿")} <b>${escHtml(tMeta.name)}</b></span><span class="pdht-coord">${escHtml(coordTxt)}</span></div>
+            <div class="pdht-badge ${bonus.cls}">${bonus.txt}</div>
+            ${tMeta.desc ? `<div class="pdht-desc">${escHtml(tMeta.desc)}</div>` : ""}
+            ${bldHtml}`;
+        }
+      }
+      distHoverTip.classList.remove("hidden");
+      const sRect = stageEl.getBoundingClientRect();
+      const tW = distHoverTip.offsetWidth || 210;
+      const tH = distHoverTip.offsetHeight || 86;
+      let lx = clientX - sRect.left + 16;
+      let ly = clientY - sRect.top + 14;
+      if (lx + tW + 12 > sRect.width) lx = Math.max(8, clientX - sRect.left - tW - 14);
+      if (ly + tH + 12 > sRect.height) ly = Math.max(8, clientY - sRect.top - tH - 12);
+      distHoverTip.style.left = `${Math.round(lx)}px`;
+      distHoverTip.style.top = `${Math.round(ly)}px`;
+    };
+    const onStageMouseLeave = () => {
+      district3d?.setHoverWorldPoint?.(null);
+      hideDistrictHoverTip();
+    };
+    if (stageEl) stageEl.addEventListener("mouseleave", onStageMouseLeave);
+
     const onMouseMove = (e) => {
       if (performance.now() - lastTouchInteractionMs < 500) return;
       if (dragMode === "move_dist_sc" && distDraggingScId) {
@@ -8997,17 +9079,19 @@
         panFocusByScreenDelta(dx, dy);
         return;
       }
-      if (e.target.closest("button") || !stageEl.contains(e.target) || opts.isPaused?.()) {
+      if (e.target.closest("button") || e.target.closest(".plaza-editor-dock") || !stageEl.contains(e.target) || opts.isPaused?.()) {
         district3d?.setHoverWorldPoint(null);
         district3d?.clearCausalLinks?.();
+        hideDistrictHoverTip();
         return;
       }
       const nowPick = performance.now();
-      if (nowPick - lastHoverPickMs < 48) return;
+      if (nowPick - lastHoverPickMs < 40) return;
       lastHoverPickMs = nowPick;
       if (activeWorldView !== "plaza") {
         const gHit = raycastGround(e.clientX, e.clientY);
         const hTile = district3d?.setHoverWorldPoint(gHit);
+        updateDistrictHoverTip(hTile, e.clientX, e.clientY);
         if (editMode) {
           const snap = getDistrictSnap();
           const armedId = distRelocateFromKey ? (snap?.dState?.placed?.[distRelocateFromKey]?.buildingId || "") : distArmedBldId;
@@ -9030,6 +9114,7 @@
     const onMouseUp = (e) => {
       if (performance.now() - lastTouchInteractionMs < 500) { dragMode = null; return; }
       if (!dragMode) return;
+      hideDistrictHoverTip();
       const prevMode = dragMode; dragMode = null;
       stageEl.classList.remove("is-dragging", "is-panning");
       if (prevMode === "move_dist_sc") {
@@ -14394,6 +14479,8 @@
       stageEl.removeEventListener("contextmenu", onContextMenu, true);
       stageEl.removeEventListener("mousedown", onMouseDown);
       window.removeEventListener("mousemove", onMouseMove);
+      if (stageEl) stageEl.removeEventListener("mouseleave", onStageMouseLeave);
+      hideDistrictHoverTip();
       window.removeEventListener("mouseup", onMouseUp);
       stageEl.removeEventListener("touchstart", onTouchStart);
       stageEl.removeEventListener("touchmove", onTouchMove);
@@ -14989,6 +15076,7 @@
       if (prevView === "plaza" && nextView !== "plaza" && myDoll) {
         savedPlazaPlayerPos = { x: myDoll.root.position.x, y: myDoll.root.position.y, z: myDoll.root.position.z };
       }
+      hideDistrictHoverTip();
       activeWorldView = nextView;
       const res = district3d.setActiveView(nextView, snapshot);
       if (res.inDistrict) {

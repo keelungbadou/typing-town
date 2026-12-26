@@ -8345,6 +8345,100 @@ body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-mini-link {
     justify-content: flex-end;
   }
 }
+/* === Live 3D District Tile Hover Tooltip === */
+.plaza-dist-hover-tip {
+  position: absolute;
+  z-index: 44;
+  pointer-events: none;
+  min-width: 176px;
+  max-width: 248px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(255, 252, 245, 0.96);
+  border: 1.8px solid rgba(154, 126, 86, 0.55);
+  box-shadow: 0 10px 26px rgba(58, 42, 24, 0.20), 0 1px 0 rgba(255, 255, 255, 0.85) inset;
+  color: #3d2c1b;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  backdrop-filter: blur(6px);
+  transition: opacity 0.1s ease;
+}
+.plaza-dist-hover-tip.hidden {
+  display: none !important;
+}
+.plaza-dist-hover-tip.is-terr-mineral {
+  border-color: rgba(68, 152, 188, 0.72);
+  background: linear-gradient(160deg, rgba(242, 252, 255, 0.97), rgba(255, 252, 245, 0.97));
+}
+.plaza-dist-hover-tip.is-terr-coast {
+  border-color: rgba(45, 138, 168, 0.65);
+  background: linear-gradient(160deg, rgba(242, 250, 254, 0.97), rgba(255, 249, 235, 0.97));
+}
+.plaza-dist-hover-tip.is-terr-highland {
+  border-color: rgba(124, 158, 72, 0.68);
+  background: linear-gradient(160deg, rgba(246, 252, 235, 0.97), rgba(255, 252, 245, 0.97));
+}
+.plaza-dist-hover-tip.is-fog {
+  border-color: rgba(128, 146, 162, 0.58);
+  background: rgba(246, 248, 250, 0.96);
+}
+.pdht-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+.pdht-coord {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #7c6244;
+  background: rgba(235, 224, 200, 0.75);
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.pdht-badge {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(235, 228, 212, 0.85);
+  color: #4f3a24;
+}
+.pdht-badge.is-mineral { background: #e0f5fc; color: #165e7d; }
+.pdht-badge.is-coast { background: #e4f6fa; color: #1d5d75; }
+.pdht-badge.is-highland { background: #edf7de; color: #3d6b24; }
+.pdht-badge.is-river { background: #e0f2fb; color: #1c5b82; }
+.pdht-desc {
+  margin-top: 5px;
+  font-size: 0.74rem;
+  line-height: 1.42;
+  color: #5c4832;
+  font-weight: 600;
+}
+.pdht-bld {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(164, 140, 106, 0.45);
+  font-size: 0.75rem;
+}
+.pdht-bld em {
+  font-style: normal;
+  font-weight: 800;
+}
+.pdht-bld em.is-ok { color: #166547; }
+.pdht-bld em.is-warn { color: #b45309; }
+body.zhuyin-on.tt-body .plaza-dist-hover-tip,
+body.zhuyin-on.tt-body .plaza-dist-hover-tip * {
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+}
 @media (max-width: 1120px) {
   .tt-town-pills { display: none; }
   .tt-town-select { display: inline-block; }
