@@ -4,7 +4,7 @@
   "model": "NARWHAL (nano2)",
   "generated_at": "2026-12-26T00:33:25+08:00",
   "status": "completed",
-  "total_runs": 4,
+  "total_runs": 5,
   "total_sprites_sliced": 48,
   "runs": [
     {
@@ -54,6 +54,18 @@
       "status": "completed",
       "duration_sec": 32,
       "sprites": ["bld_word_subject", "bld_word_verb", "bld_word_object", "bld_phrase_plaza", "bld_trade_pier", "bld_lighthouse_post", "bld_harbor_clock", "bld_harbor_forge", "bld_harbor_lib", "bld_harbor_bank", "prop_compass_kiosk", "prop_canal_bridge"]
+    },
+    {
+      "run_id": "sheet_5_math_geometry_buildings",
+      "media_name": "0e6230d7-387d-47ca-b517-4d5a08361802",
+      "workflow_id": "b3ff1d80-4e98-4d2c-a7cd-89b0099354b2",
+      "seed": 1762175578,
+      "aspect": "1:1",
+      "dimensions": "1024x1024",
+      "raw_path": "assets/district_sprites/raw/0e6230d7-387d-47ca-b517-4d5a08361802_1.jpg",
+      "status": "completed",
+      "duration_sec": 41,
+      "sprites": ["bld_unit_block", "bld_pipe_half", "bld_pipe_quarter", "bld_budget_mint", "bld_square_plaza", "bld_aqueduct_hub", "bld_budget_hall", "bld_math_clock", "bld_math_forge", "bld_math_lib", "bld_math_bank", "prop_armillary_monument"]
     }
   ]
 }
