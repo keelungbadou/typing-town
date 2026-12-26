@@ -4,7 +4,7 @@
   "model": "NARWHAL (nano2)",
   "generated_at": "2026-12-26T00:33:25+08:00",
   "status": "completed",
-  "total_runs": 3,
+  "total_runs": 4,
   "total_sprites_sliced": 48,
   "runs": [
     {
@@ -42,6 +42,18 @@
       "status": "completed",
       "duration_sec": 48,
       "sprites": ["season_spring", "season_summer", "season_autumn", "season_winter", "world_eco", "world_harbor", "world_math", "icon_arena", "cosmetic_eco_goggles", "cosmetic_hydro_helmet", "cosmetic_svo_crown", "cosmetic_geo_monocle", "icon_commission", "icon_expedition", "icon_encyclopedia", "icon_card_crest"]
+    },
+    {
+      "run_id": "sheet_4_english_harbor_buildings",
+      "media_name": "33fd445a-c6ab-423f-adaf-1f0b8bbea078",
+      "workflow_id": "9dcea4fa-417b-4e7e-881e-5263e270cc98",
+      "seed": 1545464620,
+      "aspect": "1:1",
+      "dimensions": "1024x1024",
+      "raw_path": "assets/district_sprites/raw/33fd445a-c6ab-423f-adaf-1f0b8bbea078_1.jpg",
+      "status": "completed",
+      "duration_sec": 32,
+      "sprites": ["bld_word_subject", "bld_word_verb", "bld_word_object", "bld_phrase_plaza", "bld_trade_pier", "bld_lighthouse_post", "bld_harbor_clock", "bld_harbor_forge", "bld_harbor_lib", "bld_harbor_bank", "prop_compass_kiosk", "prop_canal_bridge"]
     }
   ]
 }
