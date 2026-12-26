@@ -322,9 +322,11 @@
       drawWoodenPier(-71.0, -3.2, 13.5, 6.4, true);  // 西方貿易碼頭
       drawWoodenPier(57.5, -3.2, 13.5, 6.4, true);   // 東方商船碼頭
 
-      // 東西石板港街與南方港口入口大道
-      drawPebbleLane([[-58, 0], [-51, 34.0], [0, 34.4], [51, 34.0], [58, 0]], 4.6);
-      drawPebbleLane([[0, 30.0], [0, 42.5]], 5.4);
+      // 四向直通石板港街（無縫銜接 90×57.6 外框環城路，不再繞出雙層邊框！）
+      drawPebbleLane([[-59, 0], [-44.2, 0]], 3.8);
+      drawPebbleLane([[44.2, 0], [59, 0]], 3.8);
+      drawPebbleLane([[0, -37.5], [0, -28.0]], 3.8);
+      drawPebbleLane([[0, 28.0], [0, 42.5]], 3.8);
     } else if (theme.sceneryStyle === "geometry") {
       // === 📐 數學幾何城：暖金歐風學院山谷 ＋ 八角暖石天文廣場 ＋ 精緻星盤鑲嵌 ===
       g.fillStyle = "#d5dfa8";
@@ -354,10 +356,11 @@
         Math.abs(gx) < 54 && Math.abs(gz - 1) < 38
       ));
 
-      // 石板林蔭大道（環繞 90×57.6 寬敞學院廣場，保留 A–I 座標圓石銘牌空間）
-      drawPebbleLane([[-142, 4.2], [-54.5, 4.2], [-51.0, 35.5], [51.0, 35.5], [54.5, 4.2], [142, 4.2]], 5.2);
-      drawPebbleLane([[0, -64], [0, -30.0]], 5.6);
-      drawPebbleLane([[0, 30.0], [0, 108]], 5.8);
+      // 四向直通林蔭大道（無縫匯入 90×57.6 外框道路中心線，消除雙層轉角！）
+      drawPebbleLane([[-142, 0], [-44.2, 0]], 3.8);
+      drawPebbleLane([[44.2, 0], [142, 0]], 3.8);
+      drawPebbleLane([[0, -64], [0, -28.0]], 3.8);
+      drawPebbleLane([[0, 28.0], [0, 108]], 4.0);
 
       // 中央歐式學院暖石大廣場（圓角大石坪＋淡黃銅星盤紋，絕非格子！）
       g.save();
@@ -423,11 +426,11 @@
         (Math.abs(gx) < 47 && Math.abs(gz) < 30.5)
       ));
 
-      // 石板村莊環城大道（寬敞連接 90×57.6 生態聚落東西聯外與北岸拱橋、南入口！）
-      drawPebbleLane([[-142, 0], [-46.0, 0]], 5.6, isNearRiver);
-      drawPebbleLane([[46.0, 0], [142, 0]], 5.6, isNearRiver);
-      drawPebbleLane([[0, -64], [0, -29.8]], 5.6, isNearRiver);
-      drawPebbleLane([[0, 29.8], [0, 108]], 6.0, isNearRiver);
+      // 四向直通石板村道（無縫匯入 90×57.6 外框道路中心線，消除接縫！）
+      drawPebbleLane([[-142, 0], [-44.2, 0]], 3.8, isNearRiver);
+      drawPebbleLane([[44.2, 0], [142, 0]], 3.8, isNearRiver);
+      drawPebbleLane([[0, -64], [0, -28.0]], 3.8, isNearRiver);
+      drawPebbleLane([[0, 28.0], [0, 108]], 4.0, isNearRiver);
 
       // 村莊北側蜿蜒水彩溪流（外推至 z=-42，完全不卡 9×6 街區！）
       const riverPts = [
@@ -502,45 +505,47 @@
     const isUnlocked = (r, c) => Boolean(dState.unlockedCells?.[`${r},${c}`]);
     const terrAt = (r, c) => (r >= 0 && r < GRID_ROWS && c >= 0 && c < GRID_COLS && tMap[r]?.[c]) || "plain";
 
-    // 1) 完整 9×6 主道路級鵝卵石路網（全 7 條橫線＋10 條直線皆比照主小鎮鵝卵石大道！）
+    // 1) 僅保留外框主道路級鵝卵石環城大道（內部全部保持乾淨完整空地，不切分格子！）
     const PEBBLE_COLS = ["#b9afa2", "#cfc6b8", "#c2b8aa", "#dbd2c4", "#afa598"];
-    const drawPebbleRoadSeg = (x1U, z1U, x2U, z2U, wU = 2.4) => {
-      const x1 = toPxX(x1U), y1 = toPxY(z1U);
-      const x2 = toPxX(x2U), y2 = toPxY(z2U);
+    const outerW = 3.2;
+    const strokeOuterFrame = (strokeCol, lineW) => {
       ctx.save();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = lineW * ppu;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.strokeStyle = "#aba090";
-      ctx.lineWidth = (wU + 0.85) * ppu;
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      ctx.strokeStyle = "#f5efe2";
-      ctx.lineWidth = (wU + 0.45) * ppu;
-      ctx.stroke();
-      ctx.strokeStyle = "#e3dccf";
-      ctx.lineWidth = wU * ppu;
+      drawRoundedRectPath(ctx, toPxX(-HALF_W), toPxY(-HALF_H), BOARD_W * ppuX, BOARD_H * ppuY, 0.8 * ppu);
       ctx.stroke();
       ctx.restore();
     };
+    strokeOuterFrame("#aba090", outerW + 0.85);
+    strokeOuterFrame("#f5efe2", outerW + 0.45);
+    strokeOuterFrame("#e3dccf", outerW);
 
-    // 先畫所有道路基底（陰影框＋奶油石緣＋灰白水泥底）
-    for (let r = 0; r <= GRID_ROWS; r++) {
-      const zU = -HALF_H + r * TILE_H;
-      const isOuter = r === 0 || r === GRID_ROWS;
-      drawPebbleRoadSeg(-HALF_W, zU, HALF_W, zU, isOuter ? 3.2 : 2.35);
-    }
-    for (let c = 0; c <= GRID_COLS; c++) {
-      const xU = -HALF_W + c * TILE_W;
-      const isOuter = c === 0 || c === GRID_COLS;
-      drawPebbleRoadSeg(xU, -HALF_H, xU, HALF_H, isOuter ? 3.2 : 2.35);
-    }
+    // 四向聯外道路 T 字路口無縫融合（蓋過外框邊線，讓主道路與外框像同一條路！）
+    const blendJunction = (cxU, czU, horiz) => {
+      const cx = toPxX(cxU), cy = toPxY(czU);
+      const pw = (horiz ? 4.4 : outerW + 0.4) * ppu;
+      const ph = (horiz ? outerW + 0.4 : 4.4) * ppu;
+      ctx.save();
+      ctx.fillStyle = "#f5efe2";
+      ctx.fillRect(cx - (pw + 0.4 * ppu) / 2, cy - (ph + 0.4 * ppu) / 2, pw + 0.4 * ppu, ph + 0.4 * ppu);
+      ctx.fillStyle = "#e3dccf";
+      ctx.fillRect(cx - pw / 2, cy - ph / 2, pw, ph);
+      ctx.restore();
+    };
+    blendJunction(0, -HALF_H, true);
+    blendJunction(0, HALF_H, true);
+    blendJunction(-HALF_W, 0, false);
+    blendJunction(HALF_W, 0, false);
 
-    // 鋪滿真實手繪多色鵝卵石（使用固定種子避免建造時石頭跳動！）
+    // 外框環城大道與路口手繪多色鵝卵石（使用固定種子避免建造時石頭跳動！）
     {
       const pebbleRng = makeSimpleRng(9127);
       const drawPebbleStrip = (x0, z0, x1, z1, wU) => {
         const horiz = Math.abs(z1 - z0) < 0.01;
         const len = horiz ? Math.abs(x1 - x0) : Math.abs(z1 - z0);
-        const rows = wU >= 3.0 ? 3 : 2;
+        const rows = 3;
         const steps = Math.max(4, Math.floor(len / 1.12));
         for (let s = 0; s <= steps; s++) {
           const t = s / steps;
@@ -567,19 +572,18 @@
           }
         }
       };
-      for (let r = 0; r <= GRID_ROWS; r++) {
-        const zU = -HALF_H + r * TILE_H;
-        const wU = (r === 0 || r === GRID_ROWS) ? 3.2 : 2.35;
-        drawPebbleStrip(-HALF_W, zU, HALF_W, zU, wU);
-      }
-      for (let c = 0; c <= GRID_COLS; c++) {
-        const xU = -HALF_W + c * TILE_W;
-        const wU = (c === 0 || c === GRID_COLS) ? 3.2 : 2.35;
-        drawPebbleStrip(xU, -HALF_H, xU, HALF_H, wU);
-      }
+      drawPebbleStrip(-HALF_W, -HALF_H, HALF_W, -HALF_H, outerW);
+      drawPebbleStrip(-HALF_W, HALF_H, HALF_W, HALF_H, outerW);
+      drawPebbleStrip(-HALF_W, -HALF_H, -HALF_W, HALF_H, outerW);
+      drawPebbleStrip(HALF_W, -HALF_H, HALF_W, HALF_H, outerW);
+      // 補上四向入口接縫處的鵝卵石銜接，消除斷層
+      drawPebbleStrip(0, -HALF_H - 2.6, 0, -HALF_H + 0.8, 3.0);
+      drawPebbleStrip(0, HALF_H - 0.8, 0, HALF_H + 2.6, 3.0);
+      drawPebbleStrip(-HALF_W - 2.6, 0, -HALF_W + 0.8, 0, 3.0);
+      drawPebbleStrip(HALF_W - 0.8, 0, HALF_W + 2.6, 0, 3.0);
     }
 
-    // 1.5) 連貫自然溪流（繪於路網上層保留完整自然水路，並在橫／縱向格線道路跨越處補上木板小橋！）
+    // 1.5) 連貫自然溪流（內部無道路切分，自然流暢！）
     const riverNodes = [];
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
@@ -629,37 +633,6 @@
         ctx.stroke();
       }
       ctx.restore();
-      // 若兩格縱向／橫向溪流相接，於跨越格線道路處繪製精緻木板小橋
-      const drawPlankBridge = (cx, cy, horizontal) => {
-        ctx.save();
-        ctx.translate(cx, cy);
-        if (!horizontal) ctx.rotate(Math.PI / 2);
-        const bw = 5.0 * ppu, bh = 2.55 * ppu;
-        ctx.fillStyle = "rgba(62, 74, 82, 0.26)";
-        ctx.fillRect(-bw / 2, -bh / 2 + 4, bw, bh);
-        ctx.fillStyle = "#c89d6c";
-        ctx.strokeStyle = "#6e4e2e";
-        ctx.lineWidth = 2.0;
-        ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
-        ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
-        ctx.strokeStyle = "rgba(110, 78, 46, 0.45)";
-        ctx.lineWidth = 1.2;
-        for (let px0 = -bw / 2 + 8; px0 < bw / 2 - 4; px0 += 8) {
-          ctx.beginPath(); ctx.moveTo(px0, -bh / 2); ctx.lineTo(px0, bh / 2); ctx.stroke();
-        }
-        ctx.fillStyle = "#8a5f38";
-        ctx.fillRect(-bw / 2, -bh / 2 - 2, bw, 4);
-        ctx.fillRect(-bw / 2, bh / 2 - 2, bw, 4);
-        ctx.restore();
-      };
-      for (const n of riverNodes) {
-        if (isUnlocked(n.r + 1, n.c) && terrAt(n.r + 1, n.c) === "river") {
-          drawPlankBridge(toPxX(n.x), toPxY(n.z + TILE_H * 0.5), true);
-        }
-        if (isUnlocked(n.r, n.c + 1) && terrAt(n.r, n.c + 1) === "river") {
-          drawPlankBridge(toPxX(n.x + TILE_W * 0.5), toPxY(n.z), false);
-        }
-      }
     }
 
     // 2) 已建建築暖石庭院基座（自然地形改採真 3D 丘陵／晶礦／海灣木樁，迷霧改採 3D 立體雲團！）
