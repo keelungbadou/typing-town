@@ -506,10 +506,48 @@ function renderHud() {
     pills.push(`<span class="tt-buff-pill">🐷 豐收+${extraMat}原料 (${Number(profile.bonusCoinRounds) || 0})</span>`);
   }
   const tBuffs = getActiveBuffs(profile);
-  if (tBuffs.slowTimer > 0) pills.push(`<span class="tt-buff-pill">🕰️ 慢時</span>`);
-  if (tBuffs.comboMaterial > 0) pills.push(`<span class="tt-buff-pill">⚒️ 連擊產料</span>`);
-  if (tBuffs.freeHintEvery > 0) pills.push(`<span class="tt-buff-pill">📚 提示充能</span>`);
-  if (tBuffs.perfectInterest > 0) pills.push(`<span class="tt-buff-pill">🏦 零誤利息</span>`);
+  if (tBuffs.slowTimer > 0) {
+    const pct = Math.round(tBuffs.slowTimer * 100);
+    setDynamicRichTip("hud_buff_slow", {
+      icon: "🕰️",
+      title: `慢時強化 (+${pct}%)`,
+      badge: "鐘樓加成",
+      sections: [
+        { label: "✨ 實際作用", items: [`拉長所有限時打字挑戰倒數時間 +${pct}%`, "包含：每日委託、秘境探險、吉古拉來襲、掉進河裡自救"] },
+        { label: "🏗️ 來源", text: "來自知識城鎮中正常運作的「鐘樓」（紙雕／港灣／幾何精密鐘樓）。" },
+      ],
+    });
+    pills.push(`<span class="tt-buff-pill is-help" data-tt-tip="hud_buff_slow">🕰️ 慢時+${pct}%</span>`);
+  }
+  if (tBuffs.comboMaterial > 0) {
+    const pct = Math.round(tBuffs.comboMaterial * 100);
+    setDynamicRichTip("hud_buff_combo", {
+      icon: "⚒️",
+      title: `連擊產料 (+${pct}%)`,
+      badge: "工坊加成",
+      sections: [{ label: "✨ 實際作用", text: `打字達 3 連擊以上時，額外多採集學科原料（機率 +${pct}%）。` }],
+    });
+    pills.push(`<span class="tt-buff-pill is-help" data-tt-tip="hud_buff_combo">⚒️ 連擊產料</span>`);
+  }
+  if (tBuffs.freeHintEvery > 0) {
+    setDynamicRichTip("hud_buff_hint", {
+      icon: "📚",
+      title: "提示充能",
+      badge: "圖書館加成",
+      sections: [{ label: "✨ 實際作用", text: `每連對 ${tBuffs.freeHintEvery} 題免費獲得 1 次建築師最佳落點提示。` }],
+    });
+    pills.push(`<span class="tt-buff-pill is-help" data-tt-tip="hud_buff_hint">📚 提示充能</span>`);
+  }
+  if (tBuffs.perfectInterest > 0) {
+    const pct = Math.round(tBuffs.perfectInterest * 100);
+    setDynamicRichTip("hud_buff_bank", {
+      icon: "🏦",
+      title: `零誤利息 (+${pct}%)`,
+      badge: "金庫加成",
+      sections: [{ label: "✨ 實際作用", text: `零失誤完成打字結算時，額外加發城鎮稅收利息 +${pct}%。` }],
+    });
+    pills.push(`<span class="tt-buff-pill is-help" data-tt-tip="hud_buff_bank">🏦 零誤利息</span>`);
+  }
   if (pills.length) {
     buffRow.innerHTML = pills.join("");
     buffRow.classList.remove("hidden");

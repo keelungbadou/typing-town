@@ -111,7 +111,6 @@
         <button type="button" id="btnPlayerMenu" class="tt-player-pill tt-player-trigger" aria-expanded="false" aria-controls="playerMenuPopover">
           <div class="tt-player-avatar-col">
             <span id="hudRankIcon" class="tt-rank-ico">🌱</span>
-            <div id="hudBuffRow" class="tt-buff-row hidden"></div>
           </div>
           <div class="tt-player-meta">
             <div class="tt-player-name-row">
@@ -124,7 +123,10 @@
           </div>
           <span id="hudMenuBadge" class="tt-menu-caret">☰</span>
         </button>
-        <button type="button" id="btnOpenTownPlanner" class="tt-tp-hud-btn tt-player-town-btn" title="開啟城鎮中心（城鎮資訊、科技樹、建設、世界地圖、商船活動、競技場、圖鑑名片、市集、任務、背包、衣櫥）">📊 城鎮中心 <span class="tt-tp-hud-tax">+12🪙/回</span></button>
+        <div class="tt-player-town-row">
+          <button type="button" id="btnOpenTownPlanner" class="tt-tp-hud-btn tt-player-town-btn" title="開啟城鎮中心（城鎮資訊、科技樹、建設、世界地圖、商船活動、競技場、圖鑑名片、換料市集、任務、背包、衣櫥）">📊 城鎮中心 <span class="tt-tp-hud-tax">+12🪙/回</span></button>
+          <div id="hudBuffRow" class="tt-buff-row hidden"></div>
+        </div>
       </div>
 
       <div id="playerMenuPopover" class="tt-player-popover hidden" role="menu">
