@@ -7670,8 +7670,182 @@ body.zhuyin-on.tt-body #richTooltipPopover#richTooltipPopover .tt-rt-list li,
 body.zhuyin-on.tt-body #richTooltipPopover#richTooltipPopover .tt-rt-text {
   font-weight: 500 !important;
 }
-body:has(.plaza-stage.is-editing) .tt-dist-view-wrap {
+body:has(.plaza-stage.is-editing) .tt-dist-view-wrap,
+body:has(.plaza-stage.is-editing) .tt-town-switcher-wrap {
   display: none !important;
+}
+
+/* === Clean Compact Top HUD Town Switcher (replaces 3D wooden signposts) === */
+.tt-town-switcher-wrap {
+  order: 0;
+  flex: 0 1 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+  min-width: 0;
+}
+.tt-town-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: rgba(255, 252, 244, 0.94);
+  border: 1.5px solid rgba(138, 108, 72, 0.4);
+  box-shadow: 0 6px 18px rgba(68, 50, 26, 0.14);
+  pointer-events: auto;
+}
+.tt-town-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tt-town-pill {
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: #493827;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+.tt-town-pill:hover {
+  background: #f3e8d2;
+  color: #204838;
+}
+.tt-town-pill.is-active {
+  background: #2f7264;
+  border-color: #23594d;
+  color: #fffdf8;
+  box-shadow: 0 2px 8px rgba(34, 86, 74, 0.28);
+}
+.tt-town-pill.is-locked {
+  color: #7c6d5c;
+  background: rgba(235, 229, 218, 0.65);
+}
+.tt-town-pill:focus-visible,
+.tt-town-select:focus-visible {
+  outline: 2.5px solid #d97706;
+  outline-offset: 2px;
+}
+.tt-town-select {
+  display: none;
+  border: 1.5px solid rgba(138, 108, 72, 0.45);
+  background: #fffaf0;
+  color: #204838;
+  font-size: 0.84rem;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 5px 10px;
+  max-width: 148px;
+}
+
+/* === Unified 3D District Editor Dock Cards === */
+.plaza-ed-dist-card {
+  position: relative;
+  min-width: 96px;
+}
+.plaza-ed-dist-card.is-armed {
+  border-color: #249e6b !important;
+  background: linear-gradient(180deg, #effcf5 0%, #d4f4e4 100%) !important;
+  box-shadow: 0 0 0 2px rgba(36, 158, 107, 0.28) !important;
+}
+.plaza-ed-dist-card.is-armed:hover .plaza-ed-name,
+.plaza-ed-dist-card.is-armed:active .plaza-ed-name,
+.plaza-ed-dist-card.is-armed:focus-visible .plaza-ed-name,
+.plaza-ed-dist-card.is-armed:hover .plaza-ed-rent,
+.plaza-ed-dist-card.is-armed:active .plaza-ed-rent,
+.plaza-ed-dist-card.is-armed:focus-visible .plaza-ed-rent,
+.plaza-ed-dist-card.is-armed:hover .plaza-ed-price,
+.plaza-ed-dist-card.is-armed:active .plaza-ed-price,
+.plaza-ed-dist-card.is-armed:focus-visible .plaza-ed-price {
+  color: #164734 !important;
+}
+.plaza-ed-add-btn:focus-visible,
+.plaza-ed-dist-card:focus-visible {
+  outline: 2.5px solid #d97706 !important;
+  outline-offset: 2px !important;
+  background: #2d6a5e !important;
+}
+.plaza-ed-add-btn:active {
+  background: #2d6a5e !important;
+}
+.plaza-ed-dist-card.is-armed:focus-visible {
+  background: linear-gradient(180deg, #e2faed 0%, #c1eed7 100%) !important;
+}
+.plaza-ed-dist-card.is-locked {
+  opacity: 0.68;
+  filter: grayscale(0.45);
+}
+.plaza-ed-sprite {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 2px;
+  pointer-events: none;
+}
+.plaza-ed-cost-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+.plaza-ed-cost-chip {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(242, 232, 212, 0.9);
+  color: #4f3a24;
+  white-space: nowrap;
+}
+.plaza-ed-cost-chip.is-short {
+  background: #fde8e4;
+  color: #b5360b;
+}
+.plaza-ed-dist-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(244, 249, 253, 0.95);
+  border: 1.5px solid rgba(59, 130, 166, 0.35);
+  color: #214e68;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+/* High-specificity Zhuyin overrides for new Town Switcher & District Editor buttons */
+body.zhuyin-on.tt-body #topHud #townSwitcherBar .tt-town-pill,
+body.zhuyin-on.tt-body #topHud #townSwitcherBar #townSwitcherSelect,
+body.zhuyin-on.tt-body #topHud #townSwitcherBar #townSwitcherSelect option,
+body.zhuyin-on.tt-body #topHud #townSwitcherBar #btnDistHelp,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-tab,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-tab span,
+body.zhuyin-on.tt-body #plazaEditorDock [data-open-town-planner],
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-name,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-cost-chip,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-rent,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-card .plaza-ed-price,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-note,
+body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-dist-note *,
+body.zhuyin-on.tt-body #plazaEditorDock #plazaEdDistUpgradeBtn,
+body.zhuyin-on.tt-body #plazaEditorDock #plazaEdDistRelocateBtn,
+body.zhuyin-on.tt-body #plazaEditorDock #plazaEdDistDemolishBtn {
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+  font-weight: 700 !important;
+}
+
+@media (max-width: 1120px) {
+  .tt-town-pills { display: none; }
+  .tt-town-select { display: inline-block; }
+  .tt-town-switcher { padding: 3px 6px; gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tt-world-curtain,

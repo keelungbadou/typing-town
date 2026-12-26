@@ -1,8 +1,8 @@
-// 《紙雕小鎮：打字物語》3D 左右手繪木頭路牌 ＋ 比照主廣場工藝之三座 3D 紙雕知識城鎮引擎
+// 《紙雕小鎮：打字物語》比照主廣場工藝之三座真 3D 紙雕知識城鎮引擎
 // 設計原則：
 // 1) 完全比照主小鎮廣場（createValleyGround + P3 折紙山巒 + 真實水彩樹木／花叢／燈柱／帆船／觀星塔／風車／小動物）
-// 2) 去格子化城鎮美學：不畫醜陋棋盤格線！溪流自然連貫流淌、石板街道與青草野花相融、建築坐落於暖石庭院基座上，僅在滑鼠／角色指向時浮現柔和金框！
-// 3) 極致效能：每座分鎮 3D 遠景與高解析手繪谷底僅於初次進入時懶載入快取一次；49 格建築依 buildingId 批次 InstancedMesh，全建滿仍穩跑 60 FPS！
+// 2) 所有 37 棟知識建築與自然地形（丘陵／晶礦／海灣／迷霧雲）皆採真 3D y=0 接地折紙模型，徹底告別 2D 浮空貼紙與畫在草地的圓圈！
+// 3) 正常漫步無棋盤格線；僅於「🏠 佈置」編輯模式浮現柔和地塊光環、建築師金光柱與拖曳搬遷吸附提示。
 
 (function (global) {
   "use strict";
@@ -14,17 +14,6 @@
   const OVERLAY_SPAN = 38; // 覆蓋 29.4 單位城鎮核心 ＋ 柔和羽化邊緣（1024px => ~27 px/unit 超清晰！）
   const VALLEY_W = 220;
   const VALLEY_H = 180;
-
-  // 主廣場左右路牌位於東西石板大道旁（開闊無樹木遮擋）
-  const PLAZA_SIGNPOST_POS = {
-    left:  { x: -25.2, z: 2.0, yaw: 0.22 },
-    right: { x: 25.2,  z: 2.0, yaw: -0.22 },
-  };
-  // 分鎮左右路牌位於東西石板入口大道兩側
-  const DISTRICT_SIGNPOST_POS = {
-    left:  { x: -21.8, z: 4.2, yaw: 0.22 },
-    right: { x: 21.8,  z: 4.2, yaw: -0.22 },
-  };
 
   const DISTRICT_THEMES = {
     science_ecosystem_v1: {
@@ -102,191 +91,6 @@
       s = (s * 1664525 + 1013904223) >>> 0;
       return s / 4294967296;
     };
-  }
-
-  // =========================================================================
-  // 手繪 3D 紙雕木頭方向路牌（大字高對比單行牌面 + 實體木紋柱，絕不模糊！）
-  // =========================================================================
-  function createWoodenSignpost(THREE, P3, paper, side, getAniso) {
-    const group = new THREE.Group();
-    group.name = `signpost_${side}`;
-
-    const mkPaperMat = (col) => (
-      P3?.paperMaterial
-        ? P3.paperMaterial({ color: col, normalMap: paper?.normalMap || null, normalScale: 0.22 })
-        : new THREE.MeshLambertMaterial({ color: col })
-    );
-    const woodMat = mkPaperMat("#8b613e");
-    const darkWoodMat = mkPaperMat("#614026");
-    const stoneMat = mkPaperMat("#bfb4a2");
-
-    const baseStone = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.96, 0.42, 8), stoneMat);
-    baseStone.position.y = 0.21;
-    baseStone.castShadow = true;
-    baseStone.receiveShadow = true;
-
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 4.75, 8), woodMat);
-    post.position.y = 2.45;
-    post.castShadow = true;
-
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), darkWoodMat);
-    cap.position.y = 4.92;
-
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 0.16), darkWoodMat);
-    arm.position.set(side === "left" ? -0.35 : 0.35, 3.62, 0.04);
-    group.add(baseStone, post, cap, arm);
-
-    // 高解析木頭方向牌（512×224，單行大字 58px 高對比，遠距離依然清晰！）
-    const boardCanvas = document.createElement("canvas");
-    boardCanvas.width = 512;
-    boardCanvas.height = 224;
-    const boardTex = new THREE.CanvasTexture(boardCanvas);
-    boardTex.colorSpace = THREE.SRGBColorSpace;
-    boardTex.generateMipmaps = false;
-    boardTex.minFilter = THREE.LinearFilter;
-    boardTex.anisotropy = getAniso();
-
-    const boardGeo = new THREE.PlaneGeometry(5.6, 2.38);
-    const boardMat = new THREE.MeshBasicMaterial({
-      map: boardTex,
-      transparent: true,
-      alphaTest: 0.12,
-      side: THREE.DoubleSide,
-    });
-    const boardMesh = new THREE.Mesh(boardGeo, boardMat);
-    boardMesh.position.set(side === "left" ? -0.42 : 0.42, 3.65, 0.28);
-    boardMesh.rotation.z = side === "left" ? 0.035 : -0.035;
-    group.add(boardMesh);
-
-    const backMat = new THREE.MeshLambertMaterial({
-      color: "#c5a682",
-      normalMap: paper?.normalMap || null,
-      normalScale: new THREE.Vector2(0.18, 0.18),
-      side: THREE.BackSide,
-    });
-    const backMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.1, 1.98), backMat);
-    backMesh.position.set(side === "left" ? -0.42 : 0.42, 3.65, 0.14);
-    backMesh.rotation.z = boardMesh.rotation.z;
-    group.add(backMesh);
-
-    // 寬鬆好點的隱形點擊盒（滑鼠與觸控都一秒點中）
-    const hitGeo = new THREE.BoxGeometry(6.4, 5.4, 2.2);
-    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-    const hitMesh = new THREE.Mesh(hitGeo, hitMat);
-    hitMesh.position.set(side === "left" ? -0.3 : 0.3, 2.8, 0.1);
-    hitMesh.userData.signpostSide = side;
-    group.add(hitMesh);
-
-    const paint = (stop) => {
-      const ctx = boardCanvas.getContext("2d");
-      const W = boardCanvas.width;
-      const H = boardCanvas.height;
-      ctx.clearRect(0, 0, W, H);
-      const isLeft = side === "left";
-      const unlocked = stop ? stop.unlocked !== false : true;
-      const accent = stop?.themeColor || "#3d7a6e";
-
-      const tip = 58;
-      const padY = 18;
-      ctx.save();
-      ctx.beginPath();
-      if (isLeft) {
-        ctx.moveTo(tip, padY);
-        ctx.lineTo(W - 22, padY);
-        ctx.quadraticCurveTo(W - 8, padY, W - 8, padY + 18);
-        ctx.lineTo(W - 8, H - padY - 18);
-        ctx.quadraticCurveTo(W - 8, H - padY, W - 22, H - padY);
-        ctx.lineTo(tip, H - padY);
-        ctx.lineTo(10, H / 2);
-        ctx.closePath();
-      } else {
-        ctx.moveTo(22, padY);
-        ctx.lineTo(W - tip, padY);
-        ctx.lineTo(W - 10, H / 2);
-        ctx.lineTo(W - tip, H - padY);
-        ctx.lineTo(22, H - padY);
-        ctx.quadraticCurveTo(8, H - padY, 8, H - padY - 18);
-        ctx.lineTo(8, padY + 18);
-        ctx.quadraticCurveTo(8, padY, 22, padY);
-        ctx.closePath();
-      }
-
-      const grad = ctx.createLinearGradient(0, padY, 0, H - padY);
-      if (unlocked) {
-        grad.addColorStop(0, "#fffdf6");
-        grad.addColorStop(1, "#f2e1be");
-      } else {
-        grad.addColorStop(0, "#f2eee6");
-        grad.addColorStop(1, "#ddd3c1");
-      }
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      // 主題色頂條緞帶
-      ctx.save();
-      ctx.clip();
-      ctx.fillStyle = unlocked ? accent : "#9b8e7e";
-      ctx.fillRect(0, padY, W, 24);
-      ctx.strokeStyle = "rgba(130, 96, 58, 0.14)";
-      ctx.lineWidth = 3;
-      for (let y = padY + 58; y < H - padY - 14; y += 36) {
-        ctx.beginPath();
-        ctx.moveTo(16, y);
-        ctx.lineTo(W - 16, y);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      ctx.lineWidth = 10;
-      ctx.strokeStyle = unlocked ? "#5c3d22" : "#7a6d5e";
-      ctx.stroke();
-      ctx.restore();
-
-      // 兩顆手繪木釘
-      const nailX = isLeft ? W - 36 : 36;
-      [padY + 50, H - padY - 34].forEach((ny) => {
-        ctx.beginPath();
-        ctx.arc(nailX, ny, 7, 0, Math.PI * 2);
-        ctx.fillStyle = "#6c4b2e";
-        ctx.fill();
-      });
-
-      const title = stop?.name || (isLeft ? "上一城鎮" : "下一城鎮");
-      const ico = unlocked ? (stop?.icon || "🗺️") : "🔒";
-      const arrow = isLeft ? "◀" : "▶";
-      const line = isLeft ? `${arrow} ${ico} ${title}` : `${ico} ${title} ${arrow}`;
-      const cx = isLeft ? W * 0.52 : W * 0.48;
-
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = '900 58px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = "rgba(255, 253, 245, 0.92)";
-      ctx.strokeText(line, cx, H * 0.56, W - 110);
-      ctx.fillStyle = unlocked ? "#203b31" : "#5e5347";
-      ctx.fillText(line, cx, H * 0.56, W - 110);
-
-      boardTex.needsUpdate = true;
-    };
-
-    const dispose = () => {
-      baseStone.geometry.dispose();
-      post.geometry.dispose();
-      cap.geometry.dispose();
-      arm.geometry.dispose();
-      boardGeo.dispose();
-      backMesh.geometry.dispose();
-      hitGeo.dispose();
-      woodMat.dispose();
-      darkWoodMat.dispose();
-      stoneMat.dispose();
-      boardMat.dispose();
-      backMat.dispose();
-      hitMat.dispose();
-      boardTex.dispose();
-    };
-
-    return { group, hitMesh, paint, dispose };
   }
 
   // =========================================================================
@@ -741,109 +545,35 @@
       ctx.restore();
     }
 
-    // 2) 各格自然地貌（高地青丘／港灣沙灘／礦脈晶岩／微細石階點綴）＋ 建築暖石庭院基座
+    // 2) 已建建築暖石庭院基座（自然地形改採真 3D 丘陵／晶礦／海灣木樁，迷霧改採 3D 立體雲團！）
     for (let r = 0; r < GRID_SIZE; r++) {
       for (let c = 0; c < GRID_SIZE; c++) {
+        if (!isUnlocked(r, c)) continue;
         const k = `${r},${c}`;
+        const placed = dState.placed?.[k];
+        if (!placed?.buildingId) continue;
         const center = tileToWorld(r, c);
         const cx = toPx(center.x);
         const cy = toPx(center.z);
-
-        if (!isUnlocked(r, c)) {
-          // 迷霧格：僅畫柔和雲影，不畫灰方格或虛線框！
-          const mg = ctx.createRadialGradient(cx, cy, 8, cx, cy, TILE_SIZE * 0.56 * ppu);
-          mg.addColorStop(0, "rgba(246, 242, 232, 0.52)");
-          mg.addColorStop(0.7, "rgba(238, 232, 220, 0.25)");
-          mg.addColorStop(1, "rgba(238, 232, 220, 0)");
-          ctx.fillStyle = mg;
-          ctx.beginPath();
-          ctx.arc(cx, cy, TILE_SIZE * 0.56 * ppu, 0, Math.PI * 2);
-          ctx.fill();
-          continue;
-        }
-
-        const terr = terrAt(r, c);
-        const placed = dState.placed?.[k];
         const tr = evalRes?.tileResults?.[k];
 
-        if (terr === "highland") {
-          // 自然層疊翠綠小土丘
-          ctx.save();
-          ctx.fillStyle = "rgba(154, 186, 114, 0.72)";
-          ctx.beginPath(); ctx.ellipse(cx, cy + 6, 46, 36, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "rgba(182, 208, 134, 0.78)";
-          ctx.beginPath(); ctx.ellipse(cx - 2, cy - 2, 34, 24, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = "rgba(96, 126, 68, 0.35)";
-          ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.ellipse(cx - 2, cy - 2, 34, 24, 0, 0, Math.PI * 2); ctx.stroke();
-          ctx.restore();
-        } else if (terr === "coast") {
-          // 柔和金色海灣沙灘與浪花
-          ctx.save();
-          ctx.fillStyle = "rgba(238, 217, 170, 0.85)";
-          ctx.beginPath(); ctx.ellipse(cx, cy, 48, 40, 0.15, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = "rgba(110, 182, 208, 0.55)";
-          ctx.lineWidth = 5;
-          ctx.beginPath(); ctx.arc(cx, cy + 16, 30, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
-          ctx.strokeStyle = "rgba(255, 253, 246, 0.8)";
-          ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.arc(cx, cy + 12, 26, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
-          ctx.restore();
-        } else if (terr === "mineral") {
-          // 溫潤岩床與閃耀晶礦石
-          ctx.save();
-          ctx.fillStyle = "rgba(176, 184, 188, 0.72)";
-          ctx.beginPath(); ctx.ellipse(cx, cy + 4, 44, 34, -0.1, 0, Math.PI * 2); ctx.fill();
-          const drawGem = (gx, gy, sz, col) => {
-            ctx.fillStyle = col;
-            ctx.strokeStyle = "#4d5f6e";
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(gx, gy - sz);
-            ctx.lineTo(gx + sz * 0.72, gy);
-            ctx.lineTo(gx, gy + sz * 0.85);
-            ctx.lineTo(gx - sz * 0.72, gy);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-          };
-          drawGem(cx - 10, cy - 4, 16, "#9be0f2");
-          drawGem(cx + 14, cy + 6, 12, "#f6d47a");
-          ctx.restore();
-        } else if (!placed?.buildingId) {
-          // 普通空地：完全讓主谷草地／石板透出來，只留一顆極淡小步石點綴（絕非格子！）
-          ctx.save();
-          ctx.fillStyle = "rgba(244, 236, 218, 0.34)";
-          ctx.strokeStyle = "rgba(136, 116, 88, 0.22)";
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.ellipse(cx, cy, 12, 9, (rng() - 0.5) * 0.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
+        ctx.save();
+        if (tr && !tr.active) {
+          const wg = ctx.createRadialGradient(cx, cy, 14, cx, cy, 52);
+          wg.addColorStop(0, "rgba(222, 90, 44, 0.36)");
+          wg.addColorStop(0.72, "rgba(222, 90, 44, 0.14)");
+          wg.addColorStop(1, "rgba(222, 90, 44, 0)");
+          ctx.fillStyle = wg;
+          ctx.beginPath(); ctx.arc(cx, cy, 52, 0, Math.PI * 2); ctx.fill();
+        } else {
+          const sg = ctx.createRadialGradient(cx, cy, 12, cx, cy, 48);
+          sg.addColorStop(0, "rgba(74, 88, 62, 0.22)");
+          sg.addColorStop(0.66, theme.padCol);
+          sg.addColorStop(1, "rgba(235, 226, 204, 0)");
+          ctx.fillStyle = sg;
+          ctx.beginPath(); ctx.ellipse(cx, cy + 2, 44, 38, 0, 0, Math.PI * 2); ctx.fill();
         }
-
-        // 已建建築底部：自然柔和的暖石庭院基座（讓建築穩穩扎根在城鎮街道上！）
-        if (placed?.buildingId) {
-          ctx.save();
-          if (tr && !tr.active) {
-            // 停擺建築：柔和橘紅底暈提醒
-            const wg = ctx.createRadialGradient(cx, cy, 16, cx, cy, 56);
-            wg.addColorStop(0, "rgba(222, 90, 44, 0.42)");
-            wg.addColorStop(0.75, "rgba(222, 90, 44, 0.16)");
-            wg.addColorStop(1, "rgba(222, 90, 44, 0)");
-            ctx.fillStyle = wg;
-            ctx.beginPath(); ctx.arc(cx, cy, 56, 0, Math.PI * 2); ctx.fill();
-          } else {
-            const sg = ctx.createRadialGradient(cx, cy, 14, cx, cy, 52);
-            sg.addColorStop(0, "rgba(74, 88, 62, 0.26)");
-            sg.addColorStop(0.7, theme.padCol);
-            sg.addColorStop(1, "rgba(235, 226, 204, 0)");
-            ctx.fillStyle = sg;
-            ctx.beginPath(); ctx.ellipse(cx, cy + 3, 46, 38, 0, 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.restore();
-        }
+        ctx.restore();
       }
     }
 
@@ -1154,59 +884,22 @@
   }
 
   // =========================================================================
-  // 主工廠：建立 3D 左右木頭指標路牌 ＋ 知識城鎮 3D 實景控制器
+  // 主工廠：建立真 3D 知識城鎮實景控制器（無 3D 路牌、全 3D y=0 折紙建築與地形）
   // =========================================================================
-  function createDistrictWorld3D({ THREE, paper, scene, world, getAniso, isMobile = false, plazaKit = null }) {
+  function createDistrictWorld3D({ THREE, paper, scene, getAniso, isMobile = false, plazaKit = null, modelFactory = null }) {
     const safeAniso = () => (typeof getAniso === "function" ? getAniso() : 4);
-    const P3 = plazaKit?.P3 || null;
-    const texLoader = new THREE.TextureLoader();
-    const spriteTexCache = new Map();
     const valleyCache = new Map(); // districtId -> { mesh, tex, mat, geo }
     const sceneryCache = new Map(); // districtId -> { group, update, dispose }
     let activeViewId = "plaza";
     let activeScenery = null;
+    let isEditMode = false;
+    let lastSnapshot = null;
 
-    const getSpriteTexture = (url) => {
-      if (!url) return null;
-      const cached = spriteTexCache.get(url);
-      if (cached) return cached;
-      const tex = texLoader.load(url, () => {
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = safeAniso();
-        tex.needsUpdate = true;
-      });
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = safeAniso();
-      spriteTexCache.set(url, tex);
-      return tex;
-    };
-
-    // 1) 主小鎮左右手繪木頭指標路牌（掛在 world 內）
-    const plazaLeftSign = createWoodenSignpost(THREE, P3, paper, "left", safeAniso);
-    plazaLeftSign.group.position.set(PLAZA_SIGNPOST_POS.left.x, 0, PLAZA_SIGNPOST_POS.left.z);
-    plazaLeftSign.group.rotation.y = PLAZA_SIGNPOST_POS.left.yaw;
-    world.add(plazaLeftSign.group);
-
-    const plazaRightSign = createWoodenSignpost(THREE, P3, paper, "right", safeAniso);
-    plazaRightSign.group.position.set(PLAZA_SIGNPOST_POS.right.x, 0, PLAZA_SIGNPOST_POS.right.z);
-    plazaRightSign.group.rotation.y = PLAZA_SIGNPOST_POS.right.yaw;
-    world.add(plazaRightSign.group);
-
-    // 2) 知識城鎮獨立 3D 舞台
+    // 知識城鎮獨立 3D 舞台
     const districtStage = new THREE.Group();
     districtStage.name = "knowledgeDistrictStage";
     districtStage.visible = false;
     scene.add(districtStage);
-
-    const distLeftSign = createWoodenSignpost(THREE, P3, paper, "left", safeAniso);
-    distLeftSign.group.position.set(DISTRICT_SIGNPOST_POS.left.x, 0, DISTRICT_SIGNPOST_POS.left.z);
-    distLeftSign.group.rotation.y = DISTRICT_SIGNPOST_POS.left.yaw;
-    districtStage.add(distLeftSign.group);
-
-    const distRightSign = createWoodenSignpost(THREE, P3, paper, "right", safeAniso);
-    distRightSign.group.position.set(DISTRICT_SIGNPOST_POS.right.x, 0, DISTRICT_SIGNPOST_POS.right.z);
-    distRightSign.group.rotation.y = DISTRICT_SIGNPOST_POS.right.yaw;
-    districtStage.add(distRightSign.group);
 
     // 城鎮核心動態地景覆蓋層（38×38 單位 / 1024px 超高清晰度透明貼圖，與底層山谷無縫融合！）
     const overlayCanvas = document.createElement("canvas");
@@ -1231,7 +924,6 @@
     districtStage.add(overlayMesh);
 
     const ensureDistrictBackdrop = (districtId) => {
-      // 切換快取谷底地景
       for (const [id, rec] of valleyCache.entries()) {
         rec.mesh.visible = (id === districtId);
       }
@@ -1252,7 +944,6 @@
         districtStage.add(mesh);
         valleyCache.set(districtId, { mesh, tex, mat, geo });
       }
-      // 切換快取 3D 遠景與山巒
       for (const [id, sc] of sceneryCache.entries()) {
         sc.group.visible = (id === districtId);
       }
@@ -1264,61 +955,38 @@
       activeScenery = sceneryCache.get(districtId) || null;
     };
 
-    // 共用建築立牌幾何（底邊錨於 y = 0）
-    const sharedCardGeo = new THREE.PlaneGeometry(1, 1);
-    sharedCardGeo.translate(0, 0.5, 0);
-
-    // 柔和紙雕底部接觸陰影（去光環感，自然貼地！）
-    const shadowCanvas = document.createElement("canvas");
-    shadowCanvas.width = 128;
-    shadowCanvas.height = 128;
+    // 精巧圓形 ⚠️ 停擺警示針（不遮蓋建築本體！）
+    const warnCanvas = document.createElement("canvas");
+    warnCanvas.width = 96;
+    warnCanvas.height = 96;
     {
-      const sctx = shadowCanvas.getContext("2d");
-      const sg = sctx.createRadialGradient(64, 64, 10, 64, 64, 58);
-      sg.addColorStop(0, "rgba(48, 42, 32, 0.42)");
-      sg.addColorStop(0.62, "rgba(58, 52, 40, 0.18)");
-      sg.addColorStop(1, "rgba(58, 52, 40, 0)");
-      sctx.fillStyle = sg;
-      sctx.fillRect(0, 0, 128, 128);
+      const wc = warnCanvas.getContext("2d");
+      wc.beginPath();
+      wc.arc(48, 48, 40, 0, Math.PI * 2);
+      wc.fillStyle = "#fff4eb";
+      wc.fill();
+      wc.lineWidth = 7;
+      wc.strokeStyle = "#c84b1d";
+      wc.stroke();
+      wc.font = '900 44px "Noto Sans TC", sans-serif';
+      wc.textAlign = "center";
+      wc.textBaseline = "middle";
+      wc.fillText("⚠️", 48, 51);
     }
-    const shadowTex = new THREE.CanvasTexture(shadowCanvas);
-    shadowTex.colorSpace = THREE.SRGBColorSpace;
-    const shadowGeo = new THREE.PlaneGeometry(3.8, 3.2);
-    shadowGeo.rotateX(-Math.PI / 2);
-    const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
+    const warnPinTex = new THREE.CanvasTexture(warnCanvas);
+    warnPinTex.colorSpace = THREE.SRGBColorSpace;
+    warnPinTex.generateMipmaps = false;
+    warnPinTex.minFilter = THREE.LinearFilter;
+    const warnPinGeo = new THREE.PlaneGeometry(1.15, 1.15);
+    const warnPinMat = new THREE.MeshBasicMaterial({
+      map: warnPinTex,
+      transparent: true,
+      alphaTest: 0.12,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
 
-    // 停擺 ⚠️、高星 ★ 與奇觀 👑 小徽章（NPOT 無 mipmap 貼圖）
-    const makeBadgeTex = (bg, border, text, color) => {
-      const cv = document.createElement("canvas");
-      cv.width = 160;
-      cv.height = 80;
-      const c = cv.getContext("2d");
-      drawRoundedRectPath(c, 8, 10, 144, 60, 28);
-      c.fillStyle = bg;
-      c.fill();
-      c.lineWidth = 6;
-      c.strokeStyle = border;
-      c.stroke();
-      c.font = '900 32px "Noto Sans TC", sans-serif';
-      c.fillStyle = color;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText(text, 80, 42);
-      const t = new THREE.CanvasTexture(cv);
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.generateMipmaps = false;
-      t.minFilter = THREE.LinearFilter;
-      return t;
-    };
-    const warnBadgeTex = makeBadgeTex("#fff2e8", "#c84b1d", "⚠️ 停擺", "#b5360b");
-    const starBadgeTex = makeBadgeTex("#fff7db", "#b3730a", "★ 高星", "#854c04");
-    const wonderBadgeTex = makeBadgeTex("#fdf2ff", "#9b4dca", "👑 奇觀", "#6d28a0");
-    const badgeGeo = new THREE.PlaneGeometry(2.15, 1.06);
-    const warnBadgeMat = new THREE.MeshBasicMaterial({ map: warnBadgeTex, transparent: true, alphaTest: 0.1, depthWrite: false, side: THREE.DoubleSide });
-    const starBadgeMat = new THREE.MeshBasicMaterial({ map: starBadgeTex, transparent: true, alphaTest: 0.1, depthWrite: false, side: THREE.DoubleSide });
-    const wonderBadgeMat = new THREE.MeshBasicMaterial({ map: wonderBadgeTex, transparent: true, alphaTest: 0.1, depthWrite: false, side: THREE.DoubleSide });
-
-    // 滑鼠／觸控懸停地塊高亮（僅指向時柔和浮現，平時完全隱藏不破壞城鎮風景！）
+    // 滑鼠／觸控懸停地塊高亮（僅編輯模式或游標指向地塊時浮現！）
     const hoverCanvas = document.createElement("canvas");
     hoverCanvas.width = 128;
     hoverCanvas.height = 128;
@@ -1333,303 +1001,470 @@
     }
     const hoverTex = new THREE.CanvasTexture(hoverCanvas);
     hoverTex.colorSpace = THREE.SRGBColorSpace;
-    const hoverFrameMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(TILE_SIZE - 0.12, TILE_SIZE - 0.12),
-      new THREE.MeshBasicMaterial({ map: hoverTex, transparent: true, depthWrite: false })
-    );
+    const hoverFrameGeo = new THREE.PlaneGeometry(TILE_SIZE - 0.16, TILE_SIZE - 0.16);
+    const hoverFrameMat = new THREE.MeshBasicMaterial({ map: hoverTex, transparent: true, depthWrite: false });
+    const hoverFrameMesh = new THREE.Mesh(hoverFrameGeo, hoverFrameMat);
     hoverFrameMesh.rotation.x = -Math.PI / 2;
     hoverFrameMesh.position.y = 0.085;
     hoverFrameMesh.visible = false;
     districtStage.add(hoverFrameMesh);
 
+    // === 編輯模式專屬：柔和 7×7 暗線網格 + 綠／橘／紅／藍／金擺放光環 ===
+    const placementGuidesGroup = new THREE.Group();
+    placementGuidesGroup.name = "districtPlacementGuides";
+    placementGuidesGroup.visible = false;
+    districtStage.add(placementGuidesGroup);
+
+    const gridLinePts = [];
+    for (let i = 0; i <= GRID_SIZE; i++) {
+      const p = -HALF_BOARD + i * TILE_SIZE;
+      gridLinePts.push(new THREE.Vector3(-HALF_BOARD, 0.06, p), new THREE.Vector3(HALF_BOARD, 0.06, p));
+      gridLinePts.push(new THREE.Vector3(p, 0.06, -HALF_BOARD), new THREE.Vector3(p, 0.06, HALF_BOARD));
+    }
+    const gridLinesGeo = new THREE.BufferGeometry().setFromPoints(gridLinePts);
+    const gridLinesMat = new THREE.LineBasicMaterial({ color: "#8c6d42", transparent: true, opacity: 0.28, depthWrite: false });
+    const gridLinesMesh = new THREE.LineSegments(gridLinesGeo, gridLinesMat);
+    placementGuidesGroup.add(gridLinesMesh);
+
+    const guideDiscGeo = new THREE.RingGeometry(1.18, 1.82, 24);
+    guideDiscGeo.rotateX(-Math.PI / 2);
+    const guideFillGeo = new THREE.CircleGeometry(1.78, 24);
+    guideFillGeo.rotateX(-Math.PI / 2);
+    const GUIDE_PALETTES = {
+      ok:       { ring: "#249e6b", fill: "#34d399", op: 0.34 },
+      warn:     { ring: "#d97706", fill: "#fbbf24", op: 0.32 },
+      bad:      { ring: "#c84034", fill: "#f87171", op: 0.28 },
+      fog:      { ring: "#3b82a6", fill: "#7dd3fc", op: 0.28 },
+      selected: { ring: "#b45309", fill: "#fde047", op: 0.38 },
+    };
+    const guideMatMap = {};
+    Object.entries(GUIDE_PALETTES).forEach(([k, v]) => {
+      guideMatMap[k] = {
+        ring: new THREE.MeshBasicMaterial({ color: v.ring, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }),
+        fill: new THREE.MeshBasicMaterial({ color: v.fill, transparent: true, opacity: v.op, depthWrite: false, side: THREE.DoubleSide }),
+      };
+    });
+    const guideTilesGroup = new THREE.Group();
+    placementGuidesGroup.add(guideTilesGroup);
+
+    // 選中建築猩紅 3D BoxHelper 框（比照主小鎮廣場）
+    const selBoxDummyGeo = new THREE.BoxGeometry(1, 1, 1);
+    const selBoxDummyMat = new THREE.MeshBasicMaterial();
+    const selBoxHelper = new THREE.BoxHelper(new THREE.Mesh(selBoxDummyGeo, selBoxDummyMat), 0xc23b22);
+    selBoxHelper.visible = false;
+    districtStage.add(selBoxHelper);
+
+    const selTileRingGeo = new THREE.RingGeometry(1.68, 2.02, 28);
+    selTileRingGeo.rotateX(-Math.PI / 2);
+    const selTileRingMat = new THREE.MeshBasicMaterial({ color: "#c23b22", transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
+    const selTileRing = new THREE.Mesh(selTileRingGeo, selTileRingMat);
+    selTileRing.position.y = 0.095;
+    selTileRing.visible = false;
+    districtStage.add(selTileRing);
+
+    // 拖曳搬遷吸附預覽環
+    const dragRingGeo = new THREE.RingGeometry(1.25, 1.98, 28);
+    dragRingGeo.rotateX(-Math.PI / 2);
+    const dragRingOkMat = new THREE.MeshBasicMaterial({ color: "#1d9a66", transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
+    const dragRingBadMat = new THREE.MeshBasicMaterial({ color: "#c84034", transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
+    const dragPreviewRing = new THREE.Mesh(dragRingGeo, dragRingOkMat);
+    dragPreviewRing.position.y = 0.11;
+    dragPreviewRing.visible = false;
+    districtStage.add(dragPreviewRing);
+
+    // === 建築師提示 3D 金色導引光柱 ===
+    const beaconGroup = new THREE.Group();
+    beaconGroup.visible = false;
+    const beaconCylGeo = new THREE.CylinderGeometry(0.45, 1.65, 13, 18, 1, true);
+    const beaconCylMat = new THREE.MeshBasicMaterial({ color: "#fbbf24", transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+    const beaconCyl = new THREE.Mesh(beaconCylGeo, beaconCylMat);
+    beaconCyl.position.y = 6.5;
+    const beaconGemGeo = new THREE.OctahedronGeometry(0.68, 0);
+    const beaconGemMat = new THREE.MeshBasicMaterial({ color: "#fef08a", transparent: true, opacity: 0.95 });
+    const beaconGem = new THREE.Mesh(beaconGemGeo, beaconGemMat);
+    beaconGem.position.y = 5.2;
+    const beaconRingGeo = new THREE.RingGeometry(1.3, 1.92, 24);
+    beaconRingGeo.rotateX(-Math.PI / 2);
+    const beaconRingMat = new THREE.MeshBasicMaterial({ color: "#f59e0b", transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
+    const beaconRing = new THREE.Mesh(beaconRingGeo, beaconRingMat);
+    beaconRing.position.y = 0.1;
+    beaconGroup.add(beaconCyl, beaconGem, beaconRing);
+    districtStage.add(beaconGroup);
+    let beaconUntil = 0;
+
+    // 3D 實體群組（建築／自然地形／迷霧雲／精巧停擺針）
     const entitiesGroup = new THREE.Group();
     districtStage.add(entitiesGroup);
 
-    let buildingInstList = [];
-    let fogInstRef = null;
-    let fogCenters = [];
-    let warnInstRef = null;
-    let warnCenters = [];
-    let starInstRef = null;
-    let starCenters = [];
-    let wonderInstRef = null;
-    let wonderCenters = [];
+    const buildingGroupMap = new Map(); // key -> THREE.Group
+    const localYawMap = new Map(); // `${districtId}:${key}` -> yaw
+    let lastUpdateElapsed = -1;
+    const prevBuildSigMap = new Map(); // `${districtId}:${key}` -> `${buildingId}:${lv}`
+    const initializedDistricts = new Set(); // districtId that already rendered once
+    let spinnerRefs = []; // { obj, axis, speed }
+    let fogClusterRefs = []; // { obj, baseY, phase }
+    let warnPinRefs = []; // { mesh, baseY, phase }
+    let spawnAnimRefs = []; // { obj, t }
+    let selectedTileKey = "";
     let lastAppliedYaw = 0;
-    let dynamicMaterials = [];
-    let hoveredSignpost = null;
+
+    const disposeObjectTree = (rootObj) => {
+      if (!rootObj) return;
+      plazaKit?.unregisterSubtree?.(rootObj);
+      const shared = plazaKit?.sharedMats;
+      const sharedTexs = plazaKit?.sharedTexs;
+      const isShared = (m) => Boolean(m && ((shared && shared.has(m)) || plazaKit?.isSharedMat?.(m)));
+      const disposedGeos = new Set();
+      const disposedMats = new Set();
+      rootObj.traverse((o) => {
+        if (o.geometry && o.geometry.dispose && !disposedGeos.has(o.geometry) && o.geometry !== warnPinGeo) {
+          disposedGeos.add(o.geometry);
+          try { o.geometry.dispose(); } catch {}
+        }
+        if (o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach((m) => {
+            if (!m || m === warnPinMat || isShared(m) || disposedMats.has(m)) return;
+            disposedMats.add(m);
+            try {
+              if (m.map && (o.userData?.isDistrictCanvasSign || !(sharedTexs && sharedTexs.has(m.map)))) {
+                m.map.dispose?.();
+              }
+              if (m.emissiveMap && !(sharedTexs && sharedTexs.has(m.emissiveMap))) {
+                m.emissiveMap.dispose?.();
+              }
+              m.dispose();
+            } catch {}
+          });
+        }
+      });
+    };
 
     const clearEntities = () => {
       while (entitiesGroup.children.length) {
         const ch = entitiesGroup.children[0];
         entitiesGroup.remove(ch);
-        if (ch.isInstancedMesh && ch.dispose) ch.dispose();
+        disposeObjectTree(ch);
       }
-      dynamicMaterials.forEach((m) => { try { m.dispose(); } catch {} });
-      dynamicMaterials = [];
-      buildingInstList = [];
-      fogInstRef = null;
-      fogCenters = [];
-      warnInstRef = null;
-      warnCenters = [];
-      starInstRef = null;
-      starCenters = [];
-      wonderInstRef = null;
-      wonderCenters = [];
-      lastAppliedYaw = 0;
+      buildingGroupMap.clear();
+      spinnerRefs = [];
+      fogClusterRefs = [];
+      warnPinRefs = [];
+      spawnAnimRefs = [];
+      selBoxHelper.visible = false;
+      selTileRing.visible = false;
+    };
+
+    const syncSelectedVisual = () => {
+      if (!selectedTileKey || activeViewId === "plaza") {
+        selBoxHelper.visible = false;
+        selTileRing.visible = false;
+        return;
+      }
+      const bGrp = buildingGroupMap.get(selectedTileKey);
+      if (bGrp) {
+        selBoxHelper.setFromObject(bGrp);
+        selBoxHelper.visible = true;
+        selTileRing.visible = false;
+        return;
+      }
+      const parts = selectedTileKey.split(",");
+      const r = parseInt(parts[0], 10);
+      const c = parseInt(parts[1], 10);
+      if (!Number.isNaN(r) && !Number.isNaN(c)) {
+        const pt = tileToWorld(r, c);
+        selTileRing.position.set(pt.x, 0.095, pt.z);
+        selTileRing.visible = true;
+      }
+      selBoxHelper.visible = false;
+    };
+
+    const buildFallbackHouse = () => {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 2.0, 2.4),
+        new THREE.MeshLambertMaterial({ color: "#f5ebd6" })
+      );
+      body.position.y = 1.0;
+      body.castShadow = true;
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(2.15, 1.4, 4),
+        new THREE.MeshLambertMaterial({ color: "#c96f55" })
+      );
+      roof.position.y = 2.7;
+      roof.rotation.y = Math.PI / 4;
+      roof.castShadow = true;
+      g.add(body, roof);
+      return g;
+    };
+
+    const dimBuildingForInactive = (rootObj) => {
+      const dimmedMats = new Map();
+      rootObj.traverse((o) => {
+        if (!o.isMesh || !o.material || o.userData?.isDistrictCanvasSign) return;
+        const m = o.material;
+        if (Array.isArray(m)) return;
+        if (!m.color) return;
+        let cloned = dimmedMats.get(m);
+        if (!cloned) {
+          cloned = m.clone();
+          cloned.color.multiplyScalar(0.68);
+          cloned.color.lerp(new THREE.Color("#7f756a"), 0.25);
+          dimmedMats.set(m, cloned);
+        }
+        o.material = cloned;
+      });
     };
 
     const rebuildEntities = (snapshot) => {
       clearEntities();
+      lastSnapshot = snapshot || null;
       if (!snapshot?.district || !snapshot?.dState) return;
       const dist = snapshot.district;
       const dState = snapshot.dState;
       const evalRes = snapshot.evalRes;
+      const tMap = dist.terrainMap || [];
       const bldById = {};
       (dist.buildings || []).forEach((b) => { if (b?.id) bldById[b.id] = b; });
 
       // 1) 確保本分鎮主谷底盤與 3D 環景已掛載顯示
       ensureDistrictBackdrop(dist.districtId);
 
-      // 2) 更新去格子化城鎮核心動態地景（自然連貫溪流、山丘、建築基座）
+      // 2) 更新動態地景（僅保留連貫溪流、數學銘牌、英語語序徽章與建築暖石接觸基座）
       paintDistrictTownOverlay(overlayCanvas, snapshot);
       overlayTex.needsUpdate = true;
 
-      // 3) 收集迷霧雲朵、已放置建築（依 buildingId 批次 InstancedMesh！）
-      const byBldId = new Map();
-      const shadowItems = [];
-      const dummy = new THREE.Object3D();
+      const nextSigMap = new Map();
+      const hasPrev = initializedDistricts.has(dist.districtId);
 
+      // 3) 逐格建置真 3D 折紙建築、3D 自然地形與 3D 蓬鬆迷霧雲
       for (let r = 0; r < GRID_SIZE; r++) {
         for (let c = 0; c < GRID_SIZE; c++) {
           const k = `${r},${c}`;
+          const sigKey = `${dist.districtId}:${k}`;
           const pos = tileToWorld(r, c);
+
           if (!dState.unlockedCells?.[k]) {
-            fogCenters.push({ x: pos.x, z: pos.z, phase: r * 1.1 + c * 0.7 });
+            const fogGrp = modelFactory?.buildFogCloudCluster
+              ? modelFactory.buildFogCloudCluster(r * 7 + c + 1)
+              : new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 0), new THREE.MeshLambertMaterial({ color: "#f4efe4" }));
+            fogGrp.position.set(pos.x, 0, pos.z);
+            entitiesGroup.add(fogGrp);
+            fogClusterRefs.push({ obj: fogGrp, baseY: 0, phase: r * 1.15 + c * 0.72 });
             continue;
           }
+
           const placed = dState.placed?.[k];
-          if (!placed?.buildingId) continue;
-          const def = bldById[placed.buildingId];
-          if (!def) continue;
-          const tr = evalRes?.tileResults?.[k];
-          const active = Boolean(tr?.active);
-          const lv = Math.max(1, Math.min(5, Number(tr?.level || placed.level || 1)));
-          const tier = Number(def.tier || 1);
-          const baseSize = tier === 3 ? 5.65 : (tier === 2 ? 4.45 : 3.95);
-          const sz = baseSize * (1 + (lv - 1) * 0.06);
-          const badgeY = 0.06 + sz + 0.48;
+          if (placed?.buildingId) {
+            const def = bldById[placed.buildingId];
+            if (!def) continue;
+            const tr = evalRes?.tileResults?.[k];
+            const active = Boolean(tr?.active);
+            const lv = Math.max(1, Math.min(5, Number(tr?.level || placed.level || 1)));
+            const sigVal = `${def.id}:${lv}`;
+            nextSigMap.set(sigKey, sigVal);
 
-          if (!byBldId.has(def.id)) byBldId.set(def.id, { def, items: [] });
-          byBldId.get(def.id).items.push({ x: pos.x, z: pos.z, active, lv, tier, sz });
+            const bGrp = modelFactory?.buildDistrictBuilding3D
+              ? modelFactory.buildDistrictBuilding3D(def.id)
+              : buildFallbackHouse();
+            if (modelFactory?.attachStarDecor) {
+              modelFactory.attachStarDecor(bGrp, lv, active);
+            }
+            if (!active) {
+              dimBuildingForInactive(bGrp);
+            }
+            const storedYaw = Number.isFinite(placed.yaw) ? placed.yaw : (localYawMap.get(sigKey) || 0);
+            bGrp.position.set(pos.x, 0, pos.z);
+            bGrp.rotation.y = storedYaw;
+            bGrp.userData = {
+              ...(bGrp.userData || {}),
+              districtCellKey: k,
+              r, c,
+              buildingId: def.id,
+              yaw: storedYaw,
+              active,
+              level: lv,
+            };
+            entitiesGroup.add(bGrp);
+            buildingGroupMap.set(k, bGrp);
 
-          shadowItems.push({ x: pos.x, z: pos.z, tier });
-          if (!active) {
-            warnCenters.push({ x: pos.x, z: pos.z, y: badgeY, phase: r + c });
-          } else if (tier === 3) {
-            wonderCenters.push({ x: pos.x, z: pos.z, y: badgeY });
-          } else if (lv >= 3) {
-            starCenters.push({ x: pos.x, z: pos.z, y: badgeY });
+            if (Array.isArray(bGrp.userData.spinners)) {
+              bGrp.userData.spinners.forEach((sp) => {
+                if (!sp) return;
+                if (sp.obj) spinnerRefs.push(sp);
+                else if (sp.isObject3D) spinnerRefs.push({ obj: sp, axis: sp.userData?.spinAxis || "y", speed: sp.userData?.spinSpeed || 1.25 });
+              });
+            }
+
+            if (hasPrev && prevBuildSigMap.get(sigKey) !== sigVal) {
+              bGrp.scale.set(0.25, 0.25, 0.25);
+              spawnAnimRefs.push({ obj: bGrp, t: 0 });
+            }
+
+            if (!active) {
+              const bBox = new THREE.Box3().setFromObject(bGrp);
+              const pinY = Math.max(2.8, bBox.max.y + 0.92);
+              const pin = new THREE.Mesh(warnPinGeo, warnPinMat);
+              pin.position.set(pos.x, pinY, pos.z);
+              entitiesGroup.add(pin);
+              warnPinRefs.push({ mesh: pin, baseY: pinY, phase: r + c });
+            }
+            continue;
+          }
+
+          // 空格且已解鎖：若有自然地形（highland / mineral / coast），擺放真 3D 地貌！
+          const terr = tMap[r]?.[c] || "plain";
+          if (terr !== "plain" && terr !== "river" && modelFactory?.buildTerrainFeature3D) {
+            const terrGrp = modelFactory.buildTerrainFeature3D(terr, dist.districtId);
+            if (terrGrp) {
+              terrGrp.position.set(pos.x, 0, pos.z);
+              entitiesGroup.add(terrGrp);
+            }
           }
         }
       }
 
-      // 4) 繪製所有建築柔和貼地陰影（1 draw call）
-      if (shadowItems.length > 0) {
-        const shInst = new THREE.InstancedMesh(shadowGeo, shadowMat, shadowItems.length);
-        shInst.frustumCulled = false;
-        shadowItems.forEach((it, idx) => {
-          const sc = it.tier === 3 ? 1.32 : (it.tier === 2 ? 1.1 : 0.98);
-          dummy.position.set(it.x, 0.055, it.z + 0.12);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(sc, 1, sc);
-          dummy.updateMatrix();
-          shInst.setMatrixAt(idx, dummy.matrix);
-        });
-        shInst.instanceMatrix.needsUpdate = true;
-        entitiesGroup.add(shInst);
+      // 僅覆蓋本分鎮的簽章（保留其他分鎮已記住的建造動畫狀態）
+      for (const oldK of [...prevBuildSigMap.keys()]) {
+        if (oldK.startsWith(`${dist.districtId}:`)) prevBuildSigMap.delete(oldK);
       }
+      for (const [nk, nv] of nextSigMap.entries()) prevBuildSigMap.set(nk, nv);
+      initializedDistricts.add(dist.districtId);
 
-      // 5) 依 buildingId 批次繪製紙雕建築立牌（49 棟全滿仍僅約 8–12 draw calls！）
-      const tint = new THREE.Color();
-      for (const { def, items } of byBldId.values()) {
-        const tex = getSpriteTexture(def.sprite);
-        const mat = new THREE.MeshLambertMaterial({
-          map: tex,
-          alphaTest: 0.28,
-          transparent: false,
-          side: THREE.DoubleSide,
-        });
-        dynamicMaterials.push(mat);
-        const inst = new THREE.InstancedMesh(sharedCardGeo, mat, items.length);
-        inst.castShadow = false;
-        inst.receiveShadow = false;
-        inst.frustumCulled = false;
-        items.forEach((it, idx) => {
-          dummy.position.set(it.x, 0.06, it.z);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(it.sz, it.sz, 1);
-          dummy.updateMatrix();
-          inst.setMatrixAt(idx, dummy.matrix);
-          if (!it.active) tint.set("#9a9085");
-          else if (it.tier === 3 || it.lv >= 4) tint.set("#fffaf0");
-          else tint.set("#ffffff");
-          inst.setColorAt(idx, tint);
-        });
-        inst.instanceMatrix.needsUpdate = true;
-        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-        entitiesGroup.add(inst);
-        buildingInstList.push({ inst, items });
-      }
+      syncSelectedVisual();
+    };
 
-      // 6) 未開墾外圍輕盈迷霧雲朵（1 draw call）
-      if (fogCenters.length > 0) {
-        const fogTex = getSpriteTexture("assets/district_sprites/icon_fog.webp");
-        const fogMat = new THREE.MeshLambertMaterial({
-          map: fogTex,
-          alphaTest: 0.16,
-          transparent: true,
-          opacity: 0.90,
-          side: THREE.DoubleSide,
-        });
-        dynamicMaterials.push(fogMat);
-        fogInstRef = new THREE.InstancedMesh(sharedCardGeo, fogMat, fogCenters.length);
-        fogInstRef.frustumCulled = false;
-        fogCenters.forEach((fc, idx) => {
-          dummy.position.set(fc.x, 0.45, fc.z);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(3.8, 3.8, 1);
-          dummy.updateMatrix();
-          fogInstRef.setMatrixAt(idx, dummy.matrix);
-        });
-        fogInstRef.instanceMatrix.needsUpdate = true;
-        entitiesGroup.add(fogInstRef);
+    const setPlacementGuideTiles = (guideMap = null) => {
+      while (guideTilesGroup.children.length) {
+        guideTilesGroup.remove(guideTilesGroup.children[0]);
       }
-
-      // 7) 停擺 ⚠️、高星 ★ 與奇觀 👑 標誌（各 1 draw call）
-      if (warnCenters.length > 0) {
-        warnInstRef = new THREE.InstancedMesh(badgeGeo, warnBadgeMat, warnCenters.length);
-        warnInstRef.frustumCulled = false;
-        warnCenters.forEach((wc, idx) => {
-          dummy.position.set(wc.x, wc.y, wc.z + 0.18);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(1, 1, 1);
-          dummy.updateMatrix();
-          warnInstRef.setMatrixAt(idx, dummy.matrix);
-        });
-        warnInstRef.instanceMatrix.needsUpdate = true;
-        entitiesGroup.add(warnInstRef);
-      }
-      if (starCenters.length > 0) {
-        starInstRef = new THREE.InstancedMesh(badgeGeo, starBadgeMat, starCenters.length);
-        starInstRef.frustumCulled = false;
-        starCenters.forEach((si, idx) => {
-          dummy.position.set(si.x, si.y, si.z + 0.16);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(0.84, 0.84, 1);
-          dummy.updateMatrix();
-          starInstRef.setMatrixAt(idx, dummy.matrix);
-        });
-        starInstRef.instanceMatrix.needsUpdate = true;
-        entitiesGroup.add(starInstRef);
-      }
-      if (wonderCenters.length > 0) {
-        wonderInstRef = new THREE.InstancedMesh(badgeGeo, wonderBadgeMat, wonderCenters.length);
-        wonderInstRef.frustumCulled = false;
-        wonderCenters.forEach((wi, idx) => {
-          dummy.position.set(wi.x, wi.y, wi.z + 0.18);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(0.96, 0.96, 1);
-          dummy.updateMatrix();
-          wonderInstRef.setMatrixAt(idx, dummy.matrix);
-        });
-        wonderInstRef.instanceMatrix.needsUpdate = true;
-        entitiesGroup.add(wonderInstRef);
+      if (!guideMap || !isEditMode) return;
+      const entries = guideMap instanceof Map ? guideMap.entries() : Object.entries(guideMap);
+      for (const [key, status] of entries) {
+        const pal = guideMatMap[status];
+        if (!pal) continue;
+        const [rs, cs] = String(key).split(",");
+        const r = parseInt(rs, 10);
+        const c = parseInt(cs, 10);
+        if (Number.isNaN(r) || Number.isNaN(c)) continue;
+        const pt = tileToWorld(r, c);
+        const fill = new THREE.Mesh(guideFillGeo, pal.fill);
+        fill.position.set(pt.x, 0.068, pt.z);
+        const ring = new THREE.Mesh(guideDiscGeo, pal.ring);
+        ring.position.set(pt.x, 0.074, pt.z);
+        guideTilesGroup.add(fill, ring);
       }
     };
 
-    const animDummy = new THREE.Object3D();
-    const update = (elapsed, curYaw = 0) => {
-      const allSigns = activeViewId === "plaza" ? [plazaLeftSign, plazaRightSign] : [distLeftSign, distRightSign];
-      for (const s of allSigns) {
-        const targetSc = hoveredSignpost === s ? 1.07 : 1.0;
-        const curSc = s.group.scale.x;
-        if (Math.abs(curSc - targetSc) > 0.002) {
-          s.group.scale.setScalar(curSc + (targetSc - curSc) * 0.18);
-        }
+    const setEditMode = (on) => {
+      isEditMode = Boolean(on);
+      placementGuidesGroup.visible = isEditMode && activeViewId !== "plaza";
+      if (!isEditMode) {
+        setPlacementGuideTiles(null);
+        dragPreviewRing.visible = false;
+        selectedTileKey = "";
+        syncSelectedVisual();
       }
-      if (activeViewId === "plaza") return;
+    };
 
+    const setSelectedTile = (key = "") => {
+      selectedTileKey = key || "";
+      syncSelectedVisual();
+    };
+
+    const rotateBuildingVisual = (key, deltaRad = Math.PI / 4) => {
+      const grp = buildingGroupMap.get(key);
+      if (!grp || !activeViewId || activeViewId === "plaza") return 0;
+      const nextYaw = Number(((grp.rotation.y || 0) + deltaRad).toFixed(3));
+      grp.rotation.y = nextYaw;
+      grp.userData.yaw = nextYaw;
+      localYawMap.set(`${activeViewId}:${key}`, nextYaw);
+      syncSelectedVisual();
+      return nextYaw;
+    };
+
+    const showArchitectBeacon = (r, c, durationMs = 12000) => {
+      const pt = tileToWorld(r, c);
+      beaconGroup.position.set(pt.x, 0, pt.z);
+      beaconGroup.visible = true;
+      beaconUntil = performance.now() + durationMs;
+    };
+
+    const clearArchitectBeacon = () => {
+      beaconGroup.visible = false;
+      beaconUntil = 0;
+    };
+
+    const setDragPreviewPos = (wx, wz, ok = true) => {
+      const tile = worldToTile(wx, wz);
+      if (!tile) {
+        dragPreviewRing.visible = false;
+        return null;
+      }
+      const pt = tileToWorld(tile.r, tile.c);
+      dragPreviewRing.material = ok ? dragRingOkMat : dragRingBadMat;
+      dragPreviewRing.position.set(pt.x, 0.11, pt.z);
+      dragPreviewRing.visible = true;
+      return tile;
+    };
+
+    const clearDragPreview = () => {
+      dragPreviewRing.visible = false;
+    };
+
+    const update = (elapsed, curYaw = 0) => {
+      if (activeViewId === "plaza") return;
       if (activeScenery) activeScenery.update(elapsed);
 
-      const sinY = Math.sin(curYaw);
-      const cosY = Math.cos(curYaw);
-
-      if (Math.abs(curYaw - lastAppliedYaw) > 0.002) {
-        lastAppliedYaw = curYaw;
-        for (const group of buildingInstList) {
-          for (let i = 0; i < group.items.length; i++) {
-            const it = group.items[i];
-            animDummy.position.set(it.x, 0.06, it.z);
-            animDummy.rotation.set(0, curYaw, 0);
-            animDummy.scale.set(it.sz, it.sz, 1);
-            animDummy.updateMatrix();
-            group.inst.setMatrixAt(i, animDummy.matrix);
-          }
-          group.inst.instanceMatrix.needsUpdate = true;
-        }
-        if (starInstRef && starCenters.length) {
-          for (let i = 0; i < starCenters.length; i++) {
-            const si = starCenters[i];
-            animDummy.position.set(si.x + sinY * 0.16, si.y, si.z + cosY * 0.16);
-            animDummy.rotation.set(0, curYaw, 0);
-            animDummy.scale.set(0.84, 0.84, 1);
-            animDummy.updateMatrix();
-            starInstRef.setMatrixAt(i, animDummy.matrix);
-          }
-          starInstRef.instanceMatrix.needsUpdate = true;
-        }
-        if (wonderInstRef && wonderCenters.length) {
-          for (let i = 0; i < wonderCenters.length; i++) {
-            const wi = wonderCenters[i];
-            animDummy.position.set(wi.x + sinY * 0.18, wi.y, wi.z + cosY * 0.18);
-            animDummy.rotation.set(0, curYaw, 0);
-            animDummy.scale.set(0.96, 0.96, 1);
-            animDummy.updateMatrix();
-            wonderInstRef.setMatrixAt(i, animDummy.matrix);
-          }
-          wonderInstRef.instanceMatrix.needsUpdate = true;
-        }
+      for (const sp of spinnerRefs) {
+        if (!sp.obj) continue;
+        if (sp.axis === "z") sp.obj.rotation.z = elapsed * (sp.speed || 1.2);
+        else if (sp.axis === "x") sp.obj.rotation.x = elapsed * (sp.speed || 1.2);
+        else sp.obj.rotation.y = elapsed * (sp.speed || 1.2);
       }
 
-      if (fogInstRef && fogCenters.length) {
-        for (let i = 0; i < fogCenters.length; i++) {
-          const fc = fogCenters[i];
-          animDummy.position.set(fc.x, 0.48 + Math.sin(elapsed * 1.45 + fc.phase) * 0.18, fc.z);
-          animDummy.rotation.set(0, curYaw, 0);
-          animDummy.scale.set(3.8, 3.8, 1);
-          animDummy.updateMatrix();
-          fogInstRef.setMatrixAt(i, animDummy.matrix);
-        }
-        fogInstRef.instanceMatrix.needsUpdate = true;
+      for (const fc of fogClusterRefs) {
+        fc.obj.position.y = fc.baseY + Math.sin(elapsed * 1.15 + fc.phase) * 0.14;
       }
-      if (warnInstRef && warnCenters.length) {
-        for (let i = 0; i < warnCenters.length; i++) {
-          const wc = warnCenters[i];
-          animDummy.position.set(wc.x + sinY * 0.18, wc.y + Math.sin(elapsed * 3.8 + wc.phase) * 0.14, wc.z + cosY * 0.18);
-          animDummy.rotation.set(0, curYaw, 0);
-          animDummy.scale.set(1, 1, 1);
-          animDummy.updateMatrix();
-          warnInstRef.setMatrixAt(i, animDummy.matrix);
-        }
-        warnInstRef.instanceMatrix.needsUpdate = true;
-      }
-    };
 
-    const setSignpostTargets = ({ prev, next } = {}) => {
-      plazaLeftSign.paint(prev);
-      plazaRightSign.paint(next);
-      distLeftSign.paint(prev);
-      distRightSign.paint(next);
+      const yawChanged = Math.abs(curYaw - lastAppliedYaw) > 0.002;
+      if (yawChanged) lastAppliedYaw = curYaw;
+      for (const wp of warnPinRefs) {
+        wp.mesh.position.y = wp.baseY + Math.sin(elapsed * 3.4 + wp.phase) * 0.12;
+        if (yawChanged) wp.mesh.rotation.y = curYaw;
+      }
+
+      const dt = lastUpdateElapsed >= 0 ? Math.min(0.08, Math.max(0.004, elapsed - lastUpdateElapsed)) : (1 / 60);
+      lastUpdateElapsed = elapsed;
+      if (spawnAnimRefs.length > 0) {
+        const step = dt * 5.2;
+        for (let i = spawnAnimRefs.length - 1; i >= 0; i--) {
+          const sa = spawnAnimRefs[i];
+          sa.t = Math.min(1, sa.t + step);
+          const u = sa.t;
+          // 柔和紙雕彈出曲線（easeOutBack）
+          const c1 = 1.70158;
+          const c3 = c1 + 1;
+          const s = 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
+          sa.obj.scale.set(s, s, s);
+          if (sa.t >= 1) {
+            sa.obj.scale.set(1, 1, 1);
+            spawnAnimRefs.splice(i, 1);
+          }
+        }
+        syncSelectedVisual();
+      }
+
+      if (beaconGroup.visible) {
+        if (performance.now() > beaconUntil) {
+          beaconGroup.visible = false;
+        } else {
+          beaconGem.rotation.y = elapsed * 2.2;
+          beaconGem.position.y = 5.0 + Math.sin(elapsed * 3.2) * 0.42;
+          beaconRing.scale.setScalar(1 + Math.sin(elapsed * 3.8) * 0.08);
+          beaconCylMat.opacity = 0.22 + Math.sin(elapsed * 2.8) * 0.08;
+        }
+      }
     };
 
     const setActiveView = (viewId, snapshot = null) => {
@@ -1637,9 +1472,15 @@
       const inDistrict = activeViewId !== "plaza";
       districtStage.visible = inDistrict;
       hoverFrameMesh.visible = false;
-      hoveredSignpost = null;
+      placementGuidesGroup.visible = isEditMode && inDistrict;
+      clearArchitectBeacon();
+      clearDragPreview();
+      selectedTileKey = "";
       if (inDistrict && snapshot) {
         rebuildEntities(snapshot);
+      } else {
+        selBoxHelper.visible = false;
+        selTileRing.visible = false;
       }
       return {
         inDistrict,
@@ -1652,22 +1493,6 @@
       if (activeViewId === snapshot.district?.districtId) {
         rebuildEntities(snapshot);
       }
-    };
-
-    const getActiveSignpostHitMeshes = () => (
-      activeViewId === "plaza"
-        ? [plazaLeftSign.hitMesh, plazaRightSign.hitMesh]
-        : [distLeftSign.hitMesh, distRightSign.hitMesh]
-    );
-
-    const getActiveSignpostPositions = () => (
-      activeViewId === "plaza" ? PLAZA_SIGNPOST_POS : DISTRICT_SIGNPOST_POS
-    );
-
-    const setHoverSignpostMesh = (mesh) => {
-      if (!mesh) { hoveredSignpost = null; return; }
-      const map = [plazaLeftSign, plazaRightSign, distLeftSign, distRightSign];
-      hoveredSignpost = map.find((s) => s.hitMesh === mesh) || null;
     };
 
     const setHoverWorldPoint = (hitPoint) => {
@@ -1706,45 +1531,53 @@
         rec.tex.dispose();
       }
       valleyCache.clear();
-      world.remove(plazaLeftSign.group);
-      world.remove(plazaRightSign.group);
-      plazaLeftSign.dispose();
-      plazaRightSign.dispose();
-      distLeftSign.dispose();
-      distRightSign.dispose();
       scene.remove(districtStage);
       overlayGeo.dispose();
       overlayMat.dispose();
       overlayTex.dispose();
-      sharedCardGeo.dispose();
-      shadowGeo.dispose();
-      shadowMat.dispose();
-      shadowTex.dispose();
-      badgeGeo.dispose();
-      warnBadgeMat.dispose();
-      warnBadgeTex.dispose();
-      starBadgeMat.dispose();
-      starBadgeTex.dispose();
-      wonderBadgeMat.dispose();
-      wonderBadgeTex.dispose();
-      hoverFrameMesh.geometry.dispose();
-      hoverFrameMesh.material.dispose();
+      warnPinGeo.dispose();
+      warnPinMat.dispose();
+      warnPinTex.dispose();
+      hoverFrameGeo.dispose();
+      hoverFrameMat.dispose();
       hoverTex.dispose();
-      for (const tex of spriteTexCache.values()) {
-        try { tex.dispose(); } catch {}
-      }
-      spriteTexCache.clear();
+      gridLinesGeo.dispose();
+      gridLinesMat.dispose();
+      guideDiscGeo.dispose();
+      guideFillGeo.dispose();
+      Object.values(guideMatMap).forEach((p) => { p.ring.dispose(); p.fill.dispose(); });
+      selTileRingGeo.dispose();
+      selTileRingMat.dispose();
+      selBoxDummyGeo.dispose();
+      selBoxDummyMat.dispose();
+      selBoxHelper.geometry?.dispose?.();
+      selBoxHelper.material?.dispose?.();
+      dragRingGeo.dispose();
+      dragRingOkMat.dispose();
+      dragRingBadMat.dispose();
+      beaconCylGeo.dispose();
+      beaconCylMat.dispose();
+      beaconGemGeo.dispose();
+      beaconGemMat.dispose();
+      beaconRingGeo.dispose();
+      beaconRingMat.dispose();
     };
 
     return {
       districtStage,
-      setSignpostTargets,
       setActiveView,
       refreshSnapshot,
       getActiveView: () => activeViewId,
-      getActiveSignpostHitMeshes,
-      getActiveSignpostPositions,
-      setHoverSignpostMesh,
+      getLastSnapshot: () => lastSnapshot,
+      getBuildingGroupByKey: (key) => buildingGroupMap.get(key) || null,
+      setEditMode,
+      setPlacementGuideTiles,
+      setSelectedTile,
+      rotateBuildingVisual,
+      showArchitectBeacon,
+      clearArchitectBeacon,
+      setDragPreviewPos,
+      clearDragPreview,
       setHoverWorldPoint,
       pickTileFromWorldPoint,
       tileToWorld,

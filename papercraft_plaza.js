@@ -2294,7 +2294,10 @@
               <button type="button" class="plaza-ed-btn" id="plazaEdHideDollsBtn" title="隱藏或顯示全部角色">👁️</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdScaleDownBtn" style="display:none;" title="縮小物件">－</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdScaleUpBtn" style="display:none;" title="放大物件">＋</button>
+              <button type="button" class="plaza-ed-btn" id="plazaEdDistUpgradeBtn" style="display:none;" title="升星強化建築">⭐ 升星</button>
+              <button type="button" class="plaza-ed-btn" id="plazaEdDistRelocateBtn" style="display:none;" title="搬遷到其他空地">🚜 搬遷</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdRotateBtn" style="display:none;">↻ 旋轉</button>
+              <button type="button" class="plaza-ed-btn is-danger" id="plazaEdDistDemolishBtn" style="display:none;" title="拆除並退還 50% 原料">🧱 拆除</button>
               <button type="button" class="plaza-ed-btn is-danger" id="plazaEdDeleteBtn" style="display:none;">🗑️ 刪除</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdCollapseBtn" title="收合或展開物件選單">▲ 收合</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdResetBtn" style="${opts.gameMode ? "display:none;" : ""}" title="還原為預設小鎮佈置">↺ 預設</button>
@@ -2346,6 +2349,9 @@
     const edHideDollsBtn = containerEl.querySelector("#plazaEdHideDollsBtn");
     const edScaleDownBtn = containerEl.querySelector("#plazaEdScaleDownBtn");
     const edScaleUpBtn = containerEl.querySelector("#plazaEdScaleUpBtn");
+    const edDistUpgradeBtn = containerEl.querySelector("#plazaEdDistUpgradeBtn");
+    const edDistRelocateBtn = containerEl.querySelector("#plazaEdDistRelocateBtn");
+    const edDistDemolishBtn = containerEl.querySelector("#plazaEdDistDemolishBtn");
     const edRotateBtn = containerEl.querySelector("#plazaEdRotateBtn");
     const edDeleteBtn = containerEl.querySelector("#plazaEdDeleteBtn");
     const edCollapseBtn = containerEl.querySelector("#plazaEdCollapseBtn");
@@ -5951,6 +5957,20 @@
         if (deadNodes.has(windmillHubs[i])) windmillHubs.splice(i, 1);
       }
     };
+    const registerSharedCard = (obj) => {
+      if (!obj) return obj;
+      obj.traverse((o) => {
+        if (!o.material) return;
+        const ms = Array.isArray(o.material) ? o.material : [o.material];
+        ms.forEach((m) => {
+          if (!m) return;
+          sharedPlazaMats.add(m);
+          if (m.map) sharedPlazaTexs.add(m.map);
+          if (m.emissiveMap) sharedPlazaTexs.add(m.emissiveMap);
+        });
+      });
+      return obj;
+    };
     const isSharedMat = (m) => {
       if (!m) return false;
       if (sharedPlazaMats.has(m)) return true;
@@ -5970,30 +5990,30 @@
       makeMountain: buildDistrictMountain,
       makeBridge: buildDistrictBridge,
       makeTree: (kind, seed = 750) => {
-        if (kind === "pine") return P3.crossCard(pinePts, { paper, materials: matPine, seed });
-        if (kind === "sakura") return P3.crossCard(broadPts, { paper, materials: matSakura, seed });
-        if (kind === "ginkgo") return P3.crossCard(broadPts, { paper, materials: matGinkgo, seed });
-        return P3.crossCard(broadPts, { paper, materials: matMatcha, seed });
+        if (kind === "pine") return registerSharedCard(P3.crossCard(pinePts, { paper, materials: matPine, seed }));
+        if (kind === "sakura") return registerSharedCard(P3.crossCard(broadPts, { paper, materials: matSakura, seed }));
+        if (kind === "ginkgo") return registerSharedCard(P3.crossCard(broadPts, { paper, materials: matGinkgo, seed }));
+        return registerSharedCard(P3.crossCard(broadPts, { paper, materials: matMatcha, seed }));
       },
       makeProp: (kind, seed = 900) => {
         switch (kind) {
-          case "bushA": return P3.makeCard(bushPts, { paper, materials: bushMatA, thickness: 0.07 });
-          case "bushB": return P3.makeCard(bushPts, { paper, materials: bushMatB, thickness: 0.07 });
-          case "berry": return P3.makeCard(bushPts, { paper, materials: berryBushMat, thickness: 0.07 });
-          case "flowerA": return P3.makeCard(flowerPts, { paper, materials: flowerMatA, thickness: 0.07 });
-          case "flowerB": return P3.makeCard(flowerPts, { paper, materials: flowerMatB, thickness: 0.07 });
-          case "sunflower": return P3.makeCard(sunflowerPiece[0], { paper, thickness: 0.06, materials: sunflowerMat });
-          case "rock": return P3.makeCard(rockPiece[0], { paper, thickness: 0.08, materials: rockMat });
-          case "mushroom": return P3.makeCard(mushPiece[0], { paper, thickness: 0.05, materials: mushMat });
-          case "fence": return P3.makeCard(fencePiece[0], { paper, thickness: 0.07, materials: fenceMat });
-          case "reed": return P3.makeCard(reedPiece[0], { paper, thickness: 0.05, materials: reedMat });
-          case "duck": return P3.makeCard(duckPiece[0], { paper, thickness: 0.05, materials: duckMat });
-          case "cat": return makeAnimalCard(catPiece, 0.05, catMat, 1.45);
-          case "dog": return makeAnimalCard(dogPiece, 0.05, dogMat, 1.65);
-          case "rabbit": return makeAnimalCard(rabbitPiece, 0.05, rabbitMat, 1.35);
-          case "fox": return makeAnimalCard(foxPiece, 0.05, foxMat, 1.5);
-          case "sheep": return makeAnimalCard(sheepPiece, 0.06, sheepMat, 1.85);
-          case "deer": return makeAnimalCard(deerPiece, 0.06, deerMat, 1.5);
+          case "bushA": return registerSharedCard(P3.makeCard(bushPts, { paper, materials: bushMatA, thickness: 0.07 }));
+          case "bushB": return registerSharedCard(P3.makeCard(bushPts, { paper, materials: bushMatB, thickness: 0.07 }));
+          case "berry": return registerSharedCard(P3.makeCard(bushPts, { paper, materials: berryBushMat, thickness: 0.07 }));
+          case "flowerA": return registerSharedCard(P3.makeCard(flowerPts, { paper, materials: flowerMatA, thickness: 0.07 }));
+          case "flowerB": return registerSharedCard(P3.makeCard(flowerPts, { paper, materials: flowerMatB, thickness: 0.07 }));
+          case "sunflower": return registerSharedCard(P3.makeCard(sunflowerPiece[0], { paper, thickness: 0.06, materials: sunflowerMat }));
+          case "rock": return registerSharedCard(P3.makeCard(rockPiece[0], { paper, thickness: 0.08, materials: rockMat }));
+          case "mushroom": return registerSharedCard(P3.makeCard(mushPiece[0], { paper, thickness: 0.05, materials: mushMat }));
+          case "fence": return registerSharedCard(P3.makeCard(fencePiece[0], { paper, thickness: 0.07, materials: fenceMat }));
+          case "reed": return registerSharedCard(P3.makeCard(reedPiece[0], { paper, thickness: 0.05, materials: reedMat }));
+          case "duck": return registerSharedCard(P3.makeCard(duckPiece[0], { paper, thickness: 0.05, materials: duckMat }));
+          case "cat": return registerSharedCard(makeAnimalCard(catPiece, 0.05, catMat, 1.45));
+          case "dog": return registerSharedCard(makeAnimalCard(dogPiece, 0.05, dogMat, 1.65));
+          case "rabbit": return registerSharedCard(makeAnimalCard(rabbitPiece, 0.05, rabbitMat, 1.35));
+          case "fox": return registerSharedCard(makeAnimalCard(foxPiece, 0.05, foxMat, 1.5));
+          case "sheep": return registerSharedCard(makeAnimalCard(sheepPiece, 0.06, sheepMat, 1.85));
+          case "deer": return registerSharedCard(makeAnimalCard(deerPiece, 0.06, deerMat, 1.5));
           case "boat": return buildBoat3D();
           case "bench": return buildBench3D();
           case "table": return buildTable3D();
@@ -6014,8 +6034,17 @@
       },
     };
 
+    const districtModelFactory = typeof global.createDistrictModelFactory === "function"
+      ? global.createDistrictModelFactory({
+          THREE, P2, P3, paper, printOpts,
+          paintPencilHouseWall, paintPencilRoof,
+          bMat, smMat, addAwning, addChimney, addSignPedestal,
+          plazaKit,
+        })
+      : null;
+
     district3d = typeof global.createDistrictWorld3D === "function"
-      ? global.createDistrictWorld3D({ THREE, paper, scene, world, getAniso: () => customAniso, isMobile, plazaKit })
+      ? global.createDistrictWorld3D({ THREE, paper, scene, getAniso: () => customAniso, isMobile, plazaKit, modelFactory: districtModelFactory })
       : null;
 
     sceneEdits.added.forEach((entry) => {
@@ -7315,7 +7344,7 @@
       const rec = editableProps.get(selectedPropId);
       if (!rec) return;
       if (isGameMode && !isPlazaAdmin && !rec.isUserAdded) {
-        if (edSelTextEl) edSelTextEl.textContent = "🛡️ 核心 NPC 建築與預設景觀不能刪除喔！";
+        if (editorSelText) editorSelText.textContent = "🛡️ 核心 NPC 建築與預設景觀不能刪除喔！";
         return;
       }
       world.remove(rec.group);
@@ -7392,22 +7421,297 @@
       syncPreviewBtn();
       renderEditorPalette();
     };
-    const setEditorDockVisible = (on) => {
+    let distEdTab = "t1";
+    let distArmedBldId = "";
+    let distSelectedKey = "";
+    let distRelocateFromKey = "";
+    let distDraggingKey = "";
+    const edTypeFbEl = containerEl.querySelector("#plazaEdTypingFb");
+    const setEdFeedback = (msg, isErr = false) => {
+      if (!edTypeFbEl) return;
+      edTypeFbEl.textContent = msg || "";
+      edTypeFbEl.classList.toggle("is-err", Boolean(isErr));
+    };
+
+    const getDistrictSnap = () => (district3d?.getLastSnapshot?.() || null);
+    const getDistrictBldById = (snap, id) => (snap?.district?.buildings || []).find((b) => b.id === id) || null;
+
+    const syncDistrictGuides = () => {
+      if (!district3d) return;
+      const inDist = activeWorldView !== "plaza";
+      district3d.setEditMode(editMode && inDist);
+      if (!editMode || !inDist) return;
+      const snap = getDistrictSnap();
+      if (!snap?.district || !snap?.dState) return;
+      const guideMap = {};
+      const gs = Number(snap.district.gridSize || 7);
+      const tMap = snap.district.terrainMap || [];
+      const unlocked = snap.dState.unlockedCells || {};
+      const placed = snap.dState.placed || {};
+
+      for (let r = 0; r < gs; r++) {
+        for (let c = 0; c < gs; c++) {
+          const k = `${r},${c}`;
+          const isUnl = Boolean(unlocked[k]);
+          if (k === distSelectedKey) {
+            guideMap[k] = "selected";
+            continue;
+          }
+          if (distEdTab === "fog" && !isUnl) {
+            const canU = opts.onDistrictCanUnlockFog ? opts.onDistrictCanUnlockFog(activeWorldView, r, c) : false;
+            if (canU) guideMap[k] = "fog";
+            continue;
+          }
+          if (!isUnl) continue;
+          const activePreviewId = distRelocateFromKey ? (placed[distRelocateFromKey]?.buildingId || "") : distArmedBldId;
+          if (!activePreviewId) continue;
+          if (placed[k]?.buildingId && k !== distRelocateFromKey) continue;
+          const terr = tMap[r]?.[c] || "plain";
+          if (terr === "river") { guideMap[k] = "bad"; continue; }
+          if (opts.onDistrictCheckPlacement) {
+            const chk = opts.onDistrictCheckPlacement(activeWorldView, r, c, activePreviewId, distRelocateFromKey || "");
+            guideMap[k] = chk?.ok ? "ok" : (chk?.level === "warn" ? "warn" : "bad");
+          } else {
+            guideMap[k] = "ok";
+          }
+        }
+      }
+      district3d.setPlacementGuideTiles(guideMap);
+      district3d.setSelectedTile(distSelectedKey);
+    };
+
+    const updateDistrictEditorBar = () => {
+      const snap = getDistrictSnap();
+      const placed = distSelectedKey ? snap?.dState?.placed?.[distSelectedKey] : null;
+      const def = placed ? getDistrictBldById(snap, placed.buildingId) : null;
+      const tr = distSelectedKey ? snap?.evalRes?.tileResults?.[distSelectedKey] : null;
+      if (edHideDollsBtn) edHideDollsBtn.style.display = "none";
+      if (edScaleDownBtn) edScaleDownBtn.style.display = "none";
+      if (edScaleUpBtn) edScaleUpBtn.style.display = "none";
+      if (edDeleteBtn) edDeleteBtn.style.display = "none";
+      if (edClearBtn) edClearBtn.style.display = "none";
+      if (edResetBtn) edResetBtn.style.display = "none";
+
+      if (def && placed) {
+        const lv = Math.max(1, Number(tr?.level || placed.level || 1));
+        const coinsPer = tr?.tileCoins ?? def.activeOutput?.coinsPerCycle ?? 0;
+        const vioMsg = tr?.violations?.[0]?.message || "未符合規則";
+        const stTxt = tr?.active ? `🟢 +${coinsPer}🪙` : `⚠️ ${vioMsg}`;
+        if (editorSelText) editorSelText.textContent = `${def.name} Lv.${lv} · ${stTxt}`;
+        if (edDistUpgradeBtn) {
+          edDistUpgradeBtn.style.display = lv < 5 ? "" : "none";
+          edDistUpgradeBtn.textContent = `⭐ 升星 Lv.${lv + 1}`;
+        }
+        if (edDistRelocateBtn) {
+          edDistRelocateBtn.style.display = "";
+          edDistRelocateBtn.textContent = distRelocateFromKey === distSelectedKey ? "✕ 取消搬遷" : "🚜 搬遷";
+        }
+        if (edRotateBtn) edRotateBtn.style.display = "";
+        if (edDistDemolishBtn) edDistDemolishBtn.style.display = "";
+      } else {
+        if (edDistUpgradeBtn) edDistUpgradeBtn.style.display = "none";
+        if (edDistRelocateBtn) edDistRelocateBtn.style.display = "none";
+        if (edRotateBtn) edRotateBtn.style.display = "none";
+        if (edDistDemolishBtn) edDistDemolishBtn.style.display = "none";
+        if (editorSelText) {
+          if (distRelocateFromKey) editorSelText.textContent = "🚜 點選綠色空地完成搬遷（或按取消）";
+          else if (distArmedBldId) {
+            const ad = getDistrictBldById(snap, distArmedBldId);
+            editorSelText.textContent = `🏗️ 放置「${ad?.name || distArmedBldId}」：點綠環地塊建造`;
+          } else if (distEdTab === "fog") editorSelText.textContent = "🌫️ 點選亮藍迷霧雲團即可開墾擴地";
+          else editorSelText.textContent = "👆 點空地建造藍圖・點建築可升星／搬遷／旋轉／拆除";
+        }
+      }
+      syncDistrictGuides();
+    };
+
+    const handleDistrictEditTileClick = (tile) => {
+      if (!tile || activeWorldView === "plaza") return;
+      const snap = getDistrictSnap();
+      if (!snap?.district || !snap?.dState) return;
+      const k = tile.key;
+      const isUnl = Boolean(snap.dState.unlockedCells?.[k]);
+      const placed = snap.dState.placed?.[k];
+
+      // 1) 搬遷目標落點
+      if (distRelocateFromKey && k !== distRelocateFromKey) {
+        if (!isUnl) { setEdFeedback("這格還是迷霧喔，先開墾才能搬遷過去！", true); return; }
+        const [fr, fc] = distRelocateFromKey.split(",").map(Number);
+        const res = opts.onDistrictRelocate?.(activeWorldView, fr, fc, tile.r, tile.c);
+        if (res?.ok) {
+          distRelocateFromKey = "";
+          distSelectedKey = k;
+          setEdFeedback(res.message || "✅ 搬遷完成！");
+        } else {
+          setEdFeedback(res?.error || "無法搬遷至此格", true);
+        }
+        renderEditorPalette();
+        updateDistrictEditorBar();
+        return;
+      }
+
+      // 2) 未解鎖迷霧 → 嘗試開墾
+      if (!isUnl) {
+        const res = opts.onDistrictUnlockFog?.(activeWorldView, tile.r, tile.c);
+        if (res?.ok) {
+          setEdFeedback(res.message || "🌫️ 成功開墾新土地！");
+          renderEditorPalette();
+          updateDistrictEditorBar();
+        } else if (res?.error) {
+          setEdFeedback(res.error, true);
+        }
+        return;
+      }
+
+      // 3) 已有建築 → 選取並顯示 3D 紅框與操作按鈕
+      if (placed?.buildingId) {
+        distArmedBldId = "";
+        distRelocateFromKey = "";
+        distSelectedKey = k;
+        updateDistrictEditorBar();
+        setEdFeedback("已選取建築：可直接拖曳搬遷，或按上方升星／旋轉／拆除。");
+        return;
+      }
+
+      // 4) 空地且已武裝藍圖 → 立即在 3D 實景建造！
+      if (distArmedBldId) {
+        const res = opts.onDistrictBuild?.(activeWorldView, tile.r, tile.c, distArmedBldId);
+        if (res?.ok) {
+          distSelectedKey = k;
+          district3d?.clearArchitectBeacon?.();
+          setEdFeedback(res.message || "✅ 建造完成！");
+        } else {
+          setEdFeedback(res?.error || "此處無法建造該建築", true);
+        }
+        renderEditorPalette();
+        updateDistrictEditorBar();
+        return;
+      }
+
+      distSelectedKey = k;
+      updateDistrictEditorBar();
+    };
+
+    const setEditorDockVisible = (on, extra = null) => {
+      if (on && opts.readOnly) return;
       const next = Boolean(on);
       editMode = next;
       stageEl.classList.toggle("is-editing", next);
       if (editorDockEl) editorDockEl.classList.toggle("is-open", next);
       if (!next) {
         selectProp("");
+        distArmedBldId = "";
+        distSelectedKey = "";
+        distRelocateFromKey = "";
+        distDraggingKey = "";
+        district3d?.setEditMode?.(false);
+        district3d?.clearArchitectBeacon?.();
         if (previewFullDefault) setPreviewFullDefault(false);
         if (typeof opts.onExitEditor === "function") opts.onExitEditor();
       } else {
+        if (activeWorldView !== "plaza") {
+          distSelectedKey = extra?.selectDistrictTileKey || "";
+          distRelocateFromKey = "";
+          district3d?.setEditMode?.(true);
+          updateDistrictEditorBar();
+        } else {
+          if (edHideDollsBtn) edHideDollsBtn.style.display = "";
+          if (edClearBtn) edClearBtn.style.display = (isGameMode && !isPlazaAdmin) ? "none" : "";
+          if (edResetBtn) edResetBtn.style.display = isGameMode ? "none" : "";
+          if (edDistUpgradeBtn) edDistUpgradeBtn.style.display = "none";
+          if (edDistRelocateBtn) edDistRelocateBtn.style.display = "none";
+          if (edDistDemolishBtn) edDistDemolishBtn.style.display = "none";
+          district3d?.setEditMode?.(false);
+          updateEditorUI();
+        }
         renderEditorPalette();
       }
       wake();
     };
 
+    const renderDistrictEditorPalette = () => {
+      const snap = getDistrictSnap();
+      if (!snap?.district || !snap?.dState) return;
+      const dist = snap.district;
+      const dState = snap.dState;
+      const inv = snap.inventory || {};
+      const allBlds = dist.buildings || [];
+      const tabs = [
+        { key: "t1", label: "一階", cnt: allBlds.filter((b) => Number(b.tier || 1) === 1).length },
+        { key: "t2", label: "二階", cnt: allBlds.filter((b) => Number(b.tier || 1) === 2).length },
+        { key: "t3", label: "三階奇觀", cnt: allBlds.filter((b) => Number(b.tier || 1) === 3).length },
+        { key: "fog", label: "🌫️ 開墾迷霧", cnt: Object.keys(dState.unlockedCells || {}).length },
+        { key: "hint", label: "🧭 建築師", cnt: snap.freeHints || 0 },
+      ];
+      if (edTabsEl) {
+        const tabsHtml = tabs.map((t) =>
+          `<button type="button" class="plaza-ed-tab${distEdTab === t.key ? " is-active" : ""}" data-dist-tab="${t.key}">${t.label}${t.key === "fog" ? "" : ` <span>${t.cnt}</span>`}</button>`
+        ).join("");
+        const centerBtnHtml = typeof opts.onOpenTownPlanner === "function"
+          ? `<button type="button" class="plaza-ed-btn" data-open-town-planner="1" title="開啟科技樹、活動、市集與俯視圖">📊 城鎮中心</button>`
+          : "";
+        edTabsEl.innerHTML = tabsHtml + centerBtnHtml;
+      }
+      if (!edPaletteEl) return;
+      if (distEdTab === "fog") {
+        const fc = snap.fogCost;
+        const fogCoins = typeof fc === "object" && fc !== null ? Number(fc.coins || 0) : Number(fc || 0);
+        const fogMats = typeof fc === "object" && fc !== null && fc.mats ? fc.mats : {};
+        const matDefsFog = {};
+        (dist.materials || []).forEach((m) => { if (m?.id) matDefsFog[m.id] = m; });
+        const fogMatParts = Object.entries(fogMats).map(([mid, qty]) => `${matDefsFog[mid]?.icon || "📦"}${matDefsFog[mid]?.name || mid}×${qty}`);
+        const nextFogFree = fogCoins <= 0 && fogMatParts.length === 0;
+        const costLabel = nextFogFree ? "本次免費！" : `本次 ${fogCoins > 0 ? `🪙${fogCoins}` : ""}${fogMatParts.length ? ` ${fogMatParts.join(" ")}` : ""}`.trim();
+        edPaletteEl.innerHTML = `<div class="plaza-ed-dist-note"><span>🌫️ 點擊場景中亮藍色的迷霧雲團即可開墾</span><strong>${costLabel}</strong></div>`;
+        syncDistrictGuides();
+        return;
+      }
+      if (distEdTab === "hint") {
+        const hintOptions = allBlds.filter((b) => {
+          const chk = opts.onDistrictCheckUnlocked ? opts.onDistrictCheckUnlocked(activeWorldView, b.id) : { unlocked: true };
+          return chk?.unlocked;
+        });
+        const freeH = Number(snap.freeHints || 0);
+        edPaletteEl.innerHTML = hintOptions.map((b) => {
+          const img = b.sprite ? `<img src="${b.sprite}" alt="" class="plaza-ed-sprite" loading="lazy" />` : `<span class="plaza-ed-ico">🧭</span>`;
+          const priceTxt = snap.isAdmin ? "免費" : (freeH > 0 ? `免費×${freeH}` : `🪙10`);
+          return `<button type="button" class="plaza-ed-add-btn plaza-ed-dist-card" data-dist-hint="${b.id}" title="在 3D 場景打亮最佳建議位置光柱">${img}<span class="plaza-ed-name">${b.name}</span><span class="plaza-ed-price">${priceTxt}</span></button>`;
+        }).join("") || `<div class="plaza-ed-dist-note"><span>尚未解鎖可提示的藍圖</span></div>`;
+        syncDistrictGuides();
+        return;
+      }
+      const tierNum = distEdTab === "t3" ? 3 : (distEdTab === "t2" ? 2 : 1);
+      const list = allBlds.filter((b) => Number(b.tier || 1) === tierNum);
+      const matDefs = {};
+      (dist.materials || []).forEach((m) => { if (m?.id) matDefs[m.id] = m; });
+      const fmtUnlockReason = (ulk) => {
+        if (!ulk || ulk.unlocked) return "";
+        if (ulk.reason) return ulk.reason;
+        if (Array.isArray(ulk.missing) && ulk.missing.length) return `尚未解鎖：${ulk.missing.join("、")}`;
+        return "尚未解鎖，請先到「📊 城鎮中心 → 科技樹」研究！";
+      };
+      edPaletteEl.innerHTML = list.map((b) => {
+        const ulk = opts.onDistrictCheckUnlocked ? opts.onDistrictCheckUnlocked(activeWorldView, b.id) : { unlocked: true };
+        const isLocked = !ulk?.unlocked;
+        const costObj = b.costMaterials || b.buildCost || {};
+        const costParts = Object.entries(costObj).map(([mid, qty]) => {
+          const ico = matDefs[mid]?.icon || "📦";
+          const have = Number(inv[mid] || 0);
+          const short = !snap.isAdmin && have < qty;
+          return `<span class="plaza-ed-cost-chip${short ? " is-short" : ""}">${ico}${qty}</span>`;
+        });
+        const img = b.sprite ? `<img src="${b.sprite}" alt="" class="plaza-ed-sprite" loading="lazy" />` : `<span class="plaza-ed-ico">🏠</span>`;
+        const isArmed = distArmedBldId === b.id;
+        return `<button type="button" class="plaza-ed-add-btn plaza-ed-dist-card${isArmed ? " is-armed" : ""}${isLocked ? " is-locked" : ""}" data-dist-bld="${b.id}"${isLocked ? ` aria-disabled="true"` : ""} title="${isLocked ? fmtUnlockReason(ulk) : `${b.name}（點選後點 3D 空地建造）`}">${img}<span class="plaza-ed-name">${isLocked ? "🔒 " : ""}${b.name}</span><span class="plaza-ed-cost-row">${isLocked ? `<span class="plaza-ed-rent">未解鎖</span>` : costParts.join("")}</span></button>`;
+      }).join("");
+      syncDistrictGuides();
+    };
+
     const renderEditorPalette = () => {
+      if (activeWorldView !== "plaza") {
+        renderDistrictEditorPalette();
+        return;
+      }
       if (edTabsEl) {
         const tabsHtml = ED_CATS.map((c) => {
           const cnt = Object.values(PROP_CATALOG).filter((d) => d.cat === c.key && !d.hideInPalette).length;
@@ -7485,6 +7789,16 @@
           }
           return;
         }
+        const distTab = e.target.closest("[data-dist-tab]");
+        if (distTab) {
+          e.stopPropagation();
+          distEdTab = distTab.dataset.distTab || "t1";
+          distRelocateFromKey = "";
+          if (distEdTab === "fog" || distEdTab === "hint") distArmedBldId = "";
+          renderEditorPalette();
+          updateDistrictEditorBar();
+          return;
+        }
         const tab = e.target.closest("[data-ed-cat]");
         if (!tab) return;
         e.stopPropagation();
@@ -7514,6 +7828,43 @@
       };
       renderEditorPalette();
       edPaletteEl.addEventListener("click", (e) => {
+        const distBldBtn = e.target.closest("[data-dist-bld]");
+        if (distBldBtn) {
+          e.stopPropagation();
+          const bId = distBldBtn.dataset.distBld;
+          const ulk = opts.onDistrictCheckUnlocked ? opts.onDistrictCheckUnlocked(activeWorldView, bId) : { unlocked: true };
+          if (!ulk?.unlocked) {
+            const miss = Array.isArray(ulk?.missing) && ulk.missing.length ? `尚未解鎖：${ulk.missing.join("、")}` : "";
+            setEdFb(ulk?.reason || miss || "尚未解鎖這棟藍圖，請先到「📊 城鎮中心 → 科技樹」研究！", true);
+            return;
+          }
+          distRelocateFromKey = "";
+          distSelectedKey = "";
+          distArmedBldId = distArmedBldId === bId ? "" : bId;
+          renderEditorPalette();
+          updateDistrictEditorBar();
+          const bDef = getDistrictBldById(getDistrictSnap(), bId);
+          setEdFb(distArmedBldId ? `已選擇「${bDef?.name || bId}」！點選場景中綠環空地即可建造。` : "已取消放置。");
+          return;
+        }
+        const distHintBtn = e.target.closest("[data-dist-hint]");
+        if (distHintBtn) {
+          e.stopPropagation();
+          const bId = distHintBtn.dataset.distHint;
+          const res = opts.onDistrictArchitectHint?.(activeWorldView, bId, "");
+          if (res?.ok && res.hint) {
+            district3d?.showArchitectBeacon?.(res.hint.r, res.hint.c, 15000);
+            distArmedBldId = bId;
+            distEdTab = String(Number(getDistrictBldById(getDistrictSnap(), bId)?.tier || 1) === 3 ? "t3" : (Number(getDistrictBldById(getDistrictSnap(), bId)?.tier || 1) === 2 ? "t2" : "t1"));
+            renderEditorPalette();
+            updateDistrictEditorBar();
+            const cLbl = res.hint.coordLabel || `${["A", "B", "C", "D", "E", "F", "G"][res.hint.c] || res.hint.c + 1}${res.hint.r + 1}`;
+            setEdFb(`🧭 金色光柱已標記建議位置（${cLbl}）！點它即可建造。`);
+          } else {
+            setEdFb(res?.error || "目前找不到合適的建議空地喔！", true);
+          }
+          return;
+        }
         const btn = e.target.closest("[data-add-prop]");
         if (!btn) return;
         e.stopPropagation();
@@ -7637,6 +7988,7 @@
     if (editBtn) {
       editBtn.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (opts.readOnly) return;
         editMode = !editMode;
         if (!editMode) selectedPropId = "";
         updateEditorUI();
@@ -7661,7 +8013,48 @@
     }
     if (edScaleDownBtn) edScaleDownBtn.addEventListener("click", (e) => { e.stopPropagation(); scaleSelectedProp(-0.15); });
     if (edScaleUpBtn) edScaleUpBtn.addEventListener("click", (e) => { e.stopPropagation(); scaleSelectedProp(0.15); });
-    if (edRotateBtn) edRotateBtn.addEventListener("click", (e) => { e.stopPropagation(); rotateSelectedProp(); });
+    if (edDistUpgradeBtn) edDistUpgradeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (activeWorldView === "plaza" || !distSelectedKey) return;
+      const [r, c] = distSelectedKey.split(",").map(Number);
+      const res = opts.onDistrictUpgrade?.(activeWorldView, r, c);
+      if (res?.ok) setEdFeedback(res.message || "⭐ 升星成功！");
+      else setEdFeedback(res?.error || "升星條件不足", true);
+      renderEditorPalette();
+      updateDistrictEditorBar();
+    });
+    if (edDistRelocateBtn) edDistRelocateBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (activeWorldView === "plaza" || !distSelectedKey) return;
+      distRelocateFromKey = distRelocateFromKey === distSelectedKey ? "" : distSelectedKey;
+      updateDistrictEditorBar();
+    });
+    if (edDistDemolishBtn) edDistDemolishBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (activeWorldView === "plaza" || !distSelectedKey) return;
+      const [r, c] = distSelectedKey.split(",").map(Number);
+      const res = await opts.onDistrictDemolish?.(activeWorldView, r, c);
+      if (res?.ok) {
+        distSelectedKey = "";
+        distRelocateFromKey = "";
+        setEdFeedback(res.message || "🧱 已拆除並退還 50% 原料！");
+      } else if (res?.error) {
+        setEdFeedback(res.error, true);
+      }
+      renderEditorPalette();
+      updateDistrictEditorBar();
+    });
+    if (edRotateBtn) edRotateBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (activeWorldView !== "plaza" && distSelectedKey) {
+        const nextYaw = district3d?.rotateBuildingVisual?.(distSelectedKey, Math.PI / 4) ?? 0;
+        opts.onDistrictRotate?.(activeWorldView, distSelectedKey, nextYaw);
+        setEdFeedback("↻ 已旋轉建築朝向！");
+        wake();
+        return;
+      }
+      rotateSelectedProp();
+    });
     if (edDeleteBtn) edDeleteBtn.addEventListener("click", (e) => { e.stopPropagation(); deleteSelectedProp(); });
     if (edResetBtn) {
       edResetBtn.addEventListener("click", async (e) => {
@@ -7726,17 +8119,6 @@
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(propPickables, false);
       return hits.length > 0 && hits[0].object.userData.propId ? hits[0].object.userData.propId : "";
-    };
-
-    const pickSignpostAtPointer = (clientX, clientY) => {
-      if (!district3d || editMode) return null;
-      const rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return null;
-      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects(district3d.getActiveSignpostHitMeshes(), false);
-      return hits.length > 0 ? hits[0].object : null;
     };
 
     const pickAtPointer = (clientX, clientY) => {
@@ -7838,7 +8220,19 @@
       if (performance.now() - lastTouchInteractionMs < 500) return;
       if (e.button === 1) { e.preventDefault(); dragMode = "pan"; dragMoved = false; lastPx = e.clientX; lastPy = e.clientY; stageEl.classList.add("is-panning"); return; }
       if (e.target.closest(".plaza-top-actions, .plaza-hud-bar, .plaza-editor-dock")) return;
-      if (editMode && e.button === 0 && selectedPropId) {
+      if (editMode && activeWorldView !== "plaza" && e.button === 0 && distSelectedKey) {
+        const gHit = raycastGround(e.clientX, e.clientY);
+        const tile = district3d?.pickTileFromWorldPoint(gHit);
+        if (tile && tile.key === distSelectedKey && district3d?.getBuildingGroupByKey?.(tile.key)) {
+          distDraggingKey = tile.key;
+          dragMode = "move_dist_bld";
+          dragMoved = false;
+          lastPx = e.clientX; lastPy = e.clientY;
+          stageEl.classList.add("is-dragging");
+          return;
+        }
+      }
+      if (editMode && activeWorldView === "plaza" && e.button === 0 && selectedPropId) {
         const hitPropId = pickPropAtPointer(e.clientX, e.clientY);
         if (hitPropId && hitPropId === selectedPropId) {
           draggingPropId = hitPropId;
@@ -7878,6 +8272,23 @@
     };
     const onMouseMove = (e) => {
       if (performance.now() - lastTouchInteractionMs < 500) return;
+      if (dragMode === "move_dist_bld" && distDraggingKey) {
+        const dx = e.clientX - lastPx, dy = e.clientY - lastPy;
+        if (Math.hypot(dx, dy) > 4) dragMoved = true;
+        lastPx = e.clientX; lastPy = e.clientY;
+        if (dragMoved) {
+          const hit = raycastGround(e.clientX, e.clientY);
+          const snap = getDistrictSnap();
+          const t = hit ? district3d?.worldToTile(hit.x, hit.z) : null;
+          let okDrop = Boolean(t && t.key !== distDraggingKey && snap?.dState?.unlockedCells?.[t.key] && !snap?.dState?.placed?.[t.key]?.buildingId && (snap?.district?.terrainMap?.[t.r]?.[t.c] !== "river"));
+          if (okDrop && opts.onDistrictCheckPlacement) {
+            const bId = snap?.dState?.placed?.[distDraggingKey]?.buildingId || "";
+            if (bId) okDrop = Boolean(opts.onDistrictCheckPlacement(activeWorldView, t.r, t.c, bId, distDraggingKey)?.ok);
+          }
+          if (hit) district3d?.setDragPreviewPos?.(hit.x, hit.z, okDrop);
+        }
+        return;
+      }
       if (dragMode === "move_prop" && draggingPropId) {
         const dx = e.clientX - lastPx, dy = e.clientY - lastPy;
         if (Math.hypot(dx, dy) > 3) dragMoved = true;
@@ -7936,20 +8347,12 @@
         return;
       }
       if (e.target.closest("button") || !stageEl.contains(e.target) || opts.isPaused?.()) {
-        district3d?.setHoverSignpostMesh(null);
         district3d?.setHoverWorldPoint(null);
         return;
       }
       const nowPick = performance.now();
       if (nowPick - lastHoverPickMs < 48) return;
       lastHoverPickMs = nowPick;
-      const hitSignMesh = pickSignpostAtPointer(e.clientX, e.clientY);
-      district3d?.setHoverSignpostMesh(hitSignMesh);
-      if (hitSignMesh) {
-        district3d?.setHoverWorldPoint(null);
-        canvas.style.cursor = "pointer";
-        return;
-      }
       if (activeWorldView !== "plaza") {
         const gHit = raycastGround(e.clientX, e.clientY);
         const hTile = district3d?.setHoverWorldPoint(gHit);
@@ -7965,6 +8368,31 @@
       if (!dragMode) return;
       const prevMode = dragMode; dragMode = null;
       stageEl.classList.remove("is-dragging", "is-panning");
+      if (prevMode === "move_dist_bld") {
+        district3d?.clearDragPreview?.();
+        const fromKey = distDraggingKey;
+        distDraggingKey = "";
+        if (fromKey && dragMoved) {
+          const hit = raycastGround(e.clientX, e.clientY);
+          const tile = district3d?.pickTileFromWorldPoint(hit);
+          if (tile && tile.key !== fromKey) {
+            const [fr, fc] = fromKey.split(",").map(Number);
+            const res = opts.onDistrictRelocate?.(activeWorldView, fr, fc, tile.r, tile.c);
+            if (res?.ok) {
+              distSelectedKey = tile.key;
+              setEdFeedback(res.message || "✅ 已拖曳搬遷完成！");
+            } else {
+              setEdFeedback(res?.error || "無法搬遷到該格", true);
+            }
+            renderEditorPalette();
+            updateDistrictEditorBar();
+          }
+        } else if (fromKey && !dragMoved) {
+          const [r, c] = fromKey.split(",").map(Number);
+          handleDistrictEditTileClick({ r, c, key: fromKey });
+        }
+        return;
+      }
       if (prevMode === "move_prop") {
         if (draggingPropId && dragMoved) {
           const rec = editableProps.get(draggingPropId);
@@ -7978,22 +8406,19 @@
         return;
       }
       if (prevMode === "pan" && !dragMoved && !e.target.closest("button")) {
-        if (!editMode) {
-          const hitSign = pickSignpostAtPointer(e.clientX, e.clientY);
-          if (hitSign?.userData?.signpostSide) {
-            opts.onSignpostClick?.(hitSign.userData.signpostSide);
+        if (activeWorldView !== "plaza") {
+          const gHit = raycastGround(e.clientX, e.clientY);
+          const tile = district3d?.pickTileFromWorldPoint(gHit);
+          if (tile) {
+            if (editMode) handleDistrictEditTileClick(tile);
+            else opts.onDistrictTileClick?.(tile, activeWorldView);
             return;
           }
-          if (activeWorldView !== "plaza") {
-            const gHit = raycastGround(e.clientX, e.clientY);
-            const tile = district3d?.pickTileFromWorldPoint(gHit);
-            if (tile) {
-              opts.onDistrictTileClick?.(tile, activeWorldView);
-              return;
-            }
-          }
         }
-        if (editMode) selectProp("");
+        if (editMode) {
+          if (activeWorldView !== "plaza") { distSelectedKey = ""; updateDistrictEditorBar(); }
+          else selectProp("");
+        }
         if (pinnedIdx >= 0) { pinnedIdx = -1; hoveredIdx = -1; updateSelectedSummonBtn(-1); syncHighlight(-1); }
       }
     };
@@ -8004,7 +8429,18 @@
     const onTouchStart = (e) => {
       lastTouchInteractionMs = performance.now();
       if (e.target.closest(".plaza-top-actions, .plaza-hud-bar, .plaza-editor-dock")) return;
-      if (e.touches.length === 1 && editMode) {
+      if (e.touches.length === 1 && editMode && activeWorldView !== "plaza" && distSelectedKey) {
+        const t = e.touches[0];
+        const gHit = raycastGround(t.clientX, t.clientY);
+        const tile = district3d?.pickTileFromWorldPoint(gHit);
+        if (tile && tile.key === distSelectedKey && district3d?.getBuildingGroupByKey?.(tile.key)) {
+          distDraggingKey = tile.key;
+          touchState = { mode: "move_dist_bld", moved: false, lx: t.clientX, ly: t.clientY };
+          dragMode = "move_dist_bld"; dragMoved = false;
+          return;
+        }
+      }
+      if (e.touches.length === 1 && editMode && activeWorldView === "plaza") {
         const t = e.touches[0];
         const hitPropId = pickPropAtPointer(t.clientX, t.clientY);
         const nowTap = performance.now();
@@ -8044,7 +8480,23 @@
     const onTouchMove = (e) => {
       if (!touchState) return;
       e.preventDefault();
-      if (e.touches.length === 1 && touchState.mode === "move_prop" && draggingPropId) {
+      if (e.touches.length === 1 && touchState.mode === "move_dist_bld" && distDraggingKey) {
+        const t = e.touches[0];
+        const dx = t.clientX - touchState.lx, dy = t.clientY - touchState.ly;
+        if (Math.hypot(dx, dy) > 5) { touchState.moved = true; dragMoved = true; }
+        touchState.lx = t.clientX; touchState.ly = t.clientY;
+        if (dragMoved) {
+          const hit = raycastGround(t.clientX, t.clientY);
+          const snap = getDistrictSnap();
+          const tile = hit ? district3d?.worldToTile(hit.x, hit.z) : null;
+          let okDrop = Boolean(tile && tile.key !== distDraggingKey && snap?.dState?.unlockedCells?.[tile.key] && !snap?.dState?.placed?.[tile.key]?.buildingId && (snap?.district?.terrainMap?.[tile.r]?.[tile.c] !== "river"));
+          if (okDrop && opts.onDistrictCheckPlacement) {
+            const bId = snap?.dState?.placed?.[distDraggingKey]?.buildingId || "";
+            if (bId) okDrop = Boolean(opts.onDistrictCheckPlacement(activeWorldView, tile.r, tile.c, bId, distDraggingKey)?.ok);
+          }
+          if (hit) district3d?.setDragPreviewPos?.(hit.x, hit.z, okDrop);
+        }
+      } else if (e.touches.length === 1 && touchState.mode === "move_prop" && draggingPropId) {
         const t = e.touches[0];
         const dx = t.clientX - touchState.lx, dy = t.clientY - touchState.ly;
         if (Math.hypot(dx, dy) > 4) { touchState.moved = true; dragMoved = true; }
@@ -8093,7 +8545,31 @@
     const onTouchEnd = (e) => {
       lastTouchInteractionMs = performance.now();
       if (!touchState) return;
-      if (touchState.mode === "move_prop") {
+      if (touchState.mode === "move_dist_bld") {
+        district3d?.clearDragPreview?.();
+        const fromKey = distDraggingKey;
+        distDraggingKey = "";
+        if (fromKey && dragMoved && e.changedTouches.length === 1) {
+          const ct = e.changedTouches[0];
+          const hit = raycastGround(ct.clientX, ct.clientY);
+          const tile = district3d?.pickTileFromWorldPoint(hit);
+          if (tile && tile.key !== fromKey) {
+            const [fr, fc] = fromKey.split(",").map(Number);
+            const res = opts.onDistrictRelocate?.(activeWorldView, fr, fc, tile.r, tile.c);
+            if (res?.ok) {
+              distSelectedKey = tile.key;
+              setEdFeedback(res.message || "✅ 已拖曳搬遷完成！");
+            } else {
+              setEdFeedback(res?.error || "無法搬遷到該格", true);
+            }
+            renderEditorPalette();
+            updateDistrictEditorBar();
+          }
+        } else if (fromKey && !dragMoved) {
+          const [r, c] = fromKey.split(",").map(Number);
+          handleDistrictEditTileClick({ r, c, key: fromKey });
+        }
+      } else if (touchState.mode === "move_prop") {
         if (draggingPropId && dragMoved) {
           const rec = editableProps.get(draggingPropId);
           if (rec) movePropTo(draggingPropId, rec.x, rec.z, true);
@@ -8102,22 +8578,19 @@
       } else if (touchState.mode === "move_doll") {
         finishDollDrag("move_doll");
       } else if (touchState.mode === "pan" && !touchState.moved && e.changedTouches.length === 1) {
-        if (!editMode) {
-          const ct = e.changedTouches[0];
-          const hitSign = pickSignpostAtPointer(ct.clientX, ct.clientY);
-          if (hitSign?.userData?.signpostSide) {
-            opts.onSignpostClick?.(hitSign.userData.signpostSide);
+        const ct = e.changedTouches[0];
+        if (activeWorldView !== "plaza") {
+          const gHit = raycastGround(ct.clientX, ct.clientY);
+          const tile = district3d?.pickTileFromWorldPoint(gHit);
+          if (tile) {
+            if (editMode) handleDistrictEditTileClick(tile);
+            else opts.onDistrictTileClick?.(tile, activeWorldView);
             if (e.touches.length === 0) { touchState = null; dragMode = null; }
             return;
           }
-          if (activeWorldView !== "plaza") {
-            const gHit = raycastGround(ct.clientX, ct.clientY);
-            const tile = district3d?.pickTileFromWorldPoint(gHit);
-            if (tile) {
-              opts.onDistrictTileClick?.(tile, activeWorldView);
-              if (e.touches.length === 0) { touchState = null; dragMode = null; }
-              return;
-            }
+          if (editMode) {
+            distSelectedKey = "";
+            updateDistrictEditorBar();
           }
         }
         if (pinnedIdx >= 0) { pinnedIdx = -1; hoveredIdx = -1; updateSelectedSummonBtn(-1); syncHighlight(-1); }
@@ -8125,7 +8598,6 @@
       if (e.touches.length === 0) { touchState = null; dragMode = null; }
     };
     const onStageLeave = () => {
-      district3d?.setHoverSignpostMesh(null);
       district3d?.setHoverWorldPoint(null);
       if (pinnedIdx < 0 && hoveredIdx >= 0) { hoveredIdx = -1; syncHighlight(-1); }
     };
@@ -13817,7 +14289,7 @@
       wake();
     };
 
-    const setWorldView = (viewId = "plaza", snapshot = null, signpostTargets = null) => {
+    const setWorldView = (viewId = "plaza", snapshot = null) => {
       if (!district3d) return false;
       const nextView = viewId || "plaza";
       if (nextView !== "plaza" && !snapshot) return false;
@@ -13835,7 +14307,6 @@
         savedPlazaPlayerPos = { x: myDoll.root.position.x, y: myDoll.root.position.y, z: myDoll.root.position.z };
       }
       activeWorldView = nextView;
-      if (signpostTargets) district3d.setSignpostTargets(signpostTargets);
       const res = district3d.setActiveView(nextView, snapshot);
       if (res.inDistrict) {
         world.visible = false;
@@ -13874,20 +14345,24 @@
       return true;
     };
 
-    const updateSignpostTargets = (targets) => {
-      if (!district3d || !targets) return;
-      district3d.setSignpostTargets(targets);
-      wake();
-    };
-
     const refreshDistrict3DSnapshot = (snapshot) => {
       if (!district3d || !snapshot) return;
       district3d.refreshSnapshot(snapshot);
+      if (editMode && activeWorldView !== "plaza") {
+        syncDistrictGuides();
+      }
       wake();
     };
 
     const getActiveWorldView = () => activeWorldView;
-    const getActiveSignpostPositions = () => (district3d ? district3d.getActiveSignpostPositions() : null);
+    const showDistrictArchitectBeacon = (r, c, ms = 12000) => {
+      district3d?.showArchitectBeacon?.(r, c, ms);
+      wake();
+    };
+    const clearDistrictArchitectBeacon = () => {
+      district3d?.clearArchitectBeacon?.();
+      wake();
+    };
     const getDistrictTileAtPlayer = () => {
       if (!district3d || activeWorldView === "plaza") return null;
       const myDoll = myIndex >= 0 ? dolls[myIndex] : null;
@@ -13909,9 +14384,10 @@
       triggerPrincipalPatrol, resolvePrincipalPatrol,
       getNightVisionState, activateAlienGuideLight,
       captureTrainSprite, getActiveTrainId: () => getTrainVariant()?.id || "enoden",
-      // 3D Left/Right Signposts & Knowledge District World View API
-      setWorldView, updateSignpostTargets, refreshDistrict3DSnapshot,
-      getActiveWorldView, getActiveSignpostPositions, getDistrictTileAtPlayer,
+      // True 3D Knowledge District World View API (no 3D signposts)
+      setWorldView, refreshDistrict3DSnapshot,
+      getActiveWorldView, getDistrictTileAtPlayer,
+      showDistrictArchitectBeacon, clearDistrictArchitectBeacon,
     };
     return _activeInstance;
   }

@@ -178,7 +178,7 @@ export function renderHudTownPill() {
   const left = Math.max(0, DAILY_BOOST_ROUNDS - (te?.dailyBoost?.used || 0));
   const tax = evalRes?.totalCoinsPerCycle || 0;
   const boostTag = left > 0 ? `<span class="tt-tp-hud-boost">🔥×2(${left})</span>` : "";
-  btn.innerHTML = `🏗️ 知識城鎮 <span class="tt-tp-hud-tax">+${tax}🪙/回</span>${boostTag}`;
+  btn.innerHTML = `📊 城鎮中心 <span class="tt-tp-hud-tax">+${tax}🪙/回</span>${boostTag}`;
 }
 
 function setPlannerFeedback(msg, isErr = false) {
@@ -346,7 +346,7 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
 
   const tabsEl = document.getElementById("townPlannerTabs");
   const tabs = [
-    { id: "grid", label: `🗺️ 城鎮格線${evalRes.inactiveCount > 0 ? ` (${evalRes.inactiveCount}⚠️)` : ""}` },
+    { id: "grid", label: `🗺️ 俯視圖${evalRes.inactiveCount > 0 ? ` (${evalRes.inactiveCount}⚠️)` : ""}` },
     { id: "techtree", label: "🌳 科技樹" },
     { id: "worldmap", label: "🌍 世界地圖" },
     { id: "events", label: "⛵ 商船活動" },

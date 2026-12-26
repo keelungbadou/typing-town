@@ -84,8 +84,19 @@ import {
   syncUnlockedTitles,
   pickHarvestMaterialPrompt,
   settleTypingHarvestAndTaxCycle,
+  checkBuildingUnlocked,
+  buildOnDistrictCell,
+  upgradeBuildingStar,
+  getFogUnlockCost,
+  canUnlockFogCell,
+  unlockFogCell,
+  relocateDistrictBuilding,
+  demolishDistrictBuilding,
+  requestArchitectHint,
+  RELOCATE_FEE_COINS,
+  DEMOLISH_FEE_COINS,
 } from "./town_economy.js";
-import { getBuildingMap, getTerrainAt } from "./rule_evaluator.js";
+import { getBuildingMap, getTerrainAt, previewPlacementRuleCheck } from "./rule_evaluator.js";
 import {
   initTownPlannerUI,
   openTownPlannerModal,
@@ -147,9 +158,7 @@ let nearestZone = null;
 let nearestFarmPlot = null;
 let nearestRentProp = null;
 let active3DWorldView = "plaza";
-let nearestSignpostSide = "";
 let nearestDistrictTile = null;
-let signpostMarkerEls = { left: null, right: null };
 let worldCurtainTimer = 0;
 let worldCurtainHideTimer = 0;
 let activeRentProp = null;
@@ -1851,8 +1860,8 @@ function syncVisitBannerText() {
       : `👀 正在觀摩「${nm}」的知識分鎮（點選地塊看看同學的學科佈局！）`;
   } else {
     el.textContent = isTouchDevice
-      ? `👀 參觀中：${nm}（可幫種田・左右路牌逛分鎮）`
-      : `👀 正在參觀「${nm}」的小鎮（可幫種田，或點左右木頭路牌參觀同學的知識分鎮！）`;
+      ? `👀 參觀中：${nm}（可幫種田・上方切換分鎮）`
+      : `👀 正在參觀「${nm}」的小鎮（可幫種田，或用上方按鈕參觀同學的知識分鎮！）`;
   }
 }
 
@@ -1881,6 +1890,64 @@ function playWorldSwitchCurtain(stop) {
   }, 340);
 }
 
+function getEnrichedDistrictSnapshot(targetProf, districtId, { readOnly = false } = {}) {
+  const snap = buildDistrict3DSnapshot(targetProf, districtId, { readOnly });
+  if (!snap) return null;
+  const te = targetProf?.townEngine || null;
+  const isAdmin = !readOnly && targetProf?.role === "admin";
+  return {
+    ...snap,
+    inventory: te?.materials || {},
+    freeHints: Number(te?.freeHints || 0),
+    fogCost: isAdmin ? { coins: 0, mats: {} } : getFogUnlockCost(snap.district, snap.dState),
+    isAdmin,
+  };
+}
+
+function renderTownSwitcherBar() {
+  const wrap = $("townSwitcherBar");
+  if (!wrap || !profile) return;
+  const isVisiting = Boolean(visitingPlayer);
+  const targetProf = isVisiting ? visitingPlayer : profile;
+  const curTargets = getWorldSwitchTargets(targetProf, active3DWorldView, { readOnly: isVisiting });
+  const stopById = {};
+  (curTargets?.stops || []).forEach((s) => { if (s?.viewId) stopById[s.viewId] = s; });
+
+  const labels = {
+    plaza: "🏡 主小鎮",
+    science_ecosystem_v1: "🌿 生態鎮",
+    english_harbor_v1: "⚓ 英語港",
+    math_geometry_v1: "📐 數學城",
+  };
+  wrap.querySelectorAll(".tt-town-pill").forEach((btn) => {
+    const vid = btn.getAttribute("data-town-view") || "plaza";
+    const stop = stopById[vid];
+    const isAct = active3DWorldView === vid;
+    const isLocked = vid !== "plaza" && stop && !stop.unlocked;
+    const baseLabel = labels[vid] || vid;
+    btn.textContent = isLocked ? `🔒 ${baseLabel.split(" ").slice(1).join(" ")}` : baseLabel;
+    btn.classList.toggle("is-active", isAct);
+    btn.classList.toggle("is-locked", Boolean(isLocked));
+    btn.classList.toggle("hidden", Boolean(isVisiting && isLocked));
+    btn.setAttribute("aria-pressed", String(isAct));
+    btn.title = isLocked ? `尚未開拓（${stop?.reqText || "至世界地圖購票"}）` : baseLabel;
+  });
+
+  const sel = $("townSwitcherSelect");
+  if (sel) {
+    Array.from(sel.options).forEach((opt) => {
+      const vid = opt.value;
+      const stop = stopById[vid];
+      const isLocked = vid !== "plaza" && stop && !stop.unlocked;
+      const baseLabel = labels[vid] || vid;
+      opt.textContent = isLocked ? `🔒 ${baseLabel.split(" ").slice(1).join(" ")}` : baseLabel;
+      opt.hidden = Boolean(isVisiting && isLocked);
+      opt.disabled = Boolean(isVisiting && isLocked);
+    });
+    sel.value = active3DWorldView;
+  }
+}
+
 function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
   if (!profile) return false;
   const isVisiting = Boolean(visitingPlayer);
@@ -1892,6 +1959,7 @@ function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
     const stop = curTargets.stops.find((s) => s.viewId === switchTo);
     if (!stop) return false;
     if (!stop.unlocked) {
+      renderTownSwitcherBar();
       if (!isVisiting) {
         openPlannerGuarded("worldmap");
         showToast(`🔒 尚未開拓「${stop.name}」（${stop.reqText}），可在世界地圖購票開拓！`, 3600);
@@ -1904,7 +1972,6 @@ function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
     nearestZone = null;
     nearestFarmPlot = null;
     nearestRentProp = null;
-    nearestSignpostSide = "";
     nearestDistrictTile = null;
     if (!silent) closeAllFloatingPanels();
     hideRichTooltip();
@@ -1916,41 +1983,19 @@ function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
         saveProfile(profile).catch(() => {});
       }
     }
-    const nextTargets = getWorldSwitchTargets(targetProf, active3DWorldView, { readOnly: isVisiting });
     const snapshot = active3DWorldView !== "plaza"
-      ? buildDistrict3DSnapshot(targetProf, active3DWorldView, { readOnly: isVisiting })
+      ? getEnrichedDistrictSnapshot(targetProf, active3DWorldView, { readOnly: isVisiting })
       : null;
     if (active3DWorldView !== "plaza" && !snapshot) {
       active3DWorldView = "plaza";
+      renderTownSwitcherBar();
       showToast("⏳ 知識分鎮資料仍在載入中，請稍候再試！", 2400);
       return false;
     }
     if (!silent) playWorldSwitchCurtain(stop);
-    plaza?.setWorldView?.(active3DWorldView, snapshot, nextTargets);
-
-    const bar = $("districtViewBar");
-    if (bar) {
-      bar.classList.toggle("hidden", active3DWorldView === "plaza");
-      bar.classList.toggle("is-visiting", isVisiting);
-    }
-    if (active3DWorldView !== "plaza") {
-      if ($("distViewTitle")) {
-        $("distViewTitle").textContent = isVisiting
-          ? `${stop.icon} ${stop.name}・參觀`
-          : `${stop.icon} ${stop.name}`;
-      }
-    }
+    plaza?.setWorldView?.(active3DWorldView, snapshot);
+    renderTownSwitcherBar();
     if (isVisiting) syncVisitBannerText();
-    if ($("btnDistPrev") && nextTargets.prev) {
-      const pTxt = `前往左側：${nextTargets.prev.icon} ${nextTargets.prev.name}`;
-      $("btnDistPrev").title = pTxt;
-      $("btnDistPrev").setAttribute("aria-label", pTxt);
-    }
-    if ($("btnDistNext") && nextTargets.next) {
-      const nTxt = `前往右側：${nextTargets.next.icon} ${nextTargets.next.name}`;
-      $("btnDistNext").title = nTxt;
-      $("btnDistNext").setAttribute("aria-label", nTxt);
-    }
     $("buildingMarkersLayer")?.classList.toggle("hidden", isVisiting || active3DWorldView !== "plaza");
     if (active3DWorldView !== "plaza") {
       farmMarkerEl?.classList.add("hidden");
@@ -1961,37 +2006,12 @@ function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
     return true;
   }
 
-  const curTargets = getWorldSwitchTargets(targetProf, active3DWorldView, { readOnly: isVisiting });
-  plaza?.updateSignpostTargets?.(curTargets);
+  renderTownSwitcherBar();
   if (active3DWorldView !== "plaza") {
-    const snapshot = buildDistrict3DSnapshot(targetProf, active3DWorldView, { readOnly: isVisiting });
+    const snapshot = getEnrichedDistrictSnapshot(targetProf, active3DWorldView, { readOnly: isVisiting });
     if (snapshot) plaza?.refreshDistrict3DSnapshot?.(snapshot);
-    if ($("btnDistPrev") && curTargets.prev) {
-      const pTxt = `前往左側：${curTargets.prev.icon} ${curTargets.prev.name}`;
-      $("btnDistPrev").title = pTxt;
-      $("btnDistPrev").setAttribute("aria-label", pTxt);
-    }
-    if ($("btnDistNext") && curTargets.next) {
-      const nTxt = `前往右側：${curTargets.next.icon} ${curTargets.next.name}`;
-      $("btnDistNext").title = nTxt;
-      $("btnDistNext").setAttribute("aria-label", nTxt);
-    }
   }
   return true;
-}
-
-function handleSignpostTrigger(side) {
-  if (!profile || !plaza || panelOpen || previewFullTownOn || isPlazaEditing() || !isAnyModalClosed()) return;
-  const isVisiting = Boolean(visitingPlayer);
-  const targetProf = isVisiting ? visitingPlayer : profile;
-  const targets = getWorldSwitchTargets(targetProf, active3DWorldView, { readOnly: isVisiting });
-  const chosen = side === "left" ? targets.prev : targets.next;
-  if (!chosen) return;
-  if (chosen.viewId === active3DWorldView) {
-    showToast("📍 同學目前只有開放這個區域喔！", 2200);
-    return;
-  }
-  sync3DSignpostsAndView({ switchTo: chosen.viewId });
 }
 
 function handleDistrict3DTileInteract(tile, districtId) {
@@ -1999,7 +2019,7 @@ function handleDistrict3DTileInteract(tile, districtId) {
   const did = districtId || active3DWorldView;
   if (!did || did === "plaza") return;
   if (visitingPlayer) {
-    const snap = buildDistrict3DSnapshot(visitingPlayer, did, { readOnly: true });
+    const snap = getEnrichedDistrictSnapshot(visitingPlayer, did, { readOnly: true });
     if (!snap) return;
     const k = tile.key;
     const ownerName = visitingPlayer.displayName || "同學";
@@ -2026,25 +2046,35 @@ function handleDistrict3DTileInteract(tile, districtId) {
       if (tMeta.rare) {
         showToast(`✨ 這裡是${ownerName}的稀有「${tMeta.icon || "💎"} ${tMeta.name}」（${tMeta.desc || "能為建築帶來特別加成"}）！`, 3400);
       } else {
-        showToast(`👀 這裡是${ownerName}的「${tMeta.icon || "🌿"} ${tMeta.name || "平地"}」空地（第 ${tile.r + 1} 列第 ${tile.c + 1} 欄）`, 2600);
+        const cName = did === "math_geometry_v1"
+          ? `${["A", "B", "C", "D", "E", "F", "G"][tile.c] || tile.c + 1}${tile.r + 1}`
+          : `第 ${tile.r + 1} 列第 ${tile.c + 1} 欄`;
+        showToast(`👀 這裡是${ownerName}的「${tMeta.icon || "🌿"} ${tMeta.name || "平地"}」空地（${cName}）`, 2600);
       }
     }
     return;
   }
   const te = ensureTownEngineDefaults(profile);
   if (te) te.activeDistrictId = did;
-  openPlannerGuarded("grid", { selectCellKey: tile.key });
+  const snap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+  const k = tile.key;
+  const placed = snap?.dState?.placed?.[k];
+  const tr = snap?.evalRes?.tileResults?.[k];
+  const bMap = snap?.district ? getBuildingMap(snap.district) : {};
+  if (placed?.buildingId && tr?.active && bMap[placed.buildingId]) {
+    const bDef = bMap[placed.buildingId];
+    const lv = Math.max(1, Number(tr.level || placed.level || 1));
+    showToast(`🌟 ${bDef.name} ★Lv.${lv}（每回 +${tr.tileCoins || 0}🪙）・按選單「🏠 佈置」即可在 3D 實景調整！`, 3000);
+    return;
+  }
+  plaza?.setEditorDockVisible?.(true, { selectDistrictTileKey: tile.key });
 }
 
 async function mountTown(visitTown = null) {
   active3DWorldView = "plaza";
-  nearestSignpostSide = "";
   nearestDistrictTile = null;
   hideRichTooltip();
-  $("districtViewBar")?.classList.add("hidden");
   $("buildingMarkersLayer")?.classList.toggle("hidden", Boolean(visitTown));
-  signpostMarkerEls.left?.classList.add("hidden");
-  signpostMarkerEls.right?.classList.add("hidden");
   if (typeof window.mountPapercraftMiiPlaza !== "function") {
     showToast("找不到 papercraft_plaza.js");
     return;
@@ -2140,8 +2170,130 @@ async function mountTown(visitTown = null) {
     keepOnlyCoreBuildings: keepOnlyCore,
     hideRentBuildingsInEditor: true,
     onOpenTownPlanner: isVisiting ? null : () => openPlannerGuarded("grid"),
-    onSignpostClick: (side) => handleSignpostTrigger(side),
     onDistrictTileClick: (tile, did) => handleDistrict3DTileInteract(tile, did),
+    onDistrictCheckUnlocked: (did, bldId) => {
+      if (isVisiting) return { unlocked: false, reason: "參觀模式無法建造" };
+      const dist = getDistrictExact(did);
+      const def = dist?.buildings?.find((b) => b.id === bldId);
+      if (!dist || !def) return { unlocked: false, reason: "找不到建築資料" };
+      return checkBuildingUnlocked(profile, dist, def);
+    },
+    onDistrictCanUnlockFog: (did, r, c) => {
+      if (isVisiting) return false;
+      const snap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+      return snap ? canUnlockFogCell(snap.district, snap.dState, r, c, profile.role === "admin") : false;
+    },
+    onDistrictCheckPlacement: (did, r, c, bldId, excludeKey = "") => {
+      const snap = getEnrichedDistrictSnapshot(profile, did, { readOnly: isVisiting });
+      if (!snap) return { ok: false, level: "bad" };
+      return previewPlacementRuleCheck(snap.district, snap.dState.placed, r, c, bldId, snap.dState.unlockedCells, excludeKey);
+    },
+    onDistrictBuild: (did, r, c, bldId) => {
+      if (isVisiting) return { ok: false, error: "參觀模式無法建造" };
+      const te = ensureTownEngineDefaults(profile);
+      if (te) te.activeDistrictId = did;
+      const res = buildOnDistrictCell(profile, r, c, bldId);
+      if (res?.ok) {
+        saveProfile(profile).catch(() => {});
+        renderHud();
+        renderHudTownPill();
+        const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+        if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
+        showToast(res.message || "✅ 建造完成！", 2600);
+      }
+      return res;
+    },
+    onDistrictUpgrade: (did, r, c) => {
+      if (isVisiting) return { ok: false, error: "參觀模式無法升星" };
+      const te = ensureTownEngineDefaults(profile);
+      if (te) te.activeDistrictId = did;
+      const res = upgradeBuildingStar(profile, r, c);
+      if (res?.ok) {
+        saveProfile(profile).catch(() => {});
+        renderHud();
+        renderHudTownPill();
+        const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+        if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
+        showToast(res.message || "⭐ 升星成功！", 2600);
+      }
+      return res;
+    },
+    onDistrictRelocate: (did, fromR, fromC, toR, toC) => {
+      if (isVisiting) return { ok: false, error: "參觀模式無法搬遷" };
+      const te = ensureTownEngineDefaults(profile);
+      if (te) te.activeDistrictId = did;
+      const res = relocateDistrictBuilding(profile, fromR, fromC, toR, toC);
+      if (res?.ok) {
+        saveProfile(profile).catch(() => {});
+        renderHud();
+        renderHudTownPill();
+        const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+        if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
+        showToast(res.message || `🚜 已搬遷（費用 🪙${profile.role === "admin" ? 0 : RELOCATE_FEE_COINS}）`, 2400);
+      }
+      return res;
+    },
+    onDistrictDemolish: async (did, r, c) => {
+      if (isVisiting) return { ok: false, error: "參觀模式無法拆除" };
+      const te = ensureTownEngineDefaults(profile);
+      if (te) te.activeDistrictId = did;
+      const snap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+      const bId = snap?.dState?.placed?.[`${r},${c}`]?.buildingId;
+      const bName = snap?.district?.buildings?.find((b) => b.id === bId)?.name || "建築";
+      const fee = profile.role === "admin" ? 0 : DEMOLISH_FEE_COINS;
+      const ok = await showAppConfirm(
+        `確定要拆除「${bName}」嗎？\n將退還 50% 原料${fee > 0 ? `，並酌收拆除費 🪙${fee}` : "（管理員免費）"}。`,
+        { title: "拆除建築", okText: "確定拆除", cancelText: "取消", danger: true }
+      );
+      if (!ok) return { ok: false };
+      const res = demolishDistrictBuilding(profile, r, c);
+      if (res?.ok) {
+        saveProfile(profile).catch(() => {});
+        renderHud();
+        renderHudTownPill();
+        const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+        if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
+        showToast(res.message || "🧱 已拆除並退還 50% 原料！", 2600);
+      }
+      return res;
+    },
+    onDistrictUnlockFog: (did, r, c) => {
+      if (isVisiting) return { ok: false, error: "參觀模式無法開墾" };
+      const te = ensureTownEngineDefaults(profile);
+      if (te) te.activeDistrictId = did;
+      const res = unlockFogCell(profile, r, c);
+      if (res?.ok) {
+        saveProfile(profile).catch(() => {});
+        renderHud();
+        renderHudTownPill();
+        const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+        if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
+        showToast(res.message || "🌫️ 成功開墾新土地！", 2400);
+      }
+      return res;
+    },
+    onDistrictArchitectHint: (did, bldId, excludeKey = "") => {
+      if (isVisiting) return { ok: false, error: "參觀模式無法使用建築師" };
+      const te = ensureTownEngineDefaults(profile);
+      if (te) te.activeDistrictId = did;
+      const res = requestArchitectHint(profile, bldId, excludeKey);
+      if (res?.ok) {
+        saveProfile(profile).catch(() => {});
+        renderHud();
+        const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+        if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
+      }
+      return res;
+    },
+    onDistrictRotate: (did, key, yaw) => {
+      if (isVisiting) return;
+      const te = ensureTownEngineDefaults(profile);
+      const cell = te?.districts?.[did]?.placed?.[key];
+      if (cell) {
+        cell.yaw = yaw;
+        saveProfile(profile).catch(() => {});
+      }
+    },
     isEditorFree: false,
     isAdmin,
     isPlazaAdmin: isAdmin,
@@ -2675,72 +2827,6 @@ function startMarkerProjectionLoop() {
         rentMarkerEl.style.transform = `translate(${safeRx}px, ${safeRy}px) translate(-50%, -100%)`;
       }
     }
-
-    // Always-visible crisp floating badges above BOTH Left & Right 3D wooden signposts!
-    const ensureSignBadge = (side) => {
-      if (signpostMarkerEls[side]) return signpostMarkerEls[side];
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.id = side === "left" ? "signpostBadgeLeft" : "signpostBadgeRight";
-      btn.className = "tt-signpost-marker hidden";
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (!panelOpen) handleSignpostTrigger(side);
-      });
-      document.body.appendChild(btn);
-      signpostMarkerEls[side] = btn;
-      return btn;
-    };
-    const canShowSigns = Boolean(!hideAll && !panelOpen && !previewFullTownOn && !isPlazaEditing() && profile && !$("topHud")?.classList.contains("hidden"));
-    const signPosMap = canShowSigns ? plaza.getActiveSignpostPositions?.() : null;
-    const isVSign = Boolean(visitingPlayer);
-    const signTargets = (canShowSigns && signPosMap)
-      ? getWorldSwitchTargets(isVSign ? visitingPlayer : profile, active3DWorldView, { readOnly: isVSign })
-      : null;
-
-    for (const side of ["left", "right"]) {
-      const btn = ensureSignBadge(side);
-      const sp = signPosMap?.[side];
-      const dest = signTargets ? (side === "left" ? signTargets.prev : signTargets.next) : null;
-      if (!canShowSigns || !sp || !dest || dest.viewId === active3DWorldView) {
-        btn.classList.add("hidden");
-        continue;
-      }
-      const ps = plaza.projectWorldToScreen(sp.x, 5.25, sp.z);
-      if (!ps || !ps.visible || ps.x < -60 || ps.x > window.innerWidth + 60 || ps.y < 20 || ps.y > window.innerHeight + 60) {
-        btn.classList.add("hidden");
-        continue;
-      }
-      const isNear = nearestSignpostSide === side;
-      const arrow = side === "left" ? "◀" : "▶";
-      const ico = dest.unlocked ? (dest.icon || "🗺️") : "🔒";
-      const nearHint = isNear ? (isTouchDevice ? " · 點我" : " · Enter") : "";
-      const txt = side === "left"
-        ? `${arrow} ${ico} ${dest.name}${nearHint}`
-        : `${ico} ${dest.name} ${arrow}${nearHint}`;
-      const pillId = side === "left" ? "signpostMarkerPillLeft" : "signpostMarkerPillRight";
-      if (btn._lastTxt !== txt) {
-        btn._lastTxt = txt;
-        btn.innerHTML = `<span id="${pillId}" class="tt-signpost-marker-pill">${escapeHtml(txt)}</span>`;
-        btn.setAttribute("aria-label", dest.unlocked ? `前往 ${dest.name}` : `${dest.name}（尚未開拓，點擊前往世界地圖）`);
-      }
-      btn.classList.toggle("is-locked", !dest.unlocked);
-      btn.classList.toggle("is-near", isNear);
-      btn.classList.remove("hidden");
-      const halfW = Math.min(Math.floor(window.innerWidth / 2) - 8, Math.ceil((btn.offsetWidth || 168) / 2) + 8);
-      const safeSx = Math.max(halfW, Math.min(window.innerWidth - halfW, Math.round(ps.x)));
-      let minSy = active3DWorldView !== "plaza" ? 136 : 108;
-      if (active3DWorldView !== "plaza") {
-        const barEl = $("districtViewBar");
-        if (barEl && !barEl.classList.contains("hidden")) {
-          const br = barEl.getBoundingClientRect();
-          if (br.bottom > 0) minSy = Math.max(minSy, Math.round(br.bottom) + 14);
-        }
-      }
-      const maxSy = window.innerHeight - (isTouchDevice ? 92 : 24);
-      const safeSy = Math.max(minSy, Math.min(maxSy, Math.round(ps.y)));
-      btn.style.transform = `translate(${safeSx}px, ${safeSy}px) translate(-50%, -100%)`;
-    }
   };
   tick();
 }
@@ -2769,18 +2855,6 @@ function syncTouchControls() {
   const ico = $("touchActionIcon");
   const txt = $("touchActionText");
   if (!btn || !ico || !txt) return;
-  if (nearestSignpostSide) {
-    const isV = Boolean(visitingPlayer);
-    const targets = getWorldSwitchTargets(isV ? visitingPlayer : profile, active3DWorldView, { readOnly: isV });
-    const dest = nearestSignpostSide === "left" ? targets.prev : targets.next;
-    if (dest && dest.viewId !== active3DWorldView) {
-      ico.textContent = dest.unlocked ? (dest.icon || "🪧") : "🔒";
-      txt.textContent = dest.viewId === "plaza" ? "回廣場" : (dest.unlocked ? "前往" : "購票");
-      btn.classList.remove("hidden");
-      btn.classList.toggle("is-ready", Boolean(dest.unlocked));
-      return;
-    }
-  }
   if (active3DWorldView !== "plaza" && nearestDistrictTile) {
     ico.textContent = visitingPlayer ? "👀" : "🏗️";
     txt.textContent = visitingPlayer ? "查看" : "規劃";
@@ -3116,27 +3190,17 @@ function updateProximity() {
     nearestZone = null;
     nearestFarmPlot = null;
     nearestRentProp = null;
-    nearestSignpostSide = "";
     nearestDistrictTile = null;
     syncTouchControls();
     return;
   }
   const pos = plaza.getPlayerPos?.();
-  let hitSign = "";
-  const signPos = pos ? plaza.getActiveSignpostPositions?.() : null;
-  if (pos && signPos) {
-    const dL = signPos.left ? Math.hypot(pos.x - signPos.left.x, pos.z - signPos.left.z) : Infinity;
-    const dR = signPos.right ? Math.hypot(pos.x - signPos.right.x, pos.z - signPos.right.z) : Infinity;
-    if (dL <= 5.2 && dL <= dR) hitSign = "left";
-    else if (dR <= 5.2) hitSign = "right";
-  }
-  nearestSignpostSide = hitSign;
 
   if (active3DWorldView !== "plaza") {
     nearestZone = null;
     nearestFarmPlot = null;
     nearestRentProp = null;
-    nearestDistrictTile = !nearestSignpostSide ? (plaza.getDistrictTileAtPlayer?.() || null) : null;
+    nearestDistrictTile = plaza.getDistrictTileAtPlayer?.() || null;
     syncTouchControls();
     return;
   }
@@ -3145,14 +3209,14 @@ function updateProximity() {
   if (visitingPlayer) {
     nearestZone = null;
     nearestRentProp = null;
-    nearestFarmPlot = (!nearestSignpostSide && pos) ? resolveFarmPlotByPos(pos.x, pos.z) : null;
+    nearestFarmPlot = pos ? resolveFarmPlotByPos(pos.x, pos.z) : null;
     syncTouchControls();
     return;
   }
-  const hit = (!nearestSignpostSide && pos) ? resolveLandmarkByPos(pos.x, pos.z) : null;
+  const hit = pos ? resolveLandmarkByPos(pos.x, pos.z) : null;
   nearestZone = hit;
-  nearestFarmPlot = (!nearestSignpostSide && !hit && pos) ? resolveFarmPlotByPos(pos.x, pos.z) : null;
-  nearestRentProp = (!nearestSignpostSide && !hit && !nearestFarmPlot && pos) ? resolveRentPropByPos(pos.x, pos.z) : null;
+  nearestFarmPlot = (!hit && pos) ? resolveFarmPlotByPos(pos.x, pos.z) : null;
+  nearestRentProp = (!hit && !nearestFarmPlot && pos) ? resolveRentPropByPos(pos.x, pos.z) : null;
 
   document.querySelectorAll(".tt-nav-chip").forEach((c) => {
     c.classList.toggle("is-near", nearestZone && c.getAttribute("data-goto-zone") === nearestZone.key);
@@ -6523,9 +6587,9 @@ const GUIDE_STOPS = [
     cam: [0, 4.0, -4.0, 92],
   },
   {
-    title: "🏗️ 知識城鎮・規劃與稅收",
+    title: "📊 城鎮中心・科技與活動",
     tag: "核心新玩法",
-    desc: "點上方「🏗️ 知識城鎮」用原料建造產線建築！只要符合相鄰／地形等學科知識規則，建築運作就會於每次打字自動發放倍增稅收，還能到市集以物易物或用推土機搬遷拆屋退料喔！",
+    desc: "點上方「📊 城鎮中心」研究科技樹、參與商船活動與市集；點選單「🏠 佈置」即可直接在 3D 城鎮實景蓋樓、開墾迷霧與搬遷調整，符合學科規則就會自動發放倍增稅收喔！",
     cam: [0, 4.0, -4.0, 92],
     spotlight: "#btnOpenTownPlanner",
   },
@@ -6897,10 +6961,6 @@ function bindEvents() {
   $("touchActionBtn")?.addEventListener("click", (e) => {
     e.stopPropagation();
     if (panelOpen) return;
-    if (nearestSignpostSide) {
-      handleSignpostTrigger(nearestSignpostSide);
-      return;
-    }
     if (active3DWorldView !== "plaza" && nearestDistrictTile) {
       handleDistrict3DTileInteract(nearestDistrictTile, active3DWorldView);
       return;
@@ -7467,9 +7527,16 @@ function bindEvents() {
   });
 
   $("btnQuests").addEventListener("click", () => { closeAllFloatingPanels("questsModal"); openQuestsModal(""); });
-  $("btnDistPrev")?.addEventListener("click", () => handleSignpostTrigger("left"));
-  $("btnDistNext")?.addEventListener("click", () => handleSignpostTrigger("right"));
-  $("btnDistBackPlaza")?.addEventListener("click", () => sync3DSignpostsAndView({ switchTo: "plaza" }));
+  $("townSwitcherPills")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-town-view]");
+    if (!btn) return;
+    const vid = btn.getAttribute("data-town-view") || "plaza";
+    sync3DSignpostsAndView({ switchTo: vid });
+  });
+  $("townSwitcherSelect")?.addEventListener("change", (e) => {
+    const vid = e.target.value || "plaza";
+    sync3DSignpostsAndView({ switchTo: vid });
+  });
   $("btnSummonSubordinates")?.addEventListener("click", () => {
     if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
   }, true);
@@ -7567,11 +7634,15 @@ function bindEvents() {
   });
   $("btnDecor").addEventListener("click", () => {
     closeAllFloatingPanels("editor");
+    if (visitingPlayer) { showToast("👀 參訪同學小鎮時無法佈置喔！"); return; }
     if (previewFullTownOn) { showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能佈置！"); return; }
-    if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
     if (plaza?.setEditorDockVisible) {
       plaza.setEditorDockVisible(true);
-      showToast("🏠 佈置模式：直接點選物件擺放，雙擊可拖曳移動，按右上角 ✕ 結束！");
+      if (active3DWorldView !== "plaza") {
+        showToast("🏗️ 知識城鎮 3D 佈置：點選藍圖再點綠環空地建造・點建築可升星／搬遷／旋轉／拆除！");
+      } else {
+        showToast("🏠 佈置模式：直接點選物件擺放，雙擊可拖曳移動，按右上角 ✕ 結束！");
+      }
     } else {
       openDecorModal("");
     }
@@ -8294,11 +8365,6 @@ function wireAppConfirmModal() {
     }
     if (panelOpen || !isAnyModalClosed()) return;
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
-    if (e.key === "Enter" && nearestSignpostSide) {
-      e.preventDefault();
-      handleSignpostTrigger(nearestSignpostSide);
-      return;
-    }
     if (e.key === "Enter" && active3DWorldView !== "plaza" && nearestDistrictTile) {
       e.preventDefault();
       handleDistrict3DTileInteract(nearestDistrictTile, active3DWorldView);
@@ -8450,12 +8516,12 @@ async function init() {
       badge: isV ? "參觀模式" : "自由漫步",
       sections: isV
         ? [
-            { label: "👀 參觀操作", items: ["點選地塊或走近按 Enter，查看同學的建築稅收與規則", "點左右木頭路牌可切換同學其他已開拓城鎮"] },
-            { label: "🏡 返回廣場", items: ["點上方「🏡 回主小鎮」可回到同學主廣場幫種田"] },
+            { label: "👀 參觀操作", items: ["點選 3D 地塊或走近按 Enter，查看同學的建築稅收與規則", "點上方城鎮按鈕切換同學其他已開拓城鎮"] },
+            { label: "🏡 返回廣場", items: ["點上方「🏡 主小鎮」可回到同學主廣場幫種田"] },
           ]
         : [
-            { label: "🏗️ 建造與排錯", items: ["點選 3D 城鎮空地或建築（或走近按 Enter），立即開啟該格規劃", "頭頂 ⚠️ 停擺建築可一鍵進去查看規則並搬遷調整"] },
-            { label: "🪧 城鎮切換", items: ["點左右木頭路牌或上方 ◀ ▶ 穿梭三座城鎮與主廣場"] },
+            { label: "🏗️ 3D 建造與排錯", items: ["點選「🏠 佈置」即可直接在 3D 實景蓋樓、開墾迷霧、升星、搬遷、旋轉或拆除", "點頭頂 ⚠️ 停擺建築可一鍵進去調整位置"] },
+            { label: "🧭 城鎮切換", items: ["點上方「主小鎮 / 生態鎮 / 英語港 / 數學城」隨時穿梭四座城鎮"] },
           ],
       footer: dist?.districtSubtitle ? `✨ 本鎮主題：${dist.districtSubtitle}` : "",
     };

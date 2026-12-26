@@ -84,7 +84,7 @@
         <button type="button" id="btnLeaderboard" class="tt-pill tt-btn tt-lb-trigger" aria-expanded="false" aria-controls="leaderboardListDrawer">📋 榜單</button>
         <div id="leaderboardListDrawer" class="lb-list-drawer hidden" role="region" aria-label="努力值完整排行榜列表" tabindex="-1"></div>
       </div>
-      <button type="button" id="btnOpenTownPlanner" class="tt-pill tt-btn tt-tp-hud-btn" title="開啟知識城鎮、原料倉庫與防卡關市集">🏗️ 知識城鎮 <span class="tt-tp-hud-tax">+12🪙/回</span></button>
+      <button type="button" id="btnOpenTownPlanner" class="tt-pill tt-btn tt-tp-hud-btn" title="開啟城鎮中心（科技樹、活動、市集、競技場與俯視圖）">📊 城鎮中心 <span class="tt-tp-hud-tax">+12🪙/回</span></button>
       <button type="button" id="btnPreviewFullTown" class="tt-pill tt-btn tt-scenic-btn" aria-pressed="false">🌄 欣賞完整小鎮風光</button>
       <button type="button" id="btnSummonSubordinates" data-summon-me="1" class="tt-pill tt-btn tt-summon-btn hidden" title="召喚比自己階級低的鎮民集合">📢 下屬集合</button>
     </div>
@@ -96,16 +96,22 @@
       <button type="button" id="btnExitVisit" class="tt-btn-primary tt-btn-sm">↩ 回到我的小鎮</button>
     </div>
 
-    <!-- 3D Knowledge District Top Navigation Pill (single-line compact bar + structured ? tooltip!) -->
-    <div id="districtViewBar" class="tt-dist-view-wrap hidden" role="navigation" aria-label="3D 知識分鎮導覽">
-      <div class="tt-pill tt-dist-view-bar">
-        <button type="button" id="btnDistPrev" class="tt-dist-nav-arrow" title="前往左側城鎮" aria-label="前往左側城鎮">◀</button>
-        <div class="tt-dist-view-info">
-          <strong id="distViewTitle">🌿 翡翠生態鎮</strong>
+    <!-- Unified Clean Town Switcher Bar (4 pills on desktop, compact select on mobile; replaces 3D signposts) -->
+    <div id="townSwitcherBar" class="tt-town-switcher-wrap" role="navigation" aria-label="城鎮切換">
+      <div class="tt-pill tt-town-switcher">
+        <div class="tt-town-pills" id="townSwitcherPills">
+          <button type="button" class="tt-town-pill is-active" data-town-view="plaza" aria-pressed="true">🏡 主小鎮</button>
+          <button type="button" class="tt-town-pill" data-town-view="science_ecosystem_v1" aria-pressed="false">🌿 生態鎮</button>
+          <button type="button" class="tt-town-pill" data-town-view="english_harbor_v1" aria-pressed="false">⚓ 英語港</button>
+          <button type="button" class="tt-town-pill" data-town-view="math_geometry_v1" aria-pressed="false">📐 數學城</button>
         </div>
-        <button type="button" id="btnDistHelp" class="tt-info-btn is-compact" data-tt-tip="tt_dist_3d_guide" aria-label="3D 城鎮操作說明" title="查看操作說明">?</button>
-        <button type="button" id="btnDistNext" class="tt-dist-nav-arrow" title="前往右側城鎮" aria-label="前往右側城鎮">▶</button>
-        <button type="button" id="btnDistBackPlaza" class="tt-btn-primary tt-btn-sm">🏡 回主小鎮</button>
+        <select id="townSwitcherSelect" class="tt-town-select" aria-label="切換城鎮">
+          <option value="plaza">🏡 主小鎮</option>
+          <option value="science_ecosystem_v1">🌿 生態鎮</option>
+          <option value="english_harbor_v1">⚓ 英語港</option>
+          <option value="math_geometry_v1">📐 數學城</option>
+        </select>
+        <button type="button" id="btnDistHelp" class="tt-info-btn is-compact" data-tt-tip="tt_dist_3d_guide" aria-label="城鎮操作說明" title="查看操作說明">?</button>
       </div>
     </div>
 
@@ -129,7 +135,7 @@
       <div id="playerMenuPopover" class="tt-player-popover hidden" role="menu">
         <div class="tt-pop-section">
           <div class="tt-pop-sec-label">小鎮功能</div>
-          <button type="button" id="btnOpenTownPlannerMenu" class="tt-pop-item tt-pop-full tt-pop-planner-cta">🏗️ 知識城鎮・規劃與稅收</button>
+          <button type="button" id="btnOpenTownPlannerMenu" class="tt-pop-item tt-pop-full tt-pop-planner-cta">📊 城鎮中心・科技與活動</button>
           <div class="tt-pop-grid">
             <button type="button" id="btnOpenWorldMapMenu" class="tt-pop-item">🌍 世界地圖</button>
             <button type="button" id="btnOpenArenaMenu" class="tt-pop-item">📚 知識競技場</button>
@@ -1047,7 +1053,7 @@
     </div>
   </div>
 
-  <!-- Papercraft Scene Switch Curtain (3D Left/Right Signpost Transition) -->
+  <!-- Papercraft Scene Switch Curtain -->
   <div id="worldSwitchCurtain" class="tt-world-curtain hidden" aria-hidden="true">
     <div class="tt-world-curtain-card">
       <span id="worldCurtainIcon" class="tt-world-curtain-ico">🌿</span>
@@ -1065,6 +1071,7 @@
   <!-- Bottom-Right Commit Version Badge (admin only) -->
   <div id="versionBadge" class="tt-version-badge hidden" aria-label="版本號"></div>
 
+  <script defer src="js/district_models_3d.js"></script>
   <script defer src="js/district_world_3d.js"></script>
   <script defer src="papercraft_plaza.js"></script>
   <script type="module" src="js/main.js"></script>
