@@ -6717,7 +6717,7 @@
       }
       scene.background.copy(cSky);
       currentNightAmt = nightAmt;
-      const lightNight = activeWorldView === "plaza" ? nightAmt : Math.min(nightAmt, 0.34);
+      const lightNight = nightAmt;
       lights.key.color.copy(cKey);
       lights.key.intensity = 2.75 * (1 - lightNight * 0.78) + sunsetAmt * 0.25;
       lights.fill.intensity = 0.95 * (1 - lightNight * 0.78);
@@ -6732,6 +6732,7 @@
 
       const windowGlow = 0.22 + nightAmt * 1.45 + sunsetAmt * 0.65;
       for (let i = 0; i < glowMeshes.length; i++) glowMeshes[i]?.userData?.setGlow?.(windowGlow);
+      district3d?.setNightGlow?.(windowGlow);
 
       if (typeof post !== "undefined" && post) {
         post.o.haze = `#${cHaze.getHexString()}`;
@@ -10112,17 +10113,25 @@
     function getNightVisionState() {
       let lampCount = 0;
       let lanternCount = 0;
-      editableProps.forEach((rec) => {
-        if (!rec?.group?.visible) return;
-        if (rec.type === "lamp") lampCount += 1;
-        else if (rec.type === "hangLantern") lanternCount += 1;
-      });
+      if (activeWorldView === "plaza") {
+        editableProps.forEach((rec) => {
+          if (!rec?.group?.visible) return;
+          if (rec.type === "lamp") lampCount += 1;
+          else if (rec.type === "hangLantern") lanternCount += 1;
+        });
+      } else {
+        const dLights = district3d?.getNightLightSources?.() || [];
+        dLights.forEach((L) => {
+          if (L.type === "lamp") lampCount += 1;
+          else if (L.type === "hangLantern") lanternCount += 1;
+        });
+      }
       const guideUfoSecLeft = (playerGuideUfo && playerGuideUfo.phase === "active")
         ? Math.max(0, Math.ceil(playerGuideUfo.secLeft))
         : 0;
       return {
-        nightAmt: activeWorldView === "plaza" ? currentNightAmt : 0,
-        isNight: activeWorldView === "plaza" && currentNightAmt >= 0.55,
+        nightAmt: currentNightAmt,
+        isNight: currentNightAmt >= 0.55,
         lampCount,
         lanternCount,
         totalLamps: lampCount + lanternCount,
@@ -11114,7 +11123,7 @@
       return { root, bodyPivot, pointerPivot };
     };
 
-    const cleanupPrincipalPatrol = () => {
+    const cleanupPrincipalPatrol = (silent = false) => {
       if (!principalEvent) return;
       const pv = principalEvent;
       if (pv.mesh?.root?.parent) pv.mesh.root.parent.remove(pv.mesh.root);
@@ -11141,7 +11150,7 @@
           d.stateTimer = 2.2 + Math.random() * 2.0;
         }
       });
-      if (!tourMode && Number.isFinite(pv.prevDist)) targetDist = pv.prevDist;
+      if (!silent && !tourMode && Number.isFinite(pv.prevDist)) targetDist = pv.prevDist;
       principalEvent = null;
       nextTheaterIdx = (THEATER_CATALOG.findIndex((c) => c.id === "principal") + 1) % THEATER_CATALOG.length;
       nextGodzillaAt = performance.now() * 0.001 + 540 + Math.random() * 240;
@@ -11775,7 +11784,7 @@
       return true;
     };
 
-    const cleanupGodzilla = () => {
+    const cleanupGodzilla = (silent = false) => {
       if (!godzillaEvent) return;
       const gv = godzillaEvent;
       if (gv.gzMesh?.parent) gv.gzMesh.parent.remove(gv.gzMesh);
@@ -11813,7 +11822,7 @@
         try { opts.onGodzillaTheaterState("idle"); } catch {}
       }
       syncTimeCountdownTitle();
-      if (isGameMode && typeof opts.onGodzillaAttack === "function") {
+      if (!silent && isGameMode && typeof opts.onGodzillaAttack === "function") {
         try { opts.onGodzillaAttack(); } catch {}
       }
     };
@@ -14671,7 +14680,7 @@
 
       // Night-vision pitch-black darkness mask + perspective-accurate light cutouts for Lamps, Lanterns & Alien Guide Light!
       if (nightCtx) {
-        if (currentNightAmt < 0.08 || stageW < 10 || stageH < 10 || activeWorldView !== "plaza") {
+        if (currentNightAmt < 0.08 || stageW < 10 || stageH < 10) {
           if (nightCanvas.style.display !== "none") nightCanvas.style.display = "none";
         } else {
           if (nightCanvas.style.display !== "block") nightCanvas.style.display = "block";
@@ -14706,16 +14715,31 @@
 
           const myDollVis = isGameMode && myIndex >= 0 ? dolls[myIndex] : null;
           let visibleLamps = 0;
-          editableProps.forEach((rec) => {
-            if (!rec?.group?.visible) return;
-            const rWorld = LAMP_LIGHT_RADII[rec.type];
-            if (!rWorld) return;
-            visibleLamps += 1;
-            const sc = Math.max(0.75, Math.min(1.5, rec.scale || 1));
-            const p = rec.group.position;
-            const tint = rec.type === "lamp" ? "rgba(255, 224, 150, 0.14)" : "rgba(255, 178, 102, 0.16)";
-            pushWorldLight(p.x, 1.8, p.z, rWorld * sc, 1.0, tint);
-          });
+          if (activeWorldView === "plaza") {
+            editableProps.forEach((rec) => {
+              if (!rec?.group?.visible) return;
+              const rWorld = LAMP_LIGHT_RADII[rec.type];
+              if (!rWorld) return;
+              visibleLamps += 1;
+              const sc = Math.max(0.75, Math.min(1.5, rec.scale || 1));
+              const p = rec.group.position;
+              const tint = rec.type === "lamp" ? "rgba(255, 224, 150, 0.14)" : "rgba(255, 178, 102, 0.16)";
+              pushWorldLight(p.x, 1.8, p.z, rWorld * sc, 1.0, tint);
+            });
+          } else {
+            const dLights = district3d?.getNightLightSources?.() || [];
+            dLights.forEach((L) => {
+              if (L.type === "wonder") {
+                pushWorldLight(L.x, 3.2, L.z, 26.0, 0.92, "rgba(255, 215, 118, 0.16)");
+                return;
+              }
+              const rWorld = LAMP_LIGHT_RADII[L.type];
+              if (!rWorld) return;
+              visibleLamps += 1;
+              const tint = L.type === "lamp" ? "rgba(255, 224, 150, 0.16)" : "rgba(255, 178, 102, 0.18)";
+              pushWorldLight(L.x, 1.8, L.z, rWorld * (L.sc || 1), 1.0, tint);
+            });
+          }
 
           if (playerGuideUfo && playerGuideUfo.phase === "active") {
             const gp = playerGuideUfo.ufoGroup.position;
@@ -15495,6 +15519,9 @@
         dismissRally(true);
         dismissWardRally(true);
         cleanupAlienVisit();
+        if (theaterEvent) cleanupTheater();
+        if (godzillaEvent) cleanupGodzilla(true);
+        if (principalEvent) cleanupPrincipalPatrol(true);
         hideMountainBubbles();
       }
       if (prevView === "plaza" && nextView !== "plaza" && myDoll) {

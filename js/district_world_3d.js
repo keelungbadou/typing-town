@@ -705,9 +705,9 @@
 
         ctx.save();
         if (sz >= 2) {
-          const pw = (sz * TILE_W - 0.3) * ppu;
-          const ph = (sz * TILE_H - 0.3) * ppu;
-          const rad = (sz >= 3 ? 1.8 : 1.3) * ppu;
+          const pw = (sz * TILE_W - 3.4) * ppu;
+          const ph = (sz * TILE_H - 3.4) * ppu;
+          const rad = 1.2 * ppu;
           const x0 = cx - pw / 2;
           const y0 = cy - ph / 2;
           ctx.beginPath();
@@ -715,7 +715,7 @@
           ctx.fillStyle = tr && !tr.active ? "rgba(222, 110, 74, 0.34)" : theme.padCol;
           ctx.fill();
           ctx.lineWidth = Math.max(2, 0.35 * ppu);
-          ctx.strokeStyle = tr && !tr.active ? "rgba(204, 72, 42, 0.65)" : (sz >= 3 ? "rgba(208, 162, 66, 0.85)" : theme.padEdge);
+          ctx.strokeStyle = tr && !tr.active ? "rgba(204, 72, 42, 0.65)" : "rgba(208, 162, 66, 0.85)";
           ctx.stroke();
         } else if (tr && !tr.active) {
           const wg = ctx.createRadialGradient(cx, cy, 0.8 * ppu, cx, cy, 2.9 * ppu);
@@ -1605,38 +1605,40 @@
         return;
       }
 
-      // Tier 3 奇觀（真 2×2）：完整 19.4×18.6 皇家大理石金邊廣場吃掉內部道路 ＋ 精緻雙層聖殿高台 ＋ 2.25× 勻稱比例！
-      const plazaH = 0.22;
-      const step1H = 0.18;
-      const step2H = 0.18;
+      // Tier 3 奇觀（真 2×2）：主建物維持 2.80× 氣勢，底座內縮至 16.6×15.8（不吃掉外圈鵝卵石路）、精緻矮台與小巧方尖碑！
+      const innerW = TILE_W * 2 - 3.4;
+      const innerH = TILE_H * 2 - 3.4;
+      const plazaH = 0.20;
+      const step1H = 0.16;
+      const step2H = 0.16;
       const totalH = plazaH + step1H + step2H;
       const outerBorder = new THREE.Mesh(
-        new THREE.BoxGeometry(TILE_W * 2 - 0.35, 0.10, TILE_H * 2 - 0.35),
+        new THREE.BoxGeometry(innerW + 0.30, 0.08, innerH + 0.30),
         new THREE.MeshLambertMaterial({ color: active ? "#d6a944" : "#8f877b" })
       );
-      outerBorder.position.y = 0.05;
+      outerBorder.position.y = 0.04;
       const plaza = new THREE.Mesh(
-        new THREE.BoxGeometry(TILE_W * 2 - 0.65, plazaH, TILE_H * 2 - 0.65),
+        new THREE.BoxGeometry(innerW, plazaH, innerH),
         new THREE.MeshLambertMaterial({ color: "#ede4cf" })
       );
       plaza.position.y = plazaH * 0.5;
       plaza.receiveShadow = true;
       const step1 = new THREE.Mesh(
-        new THREE.CylinderGeometry(6.5, 7.1, step1H, 8),
+        new THREE.CylinderGeometry(5.8, 6.3, step1H, 8),
         new THREE.MeshLambertMaterial({ color: "#d8ccb3" })
       );
       step1.position.y = plazaH + step1H * 0.5;
       step1.receiveShadow = true;
       step1.castShadow = true;
       const step2 = new THREE.Mesh(
-        new THREE.CylinderGeometry(5.2, 5.8, step2H, 8),
+        new THREE.CylinderGeometry(4.8, 5.3, step2H, 8),
         new THREE.MeshLambertMaterial({ color: "#f6efe0" })
       );
       step2.position.y = plazaH + step1H + step2H * 0.5;
       step2.receiveShadow = true;
       step2.castShadow = true;
       const halo = new THREE.Mesh(
-        new THREE.RingGeometry(7.15, 7.75, 32),
+        new THREE.RingGeometry(6.35, 6.80, 32),
         new THREE.MeshBasicMaterial({
           color: active ? "#f5c242" : "#9b9387",
           side: THREE.DoubleSide,
@@ -1647,7 +1649,7 @@
       halo.rotation.x = -Math.PI / 2;
       halo.position.y = plazaH + 0.025;
       const innerRim = new THREE.Mesh(
-        new THREE.RingGeometry(4.95, 5.35, 8),
+        new THREE.RingGeometry(4.55, 4.90, 8),
         new THREE.MeshBasicMaterial({
           color: active ? themeAccent : "#8c857c",
           side: THREE.DoubleSide,
@@ -1662,20 +1664,20 @@
 
       const postMat = new THREE.MeshLambertMaterial({ color: "#f5eddc" });
       const capMat = new THREE.MeshBasicMaterial({ color: active ? "#ffcf4a" : "#9c968b" });
-      const ox = TILE_W - 1.55;
-      const oz = TILE_H - 1.55;
+      const ox = innerW / 2 - 1.0;
+      const oz = innerH / 2 - 1.0;
       [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz]].forEach(([px, pz]) => {
-        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.38, 1.15), new THREE.MeshLambertMaterial({ color: "#cfc1a5" }));
-        plinth.position.set(px, plazaH + 0.19, pz);
-        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 1.9, 4), postMat);
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.28, 0.85), new THREE.MeshLambertMaterial({ color: "#cfc1a5" }));
+        plinth.position.set(px, plazaH + 0.14, pz);
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 1.35, 4), postMat);
         pillar.rotation.y = Math.PI / 4;
-        pillar.position.set(px, plazaH + 1.33, pz);
+        pillar.position.set(px, plazaH + 0.955, pz);
         pillar.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), capMat);
-        cap.position.set(px, plazaH + 2.52, pz);
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), capMat);
+        cap.position.set(px, plazaH + 1.82, pz);
         bGrp.add(plinth, pillar, cap);
       });
-      content.scale.setScalar(2.25);
+      content.scale.setScalar(2.80);
       content.position.y = totalH;
     };
 
@@ -2341,6 +2343,44 @@
       selBoxHelper.visible = false;
     };
 
+    const getNightLightSources = () => {
+      if (activeViewId === "plaza") return [];
+      const out = [];
+      if (activeScenery?.items) {
+        for (const rec of activeScenery.items.values()) {
+          if (!rec?.obj?.visible) continue;
+          if (rec.type === "lamp" || rec.type === "hangLantern") {
+            const p = rec.obj.position;
+            out.push({ type: rec.type, x: p.x, z: p.z, sc: Math.max(0.75, Math.min(1.6, Number(rec.sc || 1))) });
+          }
+        }
+      }
+      // 運作中的 2/3 階建築於夜間也散發溫馨金黃微光
+      const seenAnchors = new Set();
+      for (const grp of buildingGroupMap.values()) {
+        const ak = grp?.userData?.districtCellKey;
+        if (!ak || seenAnchors.has(ak)) continue;
+        seenAnchors.add(ak);
+        if (!grp.userData?.active) continue;
+        const sz = Number(grp.userData?.size || 1);
+        const p = grp.position;
+        if (sz >= 2) {
+          out.push({ type: "wonder", x: p.x, z: p.z, sc: 1.0 });
+        }
+      }
+      return out;
+    };
+
+    const setNightGlow = (windowGlow = 0.22) => {
+      if (!activeScenery?.group) return;
+      activeScenery.group.traverse((o) => {
+        if (o.userData?.setGlow) o.userData.setGlow(windowGlow);
+      });
+      entitiesGroup.traverse((o) => {
+        if (o.userData?.setGlow) o.userData.setGlow(windowGlow);
+      });
+    };
+
     return {
       districtStage,
       setActiveView,
@@ -2348,6 +2388,8 @@
       getActiveView: () => activeViewId,
       getLastSnapshot: () => lastSnapshot,
       getBuildingGroupByKey: (key) => buildingGroupMap.get(key) || null,
+      getNightLightSources,
+      setNightGlow,
       setEditMode,
       setPlacementGuideTiles,
       setSelectedTile,
