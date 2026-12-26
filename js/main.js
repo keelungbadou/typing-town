@@ -7591,8 +7591,9 @@ function bindEvents() {
   let townEmbedOriginalCard = null;
 
   const syncSidebarActive = (key) => {
+    const active = key || "info";
     document.querySelectorAll("#townCenterQuickBar [data-tc-embed]").forEach((btn) => {
-      btn.classList.toggle("is-active", Boolean(key && btn.dataset.tcEmbed === key));
+      btn.classList.toggle("is-active", btn.dataset.tcEmbed === active);
     });
   };
 
@@ -7666,6 +7667,9 @@ function bindEvents() {
     return false;
   };
 
+  $("btnTownInfo")?.addEventListener("click", () => {
+    clearTownEmbed();
+  });
   $("btnQuests").addEventListener("click", () => {
     if (isTownPlannerOpen() && openTownEmbed("quests")) return;
     closeAllFloatingPanels("questsModal");
