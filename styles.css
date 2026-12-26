@@ -1681,8 +1681,9 @@ body.zhuyin-on .tt-decor-card {
   flex-wrap: wrap;
 }
 .tt-scenic-btn {
-  font-size: 0.98rem !important;
-  padding: 10px 14px !important;
+  font-size: 0.96rem !important;
+  padding: 5px 13px !important;
+  line-height: 1.25;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -1692,8 +1693,9 @@ body.zhuyin-on .tt-decor-card {
   border-color: #3d7a6e !important;
 }
 .tt-summon-btn {
-  font-size: 0.98rem !important;
-  padding: 10px 14px !important;
+  font-size: 0.96rem !important;
+  padding: 5px 13px !important;
+  line-height: 1.25;
   font-weight: 700;
   white-space: nowrap;
   background: rgba(255, 244, 214, 0.96) !important;
@@ -1718,8 +1720,9 @@ body.zhuyin-on .tt-summon-btn {
   pointer-events: auto;
 }
 .tt-lb-trigger {
-  font-size: 1.02rem !important;
-  padding: 10px 16px !important;
+  font-size: 0.98rem !important;
+  padding: 5px 14px !important;
+  line-height: 1.25;
   font-weight: 700;
 }
 .tt-hud .tt-lb-top-left .lb-list-drawer {
@@ -3956,7 +3959,7 @@ body.has-touch .tt-move-hint-bar {
   .tt-hud-left-group .tt-tp-hud-btn,
   .tt-hud-left-group .tt-scenic-btn,
   .tt-hud-left-group .tt-summon-btn {
-    padding: 8px 10px !important;
+    padding: 5px 10px !important;
     font-size: 0.8rem !important;
     white-space: nowrap !important;
     background: transparent !important;
@@ -8623,8 +8626,8 @@ body.zhuyin-on.tt-body .plaza-dist-hover-tip * {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 10px 10px;
+  gap: 6px;
+  padding: 11px 12px;
   background: rgba(255, 252, 245, 0.94);
   border: 1.8px solid rgba(146, 122, 86, 0.38);
   box-shadow: 0 6px 18px rgba(58, 42, 24, 0.16);
@@ -8637,13 +8640,13 @@ body.zhuyin-on.tt-body .plaza-dist-hover-tip * {
   left: 0;
   border-left: 0;
   border-radius: 0 18px 18px 0;
-  padding-right: 13px;
+  padding-right: 15px;
 }
 .tt-town-edge-btn.is-right {
   right: 0;
   border-right: 0;
   border-radius: 18px 0 0 18px;
-  padding-left: 13px;
+  padding-left: 15px;
 }
 .tt-town-edge-btn:hover {
   background: #fff8e8;
@@ -8653,7 +8656,7 @@ body.zhuyin-on.tt-body .plaza-dist-hover-tip * {
 .tt-town-edge-btn.is-right:hover { transform: translateY(-50%) translateX(-3px); }
 .tt-town-edge-btn.is-locked { opacity: 0.72; }
 .tt-edge-arrow {
-  font-size: 1.35rem;
+  font-size: 1.45rem;
   font-weight: 900;
   line-height: 1;
   color: #6d5333;
@@ -8662,12 +8665,12 @@ body.zhuyin-on.tt-body .plaza-dist-hover-tip * {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  line-height: 1.1;
+  gap: 2px;
+  line-height: 1.15;
 }
-.tt-edge-ico { font-size: 1.05rem; }
+.tt-edge-ico { font-size: 1.2rem; }
 .tt-edge-lbl {
-  font-size: 0.70rem;
+  font-size: 0.92rem;
   font-weight: 800;
   white-space: nowrap;
 }
