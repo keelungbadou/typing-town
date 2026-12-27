@@ -48,11 +48,15 @@ function tierEmoji(t) { return t >= 3 ? "🥇" : (t === 2 ? "🥈" : "🥉"); }
 function tierBadgeText(t) { return t >= 3 ? "🥇 劇場大師" : (t === 2 ? "🥈 生動演出" : "🥉 初稿彩排"); }
 function tierBadgeCls(t) { return t >= 3 ? "tt-th-tier-pill t3" : (t === 2 ? "tt-th-tier-pill t2" : "tt-th-tier-pill"); }
 
-function formatFloorCaption(parseRes) {
-  const ids = [...(parseRes?.detectedRhetoric || []), ...(parseRes?.detectedPatterns || [])];
-  if (!ids.length) return "按「指導彩排」拉幕演出";
-  const names = ids.map((id) => getTheaterRhetoricDef(id)?.name).filter(Boolean);
-  return `✨ ${names.join("・")}`;
+function formatFloorCaption() {
+  return "按「指導彩排」拉幕演出";
+}
+
+function setCtrlStatus(text = "", tone = "") {
+  const el = _modalEl?.querySelector("#thCtrlStatus");
+  if (!el) return;
+  el.textContent = String(text || "");
+  el.className = `tt-th-ctrl-status${tone ? ` is-${tone}` : ""}${text ? "" : " hidden"}`;
 }
 
 function getEffectiveGrade() {
@@ -691,6 +695,7 @@ function renderStudioTab() {
         <button type="button" class="tt-th-save-btn" id="btnThSaveDraft" data-th-save-draft="1" ${_saveBusy ? "disabled" : ""} data-tt-tip="th_save">${_saveBusy ? "⏳" : "💾 儲存"}</button>
       </div>
       <span id="thTierBadge" class="${tierBadgeCls(displayCoach.performanceTier)}" data-tt-tip="th_tier">${tierBadgeText(displayCoach.performanceTier)}</span>
+      <span class="tt-th-ctrl-status" id="thCtrlStatus" aria-live="polite">按「指導彩排」拉幕演出</span>
       <button type="button" class="tt-pill tt-btn tt-btn-sm tt-th-mute-btn" id="btnThMute" data-th-mute="1" aria-pressed="${muted ? "true" : "false"}" aria-label="音效" data-tt-tip="th_mute">${muted ? "🔇" : "🔊"}</button>
     </div>
     <div class="tt-th-studio-grid">
@@ -1500,6 +1505,7 @@ function render() {
           castIds: _screening.script.castIds,
           castFlips: _screening.script.castFlips || {},
           stageProps: _screening.script.stageProps || [],
+          onStatus: ({ text }) => { if (text) { _statusText = text; syncFoot(); } },
         });
         _stage.playScript(_screening.script, {
           onSceneChange: (idx) => {
@@ -1568,6 +1574,9 @@ function render() {
           _statusText = `已請「${getTheaterActorById(id).name}」先回後台休息。`;
           syncLiveStudioMetrics(curScene().text, { castOnly: true });
           syncFoot();
+        },
+        onStatus: ({ text, tone }) => {
+          setCtrlStatus(text, tone);
         },
       });
       _stage?.setTierPreview(sc.tier || 1, formatFloorCaption(getActiveCoachOrLocal(sc)));

@@ -41,6 +41,7 @@ export function createTheaterStage(hostEl, {
   onPropRemove = null,
   onActorUpdate = null,
   onActorRemove = null,
+  onStatus = null,
 } = {}) {
   if (!hostEl) return null;
   let _bgId = backdropId;
@@ -78,32 +79,27 @@ export function createTheaterStage(hostEl, {
         <div class="tt-th-hills" id="thHillsFront"></div>
         <div class="tt-th-paper-grain" aria-hidden="true"></div>
         <div class="tt-th-props-layer" id="thPropsLayer"></div>
+        <div class="tt-th-light-rig" id="thLightRig" aria-hidden="true">
+          <div class="tt-th-spot main" id="thMainSpot"></div>
+          <div class="tt-th-spot left"></div>
+          <div class="tt-th-spot right"></div>
+          <div class="tt-th-spot track" id="thTrackSpot"></div>
+          <div class="tt-th-dual-warm"></div>
+          <div class="tt-th-dual-cool"></div>
+          <div class="tt-th-vignette"></div>
+        </div>
         <div class="tt-th-actors-row" id="thActorsRow"></div>
         <div class="tt-th-proj-layer" id="thProjLayer" aria-hidden="true"></div>
         <div class="tt-th-fx-layer" id="thFxLayer" aria-hidden="true"></div>
         <div class="tt-th-floor" id="thFloorLayer">
           <div class="tt-th-floor-tex" aria-hidden="true"></div>
           <div class="tt-th-footlights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-          <span class="tt-th-floor-cap" id="thFloorCaption">按「指導彩排」拉幕演出</span>
           <div class="tt-th-narrate hidden" id="thNarrateBar"></div>
         </div>
-      </div>
-      <div class="tt-th-light-rig" id="thLightRig" aria-hidden="true">
-        <div class="tt-th-spot main" id="thMainSpot"></div>
-        <div class="tt-th-spot left"></div>
-        <div class="tt-th-spot right"></div>
-        <div class="tt-th-spot track" id="thTrackSpot"></div>
-        <div class="tt-th-dual-warm"></div>
-        <div class="tt-th-dual-cool"></div>
-        <div class="tt-th-vignette"></div>
       </div>
       <div class="tt-th-curtain-side left" id="thCurtainL"></div>
       <div class="tt-th-curtain-side right" id="thCurtainR"></div>
       <div class="tt-th-curtain-top"></div>
-      <div class="tt-th-hud-top">
-        <div class="tt-th-rhet-badge-row" id="thRhetBadgeRow" aria-hidden="true"></div>
-        <div class="tt-th-stage-status" id="thStageStatus">🥉 初稿彩排</div>
-      </div>
     </div>
   `;
 
@@ -122,9 +118,6 @@ export function createTheaterStage(hostEl, {
   const projLayer = hostEl.querySelector("#thProjLayer");
   const fxLayer = hostEl.querySelector("#thFxLayer");
   const narrateEl = hostEl.querySelector("#thNarrateBar");
-  const badgeRow = hostEl.querySelector("#thRhetBadgeRow");
-  const statusEl = hostEl.querySelector("#thStageStatus");
-  const capEl = hostEl.querySelector("#thFloorCaption");
 
   const clearTimers = () => {
     for (const id of _timers) clearTimeout(id);
@@ -197,12 +190,10 @@ export function createTheaterStage(hostEl, {
 
   function syncStatus(label = "") {
     if (_disposed) return;
-    const bg = getTheaterBackdropById(_bgId);
-    const tierTxt = _tier >= 3 ? "🥇 大師聚光" : (_tier === 2 ? "🥈 生動演出" : "🥉 初稿彩排");
-    statusEl.textContent = label ? `${tierTxt} · ${label}` : `${tierTxt} · ${bg.name}`;
     root.classList.toggle("is-tier-1", _tier <= 1);
     root.classList.toggle("is-tier-2", _tier === 2);
     root.classList.toggle("is-tier-3", _tier >= 3);
+    if (label) onStatus?.({ text: label, tone: "play" });
   }
 
   const PROP_SCALES = [0.75, 1, 1.35];
@@ -447,8 +438,6 @@ export function createTheaterStage(hostEl, {
     fxLayer.innerHTML = "";
     narrateEl.classList.add("hidden");
     narrateEl.textContent = "";
-    capEl.classList.remove("hidden", "is-aud-t1", "is-aud-t2", "is-aud-t3");
-    badgeRow.innerHTML = "";
     actorsRow.querySelectorAll(".tt-th-puppet").forEach((el, idx) => {
       clearPuppetActions(el);
       const x = getDefaultSlotX(idx, _renderedCast.length);
@@ -580,11 +569,6 @@ export function createTheaterStage(hostEl, {
 
   function triggerRhetoricFx(ids = [], fxList = []) {
     const names = ids.map((id) => getTheaterRhetoricDef(id)).filter(Boolean);
-    if (names.length) {
-      badgeRow.innerHTML = names.slice(0, 4).map((r) =>
-        `<span class="tt-th-rhet-badge">${esc(r.icon)} ${esc(r.name)}</span>`
-      ).join("");
-    }
     const fxSet = new Set([...fxList, ...names.map((r) => r.fx).filter(Boolean)]);
     const sfxQueue = [];
     if (fxSet.has("fx_simile_halo")) {
@@ -660,7 +644,6 @@ export function createTheaterStage(hostEl, {
     if (act.cmd === "narrate") {
       narrateEl.textContent = act.text || "";
       narrateEl.classList.remove("hidden");
-      capEl.classList.add("hidden");
       theaterAudio.pop();
       return;
     }
@@ -881,20 +864,16 @@ export function createTheaterStage(hostEl, {
     }
   }
 
-  // 觀眾拍手反應不再浮在舞台畫面上，統一整合進舞台下方那行（#thFloorCaption）！
+  // 舞台純演出：謝幕拍手句子一律透過 onStatus 送到舞台外（控制列右側／底部狀態列）呈現！
   function showAudienceReaction(tier) {
     narrateEl.classList.add("hidden");
     narrateEl.textContent = "";
-    capEl.classList.remove("hidden", "is-aud-t1", "is-aud-t2", "is-aud-t3");
     if (tier >= 3) {
-      capEl.textContent = "👏🎉 全場起立鼓掌歡呼！太精彩了！";
-      capEl.classList.add("is-aud-t3");
+      onStatus?.({ text: "👏🎉 全場起立鼓掌歡呼！太精彩了！", tone: "t3" });
     } else if (tier === 2) {
-      capEl.textContent = "👏👏 觀眾拍手稱讚！再加點修辭就滿分啦！";
-      capEl.classList.add("is-aud-t2");
+      onStatus?.({ text: "👏👏 觀眾拍手稱讚！再加點修辭就滿分啦！", tone: "t2" });
     } else {
-      capEl.textContent = "🐾 小貓稀疏拍兩下⋯ 💤（加動作、運鏡或描寫讓舞台亮起來！）";
-      capEl.classList.add("is-aud-t1");
+      onStatus?.({ text: "🐾 小貓稀疏拍兩下⋯ 💤（多寫動作或細節讓舞台亮起來！）", tone: "t1" });
     }
     theaterAudio.applause(tier);
   }
@@ -940,8 +919,7 @@ export function createTheaterStage(hostEl, {
     }
 
     syncStatus(caption);
-    capEl.classList.remove("is-aud-t1", "is-aud-t2", "is-aud-t3");
-    capEl.textContent = caption || (scene.text ? `「${scene.text.slice(0, 46)}${scene.text.length > 46 ? "…" : ""}」` : "");
+    if (caption) onStatus?.({ text: caption, tone: "play" });
 
     root.classList.add("is-curtain-open");
     theaterAudio.bell();
@@ -1061,10 +1039,7 @@ export function createTheaterStage(hostEl, {
       if (_disposed || _playing) return;
       _tier = tier;
       syncStatus();
-      if (caption) {
-        capEl.classList.remove("is-aud-t1", "is-aud-t2", "is-aud-t3");
-        capEl.textContent = caption;
-      }
+      if (caption) onStatus?.({ text: caption, tone: "" });
     },
     playScene,
     playScript,
