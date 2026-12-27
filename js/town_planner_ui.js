@@ -195,14 +195,7 @@ export function renderHudTownPill() {
   const p = _ctx?.getProfile?.();
   const btn = document.getElementById("btnOpenTownPlanner");
   if (!btn || !p) return;
-  const te = ensureTownEngineDefaults(p);
-  const { evalRes } = getActiveDistrictAndState(p);
-  const left = Math.max(0, DAILY_BOOST_ROUNDS - (te?.dailyBoost?.used || 0));
-  const tax = evalRes?.totalCoinsPerCycle || 0;
-  const boostTag = left > 0 ? `<span class="tt-tp-hud-boost">🔥×2(${left})</span>` : "";
-  const existingBuff = btn.querySelector("#hudBuffRow");
-  btn.innerHTML = `<span class="tt-ptb-left tt-tp-hud-lbl">📊 城鎮中心</span><span class="tt-ptb-right"><span class="tt-tp-hud-tax">+${tax}🪙/回</span>${boostTag}</span>`;
-  if (existingBuff) btn.querySelector(".tt-ptb-right")?.appendChild(existingBuff);
+  btn.innerHTML = `<span class="tt-ptb-left tt-tp-hud-lbl">📊 城鎮中心</span>`;
 }
 
 function setPlannerFeedback(msg, isErr = false) {

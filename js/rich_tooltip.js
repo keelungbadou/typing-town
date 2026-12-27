@@ -243,7 +243,7 @@ export function initRichTooltip() {
     }
     const trigger = e.target.closest?.("[data-tt-tip]");
     if (trigger) {
-      const isInfoBtn = trigger.classList.contains("tt-info-btn");
+      const isInfoBtn = trigger.classList.contains("tt-info-btn") || trigger.classList.contains("tt-buff-summary");
       const isInteractive = Boolean(trigger.matches("button, a, [role='button'], input, select, textarea"));
       // 獨立 ? 按鈕隨時可點開；非按鈕之純說明標籤／卡片僅在無 hover 裝置（觸控）點擊開啟，避免干擾桌機按鈕功能
       if (!isInfoBtn && (canHover() || isInteractive)) return;

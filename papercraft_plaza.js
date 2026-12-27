@@ -17922,6 +17922,7 @@
               upd(m.map); upd(m.normalMap); upd(m.roughnessMap); upd(m.bumpMap); upd(m.emissiveMap);
             }
           });
+          district3d?.syncAnisotropy?.(customAniso);
         }
       }
       wake();

@@ -129,7 +129,10 @@
             <button type="button" id="hudMenuBadge" class="tt-menu-caret" aria-label="開啟個人選單" aria-expanded="false" aria-controls="playerMenuPopover">☰</button>
           </div>
         </div>
-        <button type="button" id="btnOpenTownPlanner" class="tt-tp-hud-btn tt-player-town-btn" title="開啟城鎮中心（城鎮資訊、科技樹、建設、世界地圖、商船活動、競技場、圖鑑名片、任務、背包換料、衣櫥）"><span class="tt-tp-hud-lbl">📊 城鎮中心</span><span class="tt-tp-hud-meta"><span class="tt-tp-hud-tax">+12🪙/回</span><span id="hudBuffRow" class="tt-buff-row hidden"></span></span></button>
+        <div class="tt-player-town-row">
+          <button type="button" id="btnOpenTownPlanner" class="tt-tp-hud-btn tt-player-town-btn" title="開啟城鎮中心（城鎮資訊、科技樹、建設、世界地圖、商船活動、競技場、圖鑑名片、任務、背包換料、衣櫥）"><span class="tt-tp-hud-lbl">📊 城鎮中心</span></button>
+          <button type="button" id="hudBuffRow" class="tt-buff-summary hidden" data-tt-tip="hud_all_buffs" aria-label="查看目前所有增益效果">✨ 增益</button>
+        </div>
       </div>
 
       <div id="playerMenuPopover" class="tt-player-popover hidden" role="menu">

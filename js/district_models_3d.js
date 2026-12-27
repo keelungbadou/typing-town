@@ -24,30 +24,39 @@
       return (typeof smMat === "function" ? smMat(col, pns) : pMat(col, ns));
     };
 
+    const letterSignCache = new Map();
     const makeLetterSign = (letter, bgHex, fgHex, w = 1.15, h = 1.05) => {
-      const cv = document.createElement("canvas");
-      cv.width = 128;
-      cv.height = 128;
-      const g = cv.getContext("2d");
-      g.fillStyle = bgHex;
-      g.beginPath();
-      g.roundRect(8, 8, 112, 112, 22);
-      g.fill();
-      g.lineWidth = 10;
-      g.strokeStyle = "#5c3d22";
-      g.stroke();
-      g.font = '900 72px "Outfit", "Noto Sans TC", sans-serif';
-      g.fillStyle = fgHex;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(letter, 64, 68);
-      const tex = new THREE.CanvasTexture(cv);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.generateMipmaps = false;
-      tex.minFilter = THREE.LinearFilter;
-      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      const cacheKey = `${letter}|${bgHex}|${fgHex}|${w}|${h}`;
+      let entry = letterSignCache.get(cacheKey);
+      if (!entry) {
+        const cv = document.createElement("canvas");
+        cv.width = 128;
+        cv.height = 128;
+        const g = cv.getContext("2d");
+        g.fillStyle = bgHex;
+        g.beginPath();
+        g.roundRect(8, 8, 112, 112, 22);
+        g.fill();
+        g.lineWidth = 10;
+        g.strokeStyle = "#5c3d22";
+        g.stroke();
+        g.font = '900 72px "Outfit", "Noto Sans TC", sans-serif';
+        g.fillStyle = fgHex;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(letter, 64, 68);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.generateMipmaps = false;
+        tex.minFilter = THREE.LinearFilter;
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+        const geo = new THREE.PlaneGeometry(w, h);
+        entry = { tex, mat, geo };
+        letterSignCache.set(cacheKey, entry);
+      }
+      const mesh = new THREE.Mesh(entry.geo, entry.mat);
       mesh.userData.isDistrictCanvasSign = true;
+      mesh.userData.isSharedSign = true;
       return mesh;
     };
 

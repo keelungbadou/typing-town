@@ -512,63 +512,57 @@ function renderHud() {
   if ($("hudCombo")) $("hudCombo").textContent = `🔥 ${profile.combo || 0}`;
 
   // Active Buff pills
-  const buffRow = $("hudBuffRow");
-  const pills = [];
-  if (profile.xpBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📘 XP×${Number(profile.xpBuffMult) || 1} (${Number(profile.xpBuffRounds) || 0})</span>`);
-  if (profile.coinBuffRounds > 0) pills.push(`<span class="tt-buff-pill">📒 稅收×${Number(profile.coinBuffMult) || 1.4} (${Number(profile.coinBuffRounds) || 0})</span>`);
-  if (profile.energySaveRounds > 0) pills.push(`<span class="tt-buff-pill">🍵 省能 (${Number(profile.energySaveRounds) || 0})</span>`);
-  if (profile.bonusCoinRounds > 0) {
-    const extraMat = Math.min(2, Math.max(1, Number(profile.bonusCoinAmt) <= 3 ? Number(profile.bonusCoinAmt) : 1));
-    pills.push(`<span class="tt-buff-pill">🐷 豐收+${extraMat}原料 (${Number(profile.bonusCoinRounds) || 0})</span>`);
-  }
+  const buffBtn = $("hudBuffRow");
+  const teNow = ensureTownEngineDefaults(profile);
+  const activeDistSnap = getActiveDistrictAndState(profile);
+  const taxPerCycle = Number(activeDistSnap?.evalRes?.totalCoinsPerCycle || 0);
+  const boostLeft = Math.max(0, DAILY_BOOST_ROUNDS - Number(teNow?.dailyBoost?.used || 0));
   const tBuffs = getActiveBuffs(profile);
+  const economyItems = [];
+  const townItems = [];
+  const itemItems = [];
+
+  if (taxPerCycle > 0) economyItems.push(`💰 每回稅收：+${taxPerCycle.toLocaleString()} 🪙`);
+  if (boostLeft > 0) economyItems.push(`🔥 每日雙倍原料：×2（剩 ${boostLeft}/${DAILY_BOOST_ROUNDS} 局）`);
   if (tBuffs.slowTimer > 0) {
     const pct = Math.round(tBuffs.slowTimer * 100);
-    setDynamicRichTip("hud_buff_slow", {
-      icon: "🕰️",
-      title: `慢時強化 (+${pct}%)`,
-      badge: "鐘樓加成",
-      sections: [
-        { label: "✨ 實際作用", items: [`拉長所有限時打字挑戰倒數時間 +${pct}%`, "包含：每日委託、秘境探險、吉古拉來襲、掉進河裡自救"] },
-        { label: "🏗️ 來源", text: "來自知識城鎮中正常運作的「鐘樓」（紙雕／港灣／幾何精密鐘樓）。" },
-      ],
-    });
-    pills.push(`<span class="tt-buff-pill is-help" data-tt-tip="hud_buff_slow">🕰️ 慢時+${pct}%</span>`);
+    townItems.push(`🕰️ 慢時強化：限時倒數時間 +${pct}%（鐘樓）`);
   }
   if (tBuffs.comboMaterial > 0) {
     const pct = Math.round(tBuffs.comboMaterial * 100);
-    setDynamicRichTip("hud_buff_combo", {
-      icon: "⚒️",
-      title: `連擊產料 (+${pct}%)`,
-      badge: "工坊加成",
-      sections: [{ label: "✨ 實際作用", text: `打字達 3 連擊以上時，額外多採集學科原料（機率 +${pct}%）。` }],
-    });
-    pills.push(`<span class="tt-buff-pill is-help" data-tt-tip="hud_buff_combo">⚒️ 連擊產料</span>`);
+    townItems.push(`⚒️ 連擊產料：3 連擊以上多採原料（+${pct}%，工坊）`);
   }
   if (tBuffs.freeHintEvery > 0) {
-    setDynamicRichTip("hud_buff_hint", {
-      icon: "📚",
-      title: "提示充能",
-      badge: "圖書館加成",
-      sections: [{ label: "✨ 實際作用", text: `每連對 ${tBuffs.freeHintEvery} 題免費獲得 1 次建築師最佳落點提示。` }],
-    });
-    pills.push(`<span class="tt-buff-pill is-help" data-tt-tip="hud_buff_hint">📚 提示充能</span>`);
+    townItems.push(`📚 提示充能：每連對 ${tBuffs.freeHintEvery} 題免費建築師提示（圖書館）`);
   }
   if (tBuffs.perfectInterest > 0) {
     const pct = Math.round(tBuffs.perfectInterest * 100);
-    setDynamicRichTip("hud_buff_bank", {
-      icon: "🏦",
-      title: `零誤利息 (+${pct}%)`,
-      badge: "金庫加成",
-      sections: [{ label: "✨ 實際作用", text: `零失誤完成打字結算時，額外加發城鎮稅收利息 +${pct}%。` }],
-    });
-    pills.push(`<span class="tt-buff-pill is-help" data-tt-tip="hud_buff_bank">🏦 零誤利息</span>`);
+    townItems.push(`🏦 零誤利息：零失誤結算稅收額外 +${pct}%（金庫）`);
   }
-  if (pills.length) {
-    buffRow.innerHTML = pills.join("");
-    buffRow.classList.remove("hidden");
-  } else {
-    buffRow.classList.add("hidden");
+  if (profile.xpBuffRounds > 0) itemItems.push(`📘 經驗加成：XP ×${Number(profile.xpBuffMult) || 1}（剩 ${Number(profile.xpBuffRounds) || 0} 回）`);
+  if (profile.coinBuffRounds > 0) itemItems.push(`📒 稅收加成：稅收 ×${Number(profile.coinBuffMult) || 1.4}（剩 ${Number(profile.coinBuffRounds) || 0} 回）`);
+  if (profile.energySaveRounds > 0) itemItems.push(`🍵 省能保護（剩 ${Number(profile.energySaveRounds) || 0} 回）`);
+  if (profile.bonusCoinRounds > 0) {
+    const extraMat = Math.min(2, Math.max(1, Number(profile.bonusCoinAmt) <= 3 ? Number(profile.bonusCoinAmt) : 1));
+    itemItems.push(`🐷 豐收加成：額外 +${extraMat} 原料（剩 ${Number(profile.bonusCoinRounds) || 0} 回）`);
+  }
+
+  const totalBuffCnt = economyItems.length + townItems.length + itemItems.length;
+  if (buffBtn && totalBuffCnt > 0) {
+    const sections = [];
+    if (economyItems.length) sections.push({ label: "💰 稅收與加成", items: economyItems });
+    if (townItems.length) sections.push({ label: "🏗️ 知識城鎮強化", tone: "ok", items: townItems });
+    if (itemItems.length) sections.push({ label: "🎒 道具增益效果", tone: "gold", items: itemItems });
+    setDynamicRichTip("hud_all_buffs", {
+      icon: "✨",
+      title: "目前所有增益效果",
+      badge: `${totalBuffCnt} 項生效中`,
+      sections,
+    });
+    buffBtn.innerHTML = `✨ 增益 <em>${totalBuffCnt}</em>`;
+    buffBtn.classList.remove("hidden");
+  } else if (buffBtn) {
+    buffBtn.classList.add("hidden");
   }
 
   // Quest claimable dot indicator & Farm ready dot indicator (crisp coral-red dot!)
@@ -6654,7 +6648,7 @@ async function renderLeaderboardDrawer() {
         <option value="custom" ${activeMode === "custom" ? "selected" : ""}>自訂</option>
       </select>
       <input type="search" id="lbSearchInput" class="lb-tool-search" value="${escapeHtml(_lbSearchQuery)}" placeholder="搜尋姓名／班級…" aria-label="搜尋榜單" />
-      <button type="button" id="btnLbApply" class="lb-tool-apply${activeMode === "custom" ? "" : " hidden"}">設定</button>
+      <button type="button" id="btnLbApply" class="lb-tool-apply">設定</button>
     </div>
   `;
 
@@ -6669,23 +6663,14 @@ async function renderLeaderboardDrawer() {
   const applyBtn = drawer.querySelector("#btnLbApply");
   const searchInp = drawer.querySelector("#lbSearchInput");
 
-  selMode?.addEventListener("change", async () => {
+  selMode?.addEventListener("change", () => {
     activeMode = selMode.value || "all";
-    applyBtn?.classList.toggle("hidden", activeMode !== "custom");
-    if (activeMode === "custom") {
+    if (activeMode === "custom" && !_lbPendingCustomUids) {
       const latestPref = getLeaderboardFilterPref(profile?.uid);
       _lbPendingCustomUids = new Set(latestPref.customUids);
-      renderBodyAndHeader();
-      return;
     }
-    const latestPref = getLeaderboardFilterPref(profile?.uid);
-    saveLeaderboardFilterPref(profile?.uid, { mode: activeMode, customUids: latestPref.customUids });
+    // 下拉選單只先預覽更新榜單，不直接更新小鎮；需按下「設定」才儲存並套用到小鎮！
     renderBodyAndHeader();
-    if ((activeMode === "class" && !normLbClassCode(profile?.className)) || (activeMode === "grade" && !getLbGradeCode(profile?.className) && !getAdminPreviewGrade())) {
-      await reloadPlazaForLeaderboardFilter(`⚠️ 帳號未設定班級，暫時顯示全部名單`);
-    } else {
-      await reloadPlazaForLeaderboardFilter(`✅ 榜單與小鎮人物已切換為「${modeLabelMap[activeMode]}」`);
-    }
   });
 
   searchInp?.addEventListener("input", () => {
@@ -6694,9 +6679,18 @@ async function renderLeaderboardDrawer() {
   });
 
   applyBtn?.addEventListener("click", async () => {
-    const picked = [...(_lbPendingCustomUids || [])].filter((id) => id && id !== profile.uid);
-    saveLeaderboardFilterPref(profile?.uid, { mode: "custom", customUids: picked });
-    await reloadPlazaForLeaderboardFilter(`✅ 已套用自訂榜單（${picked.length} 位同學＋自己），小鎮已同步更新！`);
+    const latestPref = getLeaderboardFilterPref(profile?.uid);
+    const picked = activeMode === "custom"
+      ? [...(_lbPendingCustomUids || [])].filter((id) => id && id !== profile.uid)
+      : latestPref.customUids;
+    saveLeaderboardFilterPref(profile?.uid, { mode: activeMode, customUids: picked });
+    if (activeMode === "custom") {
+      await reloadPlazaForLeaderboardFilter(`✅ 已套用自訂榜單（${picked.length} 位同學＋自己），小鎮已同步更新！`);
+    } else if ((activeMode === "class" && !normLbClassCode(profile?.className)) || (activeMode === "grade" && !getLbGradeCode(profile?.className) && !getAdminPreviewGrade())) {
+      await reloadPlazaForLeaderboardFilter(`⚠️ 帳號未設定班級，已套用全部名單至小鎮`);
+    } else {
+      await reloadPlazaForLeaderboardFilter(`✅ 已套用「${modeLabelMap[activeMode]}」，小鎮人物已同步更新！`);
+    }
     renderLeaderboardDrawer();
   });
 }

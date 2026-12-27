@@ -1363,6 +1363,7 @@
     const safeAniso = () => (typeof getAniso === "function" ? getAniso() : 4);
     const valleyCache = new Map(); // districtId -> { mesh, tex, mat, geo }
     const sceneryCache = new Map(); // districtId -> { group, update, dispose }
+    const entitiesCache = new Map(); // districtId -> { group, sig, overlayCanvas, overlayTex, buildingGroupMap, spinnerRefs, fogClusterRefs, warnPinRefs }
     let activeViewId = "plaza";
     let activeScenery = null;
     let isEditMode = false;
@@ -1893,6 +1894,7 @@
       const disposedGeos = new Set();
       const disposedMats = new Set();
       rootObj.traverse((o) => {
+        if (o.userData?.isSharedSign) return;
         if (o.geometry && o.geometry.dispose && !disposedGeos.has(o.geometry) && o.geometry !== warnPinGeo) {
           disposedGeos.add(o.geometry);
           try { o.geometry.dispose(); } catch {}
@@ -1916,7 +1918,29 @@
       });
     };
 
+    const computeSnapshotSig = (snapshot) => {
+      if (!snapshot?.district || !snapshot?.dState) return "";
+      const dist = snapshot.district;
+      const ds = snapshot.dState;
+      const trs = snapshot.evalRes?.tileResults || {};
+      const unlockedKeys = Object.keys(ds.unlockedCells || {}).filter((k) => ds.unlockedCells[k]).sort().join(";");
+      const placedKeys = Object.keys(ds.placed || {}).sort().map((k) => {
+        const p = ds.placed[k];
+        if (!p?.buildingId) return "";
+        const tr = trs[k];
+        const yaw = Number.isFinite(p.yaw) ? p.yaw.toFixed(2) : (localYawMap.get(`${dist.districtId}:${k}`) || 0).toFixed(2);
+        return `${k}:${p.buildingId}:${tr?.level || p.level || 1}:${tr?.active ? 1 : 0}:${yaw}`;
+      }).filter(Boolean).join(";");
+      return `${dist.districtId}|${ds.activeSkin || ""}|${unlockedKeys}|${placedKeys}`;
+    };
+
     const clearEntities = () => {
+      for (const rec of entitiesCache.values()) {
+        entitiesGroup.remove(rec.group);
+        disposeObjectTree(rec.group);
+        rec.overlayTex?.dispose?.();
+      }
+      entitiesCache.clear();
       while (entitiesGroup.children.length) {
         const ch = entitiesGroup.children[0];
         entitiesGroup.remove(ch);
@@ -2118,26 +2142,74 @@
     };
 
     const rebuildEntities = (snapshot) => {
-      clearEntities();
       clearCausalLinks();
       lastSnapshot = snapshot || null;
       if (!snapshot?.district || !snapshot?.dState) return;
       const dist = snapshot.district;
       const dState = snapshot.dState;
       const evalRes = snapshot.evalRes;
+      const did = dist.districtId;
       const tMap = dist.terrainMap || [];
       const bldById = {};
       (dist.buildings || []).forEach((b) => { if (b?.id) bldById[b.id] = b; });
 
       // 1) 確保本分鎮主谷底盤與 3D 環景已掛載顯示
-      ensureDistrictBackdrop(dist.districtId);
+      ensureDistrictBackdrop(did);
 
-      // 2) 更新動態地景（僅保留連貫溪流、數學銘牌、英語語序徽章與建築暖石接觸基座）
-      paintDistrictTownOverlay(overlayCanvas, snapshot);
-      overlayTex.needsUpdate = true;
+      // 2) 快取命中判定：其他分鎮切換回來時只要快照未變動，0ms 直接切換可見性，免重建數十棟 3D 紙雕！
+      const sig = computeSnapshotSig(snapshot);
+      for (const [cid, rec] of entitiesCache.entries()) {
+        rec.group.visible = (cid === did);
+      }
+      const existingRec = entitiesCache.get(did);
+      if (existingRec && existingRec.sig === sig) {
+        buildingGroupMap.clear();
+        for (const [bk, bg] of existingRec.buildingGroupMap.entries()) buildingGroupMap.set(bk, bg);
+        spinnerRefs = existingRec.spinnerRefs;
+        fogClusterRefs = existingRec.fogClusterRefs;
+        warnPinRefs = existingRec.warnPinRefs;
+        spawnAnimRefs = [];
+        if (existingRec.overlayTex && overlayMat.map !== existingRec.overlayTex) {
+          overlayMat.map = existingRec.overlayTex;
+          overlayMat.needsUpdate = true;
+        }
+        syncSelectedVisual();
+        return;
+      }
+
+      // 快取未命中或資料異動：僅重建「該分鎮」的建築群與地景貼圖（其餘分鎮快取原封保留！）
+      if (existingRec) {
+        entitiesGroup.remove(existingRec.group);
+        disposeObjectTree(existingRec.group);
+        existingRec.overlayTex?.dispose?.();
+        entitiesCache.delete(did);
+      }
+      const distGroup = new THREE.Group();
+      distGroup.name = `districtEntities_${did}`;
+      entitiesGroup.add(distGroup);
+
+      const dOverlayCanvas = document.createElement("canvas");
+      dOverlayCanvas.width = overlayCanvas.width;
+      dOverlayCanvas.height = overlayCanvas.height;
+      paintDistrictTownOverlay(dOverlayCanvas, snapshot);
+      const dOverlayTex = new THREE.CanvasTexture(dOverlayCanvas);
+      dOverlayTex.colorSpace = THREE.SRGBColorSpace;
+      dOverlayTex.anisotropy = safeAniso();
+      overlayMat.map = dOverlayTex;
+      overlayMat.needsUpdate = true;
+
+      const dBuildingMap = new Map();
+      const dSpinners = [];
+      const dFogClusters = [];
+      const dWarnPins = [];
+      buildingGroupMap.clear();
+      spinnerRefs = dSpinners;
+      fogClusterRefs = dFogClusters;
+      warnPinRefs = dWarnPins;
+      spawnAnimRefs = [];
 
       const nextSigMap = new Map();
-      const hasPrev = initializedDistricts.has(dist.districtId);
+      const hasPrev = initializedDistricts.has(did);
       // 預先標記所有被 2×2 / 3×3 建築佔據之子格（避免地形裝飾穿模）
       const coveredByMulti = new Set();
       for (const [ak, ap] of Object.entries(dState.placed || {})) {
@@ -2158,7 +2230,7 @@
       for (let r = 0; r < GRID_ROWS; r++) {
         for (let c = 0; c < GRID_COLS; c++) {
           const k = `${r},${c}`;
-          const sigKey = `${dist.districtId}:${k}`;
+          const sigKey = `${did}:${k}`;
           const pos = tileToWorld(r, c);
 
           if (!dState.unlockedCells?.[k]) {
@@ -2166,8 +2238,8 @@
               ? modelFactory.buildFogCloudCluster(r * 7 + c + 1)
               : new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 0), new THREE.MeshLambertMaterial({ color: "#f4efe4" }));
             fogGrp.position.set(pos.x, 0, pos.z);
-            entitiesGroup.add(fogGrp);
-            fogClusterRefs.push({ obj: fogGrp, baseY: 0, phase: r * 1.15 + c * 0.72 });
+            distGroup.add(fogGrp);
+            dFogClusters.push({ obj: fogGrp, baseY: 0, phase: r * 1.15 + c * 0.72 });
             continue;
           }
 
@@ -2192,7 +2264,7 @@
             if (!active) {
               dimBuildingForInactive(bGrp);
             }
-            wrapBuildingWithTierPresence(bGrp, def.tier || 1, active, getTheme(dist.districtId)?.subtitleColor || "#d4a442");
+            wrapBuildingWithTierPresence(bGrp, def.tier || 1, active, getTheme(did)?.subtitleColor || "#d4a442");
             const storedYaw = Number.isFinite(placed.yaw) ? placed.yaw : (localYawMap.get(sigKey) || 0);
             bGrp.position.set(bPos.x, 0, bPos.z);
             bGrp.rotation.y = storedYaw;
@@ -2206,9 +2278,10 @@
               active,
               level: lv,
             };
-            entitiesGroup.add(bGrp);
+            distGroup.add(bGrp);
             for (let dr = 0; dr < sz; dr++) {
               for (let dc = 0; dc < sz; dc++) {
+                dBuildingMap.set(`${r + dr},${c + dc}`, bGrp);
                 buildingGroupMap.set(`${r + dr},${c + dc}`, bGrp);
               }
             }
@@ -2216,8 +2289,8 @@
             if (Array.isArray(bGrp.userData.spinners)) {
               bGrp.userData.spinners.forEach((sp) => {
                 if (!sp) return;
-                if (sp.obj) spinnerRefs.push(sp);
-                else if (sp.isObject3D) spinnerRefs.push({ obj: sp, axis: sp.userData?.spinAxis || "y", speed: sp.userData?.spinSpeed || 1.25 });
+                if (sp.obj) dSpinners.push(sp);
+                else if (sp.isObject3D) dSpinners.push({ obj: sp, axis: sp.userData?.spinAxis || "y", speed: sp.userData?.spinSpeed || 1.25 });
               });
             }
 
@@ -2231,8 +2304,8 @@
               const pinY = Math.max(2.8, bBox.max.y + 0.92);
               const pin = new THREE.Mesh(warnPinGeo, warnPinMat);
               pin.position.set(bPos.x, pinY, bPos.z);
-              entitiesGroup.add(pin);
-              warnPinRefs.push({ mesh: pin, baseY: pinY, phase: r + c });
+              distGroup.add(pin);
+              dWarnPins.push({ mesh: pin, baseY: pinY, phase: r + c });
             }
             continue;
           }
@@ -2242,21 +2315,32 @@
           // 空格且已解鎖：若有自然地形（highland / mineral / coast），擺放真 3D 地貌！
           const terr = tMap[r]?.[c] || "plain";
           if (terr !== "plain" && terr !== "river" && modelFactory?.buildTerrainFeature3D) {
-            const terrGrp = modelFactory.buildTerrainFeature3D(terr, dist.districtId);
+            const terrGrp = modelFactory.buildTerrainFeature3D(terr, did);
             if (terrGrp) {
               terrGrp.position.set(pos.x, 0, pos.z);
-              entitiesGroup.add(terrGrp);
+              distGroup.add(terrGrp);
             }
           }
         }
       }
 
+      entitiesCache.set(did, {
+        group: distGroup,
+        sig,
+        overlayCanvas: dOverlayCanvas,
+        overlayTex: dOverlayTex,
+        buildingGroupMap: dBuildingMap,
+        spinnerRefs: dSpinners,
+        fogClusterRefs: dFogClusters,
+        warnPinRefs: dWarnPins,
+      });
+
       // 僅覆蓋本分鎮的簽章（保留其他分鎮已記住的建造動畫狀態）
       for (const oldK of [...prevBuildSigMap.keys()]) {
-        if (oldK.startsWith(`${dist.districtId}:`)) prevBuildSigMap.delete(oldK);
+        if (oldK.startsWith(`${did}:`)) prevBuildSigMap.delete(oldK);
       }
       for (const [nk, nv] of nextSigMap.entries()) prevBuildSigMap.set(nk, nv);
-      initializedDistricts.add(dist.districtId);
+      initializedDistricts.add(did);
 
       syncSelectedVisual();
     };
@@ -2780,10 +2864,28 @@
       });
     };
 
+    const syncAnisotropy = (nextAniso) => {
+      const n = Math.max(1, Number(nextAniso) || safeAniso());
+      const seen = new Set();
+      const upd = (tex) => {
+        if (tex && tex.isTexture && !seen.has(tex)) {
+          seen.add(tex);
+          tex.anisotropy = n;
+          tex.needsUpdate = true;
+        }
+      };
+      for (const rec of valleyCache.values()) upd(rec.tex);
+      for (const rec of entitiesCache.values()) upd(rec.overlayTex);
+      upd(overlayTex);
+      if (sharedRoadTex) upd(sharedRoadTex);
+      if (sharedCurblessRoadTex) upd(sharedCurblessRoadTex);
+    };
+
     return {
       districtStage,
       setActiveView,
       refreshSnapshot,
+      syncAnisotropy,
       getActiveView: () => activeViewId,
       getLastSnapshot: () => lastSnapshot,
       getBuildingGroupByKey: (key) => buildingGroupMap.get(key) || null,
