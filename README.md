@@ -33,9 +33,15 @@
 
 本專案附有專為 **AI Coding Agent** 撰寫的自動部署指南：
 
-👉 **[DEPLOY_FOR_TEACHERS.md](DEPLOY_FOR_TEACHERS.md)**
+👉 **[docs/DEPLOY_FOR_TEACHERS.md](docs/DEPLOY_FOR_TEACHERS.md)**
 
-只要將 Repo 連結或 `DEPLOY_FOR_TEACHERS.md` 交給 AI Agent，即可完成 **GitHub + Vercel + Firebase（免費 Spark 方案）** 部署。若僅體驗「試玩模式」，不需設定 Firebase 或 API 金鑰。
+只要將 Repo 連結或 `docs/DEPLOY_FOR_TEACHERS.md` 交給 AI Agent，即可完成 **GitHub + Vercel + Firebase（免費 Spark 方案）** 部署。若僅體驗「試玩模式」，不需設定 Firebase 或 API 金鑰。
+
+## 📚 文件導覽（`docs/`）
+
+- **[部署指南（給老師與 AI Agent）](docs/DEPLOY_FOR_TEACHERS.md)**：GitHub + Vercel + Firebase 部署、OpenID CSV 匯入與沙盒設定。
+- **[分鎮設計規範與教師自訂指南](docs/TEACHER_DISTRICT_GUIDE.md)**：核心設計理念（「知識即規則」）、三階合成鏈與自訂 District JSON 模板。
+- **[技術手冊（效能調校與來源資產）](docs/TECHNICAL_NOTES.md)**：Three.js / WebGL 畫質分級、離屏 GPU 壓測、RCAS 銳化、去白邊貼圖優化與參考資產對照。
 
 ## 🛠 專案結構
 
