@@ -69,6 +69,17 @@
         { "file": "prompt_3_0.jpg", "id": "def_crate", "builder": "buildCrate3D", "label": "木箱" },
         { "file": "prompt_4_0.jpg", "id": "def_planter", "builder": "buildPlanter3D", "label": "花槽" }
       ]
+    },
+    {
+      "id": "stations",
+      "project_name": "typing-town-plaza-stations",
+      "dir": "assets/plaza_ref/stations",
+      "duration": "1m18s",
+      "items": [
+        { "file": "prompt_0_0.jpg", "id": "station_shinkansen", "builder": "buildShinkansenStation", "label": "新幹線車站" },
+        { "file": "prompt_1_0.jpg", "id": "station_steam", "builder": "buildSteamStation", "label": "蒸汽紅磚火車站" },
+        { "file": "prompt_2_0.jpg", "id": "station_freight", "builder": "buildFreightStation", "label": "貨運木造倉庫站" }
+      ]
     }
   ]
 }
