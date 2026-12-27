@@ -9980,7 +9980,8 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
   margin: 2px 0 0 !important;
   transition: background 0.16s ease;
 }
-#btnOpenTownPlanner .tt-tp-hud-lbl {
+#btnOpenTownPlanner .tt-tp-hud-lbl,
+#btnOpenTownPlanner .tt-ptb-left {
   display: inline-flex !important;
   align-items: center !important;
   gap: 5px !important;
@@ -9996,7 +9997,8 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
   line-height: 1.2 !important;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
-#btnOpenTownPlanner:hover .tt-tp-hud-lbl {
+#btnOpenTownPlanner:hover .tt-tp-hud-lbl,
+#btnOpenTownPlanner:hover .tt-ptb-left {
   transform: translateY(-1px);
   box-shadow: 0 4px 10px rgba(24, 68, 48, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
 }

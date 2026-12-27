@@ -227,36 +227,20 @@
       g.imageSmoothingEnabled = true;
       g.drawImage(off, 0, 0, W, H);
 
-      // 4) 疊加極細密真實草葉筆觸、暗土粒與微光草尖（AoE4 近景草絨質感！）
+      // 4) 僅保留極細微無方向性的有機土壤／苔蘚微斑（不畫立面草莖或平貼假花，花草全交由真實 3D InstancedMesh 表現！）
       g.save();
-      const bladeCount = isMobile ? 4800 : 9500;
-      g.lineCap = "round";
-      for (let i = 0; i < bladeCount; i++) {
-        const bx = r() * W;
-        const by = r() * H;
-        const bh = 2.6 + r() * 4.4;
-        const tilt = (r() - 0.5) * 3.0;
-        if (i % 5 === 0) g.strokeStyle = "rgba(38, 52, 24, 0.24)";
-        else if (i % 5 === 1) g.strokeStyle = "rgba(182, 198, 124, 0.20)";
-        else if (i % 5 === 2) g.strokeStyle = "rgba(130, 114, 72, 0.18)";
-        else g.strokeStyle = "rgba(82, 108, 52, 0.22)";
-        g.lineWidth = 1.0 + r() * 0.8;
+      const speckCount = isMobile ? 2200 : 4200;
+      for (let i = 0; i < speckCount; i++) {
+        const sx = r() * W;
+        const sy = r() * H;
+        const rad = 0.8 + r() * 1.8;
+        if (i % 4 === 0) g.fillStyle = "rgba(38, 52, 24, 0.14)";
+        else if (i % 4 === 1) g.fillStyle = "rgba(176, 194, 120, 0.11)";
+        else if (i % 4 === 2) g.fillStyle = "rgba(124, 106, 66, 0.11)";
+        else g.fillStyle = "rgba(72, 98, 46, 0.12)";
         g.beginPath();
-        g.moveTo(bx, by);
-        g.lineTo(bx + tilt, by - bh);
-        g.stroke();
-      }
-      // 5) 稀疏野花與小蒲公英點綴
-      if (flowerSet?.length) {
-        const fCount = isMobile ? 220 : 420;
-        for (let i = 0; i < fCount; i++) {
-          const fx = r() * W, fy = r() * H;
-          g.fillStyle = flowerSet[i % flowerSet.length];
-          g.globalAlpha = 0.65;
-          g.beginPath();
-          g.arc(fx, fy, 1.3 + r() * 1.4, 0, Math.PI * 2);
-          g.fill();
-        }
+        g.arc(sx, sy, rad, 0, Math.PI * 2);
+        g.fill();
       }
       g.restore();
     };
@@ -521,10 +505,7 @@
         ["#f6eed6", "#ecd274", "#dcd2b4"]
       );
 
-      // 外圍草葉與小金花
-      scatterGrassAndFlowers(isMobile ? 850 : 1300, (gx, gz) => (
-        Math.abs(gx) < 54 && Math.abs(gz - 1) < 38
-      ));
+      // 地表不再貼畫 2D 花草（改以真實 3D InstancedMesh 立體草叢與野花點綴）
 
       // 四向直通林蔭大道（無縫匯入 90×57.6 外框道路中心線，消除雙層轉角！）
       drawPebbleLane([[-142, 0], [-44.2, 0]], 3.8);
@@ -572,13 +553,7 @@
 
       const isNearRiver = (cx, cz) => Math.abs(cz - (-42.0 + Math.sin(cx * 0.048) * 1.6)) < 6.4;
 
-      // 豐富低矮草叢與點綴野花
-      scatterGrassAndFlowers(isMobile ? 1050 : 1650, (gx, gz) => (
-        isNearRiver(gx, gz) ||
-        (Math.abs(gx) < 4.4 && gz > 28) ||
-        (Math.abs(gz - 34.0) < 4.0 && Math.abs(gx) < 54) ||
-        (Math.abs(gx) < 47 && Math.abs(gz) < 30.5)
-      ));
+      // 地表不再貼畫 2D 花草（改以真實 3D InstancedMesh 立體草叢與野花點綴）
 
       // 四向直通自然泥土石板村道（無縫匯入 90×57.6 外框道路中心線！）
       drawPebbleLane([[-142, 0], [-44.2, 0]], 3.8, isNearRiver);
@@ -1169,6 +1144,98 @@
         place(plazaKit.makeProp("sheep"), 59.2, 11.8, 1.04, -0.2, "", 0, { type: "sheep", kind: "prop" });
         place(plazaKit.makeProp("rabbit"), -34.5, 34.0, 1.04, 0.2, "", 0, { type: "rabbit", kind: "prop" });
         place(plazaKit.makeProp("fox"), 40.5, -30.5, 1.04, -0.22, "", 0, { type: "fox", kind: "prop" });
+      }
+    }
+
+    // 真實 3D 立體 InstancedMesh 草叢與野花（僅 2 次 draw call，零平面貼紙拉伸！）
+    if (theme.sceneryStyle !== "harbor" && THREE.InstancedMesh && THREE.BufferGeometry) {
+      const mRng = makeSimpleRng(theme.sceneryStyle === "geometry" ? 6421 : 5189);
+      const positions = [];
+      const flowerPositions = [];
+      const isRoadOrRiver = (x, z) => {
+        // 避開城鎮內部 9×6 建築核心與環城路
+        if (Math.abs(x) < HALF_W + 2.8 && Math.abs(z) < HALF_H + 2.8) return true;
+        // 避開四向聯外石道
+        if (Math.abs(x) < 4.2 || Math.abs(z) < 4.2) return true;
+        // 避開數學城中央大石廣場
+        if (theme.sceneryStyle === "geometry" && Math.abs(x) < 54.5 && Math.abs(z - 1) < 37.5) return true;
+        // 避開翡翠生態鎮北側溪流水面
+        if (theme.sceneryStyle === "forest") {
+          const rz = -42.0 + Math.sin(x * 0.048) * 1.6;
+          if (Math.abs(z - rz) < 5.6) return true;
+        }
+        return false;
+      };
+      // 採樣外圍谷地與河岸草叢（自然分群）
+      const tuftTarget = 380;
+      let attempts = 0;
+      while (positions.length < tuftTarget && attempts < 4000) {
+        attempts++;
+        const x = (mRng() - 0.5) * 188;
+        const z = (mRng() - 0.5) * 124;
+        if (z < -56 || z > 66 || Math.abs(x) > 96) continue;
+        if (isRoadOrRiver(x, z)) continue;
+        const sc = 0.72 + mRng() * 0.85;
+        const yaw = mRng() * Math.PI * 2;
+        positions.push({ x, z, sc, yaw });
+        if (mRng() < 0.28) {
+          flowerPositions.push({ x: x + (mRng() - 0.5) * 0.9, z: z + (mRng() - 0.5) * 0.9, sc: 0.7 + mRng() * 0.7, yaw: mRng() * Math.PI * 2 });
+        }
+      }
+      if (positions.length > 0) {
+        // 3 片交叉立體摺紙草葉合併成單一 BufferGeometry
+        const verts = [];
+        for (let b = 0; b < 3; b++) {
+          const ang = (b * Math.PI) / 3;
+          const dx = Math.cos(ang) * 0.42, dz = Math.sin(ang) * 0.42;
+          const h = 0.82 + (b === 1 ? 0.24 : 0);
+          verts.push(
+            -dx, 0, -dz,  dx, 0, dz,  dx * 0.18, h, -dz * 0.18,
+            -dx * 0.75, 0, -dz * 0.75,  dx * 0.22, h * 0.86, dz * 0.22,  -dx * 0.45, h * 0.65, -dz * 0.45
+          );
+        }
+        const tuftGeo = new THREE.BufferGeometry();
+        tuftGeo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+        tuftGeo.computeVertexNormals();
+        const tuftMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+        const tuftMesh = new THREE.InstancedMesh(tuftGeo, tuftMat, positions.length);
+        tuftMesh.receiveShadow = true;
+        const dummy = new THREE.Object3D();
+        const grassPalette = theme.sceneryStyle === "geometry"
+          ? ["#5f7240", "#73884d", "#84985a", "#4e6234", "#919e62"]
+          : ["#4b6b33", "#5d803e", "#719449", "#3f5d2b", "#84a456"];
+        positions.forEach((p, idx) => {
+          dummy.position.set(p.x, 0.02, p.z);
+          dummy.rotation.set(0, p.yaw, 0);
+          dummy.scale.set(p.sc, p.sc * (0.88 + (idx % 3) * 0.14), p.sc);
+          dummy.updateMatrix();
+          tuftMesh.setMatrixAt(idx, dummy.matrix);
+          tuftMesh.setColorAt(idx, new THREE.Color(grassPalette[idx % grassPalette.length]));
+        });
+        tuftMesh.instanceMatrix.needsUpdate = true;
+        if (tuftMesh.instanceColor) tuftMesh.instanceColor.needsUpdate = true;
+        group.add(tuftMesh);
+      }
+      if (flowerPositions.length > 0) {
+        // 小巧立體五瓣紙雕小花頭（立於草叢上方 y=0.62）
+        const flGeo = new THREE.CylinderGeometry(0.24, 0.12, 0.12, 6);
+        const flMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+        const flMesh = new THREE.InstancedMesh(flGeo, flMat, flowerPositions.length);
+        const dummy = new THREE.Object3D();
+        const flPalette = theme.sceneryStyle === "geometry"
+          ? ["#f7f0dc", "#f0cc5c", "#e8d29c", "#d8e6f0"]
+          : ["#fff9e8", "#f4cf58", "#ec968e", "#a9c8ec", "#f0b254"];
+        flowerPositions.forEach((p, idx) => {
+          dummy.position.set(p.x, 0.56 * p.sc, p.z);
+          dummy.rotation.set((idx % 2 ? 0.18 : -0.14), p.yaw, (idx % 3 - 1) * 0.12);
+          dummy.scale.setScalar(p.sc);
+          dummy.updateMatrix();
+          flMesh.setMatrixAt(idx, dummy.matrix);
+          flMesh.setColorAt(idx, new THREE.Color(flPalette[idx % flPalette.length]));
+        });
+        flMesh.instanceMatrix.needsUpdate = true;
+        if (flMesh.instanceColor) flMesh.instanceColor.needsUpdate = true;
+        group.add(flMesh);
       }
     }
 
