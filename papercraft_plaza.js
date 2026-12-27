@@ -4068,7 +4068,7 @@
         rf.position.set(-0.6, baseY + hh + ridgeH * 0.5 + 0.08, -0.35 + (hd * 0.5 + ov) * 0.5);
         rf.rotation.x = slopeAng; rf.castShadow = true;
         const rb = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2, 0.15, slopeLen), roofMatBack);
-        rb.position.set(-0.6, baseY + hh + ridgeH * 0.5 + 0.08, -0.35 - (hd * 0.5 + ov) * 0.5);
+        rb.position.set(-0.6 + 0.004, baseY + hh + ridgeH * 0.5 + 0.08, -0.35 - (hd * 0.5 + ov) * 0.5);
         rb.rotation.x = -slopeAng; rb.castShadow = true;
         const ridge = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2 + 0.06, 0.18, 0.22), stMat("#2e373e"));
         ridge.position.set(-0.6, baseY + hh + ridgeH + 0.14, -0.35);
@@ -4080,7 +4080,7 @@
         const dRoofL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 1.55), roofMatL);
         dRoofL.position.set(0.80, baseY + hh + 1.58, 0.42); dRoofL.rotation.z = 0.58;
         const dRoofR = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 1.55), roofMatR);
-        dRoofR.position.set(1.60, baseY + hh + 1.58, 0.42); dRoofR.rotation.z = -0.58;
+        dRoofR.position.set(1.60, baseY + hh + 1.58, 0.42 + 0.004); dRoofR.rotation.z = -0.58;
         const dWin = makeGlowMesh(new THREE.PlaneGeometry(0.66, 0.58), "#ffedb8", "#f0b85a");
         dWin.position.set(1.2, baseY + hh + 0.96, 1.11);
         grp.add(dorm, dRoofL, dRoofR, dWin);
@@ -4124,7 +4124,7 @@
         const bench = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.12, 0.56), woodMat);
         bench.position.set(1.45, baseY + 0.48, 1.72);
         const bBack = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.48, 0.08), woodMat);
-        bBack.position.set(1.45, baseY + 0.76, 1.48);
+        bBack.position.set(1.45, baseY + 0.76, 1.43);
         const bLegL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.46, 0.48), greenMat);
         bLegL.position.set(0.58, baseY + 0.23, 1.72);
         const bLegR = bLegL.clone(); bLegR.position.x = 2.32;
@@ -4201,7 +4201,7 @@
         const baseY = 0.48;
 
         // Open bright concourse hall with back/side walls, warm interior floor, and ticket gates!
-        const backWall = new THREE.Mesh(new THREE.BoxGeometry(9.2, 3.05, 0.28), whiteMat);
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(8.64, 3.05, 0.28), whiteMat);
         backWall.position.set(0.6, baseY + 1.525, -1.68); backWall.castShadow = true;
         const sideWallL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.05, 3.1), whiteMat);
         sideWallL.position.set(-3.86, baseY + 1.525, -0.15);
@@ -4248,7 +4248,7 @@
         [-4.4, 0.2, 4.8].forEach((px) => {
           const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.72, 0.18), strutMat);
           s1.position.set(px - 0.36, baseY + 1.28, 1.72); s1.rotation.z = 0.26; s1.castShadow = true;
-          const s2 = s1.clone(); s2.position.x = px + 0.36; s2.rotation.z = -0.26;
+          const s2 = s1.clone(); s2.position.x = px + 0.36; s2.position.z += 0.005; s2.rotation.z = -0.26;
           grp.add(s1, s2);
         });
 
@@ -4374,7 +4374,7 @@
         const hRoofF = new THREE.Mesh(new THREE.BoxGeometry(6.85, 0.16, 2.55), slateMatF);
         hRoofF.position.set(0, baseY + 5.20, 0.72); hRoofF.rotation.x = 0.62; hRoofF.castShadow = true;
         const hRoofB = new THREE.Mesh(new THREE.BoxGeometry(6.85, 0.16, 2.55), slateMatB);
-        hRoofB.position.set(0, baseY + 5.20, -0.92); hRoofB.rotation.x = -0.62;
+        hRoofB.position.set(0.004, baseY + 5.20, -0.92); hRoofB.rotation.x = -0.62;
         const hRidge = new THREE.Mesh(new THREE.BoxGeometry(6.92, 0.22, 0.30), creamMat);
         hRidge.position.set(0, baseY + 5.96, -0.1);
         grp.add(hall, hRoofF, hRoofB, hRidge);
@@ -4491,7 +4491,7 @@
         const rf = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.9, 0.14, fSlopeLen), roofMat);
         rf.position.set(-0.6, baseY + hh + 0.75, -0.45 + fOffZ + 0.05); rf.rotation.x = fSlopeAng; rf.castShadow = true;
         const rb = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.9, 0.14, fSlopeLen), roofMat);
-        rb.position.set(-0.6, baseY + hh + 0.75, -0.45 - fOffZ - 0.05); rb.rotation.x = -fSlopeAng;
+        rb.position.set(-0.6 + 0.004, baseY + hh + 0.75, -0.45 - fOffZ - 0.05); rb.rotation.x = -fSlopeAng;
         const ridge = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.96, 0.20, 0.28), stMat("#c4ae92"));
         ridge.position.set(-0.6, baseY + hh + 2.05 + 0.08, -0.45);
         grp.add(rf, rb, ridge);
@@ -4499,7 +4499,7 @@
         // Wide double sliding barn cargo doors on front + hanging glowing dock lantern!
         [-1.8, 1.4].forEach((dx) => {
           const rail = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.14), timberMat);
-          rail.position.set(dx, baseY + 2.30, 1.14);
+          rail.position.set(dx, baseY + 2.30, 1.16);
           const door = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.26, 0.14), oliveMat);
           door.position.set(dx, baseY + 1.13, 1.12);
           const split = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.26, 0.16), timberMat);
@@ -4830,7 +4830,7 @@
         tab.position.set(-w * 0.5 + sw * (i + 0.5), dropY - sw * 0.06, lipZ + 0.01);
         aw.add(tab);
         const strip = new THREE.Mesh(new THREE.PlaneGeometry(sw * 0.99, 0.14), tabMat);
-        strip.position.set(-w * 0.5 + sw * (i + 0.5), dropY + 0.01, lipZ + 0.01);
+        strip.position.set(-w * 0.5 + sw * (i + 0.5), dropY + 0.01, lipZ + 0.014);
         aw.add(strip);
       }
       aw.position.set(x, y, z);
@@ -4986,7 +4986,7 @@
       const step1 = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.18, 0.9), plinthSideMat);
       step1.position.set(0, 0.45, 3.35);
       const step2 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 0.55), plinthSideMat);
-      step2.position.set(0, 0.62, 3.12);
+      step2.position.set(0, 0.59, 3.12);
       grp.add(p1, p2, step1, step2);
 
       // Main ivory civic hall + corner pilasters + cornice
@@ -5015,7 +5015,7 @@
       rFront.position.set(0, baseY + hh + ridgeH * 0.5 + 0.06, (hd * 0.5 + overhang) * 0.5);
       rFront.rotation.x = slopeAng; rFront.castShadow = true; rFront.receiveShadow = true;
       const rBack = new THREE.Mesh(new THREE.BoxGeometry(hw + overhang * 2, 0.16, slopeLen), thRoof.b);
-      rBack.position.set(0, baseY + hh + ridgeH * 0.5 + 0.06, -(hd * 0.5 + overhang) * 0.5);
+      rBack.position.set(0.004, baseY + hh + ridgeH * 0.5 + 0.06, -(hd * 0.5 + overhang) * 0.5);
       rBack.rotation.x = -slopeAng; rBack.castShadow = true; rBack.receiveShadow = true;
       const ridgeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, hw + overhang * 2 + 0.08, 8), mkPaperMat({ color: "#7d9677" }));
       ridgeCap.rotation.z = Math.PI / 2;
@@ -5046,7 +5046,7 @@
       cRoofL.position.set(-1.12, baseY + 3.98 + pedH * 0.5 + 0.08, pZ - 0.78);
       cRoofL.rotation.z = cSlopeAng; cRoofL.castShadow = true;
       const cRoofR = new THREE.Mesh(new THREE.BoxGeometry(cSlopeLen, 0.15, 2.75), thCross.r);
-      cRoofR.position.set(1.12, baseY + 3.98 + pedH * 0.5 + 0.08, pZ - 0.78);
+      cRoofR.position.set(1.12, baseY + 3.98 + pedH * 0.5 + 0.08, pZ - 0.78 + 0.005);
       cRoofR.rotation.z = -cSlopeAng; cRoofR.castShadow = true;
       grp.add(cRoofL, cRoofR);
       // Antique pediment clock face
@@ -5246,7 +5246,7 @@
       rf.position.set(0, baseY + hh + ridgeH * 0.5 + 0.08, -0.1 + (hd * 0.5 + ov) * 0.5);
       rf.rotation.x = slopeAng; rf.castShadow = true; rf.receiveShadow = true;
       const rb = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2, 0.16, slopeLen), bkRoof.b);
-      rb.position.set(0, baseY + hh + ridgeH * 0.5 + 0.08, -0.1 - (hd * 0.5 + ov) * 0.5);
+      rb.position.set(0.004, baseY + hh + ridgeH * 0.5 + 0.08, -0.1 - (hd * 0.5 + ov) * 0.5);
       rb.rotation.x = -slopeAng; rb.castShadow = true; rb.receiveShadow = true;
       const ridge = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2 + 0.08, 0.22, 0.24), mkPaperMat({ color: "#1c4a5a" }));
       ridge.position.set(0, baseY + hh + ridgeH + 0.16, -0.1);
@@ -5261,7 +5261,7 @@
       const dRL = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.12, 1.85), bkDorm.l);
       dRL.position.set(-0.75, dormY + 0.94, 0.88); dRL.rotation.z = 0.62;
       const dRR = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.12, 1.85), bkDorm.r);
-      dRR.position.set(0.05, dormY + 0.94, 0.88); dRR.rotation.z = -0.62;
+      dRR.position.set(0.05, dormY + 0.94, 0.88 + 0.004); dRR.rotation.z = -0.62;
       grp.add(dRL, dRR);
       addRectWin3D(grp, 0.72, 0.82, -0.35, dormY + 0.08, 1.71, 0, "#9c7048", "#fff0be", "#f2b852", 2, 2, true);
 
@@ -5282,7 +5282,7 @@
       bayFrameL.position.set(-2.38, baseY + 1.50, 2.30);
       const bayFrameR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.65, 0.65), trimMat);
       bayFrameR.position.set(0.14, baseY + 1.50, 2.30);
-      const bayBar = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.12, 0.66), trimMat);
+      const bayBar = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.12, 0.70), trimMat);
       bayBar.position.set(-1.12, baseY + 2.30, 2.30);
       grp.add(bayBase, bayBack, bayFrameL, bayFrameR, bayBar);
       const bookCols = ["#d45b52", "#4b8ea3", "#e2ad4c", "#6c9c5c", "#c87ba4", "#ebe2cc"];
@@ -5380,7 +5380,7 @@
       rf.position.set(0, baseY + hh + ridgeH * 0.5 + 0.08, (hd * 0.5 + ov) * 0.5);
       rf.rotation.x = slopeAng; rf.castShadow = true; rf.receiveShadow = true;
       const rb = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2, 0.15, slopeLen), bkSh.b);
-      rb.position.set(0, baseY + hh + ridgeH * 0.5 + 0.08, -(hd * 0.5 + ov) * 0.5);
+      rb.position.set(0.004, baseY + hh + ridgeH * 0.5 + 0.08, -(hd * 0.5 + ov) * 0.5);
       rb.rotation.x = -slopeAng; rb.castShadow = true; rb.receiveShadow = true;
       const ridge = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2 + 0.08, 0.20, 0.22), mkPaperMat({ color: "#b86848" }));
       ridge.position.set(0, baseY + hh + ridgeH + 0.16, 0);
@@ -5579,16 +5579,20 @@
       grp.add(silo, siloCapRim, siloDome);
 
       // Stacked golden hay bales + wooden spoked wagon wheel!
-      [[2.55, 0.28, 0.92], [3.38, 0.28, 0.92], [2.95, 0.80, 0.92]].forEach(([hx, hy, hz]) => {
+      [[2.55, 0.28, 0.92], [3.38, 0.28, 0.92], [2.95, 0.78, 0.92]].forEach(([hx, hy, hz]) => {
         const bale = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.52, 1.18), hayMat);
         bale.position.set(hx, baseY + hy, hz); bale.castShadow = true;
         grp.add(bale);
       });
       const wRim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.075, 8, 16), mkPaperMat({ color: "#8c6240" }));
       wRim.position.set(3.48, baseY + 0.68, 0.18); wRim.rotation.y = 0.65;
+      const wHub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.10, 10), mkPaperMat({ color: "#8c6240" }));
+      wHub.rotation.x = Math.PI / 2; wHub.position.copy(wRim.position); wHub.rotation.y = 0.65;
+      grp.add(wHub);
       for (let s = 0; s < 5; s++) {
         const sp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.16, 0.05), mkPaperMat({ color: "#8c6240" }));
-        sp.position.copy(wRim.position); sp.rotation.y = 0.65; sp.rotation.z = (s * Math.PI) / 5;
+        sp.position.set(wRim.position.x + Math.sin(0.65) * s * 0.004, wRim.position.y, wRim.position.z + Math.cos(0.65) * s * 0.004);
+        sp.rotation.y = 0.65; sp.rotation.z = (s * Math.PI) / 5;
         grp.add(sp);
       }
       grp.add(wRim);
@@ -5644,7 +5648,7 @@
       rf.position.set(-0.2, baseY + 2.72 + ridgeH * 0.5 + 0.08, -0.3 + (hd * 0.5 + ov) * 0.5);
       rf.rotation.x = slopeAng; rf.castShadow = true; rf.receiveShadow = true;
       const rb = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2, 0.16, slopeLen), cbRoof.b);
-      rb.position.set(-0.2, baseY + 2.72 + ridgeH * 0.5 + 0.08, -0.3 - (hd * 0.5 + ov) * 0.5);
+      rb.position.set(-0.2 + 0.004, baseY + 2.72 + ridgeH * 0.5 + 0.08, -0.3 - (hd * 0.5 + ov) * 0.5);
       rb.rotation.x = -slopeAng; rb.castShadow = true; rb.receiveShadow = true;
       grp.add(rf, rb);
       // Moss patches clinging to pine shingle roof
@@ -5675,11 +5679,11 @@
       grp.add(rL, rR, lantern);
 
       // Door & warm glowing paned windows
-      const door = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.92, 0.14), logMatB);
-      door.position.set(-0.2, baseY + 1.18, 1.62);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.92, 0.16), logMatB);
+      door.position.set(-0.2, baseY + 1.18, 1.78);
       grp.add(door);
-      addRectWin3D(grp, 0.82, 0.82, -1.55, baseY + 1.48, 1.65, 0, "#6e482c");
-      addRectWin3D(grp, 0.82, 0.82, 1.15, baseY + 1.48, 1.65, 0, "#6e482c");
+      addRectWin3D(grp, 0.82, 0.82, -1.55, baseY + 1.48, 1.83, 0, "#6e482c");
+      addRectWin3D(grp, 0.82, 0.82, 1.15, baseY + 1.48, 1.83, 0, "#6e482c");
       addRectWin3D(grp, 0.78, 0.84, 2.14, baseY + 1.48, -0.3, Math.PI / 2, "#6e482c");
       addRectWin3D(grp, 0.72, 0.76, -2.52, baseY + 3.58, -0.3, -Math.PI / 2, "#6e482c");
 
@@ -5793,7 +5797,7 @@
       const vCross1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.05), brassMat);
       vCross1.position.y = domeY + 2.52;
       const vCross2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.95), brassMat);
-      vCross2.position.y = domeY + 2.52;
+      vCross2.position.y = domeY + 2.53;
       const moonOuter = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.095, 8, 14, Math.PI * 1.4), brassMat);
       moonOuter.position.y = domeY + 3.22; moonOuter.rotation.z = 0.8;
       const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), brassMat);
@@ -5846,7 +5850,7 @@
       rf1.position.set(0, baseY + hh + ridgeH * 0.5 + 0.06, (hd * 0.5 + ov) * 0.5);
       rf1.rotation.x = slopeAngX; rf1.castShadow = true;
       const rb1 = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2, 0.14, slopeLenX), poRoof.b);
-      rb1.position.set(0, baseY + hh + ridgeH * 0.5 + 0.06, -(hd * 0.5 + ov) * 0.5);
+      rb1.position.set(0.004, baseY + hh + ridgeH * 0.5 + 0.06, -(hd * 0.5 + ov) * 0.5);
       rb1.rotation.x = -slopeAngX; rb1.castShadow = true;
       // Roof pair 2 (left-right cross gable slopes)
       const slopeLenZ = Math.hypot(hw * 0.5 + ov, ridgeH + 0.14);
@@ -5855,7 +5859,7 @@
       rl2.position.set(-(hw * 0.5 + ov) * 0.5, baseY + hh + ridgeH * 0.5 + 0.08, 0);
       rl2.rotation.z = slopeAngZ; rl2.castShadow = true;
       const rr2 = new THREE.Mesh(new THREE.BoxGeometry(slopeLenZ, 0.14, hd + ov * 2), poRoof.r);
-      rr2.position.set((hw * 0.5 + ov) * 0.5, baseY + hh + ridgeH * 0.5 + 0.08, 0);
+      rr2.position.set((hw * 0.5 + ov) * 0.5, baseY + hh + ridgeH * 0.5 + 0.08, 0.004);
       rr2.rotation.z = -slopeAngZ; rr2.castShadow = true;
       grp.add(rf1, rb1, rl2, rr2);
 
@@ -5870,7 +5874,7 @@
       const dRoofL = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.10, 1.38), mkPaperMat({ color: "#9c4446" }));
       dRoofL.position.set(-0.70, domeY + 1.56, -0.35); dRoofL.rotation.z = 0.58;
       const dRoofR = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.10, 1.38), mkPaperMat({ color: "#9c4446" }));
-      dRoofR.position.set(0.0, domeY + 1.56, -0.35); dRoofR.rotation.z = -0.58;
+      dRoofR.position.set(0.0, domeY + 1.56, -0.35 + 0.004); dRoofR.rotation.z = -0.58;
       const pigeon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), mkPaperMat({ color: "#727e96" }));
       pigeon.scale.set(0.85, 0.9, 1.25); pigeon.position.set(0.05, domeY + 0.68, 0.28);
       grp.add(dPost, dHouse, dHole, dRoofL, dRoofR, pigeon);
@@ -6032,7 +6036,7 @@
       grp.add(nave);
       for (let s = 0; s < 5; s++) {
         const st = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.24, 0.46), mkPaperMat({ color: "#ddd4c2" }));
-        st.position.set(0, s * 0.23 + 0.12, 2.95 + (4 - s) * 0.38);
+        st.position.set(0, s * 0.23 + 0.14, 2.95 + (4 - s) * 0.38);
         st.receiveShadow = true; grp.add(st);
       }
       // Stone stair cheek walls + flanking cypress trees!
@@ -6065,7 +6069,7 @@
       rL.position.set(-(hw * 0.5 + ov) * 0.5, baseY + hh + ridgeH * 0.5 + 0.08, -0.35);
       rL.rotation.z = slopeAng; rL.castShadow = true;
       const rR = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.15, hd + ov * 2), chRoof.r);
-      rR.position.set((hw * 0.5 + ov) * 0.5, baseY + hh + ridgeH * 0.5 + 0.08, -0.35);
+      rR.position.set((hw * 0.5 + ov) * 0.5, baseY + hh + ridgeH * 0.5 + 0.08, -0.35 + 0.004);
       rR.rotation.z = -slopeAng; rR.castShadow = true;
       grp.add(rL, rR);
 
@@ -6086,11 +6090,11 @@
       const rGlass = makeGlowMesh(new THREE.CircleGeometry(0.70, 20), "#ffe9b2", "#e8b35a");
       rGlass.position.set(0, rY, dZ + 0.06);
       const rCore = new THREE.Mesh(new THREE.CircleGeometry(0.24, 12), mkPaperMat({ color: "#8cb4cc" }));
-      rCore.position.set(0, rY, dZ + 0.10);
+      rCore.position.set(0, rY, dZ + 0.15);
       grp.add(rRim, rGlass, rCore);
       for (let i = 0; i < 8; i++) {
         const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.38, 0.06), mkPaperMat({ color: "#d4c8b0" }));
-        spoke.position.set(0, rY, dZ + 0.11); spoke.rotation.z = (i * Math.PI) / 4;
+        spoke.position.set(0, rY, dZ + 0.11 + (i % 4) * 0.004); spoke.rotation.z = (i * Math.PI) / 4;
         grp.add(spoke);
       }
       // Side glowing lancet windows between buttresses
@@ -6116,10 +6120,10 @@
       const bRoofL = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 1.88), chRoof.l);
       bRoofL.position.set(-0.48, stY + 3.66, 1.85); bRoofL.rotation.z = 0.85;
       const bRoofR = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 1.88), chRoof.r);
-      bRoofR.position.set(0.48, stY + 3.66, 1.85); bRoofR.rotation.z = -0.85;
+      bRoofR.position.set(0.48, stY + 3.66, 1.85 + 0.004); bRoofR.rotation.z = -0.85;
       const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.72, 0.10), brassMat);
       crossV.position.set(0, stY + 4.48, 1.85);
-      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.10), brassMat);
+      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.10, 0.12), brassMat);
       crossH.position.set(0, stY + 4.58, 1.85);
       grp.add(bell, bRoofL, bRoofR, crossV, crossH);
       return grp;
@@ -6351,7 +6355,7 @@
         const winFrameL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.48, 0.12), trimMat); winFrameL.position.set(-0.56, 0, 0.04);
         const winFrameR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.48, 0.12), trimMat); winFrameR.position.set(0.56, 0, 0.04);
         const pedL = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 0.16), trimMat); pedL.position.set(-0.34, 0.86, 0.06); pedL.rotation.z = 0.44;
-        const pedR = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 0.16), trimMat); pedR.position.set(0.34, 0.86, 0.06); pedR.rotation.z = -0.44;
+        const pedR = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 0.16), trimMat); pedR.position.set(0.34, 0.86, 0.066); pedR.rotation.z = -0.44;
         const ledge = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.12, 0.56), woodMat); ledge.position.set(0, -0.68, 0.24);
         ledge.castShadow = true;
         booth.add(winBg, winGlass, winDivH, winHole, winHoleBot, winFrameL, winFrameR, pedL, pedR, ledge);
@@ -6371,7 +6375,7 @@
       addRoofSlope(1.88, 5.2, -2.58, 4.78, -0.1, 0, 0.52, roofMatL);
       addRoofSlope(1.88, 5.2,  2.58, 4.78, -0.1, 0, -0.52, roofMatR);
       // Raised center clerestory gable body
-      addBox(3.65, 1.48, 4.5, wallMat, 0, 5.10, -0.1);
+      addBox(3.65, 1.46, 4.5, wallMat, 0, 5.10, -0.1);
       // Triangular gable peak prism (matches clerestory wall ±1.825 cleanly!)
       const peakShape = new THREE.Shape();
       peakShape.moveTo(-1.825, 0); peakShape.lineTo(0, 1.32); peakShape.lineTo(1.825, 0); peakShape.closePath();
@@ -6382,13 +6386,13 @@
       // Upper pitched crimson fish-scale shingle roof slopes
       const upSlopeAng = Math.atan2(1.32, 1.825);
       addRoofSlope(2.60, 5.22, -1.10, 6.46, -0.1, 0, upSlopeAng, roofMatL);
-      addRoofSlope(2.60, 5.22,  1.10, 6.46, -0.1, 0, -upSlopeAng, roofMatR);
+      addRoofSlope(2.60, 5.22,  1.10, 6.46, -0.1 + 0.004, 0, -upSlopeAng, roofMatR);
       // Cream cardstock ridge cap & front gable trim edges
       addBox(0.28, 0.22, 5.24, trimMat, 0, 7.20, -0.1);
       const tEdgeL = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.16, 0.14), trimMat);
       tEdgeL.position.set(-1.10, 6.44, 2.50); tEdgeL.rotation.z = upSlopeAng;
       const tEdgeR = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.16, 0.14), trimMat);
-      tEdgeR.position.set(1.10, 6.44, 2.50); tEdgeR.rotation.z = -upSlopeAng;
+      tEdgeR.position.set(1.10, 6.44, 2.508); tEdgeR.rotation.z = -upSlopeAng;
       grp.add(tEdgeL, tEdgeR);
 
       // True glowing arched clerestory window on upper front gable
@@ -6401,7 +6405,7 @@
       const upGlowBot = makeGlowMesh(new THREE.PlaneGeometry(0.70, 0.50), "#fff3c4", "#f6bc52");
       upGlowBot.position.set(0, 5.25, 2.28);
       const upBarV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.80, 0.06), woodMat); upBarV.position.set(0, 5.40, 2.30);
-      const upBarH = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.06, 0.06), woodMat); upBarH.position.set(0, 5.36, 2.30);
+      const upBarH = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.06, 0.06), woodMat); upBarH.position.set(0, 5.36, 2.308);
       grp.add(upFrame, upGlowTop, upGlowBot, upBarV, upBarH);
 
       // 6) Scalloped red-and-cream striped marquee awning (tucked neatly inside side eaves, zero wall gap!)
@@ -6587,7 +6591,7 @@
         }
         for (let c = 0; c < 2; c++) {
           const vSlat = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.18, 0.075), mkPaperMat({ color: "#b58d64" }));
-          vSlat.position.set(0.32 + c * 0.34, 2.18, 0.06);
+          vSlat.position.set(0.32 + c * 0.34, 2.18, 0.068);
           arm.add(vSlat);
         }
         arm.rotation.z = (k * Math.PI) / 2 + 0.38;
@@ -6772,7 +6776,7 @@
       const rL = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.12, 0.96), emaRoof.l);
       rL.position.set(-0.82, 2.86, 0); rL.rotation.z = 0.44; rL.castShadow = true;
       const rR = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.12, 0.96), emaRoof.r);
-      rR.position.set(0.82, 2.86, 0); rR.rotation.z = -0.44; rR.castShadow = true;
+      rR.position.set(0.82, 2.86, 0.004); rR.rotation.z = -0.44; rR.castShadow = true;
       const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 1.00), darkWoodMat);
       ridge.position.set(0, 3.28, 0);
       grp.add(rL, rR, ridge);
@@ -6879,7 +6883,7 @@
       const awF = new THREE.Mesh(new THREE.BoxGeometry(4.15, 0.09, 1.48), awMat);
       awF.position.set(0, 3.68, 0.58); awF.rotation.x = 0.42; awF.castShadow = true;
       const awB = new THREE.Mesh(new THREE.BoxGeometry(4.15, 0.09, 1.48), awMat);
-      awB.position.set(0, 3.68, -0.58); awB.rotation.x = -0.42; awB.castShadow = true;
+      awB.position.set(0.004, 3.68, -0.58); awB.rotation.x = -0.42; awB.castShadow = true;
       grp.add(awF, awB);
       const sw = 4.15 / 9;
       const tabGeo = new THREE.CircleGeometry(sw * 0.49, 10, Math.PI, Math.PI);
@@ -7119,13 +7123,13 @@
         legF.position.set(ax, 0.31, 0.34); legF.rotation.x = -0.14; legF.castShadow = true;
         const legB = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.64, 0.12), ironMat);
         legB.position.set(ax, 0.32, -0.34); legB.rotation.x = 0.16; legB.castShadow = true;
-        const seatBar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.78), ironMat);
+        const seatBar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.78), ironMat);
         seatBar.position.set(ax, 0.56, 0);
-        const backPost = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.92, 0.11), ironMat);
+        const backPost = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.92, 0.11), ironMat);
         backPost.position.set(ax, 0.98, -0.40); backPost.rotation.x = -0.18; backPost.castShadow = true;
         const arm = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 6, 12, Math.PI * 1.35), ironMat);
         arm.rotation.y = Math.PI / 2; arm.rotation.x = 0.4; arm.position.set(ax, 0.86, 0.18);
-        const scroll = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.56), ironMat);
+        const scroll = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.56), ironMat);
         scroll.position.set(ax, 0.92, -0.12);
         grp.add(legF, legB, seatBar, backPost, arm, scroll);
       });
@@ -7503,7 +7507,7 @@
       const rL = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.10, 1.36), bhRoof.l);
       rL.position.set(-0.38, 2.34, 0); rL.rotation.z = 0.62; rL.castShadow = true;
       const rR = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.10, 1.36), bhRoof.r);
-      rR.position.set(0.38, 2.34, 0); rR.rotation.z = -0.62; rR.castShadow = true;
+      rR.position.set(0.38, 2.34, 0.004); rR.rotation.z = -0.62; rR.castShadow = true;
       grp.add(rL, rR);
 
       // Two cute miniature paper honeybees hovering near entrance!
@@ -7693,25 +7697,26 @@
 
       // Crossed bronze pedestal base
       [0, Math.PI / 2].forEach((ry) => {
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.10, 0.20), bronzeMat);
-        foot.position.y = 0.05; foot.rotation.y = ry; foot.castShadow = true;
+        const fh = ry > 0 ? 0.09 : 0.10;
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.98, fh, 0.20), bronzeMat);
+        foot.position.y = fh * 0.5; foot.rotation.y = ry; foot.castShadow = true;
         const fin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.68, 0.09), bronzeMat);
         fin.position.y = 0.44; fin.rotation.y = ry;
         grp.add(foot, fin);
       });
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 0.80, 10), bronzeMat);
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, 0.80, 10), bronzeMat);
       ped.position.y = 0.44; ped.castShadow = true;
       grp.add(ped);
 
       // Scalloped honey-wood rim + cream linen top
       const rimBase = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.90, 0.09, 18), woodMat);
       rimBase.position.y = 0.88; rimBase.castShadow = true; rimBase.receiveShadow = true;
-      const linenTop = new THREE.Mesh(new THREE.CylinderGeometry(0.79, 0.79, 0.105, 18), linenMat);
+      const linenTop = new THREE.Mesh(new THREE.CylinderGeometry(0.79, 0.79, 0.11, 18), linenMat);
       linenTop.position.y = 0.885; linenTop.receiveShadow = true;
       grp.add(rimBase, linenTop);
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
-        const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.085, 8), woodMat);
+        const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.075, 8), woodMat);
         sc.position.set(Math.cos(a) * 0.88, 0.88, Math.sin(a) * 0.88);
         grp.add(sc);
       }
@@ -7745,7 +7750,7 @@
       const darkPineMat = mkPaperMat({ color: "#a87e52", normalScale: 0.34 });
       const mkCrate = (w, h, d) => {
         const cg = new THREE.Group();
-        const bot = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), darkPineMat);
+        const bot = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.08, d - 0.04), darkPineMat);
         bot.position.y = 0.04; cg.add(bot);
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
           const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.08), darkPineMat);
@@ -7754,12 +7759,12 @@
         [0.16, 0.36, 0.54].forEach((sy) => {
           if (sy > h) return;
           [-1, 1].forEach((sz) => {
-            const s = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, 0.05), pineMat);
-            s.position.set(0, sy, sz * (d * 0.5 - 0.02)); s.castShadow = true; cg.add(s);
+            const s = new THREE.Mesh(new THREE.BoxGeometry(w - 0.02, 0.14, 0.05), pineMat);
+            s.position.set(0, sy, sz * (d * 0.5 - 0.01)); s.castShadow = true; cg.add(s);
           });
           [-1, 1].forEach((sx) => {
-            const s = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, d), pineMat);
-            s.position.set(sx * (w * 0.5 - 0.02), sy, 0); s.castShadow = true; cg.add(s);
+            const s = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, d - 0.02), pineMat);
+            s.position.set(sx * (w * 0.5 - 0.01), sy, 0); s.castShadow = true; cg.add(s);
           });
         });
         return cg;
@@ -17823,6 +17828,120 @@
       district3d?.setDistrictSceneryEdits?.(districtId, edits);
       wake();
     };
+    const _actorSpriteCache = {};
+    const captureTownActorSprite = (actorId) => {
+      const id = String(actorId || "");
+      if (!id || !renderer) return "";
+      if (id === "paper_train") return captureTrainSprite(getTrainVariant()?.id || "enoden");
+      if (_actorSpriteCache[id]) return _actorSpriteCache[id];
+      let target = null;
+      let disposeClone = false;
+      try {
+        if (id === "jigura") {
+          target = createGodzillaMesh();
+          disposeClone = true;
+        } else if (id === "principal") {
+          const p = createFemalePrincipalMesh();
+          target = p?.root || p;
+          disposeClone = true;
+        } else if (id === "alien") {
+          const a = buildAlienUfoAndCage(false);
+          target = a?.ufoGroup || null;
+          disposeClone = true;
+        } else if (id === "goof_leek") target = mLeftPool[0];
+        else if (id === "goof_pan") target = mLeftPool[1];
+        else if (id === "goof_toast") target = mLeftPool[2];
+        else if (id === "goof_slipper") target = mRightPool[0];
+        else if (id === "goof_afro_dino") target = mRightPool[1];
+        else if (id === "goof_eggplant") target = mRightPool[2];
+        if (!target) return "";
+
+        const W = 256, H = 256;
+        const rt = new THREE.WebGLRenderTarget(W, H, {
+          format: THREE.RGBAFormat, type: THREE.UnsignedByteType,
+          minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+        });
+        const snapScene = new THREE.Scene();
+        const hemi = new THREE.HemisphereLight("#fff9ee", "#d9c8ac", 1.35);
+        const key = new THREE.DirectionalLight("#fff6e4", 1.75); key.position.set(8, 14, 18);
+        const fill = new THREE.DirectionalLight("#e4eef6", 0.72); fill.position.set(-10, 6, 12);
+        snapScene.add(hemi, key, fill);
+
+        const prevParent = target.parent;
+        const prevVis = target.visible;
+        const prevPos = target.position.clone();
+        const prevRot = target.rotation.clone();
+        const prevScale = target.scale.clone();
+
+        target.visible = true;
+        target.position.set(0, 0, 0);
+        target.rotation.set(0, id === "jigura" ? 0.32 : (id === "principal" ? -0.18 : 0.14), 0);
+        target.scale.set(1, 1, 1);
+        snapScene.add(target);
+        target.updateMatrixWorld(true);
+
+        const box = new THREE.Box3().setFromObject(target);
+        const size = new THREE.Vector3(); box.getSize(size);
+        const center = new THREE.Vector3(); box.getCenter(center);
+        const half = Math.max(size.x, size.y, 1.5) * 0.58;
+        const snapCam = new THREE.OrthographicCamera(center.x - half, center.x + half, center.y + half, center.y - half, 0.1, 80);
+        snapCam.position.set(center.x, center.y + half * 0.12, center.z + Math.max(size.z, 10) + 12);
+        snapCam.lookAt(center.x, center.y, center.z);
+
+        const prevTarget = renderer.getRenderTarget();
+        const prevClearCol = new THREE.Color(); renderer.getClearColor(prevClearCol);
+        const prevClearAlpha = renderer.getClearAlpha();
+        const prevTone = renderer.toneMapping;
+        const prevExp = renderer.toneMappingExposure;
+
+        renderer.toneMapping = THREE.NoToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        renderer.setRenderTarget(rt);
+        renderer.setClearColor(0x000000, 0);
+        renderer.clear(true, true, true);
+        renderer.render(snapScene, snapCam);
+
+        const buf = new Uint8Array(W * H * 4);
+        renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+
+        if (!disposeClone && prevParent) prevParent.add(target);
+        else if (disposeClone) snapScene.remove(target);
+        target.visible = prevVis;
+        target.position.copy(prevPos);
+        target.rotation.copy(prevRot);
+        target.scale.copy(prevScale);
+        renderer.setRenderTarget(prevTarget);
+        renderer.setClearColor(prevClearCol, prevClearAlpha);
+        renderer.toneMapping = prevTone;
+        renderer.toneMappingExposure = prevExp;
+        rt.dispose();
+
+        const c2d = document.createElement("canvas"); c2d.width = W; c2d.height = H;
+        const ctx = c2d.getContext("2d");
+        const img = ctx.createImageData(W, H);
+        const dst = img.data;
+        const lut = new Uint8Array(256);
+        for (let k = 0; k < 256; k++) lut[k] = Math.min(255, Math.round(Math.pow(k / 255, 1 / 2.2) * 255));
+        for (let y = 0; y < H; y++) {
+          const srcRow = (H - 1 - y) * W * 4;
+          const dstRow = y * W * 4;
+          for (let x = 0; x < W * 4; x += 4) {
+            const a = buf[srcRow + x + 3];
+            dst[dstRow + x] = a > 0 ? lut[buf[srcRow + x]] : 0;
+            dst[dstRow + x + 1] = a > 0 ? lut[buf[srcRow + x + 1]] : 0;
+            dst[dstRow + x + 2] = a > 0 ? lut[buf[srcRow + x + 2]] : 0;
+            dst[dstRow + x + 3] = a;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+        const url = c2d.toDataURL("image/png");
+        _actorSpriteCache[id] = url;
+        return url;
+      } catch (err) {
+        console.warn("captureTownActorSprite failed:", id, err);
+        return "";
+      }
+    };
     _activeInstance = {
       dispose, wake, triggerSummonRally, dismissRally, triggerWardCuddle, dismissWardRally,
       focusOnDoll, focusDollByUid, summonAlienVisitor, triggerGodzilla, triggerTheater, applyTimeOfDay,
@@ -17836,7 +17955,7 @@
       setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera, resolveGodzilla, skipGodzillaToTyping, resolveRiverFall,
       triggerPrincipalPatrol, resolvePrincipalPatrol,
       getNightVisionState, activateAlienGuideLight,
-      captureTrainSprite, getActiveTrainId: () => getTrainVariant()?.id || "enoden",
+      captureTrainSprite, captureTownActorSprite, getActiveTrainId: () => getTrainVariant()?.id || "enoden",
       // True 3D Knowledge District World View API (no 3D signposts)
       setWorldView, refreshDistrict3DSnapshot,
       getActiveWorldView, getDistrictTileAtPlayer,

@@ -284,6 +284,44 @@ export const THEATER_PROPS = [
   { id: "prop_crown", name: "小金皇冠", icon: "👑", aliases: ["皇冠", "crown"] },
 ];
 
+// 舞台擺設道具與物品庫（去背真實小鎮建築、素材、裝飾與經典道具）
+export const THEATER_STAGE_PROPS = [
+  // 經典手持／戲劇道具
+  ...THEATER_PROPS.map((p) => ({ id: p.id, name: p.name, cat: "item", icon: p.icon, img: "" })),
+  // 小鎮／分鎮真實去背建築與造景
+  { id: "sp_bld_cafe", name: "文法咖啡館", cat: "scene", icon: "☕", img: "assets/district_sprites/bld_svo_cafe.webp" },
+  { id: "sp_bld_lib", name: "圖書館", cat: "scene", icon: "📚", img: "assets/district_sprites/bld_library.webp" },
+  { id: "sp_bld_clock", name: "小鎮鐘塔", cat: "scene", icon: "🕰️", img: "assets/district_sprites/bld_clocktower.webp" },
+  { id: "sp_bld_dome", name: "生態溫室", cat: "scene", icon: "🌿", img: "assets/district_sprites/bld_eco_dome.webp" },
+  { id: "sp_bld_ark", name: "方舟大廳", cat: "scene", icon: "🏛️", img: "assets/district_sprites/bld_biosphere_ark.webp" },
+  { id: "sp_bld_mill", name: "水力磨坊", cat: "scene", icon: "💧", img: "assets/district_sprites/bld_hydro_mill.webp" },
+  { id: "sp_bld_turb", name: "風力車", cat: "scene", icon: "🌬️", img: "assets/district_sprites/bld_wind_turbine.webp" },
+  { id: "sp_bld_well", name: "泉水井", cat: "scene", icon: "⛲", img: "assets/district_sprites/bld_spring_well.webp" },
+  { id: "sp_bld_harb", name: "港口燈台", cat: "scene", icon: "⚓", img: "assets/district_sprites/bld_grand_harbor.webp" },
+  { id: "sp_bld_cit", name: "黃金堡壘", cat: "scene", icon: "🏰", img: "assets/district_sprites/bld_golden_citadel.webp" },
+  { id: "sp_bld_smith", name: "鐵匠鋪", cat: "scene", icon: "🔨", img: "assets/district_sprites/bld_blacksmith.webp" },
+  { id: "sp_bld_bank", name: "小鎮銀行", cat: "scene", icon: "💰", img: "assets/district_sprites/bld_bank.webp" },
+  { id: "sp_bld_solar", name: "太陽能田", cat: "scene", icon: "☀️", img: "assets/district_sprites/bld_solar_patch.webp" },
+  { id: "sp_bld_wet", name: "濕地公園", cat: "scene", icon: "🪷", img: "assets/district_sprites/bld_wetland_park.webp" },
+  { id: "sp_bld_meadow", name: "草地花圃", cat: "scene", icon: "🌼", img: "assets/district_sprites/bld_meadow.webp" },
+  { id: "sp_bld_pasture", name: "牧場草坡", cat: "scene", icon: "🐑", img: "assets/district_sprites/bld_pasture.webp" },
+  // 小鎮／分鎮真實去背物品與頭飾
+  { id: "sp_mat_scroll", name: "單字卷軸", cat: "item", icon: "📜", img: "assets/district_sprites/mat_word_scroll.webp" },
+  { id: "sp_mat_gear", name: "比例齒輪", cat: "item", icon: "⚙️", img: "assets/district_sprites/mat_ratio_gear.webp" },
+  { id: "sp_mat_sun", name: "陽光結晶", cat: "item", icon: "🌞", img: "assets/district_sprites/mat_sun.webp" },
+  { id: "sp_mat_water", name: "清泉水滴", cat: "item", icon: "💧", img: "assets/district_sprites/mat_water.webp" },
+  { id: "sp_mat_wind", name: "微風羽毛", cat: "item", icon: "🍃", img: "assets/district_sprites/mat_wind.webp" },
+  { id: "sp_mat_grass", name: "青草束", cat: "item", icon: "🌿", img: "assets/district_sprites/mat_grass.webp" },
+  { id: "sp_mat_sq", name: "單位方塊", cat: "item", icon: "🟧", img: "assets/district_sprites/mat_unit_sq.webp" },
+  { id: "sp_prod_wool", name: "軟綿羊毛", cat: "item", icon: "🧶", img: "assets/district_sprites/prod_wool.webp" },
+  { id: "sp_prod_energy", name: "能量燈球", cat: "item", icon: "⚡", img: "assets/district_sprites/prod_clean_energy.webp" },
+  { id: "sp_cos_crown", name: "語句皇冠", cat: "item", icon: "👑", img: "assets/district_sprites/cosmetic_svo_crown.webp" },
+  { id: "sp_cos_gog", name: "生態護目鏡", cat: "item", icon: "🥽", img: "assets/district_sprites/cosmetic_eco_goggles.webp" },
+  { id: "sp_cos_mono", name: "幾何單片鏡", cat: "item", icon: "🧐", img: "assets/district_sprites/cosmetic_geo_monocle.webp" },
+  { id: "sp_cos_helm", name: "水力頭盔", cat: "item", icon: "⛑️", img: "assets/district_sprites/cosmetic_hydro_helmet.webp" },
+  { id: "sp_ship", name: "商船", cat: "scene", icon: "⛵", img: "assets/district_sprites/icon_merchant_ship.webp" },
+];
+
 export const THEATER_ACTION_IDS = new Set(THEATER_ACTIONS.map((a) => a.id));
 export const THEATER_RHETORIC_IDS = new Set(THEATER_RHETORIC.map((r) => r.id));
 export const THEATER_RHETORIC_ONLY_IDS = new Set(THEATER_RHETORIC.filter((r) => r.group === "rhetoric").map((r) => r.id));
@@ -323,6 +361,7 @@ export function createEmptyScript({ title = "我的小鎮新劇", backdropId = "
     themeSpec,
     backdropId,
     castIds: ["npc_bunny", "jigura"],
+    stageProps: [],
     avgTier: 1,
     originalStars: 0,
     ticketPrice: 0,

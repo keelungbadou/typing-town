@@ -2,7 +2,7 @@
 
 import { getTheaterActorById } from "./theater_data.js";
 
-const SAFE_ASSET_RE = /^assets\/[a-z0-9_\/.-]+\.(?:webp|png|jpg|jpeg)$/i;
+const SAFE_ASSET_RE = /^assets\/(?!.*\.\.)[a-z0-9_\/.-]+\.(?:webp|png|jpg|jpeg)$/i;
 
 function esc(s) {
   return String(s ?? "")
@@ -16,6 +16,107 @@ function esc(s) {
 function safeSheetUrl(raw) {
   const s = String(raw || "").trim();
   return SAFE_ASSET_RE.test(s) ? s : "";
+}
+
+// === 真實小鎮去背快照快取（主角紙娃娃 + 3D 特別來賓／後山怪獸） ===
+let _playerDollConfig = null;
+let _playerDollDataUrl = "";
+let _playerDollCfgKey = "";
+let _playerDollLoading = false;
+const _townActorSnapCache = new Map();
+
+export function setTheaterPlayerPaperDollConfig(cfg) {
+  const next = cfg && typeof cfg === "object" ? cfg : null;
+  const key = next ? JSON.stringify(next) : "";
+  if (key === _playerDollCfgKey) return;
+  _playerDollCfgKey = key;
+  _playerDollConfig = next;
+  _playerDollDataUrl = "";
+}
+
+export async function ensureTheaterRealCutouts(castIds = [], onReady = null) {
+  if (typeof window === "undefined") return false;
+  let changed = false;
+  const list = Array.isArray(castIds) ? castIds : [];
+
+  // 1) 主角真實水彩紙娃娃（來自 window.renderPaperDollToCanvas）
+  if ((list.includes("player") || !_playerDollDataUrl) && typeof window.renderPaperDollToCanvas === "function" && !_playerDollLoading) {
+    _playerDollLoading = true;
+    try {
+      const cv = document.createElement("canvas");
+      cv.width = 192;
+      cv.height = 240;
+      const ctx = cv.getContext("2d");
+      const ok = await window.renderPaperDollToCanvas(ctx, _playerDollConfig || {}, { cx: 96, baseY: 224, scale: 45 });
+      if (ok) {
+        _playerDollDataUrl = cv.toDataURL("image/png");
+        changed = true;
+      }
+    } catch {}
+    finally { _playerDollLoading = false; }
+  }
+
+  // 2) 吉古拉／女校長／外星人／小火車／後山怪獸（真實 3D 去背快照）
+  const plaza = window.getActivePapercraftPlaza?.();
+  if (plaza && typeof plaza.captureTownActorSprite === "function") {
+    for (const id of list) {
+      if (_townActorSnapCache.has(id)) continue;
+      if (id === "jigura" || id === "principal" || id === "alien" || id === "paper_train" || id.startsWith("goof_")) {
+        const url = plaza.captureTownActorSprite(id);
+        if (url && url.startsWith("data:image/")) {
+          _townActorSnapCache.set(id, url);
+          changed = true;
+        }
+      }
+    }
+  }
+  if (changed && typeof onReady === "function") onReady();
+  return changed;
+}
+
+export function getTownActorCutoutUrl(actorId) {
+  if (actorId === "player") return _playerDollDataUrl || "";
+  if (_townActorSnapCache.has(actorId)) return _townActorSnapCache.get(actorId) || "";
+  const plaza = typeof window !== "undefined" ? window.getActivePapercraftPlaza?.() : null;
+  if (plaza && typeof plaza.captureTownActorSprite === "function" && (actorId === "jigura" || actorId === "principal" || actorId === "alien" || actorId === "paper_train" || String(actorId).startsWith("goof_"))) {
+    const url = plaza.captureTownActorSprite(actorId);
+    if (url && url.startsWith("data:image/")) {
+      _townActorSnapCache.set(actorId, url);
+      return url;
+    }
+  }
+  return "";
+}
+
+export function getTheaterWardrobeCatalog(cat = "hat", profile = null) {
+  if (typeof window === "undefined") return [];
+  const wb = window.PAPERCRAFT_WARDROBE;
+  const list = Array.isArray(wb?.[cat]) ? wb[cat] : [];
+  const ownedSet = new Set(Array.isArray(profile?.ownedWardrobe) ? profile.ownedWardrobe : []);
+  const xp = Number(profile?.xp || 0);
+  const isAdmin = Boolean(profile?.role === "admin" || profile?.isAdmin);
+  return list
+    .filter((it) => it && it.atlas && it.cell != null && it.cell >= 0)
+    .map((it) => ({
+      id: it.id,
+      cat,
+      atlas: it.atlas,
+      cell: Number(it.cell),
+      label: it.label || it.id,
+      price: Number(it.price || 0),
+      owned: isAdmin || Number(it.price || 0) === 0 || ownedSet.has(it.id) || (it.xp <= xp && Number(it.price || 0) <= 0),
+    }));
+}
+
+export function renderWardrobeCellHtml(atlas, cell, label = "") {
+  const safeAtlas = /^[a-z0-9_]+$/i.test(String(atlas || "")) ? String(atlas) : "";
+  const idx = Number(cell);
+  if (!safeAtlas || !Number.isInteger(idx) || idx < 0 || idx > 15) return "";
+  const col = idx % 4;
+  const row = Math.floor(idx / 4);
+  const px = (col * 100) / 3;
+  const py = (row * 100) / 3;
+  return `<span class="tt-th-wb-cell" role="img" aria-label="${esc(label)}" style="background-image:url('assets/paper_doll/${safeAtlas}.webp?v=1kclean');background-position:${px.toFixed(3)}% ${py.toFixed(3)}%;"></span>`;
 }
 
 function buildCustomSvg(id, hideAttr) {
@@ -194,8 +295,12 @@ export function renderActorPortraitHtml(actor, { mini = false, labelled = false 
   if (!a) return `<span aria-hidden="true">❓</span>`;
   const hideAttr = labelled ? `aria-hidden="true"` : `role="img" aria-label="${esc(a.name)}"`;
 
-  // 🧑‍🎨 主角紙娃娃：補齊脖子、耳朵、腮紅與金色小紙帽
+  // 🧑‍🎨 主角紙娃娃：優先使用真實小鎮水彩紙娃娃去背圖，未載入時退回紙雕剪影
   if (a.render === "player") {
+    const realUrl = getTownActorCutoutUrl("player");
+    if (realUrl) {
+      return `<img class="tt-th-real-cutout" src="${esc(realUrl)}" alt="${esc(a.name)}" ${hideAttr} draggable="false" />`;
+    }
     return `<svg viewBox="0 0 80 80" ${hideAttr}>
       <rect x="35" y="39" width="10" height="8" rx="3" fill="#f0d3b6" stroke="#3f2d1e" stroke-width="1.8"/>
       <circle cx="26" cy="30" r="4" fill="#fae2c8" stroke="#3f2d1e" stroke-width="2"/>
@@ -220,6 +325,10 @@ export function renderActorPortraitHtml(actor, { mini = false, labelled = false 
     return `<div class="tt-th-puppet-sheet12" style="background-image:url('${esc(safeUrl)}');" ${hideAttr}></div>`;
   }
   if (a.render === "svg_puppet") {
+    const snapUrl = getTownActorCutoutUrl(a.id);
+    if (snapUrl) {
+      return `<img class="tt-th-real-cutout" src="${esc(snapUrl)}" alt="${esc(a.name)}" ${hideAttr} draggable="false" />`;
+    }
     const custom = buildCustomSvg(a.id, hideAttr);
     if (custom) return custom;
   }

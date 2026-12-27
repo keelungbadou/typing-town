@@ -7,7 +7,7 @@ import {
   getTheaterBackdropById,
   getTheaterRhetoricDef,
 } from "./theater_data.js";
-import { renderActorPortraitHtml } from "./theater_puppets.js";
+import { renderActorPortraitHtml, ensureTheaterRealCutouts, renderWardrobeCellHtml } from "./theater_puppets.js";
 import { theaterAudio } from "./theater_audio.js";
 
 function esc(s) {
@@ -22,11 +22,19 @@ function esc(s) {
 const PAPER_COLORS = ["#f4c752", "#e36c5b", "#6cb89a", "#fff6df", "#7caad6", "#e8a2b2"];
 const MS_PER_SEC = 900;
 
-export function createTheaterStage(hostEl, { backdropId = "plaza", castIds = ["npc_bunny", "jigura"] } = {}) {
+export function createTheaterStage(hostEl, {
+  backdropId = "plaza",
+  castIds = ["npc_bunny", "jigura"],
+  stageProps = [],
+  editableProps = false,
+  onPropMove = null,
+  onPropRemove = null,
+} = {}) {
   if (!hostEl) return null;
   let _bgId = backdropId;
   let _baseCast = [...new Set(castIds)].slice(0, 4);
   let _renderedCast = [..._baseCast];
+  let _placedProps = Array.isArray(stageProps) ? [...stageProps] : [];
   let _tier = 1;
   let _timers = [];
   let _playing = false;
@@ -53,10 +61,11 @@ export function createTheaterStage(hostEl, { backdropId = "plaza", castIds = ["n
         <div class="tt-th-vignette"></div>
       </div>
       <div class="tt-th-fx-layer" id="thFxLayer" aria-hidden="true"></div>
+      <div class="tt-th-props-layer" id="thPropsLayer"></div>
       <div class="tt-th-actors-row" id="thActorsRow"></div>
       <div class="tt-th-floor" id="thFloorLayer">
         <div class="tt-th-footlights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-        <span class="tt-th-floor-cap" id="thFloorCaption">寫下動作或修辭，按下「預演」看紅幕拉開！</span>
+        <span class="tt-th-floor-cap" id="thFloorCaption">按「指導彩排」拉幕演出</span>
         <div class="tt-th-narrate hidden" id="thNarrateBar"></div>
       </div>
       <div class="tt-th-audience hidden" id="thAudienceBar" aria-hidden="true"></div>
@@ -76,6 +85,7 @@ export function createTheaterStage(hostEl, { backdropId = "plaza", castIds = ["n
   const hillsBack = hostEl.querySelector("#thHillsBack");
   const hillsFront = hostEl.querySelector("#thHillsFront");
   const floorEl = hostEl.querySelector("#thFloorLayer");
+  const propsLayer = hostEl.querySelector("#thPropsLayer");
   const actorsRow = hostEl.querySelector("#thActorsRow");
   const fxLayer = hostEl.querySelector("#thFxLayer");
   const narrateEl = hostEl.querySelector("#thNarrateBar");
@@ -120,6 +130,69 @@ export function createTheaterStage(hostEl, { backdropId = "plaza", castIds = ["n
     root.classList.toggle("is-tier-3", _tier >= 3);
   }
 
+  function renderPlacedProps() {
+    if (!propsLayer || _disposed) return;
+    propsLayer.innerHTML = _placedProps.slice(0, 8).map((p) => {
+      const xPct = Math.max(6, Math.min(94, Number(p.x ?? 50)));
+      const isScene = p.cat === "scene";
+      const safeImg = /^assets\/(?!.*\.\.)[a-z0-9_\/.-]+\.(?:webp|png|jpg|jpeg)$/i.test(String(p.img || "")) ? p.img : "";
+      let inner = `<span class="tt-th-sprop-emo">${esc(p.icon || "🎁")}</span>`;
+      if (p.atlas && p.cell != null) {
+        inner = renderWardrobeCellHtml(p.atlas, p.cell, p.name || "");
+      } else if (safeImg) {
+        inner = `<img src="${esc(safeImg)}" alt="${esc(p.name || "")}" draggable="false" />`;
+      }
+      return `
+        <div class="tt-th-stage-prop ${isScene ? "is-scene" : ""} ${editableProps ? "is-editable" : ""}" data-sprop-id="${esc(p.id)}" style="left:${xPct}%;" title="${esc(p.name || "")}${editableProps ? "（可拖曳移動）" : ""}">
+          ${inner}
+          ${editableProps ? `<button type="button" class="tt-th-sprop-del" data-sprop-del="${esc(p.id)}" aria-label="移除${esc(p.name || "道具")}" title="移除">×</button>` : ""}
+        </div>
+      `;
+    }).join("");
+  }
+
+  if (propsLayer && editableProps) {
+    let dragEl = null;
+    let dragId = "";
+    propsLayer.addEventListener("pointerdown", (e) => {
+      const delBtn = e.target.closest("[data-sprop-del]");
+      if (delBtn) {
+        e.stopPropagation();
+        const rid = delBtn.dataset.spropDel;
+        _placedProps = _placedProps.filter((x) => x.id !== rid);
+        renderPlacedProps();
+        onPropRemove?.(rid);
+        return;
+      }
+      const pEl = e.target.closest("[data-sprop-id]");
+      if (!pEl) return;
+      e.preventDefault();
+      dragEl = pEl;
+      dragId = pEl.dataset.spropId;
+      dragEl.classList.add("is-dragging");
+      try { dragEl.setPointerCapture(e.pointerId); } catch {}
+    });
+    propsLayer.addEventListener("pointermove", (e) => {
+      if (!dragEl) return;
+      const rect = propsLayer.getBoundingClientRect();
+      if (!rect.width) return;
+      const pct = Math.max(6, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100));
+      dragEl.style.left = `${pct.toFixed(1)}%`;
+      const hit = _placedProps.find((x) => x.id === dragId);
+      if (hit) hit.x = Math.round(pct);
+    });
+    const endDrag = () => {
+      if (!dragEl) return;
+      const hit = _placedProps.find((x) => x.id === dragId);
+      dragEl.classList.remove("is-dragging");
+      dragEl = null;
+      if (hit) onPropMove?.(hit.id, hit.x);
+      dragId = "";
+    };
+    propsLayer.addEventListener("pointerup", endDrag);
+    propsLayer.addEventListener("pointercancel", endDrag);
+  }
+
   function renderPuppets(castIds) {
     _renderedCast = [...new Set(castIds || [])].slice(0, 4);
     const lastSlot = Math.max(0, _renderedCast.length - 1);
@@ -137,6 +210,14 @@ export function createTheaterStage(hostEl, { backdropId = "plaza", castIds = ["n
         </div>
       `;
     }).join("");
+    ensureTheaterRealCutouts(_renderedCast, () => {
+      if (_disposed || _playing) return;
+      actorsRow.querySelectorAll(".tt-th-puppet").forEach((el) => {
+        const a = getTheaterActorById(el.dataset.actorId);
+        const ava = el.querySelector(".tt-th-puppet-ava");
+        if (ava && a) ava.innerHTML = renderActorPortraitHtml(a, { labelled: true });
+      });
+    });
   }
 
   function clearPuppetActions(el) {
@@ -410,6 +491,10 @@ export function createTheaterStage(hostEl, { backdropId = "plaza", castIds = ["n
     clearTimers();
     theaterAudio.stopAll();
     applyBackdrop(script.backdropId || "plaza");
+    if (Array.isArray(script.stageProps)) {
+      _placedProps = [...script.stageProps];
+      renderPlacedProps();
+    }
     renderPuppets(script.castIds || _baseCast);
     _scriptQueue = validScenes;
     _scriptIdx = 0;
@@ -460,6 +545,7 @@ export function createTheaterStage(hostEl, { backdropId = "plaza", castIds = ["n
   }
 
   applyBackdrop(_bgId);
+  renderPlacedProps();
   renderPuppets(_baseCast);
 
   return {
@@ -468,6 +554,11 @@ export function createTheaterStage(hostEl, { backdropId = "plaza", castIds = ["n
       if (_disposed) return;
       _baseCast = [...new Set(ids || [])].slice(0, 4);
       renderPuppets(_baseCast);
+    },
+    setStageProps: (props) => {
+      if (_disposed) return;
+      _placedProps = Array.isArray(props) ? [...props] : [];
+      renderPlacedProps();
     },
     setTierPreview: (tier, caption = "") => {
       if (_disposed || _playing) return;

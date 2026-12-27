@@ -9,6 +9,7 @@ import {
   THEATER_ACTIONS,
   THEATER_RHETORIC,
   THEATER_BACKDROPS,
+  THEATER_STAGE_PROPS,
   THEATER_ECONOMY,
   THEATER_REVIEW_TAGS,
   THEATER_DEMO_SCRIPTS,
@@ -19,7 +20,13 @@ import {
   createEmptyScript,
 } from "./theater_data.js";
 import { parseSceneLocally, sanitizeCoachResult } from "./theater_parser.js";
-import { renderActorPortraitHtml } from "./theater_puppets.js";
+import {
+  renderActorPortraitHtml,
+  setTheaterPlayerPaperDollConfig,
+  ensureTheaterRealCutouts,
+  getTheaterWardrobeCatalog,
+  renderWardrobeCellHtml,
+} from "./theater_puppets.js";
 import { createTheaterStage } from "./theater_stage.js";
 import { theaterAudio } from "./theater_audio.js";
 import { attachImeSafeInput } from "./typing_engine.js";
@@ -41,9 +48,9 @@ function tierBadgeCls(t) { return t >= 3 ? "tt-th-tier-pill t3" : (t === 2 ? "tt
 
 function formatFloorCaption(parseRes) {
   const ids = [...(parseRes?.detectedRhetoric || []), ...(parseRes?.detectedPatterns || [])];
-  if (!ids.length) return "寫下動作或修辭，按下「✨ 請導演指導＆正式彩排」看紅幕拉開！";
+  if (!ids.length) return "按「指導彩排」拉幕演出";
   const names = ids.map((id) => getTheaterRhetoricDef(id)?.name).filter(Boolean);
-  return `✨ 偵測觸發：${names.join("、")}`;
+  return `✨ ${names.join("・")}`;
 }
 
 function getEffectiveGrade() {
@@ -64,11 +71,15 @@ let _coachAbort = null;
 let _activeTab = "studio";
 let _actorGroup = "special";
 let _cueTab = "rhetoric";
+let _leftTab = "script";
+let _rightTab = "cast";
+let _propCat = "all";
+let _wbCat = "hat";
 let _autoPlayDemoOnStudio = false;
 let _sampleOpen = false;
 let _activeSceneIdx = 0;
 let _draft = createEmptyScript({ title: "吉古拉的新朋友", backdropId: "plaza", lang: "zh" });
-let _statusText = `🎭 歡迎來到紙雕大劇場！支援 1–${THEATER_ECONOMY.maxScenes} 幕創作、${THEATER_ACTORS.length} 位角色與 AI 導演雙層引導。`;
+let _statusText = "🎭 點擊角色、道具或直接寫劇本吧！";
 
 // Phase 4 state: 正在熱映 / 放映廳短評 / 我的劇本雲端同步
 let _showingItems = [];
@@ -132,7 +143,7 @@ function syncDraftSummary() {
   _draft.avgTier = tiers.length ? Number((tiers.reduce((a, b) => a + b, 0) / tiers.length).toFixed(2)) : 1;
   _draft.originalStars = _draft.scenes.filter((s) => !s.usedSample && (s.tier || 1) >= 2).length;
   const starEl = _modalEl?.querySelector("#thOrigStarCount");
-  if (starEl) starEl.textContent = `原創星：✨ ${_draft.originalStars}`;
+  if (starEl) starEl.textContent = `✨${_draft.originalStars}`;
 }
 
 function disposeStudioIme() {
@@ -151,7 +162,7 @@ function cancelInFlightCoach() {
   if (btn?.isConnected) {
     btn.disabled = false;
     btn.removeAttribute("aria-busy");
-    btn.textContent = "✨ 請導演指導＆正式彩排";
+    btn.textContent = "✨ 指導彩排";
   }
   const box = _modalEl?.querySelector("#thCoachBox");
   box?.removeAttribute("aria-busy");
@@ -186,15 +197,14 @@ function ensureModalDom() {
     <div class="tt-theater-shell">
       <header class="tt-th-head">
         <div class="tt-th-title-wrap">
-          <h2 id="theaterDialogTitle">🎭 紙雕大劇場</h2>
-          <span class="tt-th-badge">全角色 ${THEATER_ACTORS.length} 位</span>
+          <h2 id="theaterDialogTitle" title="選角色、擺道具、寫劇本，拉開紅幕演出！">🎭 紙雕大劇場</h2>
         </div>
         <nav class="tt-th-tabs" role="tablist" aria-label="劇場分頁">
-          <button type="button" role="tab" aria-selected="false" class="tt-th-tab" data-th-tab="showing">🎬 正在熱映</button>
-          <button type="button" role="tab" aria-selected="false" class="tt-th-tab" data-th-tab="studio">✍️ 編劇創作室</button>
+          <button type="button" role="tab" aria-selected="false" class="tt-th-tab" data-th-tab="showing">🎬 熱映</button>
+          <button type="button" role="tab" aria-selected="false" class="tt-th-tab" data-th-tab="studio">✍️ 創作室</button>
           <button type="button" role="tab" aria-selected="false" class="tt-th-tab" data-th-tab="mine">📁 我的劇本</button>
         </nav>
-        <button type="button" class="tt-th-close" id="btnCloseTheater" aria-label="關閉劇場">✕</button>
+        <button type="button" class="tt-th-close" id="btnCloseTheater" aria-label="關閉劇場" title="關閉">✕</button>
       </header>
       <main class="tt-th-body" id="theaterBody"></main>
       <footer class="tt-th-foot" id="theaterFoot" role="status" aria-live="polite"></footer>
@@ -226,21 +236,25 @@ function renderCueCardsHtml(parseRes) {
     ...(parseRes?.actions || []).map((a) => a.cmd),
   ]);
   if (_cueTab === "actions") {
-    return THEATER_ACTIONS.map((act) => `
-      <div class="tt-th-cue-card ${hitSet.has(act.id) ? "is-hit" : ""}" data-cue-id="${esc(act.id)}">
-        <strong>${esc(act.icon)} ${esc(act.name)}</strong>
-        <small>可寫：${esc(act.hints.join("、"))}</small>
-      </div>
-    `).join("");
+    return THEATER_ACTIONS.map((act) => {
+      const tip = `可寫：${act.hints.join("、")}`;
+      return `
+        <button type="button" class="tt-th-cue-chip ${hitSet.has(act.id) ? "is-hit" : ""}" data-cue-id="${esc(act.id)}" title="${esc(tip)}">
+          <span>${esc(act.icon)} ${esc(act.name)}</span>
+        </button>
+      `;
+    }).join("");
   }
   const items = THEATER_RHETORIC.filter((r) => r.group === _cueTab);
-  return items.map((r) => `
-    <div class="tt-th-cue-card ${hitSet.has(r.id) ? "is-hit" : ""}" data-cue-id="${esc(r.id)}">
-      <strong>${esc(r.icon)} ${esc(r.name)} <span class="tt-th-small-muted">(${esc(r.grade)}年級)</span></strong>
-      <small>句式：${esc(r.skeleton)}</small>
-      <small>特效：${esc(r.stageDesc)}</small>
-    </div>
-  `).join("");
+  return items.map((r) => {
+    const tip = `${r.grade}年級｜句式：${r.skeleton}｜效果：${r.stageDesc}`;
+    return `
+      <button type="button" class="tt-th-cue-chip ${hitSet.has(r.id) ? "is-hit" : ""}" data-cue-id="${esc(r.id)}" title="${esc(tip)}">
+        <span>${esc(r.icon)} ${esc(r.name)}</span>
+        <small>${esc(r.grade)}</small>
+      </button>
+    `;
+  }).join("");
 }
 
 function updateThemeTargetBarInPlace(parseRes) {
@@ -272,7 +286,6 @@ function updateCueHitClassesInPlace(parseRes) {
 
 function renderCoachPanelHtml(coachRes, scene) {
   const res = coachRes || getActiveCoachOrLocal(scene);
-  const isAi = Boolean(res && res.fallback === false);
   const origStar = !scene.usedSample && (Number(res.performanceTier || scene.tier || 1) >= 2);
   const adapted = Array.isArray(res.adaptedNotes) ? res.adaptedNotes.filter(Boolean) : [];
   const prompts = Array.isArray(res.guidedPrompts) ? res.guidedPrompts.filter(Boolean) : [];
@@ -280,24 +293,23 @@ function renderCoachPanelHtml(coachRes, scene) {
   return `
     <div class="tt-th-coach-box" id="thCoachBox" aria-busy="${_coachBusy ? "true" : "false"}">
       <div class="tt-th-coach-head">
-        <span>${isAi ? "🤖 AI 編劇導演回饋" : "💡 寫作小幫手即時提示（按上方按鈕啟動 AI）"}</span>
+        <span>${res?.fallback === false ? "🤖 導演回饋" : "💡 靈感小提示"}</span>
         <span style="display:inline-flex;gap:5px;align-items:center;">
-          <span class="tt-th-dirty-note ${scene.coachDirty ? "" : "hidden"}" id="thCoachDirtyNote">✏️ 已修改，可重按指導更新</span>
-          <span id="thCoachStarWrap">${origStar ? `<span class="tt-th-orig-pill">✨ 原創靈感星</span>` : (scene.usedSample ? `<span class="tt-th-small-muted">已參考靈感示範</span>` : "")}</span>
+          <span class="tt-th-dirty-note ${scene.coachDirty ? "" : "hidden"}" id="thCoachDirtyNote" title="內容已修改，可再按「指導彩排」更新">● 待更新</span>
+          <span id="thCoachStarWrap">${origStar ? `<span class="tt-th-orig-pill" title="未使用示範句並達到生動演出以上">✨ 原創星</span>` : (scene.usedSample ? `<span class="tt-th-small-muted">已看示範</span>` : "")}</span>
         </span>
       </div>
       <p class="tt-th-coach-msg">${esc(res.stageFeedback)}</p>
-      ${adapted.length ? `<ul class="tt-th-coach-list">${adapted.map((n) => `<li>🎬 替代演出：${esc(n)}</li>`).join("")}</ul>` : ""}
+      ${adapted.length ? `<ul class="tt-th-coach-list">${adapted.map((n) => `<li>🎬 ${esc(n)}</li>`).join("")}</ul>` : ""}
       ${prompts.length ? `<ul class="tt-th-coach-list">${prompts.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
-      ${vocabs.length ? `<div class="tt-th-vocab-row"><span class="tt-th-small-muted">魔法詞：</span>${vocabs.map((v) => `<span class="tt-th-vocab-chip">${esc(v)}</span>`).join("")}</div>` : ""}
+      ${vocabs.length ? `<div class="tt-th-vocab-row">${vocabs.map((v) => `<span class="tt-th-vocab-chip">${esc(v)}</span>`).join("")}</div>` : ""}
       ${res.sampleSentence ? `
         <div class="tt-th-sample-box">
-          <button type="button" class="tt-th-sample-btn" id="btnThToggleSample" data-th-toggle-sample="1" aria-expanded="${_sampleOpen ? "true" : "false"}" aria-controls="thSamplePanel">
-            ${_sampleOpen ? "🙈 收起靈感示範句" : "👀 卡關了？參考一句靈感示範（不扣分喔！）"}
+          <button type="button" class="tt-th-sample-btn" id="btnThToggleSample" data-th-toggle-sample="1" aria-expanded="${_sampleOpen ? "true" : "false"}" aria-controls="thSamplePanel" title="參考不扣分，但本幕不計入原創星">
+            ${_sampleOpen ? "🙈 收起示範句" : "👀 看一句示範"}
           </button>
           <div id="thSamplePanel" class="tt-th-sample-panel ${_sampleOpen ? "" : "hidden"}">
             <p class="tt-th-sample-txt">${esc(res.sampleSentence)}</p>
-            <p class="tt-th-sample-note">用自己的角色和話重打一次，本幕一樣可拿 🥈／🥇 滿場特效！（不計入原創靈感星）</p>
           </div>
         </div>
       ` : ""}
@@ -307,14 +319,14 @@ function renderCoachPanelHtml(coachRes, scene) {
 
 function renderSceneRailHtml() {
   return `
-    <div class="tt-th-scene-rail" id="thSceneRail" role="group" aria-label="幕次分鏡切換">
+    <div class="tt-th-scene-rail" id="thSceneRail" role="group" aria-label="幕次切換">
       ${_draft.scenes.map((s, i) => `
-        <button type="button" class="tt-th-scene-pill ${i === _activeSceneIdx ? "active" : ""}" data-th-scene="${i}" aria-current="${i === _activeSceneIdx ? "step" : "false"}">
-          第 ${i + 1} 幕 ${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}
+        <button type="button" class="tt-th-scene-pill ${i === _activeSceneIdx ? "active" : ""}" data-th-scene="${i}" aria-current="${i === _activeSceneIdx ? "step" : "false"}" title="第 ${i + 1} 幕">
+          ${i + 1}幕${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}
         </button>
       `).join("")}
-      <button type="button" class="tt-th-scene-act" data-th-add-scene="1" ${_draft.scenes.length >= THEATER_ECONOMY.maxScenes ? "disabled" : ""}>＋ 新增一幕</button>
-      <button type="button" class="tt-th-scene-act is-del" data-th-del-scene="1" ${_draft.scenes.length <= 1 ? "disabled" : ""}>🗑 刪除此幕</button>
+      <button type="button" class="tt-th-scene-act" data-th-add-scene="1" title="新增一幕（最多 ${THEATER_ECONOMY.maxScenes} 幕）" ${_draft.scenes.length >= THEATER_ECONOMY.maxScenes ? "disabled" : ""}>＋</button>
+      <button type="button" class="tt-th-scene-act is-del" data-th-del-scene="1" title="刪除此幕" ${_draft.scenes.length <= 1 ? "disabled" : ""}>🗑</button>
     </div>
   `;
 }
@@ -329,17 +341,98 @@ function updateSceneRailInPlace() {
     const isAct = i === _activeSceneIdx;
     btn.classList.toggle("active", isAct);
     btn.setAttribute("aria-current", isAct ? "step" : "false");
-    btn.textContent = `第 ${i + 1} 幕 ${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}`;
+    btn.textContent = `${i + 1}幕${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}`;
   });
 }
 
 function renderCastGridHtml() {
   return getTheaterActorsByGroup(_actorGroup).map((a) => `
-    <button type="button" class="tt-th-actor-btn ${_draft.castIds.includes(a.id) ? "selected" : ""}" data-th-actor="${esc(a.id)}" title="${esc(a.name)}" aria-pressed="${_draft.castIds.includes(a.id) ? "true" : "false"}">
-      <div class="tt-th-actor-mini">${renderActorPortraitHtml(a, { mini: true, labelled: true })}</div>
+    <button type="button" class="tt-th-actor-btn ${_draft.castIds.includes(a.id) ? "selected" : ""}" data-th-actor="${esc(a.id)}" title="${esc(a.name)}（點擊上台／下台，最多4位）" aria-pressed="${_draft.castIds.includes(a.id) ? "true" : "false"}">
+      <div class="tt-th-actor-mini is-cutout">${renderActorPortraitHtml(a, { mini: true, labelled: true })}</div>
       <span>${esc(a.name)}</span>
     </button>
   `).join("");
+}
+
+function renderPropsGridHtml() {
+  const placedIds = new Set((_draft.stageProps || []).map((p) => p.id));
+  const list = THEATER_STAGE_PROPS.filter((p) => _propCat === "all" || p.cat === _propCat);
+  return list.map((p) => {
+    const isOn = placedIds.has(p.id);
+    const thumb = p.img
+      ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" draggable="false" />`
+      : `<span class="tt-th-prop-emo">${esc(p.icon)}</span>`;
+    return `
+      <button type="button" class="tt-th-actor-btn ${isOn ? "selected" : ""}" data-th-sprop="${esc(p.id)}" title="${esc(p.name)}（點擊放到舞台，最多 8 件）" aria-pressed="${isOn ? "true" : "false"}">
+        <div class="tt-th-actor-mini is-cutout">${thumb}</div>
+        <span>${esc(p.name)}</span>
+      </button>
+    `;
+  }).join("");
+}
+
+function renderWardrobeGridHtml() {
+  const items = getTheaterWardrobeCatalog(_wbCat, _ctx?.profile || null);
+  const placedIds = new Set((_draft.stageProps || []).map((p) => p.id));
+  if (!items.length) return `<div class="tt-th-empty" style="grid-column:1/-1;padding:12px;">衣櫥載入中…</div>`;
+  return items.map((it) => {
+    const pid = `wb_${it.id}`;
+    const isOn = placedIds.has(pid);
+    const tip = `${it.label}${it.owned ? "" : "（點擊也可擺上舞台試戲）"}`;
+    return `
+      <button type="button" class="tt-th-actor-btn ${isOn ? "selected" : ""}" data-th-wb-item="${esc(it.id)}" data-th-wb-atlas="${esc(it.atlas)}" data-th-wb-cell="${it.cell}" data-th-wb-name="${esc(it.label)}" title="${esc(tip)}" aria-pressed="${isOn ? "true" : "false"}">
+        <div class="tt-th-actor-mini is-cutout">${renderWardrobeCellHtml(it.atlas, it.cell, it.label)}</div>
+        <span>${esc(it.label)}</span>
+      </button>
+    `;
+  }).join("");
+}
+
+function renderRightPaneBodyHtml() {
+  if (_rightTab === "bg") {
+    return `
+      <div class="tt-th-bg-grid">
+        ${THEATER_BACKDROPS.map((b) => `
+          <button type="button" class="tt-th-bg-card ${_draft.backdropId === b.id ? "selected" : ""}" data-th-bg="${esc(b.id)}" aria-pressed="${_draft.backdropId === b.id ? "true" : "false"}" title="切換背景：${esc(b.name)}">
+            <span class="tt-th-bg-swatch" style="background:linear-gradient(180deg, ${b.sky[0]} 0%, ${b.sky[1]} 48%, ${b.hills[1]} 48%, ${b.hills[0]} 74%, ${b.floor} 74%);"></span>
+            <strong>${esc(b.icon)} ${esc(b.name)}</strong>
+          </button>
+        `).join("")}
+      </div>
+    `;
+  }
+  if (_rightTab === "props") {
+    return `
+      <div class="tt-th-chip-row">
+        <button type="button" class="tt-th-chip ${_propCat === "all" ? "active" : ""}" data-th-prop-cat="all">全部</button>
+        <button type="button" class="tt-th-chip ${_propCat === "item" ? "active" : ""}" data-th-prop-cat="item">物品</button>
+        <button type="button" class="tt-th-chip ${_propCat === "scene" ? "active" : ""}" data-th-prop-cat="scene">造景</button>
+        <span class="tt-th-small-muted" style="margin-left:auto;" id="thPropCount">${(_draft.stageProps || []).length}/8</span>
+      </div>
+      <div class="tt-th-cast-grid" id="thPropsGrid">${renderPropsGridHtml()}</div>
+    `;
+  }
+  if (_rightTab === "wardrobe") {
+    return `
+      <div class="tt-th-chip-row">
+        <button type="button" class="tt-th-chip ${_wbCat === "hat" ? "active" : ""}" data-th-wb-cat="hat">帽子</button>
+        <button type="button" class="tt-th-chip ${_wbCat === "prop" ? "active" : ""}" data-th-wb-cat="prop">手持</button>
+        <button type="button" class="tt-th-chip ${_wbCat === "outfit" ? "active" : ""}" data-th-wb-cat="outfit">服裝</button>
+        <button type="button" class="tt-th-chip ${_wbCat === "back" ? "active" : ""}" data-th-wb-cat="back">背飾</button>
+        <span class="tt-th-small-muted" style="margin-left:auto;" title="點擊擺上舞台並可左右拖曳">${(_draft.stageProps || []).length}/8</span>
+      </div>
+      <div class="tt-th-cast-grid" id="thWbGrid">${renderWardrobeGridHtml()}</div>
+    `;
+  }
+  return `
+    <div class="tt-th-chip-row" id="thGroupTabs" role="group" aria-label="角色分組">
+      ${THEATER_ACTOR_GROUPS.map((g) => `
+        <button type="button" class="tt-th-chip ${_actorGroup === g.id ? "active" : ""}" data-th-group="${esc(g.id)}" aria-pressed="${_actorGroup === g.id ? "true" : "false"}" title="${esc(g.label)}">${esc(g.icon)} ${esc(g.label)}</button>
+      `).join("")}
+      <span class="tt-th-small-muted" style="margin-left:auto;" id="thCastCount">${_draft.castIds.length}/4</span>
+    </div>
+    <div class="tt-th-cast-grid" id="thCastGrid">${renderCastGridHtml()}</div>
+  `;
 }
 
 function renderStudioTab() {
@@ -349,17 +442,19 @@ function renderStudioTab() {
   const muted = theaterAudio.isMuted();
   return `
     <div class="tt-th-top-toolbar">
-      <input id="thScriptTitle" type="text" class="tt-th-title-input" maxlength="28" value="${esc(_draft.title)}" aria-label="劇本標題" placeholder="幫你的劇本取個響亮的名字…" />
-      <button type="button" class="tt-th-chip ${_draft.lang === "zh" ? "active" : ""}" data-th-lang="zh" aria-pressed="${_draft.lang === "zh" ? "true" : "false"}">🇹🇼 中文</button>
-      <button type="button" class="tt-th-chip ${_draft.lang === "en" ? "active" : ""}" data-th-lang="en" aria-pressed="${_draft.lang === "en" ? "true" : "false"}">🇬🇧 English</button>
-      <span class="tt-th-small-muted" id="thOrigStarCount">原創星：✨ ${syncDraftOriginalCount()}</span>
+      <input id="thScriptTitle" type="text" class="tt-th-title-input" maxlength="28" value="${esc(_draft.title)}" aria-label="劇本標題" placeholder="劇本標題…" title="劇本名稱" />
+      <div class="tt-th-lang-group">
+        <button type="button" class="tt-th-chip ${_draft.lang === "zh" ? "active" : ""}" data-th-lang="zh" aria-pressed="${_draft.lang === "zh" ? "true" : "false"}" title="中文劇本">中</button>
+        <button type="button" class="tt-th-chip ${_draft.lang === "en" ? "active" : ""}" data-th-lang="en" aria-pressed="${_draft.lang === "en" ? "true" : "false"}" title="英文短劇">EN</button>
+      </div>
+      ${renderSceneRailHtml()}
+      <span class="tt-th-small-muted" id="thOrigStarCount" title="未看示範句並達到生動演出以上的幕數">✨${syncDraftOriginalCount()}</span>
     </div>
-    ${renderSceneRailHtml()}
     ${_draft.themeSpec?.title ? `
-      <div class="tt-th-meta" id="thThemeTargetBar" style="padding:5px 10px;border-radius:10px;background:#eef7f2;border:1.5px solid rgba(47,107,83,0.3);">
-        <strong>📝 主題任務：${esc(_draft.themeSpec.title)}</strong>
+      <div class="tt-th-meta tt-th-theme-bar" id="thThemeTargetBar">
+        <strong>📝 ${esc(_draft.themeSpec.title)}</strong>
         ${Array.isArray(_draft.themeSpec.requiredPatterns) && _draft.themeSpec.requiredPatterns.length ? `
-          <span>挑戰技巧：${_draft.themeSpec.requiredPatterns.map((pid) => {
+          <span>${_draft.themeSpec.requiredPatterns.map((pid) => {
             const def = getTheaterRhetoricDef(pid);
             const hit = [...(displayCoach.detectedRhetoric || []), ...(displayCoach.detectedPatterns || [])].includes(pid);
             return `<span class="tt-th-tier-pill ${hit ? "t2" : ""}" data-th-req-pat="${esc(pid)}">${hit ? "✓ " : ""}${esc(def ? `${def.icon} ${def.name}` : pid)}</span>`;
@@ -369,53 +464,56 @@ function renderStudioTab() {
     ` : ""}
     <div id="thStageHost" class="tt-th-stage-host"></div>
     <div class="tt-th-ctrl-bar">
-      <button type="button" class="tt-th-cta-primary" id="btnThCoachPlay" data-th-coach="1" aria-busy="${_coachBusy ? "true" : "false"}" ${_coachBusy ? "disabled" : ""}>${_coachBusy ? "🤖 導演思考中…" : "✨ 請導演指導＆正式彩排"}</button>
+      <button type="button" class="tt-th-cta-primary" id="btnThCoachPlay" data-th-coach="1" aria-busy="${_coachBusy ? "true" : "false"}" ${_coachBusy ? "disabled" : ""} title="請導演回饋並拉幕彩排">${_coachBusy ? "⏳ 指導中…" : "✨ 指導彩排"}</button>
       <div class="tt-th-ctrl-sub">
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="current">▶ 預演本幕</button>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="all">🎬 連播全劇</button>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="demo">🌟 示範三幕</button>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="stop">⏹ 停止</button>
-        <button type="button" class="tt-th-save-btn" id="btnThSaveDraft" data-th-save-draft="1" ${_saveBusy ? "disabled" : ""}>${_saveBusy ? "⏳ 儲存中…" : "💾 儲存草稿"}</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="current" title="預演這一幕">▶ 預演</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="all" title="連播所有幕次">🎬 全劇</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="demo" title="觀看示範三幕">🌟 示範</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="stop" title="停止演出">⏹</button>
+        <button type="button" class="tt-th-save-btn" id="btnThSaveDraft" data-th-save-draft="1" ${_saveBusy ? "disabled" : ""} title="儲存草稿">${_saveBusy ? "⏳" : "💾 儲存"}</button>
       </div>
-      <button type="button" class="tt-pill tt-btn tt-btn-sm tt-th-mute-btn" id="btnThMute" data-th-mute="1" aria-pressed="${muted ? "true" : "false"}" aria-label="切換劇場音效">${muted ? "🔇" : "🔊"}</button>
+      <span id="thTierBadge" class="${tierBadgeCls(displayCoach.performanceTier)}" title="本幕演出等級">${tierBadgeText(displayCoach.performanceTier)}</span>
+      <button type="button" class="tt-pill tt-btn tt-btn-sm tt-th-mute-btn" id="btnThMute" data-th-mute="1" aria-pressed="${muted ? "true" : "false"}" aria-label="音效" title="切換音效">${muted ? "🔇" : "🔊"}</button>
     </div>
     <div class="tt-th-studio-grid">
-      <section class="tt-th-card">
-        <h3>
-          <span id="thSceneHeading">✍️ 第 ${_activeSceneIdx + 1} 幕劇本（${_draft.lang === "en" ? "English" : "自然中文"}）</span>
-          <span id="thTierBadge" class="${tierBadgeCls(displayCoach.performanceTier)}">${tierBadgeText(displayCoach.performanceTier)}</span>
-        </h3>
-        <textarea id="thSceneInput" class="tt-th-textarea" aria-label="劇本輸入框" placeholder="${_draft.lang === "en"
-          ? "Example: Dr. Bear is waving happily, \"Hello! Nice to meet you!\""
-          : "試著寫：吉古拉蹦蹦跳跳進場，笑著對奶霜兔說：「早安！這盤可頌香噴噴的，彷彿剛曬過太陽的雲朵一樣！」"}">${esc(scene.text)}</textarea>
-        <div class="tt-th-meta" id="thLiveMeta">
-          <span>🎬 動作：${displayCoach.actions.length} 拍</span>
-          <span>✨ 修辭：${displayCoach.detectedRhetoric.length} 項</span>
-          <span>🧩 句型：${displayCoach.detectedPatterns.length} 項</span>
+      <section class="tt-th-card tt-th-dock-card">
+        <div class="tt-th-dock-tabs" role="tablist" aria-label="寫作工具">
+          <button type="button" role="tab" aria-selected="${_leftTab === "script" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "script" ? "active" : ""}" data-th-left-tab="script">✍️ 劇本</button>
+          <button type="button" role="tab" aria-selected="${_leftTab === "coach" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "coach" ? "active" : ""}" data-th-left-tab="coach">🤖 指導${scene.coachDirty ? `<i class="tt-th-dot"></i>` : ""}</button>
+          <button type="button" role="tab" aria-selected="${_leftTab === "cues" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "cues" ? "active" : ""}" data-th-left-tab="cues">✨ 技巧</button>
+          <div class="tt-th-meta-inline" id="thLiveMeta" title="目前偵測到的動作、修辭與句型">
+            <span>🎬${displayCoach.actions.length}</span>
+            <span>✨${displayCoach.detectedRhetoric.length}</span>
+            <span>🧩${displayCoach.detectedPatterns.length}</span>
+          </div>
         </div>
-        ${renderCoachPanelHtml(displayCoach, scene)}
-        <div class="tt-th-chip-row" id="thCueTabs" role="group" aria-label="提示詞分類">
-          <button type="button" class="tt-th-chip ${_cueTab === "actions" ? "active" : ""}" data-th-cue="actions" aria-pressed="${_cueTab === "actions" ? "true" : "false"}">🎬 動作 (16)</button>
-          <button type="button" class="tt-th-chip ${_cueTab === "rhetoric" ? "active" : ""}" data-th-cue="rhetoric" aria-pressed="${_cueTab === "rhetoric" ? "true" : "false"}">🌟 修辭 (9)</button>
-          <button type="button" class="tt-th-chip ${_cueTab === "pattern" ? "active" : ""}" data-th-cue="pattern" aria-pressed="${_cueTab === "pattern" ? "true" : "false"}">🧩 句型 (5)</button>
-          <button type="button" class="tt-th-chip ${_cueTab === "en" ? "active" : ""}" data-th-cue="en" aria-pressed="${_cueTab === "en" ? "true" : "false"}">🇬🇧 英文 (4)</button>
+        <div class="tt-th-dock-pane ${_leftTab === "script" ? "" : "hidden"}" data-th-left-pane="script">
+          <textarea id="thSceneInput" class="tt-th-textarea" aria-label="第 ${_activeSceneIdx + 1} 幕劇本" placeholder="${_draft.lang === "en"
+            ? "Dr. Bear waves happily, \"Hello!\""
+            : "例：吉古拉蹦跳進場，笑著說：「早安！」"}">${esc(scene.text)}</textarea>
         </div>
-        <div class="tt-th-cue-list" id="thCueList">${renderCueCardsHtml(displayCoach)}</div>
+        <div class="tt-th-dock-pane ${_leftTab === "coach" ? "" : "hidden"}" data-th-left-pane="coach">
+          ${renderCoachPanelHtml(displayCoach, scene)}
+        </div>
+        <div class="tt-th-dock-pane ${_leftTab === "cues" ? "" : "hidden"}" data-th-left-pane="cues">
+          <div class="tt-th-chip-row" id="thCueTabs" role="group" aria-label="技巧分類">
+            <button type="button" class="tt-th-chip ${_cueTab === "actions" ? "active" : ""}" data-th-cue="actions">動作</button>
+            <button type="button" class="tt-th-chip ${_cueTab === "rhetoric" ? "active" : ""}" data-th-cue="rhetoric">修辭</button>
+            <button type="button" class="tt-th-chip ${_cueTab === "pattern" ? "active" : ""}" data-th-cue="pattern">句型</button>
+            <button type="button" class="tt-th-chip ${_cueTab === "en" ? "active" : ""}" data-th-cue="en">英文</button>
+          </div>
+          <div class="tt-th-cue-list" id="thCueList">${renderCueCardsHtml(displayCoach)}</div>
+        </div>
       </section>
 
-      <section class="tt-th-card">
-        <h3><span>🎭 選角與背景幕</span><small class="tt-th-small-muted" id="thCastCount">已選 ${_draft.castIds.length}/4 位</small></h3>
-        <div class="tt-th-chip-row" id="thBgTabs" role="group" aria-label="舞台背景切換">
-          ${THEATER_BACKDROPS.map((b) => `
-            <button type="button" class="tt-th-chip ${_draft.backdropId === b.id ? "active" : ""}" data-th-bg="${esc(b.id)}" aria-pressed="${_draft.backdropId === b.id ? "true" : "false"}">${esc(b.icon)} ${esc(b.name)}</button>
-          `).join("")}
+      <section class="tt-th-card tt-th-dock-card">
+        <div class="tt-th-dock-tabs" role="tablist" aria-label="舞台素材">
+          <button type="button" role="tab" aria-selected="${_rightTab === "cast" ? "true" : "false"}" class="tt-th-dock-tab ${_rightTab === "cast" ? "active" : ""}" data-th-right-tab="cast">🎭 角色</button>
+          <button type="button" role="tab" aria-selected="${_rightTab === "bg" ? "true" : "false"}" class="tt-th-dock-tab ${_rightTab === "bg" ? "active" : ""}" data-th-right-tab="bg">🖼️ 背景</button>
+          <button type="button" role="tab" aria-selected="${_rightTab === "props" ? "true" : "false"}" class="tt-th-dock-tab ${_rightTab === "props" ? "active" : ""}" data-th-right-tab="props">🎁 道具</button>
+          <button type="button" role="tab" aria-selected="${_rightTab === "wardrobe" ? "true" : "false"}" class="tt-th-dock-tab ${_rightTab === "wardrobe" ? "active" : ""}" data-th-right-tab="wardrobe">👗 衣櫥</button>
         </div>
-        <div class="tt-th-chip-row" id="thGroupTabs" role="group" aria-label="角色分組">
-          ${THEATER_ACTOR_GROUPS.map((g) => `
-            <button type="button" class="tt-th-chip ${_actorGroup === g.id ? "active" : ""}" data-th-group="${esc(g.id)}" aria-pressed="${_actorGroup === g.id ? "true" : "false"}">${esc(g.icon)} ${esc(g.label)}</button>
-          `).join("")}
-        </div>
-        <div class="tt-th-cast-grid" id="thCastGrid">${renderCastGridHtml()}</div>
+        <div class="tt-th-dock-pane" id="thRightPane">${renderRightPaneBodyHtml()}</div>
       </section>
     </div>
   `;
@@ -770,6 +868,7 @@ async function saveDraftToCloud() {
       lang: _draft.lang,
       backdropId: _draft.backdropId,
       castIds: _draft.castIds,
+      stageProps: Array.isArray(_draft.stageProps) ? _draft.stageProps.slice(0, 8) : [],
       assignmentId: _draft.assignmentId || null,
       scenes: _draft.scenes.map((s) => ({
         id: s.id,
@@ -797,7 +896,7 @@ async function saveDraftToCloud() {
     _statusText = "🌧 連線不穩，草稿暫留本機，請稍後再存！";
   }
   _saveBusy = false;
-  btns.forEach((b, i) => { b.disabled = false; b.textContent = origLabels[i] || "💾 儲存草稿"; });
+  btns.forEach((b, i) => { b.disabled = false; b.textContent = origLabels[i] || "💾 儲存"; });
   if (_activeTab === "mine") fetchMineList();
   syncFoot();
 }
@@ -947,7 +1046,7 @@ function syncLiveStudioMetrics(val, { castOnly = false } = {}) {
 
   const meta = _modalEl?.querySelector("#thLiveMeta");
   if (meta) {
-    meta.innerHTML = `<span>🎬 動作：${parsed.actions.length} 拍</span><span>✨ 修辭：${parsed.detectedRhetoric.length} 項</span><span>🧩 句型：${parsed.detectedPatterns.length} 項</span>`;
+    meta.innerHTML = `<span>🎬${parsed.actions.length}</span><span>✨${parsed.detectedRhetoric.length}</span><span>🧩${parsed.detectedPatterns.length}</span>`;
   }
   const badge = _modalEl?.querySelector("#thTierBadge");
   if (badge && !keepAiCard) {
@@ -964,7 +1063,7 @@ function syncLiveStudioMetrics(val, { castOnly = false } = {}) {
       coachBox.outerHTML = renderCoachPanelHtml(parsed, sc);
     } else if (coachBox) {
       const starWrap = _modalEl?.querySelector("#thCoachStarWrap");
-      if (starWrap) starWrap.innerHTML = sc.usedSample ? `<span class="tt-th-small-muted">已參考靈感示範</span>` : "";
+      if (starWrap) starWrap.innerHTML = sc.usedSample ? `<span class="tt-th-small-muted">已看示範</span>` : "";
     }
   }
   updateSceneRailInPlace();
@@ -996,9 +1095,9 @@ async function runCoachAndPlay() {
   _coachBusy = true;
 
   const btn = _modalEl?.querySelector("#btnThCoachPlay");
-  if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.textContent = "🤖 導演思考中…"; }
+  if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.textContent = "⏳ 指導中…"; }
   _modalEl?.querySelector("#thCoachBox")?.setAttribute("aria-busy", "true");
-  _statusText = "🤖 正在請 AI 編劇導演閱讀你的句子並編排舞台…";
+  _statusText = "⏳ 導演排戲中…";
   syncFoot();
 
   let result = null;
@@ -1034,7 +1133,7 @@ async function runCoachAndPlay() {
           _statusText = json.message || "⚠️ 內容含有不雅字眼，請修改後再送出喔！";
           syncFoot();
           const curBtn = _modalEl?.querySelector("#btnThCoachPlay");
-          if (curBtn) { curBtn.disabled = false; curBtn.removeAttribute("aria-busy"); curBtn.textContent = "✨ 請導演指導＆正式彩排"; }
+          if (curBtn) { curBtn.disabled = false; curBtn.removeAttribute("aria-busy"); curBtn.textContent = "✨ 指導彩排"; }
           _modalEl?.querySelector("#thCoachBox")?.removeAttribute("aria-busy");
         }
         return;
@@ -1073,7 +1172,7 @@ async function runCoachAndPlay() {
   syncDraftSummary();
 
   const curBtn = _modalEl?.querySelector("#btnThCoachPlay");
-  if (curBtn) { curBtn.disabled = false; curBtn.removeAttribute("aria-busy"); curBtn.textContent = "✨ 請導演指導＆正式彩排"; }
+  if (curBtn) { curBtn.disabled = false; curBtn.removeAttribute("aria-busy"); curBtn.textContent = "✨ 指導彩排"; }
 
   if (_activeTab !== "studio" || curScene().id !== reqSceneId || _draft.lang !== reqLang) {
     updateSceneRailInPlace();
@@ -1084,7 +1183,7 @@ async function runCoachAndPlay() {
   if (coachBox) coachBox.outerHTML = renderCoachPanelHtml(result, targetSc);
   const meta = _modalEl?.querySelector("#thLiveMeta");
   if (meta) {
-    meta.innerHTML = `<span>🎬 動作：${result.actions.length} 拍</span><span>✨ 修辭：${result.detectedRhetoric.length} 項</span><span>🧩 句型：${result.detectedPatterns.length} 項</span>`;
+    meta.innerHTML = `<span>🎬${result.actions.length}</span><span>✨${result.detectedRhetoric.length}</span><span>🧩${result.detectedPatterns.length}</span>`;
   }
   updateSceneRailInPlace();
   updateCueHitClassesInPlace(result);
@@ -1155,12 +1254,20 @@ function render() {
     btn.setAttribute("aria-selected", active ? "true" : "false");
   });
   const body = el.querySelector("#theaterBody");
+  const foot = el.querySelector("#theaterFoot");
+  const isStudio = _activeTab === "studio";
+  body.classList.toggle("is-studio", isStudio);
+  if (foot) foot.classList.toggle("hidden", isStudio);
   if (_activeTab === "showing") {
     body.innerHTML = renderShowingTab();
     if (_screening) {
       const host = el.querySelector("#thScreeningStage");
       if (host) {
-        _stage = createTheaterStage(host, { backdropId: _screening.script.backdropId, castIds: _screening.script.castIds });
+        _stage = createTheaterStage(host, {
+          backdropId: _screening.script.backdropId,
+          castIds: _screening.script.castIds,
+          stageProps: _screening.script.stageProps || [],
+        });
         _stage.playScript(_screening.script, {
           onSceneChange: (idx) => {
             _statusText = `🎬 放映中：「${_screening?.script?.title || ""}」第 ${idx + 1}/${_screening?.script?.scenes?.length || 1} 幕`;
@@ -1193,12 +1300,32 @@ function render() {
     const host = el.querySelector("#thStageHost");
     if (host) {
       const sc = curScene();
-      _stage = createTheaterStage(host, { backdropId: _draft.backdropId, castIds: _draft.castIds });
+      _stage = createTheaterStage(host, {
+        backdropId: _draft.backdropId,
+        castIds: _draft.castIds,
+        stageProps: _draft.stageProps || [],
+        editableProps: true,
+        onPropMove: (id, x) => {
+          const hit = (_draft.stageProps || []).find((p) => p.id === id);
+          if (hit) hit.x = x;
+        },
+        onPropRemove: (id) => {
+          _draft.stageProps = (_draft.stageProps || []).filter((p) => p.id !== id);
+          const rightPane = _modalEl?.querySelector("#thRightPane");
+          if (rightPane && (_rightTab === "props" || _rightTab === "wardrobe")) rightPane.innerHTML = renderRightPaneBodyHtml();
+        },
+      });
       _stage?.setTierPreview(sc.tier || 1, formatFloorCaption(getActiveCoachOrLocal(sc)));
       if (_autoPlayDemoOnStudio) {
         _autoPlayDemoOnStudio = false;
         runDemoPlayback(THEATER_DEMO_SCRIPTS[0]);
       }
+    }
+    if (_rightTab === "cast") {
+      ensureTheaterRealCutouts(getTheaterActorsByGroup(_actorGroup).map((a) => a.id), () => {
+        const g = _modalEl?.querySelector("#thCastGrid");
+        if (g) g.innerHTML = renderCastGridHtml();
+      });
     }
   }
   syncFoot();
@@ -1290,7 +1417,12 @@ function handleModalClick(e) {
       syncFoot();
       return;
     }
-    _draft = { ...sc, castIds: safeCast, scenes: safeScenes };
+    _draft = {
+      ...sc,
+      castIds: safeCast,
+      stageProps: Array.isArray(sc.stageProps) ? sc.stageProps.map((p) => ({ ...p })) : [],
+      scenes: safeScenes,
+    };
     _activeSceneIdx = 0;
     _sampleOpen = false;
     _activeTab = "studio";
@@ -1420,16 +1552,114 @@ function handleModalClick(e) {
     _sampleOpen = !_sampleOpen;
     if (_sampleOpen) curScene().usedSample = true;
     sampleBtn.setAttribute("aria-expanded", _sampleOpen ? "true" : "false");
-    sampleBtn.textContent = _sampleOpen ? "🙈 收起靈感示範句" : "👀 卡關了？參考一句靈感示範（不扣分喔！）";
+    sampleBtn.textContent = _sampleOpen ? "🙈 收起示範句" : "👀 看一句示範";
     const panel = _modalEl?.querySelector("#thSamplePanel");
     if (panel) panel.classList.toggle("hidden", !_sampleOpen);
     const starWrap = _modalEl?.querySelector("#thCoachStarWrap");
-    if (starWrap && curScene().usedSample) starWrap.innerHTML = `<span class="tt-th-small-muted">已參考靈感示範</span>`;
+    if (starWrap && curScene().usedSample) starWrap.innerHTML = `<span class="tt-th-small-muted">已看示範</span>`;
     updateSceneRailInPlace();
     syncDraftSummary();
     return;
   }
-  if (e.target.closest("[data-th-coach]")) { runCoachAndPlay(); return; }
+  if (e.target.closest("[data-th-coach]")) {
+    _leftTab = "coach";
+    _modalEl?.querySelectorAll("[data-th-left-tab]").forEach((b) => {
+      const act = b.dataset.thLeftTab === "coach";
+      b.classList.toggle("active", act);
+      b.setAttribute("aria-selected", act ? "true" : "false");
+    });
+    _modalEl?.querySelectorAll("[data-th-left-pane]").forEach((p) => p.classList.toggle("hidden", p.dataset.thLeftPane !== "coach"));
+    runCoachAndPlay();
+    return;
+  }
+
+  const leftTabBtn = e.target.closest("[data-th-left-tab]");
+  if (leftTabBtn) {
+    _leftTab = leftTabBtn.dataset.thLeftTab || "script";
+    _modalEl?.querySelectorAll("[data-th-left-tab]").forEach((b) => {
+      const act = b.dataset.thLeftTab === _leftTab;
+      b.classList.toggle("active", act);
+      b.setAttribute("aria-selected", act ? "true" : "false");
+    });
+    _modalEl?.querySelectorAll("[data-th-left-pane]").forEach((p) => p.classList.toggle("hidden", p.dataset.thLeftPane !== _leftTab));
+    if (_leftTab === "script") _modalEl?.querySelector("#thSceneInput")?.focus?.();
+    return;
+  }
+
+  const rightTabBtn = e.target.closest("[data-th-right-tab]");
+  if (rightTabBtn) {
+    _rightTab = rightTabBtn.dataset.thRightTab || "cast";
+    _modalEl?.querySelectorAll("[data-th-right-tab]").forEach((b) => {
+      const act = b.dataset.thRightTab === _rightTab;
+      b.classList.toggle("active", act);
+      b.setAttribute("aria-selected", act ? "true" : "false");
+    });
+    const pane = _modalEl?.querySelector("#thRightPane");
+    if (pane) pane.innerHTML = renderRightPaneBodyHtml();
+    if (_rightTab === "cast") {
+      ensureTheaterRealCutouts(getTheaterActorsByGroup(_actorGroup).map((a) => a.id), () => {
+        const g = _modalEl?.querySelector("#thCastGrid");
+        if (g) g.innerHTML = renderCastGridHtml();
+      });
+    }
+    return;
+  }
+
+  const propCatBtn = e.target.closest("[data-th-prop-cat]");
+  if (propCatBtn) {
+    _propCat = propCatBtn.dataset.thPropCat || "all";
+    const pane = _modalEl?.querySelector("#thRightPane");
+    if (pane) pane.innerHTML = renderRightPaneBodyHtml();
+    return;
+  }
+
+  const wbCatBtn = e.target.closest("[data-th-wb-cat]");
+  if (wbCatBtn) {
+    _wbCat = wbCatBtn.dataset.thWbCat || "hat";
+    const pane = _modalEl?.querySelector("#thRightPane");
+    if (pane) pane.innerHTML = renderRightPaneBodyHtml();
+    return;
+  }
+
+  const spropBtn = e.target.closest("[data-th-sprop]");
+  if (spropBtn) {
+    const pid = spropBtn.dataset.thSprop;
+    const def = THEATER_STAGE_PROPS.find((x) => x.id === pid);
+    if (!def) return;
+    if (!Array.isArray(_draft.stageProps)) _draft.stageProps = [];
+    const idx = _draft.stageProps.findIndex((p) => p.id === pid);
+    if (idx >= 0) {
+      _draft.stageProps.splice(idx, 1);
+    } else if (_draft.stageProps.length < 8) {
+      const slotX = 16 + ((_draft.stageProps.length * 19) % 70);
+      _draft.stageProps.push({ id: def.id, name: def.name, cat: def.cat, icon: def.icon, img: def.img || "", x: slotX });
+    }
+    _stage?.setStageProps(_draft.stageProps);
+    const pane = _modalEl?.querySelector("#thRightPane");
+    if (pane) pane.innerHTML = renderRightPaneBodyHtml();
+    return;
+  }
+
+  const wbItemBtn = e.target.closest("[data-th-wb-item]");
+  if (wbItemBtn) {
+    const id = wbItemBtn.dataset.thWbItem;
+    const atlas = wbItemBtn.dataset.thWbAtlas;
+    const cell = Number(wbItemBtn.dataset.thWbCell);
+    const name = wbItemBtn.dataset.thWbName || id;
+    const pid = `wb_${id}`;
+    if (!Array.isArray(_draft.stageProps)) _draft.stageProps = [];
+    const idx = _draft.stageProps.findIndex((p) => p.id === pid);
+    if (idx >= 0) {
+      _draft.stageProps.splice(idx, 1);
+    } else if (_draft.stageProps.length < 8) {
+      const slotX = 20 + ((_draft.stageProps.length * 18) % 64);
+      _draft.stageProps.push({ id: pid, name, cat: "item", icon: "👗", img: "", atlas, cell, x: slotX });
+    }
+    _stage?.setStageProps(_draft.stageProps);
+    const pane = _modalEl?.querySelector("#thRightPane");
+    if (pane) pane.innerHTML = renderRightPaneBodyHtml();
+    return;
+  }
 
   const cueBtn = e.target.closest("[data-th-cue]");
   if (cueBtn) {
@@ -1453,6 +1683,10 @@ function handleModalClick(e) {
     });
     const castGrid = _modalEl?.querySelector("#thCastGrid");
     if (castGrid) castGrid.innerHTML = renderCastGridHtml();
+    ensureTheaterRealCutouts(getTheaterActorsByGroup(_actorGroup).map((a) => a.id), () => {
+      const g = _modalEl?.querySelector("#thCastGrid");
+      if (g) g.innerHTML = renderCastGridHtml();
+    });
     return;
   }
   const muteBtn = e.target.closest("[data-th-mute]");
@@ -1512,10 +1746,11 @@ function handleModalClick(e) {
     _modalEl?.querySelectorAll("[data-th-bg]").forEach((b) => {
       const act = b.dataset.thBg === _draft.backdropId;
       b.classList.toggle("active", act);
+      b.classList.toggle("selected", act);
       b.setAttribute("aria-pressed", act ? "true" : "false");
     });
     _stage?.setBackdrop(_draft.backdropId);
-    _statusText = `🎨 已切換舞台背景幕為「${bg.name}」`;
+    _statusText = `🎨 ${bg.name}`;
     syncFoot();
     return;
   }
@@ -1542,7 +1777,7 @@ function handleModalClick(e) {
       _statusText = `🌟 「${getTheaterActorById(id).name}」已站上紙偶舞台！`;
     }
     const castCnt = _modalEl?.querySelector("#thCastCount");
-    if (castCnt) castCnt.textContent = `已選 ${_draft.castIds.length}/4 位`;
+    if (castCnt) castCnt.textContent = `${_draft.castIds.length}/4`;
     _stage?.setCast(_draft.castIds);
     syncLiveStudioMetrics(curScene().text, { castOnly: true });
     syncFoot();
@@ -1612,6 +1847,7 @@ export function openTheaterModal(ctx = null, tab = "studio") {
       _activeSceneIdx = 0;
     }
     _ctx = ctx;
+    setTheaterPlayerPaperDollConfig(ctx?.profile?.paperDoll || null);
   }
   _prevFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   _activeTab = tab || "studio";

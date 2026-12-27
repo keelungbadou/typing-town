@@ -234,6 +234,31 @@ function makeTicketToken({ scriptId, viewerUid, startedAt, sceneCount }) {
   });
 }
 
+function sanitizeStageProps(raw) {
+  if (!Array.isArray(raw)) return [];
+  const SAFE_IMG = /^assets\/district_sprites\/[a-z0-9_]+\.webp$/i;
+  const SAFE_ATLAS = /^(hats|hats_m|outfits|outfits_m|props|props_m)$/;
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || out.length >= 8) continue;
+    const id = String(item.id || "").trim().slice(0, 32);
+    if (!id || !/^[a-z0-9_-]+$/i.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    const cat = item.cat === "scene" ? "scene" : "item";
+    const name = cleanText(item.name || id, 16);
+    const icon = cleanText(item.icon || "🎁", 4);
+    const img = SAFE_IMG.test(String(item.img || "")) ? String(item.img) : "";
+    const atlas = SAFE_ATLAS.test(String(item.atlas || "")) ? String(item.atlas) : "";
+    const cell = atlas && Number.isInteger(Number(item.cell)) && Number(item.cell) >= 0 && Number(item.cell) <= 15 ? Number(item.cell) : null;
+    const x = Math.max(6, Math.min(94, Math.round(Number(item.x ?? 50))));
+    const rec = { id, name, cat, icon, img, x };
+    if (atlas && cell !== null) { rec.atlas = atlas; rec.cell = cell; }
+    out.push(rec);
+  }
+  return out;
+}
+
 function buildPublicSummary(script, { viewerUid = "", isStaff = false, purchase = null, review = null } = {}) {
   const isAuthor = Boolean(viewerUid && script.authorUid === viewerUid);
   const isFree = Boolean(script.featured || Number(script.ticketPrice || 0) <= 0);
@@ -253,6 +278,7 @@ function buildPublicSummary(script, { viewerUid = "", isStaff = false, purchase 
     themeSpec: script.themeSpec || null,
     backdropId: script.backdropId || "plaza",
     castIds: Array.isArray(script.castIds) ? script.castIds : ["npc_bunny", "jigura"],
+    stageProps: sanitizeStageProps(script.stageProps),
     avgTier: Number(script.avgTier || 1),
     originalStars: Number(script.originalStars || 0),
     ticketPrice: Number(script.ticketPrice || 0),
@@ -777,6 +803,7 @@ export default async function handler(req, res) {
         ? [...new Set(body.castIds.filter((id) => VALID_ACTORS.has(id)))].slice(0, 4)
         : [];
       if (!castIds.length) castIds.push("npc_bunny", "jigura");
+      const stageProps = sanitizeStageProps(body.stageProps);
 
       const checked = validateAndSanitizeScenes(body.scenes, { castIds, lang });
       if (checked.error) return res.status(400).json({ ok: false, error: "INVALID_SCENES", message: checked.error });
@@ -821,6 +848,7 @@ export default async function handler(req, res) {
             assignmentId: validAssignId || existing.assignmentId || null,
             backdropId,
             castIds,
+            stageProps,
             avgTier: checked.avgTier,
             originalStars: checked.originalStars,
             ticketPrice: safePrice,
@@ -862,6 +890,7 @@ export default async function handler(req, res) {
         themeSpec: null,
         backdropId,
         castIds,
+        stageProps,
         avgTier: checked.avgTier,
         originalStars: checked.originalStars,
         ticketPrice: clampTicketPrice(body.ticketPrice, checked.avgTier),
