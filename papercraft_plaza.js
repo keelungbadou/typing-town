@@ -2455,6 +2455,7 @@
         new THREE.RingGeometry(0.95, 1.28, 24),
         new THREE.MeshBasicMaterial({
           color: "#3d9480", side: THREE.DoubleSide, transparent: true, opacity: 0.85,
+          depthWrite: false,
           polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
         })
       );
@@ -8505,10 +8506,12 @@
       new THREE.RingGeometry(1.2, 1.7, 36),
       new THREE.MeshBasicMaterial({
         color: "#e09f32", side: THREE.DoubleSide, transparent: true, opacity: 0,
+        depthWrite: false,
         polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
       })
     );
     rallyWave.rotation.x = -Math.PI / 2; rallyWave.position.y = 0.15;
+    rallyWave.visible = false;
     world.add(rallyWave);
     let rallyWaveTimer = 0;
 
@@ -8518,6 +8521,7 @@
       new THREE.RingGeometry(1.15, 1.52, 28),
       new THREE.MeshBasicMaterial({
         color: "#e09a32", side: THREE.DoubleSide, transparent: true, opacity: 0.85,
+        depthWrite: false,
         polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
       })
     );
@@ -13837,7 +13841,7 @@
         addPropTag(() => tyMount.position.clone().add(new THREE.Vector3(0.5, 5.8, 0)), () => tyMount.visible, "⛰️ 護國神山｜地形破壞減弱", "tone-green");
         const tierTag = addPropTag(() => funnel.position.clone().add(new THREE.Vector3(-1.2, 9.2, 0)), () => funnel.visible, "📊 颱風強度：夯 🔥", "tone-purple is-aura");
         const isobars = [5.0, 8.2, 11.4].map((rad) => {
-          const ir = new THREE.Mesh(new THREE.RingGeometry(rad, rad + 0.24, 36), new THREE.MeshBasicMaterial({ color: "#38bdf8", side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+          const ir = new THREE.Mesh(new THREE.RingGeometry(rad, rad + 0.24, 36), new THREE.MeshBasicMaterial({ color: "#38bdf8", side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false }));
           ir.rotation.x = -Math.PI / 2; ir.position.set(-1.5, 0.22, 3.8); world.add(ir); meshes.push(ir); return ir;
         });
         meshes.push(lowCloud, funnel, tyMount);
@@ -14717,8 +14721,10 @@
         const s = 1 + prog * 11.5;
         rallyWave.scale.set(s, s, 1);
         rallyWave.material.opacity = (1 - prog) * 0.72;
+        rallyWave.visible = true;
       } else {
         rallyWave.material.opacity = 0;
+        rallyWave.visible = false;
       }
 
       // Residents AI: Emotes, Rally, Slacking, Multi-Job Work, Roaming!
