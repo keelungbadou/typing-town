@@ -970,7 +970,7 @@
 
   // === VAST JAPANESE COLORED-PENCIL VALLEY GROUND (280 x 240 units!) ===
   const _valleyGroundCanvasCache = new Map();
-  function createValleyGround(THREE, P2, P3, paper, isMobile = false) {
+  function createValleyGround(THREE, P2, P3, paper, isMobile = false, aniso = 8) {
     const GW = 280, GH = 240, PPU = isMobile ? 6 : 8;
     const W = Math.round(GW * PPU), H = Math.round(GH * PPU);
     let canvas = _valleyGroundCanvasCache.get(PPU);
@@ -1327,7 +1327,7 @@
     const map = new THREE.Texture(canvas);
     map.needsUpdate = true;
     map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = isMobile ? 2 : 8;
+    map.anisotropy = aniso || (isMobile ? 2 : 8);
 
     const grp = new THREE.Group();
     const groundMesh = new THREE.Mesh(
@@ -1337,6 +1337,109 @@
     groundMesh.rotation.x = -Math.PI / 2;
     groundMesh.receiveShadow = true;
     grp.add(groundMesh);
+
+    // 高解析中央廣場石磚疊層（獨立 2048×1536 / 行動版 1024×768，拉近不糊且零 z-fighting！）
+    {
+      const pW_world = 45.2, pH_world = 32.6;
+      const pW = isMobile ? 1024 : 2048;
+      const pH = isMobile ? 768 : 1536;
+      const pCanvas = document.createElement("canvas");
+      pCanvas.width = pW;
+      pCanvas.height = pH;
+      const pg = pCanvas.getContext("2d");
+      const pr = P2.rng(7791);
+      const sx = pW / pW_world;
+      const sz = pH / pH_world;
+      const cx0 = pW * 0.5;
+      const cz0 = pH * 0.5;
+
+      // 柔邊暖白外緣與石縫底色
+      pg.fillStyle = "rgba(244, 237, 224, 0.96)";
+      pg.beginPath(); pg.ellipse(cx0, cz0, 21.8 * sx, 15.5 * sz, 0, 0, Math.PI * 2); pg.fill();
+      pg.fillStyle = "#b0a290";
+      pg.beginPath(); pg.ellipse(cx0, cz0, 21.1 * sx, 14.8 * sz, 0, 0, Math.PI * 2); pg.fill();
+
+      // 14 圈高解析同心手作紙雕石磚（含受光斜角與微陰影）
+      const hiCols = ["#d6cab9", "#cabda9", "#ded4c5", "#cfc2ae", "#d2c5b2"];
+      for (let ring = 0; ring < 14; ring++) {
+        const rWorld = 4.4 + ring * 1.18;
+        const rx = rWorld * sx, rz = (rWorld * 0.7) * sz;
+        const count = Math.round(22 + ring * 6.5);
+        const bw = (isMobile ? 22 : 44) * (1 + Math.min(ring, 4) * 0.04);
+        const bh = (isMobile ? 15.5 : 31) * (1 + Math.min(ring, 4) * 0.03);
+        const rad = isMobile ? 3.2 : 6.4;
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * Math.PI * 2 + (ring % 2) * (Math.PI / count);
+          const bx = cx0 + Math.cos(a) * rx + (pr() - 0.5) * 1.6;
+          const bz = cz0 + Math.sin(a) * rz + (pr() - 0.5) * 1.6;
+          pg.save();
+          pg.translate(bx, bz);
+          pg.rotate(a + Math.PI / 2 + (pr() - 0.5) * 0.05);
+          // 磚塊底側微縫陰影
+          pg.fillStyle = "rgba(86, 72, 56, 0.28)";
+          pg.beginPath(); pg.roundRect(-bw * 0.5 + 1.4, -bh * 0.5 + 1.8, bw, bh, rad); pg.fill();
+          // 磚塊本體
+          pg.fillStyle = hiCols[(i + ring * 2) % hiCols.length];
+          pg.beginPath(); pg.roundRect(-bw * 0.5, -bh * 0.5, bw, bh, rad); pg.fill();
+          // 磚面左上受光微高光 + 邊框
+          pg.strokeStyle = "rgba(255, 250, 240, 0.42)";
+          pg.lineWidth = isMobile ? 1.0 : 1.8;
+          pg.beginPath();
+          pg.moveTo(-bw * 0.44, bh * 0.25);
+          pg.lineTo(-bw * 0.44, -bh * 0.42);
+          pg.lineTo(bw * 0.36, -bh * 0.42);
+          pg.stroke();
+          pg.strokeStyle = "rgba(112, 96, 78, 0.30)";
+          pg.lineWidth = isMobile ? 0.9 : 1.5;
+          pg.beginPath(); pg.roundRect(-bw * 0.5, -bh * 0.5, bw, bh, rad); pg.stroke();
+          // 細微手繪石紋斑點
+          pg.fillStyle = pr() > 0.5 ? "rgba(255,250,238,0.14)" : "rgba(104,88,68,0.11)";
+          pg.beginPath();
+          pg.ellipse((pr() - 0.5) * bw * 0.5, (pr() - 0.5) * bh * 0.45, bw * 0.14, bh * 0.12, 0, 0, Math.PI * 2);
+          pg.fill();
+          pg.restore();
+        }
+      }
+
+      // 清晰暖砂岩內外緣路緣石
+      pg.strokeStyle = "rgba(248, 242, 230, 0.72)";
+      pg.lineWidth = isMobile ? 2.4 : 4.6;
+      pg.beginPath(); pg.ellipse(cx0, cz0, 21.1 * sx, 14.8 * sz, 0, 0, Math.PI * 2); pg.stroke();
+      pg.strokeStyle = "rgba(236, 226, 208, 0.55)";
+      pg.lineWidth = isMobile ? 1.8 : 3.4;
+      pg.beginPath(); pg.ellipse(cx0, cz0, 12.6 * sx, 8.8 * sz, 0, 0, Math.PI * 2); pg.stroke();
+
+      // 輕疊紙纖維紋理（裁切在廣場橢圓內使用 multiply，保留石縫對比且不污染外部透明區）
+      pg.save();
+      pg.beginPath(); pg.ellipse(cx0, cz0, 21.8 * sx, 15.5 * sz, 0, 0, Math.PI * 2); pg.clip();
+      pg.globalCompositeOperation = "multiply";
+      pg.globalAlpha = 0.42;
+      pg.fillStyle = pg.createPattern(paper.sheet, "repeat");
+      pg.fillRect(0, 0, pW, pH);
+      pg.restore();
+
+      const plazaTex = new THREE.Texture(pCanvas);
+      plazaTex.needsUpdate = true;
+      plazaTex.colorSpace = THREE.SRGBColorSpace;
+      plazaTex.anisotropy = aniso || (isMobile ? 2 : 8);
+      plazaTex.generateMipmaps = true;
+      plazaTex.minFilter = THREE.LinearMipmapLinearFilter;
+
+      const plazaMat = P3.paperMaterial({ map: plazaTex });
+      plazaMat.transparent = true;
+      plazaMat.depthWrite = false;
+      plazaMat.polygonOffset = true;
+      plazaMat.polygonOffsetFactor = -1;
+      plazaMat.polygonOffsetUnits = -1;
+
+      const plazaMesh = new THREE.Mesh(new THREE.PlaneGeometry(pW_world, pH_world), plazaMat);
+      plazaMesh.rotation.x = -Math.PI / 2;
+      plazaMesh.position.set(0, 0.014, 2.0);
+      plazaMesh.receiveShadow = true;
+      plazaMesh.renderOrder = 1;
+      plazaMesh.userData.isDecor = true;
+      grp.add(plazaMesh);
+    }
 
     const apron = new THREE.Mesh(
       new THREE.PlaneGeometry(980, 980),
@@ -2917,8 +3020,8 @@
       : (isGameMode && perfTier !== "high" ? 240 : (perfTier === "high" ? 15 : null));
     renderer.setPixelRatio(initDpr);
     renderer.shadowMap.enabled = (customPerfCfg && typeof customPerfCfg.shadows === "boolean") ? customPerfCfg.shadows : true;
-    // P3.enableSoftShadows() patches THREE.BasicShadowMap into PCSS — using PCFShadowMap double-filters and wastes GPU taps!
-    renderer.shadowMap.type = THREE.BasicShadowMap;
+    // Use clean PCFShadowMap (no per-pixel IGN 4–8 tap stipple dots!)
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     let shadowForceDirty = true;
@@ -2966,16 +3069,13 @@
       shadowExtent: 64,
       mapSize: (customPerfCfg && Number.isFinite(Number(customPerfCfg.mapSize)))
         ? Math.max(256, Math.min(2048, Number(customPerfCfg.mapSize)))
-        : (perfTier === "high" ? 2048 : 512),
+        : (perfTier === "high" ? 2048 : 1024),
       distance: 115,
     });
     lights.key.castShadow = renderer.shadowMap.enabled;
-    P3.enableSoftShadows(lights.key, {
-      softness: perfTier === "high" ? 0.3 : 0.26,
-      maxPenumbra: perfTier === "high" ? 1.6 : 1.2,
-      blockerSamples: perfTier === "high" ? 6 : (isMobile ? 3 : 4),
-      filterSamples: perfTier === "high" ? 8 : (isMobile ? 4 : 5),
-    });
+    lights.key.shadow.radius = perfTier === "high" ? 3.2 : 2.6;
+    lights.key.shadow.bias = -0.0005;
+    lights.key.shadow.normalBias = 0.03;
 
     const maxHwAniso = Math.max(1, renderer.capabilities.getMaxAnisotropy() || 8);
     let customAniso = (customPerfCfg && Number.isFinite(Number(customPerfCfg.anisotropy)))
@@ -2992,7 +3092,7 @@
 
     const world = new THREE.Group();
     scene.add(world);
-    world.add(createValleyGround(THREE, P2, P3, paper, isMobile));
+    world.add(createValleyGround(THREE, P2, P3, paper, isMobile, customAniso));
 
     let district3d = null;
     let activeWorldView = "plaza";

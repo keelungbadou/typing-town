@@ -124,6 +124,49 @@ export async function rtdbSet(pathStr, value, method = "PUT") {
   if (!res.ok) throw new Error(`RTDB ${method} failed (${res.status})`);
 }
 
+export async function rtdbGetWithEtag(pathStr, fallback = null) {
+  const cfg = getRtdbConfig();
+  let token = await getAccessToken(cfg);
+  const safePath = pathStr.split("/").filter(Boolean).map(encodeKey).join("/");
+  let res = await fetch(`${cfg.dbUrl}/typing_town/${safePath}.json?access_token=${encodeURIComponent(token)}`, {
+    headers: { "X-Firebase-ETag": "true" },
+  });
+  if (res.status === 401) {
+    token = await getAccessToken(cfg, true);
+    res = await fetch(`${cfg.dbUrl}/typing_town/${safePath}.json?access_token=${encodeURIComponent(token)}`, {
+      headers: { "X-Firebase-ETag": "true" },
+    });
+  }
+  if (!res.ok) throw new Error(`RTDB GET(etag) failed (${res.status})`);
+  const etag = res.headers.get("etag") || "";
+  if (!etag) console.warn("[rtdbGetWithEtag] missing etag header on", safePath);
+  const txt = await res.text();
+  if (!txt || txt === "null") return { value: fallback, etag: etag || "null_etag" };
+  return { value: JSON.parse(txt), etag: etag || "null_etag" };
+}
+
+export async function rtdbPutIfMatch(pathStr, value, etag) {
+  const cfg = getRtdbConfig();
+  let token = await getAccessToken(cfg);
+  const safePath = pathStr.split("/").filter(Boolean).map(encodeKey).join("/");
+  const opts = () => ({
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "If-Match": String(etag || "null_etag"),
+    },
+    body: JSON.stringify(value),
+  });
+  let res = await fetch(`${cfg.dbUrl}/typing_town/${safePath}.json?access_token=${encodeURIComponent(token)}&print=silent`, opts());
+  if (res.status === 401) {
+    token = await getAccessToken(cfg, true);
+    res = await fetch(`${cfg.dbUrl}/typing_town/${safePath}.json?access_token=${encodeURIComponent(token)}&print=silent`, opts());
+  }
+  if (res.status === 412) return { ok: false, conflict: true, etag: res.headers.get("etag") || "" };
+  if (!res.ok) throw new Error(`RTDB PUT(if-match) failed (${res.status})`);
+  return { ok: true, conflict: false, etag: res.headers.get("etag") || "" };
+}
+
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(String(password), salt, 64).toString("hex");

@@ -669,6 +669,15 @@ async function openTheaterApp(tab = "studio") {
   closeAllFloatingPanels("theater");
   theaterMod.openTheaterModal({
     profile,
+    onCoinsChanged: (nextCoins) => {
+      if (profile && Number.isFinite(Number(nextCoins))) {
+        profile.coins = Math.max(0, Math.floor(Number(nextCoins)));
+        renderHud();
+      }
+    },
+    onHudSync: () => {
+      renderHud();
+    },
     onOpen: () => {
       keysDown.clear();
       plaza?.setPlayerMoveLock?.(true);

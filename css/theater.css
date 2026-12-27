@@ -303,6 +303,34 @@ body.zhuyin-on #theaterModal * {
 .tt-th-tier-pill { font-size: 0.72rem; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: #ece5d5; color: #4f4134; white-space: nowrap; }
 .tt-th-tier-pill.t2 { background: #e3f2ec; color: #1d6146; }
 .tt-th-tier-pill.t3 { background: #fff0c2; color: #8c5a09; }
+.tt-th-tier-pill.is-feat { background: linear-gradient(135deg, #ffe799, #f4c152); color: #5b3700; border: 1px solid #c98a19; }
+.tt-th-tier-pill.is-hidden { background: #f8dada; color: #8d2222; }
+.tt-th-tier-pill.is-price { background: #efe6d4; color: #6e4510; }
+
+/* Phase 4: Filter Bar, Screening Room, Review Form & Ledger */
+.tt-th-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 12px; background: rgba(255,252,245,0.92); border: 1.5px solid rgba(154,128,96,0.3); }
+.tt-th-search-input { flex: 1 1 170px; min-width: 140px; height: 34px; border-radius: 10px; border: 1.5px solid rgba(154,128,96,0.4); padding: 0 10px; font-size: max(16px, 0.85rem); color: #2f2923; background: #fff; }
+.tt-th-poster-banner { height: 54px; border-radius: 10px; padding: 6px 10px; display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; border: 1px solid rgba(90,62,36,0.18); box-shadow: inset 0 -10px 16px rgba(45,30,15,0.12); }
+.tt-th-poster-cast { display: inline-flex; gap: 4px; align-items: center; font-size: 1.05rem; background: rgba(255,252,246,0.82); padding: 2px 7px; border-radius: 999px; }
+.tt-th-price-sel { height: 32px; border-radius: 8px; border: 1.5px solid rgba(154,128,96,0.45); background: #fff; color: #3a2d20; font-weight: 800; font-size: 0.78rem; padding: 0 6px; }
+.tt-th-ledger-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; background: linear-gradient(135deg, #f3faf6, #fffaf0); border: 1.5px solid rgba(47,107,83,0.3); font-size: 0.8rem; font-weight: 800; color: #1f5c43; }
+.tt-th-screen-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(255,252,245,0.94); border: 1.5px solid rgba(154,128,96,0.35); }
+.tt-th-review-box { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: linear-gradient(135deg, #fffdf8, #f7eedb); border: 2px solid rgba(201,151,62,0.45); }
+.tt-th-review-box.is-locked { opacity: 0.86; border-style: dashed; border-color: rgba(154,128,96,0.45); }
+.tt-th-review-input { width: 100%; min-height: 58px; resize: vertical; border-radius: 10px; border: 1.5px solid rgba(154,128,96,0.4); padding: 8px 10px; font-size: max(16px, 0.88rem); color: #2f2923; background: #fff; font-family: inherit; }
+.tt-th-review-list { display: flex; flex-direction: column; gap: 6px; }
+.tt-th-review-item { padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid rgba(154,128,96,0.24); display: flex; flex-direction: column; gap: 3px; }
+.tt-th-review-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 800; color: #544536; }
+.tt-th-review-item p { margin: 0; font-size: 0.82rem; color: #2f2923; line-height: 1.45; }
+.tt-th-assign-card { padding: 10px 12px; border-radius: 12px; background: #f2f7f4; border: 1.5px solid rgba(47,107,83,0.32); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.tt-th-empty { text-align: center; padding: 24px 12px; color: #6e5f50; font-weight: 700; font-size: 0.86rem; background: rgba(255,252,245,0.75); border: 1.5px dashed rgba(154,128,96,0.35); border-radius: 14px; }
+.tt-th-save-btn { border: 1.5px solid rgba(47,107,83,0.42); background: #eff8f3; color: #1d5a41; border-radius: 10px; padding: 6px 12px; font-size: 0.8rem; font-weight: 800; cursor: pointer; min-height: 36px; white-space: nowrap; }
+.tt-th-save-btn:hover:not(:disabled) { background: #dff2e8; }
+.tt-th-save-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.tt-th-btn-danger { border: 1.5px solid rgba(168,54,48,0.38); background: #fdf1f0; color: #8c2824; border-radius: 8px; padding: 4px 9px; font-size: 0.75rem; font-weight: 800; cursor: pointer; min-height: 32px; }
+.tt-th-btn-danger:hover { background: #f9dedc; }
+.tt-th-btn-danger:focus-visible, .tt-th-save-btn:focus-visible, .tt-th-search-input:focus-visible, .tt-th-review-input:focus-visible, .tt-th-price-sel:focus-visible { outline: 2.5px solid #2f6b53; outline-offset: 2px; }
+
 .tt-th-foot { padding: 6px 14px; background: rgba(235,225,206,0.82); border-top: 1px solid rgba(154,128,96,0.3); font-size: 0.76rem; font-weight: 700; color: #524336; flex-shrink: 0; }
 
 /* 16 Action Keyframes */

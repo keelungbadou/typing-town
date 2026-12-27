@@ -10,6 +10,7 @@ import {
   THEATER_RHETORIC,
   THEATER_BACKDROPS,
   THEATER_ECONOMY,
+  THEATER_REVIEW_TAGS,
   THEATER_DEMO_SCRIPTS,
   getTheaterActorById,
   getTheaterActorsByGroup,
@@ -68,6 +69,55 @@ let _sampleOpen = false;
 let _activeSceneIdx = 0;
 let _draft = createEmptyScript({ title: "吉古拉的新朋友", backdropId: "plaza", lang: "zh" });
 let _statusText = `🎭 歡迎來到紙雕大劇場！支援 1–${THEATER_ECONOMY.maxScenes} 幕創作、${THEATER_ACTORS.length} 位角色與 AI 導演雙層引導。`;
+
+// Phase 4 state: 正在熱映 / 放映廳短評 / 我的劇本雲端同步
+let _showingItems = [];
+let _showingLoaded = false;
+let _showingLoading = false;
+let _showingFilter = { q: "", lang: "all", sort: "score", featuredOnly: false };
+let _showingReqSeq = 0;
+let _mineItems = [];
+let _mineLedger = { creatorEarnedCoins: 0, viewerRewardedPlays: 0 };
+let _mineAssignments = [];
+let _mineLoaded = false;
+let _mineLoading = false;
+let _mineReqSeq = 0;
+let _mineCoins = null;
+let _screening = null; // { script, ticketToken, reviews, unlockedReview, selectedTag, reviewText, submittingReview, ended }
+let _screenReqSeq = 0;
+let _saveBusy = false;
+let _actionBusy = false;
+let _lastPlayerUid = "";
+
+async function apiTheaterGet(params = {}) {
+  const qs = new URLSearchParams(params).toString();
+  const resp = await fetch(`/api/theater?${qs}`, { credentials: "same-origin" });
+  const json = await resp.json().catch(() => ({ ok: false, error: "BAD_JSON" }));
+  return { status: resp.status, ok: resp.ok && json?.ok !== false, json };
+}
+
+async function apiTheaterPost(payload = {}) {
+  const resp = await fetch("/api/theater", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const json = await resp.json().catch(() => ({ ok: false, error: "BAD_JSON" }));
+  return { status: resp.status, ok: resp.ok && json?.ok !== false, json };
+}
+
+function syncProfileCoins(nextCoins) {
+  if (!Number.isFinite(Number(nextCoins))) return;
+  const val = Math.max(0, Math.floor(Number(nextCoins)));
+  _mineCoins = val;
+  if (_ctx?.profile) _ctx.profile.coins = val;
+  try { _ctx?.onCoinsChanged?.(val); } catch {}
+}
+
+function getReviewTagDef(id) {
+  return THEATER_REVIEW_TAGS.find((t) => t.id === id) || THEATER_REVIEW_TAGS[1];
+}
 
 function curScene() {
   if (!_draft.scenes.length) {
@@ -216,7 +266,7 @@ function renderCoachPanelHtml(coachRes, scene) {
   return `
     <div class="tt-th-coach-box" id="thCoachBox" aria-busy="${_coachBusy ? "true" : "false"}">
       <div class="tt-th-coach-head">
-        <span>${isAi ? "🤖 AI 編劇導演回饋" : "💡 即時導演預解析（按上方按鈕啟動 AI）"}</span>
+        <span>${isAi ? "🤖 AI 編劇導演回饋" : "💡 寫作小幫手即時提示（按上方按鈕啟動 AI）"}</span>
         <span style="display:inline-flex;gap:5px;align-items:center;">
           <span class="tt-th-dirty-note ${scene.coachDirty ? "" : "hidden"}" id="thCoachDirtyNote">✏️ 已修改，可重按指導更新</span>
           <span id="thCoachStarWrap">${origStar ? `<span class="tt-th-orig-pill">✨ 原創靈感星</span>` : (scene.usedSample ? `<span class="tt-th-small-muted">已參考靈感示範</span>` : "")}</span>
@@ -299,6 +349,7 @@ function renderStudioTab() {
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="all">🎬 連播全劇</button>
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="demo">🌟 示範三幕</button>
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="stop">⏹ 停止</button>
+        <button type="button" class="tt-th-save-btn" id="btnThSaveDraft" data-th-save-draft="1" ${_saveBusy ? "disabled" : ""}>${_saveBusy ? "⏳ 儲存中…" : "💾 儲存草稿"}</button>
       </div>
       <button type="button" class="tt-pill tt-btn tt-btn-sm tt-th-mute-btn" id="btnThMute" data-th-mute="1" aria-pressed="${muted ? "true" : "false"}" aria-label="切換劇場音效">${muted ? "🔇" : "🔊"}</button>
     </div>
@@ -349,48 +400,179 @@ function syncDraftOriginalCount() {
   return _draft.originalStars;
 }
 
-function renderShowingTab() {
+function renderScreeningView() {
+  const s = _screening;
+  if (!s?.script) return "";
+  const sc = s.script;
+  const stats = sc.stats || {};
+  const canReview = !sc.isAuthor && !sc.isDemo;
+  const unlocked = Boolean(s.unlockedReview);
+  const revList = Array.isArray(s.reviews) ? s.reviews : [];
+  const muted = theaterAudio.isMuted();
   return `
-    <div class="tt-th-card is-demo-rules">
-      <h3><span>🎟️ 售票廳與防互刷規則預覽</span><span class="tt-th-badge">Phase 4 連線啟用</span></h3>
-      <div class="tt-th-meta">
-        <span>📌 均 🥈 票價上限 ${THEATER_ECONOMY.maxPriceByTier[2]} 🪙・均 🥇 上限 ${THEATER_ECONOMY.maxPriceByTier[3]} 🪙</span>
-        <span>🔥 銷毀 30% 清潔稅防印鈔</span>
-        <span>✍️ 看完謝幕＋≥${THEATER_ECONOMY.minReviewChars}字短評才算好評</span>
-        <span>🛡️ 同好友每週最多計 ${THEATER_ECONOMY.friendWeeklyLimit} 部・日上限 ${THEATER_ECONOMY.creatorDailyCapCoins} 🪙</span>
+    <div class="tt-th-screen-head">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-exit-screen="1">← 返回海報牆</button>
+        <strong style="color:#5a2220;font-size:1rem;">🎬 ${esc(sc.title)}</strong>
+        ${sc.featured ? `<span class="tt-th-tier-pill is-feat">🌟 老師精選</span>` : ""}
+        <span class="${tierBadgeCls(Math.floor(sc.avgTier || 1))}">${tierBadgeText(Math.floor(sc.avgTier || 1))}</span>
+        <span class="tt-th-small-muted">編劇：${esc(sc.authorName || "匿名")} · 共 ${(sc.scenes || []).length} 幕</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-replay-screen="1">↻ 重播全劇</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm tt-th-mute-btn" id="btnThMute" data-th-mute="1" aria-pressed="${muted ? "true" : "false"}" aria-label="切換劇場音效">${muted ? "🔇" : "🔊"}</button>
       </div>
     </div>
-    <div class="tt-th-poster-grid">
-      ${THEATER_DEMO_SCRIPTS.map((sc) => `
-        <article class="tt-th-poster">
-          <div class="tt-th-poster-top">
-            <span class="tt-th-tier-pill t3">🌟 官方示範劇</span>
-            <span class="tt-th-meta">免費觀看</span>
-          </div>
-          <h3>${esc(sc.title)}</h3>
-          <div class="tt-th-meta">
-            <span>編劇：${esc(sc.authorName)}</span>
-            <span>共 ${sc.scenes.length} 幕</span>
-            <span>✨ 原創星 ×${sc.originalStars}</span>
-          </div>
-          <div class="tt-th-meta">
-            ${sc.castIds.map((id) => `<span>${esc(getTheaterActorById(id).emoji)} ${esc(getTheaterActorById(id).name)}</span>`).join("")}
-          </div>
-          <div class="tt-th-poster-btns">
-            <button type="button" class="tt-btn-primary tt-btn-sm" data-th-watch-demo="${esc(sc.id)}">🎬 直接播放三幕對照</button>
-            <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-load-demo="${esc(sc.id)}">👀 載入編輯</button>
-          </div>
-        </article>
-      `).join("")}
+    <div id="thScreeningStage" class="tt-th-stage-host"></div>
+    <div class="tt-th-meta" style="padding:2px 4px;">
+      <span>👀 播放 ${Number(stats.plays || 0)}</span>
+      <span>👍 好評 ${Number(stats.likes || 0)}</span>
+      <span>💬 短評 ${Number(stats.reviews || 0)}</span>
+      <span>✨ 原創星 ×${Number(sc.originalStars || 0)}</span>
+      ${sc.isDemo ? `<button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-load-demo="${esc(sc.id)}">👀 載入編劇室學習</button>` : ""}
     </div>
+    ${canReview ? `
+      <section class="tt-th-review-box ${unlocked ? "" : "is-locked"}" id="thReviewBox">
+        <div class="tt-th-coach-head">
+          <span>${unlocked ? "👏 謝幕啦！寫句友善短評鼓勵作者吧" : "🔒 看完謝幕，就能拍手送出短評囉！"}</span>
+          <span class="tt-th-small-muted">至少 ${THEATER_ECONOMY.minReviewChars} 字＋1 個亮點標籤（每日最多 ${THEATER_ECONOMY.viewerDailyRewardedPlays} 場獎勵 +${THEATER_ECONOMY.viewerRewardXp} 經驗值(XP)＋學科原料 ×${THEATER_ECONOMY.viewerRewardMat}）</span>
+        </div>
+        <div class="tt-th-chip-row" role="group" aria-label="好評標籤">
+          ${THEATER_REVIEW_TAGS.map((t) => `
+            <button type="button" class="tt-th-chip ${s.selectedTag === t.id ? "active" : ""}" data-th-rev-tag="${esc(t.id)}" aria-pressed="${s.selectedTag === t.id ? "true" : "false"}" ${!unlocked ? "disabled" : ""}>${esc(t.emoji)} ${esc(t.label)}</button>
+          `).join("")}
+        </div>
+        <div class="tt-th-chip-row" role="group" aria-label="兩顆星一個願望句型提示">
+          <button type="button" class="tt-th-chip" data-th-rev-starter="我最喜歡" ${!unlocked ? "disabled" : ""}>＋ 我最喜歡…</button>
+          <button type="button" class="tt-th-chip" data-th-rev-starter="我覺得寫得最棒的地方是" ${!unlocked ? "disabled" : ""}>＋ 最棒的地方是…</button>
+          <button type="button" class="tt-th-chip" data-th-rev-starter="如果加上…會更精彩！" ${!unlocked ? "disabled" : ""}>＋ 如果加上…會更棒！</button>
+        </div>
+        <textarea id="thReviewInput" class="tt-th-review-input" maxlength="120" placeholder="寫下你最喜歡的動作、台詞，或一個友善的小點子吧！（例：我最喜歡吉古拉跳起來，如果多加一點聲音描寫會更精彩！）" ${!unlocked ? "disabled" : ""}>${esc(s.reviewText || "")}</textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="tt-th-small-muted" id="thReviewCharCount">目前 ${(s.reviewText || "").trim().length} 字（至少 ${THEATER_ECONOMY.minReviewChars} 字）${(s.reviewText || "").trim().length >= THEATER_ECONOMY.minReviewChars ? " ✓" : ""}</span>
+          <button type="button" class="tt-btn-primary tt-btn-sm" id="btnThSubmitReview" data-th-submit-review="1" ${(!unlocked || s.submittingReview) ? "disabled" : ""}>${s.submittingReview ? "⏳ 送出中…" : "💌 送出短評＆拍手"}</button>
+        </div>
+      </section>
+    ` : ""}
+    <section class="tt-th-card">
+      <h3><span>💬 觀眾謝幕短評（${revList.length}）</span></h3>
+      <div class="tt-th-review-list" id="thReviewList">
+        ${revList.length ? revList.map((r) => {
+          const tg = getReviewTagDef(r.tag);
+          return `
+            <div class="tt-th-review-item">
+              <div class="tt-th-review-item-head">
+                <span>${esc(tg.emoji)} ${esc(tg.label)}</span>
+                <strong>${esc(r.viewerName || "小鎮觀眾")}</strong>
+                ${r.countedForRank === false ? `<span class="tt-th-tier-pill">💌 暖心鼓勵</span>` : `<span class="tt-th-tier-pill t2">✨ 人氣加一</span>`}
+                ${r.isMine ? `<span class="tt-th-small-muted">（我）</span>` : ""}
+              </div>
+              <p>${esc(r.comment)}</p>
+            </div>
+          `;
+        }).join("") : `<div class="tt-th-empty">還沒有人留言喔，看完來當第一位暖心影評家吧！</div>`}
+      </div>
+    </section>
+  `;
+}
+
+function renderShowingTab() {
+  if (_screening) return renderScreeningView();
+  const f = _showingFilter;
+  const items = _showingItems;
+  const coinsNow = _mineCoins ?? Math.max(0, Number(_ctx?.profile?.coins || 0));
+  return `
+    <div class="tt-th-filter-bar">
+      <input id="thShowSearch" type="search" class="tt-th-search-input" value="${esc(f.q)}" placeholder="搜尋劇名或編劇姓名…" aria-label="搜尋劇本" />
+      <button type="button" class="tt-th-chip ${f.lang === "all" ? "active" : ""}" data-th-sh-lang="all" aria-pressed="${f.lang === "all" ? "true" : "false"}">全部</button>
+      <button type="button" class="tt-th-chip ${f.lang === "zh" ? "active" : ""}" data-th-sh-lang="zh" aria-pressed="${f.lang === "zh" ? "true" : "false"}">中文</button>
+      <button type="button" class="tt-th-chip ${f.lang === "en" ? "active" : ""}" data-th-sh-lang="en" aria-pressed="${f.lang === "en" ? "true" : "false"}">英文</button>
+      <button type="button" class="tt-th-chip ${f.featuredOnly ? "active" : ""}" data-th-sh-feat="1" aria-pressed="${f.featuredOnly ? "true" : "false"}">🌟 精選</button>
+      <select id="thShowSort" class="tt-th-price-sel" aria-label="排序方式">
+        <option value="score" ${f.sort === "score" ? "selected" : ""}>口碑排行</option>
+        <option value="newest" ${f.sort === "newest" ? "selected" : ""}>最新上映</option>
+        <option value="popular" ${f.sort === "popular" ? "selected" : ""}>最熱門</option>
+      </select>
+      <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-sh-refresh="1">↻ 重整</button>
+      <span class="tt-th-small-muted">🪙 ${coinsNow}</span>
+    </div>
+    <div class="tt-th-meta" style="padding:0 4px;">
+      <span>🎟️ 購票 70% 支持小編劇，30% 存入戲院維護基金</span>
+      <span>🤝 同位作者每週最多幫他集氣 ${THEATER_ECONOMY.friendWeeklyLimit} 次（每週一重置）</span>
+      <span>🌟 老師精選全校免費欣賞</span>
+    </div>
+    ${_showingLoading ? `<div class="tt-th-empty">🎬 正在張貼本週熱映海報…</div>` : (items.length ? `
+      <div class="tt-th-poster-grid">
+        ${items.map((sc) => {
+          const bg = getTheaterBackdropById(sc.backdropId);
+          const stats = sc.stats || {};
+          const price = Number(sc.ticketPrice || 0);
+          const isFree = Boolean(sc.featured || price <= 0 || sc.isDemo);
+          const ctaText = sc.isDemo
+            ? "🎬 播放示範劇"
+            : (sc.isAuthor ? "▶ 觀看我的演出" : (sc.owned ? "▶ 再次觀賞" : (isFree ? "🎬 免費入場" : `🎟️ 購票 ${price} 🪙`)));
+          return `
+            <article class="tt-th-poster">
+              <div class="tt-th-poster-banner" style="background:linear-gradient(180deg, ${esc(bg.sky[0])}, ${esc(bg.hills[0])});">
+                <span class="tt-th-poster-cast">${(sc.castIds || []).slice(0, 4).map((id) => esc(getTheaterActorById(id).emoji)).join(" ")}</span>
+                ${sc.featured ? `<span class="tt-th-tier-pill is-feat">🌟 老師精選</span>` : (isFree ? `<span class="tt-th-tier-pill t2">免費</span>` : `<span class="tt-th-tier-pill is-price">🪙 ${price}</span>`)}
+              </div>
+              <div class="tt-th-poster-top">
+                <span class="${tierBadgeCls(Math.floor(sc.avgTier || 1))}">${tierBadgeText(Math.floor(sc.avgTier || 1))}</span>
+                <span class="tt-th-small-muted">${sc.lang === "en" ? "🇬🇧 EN" : "🇹🇼 中"} · ${Number(sc.sceneCount || sc.scenes?.length || 1)} 幕</span>
+              </div>
+              <h3>${esc(sc.title)}</h3>
+              <div class="tt-th-meta">
+                <span>編劇：${esc(sc.authorName || "匿名")}</span>
+                <span>✨ 原創星 ×${Number(sc.originalStars || 0)}</span>
+              </div>
+              <div class="tt-th-meta">
+                <span>👀 ${Number(stats.plays || 0)}</span>
+                <span>👍 ${Number(stats.likes || 0)}</span>
+                <span>💬 ${Number(stats.reviews || 0)}</span>
+                ${sc.reviewed ? `<span style="color:#1d6146;">✓ 已評</span>` : ""}
+              </div>
+              <div class="tt-th-poster-btns">
+                <button type="button" class="tt-btn-primary tt-btn-sm" data-th-enter-script="${esc(sc.id)}">${ctaText}</button>
+                ${sc.isDemo ? `<button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-load-demo="${esc(sc.id)}">👀 載入編輯</button>` : ""}
+              </div>
+            </article>
+          `;
+        }).join("")}
+      </div>
+    ` : `<div class="tt-th-empty">找不到符合條件的劇本喔，換個關鍵字試試看，或搶先登上第一張海報吧！</div>`)}
   `;
 }
 
 function renderMineTab() {
   syncDraftSummary();
+  const coinsNow = _mineCoins ?? Math.max(0, Number(_ctx?.profile?.coins || 0));
+  const earned = Number(_mineLedger?.creatorEarnedCoins || 0);
+  const vPlays = Number(_mineLedger?.viewerRewardedPlays || 0);
   return `
-    <div class="tt-th-card">
-      <h3><span>📁 我的劇本草稿</span><span class="tt-th-tier-pill">雲端同步：Phase 4</span></h3>
+    <div class="tt-th-ledger-bar">
+      <span>💰 金幣：${coinsNow} 🪙</span>
+      <span>🎟️ 今日票房收入：${earned} / ${THEATER_ECONOMY.creatorDailyCapCoins} 🪙（每天 00:00 重置）</span>
+      <span>👏 今日觀戲獎勵：${vPlays} / ${THEATER_ECONOMY.viewerDailyRewardedPlays} 場</span>
+      <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-new-script="1" style="margin-left:auto;">＋ 開新劇本</button>
+      <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-mine-refresh="1">↻ 重整</button>
+    </div>
+    ${_mineAssignments.length ? `
+      <section class="tt-th-card">
+        <h3><span>📝 教師指派主題任務（${_mineAssignments.length}）</span></h3>
+        ${_mineAssignments.map((a) => `
+          <div class="tt-th-assign-card">
+            <div>
+              <strong>${esc(a.title || "主題劇本任務")}</strong>
+              <div class="tt-th-small-muted">${esc(a.promptDesc || "")}${Number(a.minScenes) > 0 ? ` · 至少 ${Number(a.minScenes)} 幕` : ""}</div>
+            </div>
+            <button type="button" class="tt-btn-primary tt-btn-sm" data-th-start-assign="${esc(a.id)}">✍️ 開始創作</button>
+          </div>
+        `).join("")}
+      </section>
+    ` : ""}
+    <section class="tt-th-card">
+      <h3><span>🎭 目前編輯中草稿（尚未存到雲端）</span><button type="button" class="tt-th-save-btn" data-th-save-draft="1" ${_saveBusy ? "disabled" : ""}>${_saveBusy ? "⏳ 儲存中…" : "💾 存到雲端"}</button></h3>
       <div class="tt-th-poster">
         <h3>${esc(_draft.title)}</h3>
         <div class="tt-th-meta">
@@ -399,19 +581,305 @@ function renderMineTab() {
           <span>✨ 原創星 ×${_draft.originalStars}</span>
           <span>背景：${esc(getTheaterBackdropById(_draft.backdropId).name)}</span>
         </div>
-        <button type="button" class="tt-btn-primary tt-btn-sm" data-th-tab="studio">繼續編輯</button>
+        <div class="tt-th-poster-btns">
+          <button type="button" class="tt-btn-primary tt-btn-sm" data-th-tab="studio">繼續編輯</button>
+        </div>
       </div>
-    </div>
-    <div class="tt-th-card">
-      <h3><span>📝 教師指派主題區（預留）</span><span class="tt-th-tier-pill">Phase 5 啟用</span></h3>
-      <p class="tt-th-card-note">教師派發的「指定情境／必用修辭或動作」寫作劇場任務將會顯示在這裡，完成後自動匯入演出與修辭學習歷程。</p>
-    </div>
+    </section>
+    <section class="tt-th-card">
+      <h3><span>📚 我的雲端劇本（${_mineItems.length}）</span><span class="tt-th-small-muted">寫滿 ${THEATER_ECONOMY.minScenesToPublish} 幕、平均達 🥈 生動演出就能開門售票喔！（初稿也能隨時預演）</span></h3>
+      ${_mineLoading ? `<div class="tt-th-empty">讀取雲端劇本中…</div>` : (_mineItems.length ? `
+        <div class="tt-th-poster-grid">
+          ${_mineItems.map((sc) => {
+            const avg = Number(sc.avgTier || 1);
+            const scenesCnt = Number(sc.sceneCount || sc.scenes?.length || 0);
+            const origStars = Number(sc.originalStars || 0);
+            const canPub = sc.status !== "hidden" && scenesCnt >= THEATER_ECONOMY.minScenesToPublish && avg >= THEATER_ECONOMY.minPublishAvgTier;
+            const maxPrice = THEATER_ECONOMY.maxPriceByTier[Math.max(1, Math.min(3, Math.floor(avg)))] ?? 0;
+            const curPrice = origStars < 1 ? 0 : Math.min(maxPrice, Number(sc.ticketPrice || 0));
+            const stats = sc.stats || {};
+            const priceOptions = origStars < 1
+              ? [0]
+              : [0, ...Array.from({ length: Math.max(0, maxPrice - 1) }, (_, i) => i + 2)];
+            const lockHint = sc.status === "hidden"
+              ? "老師先幫你暫存起來囉"
+              : (scenesCnt < THEATER_ECONOMY.minScenesToPublish
+                  ? `🌱 再寫 ${THEATER_ECONOMY.minScenesToPublish - scenesCnt} 幕就能開演！`
+                  : (avg < THEATER_ECONOMY.minPublishAvgTier ? "✨ 請 AI 導演幫忙加動作升上 🥈！" : ""));
+            return `
+              <article class="tt-th-poster">
+                <div class="tt-th-poster-top">
+                  ${sc.featured ? `<span class="tt-th-tier-pill is-feat">🌟 老師精選</span>` : (sc.status === "published" ? `<span class="tt-th-tier-pill t2">🎬 公演中</span>` : (sc.status === "hidden" ? `<span class="tt-th-tier-pill is-hidden">📌 老師暫存</span>` : `<span class="tt-th-tier-pill">草稿</span>`))}
+                  <span class="${tierBadgeCls(Math.floor(avg))}">${tierEmoji(Math.floor(avg))} 均 ${avg.toFixed(1)}</span>
+                </div>
+                <h3>${esc(sc.title)}</h3>
+                <div class="tt-th-meta">
+                  <span>共 ${scenesCnt} 幕</span>
+                  <span>✨ 原創星 ×${origStars}</span>
+                  ${sc.status === "published" ? `<span>票價 ${curPrice > 0 ? `${curPrice} 🪙` : "免費"}</span>` : ""}
+                </div>
+                <div class="tt-th-meta">
+                  <span>👀 ${Number(stats.plays || 0)}</span>
+                  <span>👍 ${Number(stats.likes || 0)}</span>
+                  <span>💬 ${Number(stats.reviews || 0)}</span>
+                  <span>💰 收入 ${Number(stats.revenueCoins || 0)}</span>
+                </div>
+                <div class="tt-th-poster-btns" style="align-items:center;">
+                  <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-edit-mine="${esc(sc.id)}" ${sc.status === "hidden" ? "disabled" : ""}>✏️ 編輯</button>
+                  ${sc.status !== "hidden" ? (sc.status === "published" ? `
+                    <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-unpub="${esc(sc.id)}">📥 收進草稿</button>
+                  ` : (canPub ? `
+                    <select class="tt-th-price-sel" data-th-price-for="${esc(sc.id)}" aria-label="設定票價">
+                      ${priceOptions.map((p) => {
+                        const earn = Math.floor((p * 7) / 10);
+                        return `<option value="${p}" ${p === (priceOptions.includes(curPrice) ? curPrice : 0) ? "selected" : ""}>${p === 0 ? "免費" : `${p} 🪙（可得 ${earn}）`}</option>`;
+                      }).join("")}
+                    </select>
+                    <button type="button" class="tt-btn-primary tt-btn-sm" data-th-pub="${esc(sc.id)}">🎟️ 掛牌公演</button>
+                  ` : `<span class="tt-th-small-muted">${esc(lockHint)}</span>`)) : ""}
+                  ${sc.status === "draft" && Number(stats.plays || 0) === 0 ? `<button type="button" class="tt-th-btn-danger" data-th-del-mine="${esc(sc.id)}">🗑</button>` : ""}
+                </div>
+              </article>
+            `;
+          }).join("")}
+        </div>
+      ` : `<div class="tt-th-empty">還沒有雲端劇本喔！在編劇創作室寫好後按「💾 儲存草稿」，就能保存與掛牌公演啦！</div>`)}
+    </section>
   `;
 }
 
 function syncFoot() {
   const foot = _modalEl?.querySelector("#theaterFoot");
   if (foot) foot.textContent = _statusText;
+}
+
+async function fetchShowingList() {
+  const seq = ++_showingReqSeq;
+  _showingLoading = true;
+  if (_activeTab === "showing" && !_screening) {
+    const body = _modalEl?.querySelector("#theaterBody");
+    if (body) body.innerHTML = renderShowingTab();
+  }
+  try {
+    const { ok, json } = await apiTheaterGet({
+      action: "list",
+      lang: _showingFilter.lang,
+      sort: _showingFilter.sort,
+      featuredOnly: _showingFilter.featuredOnly ? "1" : "0",
+      q: _showingFilter.q,
+    });
+    if (seq !== _showingReqSeq) return;
+    _showingLoading = false;
+    _showingLoaded = true;
+    _showingItems = ok && Array.isArray(json.items) ? json.items : [...THEATER_DEMO_SCRIPTS.map((d) => ({ ...d, isDemo: true, owned: true, sceneCount: d.scenes.length, stats: { plays: 18, likes: 12, reviews: 3 } }))];
+    if (json?.offline) _statusText = "💡 目前為離線預覽模式，顯示官方示範劇本。";
+  } catch {
+    if (seq !== _showingReqSeq) return;
+    _showingLoading = false;
+    _showingItems = [...THEATER_DEMO_SCRIPTS.map((d) => ({ ...d, isDemo: true, owned: true, sceneCount: d.scenes.length, stats: { plays: 18, likes: 12, reviews: 3 } }))];
+    _statusText = "🌧 讀取售票廳失敗，先顯示示範劇本。";
+  }
+  if (_activeTab === "showing" && !_screening && isTheaterModalOpen()) {
+    const body = _modalEl?.querySelector("#theaterBody");
+    if (body) body.innerHTML = renderShowingTab();
+    syncFoot();
+  }
+}
+
+async function fetchMineList() {
+  const seq = ++_mineReqSeq;
+  _mineLoading = true;
+  if (_activeTab === "mine") {
+    const body = _modalEl?.querySelector("#theaterBody");
+    if (body) body.innerHTML = renderMineTab();
+  }
+  try {
+    const { status, ok, json } = await apiTheaterGet({ action: "mine" });
+    if (seq !== _mineReqSeq) return;
+    _mineLoading = false;
+    _mineLoaded = true;
+    if (status === 401) {
+      _mineItems = [];
+      _statusText = "🔐 登入學生帳號即可同步雲端劇本與掛牌售票喔！";
+    } else if (ok) {
+      _mineItems = Array.isArray(json.items) ? json.items : [];
+      _mineLedger = json.ledger || { creatorEarnedCoins: 0, viewerRewardedPlays: 0 };
+      _mineAssignments = Array.isArray(json.assignments) ? json.assignments : [];
+      if (Number.isFinite(Number(json.coins))) syncProfileCoins(json.coins);
+    }
+  } catch {
+    if (seq !== _mineReqSeq) return;
+    _mineLoading = false;
+    _statusText = "🌧 讀取我的劇本失敗，請稍後再試。";
+  }
+  if (_activeTab === "mine" && isTheaterModalOpen()) {
+    const body = _modalEl?.querySelector("#theaterBody");
+    if (body) body.innerHTML = renderMineTab();
+    syncFoot();
+  }
+}
+
+async function saveDraftToCloud() {
+  if (_saveBusy) return;
+  const title = String(_draft.title || "").trim();
+  if (!title) { _statusText = "請先幫劇本取個標題再儲存喔！"; syncFoot(); return; }
+  _saveBusy = true;
+  const btns = [...(_modalEl?.querySelectorAll("[data-th-save-draft]") || [])];
+  const origLabels = btns.map((b) => b.textContent);
+  btns.forEach((b) => { b.disabled = true; b.textContent = "⏳ 儲存中…"; });
+  try {
+    const { status, ok, json } = await apiTheaterPost({
+      action: "save_draft",
+      id: _draft.id?.startsWith("demo_") ? "" : _draft.id,
+      title,
+      lang: _draft.lang,
+      backdropId: _draft.backdropId,
+      castIds: _draft.castIds,
+      assignmentId: _draft.assignmentId || null,
+      scenes: _draft.scenes.map((s) => ({
+        id: s.id,
+        text: s.text,
+        usedSample: Boolean(s.usedSample),
+        actions: Array.isArray(s.actions) ? s.actions : [],
+      })),
+    });
+    if (status === 401) {
+      _statusText = "🔐 請先登入學生帳號才能將劇本存到雲端喔！";
+    } else if (!ok) {
+      _statusText = json?.message || "⚠️ 儲存失敗，請檢查內容後重試。";
+    } else if (json?.script) {
+      _draft.id = json.script.id;
+      _draft.avgTier = json.script.avgTier;
+      _draft.originalStars = json.script.originalStars;
+      _draft.status = json.script.status;
+      _mineLoaded = false;
+      _showingLoaded = false;
+      _statusText = json.downgraded
+        ? "💾 已存回草稿區！等你補滿 3 幕並讓平均達 🥈 生動演出，就能再拉開紅幕公演囉！"
+        : `💾 已儲存「${json.script.title}」至雲端（平均 ${Number(json.script.avgTier).toFixed(1)} · ✨ 原創星 ×${json.script.originalStars}）！`;
+    }
+  } catch {
+    _statusText = "🌧 連線不穩，草稿暫留本機，請稍後再存！";
+  }
+  _saveBusy = false;
+  btns.forEach((b, i) => { b.disabled = false; b.textContent = origLabels[i] || "💾 儲存草稿"; });
+  if (_activeTab === "mine") fetchMineList();
+  syncFoot();
+}
+
+async function enterScreeningRoom(scriptId) {
+  const poster = _showingItems.find((x) => x.id === scriptId);
+  const expPrice = poster ? (poster.featured || poster.isDemo || poster.owned ? 0 : Number(poster.ticketPrice || 0)) : undefined;
+  if (poster && !poster.isDemo && !poster.owned && !poster.featured && Number(poster.ticketPrice || 0) > 0) {
+    const p = Number(poster.ticketPrice || 0);
+    const earn = Math.floor((p * 7) / 10);
+    if (!window.confirm(`確定花費 ${p} 🪙 購票觀賞「${poster.title}」嗎？\n（${earn} 🪙 支持小編劇、${p - earn} 🪙 存入戲院維護基金；購買後可無限重看！）`)) return;
+  }
+  const reqSeq = ++_screenReqSeq;
+  _statusText = "🎟️ 正在檢票入場…";
+  syncFoot();
+  try {
+    const { status, ok, json } = await apiTheaterPost({
+      action: "buy_ticket",
+      id: scriptId,
+      ...(expPrice !== undefined && !poster?.isAuthor ? { expectedPrice: expPrice } : {}),
+    });
+    if (reqSeq !== _screenReqSeq || !isTheaterModalOpen() || _activeTab !== "showing") return;
+    if (status === 401) {
+      _statusText = "🔐 請先登入學生帳號再購票入場喔！";
+      syncFoot();
+      return;
+    }
+    if (status === 409 && json?.error === "PRICE_CHANGED") {
+      _statusText = json.message || "票價剛剛更新囉，正在幫你重新整理海報牆！";
+      fetchShowingList();
+      syncFoot();
+      return;
+    }
+    if (!ok || !json?.script) {
+      _statusText = json?.message || "⚠️ 入場失敗，請稍候再試。";
+      syncFoot();
+      return;
+    }
+    if (Number.isFinite(Number(json.coins))) syncProfileCoins(json.coins);
+    const det = await apiTheaterGet({ action: "detail", id: scriptId }).catch(() => null);
+    if (reqSeq !== _screenReqSeq || !isTheaterModalOpen() || _activeTab !== "showing") return;
+    const reviews = det?.ok && Array.isArray(det.json?.reviews) ? det.json.reviews : [];
+    const myRev = reviews.find((r) => r.isMine);
+    _screening = {
+      script: json.script,
+      ticketToken: json.ticketToken || "",
+      reviews,
+      unlockedReview: Boolean(myRev),
+      selectedTag: myRev?.tag || "",
+      reviewText: myRev?.comment || "",
+      submittingReview: false,
+    };
+    if (json.pricePaid > 0) {
+      _statusText = json.creatorCapHit
+        ? `🎟️ 購票成功（-${json.pricePaid} 🪙）！今天作者的票房小獎勵已集滿，這張票錢存入劇場基金，明天 00:00 重置！`
+        : `🎟️ 購票成功（-${json.pricePaid} 🪙），其中 ${json.creatorEarned} 🪙 支持小編劇！紅幕拉開囉！`;
+    } else {
+      _statusText = myRev ? "🎬 歡迎重溫好戲！你也可以隨時修改自己的短評喔！" : "🎬 歡迎入場！看完謝幕就能拍手寫下暖心短評！";
+    }
+    _showingLoaded = false;
+    render();
+  } catch {
+    if (reqSeq !== _screenReqSeq) return;
+    _statusText = "🌧 檢票連線不穩，請稍後再試。";
+    syncFoot();
+  }
+}
+
+async function submitScreeningReview() {
+  if (!_screening || _screening.submittingReview) return;
+  if (!_screening.selectedTag) {
+    _statusText = "請先點一個你最喜歡的亮點標籤喔！（例如：超好笑／描寫很美／動作超搭／結局驚喜）";
+    syncFoot();
+    return;
+  }
+  const comment = String(_screening.reviewText || "").trim();
+  if (comment.length < THEATER_ECONOMY.minReviewChars) {
+    _statusText = `短評至少需要 ${THEATER_ECONOMY.minReviewChars} 個字，多給作者一點具體鼓勵吧！`;
+    syncFoot();
+    return;
+  }
+  _screening.submittingReview = true;
+  const btn = _modalEl?.querySelector("#btnThSubmitReview");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ 送出中…"; }
+  try {
+    const { ok, json } = await apiTheaterPost({
+      action: "submit_review",
+      id: _screening.script.id,
+      ticketToken: _screening.ticketToken,
+      tag: _screening.selectedTag,
+      comment,
+    });
+    if (!ok) {
+      _statusText = json?.message || "⚠️ 送出失敗，請再檢查短評內容。";
+    } else {
+      if (json.viewerReward && _ctx?.profile) {
+        _ctx.profile.xp = Math.max(0, Number(_ctx.profile.xp || 0)) + Number(json.viewerReward.xp || 0);
+        const te = (_ctx.profile.townEconomy && typeof _ctx.profile.townEconomy === "object") ? _ctx.profile.townEconomy : (_ctx.profile.townEconomy = {});
+        const mats = (te.materials && typeof te.materials === "object") ? te.materials : (te.materials = {});
+        mats[json.viewerReward.matKey] = Math.max(0, Number(mats[json.viewerReward.matKey] || 0)) + Number(json.viewerReward.matQty || 1);
+        try { _ctx?.onHudSync?.(); } catch {}
+      }
+      if (json.review) {
+        _screening.reviews = [json.review, ..._screening.reviews.filter((r) => !r.isMine)];
+        _showingLoaded = false;
+      }
+      _statusText = json.message || "💌 短評已送出！";
+    }
+  } catch {
+    _statusText = "🌧 連線不穩，短評尚未送出，請再按一次！";
+  }
+  if (_screening) _screening.submittingReview = false;
+  if (_activeTab === "showing" && _screening) {
+    const body = _modalEl?.querySelector("#theaterBody");
+    if (body) body.innerHTML = renderScreeningView();
+  }
+  syncFoot();
 }
 
 function restoreDraftToStage() {
@@ -517,11 +985,11 @@ async function runCoachAndPlay() {
       }),
     });
     if (resp.status === 401) {
-      noticeMsg = "🔐 登入帳號後即可啟用 AI 導演，目前先由本地導演為你彩排！";
+      noticeMsg = "🔐 登入帳號後即可啟用 AI 導演，目前先由小鎮小導演為你彩排！";
     } else if (resp.status === 429) {
       const j = await resp.json().catch(() => null);
       if (j?.data) result = sanitizeCoachResult({ ...j.data, fallback: true }, { castIds: reqCast, lang: reqLang, text: reqText, usedSample: sc.usedSample, grade: reqGrade });
-      noticeMsg = "⏳ 呼叫 AI 導演太頻繁囉，先用本地導演彩排，約 1 分鐘後再試！";
+      noticeMsg = "⏳ 呼叫 AI 導演太頻繁囉，先用小鎮小導演彩排，約 1 分鐘後再試！";
     } else if (resp.ok) {
       const json = await resp.json();
       if (json?.error === "PROFANITY_FILTERED") {
@@ -541,14 +1009,14 @@ async function runCoachAndPlay() {
           castIds: reqCast, lang: reqLang, text: reqText, usedSample: sc.usedSample, grade: reqGrade,
         });
         usedAi = !json.fallback;
-        if (json.fallback) noticeMsg = "💡 AI 導演暫時休假中，已由本地導演完成排戲！";
+        if (json.fallback) noticeMsg = "💡 AI 導演暫時休假中，已由小鎮小導演完成排戲！";
       }
     } else {
-      noticeMsg = "🌧 AI 導演暫時忙碌中，已先切換本地導演彩排！";
+      noticeMsg = "🌧 AI 導演暫時忙碌中，已先切換小鎮小導演彩排！";
     }
   } catch (err) {
     if (err?.name === "AbortError" || reqId !== _coachReqId) return;
-    noticeMsg = "🌧 連線不穩，已先切換本地導演為你彩排！";
+    noticeMsg = "🌧 連線不穩，已先切換小鎮小導演為你彩排！";
   }
 
   // 競態守衛：若等待期間已關閉、切頁、切語系、刪幕或改字，避免錯位回寫 UI
@@ -591,7 +1059,7 @@ async function runCoachAndPlay() {
   maybeScrollStageIntoView();
   _stage?.setBackdrop(_draft.backdropId);
   _stage?.setCast(_draft.castIds);
-  _statusText = noticeMsg || `${usedAi ? "🤖 AI 導演排戲完成" : "💡 本地導演排戲完成"}（${tierBadgeText(result.performanceTier)}）— 正在開演！`;
+  _statusText = noticeMsg || `${usedAi ? "🤖 AI 導演排戲完成" : "💡 小鎮小導演排戲完成"}（${tierBadgeText(result.performanceTier)}）— 正在開演！`;
   syncFoot();
   _stage?.playScene(result, {
     caption: `第 ${_activeSceneIdx + 1} 幕`,
@@ -652,9 +1120,39 @@ function render() {
     btn.setAttribute("aria-selected", active ? "true" : "false");
   });
   const body = el.querySelector("#theaterBody");
-  if (_activeTab === "showing") body.innerHTML = renderShowingTab();
-  else if (_activeTab === "mine") body.innerHTML = renderMineTab();
-  else {
+  if (_activeTab === "showing") {
+    body.innerHTML = renderShowingTab();
+    if (_screening) {
+      const host = el.querySelector("#thScreeningStage");
+      if (host) {
+        _stage = createTheaterStage(host, { backdropId: _screening.script.backdropId, castIds: _screening.script.castIds });
+        _stage.playScript(_screening.script, {
+          onSceneChange: (idx) => {
+            _statusText = `🎬 放映中：「${_screening?.script?.title || ""}」第 ${idx + 1}/${_screening?.script?.scenes?.length || 1} 幕`;
+            syncFoot();
+          },
+          onComplete: () => {
+            if (!_screening) return;
+            _screening.unlockedReview = true;
+            _statusText = "👏 謝幕啦！現在可以選標籤並寫下暖心短評囉！";
+            const box = _modalEl?.querySelector("#thReviewBox");
+            if (box) {
+              box.classList.remove("is-locked");
+              box.querySelectorAll("button, textarea").forEach((ctrl) => { ctrl.disabled = false; });
+              const headSpan = box.querySelector(".tt-th-coach-head span");
+              if (headSpan) headSpan.textContent = "👏 謝幕啦！寫句友善短評鼓勵作者吧";
+            }
+            syncFoot();
+          },
+        });
+      }
+    } else if (!_showingLoaded && !_showingLoading) {
+      fetchShowingList();
+    }
+  } else if (_activeTab === "mine") {
+    body.innerHTML = renderMineTab();
+    if (!_mineLoaded && !_mineLoading) fetchMineList();
+  } else {
     body.innerHTML = renderStudioTab();
     bindStudioIme();
     const host = el.querySelector("#thStageHost");
@@ -675,8 +1173,166 @@ function handleModalClick(e) {
   const tabBtn = e.target.closest("[data-th-tab]");
   if (tabBtn) {
     cancelInFlightCoach();
+    _screening = null;
     _activeTab = tabBtn.dataset.thTab || "studio";
     render();
+    return;
+  }
+  if (e.target.closest("[data-th-save-draft]")) { saveDraftToCloud(); return; }
+  if (e.target.closest("[data-th-sh-refresh]")) { fetchShowingList(); return; }
+  if (e.target.closest("[data-th-mine-refresh]")) { fetchMineList(); return; }
+  if (e.target.closest("[data-th-new-script]")) {
+    cancelInFlightCoach();
+    _draft = createEmptyScript({ title: "我的小鎮新劇", backdropId: "plaza", lang: "zh" });
+    _activeSceneIdx = 0;
+    _sampleOpen = false;
+    _activeTab = "studio";
+    _statusText = "✨ 已開啟全新劇本！";
+    render();
+    return;
+  }
+  const shLang = e.target.closest("[data-th-sh-lang]");
+  if (shLang) {
+    _showingFilter.lang = shLang.dataset.thShLang || "all";
+    fetchShowingList();
+    return;
+  }
+  if (e.target.closest("[data-th-sh-feat]")) {
+    _showingFilter.featuredOnly = !_showingFilter.featuredOnly;
+    fetchShowingList();
+    return;
+  }
+  const enterBtn = e.target.closest("[data-th-enter-script]");
+  if (enterBtn) { enterScreeningRoom(enterBtn.dataset.thEnterScript); return; }
+  if (e.target.closest("[data-th-exit-screen]")) { _screening = null; render(); return; }
+  if (e.target.closest("[data-th-replay-screen]") && _screening && _stage) {
+    _stage.playScript(_screening.script, {
+      onSceneChange: (idx) => { _statusText = `🎬 重播中：第 ${idx + 1}/${_screening?.script?.scenes?.length || 1} 幕`; syncFoot(); },
+      onComplete: () => { _statusText = "👏 重播謝幕！"; syncFoot(); },
+    });
+    return;
+  }
+  const revTagBtn = e.target.closest("[data-th-rev-tag]");
+  if (revTagBtn && _screening) {
+    _screening.selectedTag = revTagBtn.dataset.thRevTag || "";
+    _modalEl?.querySelectorAll("[data-th-rev-tag]").forEach((b) => {
+      const act = b.dataset.thRevTag === _screening.selectedTag;
+      b.classList.toggle("active", act);
+      b.setAttribute("aria-pressed", act ? "true" : "false");
+    });
+    return;
+  }
+  const starterBtn = e.target.closest("[data-th-rev-starter]");
+  if (starterBtn && _screening) {
+    const inp = _modalEl?.querySelector("#thReviewInput");
+    if (inp && !inp.disabled) {
+      const add = starterBtn.dataset.thRevStarter || "";
+      inp.value = inp.value ? `${inp.value.trim()} ${add}` : add;
+      inp.value = inp.value.slice(0, 120);
+      _screening.reviewText = inp.value;
+      const cnt = _modalEl?.querySelector("#thReviewCharCount");
+      const n = inp.value.trim().length;
+      if (cnt) cnt.textContent = `目前 ${n} 字（至少 ${THEATER_ECONOMY.minReviewChars} 字）${n >= THEATER_ECONOMY.minReviewChars ? " ✓" : ""}`;
+      inp.focus();
+    }
+    return;
+  }
+  if (e.target.closest("[data-th-submit-review]")) { submitScreeningReview(); return; }
+
+  const editMineBtn = e.target.closest("[data-th-edit-mine]");
+  if (editMineBtn) {
+    const sc = _mineItems.find((x) => x.id === editMineBtn.dataset.thEditMine);
+    if (!sc || !Array.isArray(sc.scenes) || !sc.scenes.length) {
+      _statusText = "⚠️ 無法載入這部劇本的內容，請先重整再試一次。";
+      syncFoot();
+      return;
+    }
+    cancelInFlightCoach();
+    const safeCast = Array.isArray(sc.castIds) && sc.castIds.length ? [...sc.castIds] : ["npc_bunny", "jigura"];
+    const safeScenes = sc.scenes.filter((s) => s && typeof s === "object").map((s) => ({ ...s, coachResult: null, coachDirty: false }));
+    if (!safeScenes.length) {
+      _statusText = "⚠️ 這部劇本目前沒有可編輯的幕次內容。";
+      syncFoot();
+      return;
+    }
+    _draft = { ...sc, castIds: safeCast, scenes: safeScenes };
+    _activeSceneIdx = 0;
+    _sampleOpen = false;
+    _activeTab = "studio";
+    _statusText = `✏️ 已載入「${sc.title}」繼續編輯！`;
+    render();
+    return;
+  }
+  const pubBtn = e.target.closest("[data-th-pub]");
+  if (pubBtn) {
+    if (_actionBusy) return;
+    const id = pubBtn.dataset.thPub;
+    const escId = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id.replace(/["\\]/g, "\\$&");
+    const sel = _modalEl?.querySelector(`[data-th-price-for="${escId}"]`);
+    const price = Number(sel?.value || 0);
+    const earn = Math.floor((price * 7) / 10);
+    const msg = price === 0
+      ? "確定以「免費」掛牌公演這部作品嗎？"
+      : `確定以「${price} 🪙」掛牌公演嗎？\n（每張票你可得 ${earn} 🪙，其餘 ${price - earn} 🪙 存入戲院維護基金）`;
+    if (!window.confirm(msg)) return;
+    _actionBusy = true;
+    pubBtn.disabled = true;
+    apiTheaterPost({ action: "publish", id, ticketPrice: price })
+      .then(({ ok, json }) => {
+        if (!isTheaterModalOpen()) return;
+        _statusText = ok
+          ? (json?.forcedFree ? `🎉 「${json?.script?.title || "劇本"}」已免費公演（至少 1 幕原創星才可收費喔）！` : `🎉 「${json?.script?.title || "劇本"}」已正式掛牌公演！`)
+          : (json?.message || "掛牌失敗，請稍候再試。");
+        if (ok) { _showingLoaded = false; fetchMineList(); } else syncFoot();
+      })
+      .catch(() => { if (isTheaterModalOpen()) { _statusText = "🌧 連線不穩，掛牌失敗。"; syncFoot(); } })
+      .finally(() => { _actionBusy = false; if (pubBtn.isConnected) pubBtn.disabled = false; });
+    return;
+  }
+  const unpubBtn = e.target.closest("[data-th-unpub]");
+  if (unpubBtn) {
+    if (_actionBusy) return;
+    const id = unpubBtn.dataset.thUnpub;
+    if (!window.confirm("確定要將這部劇本先收進草稿區嗎？")) return;
+    _actionBusy = true;
+    apiTheaterPost({ action: "unpublish", id })
+      .then(({ ok, json }) => {
+        if (!isTheaterModalOpen()) return;
+        _statusText = ok ? "📥 已收進草稿區。" : (json?.message || "操作失敗。");
+        if (ok) { _showingLoaded = false; fetchMineList(); } else syncFoot();
+      })
+      .catch(() => { if (isTheaterModalOpen()) { _statusText = "🌧 連線不穩，操作失敗。"; syncFoot(); } })
+      .finally(() => { _actionBusy = false; });
+    return;
+  }
+  const delMineBtn = e.target.closest("[data-th-del-mine]");
+  if (delMineBtn) {
+    if (_actionBusy) return;
+    const id = delMineBtn.dataset.thDelMine;
+    if (!window.confirm("確定要永久刪除這份草稿嗎？")) return;
+    _actionBusy = true;
+    apiTheaterPost({ action: "delete", id })
+      .then(({ ok, json }) => {
+        if (!isTheaterModalOpen()) return;
+        _statusText = ok ? "🗑 已刪除草稿。" : (json?.message || "刪除失敗。");
+        if (ok) fetchMineList(); else syncFoot();
+      })
+      .catch(() => { if (isTheaterModalOpen()) { _statusText = "🌧 連線不穩，刪除失敗。"; syncFoot(); } })
+      .finally(() => { _actionBusy = false; });
+    return;
+  }
+  const assignBtn = e.target.closest("[data-th-start-assign]");
+  if (assignBtn) {
+    const a = _mineAssignments.find((x) => x.id === assignBtn.dataset.thStartAssign);
+    if (a) {
+      cancelInFlightCoach();
+      _draft = createEmptyScript({ title: a.title || "主題劇本任務", lang: a.lang || "zh", assignmentId: a.id, themeSpec: a });
+      _activeSceneIdx = 0;
+      _sampleOpen = false;
+      _activeTab = "studio";
+      _statusText = `📝 已開始教師主題任務「${a.title}」！`;
+      render();
+    }
     return;
   }
   const langBtn = e.target.closest("[data-th-lang]");
@@ -881,6 +1537,24 @@ function handleModalClick(e) {
 function handleModalInput(e) {
   if (e.target?.id === "thScriptTitle") {
     _draft.title = String(e.target.value || "").slice(0, 28) || "未命名小鎮劇本";
+    return;
+  }
+  if (e.target?.id === "thShowSearch") {
+    _showingFilter.q = String(e.target.value || "").slice(0, 30);
+    clearTimeout(handleModalInput._shTimer);
+    handleModalInput._shTimer = setTimeout(() => fetchShowingList(), 260);
+    return;
+  }
+  if (e.target?.id === "thShowSort") {
+    _showingFilter.sort = String(e.target.value || "score");
+    fetchShowingList();
+    return;
+  }
+  if (e.target?.id === "thReviewInput" && _screening) {
+    _screening.reviewText = String(e.target.value || "").slice(0, 120);
+    const cnt = _modalEl?.querySelector("#thReviewCharCount");
+    const n = _screening.reviewText.trim().length;
+    if (cnt) cnt.textContent = `目前 ${n} 字（至少 ${THEATER_ECONOMY.minReviewChars} 字）${n >= THEATER_ECONOMY.minReviewChars ? " ✓" : ""}`;
   }
 }
 
@@ -889,7 +1563,22 @@ export function isTheaterModalOpen() {
 }
 
 export function openTheaterModal(ctx = null, tab = "studio") {
-  if (ctx) _ctx = ctx;
+  if (ctx) {
+    const nextUid = String(ctx?.profile?.uid || "");
+    if (nextUid !== _lastPlayerUid) {
+      _lastPlayerUid = nextUid;
+      _showingLoaded = false;
+      _mineLoaded = false;
+      _mineItems = [];
+      _mineAssignments = [];
+      _mineLedger = { creatorEarnedCoins: 0, viewerRewardedPlays: 0 };
+      _mineCoins = null;
+      _screening = null;
+      _draft = createEmptyScript({ title: "吉古拉的新朋友", backdropId: "plaza", lang: "zh" });
+      _activeSceneIdx = 0;
+    }
+    _ctx = ctx;
+  }
   _prevFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   _activeTab = tab || "studio";
   const el = ensureModalDom();
@@ -906,6 +1595,11 @@ export function openTheaterModal(ctx = null, tab = "studio") {
 
 export function closeTheaterModal() {
   if (_focusTimer) { clearTimeout(_focusTimer); _focusTimer = 0; }
+  clearTimeout(handleModalInput._shTimer);
+  _showingReqSeq += 1;
+  _mineReqSeq += 1;
+  _screenReqSeq += 1;
+  _screening = null;
   if (!_modalEl || _modalEl.classList.contains("hidden")) return;
   cancelInFlightCoach();
   disposeStudioIme();
