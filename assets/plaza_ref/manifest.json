@@ -1,0 +1,74 @@
+{
+  "project": "紙雕小鎮：打字物語 (Main Plaza 3D Rebuild)",
+  "model": "nano2",
+  "aspect": "1:1",
+  "variants": 1,
+  "profile": "keelungbadou",
+  "total_generated": 24,
+  "status": "completed",
+  "batches": [
+    {
+      "id": "a1",
+      "project_name": "typing-town-plaza-a1",
+      "dir": "assets/plaza_ref/a1",
+      "items": [
+        { "file": "prompt_0_0.jpg", "id": "def_townhall", "builder": "buildTownhall3D", "label": "市政廳" },
+        { "file": "prompt_1_0.jpg", "id": "def_bookshop", "builder": "buildBookshop3D", "label": "書局" },
+        { "file": "prompt_2_0.jpg", "id": "def_bakery", "builder": "buildBakery3D", "label": "麵包坊" },
+        { "file": "prompt_3_0.jpg", "id": "def_postoffice", "builder": "buildPostoffice3D", "label": "郵局" },
+        { "file": "prompt_4_0.jpg", "id": "def_windmill", "builder": "buildWindmill", "label": "風車" }
+      ]
+    },
+    {
+      "id": "a2",
+      "project_name": "typing-town-plaza-a2",
+      "dir": "assets/plaza_ref/a2",
+      "duration": "1m55s",
+      "items": [
+        { "file": "prompt_0_0.jpg", "id": "def_gazebo", "builder": "buildChineseGazebo3D", "label": "涼亭" },
+        { "file": "prompt_1_0.jpg", "id": "def_fountain", "builder": "fountainGrp", "label": "噴水池" },
+        { "file": "prompt_2_0.jpg", "id": "def_stall", "builder": "buildMarketStall3D", "label": "市集餐車" },
+        { "file": "prompt_3_0.jpg", "id": "station", "builder": "buildEnodenStation", "label": "鄉間火車站" }
+      ]
+    },
+    {
+      "id": "b",
+      "project_name": "typing-town-plaza-b",
+      "dir": "assets/plaza_ref/b",
+      "duration": "2m17s",
+      "items": [
+        { "file": "prompt_0_0.jpg", "id": "def_clocktower", "builder": "buildClocktower3D", "label": "鐘樓" },
+        { "file": "prompt_1_0.jpg", "id": "def_barn", "builder": "buildBarn3D", "label": "農舍" },
+        { "file": "prompt_2_0.jpg", "id": "def_cabin", "builder": "buildCabin3D", "label": "木屋" },
+        { "file": "prompt_3_0.jpg", "id": "def_tower", "builder": "buildObservatory3D", "label": "觀星塔" },
+        { "file": "prompt_4_0.jpg", "id": "def_church", "builder": "buildChurch3D", "label": "教堂" }
+      ]
+    },
+    {
+      "id": "c1",
+      "project_name": "typing-town-plaza-c1",
+      "dir": "assets/plaza_ref/c1",
+      "duration": "1m54s",
+      "items": [
+        { "file": "prompt_0_0.jpg", "id": "def_ema", "builder": "buildEma3D", "label": "繪馬架" },
+        { "file": "prompt_1_0.jpg", "id": "def_postbox", "builder": "buildPostbox3D", "label": "郵筒" },
+        { "file": "prompt_2_0.jpg", "id": "def_bench", "builder": "buildBench3D", "label": "長凳" },
+        { "file": "prompt_3_0.jpg", "id": "def_sign", "builder": "buildSignpost3D", "label": "路標" },
+        { "file": "prompt_4_0.jpg", "id": "def_hlantern", "builder": "buildHangLantern3D", "label": "吊燈架" }
+      ]
+    },
+    {
+      "id": "c2",
+      "project_name": "typing-town-plaza-c2",
+      "dir": "assets/plaza_ref/c2",
+      "duration": "2m11s",
+      "items": [
+        { "file": "prompt_0_0.jpg", "id": "def_hive", "builder": "buildBeehive3D", "label": "蜂窩" },
+        { "file": "prompt_1_0.jpg", "id": "def_cart", "builder": "buildCart3D", "label": "花車" },
+        { "file": "prompt_2_0.jpg", "id": "def_table", "builder": "buildTable3D", "label": "咖啡桌" },
+        { "file": "prompt_3_0.jpg", "id": "def_crate", "builder": "buildCrate3D", "label": "木箱" },
+        { "file": "prompt_4_0.jpg", "id": "def_planter", "builder": "buildPlanter3D", "label": "花槽" }
+      ]
+    }
+  ]
+}
