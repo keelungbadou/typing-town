@@ -172,6 +172,29 @@ export const theaterAudio = {
   boom() {
     playTone(160, { type: "sawtooth", dur: 0.24, gain: 0.05, slideTo: 68, cutoff: 620 });
   },
+  whoosh() {
+    playNoiseBurst({ dur: 0.22, gain: 0.05, freq: 950, q: 0.75, delay: 0 });
+    playTone(540, { type: "sine", dur: 0.2, gain: 0.036, slideTo: 220 });
+  },
+  bonk() {
+    playTone(260, { type: "triangle", dur: 0.09, gain: 0.085, slideTo: 92 });
+    playNoiseBurst({ dur: 0.05, gain: 0.045, freq: 1400, q: 1.4, delay: 0.01 });
+  },
+  dash() {
+    playNoiseBurst({ dur: 0.14, gain: 0.045, freq: 1350, q: 0.9, delay: 0 });
+    playNoiseBurst({ dur: 0.12, gain: 0.038, freq: 1650, q: 1.1, delay: 0.1 });
+  },
+  drop() {
+    playTone(680, { type: "sine", dur: 0.22, gain: 0.042, slideTo: 180 });
+    playTone(190, { type: "triangle", dur: 0.12, gain: 0.068, delay: 0.2, slideTo: 95 });
+  },
+  camMove() {
+    playTone(210, { type: "sine", dur: 0.24, gain: 0.025, slideTo: 300 });
+  },
+  spotlight() {
+    playTone(523.25, { type: "triangle", dur: 0.18, gain: 0.048, delay: 0 });
+    playTone(783.99, { type: "sine", dur: 0.28, gain: 0.042, delay: 0.06 });
+  },
   // 鮮明三段音效落差：1=乾拍兩下+逗趣嘆氣 / 2=暖和弦+輕快掌聲 / 3=熱烈滿場掌聲+號角+星光尾韻
   applause(tier = 1) {
     if (tier <= 1) {

@@ -1,4 +1,6 @@
-// 《紙雕小鎮：小鎮劇場》Phase 2 橫向 2.5D 紙偶戲台渲染與時間軸播放引擎（經 Aesthetic/Game/Debug 審查精修）
+// 《紙雕小鎮：小鎮劇場》Cinetic 橫向 2.5D 紙偶戲台渲染引擎
+// 支援：多層視差紙雕佈景（花草樹木／建築剪影／地板紋理）、真實運鏡（推近／拉遠／左右搖鏡／震動／追光）、
+//       真實 X 座標跨台走位與進出鏡（左／右翼偷看、飛奔穿越、飛天浮起）、拋物線投擲物品與天降物品！
 
 import {
   THEATER_PROPS,
@@ -7,7 +9,13 @@ import {
   getTheaterBackdropById,
   getTheaterRhetoricDef,
 } from "./theater_data.js";
-import { renderActorPortraitHtml, ensureTheaterRealCutouts, renderWardrobeCellHtml } from "./theater_puppets.js";
+import {
+  renderActorPortraitHtml,
+  ensureTheaterRealCutouts,
+  renderWardrobeCellHtml,
+  renderScenicPropHtml,
+  renderBackdropSceneryHtml,
+} from "./theater_puppets.js";
 import { theaterAudio } from "./theater_audio.js";
 
 function esc(s) {
@@ -39,36 +47,49 @@ export function createTheaterStage(hostEl, {
   let _selectedPropId = "";
   let _tier = 1;
   let _timers = [];
+  let _rafIds = new Set();
   let _playing = false;
   let _disposed = false;
   let _scriptQueue = [];
   let _scriptIdx = 0;
+  let _actorPos = new Map(); // actorId -> percentage X (0..100, offscreen -16 / 116)
+  let _actorFacing = new Map(); // actorId -> 1 | -1
+  let _camState = { x: 0, zoom: 1, spotX: 50 };
 
   hostEl.innerHTML = `
-    <div class="tt-th-stage-box is-tier-1" id="thStageRoot">
-      <div class="tt-th-sky" id="thSkyLayer">
-        <div class="tt-th-celestial" id="thCelestial">☀️</div>
-        <div class="tt-th-cloud c1">☁️</div>
-        <div class="tt-th-cloud c2">☁️</div>
-        <div class="tt-th-stars" aria-hidden="true">✦ ✧ · ✦ · ✧</div>
+    <div class="tt-th-stage-box is-tier-1" id="thStageRoot" data-bg="${esc(backdropId)}">
+      <div class="tt-th-cam-world" id="thCamWorld">
+        <div class="tt-th-sky" id="thSkyLayer">
+          <div class="tt-th-celestial" id="thCelestial">☀️</div>
+          <div class="tt-th-cloud c1">☁️</div>
+          <div class="tt-th-cloud c2">☁️</div>
+          <div class="tt-th-cloud c3">☁️</div>
+          <div class="tt-th-stars" aria-hidden="true">✦ ✧ · ✦ · ✧</div>
+        </div>
+        <div class="tt-th-far-scenery" id="thFarScenery" aria-hidden="true"></div>
+        <div class="tt-th-hills-back" id="thHillsBack"></div>
+        <div class="tt-th-near-scenery" id="thNearScenery" aria-hidden="true"></div>
+        <div class="tt-th-hills" id="thHillsFront"></div>
+        <div class="tt-th-paper-grain" aria-hidden="true"></div>
+        <div class="tt-th-props-layer" id="thPropsLayer"></div>
+        <div class="tt-th-actors-row" id="thActorsRow"></div>
+        <div class="tt-th-proj-layer" id="thProjLayer" aria-hidden="true"></div>
+        <div class="tt-th-fx-layer" id="thFxLayer" aria-hidden="true"></div>
+        <div class="tt-th-floor" id="thFloorLayer">
+          <div class="tt-th-floor-tex" aria-hidden="true"></div>
+          <div class="tt-th-footlights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+          <span class="tt-th-floor-cap" id="thFloorCaption">按「指導彩排」拉幕演出</span>
+          <div class="tt-th-narrate hidden" id="thNarrateBar"></div>
+        </div>
       </div>
-      <div class="tt-th-hills-back" id="thHillsBack"></div>
-      <div class="tt-th-hills" id="thHillsFront"></div>
       <div class="tt-th-light-rig" id="thLightRig" aria-hidden="true">
-        <div class="tt-th-spot main"></div>
+        <div class="tt-th-spot main" id="thMainSpot"></div>
         <div class="tt-th-spot left"></div>
         <div class="tt-th-spot right"></div>
+        <div class="tt-th-spot track" id="thTrackSpot"></div>
         <div class="tt-th-dual-warm"></div>
         <div class="tt-th-dual-cool"></div>
         <div class="tt-th-vignette"></div>
-      </div>
-      <div class="tt-th-fx-layer" id="thFxLayer" aria-hidden="true"></div>
-      <div class="tt-th-props-layer" id="thPropsLayer"></div>
-      <div class="tt-th-actors-row" id="thActorsRow"></div>
-      <div class="tt-th-floor" id="thFloorLayer">
-        <div class="tt-th-footlights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-        <span class="tt-th-floor-cap" id="thFloorCaption">按「指導彩排」拉幕演出</span>
-        <div class="tt-th-narrate hidden" id="thNarrateBar"></div>
       </div>
       <div class="tt-th-audience hidden" id="thAudienceBar" aria-hidden="true"></div>
       <div class="tt-th-curtain-side left" id="thCurtainL"></div>
@@ -82,13 +103,17 @@ export function createTheaterStage(hostEl, {
   `;
 
   const root = hostEl.querySelector("#thStageRoot");
+  const camWorld = hostEl.querySelector("#thCamWorld");
   const skyEl = hostEl.querySelector("#thSkyLayer");
   const celEl = hostEl.querySelector("#thCelestial");
+  const farScenery = hostEl.querySelector("#thFarScenery");
+  const nearScenery = hostEl.querySelector("#thNearScenery");
   const hillsBack = hostEl.querySelector("#thHillsBack");
   const hillsFront = hostEl.querySelector("#thHillsFront");
   const floorEl = hostEl.querySelector("#thFloorLayer");
   const propsLayer = hostEl.querySelector("#thPropsLayer");
   const actorsRow = hostEl.querySelector("#thActorsRow");
+  const projLayer = hostEl.querySelector("#thProjLayer");
   const fxLayer = hostEl.querySelector("#thFxLayer");
   const narrateEl = hostEl.querySelector("#thNarrateBar");
   const badgeRow = hostEl.querySelector("#thRhetBadgeRow");
@@ -99,6 +124,8 @@ export function createTheaterStage(hostEl, {
   const clearTimers = () => {
     for (const id of _timers) clearTimeout(id);
     _timers = [];
+    for (const rid of _rafIds) cancelAnimationFrame(rid);
+    _rafIds.clear();
   };
   const later = (fn, ms) => {
     const id = setTimeout(() => {
@@ -109,16 +136,45 @@ export function createTheaterStage(hostEl, {
     return id;
   };
 
+  function getDefaultSlotX(idx, total) {
+    const n = Math.max(1, total);
+    if (n === 1) return 50;
+    if (n === 2) return idx === 0 ? 28 : 72;
+    if (n === 3) return [22, 50, 78][idx] ?? 50;
+    return [16, 39, 62, 84][idx] ?? 50;
+  }
+
+  function applyCamera(patch = {}) {
+    if (_disposed || !camWorld) return;
+    if (typeof patch.zoom === "number") _camState.zoom = Math.max(1.0, Math.min(1.36, patch.zoom));
+    const maxPan = ((_camState.zoom - 1) / 2) * 100 / Math.max(1, _camState.zoom);
+    if (typeof patch.x === "number") _camState.x = Math.max(-maxPan, Math.min(maxPan, patch.x));
+    else _camState.x = Math.max(-maxPan, Math.min(maxPan, _camState.x));
+    if (typeof patch.spotX === "number") _camState.spotX = Math.max(6, Math.min(94, patch.spotX));
+    root.style.setProperty("--cam-x", `${_camState.x.toFixed(2)}%`);
+    root.style.setProperty("--cam-zoom", _camState.zoom.toFixed(3));
+    root.style.setProperty("--spot-x", `${_camState.spotX.toFixed(1)}%`);
+  }
+
+  function resetCamera() {
+    root.classList.remove("fx-cam-shake", "fx-spot-track");
+    applyCamera({ x: 0, zoom: 1, spotX: 50 });
+  }
+
   function applyBackdrop(id) {
     if (_disposed) return;
     _bgId = id;
     const bg = getTheaterBackdropById(id);
+    root.dataset.bg = bg.id;
     skyEl.style.background = `linear-gradient(180deg, ${bg.sky[0]} 0%, ${bg.sky[1]} 100%)`;
-    hillsBack.style.background = `linear-gradient(180deg, ${bg.hills[0]} 0%, ${bg.hills[1]} 100%)`;
-    hillsFront.style.background = `linear-gradient(180deg, ${bg.hills[1]} 0%, ${bg.hills[0]} 100%)`;
+    hillsBack.style.background = bg.id === "classroom" ? "transparent" : `linear-gradient(180deg, ${bg.hills[0]} 0%, ${bg.hills[1]} 100%)`;
+    hillsFront.style.background = bg.id === "classroom" ? "transparent" : `linear-gradient(180deg, ${bg.hills[1]} 0%, ${bg.hills[0]} 100%)`;
     floorEl.style.background = bg.floor;
     root.dataset.mood = bg.mood || "day";
     celEl.textContent = bg.mood === "night" ? "🌙" : (bg.mood === "warm" ? "💡" : "☀️");
+    const sc = renderBackdropSceneryHtml(bg.id);
+    if (farScenery) farScenery.innerHTML = sc.farSvg;
+    if (nearScenery) nearScenery.innerHTML = sc.nearSvg;
     syncStatus();
   }
 
@@ -140,7 +196,7 @@ export function createTheaterStage(hostEl, {
   function renderPlacedProps() {
     if (!propsLayer || _disposed) return;
     propsLayer.innerHTML = _placedProps.slice(0, 8).map((p) => {
-      const xPct = Math.max(6, Math.min(94, Number(p.x ?? 50)));
+      const xPct = Math.max(4, Math.min(96, Number(p.x ?? 50)));
       const sc = normalizePropScale(p.scale);
       const flip = p.flipX ? -1 : 1;
       const isFront = Number(p.zOrder) === 1;
@@ -150,6 +206,9 @@ export function createTheaterStage(hostEl, {
       let inner = `<span class="tt-th-sprop-emo">${esc(p.icon || "🎁")}</span>`;
       if (p.atlas && p.cell != null) {
         inner = renderWardrobeCellHtml(p.atlas, p.cell, p.name || "");
+      } else if (p.svg) {
+        const sHtml = renderScenicPropHtml(p.svg, p.name || "");
+        if (sHtml) inner = sHtml;
       } else if (safeImg) {
         inner = `<img src="${esc(safeImg)}" alt="${esc(p.name || "")}" draggable="false" />`;
       }
@@ -237,7 +296,7 @@ export function createTheaterStage(hostEl, {
       if (!dragEl) return;
       const rect = propsLayer.getBoundingClientRect();
       if (!rect.width) return;
-      const pct = Math.max(6, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100));
+      const pct = Math.max(4, Math.min(96, ((e.clientX - rect.left) / rect.width) * 100));
       dragEl.style.left = `${pct.toFixed(1)}%`;
       const hit = _placedProps.find((x) => x.id === dragId);
       if (hit) hit.x = Math.round(pct);
@@ -254,18 +313,38 @@ export function createTheaterStage(hostEl, {
     propsLayer.addEventListener("pointercancel", endDrag);
   }
 
+  function setActorX(el, actorId, xPct, durSec = 0) {
+    const prev = _actorPos.has(actorId) ? _actorPos.get(actorId) : xPct;
+    _actorPos.set(actorId, xPct);
+    el.style.transition = durSec > 0 ? `left ${durSec.toFixed(2)}s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease` : "none";
+    el.style.left = `${xPct.toFixed(1)}%`;
+    el.classList.toggle("is-edge-left", xPct < 22);
+    el.classList.toggle("is-edge-right", xPct > 78);
+    if (Math.abs(xPct - prev) > 1.5) {
+      const flip = xPct < prev ? -1 : 1;
+      _actorFacing.set(actorId, flip);
+      const ava = el.querySelector(".tt-th-puppet-ava");
+      if (ava) ava.style.setProperty("--aflip", String(flip));
+    }
+  }
+
   function renderPuppets(castIds) {
     _renderedCast = [...new Set(castIds || [])].slice(0, 4);
-    const lastSlot = Math.max(0, _renderedCast.length - 1);
+    _actorPos.clear();
+    _actorFacing.clear();
+    const total = _renderedCast.length;
     actorsRow.innerHTML = _renderedCast.map((cid, idx) => {
       const a = getTheaterActorById(cid);
-      const edgeCls = idx === 0 ? "is-slot-first" : (idx === lastSlot ? "is-slot-last" : "");
+      const x = getDefaultSlotX(idx, total);
+      _actorPos.set(a.id, x);
+      _actorFacing.set(a.id, 1);
+      const edgeCls = x < 22 ? "is-edge-left" : (x > 78 ? "is-edge-right" : "");
       return `
-        <div class="tt-th-puppet ${edgeCls}" data-actor-id="${esc(a.id)}" data-render="${esc(a.render)}" data-slot="${idx}">
+        <div class="tt-th-puppet ${edgeCls}" data-actor-id="${esc(a.id)}" data-render="${esc(a.render)}" data-slot="${idx}" style="left:${x}%;">
           <div class="tt-th-bubble hidden" data-bubble></div>
           <div class="tt-th-emo hidden" data-emo></div>
           <div class="tt-th-prop hidden" data-prop></div>
-          <div class="tt-th-puppet-ava">${renderActorPortraitHtml(a, { labelled: true })}</div>
+          <div class="tt-th-puppet-ava" style="--aflip:1;">${renderActorPortraitHtml(a, { labelled: true })}</div>
           <span class="tt-th-puppet-name">${esc(a.name)}</span>
           <span class="tt-th-stick" aria-hidden="true"></span>
         </div>
@@ -285,7 +364,7 @@ export function createTheaterStage(hostEl, {
     for (const cls of [...el.classList]) {
       if (cls.startsWith("act-")) el.classList.remove(cls);
     }
-    el.classList.remove("is-speaking");
+    el.classList.remove("is-speaking", "is-offstage");
   }
 
   function resetEffects() {
@@ -293,8 +372,11 @@ export function createTheaterStage(hostEl, {
       "fx-nature-alive", "fx-simile-halo", "fx-hyperbole",
       "fx-dual-light", "fx-triple-spot", "fx-turn-flip",
       "fx-cloud-dream", "fx-sensory-wave", "fx-question-zoom",
-      "fx-cause-bulb", "fx-exclaim-burst", "fx-spotlight-on"
+      "fx-cause-bulb", "fx-exclaim-burst", "fx-spotlight-on",
+      "fx-cam-shake", "fx-spot-track"
     );
+    resetCamera();
+    if (projLayer) projLayer.innerHTML = "";
     fxLayer.innerHTML = "";
     narrateEl.classList.add("hidden");
     narrateEl.textContent = "";
@@ -302,8 +384,12 @@ export function createTheaterStage(hostEl, {
     badgeRow.innerHTML = "";
     audBar.classList.add("hidden");
     audBar.innerHTML = "";
-    actorsRow.querySelectorAll(".tt-th-puppet").forEach((el) => {
+    actorsRow.querySelectorAll(".tt-th-puppet").forEach((el, idx) => {
       clearPuppetActions(el);
+      const x = getDefaultSlotX(idx, _renderedCast.length);
+      setActorX(el, el.dataset.actorId, x, 0);
+      const ava = el.querySelector(".tt-th-puppet-ava");
+      if (ava) ava.style.setProperty("--aflip", "1");
       const b = el.querySelector("[data-bubble]");
       if (b) { b.className = "tt-th-bubble hidden"; b.textContent = ""; }
       const e = el.querySelector("[data-emo]");
@@ -315,7 +401,7 @@ export function createTheaterStage(hostEl, {
 
   function spawnParticles(items, count = 12, cls = "") {
     const existing = fxLayer.childElementCount;
-    const room = Math.max(0, 42 - existing);
+    const room = Math.max(0, 48 - existing);
     const n = Math.min(count, room);
     if (!n) return;
     const frag = document.createDocumentFragment();
@@ -329,11 +415,100 @@ export function createTheaterStage(hostEl, {
         sp.textContent = items[i % items.length];
       }
       sp.style.left = `${8 + Math.random() * 84}%`;
-      sp.style.animationDelay = `${(Math.random() * 0.6).toFixed(2)}s`;
-      sp.style.animationDuration = `${(1.7 + Math.random() * 1.0).toFixed(2)}s`;
+      sp.style.animationDelay = `${(Math.random() * 0.5).toFixed(2)}s`;
+      sp.style.animationDuration = `${(1.6 + Math.random() * 0.9).toFixed(2)}s`;
       frag.appendChild(sp);
     }
     fxLayer.appendChild(frag);
+  }
+
+  function spawnBurstAt(xPct, yPct, glyph = "💥", count = 5) {
+    if (!fxLayer || _disposed) return;
+    for (let i = 0; i < count; i++) {
+      const sp = document.createElement("span");
+      sp.className = "tt-th-burst";
+      sp.textContent = i === 0 ? glyph : ["💨", "✨", "⭐"][i % 3];
+      const ang = (i / count) * Math.PI * 2;
+      sp.style.left = `${xPct}%`;
+      sp.style.top = `${yPct}%`;
+      sp.style.setProperty("--bx", `${Math.round(Math.cos(ang) * 38)}px`);
+      sp.style.setProperty("--by", `${Math.round(Math.sin(ang) * 28 - 10)}px`);
+      fxLayer.appendChild(sp);
+      later(() => sp.remove(), 680);
+    }
+  }
+
+  function launchProjectile({ icon = "🥐", fromX = 25, toX = 75, durMs = 680, onImpact = null }) {
+    if (!projLayer || _disposed) return;
+    const node = document.createElement("span");
+    node.className = "tt-th-projectile";
+    node.textContent = icon;
+    node.style.left = `${fromX}%`;
+    node.style.bottom = "32%";
+    projLayer.appendChild(node);
+    const startTime = performance.now();
+    const arcHeight = Math.min(48, Math.max(26, Math.abs(toX - fromX) * 0.72));
+    const step = (now) => {
+      if (_disposed || !node.isConnected) return;
+      const p = Math.min(1, (now - startTime) / Math.max(280, durMs));
+      const x = fromX + (toX - fromX) * p;
+      const y = 30 + Math.sin(p * Math.PI) * arcHeight;
+      const rot = p * (toX >= fromX ? 540 : -540);
+      const sc = 0.92 + Math.sin(p * Math.PI) * 0.35;
+      node.style.left = `${x.toFixed(2)}%`;
+      node.style.bottom = `${y.toFixed(2)}%`;
+      node.style.transform = `translate(-50%, 50%) rotate(${rot.toFixed(0)}deg) scale(${sc.toFixed(2)})`;
+      if (p < 1) {
+        const rid = requestAnimationFrame(step);
+        _rafIds.add(rid);
+      } else {
+        spawnBurstAt(toX, 62, "💫", 5);
+        theaterAudio.bonk();
+        node.remove();
+        onImpact?.();
+      }
+    };
+    theaterAudio.whoosh();
+    const rid = requestAnimationFrame(step);
+    _rafIds.add(rid);
+  }
+
+  function dropPropFromSky({ icon = "🥐", x = 50, durMs = 620, onImpact = null }) {
+    if (!projLayer || _disposed) return;
+    const node = document.createElement("span");
+    node.className = "tt-th-projectile";
+    node.textContent = icon;
+    node.style.left = `${x}%`;
+    node.style.bottom = "112%";
+    projLayer.appendChild(node);
+    const startTime = performance.now();
+    const step = (now) => {
+      if (_disposed || !node.isConnected) return;
+      const p = Math.min(1, (now - startTime) / Math.max(300, durMs));
+      // Gravity fall + quick single bounce!
+      let y;
+      if (p < 0.72) {
+        const u = p / 0.72;
+        y = 112 - u * u * 88;
+      } else {
+        const u = (p - 0.72) / 0.28;
+        y = 24 + Math.sin(u * Math.PI) * 14;
+      }
+      const rot = (1 - p) * -120;
+      node.style.bottom = `${y.toFixed(2)}%`;
+      node.style.transform = `translate(-50%, 50%) rotate(${rot.toFixed(0)}deg) scale(${(1.12 - p * 0.1).toFixed(2)})`;
+      if (p < 1) {
+        const rid = requestAnimationFrame(step);
+        _rafIds.add(rid);
+      } else {
+        spawnBurstAt(x, 76, "💨", 4);
+        onImpact?.();
+        later(() => node.remove(), 950);
+      }
+    };
+    theaterAudio.drop();
+    const rid = requestAnimationFrame(step);
+    _rafIds.add(rid);
   }
 
   function triggerRhetoricFx(ids = [], fxList = []) {
@@ -351,7 +526,7 @@ export function createTheaterStage(hostEl, {
     }
     if (fxSet.has("fx_nature_alive")) {
       root.classList.add("fx-nature-alive");
-      spawnParticles(["🎵", "🌸"], 6, "is-float");
+      spawnParticles(["🎵", "🌸"], 7, "is-float");
     }
     if (fxSet.has("fx_hyperbole_pop")) {
       root.classList.add("fx-hyperbole");
@@ -378,7 +553,7 @@ export function createTheaterStage(hostEl, {
     if (fxSet.has("fx_dual_light")) root.classList.add("fx-dual-light");
     if (fxSet.has("fx_sensory_wave")) {
       root.classList.add("fx-sensory-wave");
-      spawnParticles(["〰️", "🌸", "♪"], 7, "is-float");
+      spawnParticles(["〰️", "🌸", "♪"], 8, "is-float");
     }
     if (fxSet.has("fx_cause_bulb")) {
       root.classList.add("fx-cause-bulb");
@@ -401,7 +576,6 @@ export function createTheaterStage(hostEl, {
       spawnParticles([], 16, "is-paper");
       spawnParticles(["✨", "⭐"], 5, "is-confetti");
     }
-    // 錯開修辭音效（最多 2 種主音效），絕不與開演鐘聲同時撞在一起
     sfxQueue.slice(0, 2).forEach((fn, i) => later(fn, i * 240));
   }
 
@@ -424,13 +598,53 @@ export function createTheaterStage(hostEl, {
       return;
     }
     const el = findPuppetEl(act.actor);
+    const curX = el ? (_actorPos.get(act.actor) ?? 50) : 50;
+
+    // ── Camera & Lighting commands (work even without a matching puppet) ──
+    if (act.cmd === "cam_zoom_in") {
+      const targetX = el ? (_actorPos.get(act.actor) ?? 50) : 50;
+      const pan = (50 - targetX) * 0.34;
+      applyCamera({ zoom: 1.22, x: pan, spotX: targetX });
+      theaterAudio.camMove();
+      return;
+    }
+    if (act.cmd === "cam_zoom_out") {
+      applyCamera({ zoom: 1.0, x: 0 });
+      theaterAudio.camMove();
+      return;
+    }
+    if (act.cmd === "cam_pan_left") {
+      applyCamera({ zoom: Math.max(_camState.zoom, 1.26), x: 9.5 });
+      theaterAudio.camMove();
+      return;
+    }
+    if (act.cmd === "cam_pan_right") {
+      applyCamera({ zoom: Math.max(_camState.zoom, 1.26), x: -9.5 });
+      theaterAudio.camMove();
+      return;
+    }
+    if (act.cmd === "cam_shake") {
+      root.classList.remove("fx-cam-shake");
+      void root.offsetWidth;
+      root.classList.add("fx-cam-shake");
+      theaterAudio.boom();
+      return;
+    }
+    if (act.cmd === "spotlight_actor") {
+      const sx = el ? (_actorPos.get(act.actor) ?? 50) : 50;
+      applyCamera({ spotX: sx });
+      root.classList.add("fx-spot-track");
+      theaterAudio.spotlight();
+      return;
+    }
+
     if (!el) return;
 
     if (act.cmd === "say") {
       actorsRow.querySelectorAll(".tt-th-puppet").forEach((p) => {
         p.classList.remove("is-speaking");
         const oldB = p.querySelector("[data-bubble]");
-        if (oldB && p !== el) { oldB.className = "tt-th-bubble hidden"; }
+        if (oldB && p !== el) oldB.className = "tt-th-bubble hidden";
       });
       el.classList.add("is-speaking");
       const b = el.querySelector("[data-bubble]");
@@ -443,12 +657,134 @@ export function createTheaterStage(hostEl, {
     }
     if (!THEATER_ACTION_IDS.has(act.cmd)) return;
 
-    // 清除前一個動作，防止多重 act-* 互相覆蓋或 exit 殘留隱形
+    // ── Projectiles & Sky Drops ──
+    if (act.cmd === "throw_prop") {
+      const propDef = THEATER_PROPS.find((pr) => pr.id === act.propId);
+      const tgtEl = act.target ? findPuppetEl(act.target) : null;
+      const toX = typeof act.toX === "number"
+        ? act.toX
+        : (tgtEl ? (_actorPos.get(act.target) ?? (curX < 50 ? 78 : 22)) : (curX < 50 ? 80 : 20));
+      clearPuppetActions(el);
+      void el.offsetWidth;
+      el.classList.add("act-throw");
+      launchProjectile({
+        icon: propDef?.icon || "🥐",
+        fromX: curX,
+        toX,
+        durMs: (act.dur || 0.72) * 1000,
+        onImpact: () => {
+          if (tgtEl && !_disposed) {
+            clearPuppetActions(tgtEl);
+            void tgtEl.offsetWidth;
+            tgtEl.classList.add("act-emo_surprise");
+          }
+        },
+      });
+      return;
+    }
+    if (act.cmd === "drop_prop") {
+      const propDef = THEATER_PROPS.find((pr) => pr.id === act.propId);
+      const dropX = typeof act.toX === "number" ? act.toX : curX;
+      dropPropFromSky({
+        icon: propDef?.icon || "📦",
+        x: dropX,
+        durMs: (act.dur || 0.65) * 1000,
+        onImpact: () => {
+          root.classList.remove("fx-cam-shake");
+          void root.offsetWidth;
+          root.classList.add("fx-cam-shake");
+        },
+      });
+      return;
+    }
+
+    // ── True horizontal staging & wings (enter/exit/dash/peek) ──
+    const slotIdx = Number(el.dataset.slot || 0);
+    const homeX = getDefaultSlotX(slotIdx, _renderedCast.length);
+    const dur = typeof act.dur === "number" ? act.dur : 0.78;
+
     clearPuppetActions(el);
     void el.offsetWidth;
-    el.classList.add(`act-${act.cmd}`);
 
+    if (act.cmd === "enter_left") {
+      const startX = typeof act.fromX === "number" ? act.fromX : -14;
+      const destX = typeof act.toX === "number" ? act.toX : Math.min(homeX, 42);
+      setActorX(el, act.actor, startX, 0);
+      el.style.opacity = "1";
+      void el.offsetWidth;
+      setActorX(el, act.actor, destX, dur);
+      el.classList.add("act-run-bounce");
+      spawnBurstAt(6, 76, "💨", 3);
+      theaterAudio.dash();
+      return;
+    }
+    if (act.cmd === "enter_right") {
+      const startX = typeof act.fromX === "number" ? act.fromX : 114;
+      const destX = typeof act.toX === "number" ? act.toX : Math.max(homeX, 58);
+      setActorX(el, act.actor, startX, 0);
+      el.style.opacity = "1";
+      void el.offsetWidth;
+      setActorX(el, act.actor, destX, dur);
+      el.classList.add("act-run-bounce");
+      spawnBurstAt(94, 76, "💨", 3);
+      theaterAudio.dash();
+      return;
+    }
+    if (act.cmd === "move_to") {
+      const destX = typeof act.toX === "number" ? act.toX : (curX < 50 ? curX + 18 : curX - 18);
+      setActorX(el, act.actor, Math.max(8, Math.min(92, destX)), dur);
+      el.classList.add("act-walk-bob");
+      return;
+    }
+    if (act.cmd === "dash_across") {
+      if (typeof act.fromX === "number") {
+        setActorX(el, act.actor, act.fromX, 0);
+        void el.offsetWidth;
+      }
+      const startPos = _actorPos.get(act.actor) ?? curX;
+      const destX = typeof act.toX === "number" ? act.toX : (startPos < 50 ? 86 : 14);
+      setActorX(el, act.actor, Math.max(-16, Math.min(116, destX)), Math.min(0.68, dur));
+      el.classList.add("act-dash");
+      spawnBurstAt(Math.max(4, Math.min(96, startPos)), 78, "💨", 4);
+      theaterAudio.dash();
+      return;
+    }
+    if (act.cmd === "peek") {
+      const sideRight = typeof act.fromX === "number" ? act.fromX > 50 : curX > 50;
+      const offX = typeof act.fromX === "number" ? act.fromX : (sideRight ? 114 : -14);
+      const peekX = typeof act.toX === "number" ? act.toX : (sideRight ? 91 : 9);
+      setActorX(el, act.actor, offX, 0);
+      void el.offsetWidth;
+      setActorX(el, act.actor, peekX, 0.52);
+      el.classList.add("act-peek");
+      theaterAudio.pop();
+      return;
+    }
+    if (act.cmd === "retreat") {
+      const destX = typeof act.toX === "number" ? act.toX : (curX < 50 ? Math.max(10, curX - 16) : Math.min(90, curX + 16));
+      setActorX(el, act.actor, destX, 0.48);
+      el.classList.add("act-retreat");
+      return;
+    }
+    if (act.cmd === "exit_left") {
+      setActorX(el, act.actor, -16, 0.65);
+      el.classList.add("act-dash", "is-offstage");
+      spawnBurstAt(Math.max(4, curX), 76, "💨", 3);
+      theaterAudio.whoosh();
+      return;
+    }
+    if (act.cmd === "exit") {
+      const destX = typeof act.toX === "number" ? act.toX : 116;
+      setActorX(el, act.actor, destX, 0.65);
+      el.classList.add("act-dash", "is-offstage");
+      spawnBurstAt(Math.min(96, curX), 76, "💨", 3);
+      theaterAudio.whoosh();
+      return;
+    }
+
+    el.classList.add(`act-${act.cmd}`);
     if (act.cmd === "jump") theaterAudio.jump();
+    else if (act.cmd === "fly_up") { spawnBurstAt(curX, 74, "✨", 5); theaterAudio.sparkle(); }
     else if (act.cmd === "wave") theaterAudio.wave();
     else if (act.cmd === "shiver") theaterAudio.shiver();
     else if (act.cmd === "spin") theaterAudio.sparkle();
@@ -478,14 +814,15 @@ export function createTheaterStage(hostEl, {
     }
   }
 
-  function showAudienceReaction(tier, isOriginal) {
+  // 舞台只顯示乾淨的觀眾拍手反應；「原創靈感星」已移至下方第幾幕那行整合顯示！
+  function showAudienceReaction(tier) {
     audBar.classList.remove("hidden");
     if (tier >= 3) {
-      audBar.innerHTML = `${isOriginal ? `<span class="tt-th-orig-star">✨ 原創靈感星</span>` : ""}<span>👏🎉 全場起立鼓掌歡呼！太精彩了！</span>`;
+      audBar.innerHTML = `<span>👏🎉 全場起立鼓掌歡呼！太精彩了！</span>`;
     } else if (tier === 2) {
-      audBar.innerHTML = `${isOriginal ? `<span class="tt-th-orig-star">✨ 原創靈感星</span>` : ""}<span>👏👏 觀眾拍手稱讚！再加點修辭就滿分啦！</span>`;
+      audBar.innerHTML = `<span>👏👏 觀眾拍手稱讚！再加點修辭就滿分啦！</span>`;
     } else {
-      audBar.innerHTML = `<span>🐾 小貓稀疏拍兩下⋯ 💤（加動作或形容詞，讓舞台亮起來！）</span>`;
+      audBar.innerHTML = `<span>🐾 小貓稀疏拍兩下⋯ 💤（加動作、運鏡或描寫讓舞台亮起來！）</span>`;
     }
     theaterAudio.applause(tier);
   }
@@ -499,10 +836,30 @@ export function createTheaterStage(hostEl, {
     _playing = true;
     _tier = scene.tier || scene.performanceTier || 1;
 
-    // 優先保留本幕實際出現的角色，不永久污染 _baseCast
-    const extraActors = (scene.actions || []).map((a) => a.actor).filter(Boolean);
-    const mergedCast = [...new Set([...extraActors, ..._baseCast])].slice(0, 4);
+    const extraActors = (scene.actions || []).flatMap((a) => [a.actor, a.target]).filter(Boolean);
+    const mergedCast = [...new Set([..._baseCast, ...extraActors])].slice(0, 4);
     if (mergedCast.join(",") !== _renderedCast.join(",")) renderPuppets(mergedCast);
+
+    // 若本幕含進場／偷看類移動指令，先預置在幕後翼區（跳過 drop_prop／運鏡等非移動指令避免瞬移穿幫！）
+    const STAGING_CMDS = new Set(["enter_left", "enter_right", "peek", "dash_across", "move_to", "exit", "exit_left", "retreat"]);
+    const firstMoveByActor = new Map();
+    const sortedActions = Array.isArray(scene.actions) ? [...scene.actions].sort((a, b) => (a.t || 0) - (b.t || 0)) : [];
+    for (const a of sortedActions) {
+      if (a.actor && STAGING_CMDS.has(a.cmd) && !firstMoveByActor.has(a.actor)) {
+        firstMoveByActor.set(a.actor, a);
+      }
+    }
+    for (const [aid, actObj] of firstMoveByActor.entries()) {
+      const pEl = findPuppetEl(aid);
+      if (!pEl) continue;
+      if (typeof actObj.fromX === "number") setActorX(pEl, aid, actObj.fromX, 0);
+      else if (actObj.cmd === "enter_left") setActorX(pEl, aid, -14, 0);
+      else if (actObj.cmd === "enter_right") setActorX(pEl, aid, 114, 0);
+      else if (actObj.cmd === "peek") {
+        const cur = _actorPos.get(aid) ?? 50;
+        setActorX(pEl, aid, cur > 50 ? 114 : -14, 0);
+      }
+    }
 
     syncStatus(caption);
     capEl.textContent = caption || (scene.text ? `「${scene.text.slice(0, 46)}${scene.text.length > 46 ? "…" : ""}」` : "");
@@ -513,40 +870,36 @@ export function createTheaterStage(hostEl, {
 
     const rhetIds = [...(scene.detectedRhetoric || []), ...(scene.detectedPatterns || [])];
     if (_tier >= 2 || rhetIds.length) {
-      // 等開演鐘聲與幕簾拉開後再觸發修辭特效音效（避免 280ms 音效撞車）
       later(() => triggerRhetoricFx(rhetIds, scene.stageFx || []), 680);
     }
 
-    const actions = Array.isArray(scene.actions) ? [...scene.actions].sort((a, b) => (a.t || 0) - (b.t || 0)) : [];
     let endActionMs = 2000;
-    for (const act of actions) {
-      const ms = Math.round(450 + Math.max(0, Number(act.t || 0)) * MS_PER_SEC);
-      let holdMs = 1400;
+    for (const act of sortedActions) {
+      const ms = Math.round(400 + Math.max(0, Number(act.t || 0)) * MS_PER_SEC);
+      let holdMs = 1200;
       if (act.cmd === "say" || act.cmd === "narrate") {
-        // 依字數動態延長停留，讓國小 1–3 年級能輕鬆讀完台詞！
-        holdMs = Math.min(5500, 1800 + String(act.text || "").length * 120);
+        holdMs = Math.min(5400, 1750 + String(act.text || "").length * 115);
+      } else if (act.cmd === "throw_prop" || act.cmd === "drop_prop") {
+        holdMs = 1150;
       }
       endActionMs = Math.max(endActionMs, ms + holdMs);
       later(() => runAction(act), ms);
     }
 
-    const isOriginal = typeof scene.originalEligible === "boolean"
-      ? scene.originalEligible
-      : (_tier >= 2 && !scene.usedSample);
-    later(() => showAudienceReaction(_tier, isOriginal), endActionMs);
+    later(() => {
+      applyCamera({ x: 0, zoom: 1 });
+      root.classList.remove("fx-spot-track");
+      showAudienceReaction(_tier);
+    }, endActionMs);
     later(() => {
       _playing = false;
       onComplete?.();
-    }, endActionMs + 1900);
+    }, endActionMs + 1850);
   }
 
   function playScript(script, { onSceneChange = null, onComplete = null } = {}) {
     if (_disposed) return;
-    if (!script?.scenes?.length) {
-      stop();
-      onComplete?.();
-      return;
-    }
+    if (!script?.scenes?.length) { stop(); onComplete?.(); return; }
     const validScenes = script.scenes.filter(Boolean);
     if (!validScenes.length) { stop(); onComplete?.(); return; }
     clearTimers();
@@ -570,24 +923,19 @@ export function createTheaterStage(hostEl, {
       const idxNow = _scriptIdx;
       onSceneChange?.(idxNow, sc);
       _scriptIdx += 1;
-      const startThisScene = () => {
-        playScene(sc, {
-          caption: `第 ${idxNow + 1}/${_scriptQueue.length} 幕`,
-          fromScript: true,
-          onComplete: () => {
-            if (_scriptIdx < _scriptQueue.length) {
-              // 切幕先拉合紅幕再開啟下一幕！
-              root.classList.remove("is-curtain-open");
-              later(step, 520);
-            } else {
-              _playing = false;
-              onComplete?.();
-            }
-          },
-        });
-      };
-      if (idxNow === 0) startThisScene();
-      else startThisScene();
+      playScene(sc, {
+        caption: `第 ${idxNow + 1}/${_scriptQueue.length} 幕`,
+        fromScript: true,
+        onComplete: () => {
+          if (_scriptIdx < _scriptQueue.length) {
+            root.classList.remove("is-curtain-open");
+            later(step, 500);
+          } else {
+            _playing = false;
+            onComplete?.();
+          }
+        },
+      });
     };
     step();
   }

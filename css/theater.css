@@ -98,7 +98,7 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-scene-act:disabled { opacity: 0.45; cursor: not-allowed; }
 .tt-th-theme-bar { padding: 4px 10px; border-radius: 10px; background: #eef7f2; border: 1.5px solid rgba(47,107,83,0.3); flex-shrink: 0; }
 
-/* === GRAND 2.5D Horizontal Paper Puppet Stage (HERO proportion: 43% of modal height!) === */
+/* === GRAND Cinetic 2.5D Horizontal Paper Puppet Stage (Multi-Layer Parallax + Camera Rig!) === */
 .tt-th-stage-host { width: 100%; flex-shrink: 0; }
 .tt-th-stage-box {
   position: relative; width: 100%;
@@ -108,37 +108,81 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   box-shadow: 0 8px 24px rgba(45,22,20,0.26), inset 0 0 28px rgba(0,0,0,0.16);
   display: flex; flex-direction: column; justify-content: flex-end;
   transition: border-color 0.35s ease, box-shadow 0.35s ease;
+  --cam-x: 0%;
+  --cam-zoom: 1;
+  --spot-x: 50%;
 }
 .tt-th-stage-box.is-tier-3 {
   border-color: #e5b84b;
   box-shadow: 0 0 0 2px #ffe28a, 0 0 24px rgba(242, 194, 76, 0.55), 0 10px 26px rgba(45, 22, 20, 0.3);
 }
+.tt-th-cam-world {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  transform-origin: 50% 44%;
+  transform: scale(var(--cam-zoom, 1)) translateX(var(--cam-x, 0%));
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.tt-th-stage-box.fx-cam-shake { animation: thStageShake 0.42s ease; }
 
 .tt-th-sky { position: absolute; inset: 0; z-index: 0; transition: filter 0.35s ease; }
 .tt-th-stage-box.is-tier-1 .tt-th-sky,
 .tt-th-stage-box.is-tier-1 .tt-th-hills,
 .tt-th-stage-box.is-tier-1 .tt-th-hills-back,
-.tt-th-stage-box.is-tier-1 .tt-th-floor { filter: saturate(0.55) brightness(0.9); }
+.tt-th-stage-box.is-tier-1 .tt-th-far-scenery,
+.tt-th-stage-box.is-tier-1 .tt-th-near-scenery,
+.tt-th-stage-box.is-tier-1 .tt-th-floor { filter: saturate(0.62) brightness(0.92); }
 .tt-th-stage-box.is-tier-2 .tt-th-sky { filter: saturate(1.06) brightness(1.02); }
 .tt-th-stage-box.is-tier-3 .tt-th-sky { filter: saturate(1.14) brightness(1.06); }
 
-.tt-th-celestial { position: absolute; top: 50px; left: 48px; font-size: 1.75rem; z-index: 1; transition: transform 0.3s ease; }
+.tt-th-celestial { position: absolute; top: 44px; left: 52px; font-size: 1.75rem; z-index: 1; transition: transform 0.3s ease; }
 .tt-th-cloud { position: absolute; font-size: 1.45rem; opacity: 0.78; z-index: 1; animation: thCloudDrift 16s ease-in-out infinite alternate; }
-.tt-th-cloud.c1 { top: 52px; left: 26%; }
-.tt-th-cloud.c2 { top: 58px; right: 24%; animation-delay: -6s; }
+.tt-th-cloud.c1 { top: 46px; left: 22%; }
+.tt-th-cloud.c2 { top: 56px; right: 24%; animation-delay: -6s; }
+.tt-th-cloud.c3 { top: 42px; left: 58%; font-size: 1.15rem; opacity: 0.62; animation-delay: -11s; }
 .tt-th-stage-box[data-mood="warm"] .tt-th-cloud { display: none; }
 .tt-th-stage-box[data-mood="night"] .tt-th-cloud { opacity: 0.25; filter: saturate(0.4) brightness(0.8); }
-.tt-th-stars { position: absolute; top: 48px; left: 0; right: 0; text-align: center; font-size: 0.85rem; letter-spacing: 2.2em; color: #fff6c9; opacity: 0; pointer-events: none; }
+.tt-th-stars { position: absolute; top: 46px; left: 0; right: 0; text-align: center; font-size: 0.85rem; letter-spacing: 2.2em; color: #fff6c9; opacity: 0; pointer-events: none; }
 .tt-th-stage-box[data-mood="night"] .tt-th-stars { opacity: 0.85; animation: thTwinkle 2.4s ease-in-out infinite alternate; }
 
-.tt-th-hills-back { position: absolute; left: -8%; right: -8%; bottom: 44px; height: 50%; border-radius: 50% 50% 0 0 / 55% 55% 0 0; box-shadow: inset 0 4px 0 rgba(255,252,240,0.35), 0 -3px 10px rgba(0,0,0,0.14); z-index: 1; }
-.tt-th-hills { position: absolute; left: 0; right: 0; bottom: 38px; height: 42%; border-radius: 50% 50% 0 0 / 60% 60% 0 0; box-shadow: inset 0 3px 0 rgba(255,252,240,0.42), 0 -4px 12px rgba(0,0,0,0.16); z-index: 1; }
+.tt-th-far-scenery {
+  position: absolute; left: -6%; right: -6%; bottom: 42px; height: 68%; z-index: 1; pointer-events: none;
+  transform: translateX(calc(var(--cam-x, 0%) * -0.45));
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tt-th-stage-box[data-bg="classroom"] .tt-th-far-scenery { height: 92%; bottom: 38px; left: 0; right: 0; transform: none; }
+.tt-th-near-scenery {
+  position: absolute; left: -5%; right: -5%; bottom: 36px; height: 34%; z-index: 2; pointer-events: none;
+  transform: translateX(calc(var(--cam-x, 0%) * 0.18));
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 -2px 4px rgba(32,20,10,0.12));
+}
+.tt-th-scenery-svg { width: 100%; height: 100%; display: block; }
+.tt-th-paper-grain {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0.14;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(110,88,62,0.10) 0 1px, transparent 1px 4px),
+    radial-gradient(rgba(90,70,48,0.16) 0.6px, transparent 0.8px);
+  background-size: 100% 4px, 14px 14px;
+  mix-blend-mode: multiply;
+}
 
-.tt-th-light-rig { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.tt-th-hills-back { position: absolute; left: -8%; right: -8%; bottom: 44px; height: 36%; border-radius: 50% 50% 0 0 / 55% 55% 0 0; opacity: 0.42; z-index: 0; }
+.tt-th-hills { position: absolute; left: -4%; right: -4%; bottom: 38px; height: 22%; border-radius: 50% 50% 0 0 / 60% 60% 0 0; opacity: 0.55; z-index: 1; }
+
+.tt-th-light-rig { position: absolute; inset: 0; pointer-events: none; z-index: 7; }
 .tt-th-spot { position: absolute; top: 0; bottom: 0; width: 42%; background: radial-gradient(ellipse at 50% 0%, rgba(255,242,184,0.56) 0%, rgba(255,232,148,0.14) 60%, transparent 80%); opacity: 0; transition: opacity 0.35s ease; }
 .tt-th-spot.main { left: 29%; }
 .tt-th-spot.left { left: 2%; }
 .tt-th-spot.right { right: 2%; }
+.tt-th-spot.track {
+  left: var(--spot-x, 50%); transform: translateX(-50%); width: 34%;
+  background: radial-gradient(ellipse at 50% 6%, rgba(255,247,196,0.72) 0%, rgba(255,232,148,0.20) 56%, transparent 78%);
+  transition: left 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+}
+.tt-th-stage-box.fx-spot-track .tt-th-spot.track { opacity: 1; }
+.tt-th-stage-box.fx-spot-track .tt-th-vignette { opacity: 0.85; }
 .tt-th-stage-box.is-tier-2 .tt-th-spot.main { opacity: 0.45; }
 .tt-th-stage-box.is-tier-3 .tt-th-spot.main { opacity: 1; }
 .tt-th-stage-box.is-tier-3 .tt-th-spot.left,
@@ -165,13 +209,24 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-stage-box.fx-hyperbole { animation: thStageShake 0.45s ease; }
 .tt-th-stage-box.fx-turn-flip { animation: thTurnFlash 0.6s ease; }
 
-.tt-th-fx-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+.tt-th-fx-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 8; }
+.tt-th-proj-layer { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 9; }
+.tt-th-projectile {
+  position: absolute; font-size: clamp(1.7rem, 4.4dvh, 2.5rem); line-height: 1;
+  filter: drop-shadow(0 0 3px #fffdf5) drop-shadow(0 6px 8px rgba(32,18,10,0.34));
+  will-change: left, bottom, transform; pointer-events: none;
+}
+.tt-th-burst {
+  position: absolute; font-size: 1.05rem; pointer-events: none;
+  animation: thBurstOut 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
 .tt-th-particle { position: absolute; top: -12px; font-size: 1.15rem; animation: thConfettiFall 2.2s ease-in forwards; }
 .tt-th-particle.is-float { top: 64%; animation: thFloatParticle 2.1s ease-out forwards; }
 .tt-th-particle.is-paper { width: 10px; height: 6px; border-radius: 1.5px; box-shadow: 0 1px 2px rgba(0,0,0,0.18); }
 
 /* Placed Draggable Stage Props & Wardrobe Cutouts */
-.tt-th-props-layer { position: absolute; left: 26px; right: 26px; bottom: 34px; top: 32px; pointer-events: none; z-index: 4; }
+.tt-th-props-layer { position: absolute; left: 20px; right: 20px; bottom: 34px; top: 26px; pointer-events: none; z-index: 4; }
+.tt-th-stage-prop svg { width: 100%; height: 100%; display: block; pointer-events: none; }
   .tt-th-stage-prop {
   position: absolute; bottom: 4px; transform: translateX(-50%);
   width: clamp(58px, 10dvh, 88px); height: clamp(58px, 10dvh, 88px);
@@ -256,17 +311,28 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-stage-prop:hover .tt-th-sprop-del,
 .tt-th-stage-prop.is-dragging .tt-th-sprop-del { opacity: 1; }
 
-/* REAL DIE-CUT TRANSPARENT TOWN CUTOUT PUPPETS (zero square card chrome!) */
-.tt-th-actors-row { position: absolute; left: 42px; right: 42px; bottom: 36px; display: flex; align-items: flex-end; justify-content: space-around; gap: 10px; z-index: 6; pointer-events: none; perspective: 600px; }
-.tt-th-puppet { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; max-width: 24%; filter: drop-shadow(0 7px 7px rgba(30,18,10,0.28)); }
+/* REAL DIE-CUT TRANSPARENT TOWN CUTOUT PUPPETS (True X-axis staging + facing flip + offscreen wings!) */
+.tt-th-actors-row { position: absolute; left: 0; right: 0; bottom: 36px; height: 58%; z-index: 6; pointer-events: none; perspective: 600px; }
+.tt-th-puppet {
+  position: absolute; bottom: 0; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 0; width: clamp(92px, 16.5dvh, 142px);
+  filter: drop-shadow(0 7px 7px rgba(30,18,10,0.28));
+  will-change: left, transform;
+}
 .tt-th-puppet.is-speaking { z-index: 12; }
+.tt-th-puppet.is-offstage { opacity: 0; }
 .tt-th-puppet-ava {
   width: clamp(86px, 16dvh, 134px); height: clamp(94px, 17.5dvh, 148px);
   background: transparent; border: none; border-radius: 0;
   display: flex; align-items: flex-end; justify-content: center;
   font-size: clamp(2.8rem, 6dvh, 4.2rem); overflow: visible; position: relative; flex-shrink: 0;
+  transform: scaleX(var(--aflip, 1));
+  transition: transform 0.22s ease;
   filter: drop-shadow(0 0 2px #fffdf5) drop-shadow(0 0 1.5px #fffdf5);
 }
+.tt-th-puppet.is-edge-left .tt-th-bubble { left: 10%; --pop-tx: -8%; text-align: left; }
+.tt-th-puppet.is-edge-right .tt-th-bubble { left: auto; right: 10%; --pop-tx: 8%; text-align: right; }
 .tt-th-puppet-ava img, .tt-th-puppet-ava svg, .tt-th-actor-mini img, .tt-th-actor-mini svg { width: 100%; height: 100%; object-fit: contain; display: block; }
 .tt-th-real-cutout { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
 .tt-th-wb-cell { width: 100%; height: 100%; display: block; background-size: 400% 400%; background-repeat: no-repeat; pointer-events: none; }
@@ -285,8 +351,6 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   box-shadow: 0 4px 10px rgba(0,0,0,0.18); white-space: normal; text-align: center; z-index: 15;
   animation: thPopInBubble 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
-.tt-th-puppet.is-slot-first .tt-th-bubble { left: 0; --pop-tx: 0%; text-align: left; }
-.tt-th-puppet.is-slot-last .tt-th-bubble { left: auto; right: 0; --pop-tx: 0%; text-align: right; }
 .tt-th-bubble.is-shout { background: #fff3d1; border: 2.5px solid #c94638; --pop-scale: 1.05; }
 .tt-th-bubble.is-whisper { background: rgba(242,248,255,0.95); border: 2px dashed #5d7b99; font-size: 0.71rem; }
 .tt-th-bubble.hidden { display: none !important; }
@@ -295,7 +359,21 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-prop { position: absolute; right: -16px; top: 16px; font-size: 1.4rem; filter: drop-shadow(0 3px 4px rgba(0,0,0,0.25)); animation: thPopInScale 0.3s ease both; z-index: 9; }
 .tt-th-prop.hidden { display: none !important; }
 
-.tt-th-floor { position: relative; min-height: 40px; padding: 3px 34px; border-top: 2.5px solid rgba(90,62,36,0.35); z-index: 7; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.tt-th-floor { position: relative; min-height: 40px; padding: 3px 34px; border-top: 2.5px solid rgba(90,62,36,0.35); z-index: 7; display: flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; }
+.tt-th-floor-tex {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0.42;
+  background-image: repeating-linear-gradient(90deg, rgba(96,74,50,0.16) 0 2px, transparent 2px 34px),
+                    repeating-linear-gradient(0deg, rgba(96,74,50,0.12) 0 2px, transparent 2px 14px);
+}
+.tt-th-stage-box[data-bg="classroom"] .tt-th-floor-tex,
+.tt-th-stage-box[data-bg="harbor"] .tt-th-floor-tex {
+  background-image: repeating-linear-gradient(90deg, rgba(72,46,24,0.22) 0 2px, transparent 2px 58px);
+}
+.tt-th-stage-box[data-bg="eco"] .tt-th-floor-tex,
+.tt-th-stage-box[data-bg="night_forest"] .tt-th-floor-tex {
+  background-image: radial-gradient(rgba(62,92,48,0.22) 1.5px, transparent 2px);
+  background-size: 22px 16px;
+}
 .tt-th-footlights { position: absolute; top: -5px; left: 50%; transform: translateX(-50%); display: flex; gap: 38px; pointer-events: none; }
 .tt-th-footlights span { width: 10px; height: 6px; border-radius: 50% 50% 2px 2px; background: #ffe08a; box-shadow: 0 0 8px rgba(255,214,102,0.7); opacity: 0.25; }
 .tt-th-stage-box.is-tier-2 .tt-th-footlights span { opacity: 0.85; }
@@ -456,12 +534,15 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 
 .tt-th-foot { padding: 6px 14px; background: rgba(235,225,206,0.82); border-top: 1px solid rgba(154,128,96,0.3); font-size: 0.76rem; font-weight: 700; color: #524336; flex-shrink: 0; }
 
-/* 16 Action Keyframes */
-.tt-th-puppet.act-enter_left { animation: thEnterL 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.tt-th-puppet.act-enter_right { animation: thEnterR 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.tt-th-puppet.act-move_to { animation: thMoveTo 0.75s ease both; }
-.tt-th-puppet.act-retreat { animation: thRetreat 0.65s ease both; }
-.tt-th-puppet.act-exit { animation: thExit 0.85s ease forwards; }
+/* Cinetic Action & Staging Keyframes */
+.tt-th-puppet.act-run-bounce { animation: thRunBounce 0.24s ease-in-out 3; }
+.tt-th-puppet.act-walk-bob { animation: thWalkBob 0.34s ease-in-out 2; }
+.tt-th-puppet.act-dash { animation: thDashLean 0.6s ease both; }
+.tt-th-puppet.act-peek { animation: thPeekTilt 0.65s ease both; }
+.tt-th-puppet.act-throw { animation: thThrowWind 0.55s cubic-bezier(0.3, 1.35, 0.5, 1) both; }
+.tt-th-puppet.act-fly_up { animation: thFlyUp 1.15s cubic-bezier(0.25, 0.9, 0.35, 1) both; }
+.tt-th-puppet.act-move_to { animation: thWalkBob 0.34s ease-in-out 2; }
+.tt-th-puppet.act-retreat { animation: thRetreat 0.55s ease both; }
 .tt-th-puppet.act-jump { animation: thJump 0.65s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
 .tt-th-puppet.act-wave { animation: thWave 0.7s ease-in-out 2; }
 .tt-th-puppet.act-bow { animation: thBow 0.8s ease both; }
@@ -476,6 +557,13 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-stage-box.is-tier-1 .tt-th-puppet.act-jump,
 .tt-th-stage-box.is-tier-1 .tt-th-puppet.act-spin { animation-duration: 0.45s; filter: saturate(0.7) drop-shadow(0 5px 5px rgba(0,0,0,0.18)); }
 
+@keyframes thRunBounce { 0%,100%{transform:translateX(-50%) translateY(0) rotate(0)} 50%{transform:translateX(-50%) translateY(-10px) rotate(4deg)} }
+@keyframes thWalkBob { 0%,100%{transform:translateX(-50%) translateY(0)} 50%{transform:translateX(-50%) translateY(-6px)} }
+@keyframes thDashLean { 0%{transform:translateX(-50%) skewX(0)} 25%{transform:translateX(-50%) skewX(-12deg) translateY(-8px)} 80%{transform:translateX(-50%) skewX(-6deg) translateY(-2px)} 100%{transform:translateX(-50%) skewX(0)} }
+@keyframes thPeekTilt { 0%{transform:translateX(-50%) rotate(0)} 45%{transform:translateX(-50%) rotate(16deg) translateY(-4px)} 100%{transform:translateX(-50%) rotate(8deg)} }
+@keyframes thThrowWind { 0%{transform:translateX(-50%) rotate(0)} 28%{transform:translateX(-50%) rotate(-16deg) translateY(-4px)} 62%{transform:translateX(-50%) rotate(14deg) translateY(-10px)} 100%{transform:translateX(-50%) rotate(0)} }
+@keyframes thFlyUp { 0%{transform:translateX(-50%) translateY(0) scale(1)} 40%{transform:translateX(-50%) translateY(-58px) rotate(-6deg) scale(1.06)} 75%{transform:translateX(-50%) translateY(-44px) rotate(5deg)} 100%{transform:translateX(-50%) translateY(0) scale(1)} }
+@keyframes thBurstOut { 0%{transform:translate(-50%,-50%) scale(0.5);opacity:1} 100%{transform:translate(calc(-50% + var(--bx,0px)), calc(-50% + var(--by,-18px))) scale(1.2);opacity:0} }
 @keyframes thCloudDrift { from { transform: translateX(-14px); } to { transform: translateX(18px); } }
 @keyframes thTwinkle { from { opacity: 0.45; } to { opacity: 1; } }
 @keyframes thSway { from { transform: rotate(-10deg) scale(1); } to { transform: rotate(10deg) scale(1.08); } }
@@ -489,20 +577,20 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 @keyframes thFloatUp { from { opacity: 0; transform: translateY(10px) scale(0.8); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes thConfettiFall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(270px) rotate(380deg); opacity: 0.1; } }
 @keyframes thFloatParticle { 0% { transform: translateY(0) scale(0.8); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-130px) scale(1.15); opacity: 0; } }
-@keyframes thEnterL { from { transform: translateX(-90px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-@keyframes thEnterR { from { transform: translateX(90px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-@keyframes thMoveTo { 0% { transform: translateX(0); } 55% { transform: translateX(28px); } 100% { transform: translateX(18px); } }
-@keyframes thRetreat { 0% { transform: translateX(0); } 100% { transform: translateX(-28px) rotate(-6deg); } }
-@keyframes thExit { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100px); opacity: 0; } }
-@keyframes thJump { 0%,100%{transform:translateY(0) scaleY(1)} 40%{transform:translateY(-28px) scaleY(1.08)} 75%{transform:translateY(0) scaleY(0.92)} }
-@keyframes thWave { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-10deg)} 75%{transform:rotate(10deg)} }
-@keyframes thBow { 0%,100%{transform:rotate(0)} 45%{transform:rotate(18deg) translateY(4px)} }
-@keyframes thNod { 0%,100%{transform:translateY(0)} 50%{transform:translateY(8px)} }
-@keyframes thShiver { 0%,100%{transform:translateX(0)} 50%{transform:translateX(5px)} }
-@keyframes thSpin { from { transform: rotateY(0deg) translateY(0); } 50% { transform: rotateY(180deg) translateY(-14px); } to { transform: rotateY(360deg) translateY(0); } }
-@keyframes thSadDrop { 0% { transform: translateY(0); } 60% { transform: translateY(8px) rotate(-5deg); } 100% { transform: translateY(5px); } }
-@keyframes thSurprise { 0% { transform: scale(1); } 40% { transform: scale(1.16) translateY(-12px); } 100% { transform: scale(1); } }
-@keyframes thPresent { 0%,100%{transform:translateY(0) scale(1)} 45%{transform:translateY(-10px) scale(1.08)} }
+@keyframes thEnterL { from { transform: translateX(-110%) } to { transform: translateX(-50%) } }
+@keyframes thEnterR { from { transform: translateX(10%) } to { transform: translateX(-50%) } }
+@keyframes thMoveTo { 0%,100%{transform:translateX(-50%)} }
+@keyframes thRetreat { 0%{transform:translateX(-50%) rotate(0)} 50%{transform:translateX(-50%) rotate(-8deg)} 100%{transform:translateX(-50%) rotate(0)} }
+@keyframes thExit { from { opacity: 1; } to { opacity: 0; } }
+@keyframes thJump { 0%,100%{transform:translateX(-50%) translateY(0) scaleY(1)} 40%{transform:translateX(-50%) translateY(-28px) scaleY(1.08)} 75%{transform:translateX(-50%) translateY(0) scaleY(0.92)} }
+@keyframes thWave { 0%,100%{transform:translateX(-50%) rotate(0)} 25%{transform:translateX(-50%) rotate(-10deg)} 75%{transform:translateX(-50%) rotate(10deg)} }
+@keyframes thBow { 0%,100%{transform:translateX(-50%) rotate(0)} 45%{transform:translateX(-50%) rotate(18deg) translateY(4px)} }
+@keyframes thNod { 0%,100%{transform:translateX(-50%) translateY(0)} 50%{transform:translateX(-50%) translateY(8px)} }
+@keyframes thShiver { 0%,100%{transform:translateX(-50%)} 50%{transform:translateX(calc(-50% + 5px))} }
+@keyframes thSpin { from { transform: scaleX(var(--aflip,1)) rotateY(0deg) translateY(0); } 50% { transform: scaleX(var(--aflip,1)) rotateY(180deg) translateY(-14px); } to { transform: scaleX(var(--aflip,1)) rotateY(360deg) translateY(0); } }
+@keyframes thSadDrop { 0% { transform: translateX(-50%) translateY(0); } 60% { transform: translateX(-50%) translateY(8px) rotate(-5deg); } 100% { transform: translateX(-50%) translateY(5px); } }
+@keyframes thSurprise { 0% { transform: translateX(-50%) scale(1); } 40% { transform: translateX(-50%) scale(1.16) translateY(-14px); } 100% { transform: translateX(-50%) scale(1); } }
+@keyframes thPresent { 0%,100%{transform:translateX(-50%) translateY(0) scale(1)} 45%{transform:translateX(-50%) translateY(-10px) scale(1.08)} }
 
 /* Mobile Portrait */
 @media (max-width: 760px) {

@@ -141,13 +141,18 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
   const props = detectProps(text);
   const dialogue = extractDialogue(text);
 
-  // 偵測 16 動作
-  const matchedActionDefs = [];
+  // 偵測 28 動作／運鏡／投擲指令（依文字出現先後順序排列，避免先退場再丟道具；命中 exit_left 時略過 exit）
+  const matchedWithPos = [];
   for (const act of THEATER_ACTIONS) {
-    if (act.regex && act.regex.test(text)) {
-      matchedActionDefs.push(act);
-    }
+    if (!act.regex) continue;
+    const m = text.match(act.regex);
+    if (m) matchedWithPos.push({ act, idx: m.index ?? 0 });
   }
+  const hasExitLeft = matchedWithPos.some((x) => x.act.id === "exit_left");
+  const matchedActionDefs = matchedWithPos
+    .filter((x) => !(hasExitLeft && x.act.id === "exit"))
+    .sort((a, b) => a.idx - b.idx)
+    .map((x) => x.act);
 
   // 偵測 18 修辭與句型
   const detectedRhetoric = [];
@@ -164,21 +169,32 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
     }
   }
 
-  // 編排簡易時間軸
+  // 編排 Cinetic 動態時間軸（含運鏡、跨台走位、投擲目標與道具配對）
   const actions = [];
   let t = 0.0;
-  const maxBodyActions = matchedActionDefs.slice(0, 4);
+  const maxBodyActions = matchedActionDefs.slice(0, 6);
   if (!maxBodyActions.length && !dialogue) {
     actions.push({ t: 0.0, actor: mainActor, cmd: "enter_left", note: "登場" });
     t += 0.9;
   } else {
     for (let i = 0; i < maxBodyActions.length; i++) {
       const act = maxBodyActions[i];
-      const actor = (act.id === "enter_right" && actors[1]) ? actors[1] : mainActor;
+      let actor = mainActor;
+      if (act.id === "enter_right" && actors[1]) actor = actors[1];
+      else if (act.id === "retreat" && actors[1] && i > 0) actor = actors[1];
       const entry = { t: Number(t.toFixed(2)), actor, cmd: act.id, note: act.name };
-      if (act.id === "prop_spotlight" && props[0]) entry.propId = props[0];
+      if ((act.id === "prop_spotlight" || act.id === "throw_prop" || act.id === "drop_prop") && props[0]) {
+        entry.propId = props[0];
+      }
+      if (act.id === "throw_prop") {
+        const tgt = actors.find((id) => id !== actor) || castIds.find((id) => id !== actor) || "";
+        if (tgt) entry.target = tgt;
+      }
       actions.push(entry);
-      t += act.category === "move" ? 0.85 : 0.65;
+      if (act.category === "camera") t += 0.55;
+      else if (act.id === "throw_prop" || act.id === "drop_prop") t += 0.78;
+      else if (act.category === "move") t += 0.85;
+      else t += 0.65;
     }
   }
   if (dialogue) {
@@ -191,12 +207,12 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
     });
   }
 
-  // 想像動作友善替代說明（例如「騎恐龍飛上火星」）
+    // 想像動作友善替代說明（例如「騎恐龍飛上火星」）
   const adaptedNotes = [];
   if (/飛上|外太空|火星|飛碟|太空|騎.*龍|變身/.test(text)) {
-    adaptedNotes.push("想像力超棒！舞台先用「跳躍＋星光特效」幫你演出飛翔的感覺喔！");
+    adaptedNotes.push("想像力超棒！舞台先用「飛天浮起＋星光特效」幫你演出飛翔的感覺喔！");
     if (!stageFx.includes("fx_sparkle")) stageFx.push("fx_sparkle");
-    if (!actions.some((a) => a.cmd === "jump")) actions.push({ t: 0.2, actor: mainActor, cmd: "jump", note: "飛躍替代" });
+    if (!actions.some((a) => a.cmd === "fly_up" || a.cmd === "jump")) actions.push({ t: 0.2, actor: mainActor, cmd: "fly_up", note: "飛天演出" });
   }
 
   // 公平評分：中／英文分流計算（修復英文模式本地最高僅 7 分的天花板 bug！）
@@ -298,11 +314,11 @@ export function sanitizeCoachResult(raw, { castIds = [], lang = "zh", text = "",
   const safeTier = (Number.isInteger(rawTier) && rawTier >= 1 && rawTier <= 3) ? rawTier : 1;
 
   const safeActions = (Array.isArray(raw.actions) ? raw.actions : [])
-    .slice(0, 12)
+    .slice(0, 18)
     .map((item, idx) => {
       if (!item || typeof item !== "object") return null;
       const actor = actorSet.has(item.actor) ? item.actor : fallbackActor;
-      const tVal = (typeof item.t === "number" && Number.isFinite(item.t)) ? Math.max(0, Math.min(20, item.t)) : idx * 0.7;
+      const tVal = (typeof item.t === "number" && Number.isFinite(item.t)) ? Math.max(0, Math.min(25, item.t)) : idx * 0.7;
       if (item.cmd === "say" || item.cmd === "narrate") {
         const line = String(item.text || "").trim().slice(0, 90);
         if (!line) return null;
@@ -313,6 +329,10 @@ export function sanitizeCoachResult(raw, { castIds = [], lang = "zh", text = "",
       const out = { t: tVal, actor, cmd: item.cmd };
       if (item.note) out.note = String(item.note).slice(0, 24);
       if (item.propId && THEATER_PROPS.some((p) => p.id === item.propId)) out.propId = item.propId;
+      if (item.target && actorSet.has(item.target)) out.target = item.target;
+      if (typeof item.toX === "number" && Number.isFinite(item.toX)) out.toX = Math.max(-25, Math.min(125, Math.round(item.toX)));
+      if (typeof item.fromX === "number" && Number.isFinite(item.fromX)) out.fromX = Math.max(-25, Math.min(125, Math.round(item.fromX)));
+      if (typeof item.dur === "number" && Number.isFinite(item.dur)) out.dur = Math.max(0.25, Math.min(4.0, Number(item.dur.toFixed(2))));
       return out;
     })
     .filter(Boolean)

@@ -334,3 +334,240 @@ export function renderActorPortraitHtml(actor, { mini = false, labelled = false 
   }
   return `<span ${hideAttr}>${esc(a.emoji)}</span>`;
 }
+
+// === 手作紙雕造景 SVG 庫（花草樹木、街燈長椅、拱橋、教室家具，供五感摹寫與運鏡層次） ===
+export function renderScenicPropHtml(svgKey, label = "") {
+  const k = String(svgKey || "");
+  const a = `viewBox="0 0 100 100" role="img" aria-label="${esc(label || k)}"`;
+  switch (k) {
+    case "tree_sakura":
+      return `<svg ${a}>
+        <path d="M44 96 L46 58 Q40 48 34 42 L39 39 Q46 46 50 52 Q54 46 62 39 L66 43 Q58 50 54 58 L57 96 Z" fill="#7d563c" stroke="#3b281c" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M22 48 Q12 36 24 26 Q28 12 46 14 Q60 6 72 18 Q88 22 82 40 Q88 52 72 56 Q56 64 38 58 Q22 60 22 48 Z" fill="#f3b8c6" stroke="#8a4b5c" stroke-width="2"/>
+        <circle cx="36" cy="30" r="14" fill="#fbd2dc"/>
+        <circle cx="62" cy="28" r="13" fill="#f8c2d0"/>
+        <circle cx="50" cy="42" r="12" fill="#ffe2e9"/>
+        <circle cx="28" cy="42" r="9" fill="#f6bfd0"/>
+        <circle cx="72" cy="40" r="9" fill="#f7c6d4"/>
+        <circle cx="42" cy="22" r="2.2" fill="#fff5f7"/><circle cx="64" cy="21" r="2" fill="#fff5f7"/>
+        <ellipse cx="22" cy="68" rx="3" ry="1.8" transform="rotate(-24 22 68)" fill="#f8bccb"/>
+        <ellipse cx="78" cy="62" rx="2.8" ry="1.6" transform="rotate(30 78 62)" fill="#fbd0db"/>
+      </svg>`;
+    case "tree_oak":
+      return `<svg ${a}>
+        <path d="M43 96 L46 56 L54 56 L58 96 Z" fill="#825a3c" stroke="#3b281c" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M18 52 Q10 38 24 28 Q28 12 50 12 Q72 12 76 28 Q90 38 82 52 Q72 64 50 62 Q28 64 18 52 Z" fill="#5e8d58" stroke="#2f4d2c" stroke-width="2.2"/>
+        <circle cx="34" cy="36" r="16" fill="#76a868"/>
+        <circle cx="64" cy="36" r="15" fill="#6a9b5f"/>
+        <circle cx="50" cy="24" r="15" fill="#8bc079"/>
+        <circle cx="42" cy="22" r="3" fill="#a8d694"/><circle cx="62" cy="32" r="2.5" fill="#a8d694"/>
+        <circle cx="31" cy="44" r="3" fill="#d96a54"/><circle cx="66" cy="42" r="2.8" fill="#d96a54"/><circle cx="52" cy="34" r="2.5" fill="#e6896c"/>
+      </svg>`;
+    case "tree_pine":
+      return `<svg ${a}>
+        <rect x="44" y="76" width="12" height="20" rx="2" fill="#765138" stroke="#3a271a" stroke-width="2"/>
+        <polygon points="50,36 14,78 86,78" fill="#46705c" stroke="#263f33" stroke-width="2.2" stroke-linejoin="round"/>
+        <polygon points="50,22 20,60 80,60" fill="#57886e" stroke="#263f33" stroke-width="2" stroke-linejoin="round"/>
+        <polygon points="50,8 27,42 73,42" fill="#6ea183" stroke="#263f33" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M40 28 Q50 32 60 28" fill="none" stroke="#f2f6f0" stroke-width="3" stroke-linecap="round"/>
+        <path d="M31 50 Q50 56 69 50" fill="none" stroke="#f2f6f0" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>`;
+    case "tree_autumn":
+      return `<svg ${a}>
+        <path d="M44 96 L46 58 L54 58 L57 96 Z" fill="#6f4d36" stroke="#362317" stroke-width="2.2"/>
+        <path d="M18 52 Q12 36 26 26 Q32 10 52 12 Q74 10 78 28 Q90 40 80 54 Q66 64 48 62 Q28 64 18 52 Z" fill="#c75e3c" stroke="#6d2d1d" stroke-width="2.2"/>
+        <circle cx="34" cy="36" r="15" fill="#de7844"/>
+        <circle cx="64" cy="34" r="14" fill="#d9673c"/>
+        <circle cx="50" cy="24" r="14" fill="#f0a84b"/>
+        <ellipse cx="26" cy="70" rx="3.4" ry="1.8" transform="rotate(20 26 70)" fill="#e89444"/>
+        <ellipse cx="75" cy="68" rx="3.2" ry="1.6" transform="rotate(-18 75 68)" fill="#d65d3c"/>
+      </svg>`;
+    case "bush_rose":
+      return `<svg ${a}>
+        <path d="M10 92 Q8 66 26 60 Q36 46 52 50 Q68 44 76 60 Q94 66 90 92 Z" fill="#5e8c57" stroke="#2d4c2a" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M18 90 Q24 64 48 66 Q72 62 82 90 Z" fill="#77a86a"/>
+        ${[[28,70],[48,60],[68,72],[40,78],[60,82]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="6.5" fill="#d95866" stroke="#7c2832" stroke-width="1.6"/><circle cx="${x-1}" cy="${y-1}" r="2.6" fill="#f49aa2"/>`).join("")}
+      </svg>`;
+    case "flower_sunflower":
+      return `<svg ${a}>
+        <path d="M30 96 L32 54 M52 96 L50 38 M72 96 L70 58" stroke="#538243" stroke-width="4.5" stroke-linecap="round"/>
+        <ellipse cx="24" cy="74" rx="10" ry="5" transform="rotate(-24 24 74)" fill="#6da155" stroke="#315226" stroke-width="1.6"/>
+        <ellipse cx="62" cy="70" rx="10" ry="5" transform="rotate(26 62 70)" fill="#6da155" stroke="#315226" stroke-width="1.6"/>
+        ${[[32,52,14],[50,36,18],[70,56,14]].map(([cx,cy,r]) => {
+          let petals = "";
+          for (let i = 0; i < 10; i++) {
+            const ang = (i * 36) * Math.PI / 180;
+            petals += `<ellipse cx="${(cx + Math.cos(ang)*(r*0.72)).toFixed(1)}" cy="${(cy + Math.sin(ang)*(r*0.72)).toFixed(1)}" rx="${(r*0.42).toFixed(1)}" ry="${(r*0.22).toFixed(1)}" transform="rotate(${i*36} ${(cx+Math.cos(ang)*(r*0.72)).toFixed(1)} ${(cy+Math.sin(ang)*(r*0.72)).toFixed(1)})" fill="#f4c242" stroke="#b57d18" stroke-width="1"/>`;
+          }
+          return petals + `<circle cx="${cx}" cy="${cy}" r="${(r*0.45).toFixed(1)}" fill="#6b4226" stroke="#3b2212" stroke-width="1.5"/>`;
+        }).join("")}
+      </svg>`;
+    case "flower_lavender":
+      return `<svg ${a}>
+        <ellipse cx="50" cy="92" rx="34" ry="8" fill="#6b9659" opacity="0.7"/>
+        ${[22,34,46,56,68,78].map((x, i) => {
+          const top = 26 + (i % 3) * 8;
+          return `<line x1="${x}" y1="92" x2="${x + (i%2?2:-2)}" y2="${top}" stroke="#5c8452" stroke-width="2.8" stroke-linecap="round"/>`
+            + [0,7,14,21,28].map((dy, j) => `<ellipse cx="${x + (j%2?2.4:-2.4)}" cy="${top + dy}" rx="4.2" ry="3.2" fill="${j<2?"#b496e0":"#8d6bc2"}" stroke="#553c82" stroke-width="0.9"/>`).join("");
+        }).join("")}
+      </svg>`;
+    case "flower_daisy":
+      return `<svg ${a}>
+        <path d="M18 94 Q28 74 50 76 Q72 74 82 94 Z" fill="#77a362" stroke="#3e6132" stroke-width="2"/>
+        ${[[28,74,10],[48,64,12],[68,72,10],[40,80,8.5],[60,82,8.5]].map(([cx,cy,r]) => {
+          let ps = "";
+          for (let i = 0; i < 6; i++) {
+            const ang = (i * 60) * Math.PI / 180;
+            ps += `<circle cx="${(cx+Math.cos(ang)*r*0.58).toFixed(1)}" cy="${(cy+Math.sin(ang)*r*0.58).toFixed(1)}" r="${(r*0.42).toFixed(1)}" fill="#fffaf0" stroke="#c9bfa8" stroke-width="1"/>`;
+          }
+          return ps + `<circle cx="${cx}" cy="${cy}" r="${(r*0.36).toFixed(1)}" fill="#f2bd46"/>`;
+        }).join("")}
+      </svg>`;
+    case "lamp_town":
+      return `<svg ${a}>
+        <circle cx="50" cy="28" r="22" fill="#ffe89c" opacity="0.34"/>
+        <rect x="40" y="88" width="20" height="8" rx="3" fill="#5e544c" stroke="#2d2620" stroke-width="2"/>
+        <rect x="46" y="38" width="8" height="52" fill="#4f4944" stroke="#2d2620" stroke-width="2"/>
+        <polygon points="36,36 64,36 59,18 41,18" fill="#ffe599" stroke="#3b2f24" stroke-width="2.2"/>
+        <polygon points="33,18 67,18 50,6" fill="#46413c" stroke="#26211c" stroke-width="2"/>
+        <rect x="42" y="21" width="16" height="12" rx="2" fill="#fff7d4"/>
+      </svg>`;
+    case "bench_wood":
+      return `<svg ${a}>
+        <rect x="16" y="64" width="6" height="30" rx="2" fill="#52463d" stroke="#2a221c" stroke-width="1.8"/>
+        <rect x="78" y="64" width="6" height="30" rx="2" fill="#52463d" stroke="#2a221c" stroke-width="1.8"/>
+        <rect x="10" y="42" width="80" height="11" rx="3" fill="#b47e4f" stroke="#4f331d" stroke-width="2"/>
+        <rect x="10" y="55" width="80" height="9" rx="3" fill="#a26d42" stroke="#4f331d" stroke-width="2"/>
+        <rect x="6" y="68" width="88" height="12" rx="3" fill="#c9935f" stroke="#4f331d" stroke-width="2.2"/>
+      </svg>`;
+    case "arch_bridge":
+      return `<svg ${a}>
+        <path d="M6 88 Q50 38 94 88 L94 94 L78 94 Q50 58 22 94 L6 94 Z" fill="#b88456" stroke="#4e321b" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M10 80 Q50 30 90 80" fill="none" stroke="#8f603a" stroke-width="5" stroke-linecap="round"/>
+        <path d="M14 70 Q50 22 86 70" fill="none" stroke="#d9b484" stroke-width="3.5" stroke-linecap="round"/>
+        ${[22,36,50,64,78].map((x,i) => `<line x1="${x}" y1="${78-[0,15,20,15,0][i]}" x2="${x}" y2="${66-[0,15,20,15,0][i]}" stroke="#6b4428" stroke-width="3"/>`).join("")}
+      </svg>`;
+    case "stone_lantern":
+      return `<svg ${a}>
+        <rect x="30" y="88" width="40" height="8" rx="3" fill="#9a958b" stroke="#45413b" stroke-width="2"/>
+        <rect x="42" y="56" width="16" height="32" fill="#b5afa4" stroke="#45413b" stroke-width="2"/>
+        <rect x="34" y="34" width="32" height="22" rx="2" fill="#cbc5b8" stroke="#45413b" stroke-width="2"/>
+        <rect x="42" y="39" width="16" height="12" rx="2" fill="#ffe194"/>
+        <polygon points="20,34 80,34 62,16 38,16" fill="#9e9990" stroke="#45413b" stroke-width="2.2" stroke-linejoin="round"/>
+        <circle cx="50" cy="12" r="5" fill="#b5afa4" stroke="#45413b" stroke-width="1.8"/>
+      </svg>`;
+    case "signpost":
+      return `<svg ${a}>
+        <rect x="45" y="16" width="10" height="80" rx="2" fill="#8c613d" stroke="#3c2817" stroke-width="2.2"/>
+        <polygon points="18,26 78,26 88,36 78,46 18,46" fill="#f0d9a8" stroke="#593c22" stroke-width="2"/>
+        <polygon points="82,52 22,52 12,62 22,72 82,72" fill="#dce8cc" stroke="#3c5534" stroke-width="2"/>
+        <line x1="28" y1="36" x2="68" y2="36" stroke="#8a6d45" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="32" y1="62" x2="72" y2="62" stroke="#5b7a52" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>`;
+    case "fence_wood":
+      return `<svg ${a}>
+        <rect x="8" y="54" width="84" height="8" rx="2" fill="#e6dac4" stroke="#6d563f" stroke-width="2"/>
+        <rect x="8" y="72" width="84" height="8" rx="2" fill="#dcccb0" stroke="#6d563f" stroke-width="2"/>
+        ${[16,38,60,82].map((x) => `<path d="M${x-6} 94 L${x-6} 46 L${x} 36 L${x+6} 46 L${x+6} 94 Z" fill="#f4ebda" stroke="#6d563f" stroke-width="2" stroke-linejoin="round"/>`).join("")}
+      </svg>`;
+    case "chalkboard":
+      return `<svg ${a}>
+        <rect x="8" y="16" width="84" height="58" rx="4" fill="#9c6a42" stroke="#472d18" stroke-width="2.6"/>
+        <rect x="14" y="22" width="72" height="46" rx="2" fill="#355e4c"/>
+        <path d="M22 36 L44 36 M22 48 L60 48 M22 58 L38 58" stroke="#e9f2ea" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+        <circle cx="72" cy="40" r="8" fill="none" stroke="#f7dc84" stroke-width="2"/>
+        <rect x="14" y="74" width="10" height="20" fill="#7c5230"/><rect x="76" y="74" width="10" height="20" fill="#7c5230"/>
+      </svg>`;
+    case "bookshelf":
+      return `<svg ${a}>
+        <rect x="14" y="12" width="72" height="82" rx="4" fill="#9a6b42" stroke="#442c17" stroke-width="2.4"/>
+        <rect x="20" y="20" width="60" height="20" fill="#5e3e24"/><rect x="20" y="46" width="60" height="20" fill="#5e3e24"/><rect x="20" y="72" width="60" height="16" fill="#5e3e24"/>
+        <rect x="22" y="23" width="8" height="17" fill="#d46c5c"/><rect x="31" y="25" width="7" height="15" fill="#e6ba5c"/><rect x="39" y="22" width="9" height="18" fill="#5c9882"/><rect x="52" y="24" width="8" height="16" fill="#6d92c0"/>
+        <rect x="24" y="49" width="9" height="17" fill="#9882b8"/><rect x="35" y="48" width="8" height="18" fill="#d98e54"/><rect x="48" y="51" width="10" height="15" fill="#70a372"/><rect x="62" y="49" width="8" height="17" fill="#e3a6b0"/>
+      </svg>`;
+    case "flag_bunting":
+      return `<svg ${a}>
+        <path d="M4 22 Q50 54 96 22" fill="none" stroke="#5a3d28" stroke-width="2.6"/>
+        <polygon points="10,27 24,35 16,52" fill="#d95f52" stroke="#6b2822" stroke-width="1.4"/>
+        <polygon points="27,36 42,41 34,58" fill="#f0c354" stroke="#856314" stroke-width="1.4"/>
+        <polygon points="45,41 60,40 53,58" fill="#5fa185" stroke="#265441" stroke-width="1.4"/>
+        <polygon points="62,39 77,34 71,52" fill="#6b9bc4" stroke="#274c6b" stroke-width="1.4"/>
+        <polygon points="79,32 92,24 89,44" fill="#e599a8" stroke="#7d3b4b" stroke-width="1.4"/>
+      </svg>`;
+    default:
+      return "";
+  }
+}
+
+// === 六大豐富多層次紙雕背景（含樹叢、花朵、建築剪影、窗景、石磚／木板地面，告別單調色塊！） ===
+export function renderBackdropSceneryHtml(backdropId) {
+  const id = String(backdropId || "plaza");
+  const farSvg = (() => {
+    if (id === "harbor") {
+      return `<svg viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice" class="tt-th-scenery-svg">
+        <path d="M0 160 Q140 90 320 130 Q520 80 720 125 Q960 75 1200 135 L1200 220 L0 220 Z" fill="#6a9db5" opacity="0.58"/>
+        <g transform="translate(960,55)"><rect x="0" y="34" width="38" height="106" fill="#f7eed8" stroke="#5b6d78" stroke-width="2.5"/><rect x="-3" y="66" width="44" height="20" fill="#c95b4e"/><polygon points="-4,34 42,34 19,6" fill="#c95b4e"/><circle cx="19" cy="24" r="7" fill="#ffeaa0"/></g>
+        <g transform="translate(180,104)" opacity="0.88"><polygon points="0,34 84,34 72,50 12,50" fill="#8c5a3c"/><polygon points="36,32 36,0 64,26" fill="#fcf7ea" stroke="#5b6d78" stroke-width="2"/><polygon points="33,32 33,10 12,28" fill="#efe4cc"/></g>
+        <path d="M0 168 Q60 156 120 168 T240 168 T360 168 T480 168 T600 168 T720 168 T840 168 T960 168 T1080 168 T1200 168 L1200 220 L0 220 Z" fill="#4f92b3" opacity="0.82"/>
+        <path d="M0 186 Q75 176 150 186 T300 186 T450 186 T600 186 T750 186 T900 186 T1050 186 T1200 186 L1200 220 L0 220 Z" fill="#7ab8cf" opacity="0.65"/>
+      </svg>`;
+    }
+    if (id === "math") {
+      return `<svg viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice" class="tt-th-scenery-svg">
+        <path d="M0 190 L140 86 L290 165 L480 62 L690 155 L880 78 L1080 162 L1200 110 L1200 220 L0 220 Z" fill="#8ca38a" opacity="0.65"/>
+        <g transform="translate(880,46)" opacity="0.88"><rect x="10" y="34" width="60" height="110" fill="#efe5d0" stroke="#6d5c46" stroke-width="2.5"/><polygon points="4,34 76,34 40,2" fill="#c98448"/><circle cx="40" cy="70" r="16" fill="#fffaf0" stroke="#96744c" stroke-width="3"/><line x1="40" y1="70" x2="40" y2="59" stroke="#5a432a" stroke-width="2.5"/><line x1="40" y1="70" x2="49" y2="74" stroke="#5a432a" stroke-width="2.5"/></g>
+        <g transform="translate(170,110)" opacity="0.6"><polygon points="0,70 42,0 84,70" fill="#e6be6c" stroke="#7c5f28" stroke-width="2"/><polygon points="100,70 100,16 146,70" fill="#d48c6a" stroke="#6b3e28" stroke-width="2"/></g>
+      </svg>`;
+    }
+    if (id === "eco") {
+      return `<svg viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice" class="tt-th-scenery-svg">
+        <path d="M0 160 Q180 70 410 130 Q640 55 890 125 Q1060 80 1200 128 L1200 220 L0 220 Z" fill="#6b9f7a" opacity="0.68"/>
+        <g transform="translate(540,68)" opacity="0.78"><path d="M0 100 Q58 0 116 100 Z" fill="#d8f0e4" stroke="#4d826c" stroke-width="3"/><path d="M26 100 Q58 24 90 100" fill="none" stroke="#4d826c" stroke-width="2"/><line x1="58" y1="48" x2="58" y2="100" stroke="#4d826c" stroke-width="2"/></g>
+        <g transform="translate(160,72)" opacity="0.86"><rect x="44" y="64" width="12" height="58" fill="#efe6d4" stroke="#546b5c" stroke-width="2"/><g transform="translate(50,64)"><line x1="0" y1="0" x2="0" y2="-36" stroke="#fcf9f0" stroke-width="5" stroke-linecap="round"/><line x1="0" y1="0" x2="32" y2="18" stroke="#fcf9f0" stroke-width="5" stroke-linecap="round"/><line x1="0" y1="0" x2="-32" y2="18" stroke="#fcf9f0" stroke-width="5" stroke-linecap="round"/><circle r="5" fill="#6b9e78"/></g></g>
+      </svg>`;
+    }
+    if (id === "night_forest") {
+      return `<svg viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice" class="tt-th-scenery-svg">
+        <path d="M0 175 Q220 75 460 140 Q720 65 980 135 Q1110 95 1200 130 L1200 220 L0 220 Z" fill="#23384a" opacity="0.85"/>
+        ${[90,150,230,360,490,690,820,930,1040,1115].map((x, i) => {
+          const h = 76 + (i % 3) * 28;
+          return `<polygon points="${x},${196-h} ${x-28},202 ${x+28},202" fill="${i%2?"#2e4e4a":"#385c54"}" opacity="0.9"/>`;
+        }).join("")}
+        ${[[140,86],[390,62],[610,94],[790,52],[1010,78]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#fff09c" opacity="0.85"/>`).join("")}
+      </svg>`;
+    }
+    if (id === "classroom") {
+      return `<svg viewBox="0 0 1200 240" preserveAspectRatio="xMidYMax slice" class="tt-th-scenery-svg">
+        <rect x="0" y="0" width="1200" height="240" fill="#f3e5c8"/>
+        <rect x="0" y="176" width="1200" height="64" fill="#d9be94" opacity="0.55"/>
+        <g transform="translate(80,26)"><rect width="170" height="128" rx="6" fill="#b4d9ea" stroke="#966a42" stroke-width="8"/><line x1="85" y1="0" x2="85" y2="128" stroke="#966a42" stroke-width="6"/><line x1="0" y1="64" x2="170" y2="64" stroke="#966a42" stroke-width="6"/><circle cx="132" cy="36" r="14" fill="#ffe794"/></g>
+        <g transform="translate(410,34)"><rect width="380" height="124" rx="6" fill="#9c6a42"/><rect x="12" y="12" width="356" height="100" rx="2" fill="#355e4c"/><path d="M40 46 L150 46 M40 68 L220 68 M40 90 L130 90" stroke="#e8f3eb" stroke-width="4" stroke-linecap="round" opacity="0.82"/><circle cx="300" cy="60" r="24" fill="none" stroke="#f6db82" stroke-width="3.5"/></g>
+        <g transform="translate(950,26)"><rect width="170" height="128" rx="6" fill="#b4d9ea" stroke="#966a42" stroke-width="8"/><line x1="85" y1="0" x2="85" y2="128" stroke="#966a42" stroke-width="6"/><line x1="0" y1="64" x2="170" y2="64" stroke="#966a42" stroke-width="6"/></g>
+      </svg>`;
+    }
+    // Default: plaza (主鎮廣場剪影：鐘樓、歐風小屋、遠山、飄瓣)
+    return `<svg viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice" class="tt-th-scenery-svg">
+      <path d="M0 165 Q190 78 400 135 Q640 66 890 126 Q1060 88 1200 130 L1200 220 L0 220 Z" fill="#8fa883" opacity="0.62"/>
+      <g transform="translate(150,76)" opacity="0.85"><rect x="0" y="34" width="76" height="86" fill="#f3e5cb" stroke="#7d6448" stroke-width="2.2"/><polygon points="-8,34 84,34 38,0" fill="#c46d58"/><rect x="18" y="54" width="16" height="22" fill="#ffe89c"/><rect x="44" y="54" width="16" height="22" fill="#ffe89c"/></g>
+      <g transform="translate(550,26)" opacity="0.86"><rect x="8" y="40" width="54" height="128" fill="#ebe0c8" stroke="#7d6850" stroke-width="2.2"/><polygon points="0,40 70,40 35,2" fill="#4f6473"/><circle cx="35" cy="70" r="15" fill="#fffaf0" stroke="#c89a48" stroke-width="3"/><line x1="35" y1="70" x2="35" y2="60" stroke="#4a3a2c" stroke-width="2"/><line x1="35" y1="70" x2="43" y2="73" stroke="#4a3a2c" stroke-width="2"/></g>
+      <g transform="translate(940,80)" opacity="0.86"><rect x="0" y="30" width="90" height="82" fill="#f2dfc0" stroke="#7d6448" stroke-width="2.2"/><polygon points="-10,30 100,30 45,0" fill="#5e8780"/><rect x="20" y="48" width="22" height="28" fill="#ffe89c"/><rect x="52" y="48" width="22" height="28" fill="#ffe89c"/></g>
+    </svg>`;
+  })();
+
+  const nearSvg = (() => {
+    if (id === "classroom") return "";
+    const flowerPalette = id === "night_forest" ? ["#fff1a8", "#9cd8c8", "#c8b2f0"] : (id === "eco" ? ["#ffd768", "#fff8ea", "#ee9cae"] : ["#f8b8c8", "#fff7e2", "#f6cb5a"]);
+    const bushCol = id === "night_forest" ? "#34574e" : (id === "eco" ? "#5f9868" : "#6ea162");
+    const bushHi = id === "night_forest" ? "#4b7569" : (id === "eco" ? "#7cb87e" : "#8abf79");
+    return `<svg viewBox="0 0 1200 130" preserveAspectRatio="xMidYMax slice" class="tt-th-scenery-svg">
+      <path d="M0 130 L0 84 Q80 54 170 86 Q250 62 340 94 Q460 72 580 102 Q720 68 850 98 Q960 60 1060 88 Q1135 58 1200 84 L1200 130 Z" fill="${bushCol}" opacity="0.92"/>
+      <path d="M0 130 L0 98 Q90 74 200 104 Q380 86 540 112 Q740 86 920 108 Q1060 80 1200 100 L1200 130 Z" fill="${bushHi}" opacity="0.82"/>
+      ${[[54,96],[112,86],[194,102],[288,96],[412,106],[520,108],[680,104],[784,96],[910,102],[1025,92],[1120,88],[1165,104]].map(([x,y], i) => `
+        <circle cx="${x}" cy="${y}" r="${4.8 + (i%2)*1.6}" fill="${flowerPalette[i%3]}"/>
+        <circle cx="${x}" cy="${y}" r="1.8" fill="#d99a32"/>
+      `).join("")}
+    </svg>`;
+  })();
+
+  return { farSvg, nearSvg };
+}

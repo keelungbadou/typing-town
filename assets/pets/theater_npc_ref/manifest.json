@@ -1,0 +1,15 @@
+{
+  "run_id": "theater_npc_penguin_20261227",
+  "project_name": "typing-town-theater-npc",
+  "model": "nano2",
+  "aspect": "1:1",
+  "variants": 1,
+  "status": "completed",
+  "prompt_file": "assets/pets/theater_npc_ref/prompts.txt",
+  "source_image": "assets/pets/theater_npc_ref/prompt_0_0.jpg",
+  "outputs": [
+    "assets/pets/npc_theater_penguin.png",
+    "assets/pets/npc_theater_penguin.webp"
+  ],
+  "notes": "2x2 chibi watercolor storybook baby penguin theater director mascot (波波館長) matching npc_bakery_bunny.png style."
+}

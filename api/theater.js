@@ -42,6 +42,7 @@ import {
   THEATER_REVIEW_TAGS,
   THEATER_ACTORS,
   THEATER_BACKDROP_IDS,
+  THEATER_SCENIC_SVGS,
   THEATER_DEMO_SCRIPTS,
 } from "../js/theater_data.js";
 import { parseSceneLocally, sanitizeCoachResult } from "../js/theater_parser.js";
@@ -249,14 +250,16 @@ function sanitizeStageProps(raw) {
     const name = cleanText(item.name || id, 16);
     const icon = cleanText(item.icon || "🎁", 4);
     const img = SAFE_IMG.test(String(item.img || "")) ? String(item.img) : "";
+    const svg = THEATER_SCENIC_SVGS.has(String(item.svg || "")) ? String(item.svg) : "";
     const atlas = SAFE_ATLAS.test(String(item.atlas || "")) ? String(item.atlas) : "";
     const cell = atlas && Number.isInteger(Number(item.cell)) && Number(item.cell) >= 0 && Number(item.cell) <= 15 ? Number(item.cell) : null;
-    const x = Math.max(6, Math.min(94, Math.round(Number(item.x ?? 50))));
+    const x = Math.max(4, Math.min(96, Math.round(Number(item.x ?? 50))));
     const rawScale = Number(item.scale ?? 1);
     const scale = rawScale <= 0.85 ? 0.75 : (rawScale >= 1.2 ? 1.35 : 1);
     const flipX = Boolean(item.flipX);
     const zOrder = Number(item.zOrder) === 1 ? 1 : 0;
     const rec = { id, name, cat, icon, img, x, scale, flipX, zOrder };
+    if (svg) rec.svg = svg;
     if (atlas && cell !== null) { rec.atlas = atlas; rec.cell = cell; }
     out.push(rec);
   }

@@ -26,6 +26,7 @@ import {
   ensureTheaterRealCutouts,
   getTheaterWardrobeCatalog,
   renderWardrobeCellHtml,
+  renderScenicPropHtml,
 } from "./theater_puppets.js";
 import { createTheaterStage } from "./theater_stage.js";
 import { theaterAudio } from "./theater_audio.js";
@@ -144,7 +145,7 @@ function syncDraftSummary() {
   _draft.avgTier = tiers.length ? Number((tiers.reduce((a, b) => a + b, 0) / tiers.length).toFixed(2)) : 1;
   _draft.originalStars = _draft.scenes.filter((s) => !s.usedSample && (s.tier || 1) >= 2).length;
   const starEl = _modalEl?.querySelector("#thOrigStarCount");
-  if (starEl) starEl.textContent = `✨${_draft.originalStars}`;
+  if (starEl) starEl.textContent = `✨ 原創 ${_draft.originalStars}`;
 }
 
 function disposeStudioIme() {
@@ -219,6 +220,7 @@ function toggleDemoMenu(anchorBtn) {
           const isStarter = demo.scriptKind === "starter";
           _draft = createEmptyScript({ title: isStarter ? `${demo.title}（我的續寫）` : `${demo.title}（練習）`, backdropId: demo.backdropId, lang: demo.lang || "zh" });
           _draft.castIds = [...demo.castIds];
+          _draft.stageProps = Array.isArray(demo.stageProps) ? demo.stageProps.map((p) => ({ ...p })) : [];
           _draft.scenes = demo.scenes.map((s, si) => ({
             ...s,
             usedSample: isStarter ? (si === 0) : true,
@@ -509,6 +511,7 @@ function renderCoachPanelHtml(coachRes, scene) {
 }
 
 function renderSceneRailHtml() {
+  const origCnt = syncDraftOriginalCount();
   return `
     <div class="tt-th-scene-rail" id="thSceneRail" role="group" aria-label="幕次切換">
       ${_draft.scenes.map((s, i) => `
@@ -518,6 +521,7 @@ function renderSceneRailHtml() {
       `).join("")}
       <button type="button" class="tt-th-scene-act" data-th-add-scene="1" data-tt-tip="th_add_scene" ${_draft.scenes.length >= THEATER_ECONOMY.maxScenes ? "disabled" : ""}>＋</button>
       <button type="button" class="tt-th-scene-act is-del" data-th-del-scene="1" data-tt-tip="th_del_scene" ${_draft.scenes.length <= 1 ? "disabled" : ""}>🗑</button>
+      <span class="tt-th-orig-pill" id="thOrigStarCount" data-tt-tip="th_orig_star" style="flex-shrink:0;margin-left:auto;">✨ 原創 ${origCnt}</span>
     </div>
   `;
 }
@@ -559,9 +563,11 @@ function renderPropsGridHtml() {
   const list = THEATER_STAGE_PROPS.filter((p) => _propCat === "all" || p.cat === _propCat);
   return list.map((p) => {
     const isOn = placedIds.has(p.id);
-    const thumb = p.img
-      ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" draggable="false" />`
-      : `<span class="tt-th-prop-emo">${esc(p.icon)}</span>`;
+    const thumb = p.svg
+      ? (renderScenicPropHtml(p.svg, p.name) || `<span class="tt-th-prop-emo">${esc(p.icon)}</span>`)
+      : (p.img
+          ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" draggable="false" />`
+          : `<span class="tt-th-prop-emo">${esc(p.icon)}</span>`);
     const tipId = setDynamicRichTip(`th_sp_${p.id}`, {
       icon: p.icon || "🎁", title: p.name, badge: p.cat === "scene" ? "舞台造景" : "道具",
       sections: [{ label: "操作方式", items: ["點擊擺上舞台（最多 8 件）", "點選舞台上道具可縮小／放大、左右翻轉、調整前後層或移除"] }],
@@ -661,7 +667,6 @@ function renderStudioTab() {
         <button type="button" class="tt-th-chip ${_draft.lang === "en" ? "active" : ""}" data-th-lang="en" aria-pressed="${_draft.lang === "en" ? "true" : "false"}" data-tt-tip="th_lang_en">EN</button>
       </div>
       ${renderSceneRailHtml()}
-      <span class="tt-th-small-muted" id="thOrigStarCount" data-tt-tip="th_orig_star">✨${syncDraftOriginalCount()}</span>
     </div>
     ${_draft.themeSpec?.title ? `
       <div class="tt-th-meta tt-th-theme-bar" id="thThemeTargetBar">
@@ -1246,6 +1251,7 @@ function restoreDraftToStage() {
   const coach = getActiveCoachOrLocal(sc);
   _stage.setBackdrop(_draft.backdropId);
   _stage.setCast(_draft.castIds);
+  _stage.setStageProps(_draft.stageProps || []);
   _stage.setTierPreview(sc.tier || 1, formatFloorCaption(coach));
 }
 
@@ -1889,7 +1895,7 @@ function handleModalClick(e) {
       _draft.stageProps.splice(idx, 1);
     } else if (_draft.stageProps.length < 8) {
       const slotX = 16 + ((_draft.stageProps.length * 19) % 70);
-      _draft.stageProps.push({ id: def.id, name: def.name, cat: def.cat, icon: def.icon, img: def.img || "", x: slotX, scale: 1, flipX: false, zOrder: 0 });
+      _draft.stageProps.push({ id: def.id, name: def.name, cat: def.cat, icon: def.icon, img: def.img || "", svg: def.svg || "", x: slotX, scale: 1, flipX: false, zOrder: 0 });
     } else {
       _statusText = "舞台最多放 8 件道具喔，請先點掉一件！";
       syncFoot();
