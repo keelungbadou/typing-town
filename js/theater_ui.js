@@ -149,7 +149,7 @@ function syncDraftSummary() {
   _draft.avgTier = tiers.length ? Number((tiers.reduce((a, b) => a + b, 0) / tiers.length).toFixed(2)) : 1;
   _draft.originalStars = _draft.scenes.filter((s) => !s.usedSample && (s.tier || 1) >= 2).length;
   const starEl = _modalEl?.querySelector("#thOrigStarCount");
-  if (starEl) starEl.textContent = `✨ 原創 ${_draft.originalStars}`;
+  if (starEl) starEl.textContent = `✨ ${_draft.originalStars}`;
 }
 
 function disposeStudioIme() {
@@ -525,7 +525,7 @@ function renderSceneRailHtml() {
       `).join("")}
       <button type="button" class="tt-th-scene-act" data-th-add-scene="1" data-tt-tip="th_add_scene" ${_draft.scenes.length >= THEATER_ECONOMY.maxScenes ? "disabled" : ""}>＋</button>
       <button type="button" class="tt-th-scene-act is-del" data-th-del-scene="1" data-tt-tip="th_del_scene" ${_draft.scenes.length <= 1 ? "disabled" : ""}>🗑</button>
-      <span class="tt-th-orig-pill" id="thOrigStarCount" data-tt-tip="th_orig_star" style="flex-shrink:0;margin-left:auto;">✨ 原創 ${origCnt}</span>
+      <span class="tt-th-orig-pill" id="thOrigStarCount" data-tt-tip="th_orig_star" style="flex-shrink:0;">✨ ${origCnt}</span>
     </div>
   `;
 }
@@ -664,14 +664,6 @@ function renderStudioTab() {
   const displayCoach = scene.coachResult || liveParsed;
   const muted = theaterAudio.isMuted();
   return `
-    <div class="tt-th-top-toolbar">
-      <input id="thScriptTitle" type="text" class="tt-th-title-input" maxlength="28" value="${esc(_draft.title)}" aria-label="劇本標題" placeholder="劇本標題…" data-tt-tip="th_title_input" />
-      <div class="tt-th-lang-group">
-        <button type="button" class="tt-th-chip ${_draft.lang === "zh" ? "active" : ""}" data-th-lang="zh" aria-pressed="${_draft.lang === "zh" ? "true" : "false"}" data-tt-tip="th_lang_zh">中</button>
-        <button type="button" class="tt-th-chip ${_draft.lang === "en" ? "active" : ""}" data-th-lang="en" aria-pressed="${_draft.lang === "en" ? "true" : "false"}" data-tt-tip="th_lang_en">EN</button>
-      </div>
-      ${renderSceneRailHtml()}
-    </div>
     ${_draft.themeSpec?.title ? `
       <div class="tt-th-meta tt-th-theme-bar" id="thThemeTargetBar">
         <strong>📝 ${esc(_draft.themeSpec.title)}</strong>
@@ -688,14 +680,21 @@ function renderStudioTab() {
     <div class="tt-th-ctrl-bar">
       <button type="button" class="tt-th-cta-primary" id="btnThCoachPlay" data-th-coach="1" aria-busy="${_coachBusy ? "true" : "false"}" ${_coachBusy ? "disabled" : ""} data-tt-tip="th_coach_play">${_coachBusy ? "⏳ 指導中…" : "✨ 指導彩排"}</button>
       <div class="tt-th-ctrl-sub">
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="current" data-tt-tip="th_play_cur">▶ 預演</button>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="all" data-tt-tip="th_play_all">🎬 全劇</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="current" data-tt-tip="th_play_cur" aria-label="預演本段">▶ 預演</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="all" data-tt-tip="th_play_all" aria-label="連播全文">🎬 全文</button>
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="demo" data-tt-tip="th_play_demo">🌟 示範 ▾</button>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="stop" data-tt-tip="th_stop">⏹</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="stop" data-tt-tip="th_stop" aria-label="停止演出">⏹</button>
         <button type="button" class="tt-th-save-btn" id="btnThSaveDraft" data-th-save-draft="1" ${_saveBusy ? "disabled" : ""} data-tt-tip="th_save">${_saveBusy ? "⏳" : "💾 儲存"}</button>
       </div>
+      <span class="tt-th-ctrl-sep" aria-hidden="true"></span>
+      <input id="thScriptTitle" type="text" class="tt-th-title-input" maxlength="28" value="${esc(_draft.title)}" aria-label="故事標題" placeholder="故事標題…" data-tt-tip="th_title_input" />
+      <div class="tt-th-lang-group">
+        <button type="button" class="tt-th-chip ${_draft.lang === "zh" ? "active" : ""}" data-th-lang="zh" aria-pressed="${_draft.lang === "zh" ? "true" : "false"}" data-tt-tip="th_lang_zh">中</button>
+        <button type="button" class="tt-th-chip ${_draft.lang === "en" ? "active" : ""}" data-th-lang="en" aria-pressed="${_draft.lang === "en" ? "true" : "false"}" data-tt-tip="th_lang_en">EN</button>
+      </div>
+      ${renderSceneRailHtml()}
       <span id="thTierBadge" class="${tierBadgeCls(displayCoach.performanceTier)}" data-tt-tip="th_tier">${tierBadgeText(displayCoach.performanceTier)}</span>
-      <span class="tt-th-ctrl-status" id="thCtrlStatus" aria-live="polite">按「指導彩排」拉幕演出</span>
+      <span class="tt-th-ctrl-status hidden" id="thCtrlStatus" aria-live="polite"></span>
       <button type="button" class="tt-pill tt-btn tt-btn-sm tt-th-mute-btn" id="btnThMute" data-th-mute="1" aria-pressed="${muted ? "true" : "false"}" aria-label="音效" data-tt-tip="th_mute">${muted ? "🔇" : "🔊"}</button>
     </div>
     <div class="tt-th-studio-grid">

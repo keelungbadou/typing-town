@@ -70,16 +70,16 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   flex-shrink: 0; min-height: 38px;
 }
 .tt-th-title-input {
-  flex: 1 1 150px; min-width: 110px; max-width: 300px; height: 32px; padding: 0 9px;
+  flex: 0 1 150px; min-width: 96px; max-width: 210px; height: 30px; padding: 0 8px;
   border-radius: 8px; border: 1.5px solid rgba(154,128,96,0.42);
-  background: #fff; color: #3a261c; font-size: max(15px, 0.9rem); font-weight: 800;
+  background: #fff; color: #3a261c; font-size: max(14px, 0.84rem); font-weight: 800;
 }
-.tt-th-lang-group { display: inline-flex; gap: 4px; flex-shrink: 0; }
+.tt-th-lang-group { display: inline-flex; gap: 3px; flex-shrink: 0; }
+.tt-th-ctrl-sep { width: 1.5px; height: 22px; background: rgba(154,128,96,0.3); flex-shrink: 0; margin: 0 1px; }
 .tt-th-scene-rail {
-  display: flex; align-items: center; gap: 4px;
-  flex: 1 1 auto; flex-wrap: nowrap; overflow-x: auto; min-width: 0;
+  display: flex; align-items: center; gap: 3px;
+  flex: 0 1 auto; flex-wrap: nowrap; overflow-x: auto; min-width: 0;
   -webkit-overflow-scrolling: touch; scrollbar-width: none;
-  flex-shrink: 1;
 }
 .tt-th-scene-rail::-webkit-scrollbar { display: none; }
 .tt-th-scene-pill {
@@ -444,10 +444,10 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 
 /* Control Bar (single crisp line!) */
 .tt-th-ctrl-bar {
-  display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px;
   padding: 5px 8px; border-radius: 12px; min-height: 40px;
   background: rgba(255,250,238,0.94); border: 1.5px solid rgba(154,128,96,0.32);
-  flex-shrink: 0; overflow-x: auto; scrollbar-width: none;
+  flex-shrink: 0;
 }
 .tt-th-ctrl-bar::-webkit-scrollbar { display: none; }
 .tt-th-cta-primary {
@@ -635,7 +635,8 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   .tt-th-tab { min-height: 36px; padding: 5px 11px; font-size: 0.78rem; }
   .tt-th-body.is-studio { overflow-y: auto; }
   .tt-th-top-toolbar { flex-wrap: wrap; }
-  .tt-th-title-input { max-width: none; flex: 1 1 100%; }
+  .tt-th-title-input { max-width: none; flex: 1 1 120px; }
+  .tt-th-ctrl-sep { display: none; }
   .tt-th-studio-grid { grid-template-columns: 1fr; flex: 0 0 auto; overflow: visible; }
   .tt-th-dock-card { min-height: 220px; }
   .tt-th-stage-box { height: clamp(220px, 35dvh, 295px); }
