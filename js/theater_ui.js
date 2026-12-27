@@ -1,5 +1,4 @@
-// 《紙雕小鎮：小鎮劇場》Phase 1 整頁彈窗 UI 殼層（經 Debug/Edu/UI 審查精修）
-// 三大分頁：🎬 正在熱映（示範劇本）／✍️ 編劇創作室（全角色＋16 動作＋18 修辭句型＋即時預解析）／📁 我的劇本（預留教師命題）
+// 《紙雕小鎮：小鎮劇場》整頁彈窗 UI 控制器（Phase 2 完整精修版）
 
 import {
   THEATER_ACTOR_GROUPS,
@@ -16,6 +15,11 @@ import {
   createEmptyScript,
 } from "./theater_data.js";
 import { parseSceneLocally } from "./theater_parser.js";
+import { renderActorPortraitHtml } from "./theater_puppets.js";
+import { createTheaterStage } from "./theater_stage.js";
+import { theaterAudio } from "./theater_audio.js";
+
+export { renderActorPortraitHtml };
 
 function esc(s) {
   return String(s ?? "")
@@ -40,51 +44,22 @@ function tierBadgeCls(t) {
 
 function formatFloorCaption(parseRes) {
   const ids = [...(parseRes?.detectedRhetoric || []), ...(parseRes?.detectedPatterns || [])];
-  if (!ids.length) return "橫向 2.5D 紙偶戲台（Phase 2 將啟用完整動畫、幕簾開闔與音效）";
+  if (!ids.length) return "寫下動作或修辭，按下「▶ 預演這一幕」看紅幕拉開！";
   const names = ids.map((id) => getTheaterRhetoricDef(id)?.name).filter(Boolean);
   return `✨ 偵測觸發：${names.join("、")}`;
 }
 
-export function renderActorPortraitHtml(actor, { mini = false, labelled = false } = {}) {
-  const a = typeof actor === "string" ? getTheaterActorById(actor) : actor;
-  if (!a) return `<span aria-hidden="true">❓</span>`;
-  const hideAttr = labelled ? `aria-hidden="true"` : `role="img" aria-label="${esc(a.name)}"`;
-  if (a.render === "player") {
-    return `<span ${hideAttr}>🧑‍🎨</span>`;
-  }
-  if (a.render === "sheet2x2" && a.sheet) {
-    return `<div class="tt-th-puppet-sheet2" style="background-image:url('${esc(a.sheet)}');" ${hideAttr}></div>`;
-  }
-  if (a.render === "sheet12x4" && a.sheet) {
-    return `<div class="tt-th-puppet-sheet12" style="background-image:url('${esc(a.sheet)}');" ${hideAttr}></div>`;
-  }
-  if (a.render === "single" && a.sheet) {
-    return `<img src="${esc(a.sheet)}" alt="${labelled ? "" : esc(a.name)}" loading="lazy" />`;
-  }
-  if (a.render === "svg_puppet") {
-    const p = a.palette || { body: "#6f8d7a", belly: "#faf3e2", accent: "#e2b25c" };
-    return `
-      <svg viewBox="0 0 64 64" width="${mini ? 34 : 56}" height="${mini ? 34 : 56}" ${hideAttr}>
-        <rect x="10" y="12" width="44" height="44" rx="14" fill="${esc(p.body)}" stroke="#3f2d1e" stroke-width="3"/>
-        <ellipse cx="32" cy="40" rx="13" ry="11" fill="${esc(p.belly)}"/>
-        <circle cx="24" cy="27" r="4" fill="#fff"/><circle cx="25" cy="27" r="2" fill="#2b2119"/>
-        <circle cx="40" cy="27" r="4" fill="#fff"/><circle cx="39" cy="27" r="2" fill="#2b2119"/>
-        <path d="M18 12 L24 4 L30 12 M34 12 L40 4 L46 12" fill="${esc(p.accent)}" stroke="#3f2d1e" stroke-width="2" stroke-linejoin="round"/>
-        <text x="32" y="45" text-anchor="middle" font-size="14">${esc(a.emoji)}</text>
-      </svg>
-    `;
-  }
-  return `<span ${hideAttr}>${esc(a.emoji)}</span>`;
-}
-
 let _modalEl = null;
+let _stage = null;
 let _ctx = null;
 let _prevFocusEl = null;
+let _focusTimer = 0;
 let _backdropDownOnSelf = false;
 let _isComposing = false;
-let _activeTab = "studio"; // "showing" | "studio" | "mine"
+let _activeTab = "studio";
 let _actorGroup = "special";
-let _cueTab = "rhetoric";  // "actions" | "rhetoric" | "pattern" | "en"
+let _cueTab = "rhetoric";
+let _autoPlayDemoOnStudio = false;
 let _draft = createEmptyScript({
   title: "吉古拉的新朋友",
   backdropId: "plaza",
@@ -92,6 +67,13 @@ let _draft = createEmptyScript({
 });
 let _lastParse = null;
 let _statusText = `🎭 歡迎來到紙雕大劇場！已載入全部 ${THEATER_ACTORS.length} 位角色與 ${THEATER_ACTIONS.length + THEATER_RHETORIC.length} 項動作／修辭句型規則。`;
+
+function onDocVisChange() {
+  if (document.hidden) {
+    _stage?.stop();
+    theaterAudio.stopAll();
+  }
+}
 
 function ensureModalDom() {
   if (_modalEl && _modalEl.isConnected) return _modalEl;
@@ -137,34 +119,9 @@ function ensureModalDom() {
     }
   });
   el.addEventListener("input", handleModalInput);
+  document.addEventListener("visibilitychange", onDocVisChange);
   _modalEl = el;
   return el;
-}
-
-function renderStagePreviewHtml(backdrop, castIds, parseRes) {
-  const bg = getTheaterBackdropById(backdrop);
-  const cast = (castIds || []).slice(0, 4).map((id) => getTheaterActorById(id));
-  const tier = parseRes?.performanceTier || 1;
-  return `
-    <div class="tt-th-stage-box" style="background:linear-gradient(180deg, ${esc(bg.sky[0])} 0%, ${esc(bg.sky[1])} 100%);">
-      <div class="tt-th-curtain-top"></div>
-      <div class="tt-th-curtain-side left"></div>
-      <div class="tt-th-curtain-side right"></div>
-      <div class="tt-th-stage-status" id="thStageStatus">${tier >= 3 ? "🥇 大師聚光" : (tier === 2 ? "🥈 生動演出" : "🥉 初稿彩排")} · ${esc(bg.name)}</div>
-      <div class="tt-th-hills" style="background:linear-gradient(180deg, ${esc(bg.hills[0])} 0%, ${esc(bg.hills[1])} 100%);"></div>
-      <div class="tt-th-actors-row" id="thActorsRow">
-        ${cast.map((a) => `
-          <div class="tt-th-puppet">
-            <div class="tt-th-puppet-ava">${renderActorPortraitHtml(a, { labelled: true })}</div>
-            <span class="tt-th-puppet-name">${esc(a.name)}</span>
-          </div>
-        `).join("")}
-      </div>
-      <div class="tt-th-floor" style="background:${esc(bg.floor)};">
-        <span class="tt-th-floor-cap" id="thFloorCaption">${esc(formatFloorCaption(parseRes))}</span>
-      </div>
-    </div>
-  `;
 }
 
 function renderCueCardsHtml(parseRes) {
@@ -208,8 +165,16 @@ function renderStudioTab() {
     lang: _draft.lang,
     usedSample: scene.usedSample,
   });
+  const muted = theaterAudio.isMuted();
   return `
-    ${renderStagePreviewHtml(_draft.backdropId, _draft.castIds, _lastParse)}
+    <div id="thStageHost" class="tt-th-stage-host"></div>
+    <div class="tt-th-ctrl-bar">
+      <button type="button" class="tt-btn-primary tt-btn-sm" data-th-play="current">▶ 預演這一幕</button>
+      <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="demo">🎬 示範三幕連播（🥉→🥈→🥇）</button>
+      <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="stop">⏹ 停止</button>
+      <button type="button" class="tt-pill tt-btn tt-btn-sm" id="btnThMute" data-th-mute="1" aria-pressed="${muted ? "true" : "false"}" aria-label="切換劇場音效">${muted ? "🔇 音效關" : "🔊 音效開"}</button>
+      <span class="tt-th-ctrl-tip">點「預演」看紅幕拉開與修辭特效！</span>
+    </div>
     <div class="tt-th-studio-grid">
       <section class="tt-th-card">
         <h3>
@@ -277,7 +242,10 @@ function renderShowingTab() {
           <div class="tt-th-meta">
             ${sc.castIds.map((id) => `<span>${esc(getTheaterActorById(id).emoji)} ${esc(getTheaterActorById(id).name)}</span>`).join("")}
           </div>
-          <button type="button" class="tt-btn-primary tt-btn-sm" data-th-load-demo="${esc(sc.id)}">👀 載入至創作室預覽</button>
+          <div class="tt-th-poster-btns">
+            <button type="button" class="tt-btn-primary tt-btn-sm" data-th-watch-demo="${esc(sc.id)}">🎬 直接播放三幕對照</button>
+            <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-load-demo="${esc(sc.id)}">👀 載入編輯</button>
+          </div>
         </article>
       `).join("")}
     </div>
@@ -310,6 +278,13 @@ function syncFoot() {
   if (foot) foot.textContent = _statusText;
 }
 
+function restoreDraftToStage() {
+  if (!_stage) return;
+  _stage.setBackdrop(_draft.backdropId);
+  _stage.setCast(_draft.castIds);
+  _stage.setTierPreview(_lastParse?.performanceTier || 1, formatFloorCaption(_lastParse));
+}
+
 function syncLiveStudioMetrics(val) {
   _draft.scenes[0].text = val;
   _lastParse = parseSceneLocally(val, {
@@ -328,20 +303,36 @@ function syncLiveStudioMetrics(val) {
     badge.className = tierBadgeCls(_lastParse.performanceTier);
     badge.textContent = tierBadgeText(_lastParse.performanceTier);
   }
-  const st = _modalEl?.querySelector("#thStageStatus");
-  if (st) {
-    const bg = getTheaterBackdropById(_draft.backdropId);
-    const t = _lastParse.performanceTier;
-    st.textContent = `${t >= 3 ? "🥇 大師聚光" : (t === 2 ? "🥈 生動演出" : "🥉 初稿彩排")} · ${bg.name}`;
+  // 若正在播示範劇或預演，不搶寫舞台等級與狀態
+  if (_stage && !_stage.isPlaying()) {
+    _stage.setTierPreview(_lastParse.performanceTier, formatFloorCaption(_lastParse));
   }
-  const cap = _modalEl?.querySelector("#thFloorCaption");
-  if (cap) cap.textContent = formatFloorCaption(_lastParse);
   const cueList = _modalEl?.querySelector("#thCueList");
   if (cueList) cueList.innerHTML = renderCueCardsHtml(_lastParse);
 }
 
+function runDemoPlayback(demo) {
+  if (!_stage || !demo) return;
+  _modalEl?.querySelector("#thStageHost")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  _statusText = `🎬 正在連播示範劇「${demo.title}」（依序展示 🥉 初稿 → 🥈 生動 → 🥇 大師）！`;
+  syncFoot();
+  _stage.playScript(demo, {
+    onSceneChange: (idx, sc) => {
+      _statusText = `🎬 第 ${idx + 1}/${demo.scenes.length} 幕：${sc.aiFeedback}`;
+      syncFoot();
+    },
+    onComplete: () => {
+      restoreDraftToStage();
+      _statusText = "🎉 示範三幕連播結束！快試著寫出屬於你的大師級句子吧！";
+      syncFoot();
+    },
+  });
+}
+
 function render() {
   const el = ensureModalDom();
+  if (_stage) { _stage.dispose(); _stage = null; }
+  theaterAudio.stopAll();
   el.querySelectorAll("[data-th-tab]").forEach((btn) => {
     const active = btn.dataset.thTab === _activeTab;
     btn.classList.toggle("active", active);
@@ -350,7 +341,18 @@ function render() {
   const body = el.querySelector("#theaterBody");
   if (_activeTab === "showing") body.innerHTML = renderShowingTab();
   else if (_activeTab === "mine") body.innerHTML = renderMineTab();
-  else body.innerHTML = renderStudioTab();
+  else {
+    body.innerHTML = renderStudioTab();
+    const host = el.querySelector("#thStageHost");
+    if (host) {
+      _stage = createTheaterStage(host, { backdropId: _draft.backdropId, castIds: _draft.castIds });
+      _stage?.setTierPreview(_lastParse?.performanceTier || 1, formatFloorCaption(_lastParse));
+      if (_autoPlayDemoOnStudio) {
+        _autoPlayDemoOnStudio = false;
+        runDemoPlayback(THEATER_DEMO_SCRIPTS[0]);
+      }
+    }
+  }
   syncFoot();
 }
 
@@ -377,17 +379,53 @@ function handleModalClick(e) {
     if (castGrid) castGrid.innerHTML = renderCastGridHtml();
     return;
   }
+  const muteBtn = e.target.closest("[data-th-mute]");
+  if (muteBtn) {
+    const muted = theaterAudio.toggleMute();
+    muteBtn.textContent = muted ? "🔇 音效關" : "🔊 音效開";
+    muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+    return;
+  }
+  const playBtn = e.target.closest("[data-th-play]");
+  if (playBtn && _stage) {
+    const mode = playBtn.dataset.thPlay;
+    if (mode === "stop") {
+      _stage.stop();
+      restoreDraftToStage();
+      _statusText = "⏹ 已停止演出並回到目前草稿。";
+      syncFoot();
+      return;
+    }
+    if (mode === "demo") {
+      runDemoPlayback(THEATER_DEMO_SCRIPTS[0]);
+      return;
+    }
+    const text = _draft.scenes[0].text;
+    const parsed = parseSceneLocally(text, {
+      castIds: _draft.castIds,
+      lang: _draft.lang,
+      usedSample: _draft.scenes[0].usedSample,
+    });
+    _modalEl?.querySelector("#thStageHost")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    _stage.setBackdrop(_draft.backdropId);
+    _stage.setCast(_draft.castIds);
+    _statusText = `▶ 正在預演目前這一幕（${tierBadgeText(parsed.performanceTier)}）…`;
+    syncFoot();
+    _stage.playScene(parsed, {
+      onComplete: () => {
+        const nextTip = parsed.guidedPrompts?.[0] ? ` ｜ 下一步試試：${parsed.guidedPrompts[0]}` : "";
+        _statusText = `✨ 預演完成！${parsed.stageFeedback}${nextTip}`;
+        syncFoot();
+      },
+    });
+    return;
+  }
   const bgBtn = e.target.closest("[data-th-bg]");
   if (bgBtn) {
     _draft.backdropId = bgBtn.dataset.thBg || "plaza";
     const bg = getTheaterBackdropById(_draft.backdropId);
     _modalEl?.querySelectorAll("[data-th-bg]").forEach((b) => b.classList.toggle("active", b.dataset.thBg === _draft.backdropId));
-    const stage = _modalEl?.querySelector(".tt-th-stage-box");
-    if (stage) stage.style.background = `linear-gradient(180deg, ${bg.sky[0]} 0%, ${bg.sky[1]} 100%)`;
-    const hills = _modalEl?.querySelector(".tt-th-hills");
-    if (hills) hills.style.background = `linear-gradient(180deg, ${bg.hills[0]} 0%, ${bg.hills[1]} 100%)`;
-    const floor = _modalEl?.querySelector(".tt-th-floor");
-    if (floor) floor.style.background = bg.floor;
+    _stage?.setBackdrop(_draft.backdropId);
     syncLiveStudioMetrics(_draft.scenes[0].text);
     _statusText = `🎨 已切換舞台背景幕為「${bg.name}」`;
     syncFoot();
@@ -414,15 +452,16 @@ function handleModalClick(e) {
     if (castGrid) castGrid.innerHTML = renderCastGridHtml();
     const castCnt = _modalEl?.querySelector("#thCastCount");
     if (castCnt) castCnt.textContent = `已選 ${_draft.castIds.length}/4 位`;
-    const row = _modalEl?.querySelector("#thActorsRow");
-    if (row) {
-      row.innerHTML = _draft.castIds.slice(0, 4).map((cid) => {
-        const a = getTheaterActorById(cid);
-        return `<div class="tt-th-puppet"><div class="tt-th-puppet-ava">${renderActorPortraitHtml(a, { labelled: true })}</div><span class="tt-th-puppet-name">${esc(a.name)}</span></div>`;
-      }).join("");
-    }
+    _stage?.setCast(_draft.castIds);
     syncLiveStudioMetrics(_draft.scenes[0].text);
     syncFoot();
+    return;
+  }
+  const watchBtn = e.target.closest("[data-th-watch-demo]");
+  if (watchBtn) {
+    _autoPlayDemoOnStudio = true;
+    _activeTab = "studio";
+    render();
     return;
   }
   const demoBtn = e.target.closest("[data-th-load-demo]");
@@ -433,10 +472,11 @@ function handleModalClick(e) {
       _draft.lang = demo.lang || "zh";
       _draft.backdropId = demo.backdropId;
       _draft.castIds = [...demo.castIds];
-      _draft.scenes[0].text = demo.scenes[2].text;
+      const lastScene = demo.scenes[demo.scenes.length - 1];
+      _draft.scenes[0].text = lastScene?.text || "";
       _draft.scenes[0].usedSample = false;
       _activeTab = "studio";
-      _statusText = `👀 已載入示範劇本「${demo.title}」第 3 幕（🥇 大師等級範例）！`;
+      _statusText = `👀 已載入示範劇本「${demo.title}」大師範例，點「▶ 預演這一幕」看效果！`;
       render();
     }
   }
@@ -460,14 +500,20 @@ export function openTheaterModal(ctx = null, tab = "studio") {
   el.classList.remove("hidden");
   _ctx?.onOpen?.();
   render();
-  setTimeout(() => {
+  if (_focusTimer) clearTimeout(_focusTimer);
+  _focusTimer = setTimeout(() => {
+    _focusTimer = 0;
+    if (!isTheaterModalOpen()) return;
     const focusTarget = el.querySelector("#thSceneInput") || el.querySelector("#btnCloseTheater");
     focusTarget?.focus?.();
   }, 20);
 }
 
 export function closeTheaterModal() {
+  if (_focusTimer) { clearTimeout(_focusTimer); _focusTimer = 0; }
   if (!_modalEl || _modalEl.classList.contains("hidden")) return;
+  if (_stage) { _stage.dispose(); _stage = null; }
+  theaterAudio.stopAll();
   _modalEl.classList.add("hidden");
   _ctx?.onClose?.();
   if (_prevFocusEl?.isConnected) _prevFocusEl.focus?.();
