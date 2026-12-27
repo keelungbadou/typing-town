@@ -9254,6 +9254,76 @@ body.zhuyin-on.tt-body #townCenterQuickBar * {
 }
 
 /* === Compact SVG Tech Dependency Graph (Scheme A) === */
+.tt-tp-typebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  margin: 6px 0 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fffdf8 0%, #f3efe4 100%);
+  border: 1.5px solid rgba(47, 107, 83, 0.34);
+  box-shadow: 0 2px 6px rgba(40, 32, 22, 0.06);
+}
+.tt-tp-typebar-ico {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #1e6248;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tt-tp-typebar-input {
+  flex: 1 1 200px;
+  min-width: 140px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(154, 128, 96, 0.42);
+  background: #fff;
+  color: #2b241c;
+  font-size: 0.85rem;
+  font-weight: 700;
+  outline: none;
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+.tt-tp-typebar-input:focus {
+  border-color: #2f6b53;
+  box-shadow: 0 0 0 3px rgba(47, 107, 83, 0.16);
+}
+.tt-tp-type-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px dashed rgba(47, 107, 83, 0.45);
+  background: rgba(235, 246, 240, 0.92);
+  color: #1f5c43;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, transform 0.12s;
+}
+.tt-tp-type-hint:hover:not(:disabled) {
+  background: rgba(217, 240, 228, 0.98);
+  border-color: #2f6b53;
+  transform: translateY(-1px);
+}
+.tt-tp-type-hint.active {
+  background: rgba(47, 107, 83, 0.16);
+  border-style: solid;
+  border-color: #2f6b53;
+}
+.tt-tp-type-hint:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  border-style: solid;
+  border-color: rgba(154, 128, 96, 0.35);
+  background: rgba(242, 238, 229, 0.78);
+  color: #776a5c;
+}
 .tt-tgraph-legend {
   display: flex;
   flex-wrap: wrap;

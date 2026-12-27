@@ -34,9 +34,11 @@ import {
   renderEventsTab,
   renderCodexTab,
   bindChallengeInputGuards,
+  bindRetentionTypeBars,
   renderCallingCardCanvas,
   handleRetentionClick,
 } from "./town_retention_ui.js";
+import { attachImeSafeInput } from "./typing_engine.js";
 import {
   configureWorldArenaUI,
   stopArenaTransientState,
@@ -225,8 +227,8 @@ function captureModalFocusSelector() {
   const act = document.activeElement;
   if (!modal || !act || !modal.contains(act)) return "";
   for (const attr of [
-    "data-tp-tab", "data-tp-select-and-grid", "data-tp-codex-sub", "data-tp-equip-title",
-    "data-tp-toggle-skin", "data-tp-world-go",
+    "data-tp-tab", "data-tp-select-and-grid", "data-tp-codex-sub", "data-tp-type-hint",
+    "data-tp-world-go",
     "data-tp-arena-subj", "data-tp-arena-grade", "data-tp-arena-hint", "data-tp-arena-next",
   ]) {
     const val = act.getAttribute(attr);
@@ -398,12 +400,14 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   } else if (_activeTab === "overview") bodyEl.innerHTML = renderOverviewTab(p, te, district, dState, evalRes);
   else if (_activeTab === "techtree") {
     bodyEl.innerHTML = renderTechTreeTab(p, te, district, dState);
+    bindTechTypeBar(p);
     requestAnimationFrame(() => drawTechTreeEdges());
   }
   else if (_activeTab === "worldmap") bodyEl.innerHTML = renderWorldMapTab(p, te);
   else if (_activeTab === "events") {
     bodyEl.innerHTML = renderEventsTab(p, te, district, dState);
     if (isChallengeRunning()) bindChallengeInputGuards();
+    else bindRetentionTypeBars(p);
   } else if (_activeTab === "arena") {
     bodyEl.innerHTML = renderArenaTab(p, te, district);
     const keepControlFocus = prevFocusSel && /^\[data-tp-arena-(subj|grade|hint)=/.test(prevFocusSel);
@@ -418,6 +422,7 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
     }
   } else if (_activeTab === "codex") {
     bodyEl.innerHTML = renderCodexTab(p, te, district);
+    bindRetentionTypeBars(p);
     renderCallingCardCanvas(p);
   }
   renderHudTownPill();
@@ -532,12 +537,20 @@ function renderTechTreeTab(p, te, district, dState) {
     </div>
   `).join("");
 
+  const firstSampleName = (t1[0] || district.buildings?.[0])?.name || "生態草地";
   return `
     <div class="tt-tgraph-legend">
       <span class="tt-tg-chip"><i class="is-done"></i>✅ 已運作</span>
       <span class="tt-tg-chip"><i class="is-open"></i>🔓 可建造</span>
       <span class="tt-tg-chip"><i class="is-lock"></i>🔒 待解鎖</span>
-      <span class="tt-tg-hint">點節點直達 3D・點 ? 看規則</span>
+      <span class="tt-tg-hint">打字解鎖前往 3D・點 ? 看規則</span>
+    </div>
+
+    <div class="tt-tp-typebar" role="group" aria-label="科技樹建築打字解鎖列">
+      <span class="tt-tp-typebar-ico">⌨️ 打字解鎖</span>
+      <input id="tpTechTypeInput" type="text" class="tt-tp-typebar-input" autocomplete="off" spellcheck="false"
+        placeholder="輸入建築名稱（例如：${esc(firstSampleName)}）並按 Enter 前往 3D 建造…" />
+      <button type="button" id="btnTpTechTypeSubmit" class="tt-btn-primary tt-btn-sm">前往建造</button>
     </div>
 
     <div class="tt-tgraph-wrap" id="tpTechGraphWrap">
@@ -560,6 +573,60 @@ function renderTechTreeTab(p, te, district, dState) {
       </div>
     </div>
   `;
+}
+
+function handleTechTypeSubmit(p, rawValue) {
+  const val = String(rawValue || "").trim();
+  if (!val) return;
+  const { district, dState } = getActiveDistrictAndState(p);
+  const def = (district?.buildings || []).find((b) => b.name === val);
+  if (!def) {
+    setPlannerFeedback(`找不到建築「${val}」，請輸入科技樹上的完整建築名稱！`, true);
+    return;
+  }
+  const isAdmin = p.role === "admin";
+  const chk = checkBuildingUnlocked(p, district, def);
+  if (!isAdmin && !chk.unlocked) {
+    setPlannerFeedback(`🔒 「${def.name}」尚未解鎖！請先讓前置建築運作：${chk.missing.join("、")}`, true);
+    return;
+  }
+  if (def.maxPerDistrict && countPlacedById(dState, def.id) >= def.maxPerDistrict) {
+    const existingKey = Object.entries(dState.placed || {}).find(([, cell]) => cell?.buildingId === def.id)?.[0] || "";
+    closeTownPlannerModal();
+    _ctx?.enterDistrict3DView?.(district.districtId, {
+      openEditor: true,
+      selectTileKey: existingKey,
+      feedback: `📍 已為你選取「${def.name}」（本鎮上限 ${def.maxPerDistrict} 座），可直接升星或調整位置！`,
+    });
+    return;
+  }
+  closeTownPlannerModal();
+  _ctx?.enterDistrict3DView?.(district.districtId, {
+    openEditor: true,
+    armedBldId: def.id,
+    feedback: `📐 已解鎖並選取「${def.name}」藍圖！點選場景中綠點空地即可建造。`,
+  });
+}
+
+function bindTechTypeBar(p) {
+  const inp = document.getElementById("tpTechTypeInput");
+  const btn = document.getElementById("btnTpTechTypeSubmit");
+  if (!inp) return;
+  const run = () => {
+    const val = String(inp.value || "").trim();
+    if (!val) return;
+    handleTechTypeSubmit(p, val);
+    if (inp.isConnected) inp.value = "";
+  };
+  attachImeSafeInput(inp, {
+    strictAntiVoice: true,
+    isExempt: () => p?.role === "admin",
+    onBlocked: (reason) => {
+      setPlannerFeedback(reason === "voice" ? "⚠️ 請親自打字輸入，勿使用語音輸入喔！" : "⚠️ 請親自打字輸入，勿使用貼上喔！", true);
+    },
+    onSubmit: () => run(),
+  });
+  btn?.addEventListener("click", () => run());
 }
 
 function drawTechTreeEdges() {
@@ -1119,31 +1186,21 @@ async function onModalClick(e) {
   const selAndGridBtn = e.target.closest("[data-tp-select-and-grid]");
   if (selAndGridBtn) {
     const id = selAndGridBtn.dataset.tpSelectAndGrid;
-    const { district, dState } = getActiveDistrictAndState(p);
+    const { district } = getActiveDistrictAndState(p);
     const def = getBuildingMap(district)[id];
     if (!def) return;
     const isAdmin = p.role === "admin";
     const chk = checkBuildingUnlocked(p, district, def);
+    const inp = document.getElementById("tpTechTypeInput");
+    if (inp) {
+      inp.focus();
+      inp.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    }
     if (!isAdmin && !chk.unlocked) {
-      setPlannerFeedback(`🔒 尚未解鎖！請先讓前置建築運作：${chk.missing.join("、")}`, true);
-      return;
+      setPlannerFeedback(`🔒 「${def.name}」尚未解鎖！請先讓前置建築運作：${chk.missing.join("、")}`, true);
+    } else {
+      setPlannerFeedback(`⌨️ 請在上方輸入框打出「${def.name}」並按 Enter 前往 3D 建造！`, false);
     }
-    if (def.maxPerDistrict && countPlacedById(dState, def.id) >= def.maxPerDistrict) {
-      const existingKey = Object.entries(dState.placed || {}).find(([, cell]) => cell?.buildingId === def.id)?.[0] || "";
-      closeTownPlannerModal();
-      _ctx?.enterDistrict3DView?.(district.districtId, {
-        openEditor: true,
-        selectTileKey: existingKey,
-        feedback: `📍 已為你選取「${def.name}」（本鎮上限 ${def.maxPerDistrict} 座），可直接升星或調整位置！`,
-      });
-      return;
-    }
-    closeTownPlannerModal();
-    _ctx?.enterDistrict3DView?.(district.districtId, {
-      openEditor: true,
-      armedBldId: id,
-      feedback: `📐 已選取「${def.name}」藍圖！點選場景中綠點空地即可直接建造。`,
-    });
     return;
   }
 

@@ -216,18 +216,20 @@ export function renderEventsTab(p, te, district, dState) {
       badge: item.kind === "skin" ? "建築皮膚" : "名片徽章＋頭飾",
       sections: [{ label: "✨ 物品介紹", text: item.desc }],
     });
+    const priceTag = isAdmin ? "免費" : `🪙${item.price}`;
     return `
       <div class="tt-ev-season-item ${owned ? "is-owned" : ""}" data-tt-tip="${sTip}">
         <div class="tt-ev-season-ico">${esc(item.icon)}</div>
         <div class="tt-ev-season-meta">
           <strong class="tt-sec-head-left">${esc(item.name)} <span class="tt-tp-tier-tag ${item.kind === "skin" ? "t2" : "t3"}">${item.kind === "skin" ? "皮膚" : "飾品"}</span></strong>
+          ${owned ? "" : `<small>${priceTag}</small>`}
         </div>
         <div class="tt-ev-season-act">
           ${owned
             ? (item.kind === "skin"
-              ? `<button type="button" class="tt-pill tt-btn tt-btn-sm ${equipped ? "active" : ""}" data-tp-toggle-skin="${esc(item.id)}">${equipped ? "✅ 套用中" : "🎨 套用"}</button>`
+              ? `<button type="button" class="tt-tp-type-hint ${equipped ? "active" : ""}" data-tp-type-hint="${esc(item.name)}" data-tp-hint-target="tpEventsTypeInput" data-tp-hint-label="${equipped ? "切回預設" : "套用皮膚"}">${equipped ? "✅ 套用中" : `打「${esc(item.name)}」`}</button>`
               : `<span class="tt-badge">✅ 已收藏</span>`)
-            : `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-buy-season="${esc(item.id)}" ${canBuy ? "" : "disabled"}>${isAdmin ? "免費兌換" : `🪙 ${item.price}`}</button>`}
+            : `<button type="button" class="tt-tp-type-hint" data-tp-type-hint="${esc(item.name)}" data-tp-hint-target="tpEventsTypeInput" data-tp-hint-label="兌換（${priceTag}）" ${canBuy ? "" : "disabled"}>${canBuy ? `打「${esc(item.name)}」` : `不足 ${priceTag}`}</button>`}
         </div>
       </div>
     `;
@@ -238,22 +240,30 @@ export function renderEventsTab(p, te, district, dState) {
   const ownedSkinsList = allSkins.filter((sk) => isAdmin || (te.ownedSkins || []).includes(sk.id));
   const skinClosetHtml = ownedSkinsList.length ? `
     <div class="tt-ev-skin-closet">
-      <span class="tt-ev-skin-closet-lbl">🎨 四季皮膚收藏：</span>
+      <span class="tt-ev-skin-closet-lbl">🎨 四季皮膚收藏（打字切換）：</span>
       <div class="tt-tp-filter-row">
         ${ownedSkinsList.map((sk) => {
           const active = dState.activeSkin === sk.id;
-          return `<button type="button" class="tt-tp-filter-chip ${active ? "active" : ""}" data-tp-toggle-skin="${esc(sk.id)}">${esc(sk.icon)} ${esc(sk.name)}${active ? " ✓" : ""}</button>`;
+          return `<button type="button" class="tt-tp-type-hint ${active ? "active" : ""}" data-tp-type-hint="${esc(sk.name)}" data-tp-hint-target="tpEventsTypeInput" data-tp-hint-label="${active ? "切回預設" : "套用皮膚"}">${esc(sk.icon)} ${esc(sk.name)}${active ? " ✓" : ""}</button>`;
         }).join("")}
       </div>
     </div>
   ` : "";
 
+  const shipExample = wantMat ? wantMat.name : "探險";
   return `
     ${slowPct > 0 ? `
       <div class="tt-tp-mode-bar is-build">
         <span>🕰️ <b>鐘樓慢時 +${slowPct}%</b></span>
       </div>
     ` : ""}
+
+    <div class="tt-tp-typebar" role="group" aria-label="商船活動打字指令列">
+      <span class="tt-tp-typebar-ico">⌨️ 打字執行</span>
+      <input id="tpEventsTypeInput" type="text" class="tt-tp-typebar-input" autocomplete="off" spellcheck="false"
+        placeholder="輸入「${esc(shipExample)}」出貨、「探險」、「委託 1」或季節商品名稱…" />
+      <button type="button" id="btnTpEventsTypeSubmit" class="tt-btn-primary tt-btn-sm">送出</button>
+    </div>
 
     <div class="tt-ev-grid-2">
       <!-- 1. 每日商船收購 -->
@@ -273,8 +283,8 @@ export function renderEventsTab(p, te, district, dState) {
               <strong>${esc(wantMat.name)} ×${deal.needQty}</strong>
               <small>庫存 ${haveQty} ➔ <b style="color:#9e5c10;">+${deal.rewardCoins} 🪙</b></small>
             </div>
-            <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-merchant-sell ${canShipTrade ? "" : "disabled"}>
-              ${isAdmin ? `⛵ 示範出售 (+${deal.rewardCoins}🪙)` : (shipLeft <= 0 ? "今日已滿" : (haveQty >= deal.needQty ? `⛵ 出售 (+${deal.rewardCoins}🪙)` : "庫存不足"))}
+            <button type="button" class="tt-tp-type-hint" data-tp-type-hint="${esc(wantMat.name)}" data-tp-hint-target="tpEventsTypeInput" data-tp-hint-label="商船出售 (+${deal.rewardCoins}🪙)" ${canShipTrade ? "" : "disabled"}>
+              ${canShipTrade ? `打「${esc(wantMat.name)}」` : (shipLeft <= 0 ? "今日已滿" : "庫存不足")}
             </button>
           </div>
         ` : `<p class="muted">商船航行中…</p>`}
@@ -298,8 +308,8 @@ export function renderEventsTab(p, te, district, dState) {
             return `<span class="tt-ev-ladder-step"><b>${st.stage}層</b> +${st.potT1}料 +${st.potCoins}🪙${bonusTxt}</span>`;
           }).join("")}
         </div>
-        <button type="button" class="tt-btn-primary tt-btn-sm" style="width:100%;" data-tp-start-expedition ${isAdmin || expLeft > 0 ? "" : "disabled"}>
-          ${isAdmin || expLeft > 0 ? "🧭 出發探險（免費）" : "今日次數已用完"}
+        <button type="button" class="tt-tp-type-hint" style="width:100%;justify-content:center;" data-tp-type-hint="探險" data-tp-hint-target="tpEventsTypeInput" data-tp-hint-label="出發秘境探險" ${isAdmin || expLeft > 0 ? "" : "disabled"}>
+          ${isAdmin || expLeft > 0 ? "⌨️ 打「探險」出發（免費）" : "今日次數已用完"}
         </button>
       </section>
     </div>
@@ -310,7 +320,7 @@ export function renderEventsTab(p, te, district, dState) {
       <span>📋 每日委託佈告欄</span>
     </div>
     <div class="tt-ev-comm-grid">
-      ${comms.map((c) => {
+      ${comms.map((c, idx) => {
         const effSec = Math.round(c.timeLimitSec * (1 + slowPct / 100));
         const cTip = setDynamicRichTip(`ev_comm_${c.id}`, {
           icon: "📋",
@@ -335,8 +345,8 @@ export function renderEventsTab(p, te, district, dState) {
             </div>
             <div class="tt-ev-comm-foot">
               <span class="tt-ev-comm-reward">🎁 +${c.rewardMat.amount}${esc(c.rewardMat.name)} · +${c.rewardCoins}🪙</span>
-              <button type="button" class="tt-btn-primary tt-btn-sm" data-tp-start-comm="${esc(c.id)}" ${c.completed ? "disabled" : ""}>
-                ${c.completed ? "✅ 已完成" : "⚔️ 接取"}
+              <button type="button" class="tt-tp-type-hint" data-tp-type-hint="委託 ${idx + 1}" data-tp-hint-target="tpEventsTypeInput" data-tp-hint-label="接取「${esc(c.title)}」" ${c.completed ? "disabled" : ""}>
+                ${c.completed ? "✅ 已完成" : `打「委託 ${idx + 1}」`}
               </button>
             </div>
           </div>
@@ -744,11 +754,11 @@ export function renderCodexTab(p, te, district) {
 
     ${ownedSkinsList.length ? `
       <div class="tt-ev-skin-closet" style="margin-bottom:10px;">
-        <span class="tt-ev-skin-closet-lbl">🎨 四季皮膚：</span>
+        <span class="tt-ev-skin-closet-lbl">🎨 四季皮膚（打字切換）：</span>
         <div class="tt-tp-filter-row">
           ${ownedSkinsList.map((sk) => {
             const active = dState?.activeSkin === sk.id;
-            return `<button type="button" class="tt-tp-filter-chip ${active ? "active" : ""}" data-tp-toggle-skin="${esc(sk.id)}">${esc(sk.icon)} ${esc(sk.name)}${active ? " ✓" : ""}</button>`;
+            return `<button type="button" class="tt-tp-type-hint ${active ? "active" : ""}" data-tp-type-hint="${esc(sk.name)}" data-tp-hint-target="tpCodexTypeInput" data-tp-hint-label="${active ? "切回預設" : "套用皮膚"}">${esc(sk.icon)} ${esc(sk.name)}${active ? " ✓" : ""}</button>`;
           }).join("")}
         </div>
       </div>
@@ -768,8 +778,14 @@ export function renderCodexTab(p, te, district) {
       `).join("")}
     </div>
 
-    <!-- 3. 稱號系統 -->
+    <!-- 3. 稱號系統（打字配戴） -->
     <div class="tt-tp-sec-head">🏷️ 稱號收藏（目前：${esc(activeTitle.icon)} ${esc(activeTitle.name)}）</div>
+    <div class="tt-tp-typebar" role="group" aria-label="稱號與皮膚打字裝備列">
+      <span class="tt-tp-typebar-ico">⌨️ 打字配戴</span>
+      <input id="tpCodexTypeInput" type="text" class="tt-tp-typebar-input" autocomplete="off" spellcheck="false"
+        placeholder="輸入已解鎖稱號名稱配戴，或輸入已收藏皮膚名稱切換…" />
+      <button type="button" id="btnTpCodexTypeSubmit" class="tt-btn-primary tt-btn-sm">送出</button>
+    </div>
     <div class="tt-titles-grid">
       ${TITLES_CATALOG.map((t) => {
         const isFutureDistrict = Boolean(t.requiresDistrictId && !loadedDistrictIds.has(t.requiresDistrictId));
@@ -786,8 +802,8 @@ export function renderCodexTab(p, te, district) {
             <div class="tt-title-meta">
               <strong class="tt-sec-head-left">${esc(t.icon)} ${esc(t.name)}</strong>
             </div>
-            <button type="button" class="tt-pill tt-btn tt-btn-sm ${equipped ? "active" : ""}" data-tp-equip-title="${esc(t.id)}" ${unlocked && !equipped ? "" : "disabled"}>
-              ${equipped ? "✅ 配戴中" : (unlocked ? "配戴" : (isFutureDistrict ? "🔜 即將開放" : "🔒 未解鎖"))}
+            <button type="button" class="tt-tp-type-hint ${equipped ? "active" : ""}" data-tp-type-hint="${esc(t.name)}" data-tp-hint-target="tpCodexTypeInput" data-tp-hint-label="配戴稱號" ${unlocked && !equipped ? "" : "disabled"}>
+              ${equipped ? "✅ 配戴中" : (unlocked ? `打「${esc(t.name)}」` : (isFutureDistrict ? "🔜 即將開放" : "🔒 未解鎖"))}
             </button>
           </div>
         `;
@@ -1066,91 +1082,242 @@ export async function renderCallingCardCanvas(p) {
 }
 
 // =========================================================================
-// Phase 3 事件委派處理器（回傳 true 表示事件已處理）
+// Phase 3 打字操作綁定（商船活動 / 圖鑑稱號與皮膚）
 // =========================================================================
-export async function handleRetentionClick(e, p) {
-  const grade = _ctxRef?.getEffectiveGrade?.() || 5;
+function startCommissionChallenge(p, comm) {
+  if (!comm || comm.completed) return;
+  const buffs = getActiveBuffs(p);
+  const slowPct = Math.round(Math.max(0, Number(buffs.slowTimer || 0)) * 100);
+  const effSec = Math.round(comm.timeLimitSec * (1 + slowPct / 100));
+  _challengeState = {
+    mode: "commission",
+    comm,
+    prompts: drawShuffledPrompts(p, comm.targetCount),
+    idx: 0,
+    mistakes: 0,
+    maxMistakes: comm.maxMistakes,
+    secLeft: effSec,
+    slowPct,
+    feedback: "",
+    isErr: false,
+  };
+  startCountdownTick(() => {
+    stopRetentionTimers();
+    _setFeedbackCb?.("⏱️ 時間到！本次委託未能在限時內完成，調整呼吸再挑戰一次吧！", true);
+    if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
+  });
+  _setFeedbackCb?.("");
+  _renderCb?.();
+}
 
-  // 商船出售
-  if (e.target.closest("[data-tp-merchant-sell]")) {
+async function startExpeditionChallenge(p) {
+  const grade = _ctxRef?.getEffectiveGrade?.() || 5;
+  const att = consumeExpeditionAttempt(p);
+  if (!att.ok) {
+    _setFeedbackCb?.(att.error, true);
+    return;
+  }
+  await _ctxRef.saveProfile(p);
+  if (_isEventsViewActiveCb && !_isEventsViewActiveCb()) return;
+  const buffs = getActiveBuffs(p);
+  const slowTimer = Number(buffs.slowTimer || 0);
+  const slowPct = Math.round(Math.max(0, slowTimer) * 100);
+  const s1 = EXPEDITION_STAGES[0];
+  _challengeState = {
+    mode: "expedition",
+    stage: 1,
+    clearedStage: 0,
+    awaitingChoice: false,
+    prompts: drawShuffledPrompts(p, s1.sentences || 1),
+    idx: 0,
+    mistakes: 0,
+    maxMistakes: s1.maxMistakes,
+    secLeft: getExpeditionStageTime(s1, grade, slowTimer),
+    slowPct,
+    feedback: "",
+    isErr: false,
+  };
+  startCountdownTick(() => {
+    stopRetentionTimers();
+    _setFeedbackCb?.("⏱️ 探險超時！迷霧吞沒了本次未帶回的戰利品（你原本的原料和金幣都沒有少喔！）", true);
+    if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
+  });
+  _setFeedbackCb?.("");
+  _renderCb?.();
+}
+
+async function handleEventsTypeSubmit(p, rawValue) {
+  const val = String(rawValue || "").trim();
+  if (!val) return;
+  const grade = _ctxRef?.getEffectiveGrade?.() || 5;
+  const deal = getDailyMerchantDeal(p);
+  const wantMat = deal.wantMat;
+
+  // 1. 每日商船出售
+  if (wantMat && (val === wantMat.name || val === "出售" || val === "裝船" || val === "商船")) {
     const res = tradeWithMerchantShip(p);
     if (!res.ok) {
       _setFeedbackCb?.(res.error, true);
-      return true;
+      return;
     }
     await _ctxRef.saveProfile(p);
     _ctxRef.renderHud();
     _setFeedbackCb?.(`⛵ 商船裝船完成！售出 ${res.deal.needQty} 份「${res.deal.wantMat.name}」獲得 +${res.deal.rewardCoins} 🪙（🔥×${res.deal.bonusMult}）！`);
     _ctxRef.showToast?.(`⛵ 商船收購成交！+${res.deal.rewardCoins} 🪙！`, 3400);
     if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
-    return true;
+    return;
   }
 
-  // 接取委託挑戰
-  const commBtn = e.target.closest("[data-tp-start-comm]");
-  if (commBtn) {
-    const comm = getDailyCommissions(p, grade).find((c) => c.id === commBtn.dataset.tpStartComm);
-    if (!comm || comm.completed) return true;
-    const buffs = getActiveBuffs(p);
-    const slowPct = Math.round(Math.max(0, Number(buffs.slowTimer || 0)) * 100);
-    const effSec = Math.round(comm.timeLimitSec * (1 + slowPct / 100));
-    _challengeState = {
-      mode: "commission",
-      comm,
-      prompts: drawShuffledPrompts(p, comm.targetCount),
-      idx: 0,
-      mistakes: 0,
-      maxMistakes: comm.maxMistakes,
-      secLeft: effSec,
-      slowPct,
-      feedback: "",
-      isErr: false,
-    };
-    startCountdownTick(() => {
-      stopRetentionTimers();
-      _setFeedbackCb?.("⏱️ 時間到！本次委託未能在限時內完成，調整呼吸再挑戰一次吧！", true);
+  // 2. 秘境探險
+  if (val === "探險" || val === "出發探險" || val === "秘境探險") {
+    await startExpeditionChallenge(p);
+    return;
+  }
+
+  // 3. 每日委託（支援「委託 1」/「委託1」/「1」或完整委託標題）
+  const comms = getDailyCommissions(p, grade);
+  const numM = val.match(/^(?:委託|接取)?\s*(\d+)$/);
+  const matchedComm = numM
+    ? comms[Number(numM[1]) - 1]
+    : comms.find((c) => c.title === val);
+  if (matchedComm) {
+    if (matchedComm.completed) {
+      _setFeedbackCb?.(`「${matchedComm.title}」今天已經完成囉！`, true);
+      return;
+    }
+    startCommissionChallenge(p, matchedComm);
+    return;
+  }
+
+  // 4. 季節限定商品兌換 / 已擁有皮膚切換
+  const season = getCurrentSeason();
+  const matchedSeason = (season.shopItems || []).find((it) => it.name === val);
+  if (matchedSeason) {
+    const te = ensureTownEngineDefaults(p);
+    const owned = matchedSeason.kind === "skin"
+      ? te.ownedSkins.includes(matchedSeason.id)
+      : te.ownedHonorCosmetics.includes(matchedSeason.id);
+    if (owned && matchedSeason.kind === "skin") {
+      const res = toggleDistrictSkin(p, matchedSeason.id);
+      if (!res.ok) { _setFeedbackCb?.(res.error, true); return; }
+      await _ctxRef.saveProfile(p);
+      _ctxRef.onTownMutated?.();
+      _setFeedbackCb?.(res.activeSkin ? `🎨 已套用皮膚「${matchedSeason.name}」！` : "已恢復經典手作木紋格線風格。");
       if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
-    });
-    _setFeedbackCb?.("");
-    _renderCb?.();
-    return true;
+      return;
+    }
+    if (owned) {
+      _setFeedbackCb?.(`「${matchedSeason.name}」已經收藏囉！`, true);
+      return;
+    }
+    const res = buySeasonalItem(p, matchedSeason.id);
+    if (!res.ok) { _setFeedbackCb?.(res.error, true); return; }
+    await _ctxRef.saveProfile(p);
+    _ctxRef.renderHud();
+    _ctxRef.onTownMutated?.();
+    const extraTxt = res.item.kind === "skin"
+      ? "並自動套用到 3D 知識城鎮！"
+      : `（已同步登上小鎮名片${res.item.wardrobeLabel ? `，並免費解鎖衣櫥頭飾「${res.item.wardrobeLabel}」` : ""}）！`;
+    _setFeedbackCb?.(`✨ 季節限定兌換成功！已收藏「${res.item.name}」${extraTxt}`);
+    _ctxRef.showToast?.(`✨ 已兌換季節限定「${res.item.name}」！`, 3600);
+    if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
+    return;
   }
 
-  // 開始見好就收探險
-  if (e.target.closest("[data-tp-start-expedition]")) {
-    const att = consumeExpeditionAttempt(p);
-    if (!att.ok) {
-      _setFeedbackCb?.(att.error, true);
-      return true;
+  // 5. 跨季已收藏皮膚切換
+  const skinHit = getAllSeasonSkinsCatalog().find((sk) => sk.name === val);
+  if (skinHit) {
+    const res = toggleDistrictSkin(p, skinHit.id);
+    if (!res.ok) { _setFeedbackCb?.(res.error, true); return; }
+    await _ctxRef.saveProfile(p);
+    _ctxRef.onTownMutated?.();
+    _setFeedbackCb?.(res.activeSkin ? `🎨 已套用皮膚「${skinHit.name}」！` : "已恢復經典手作木紋格線風格。");
+    if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
+    return;
+  }
+
+  _setFeedbackCb?.(`找不到指令「${val}」，請輸入商船原料名、「探險」、「委託 1」或季節商品名稱！`, true);
+}
+
+async function handleCodexTypeSubmit(p, rawValue) {
+  const val = String(rawValue || "").trim();
+  if (!val) return;
+  // 1. 稱號配戴
+  const titleHit = TITLES_CATALOG.find((t) => t.name === val);
+  if (titleHit) {
+    const res = setActiveTitle(p, titleHit.id);
+    if (!res.ok) {
+      _setFeedbackCb?.(res.error, true);
+      return;
     }
     await _ctxRef.saveProfile(p);
-    // 防止 await 存檔期間彈窗被關閉或切分頁而洩漏背景計時器！
-    if (_isEventsViewActiveCb && !_isEventsViewActiveCb()) return true;
-    const buffs = getActiveBuffs(p);
-    const slowTimer = Number(buffs.slowTimer || 0);
-    const slowPct = Math.round(Math.max(0, slowTimer) * 100);
-    const s1 = EXPEDITION_STAGES[0];
-    _challengeState = {
-      mode: "expedition",
-      stage: 1,
-      clearedStage: 0,
-      awaitingChoice: false,
-      prompts: drawShuffledPrompts(p, s1.sentences || 1),
-      idx: 0,
-      mistakes: 0,
-      maxMistakes: s1.maxMistakes,
-      secLeft: getExpeditionStageTime(s1, grade, slowTimer),
-      slowPct,
-      feedback: "",
-      isErr: false,
+    _ctxRef.renderHud();
+    _setFeedbackCb?.(`🏷️ 已配戴稱號「${res.title.icon} ${res.title.name}」！已同步顯示在頂部頭銜與小鎮名片！`);
+    if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
+    return;
+  }
+  // 2. 四季皮膚切換
+  const skinHit = getAllSeasonSkinsCatalog().find((sk) => sk.name === val);
+  if (skinHit) {
+    const res = toggleDistrictSkin(p, skinHit.id);
+    if (!res.ok) { _setFeedbackCb?.(res.error, true); return; }
+    await _ctxRef.saveProfile(p);
+    _ctxRef.onTownMutated?.();
+    _setFeedbackCb?.(res.activeSkin ? `🎨 已套用皮膚「${skinHit.name}」！` : "已恢復經典手作木紋格線風格。");
+    if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
+    return;
+  }
+  _setFeedbackCb?.(`找不到稱號或皮膚「${val}」，請輸入完整的稱號或皮膚名稱！`, true);
+}
+
+export function bindRetentionTypeBars(p) {
+  const isExempt = () => p?.role === "admin";
+  const bindBar = (inputId, btnId, handler) => {
+    const inp = document.getElementById(inputId);
+    const btn = document.getElementById(btnId);
+    if (!inp) return;
+    const run = async () => {
+      const val = String(inp.value || "").trim();
+      if (!val) return;
+      if (_runWithBusyLockCb) {
+        await _runWithBusyLockCb(() => handler(p, val));
+      } else {
+        await handler(p, val);
+      }
+      if (inp.isConnected) inp.value = "";
     };
-    startCountdownTick(() => {
-      stopRetentionTimers();
-      _setFeedbackCb?.("⏱️ 探險超時！迷霧吞沒了本次未帶回的戰利品（你原本的原料和金幣都沒有少喔！）", true);
-      if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
+    attachImeSafeInput(inp, {
+      strictAntiVoice: true,
+      isExempt,
+      onBlocked: (reason) => {
+        _setFeedbackCb?.(reason === "voice" ? "⚠️ 請親自打字輸入，勿使用語音輸入喔！" : "⚠️ 請親自打字輸入，勿使用貼上喔！", true);
+      },
+      onSubmit: () => run(),
     });
-    _setFeedbackCb?.("");
-    _renderCb?.();
+    btn?.addEventListener("click", () => run());
+  };
+  bindBar("tpEventsTypeInput", "btnTpEventsTypeSubmit", handleEventsTypeSubmit);
+  bindBar("tpCodexTypeInput", "btnTpCodexTypeSubmit", handleCodexTypeSubmit);
+}
+
+// =========================================================================
+// Phase 3 事件委派處理器（回傳 true 表示事件已處理）
+// =========================================================================
+export async function handleRetentionClick(e, p) {
+  const grade = _ctxRef?.getEffectiveGrade?.() || 5;
+
+  // 打字操作提示膠囊：僅聚焦輸入框並提示要打的內容（絕不直接點擊執行！）
+  const hintBtn = e.target.closest("[data-tp-type-hint]");
+  if (hintBtn) {
+    const phrase = hintBtn.dataset.tpTypeHint || "";
+    const targetId = hintBtn.dataset.tpHintTarget || "tpEventsTypeInput";
+    const label = hintBtn.dataset.tpHintLabel || "執行";
+    const inp = document.getElementById(targetId);
+    if (inp) {
+      inp.focus();
+      inp.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    }
+    _setFeedbackCb?.(`⌨️ 請在上方輸入框打出「${phrase}」並按 Enter ${label}！`, false);
     return true;
   }
 
@@ -1214,61 +1381,11 @@ export async function handleRetentionClick(e, p) {
     return true;
   }
 
-  // 季節限定商店購買
-  const buySeasonBtn = e.target.closest("[data-tp-buy-season]");
-  if (buySeasonBtn) {
-    const res = buySeasonalItem(p, buySeasonBtn.dataset.tpBuySeason);
-    if (!res.ok) {
-      _setFeedbackCb?.(res.error, true);
-      return true;
-    }
-    await _ctxRef.saveProfile(p);
-    _ctxRef.renderHud();
-    _ctxRef.onTownMutated?.();
-    const extraTxt = res.item.kind === "skin"
-      ? "並自動套用到 3D 知識城鎮！"
-      : `（已同步登上小鎮名片${res.item.wardrobeLabel ? `，並免費解鎖衣櫥頭飾「${res.item.wardrobeLabel}」` : ""}）！`;
-    _setFeedbackCb?.(`✨ 季節限定兌換成功！已收藏「${res.item.name}」${extraTxt}`);
-    _ctxRef.showToast?.(`✨ 已兌換季節限定「${res.item.name}」！`, 3600);
-    if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
-    return true;
-  }
-
-  // 切換季節建築皮膚（跨季永久可用）
-  const skinBtn = e.target.closest("[data-tp-toggle-skin]");
-  if (skinBtn) {
-    const res = toggleDistrictSkin(p, skinBtn.dataset.tpToggleSkin);
-    if (!res.ok) {
-      _setFeedbackCb?.(res.error, true);
-      return true;
-    }
-    await _ctxRef.saveProfile(p);
-    _ctxRef.onTownMutated?.();
-    _setFeedbackCb?.(res.activeSkin ? "🎨 已套用季節限定建築皮膚到城鎮格線！" : "已恢復經典手作木紋格線風格。");
-    if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
-    return true;
-  }
-
   // 圖鑑子分頁切換
   const codexSub = e.target.closest("[data-tp-codex-sub]");
   if (codexSub) {
     _codexSubTab = codexSub.dataset.tpCodexSub || "concepts";
     _renderCb?.();
-    return true;
-  }
-
-  // 稱號配戴
-  const titleBtn = e.target.closest("[data-tp-equip-title]");
-  if (titleBtn) {
-    const res = setActiveTitle(p, titleBtn.dataset.tpEquipTitle);
-    if (!res.ok) {
-      _setFeedbackCb?.(res.error, true);
-      return true;
-    }
-    await _ctxRef.saveProfile(p);
-    _ctxRef.renderHud();
-    _setFeedbackCb?.(`🏷️ 已配戴稱號「${res.title.icon} ${res.title.name}」！已同步顯示在頂部頭銜與小鎮名片！`);
-    if (!_isPlannerOpenCb || _isPlannerOpenCb()) _renderCb?.();
     return true;
   }
 
