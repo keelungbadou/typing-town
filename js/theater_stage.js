@@ -893,6 +893,10 @@ export function createTheaterStage(hostEl, {
     _playing = true;
     _tier = scene.tier || scene.performanceTier || 1;
 
+    if (Array.isArray(scene.stageProps)) {
+      _placedProps = [...scene.stageProps];
+      renderPlacedProps();
+    }
     const extraActors = (scene.actions || []).flatMap((a) => [a.actor, a.target]).filter(Boolean);
     const mergedCast = [...new Set([..._baseCast, ...extraActors])].slice(0, 4);
     if (mergedCast.join(",") !== _renderedCast.join(",")) renderPuppets(mergedCast);
@@ -973,10 +977,6 @@ export function createTheaterStage(hostEl, {
     clearTimers();
     theaterAudio.stopAll();
     applyBackdrop(script.backdropId || "plaza");
-    if (Array.isArray(script.stageProps)) {
-      _placedProps = [...script.stageProps];
-      renderPlacedProps();
-    }
     if (script.castFlips && typeof script.castFlips === "object") {
       _baseCastFlips = { ...script.castFlips };
     }
@@ -992,6 +992,10 @@ export function createTheaterStage(hostEl, {
       }
       const sc = _scriptQueue[_scriptIdx];
       const idxNow = _scriptIdx;
+      _placedProps = Array.isArray(sc.stageProps)
+        ? [...sc.stageProps]
+        : (Array.isArray(script.stageProps) ? [...script.stageProps] : []);
+      renderPlacedProps();
       onSceneChange?.(idxNow, sc);
       _scriptIdx += 1;
       playScene(sc, {

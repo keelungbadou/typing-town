@@ -36,11 +36,11 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   background: linear-gradient(90deg, #6f2222 0%, #8f2d2c 50%, #6f2222 100%);
   color: #fff6e6; border-bottom: 3px solid #d9ab56; flex-shrink: 0;
 }
-.tt-th-title-wrap { display: flex; align-items: center; gap: 10px; order: 1; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
-.tt-th-head-studio { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.tt-th-title-wrap { display: flex; align-items: center; gap: 8px; order: 1; min-width: 0; flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; }
+.tt-th-head-studio { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .tt-th-head-studio.hidden { display: none !important; }
 .tt-th-head-studio .tt-th-title-input {
-  width: clamp(130px, 16vw, 200px); flex: 0 1 175px; height: 30px;
+  width: clamp(96px, 14vw, 185px); flex: 1 1 110px; min-width: 72px; max-width: 185px; height: 30px;
   background: rgba(255,252,244,0.96); border: 1.5px solid rgba(235,198,122,0.75);
 }
 .tt-th-head-btn {
@@ -450,8 +450,8 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-stage-box.is-curtain-open .tt-th-curtain-side.right { transform: translateX(42%); }
 
 .tt-th-coach-applause {
-  display: inline-flex; align-items: center; gap: 4px; align-self: flex-start;
-  font-size: 0.76rem; font-weight: 900; padding: 3px 10px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 4px; align-self: center;
+  font-size: 0.72rem; font-weight: 900; padding: 2px 9px; border-radius: 999px; line-height: 1.25;
   background: #fff8e6; border: 1.5px solid #d49b3a; color: #5b3b0e;
 }
 .tt-th-coach-applause.hidden { display: none !important; }
@@ -533,6 +533,7 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 /* AI Coach Card (Two-layer Graduated Scaffold) */
 .tt-th-coach-box { display: flex; flex-direction: column; gap: 5px; padding: 8px 10px; border-radius: 12px; background: linear-gradient(135deg, #fffaf0 0%, #f5ebd5 100%); border: 1.5px solid rgba(201,151,62,0.45); }
 .tt-th-coach-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.76rem; font-weight: 900; color: #5b3c0b; }
+.tt-th-coach-head-main { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .tt-th-coach-msg { font-size: 0.8rem; font-weight: 700; color: #3a2d20; line-height: 1.44; margin: 0; }
 .tt-th-coach-list { margin: 0; padding-left: 18px; font-size: 0.74rem; color: #544536; line-height: 1.42; }
 .tt-th-vocab-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }

@@ -179,6 +179,7 @@ function validateAndSanitizeScenes(rawScenes, { castIds, lang }) {
       text,
       usedSample,
       tier,
+      stageProps: sanitizeStageProps(sc.stageProps),
       actions: safeFromClient.actions?.length ? safeFromClient.actions : localEval.actions,
       detectedRhetoric,
       detectedPatterns,

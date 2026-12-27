@@ -530,6 +530,7 @@ export function createEmptyScript({ title = "我的小鎮新劇", backdropId = "
         text: "",
         usedSample: false,
         tier: 1,
+        stageProps: [],
         actions: [],
         detectedRhetoric: [],
         detectedPatterns: [],

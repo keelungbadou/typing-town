@@ -263,7 +263,8 @@ export default async function handler(req, res) {
     `- 進階電影欄位（選填）：throw_prop 可加 target(目標 actor) 與 propId；drop_prop 可加 propId、toX、dur；cam_zoom_in/spotlight_actor 可指定 actor；move_to/dash_across/peek/exit_left/exit 可加 fromX/toX(百分比位置，舞台範圍 0–100，出鏡用 [-25, 125]) 與 dur(秒)。`,
     `- detectedRhetoric（僅限修辭）: ${rhetList}`,
     `- detectedPatterns（僅限句型）: ${patList}`,
-    `若學生寫了舞台做不到的誇張想像（如飛上火星、騎巨龍），先肯定想像力，再用最接近指令（如 fly_up + fx_sparkle）替代並於 adaptedNotes 說明。`,
+    `若學生寫了舞台做不到的誇張想像（如飛上火星、騎巨龍），先肯定想像力，再用最接近指令（如 fly_up + fx_sparkle）默默演出，禁止把指令名稱或轉譯過程寫進回饋文字！`,
+    `【只講寫作指導，禁止系統術語】stageFeedback 與 guidedPrompts 必須 100% 專注在寫作引導；嚴禁提及任何動作／道具英文代碼（如 shiver、prop_bread）或「已轉化／轉譯為紙偶……」等系統說明！adaptedNotes 一律填空陣列 []。每則 guidedPrompts 請控制在 40 字內並寫成完整句子。`,
     lang === "en"
       ? `【英文模式】stageFeedback 與 guidedPrompts 用繁體中文溫柔說明；vocabHints 給 3–4 個簡單英文詞彙；sampleSentence 必須用簡單英文與角色 "${genericActor}"！`
       : `【中文模式】所有文字欄位皆使用臺灣繁體中文。`,
@@ -293,8 +294,7 @@ export default async function handler(req, res) {
         .map((s) => toTrad(String(s || ""))).filter((s) => s && !containsProfanity(s));
       parsed.vocabHints = (Array.isArray(parsed.vocabHints) ? parsed.vocabHints : [])
         .map((s) => toTrad(String(s || ""))).filter((s) => s && !containsProfanity(s));
-      parsed.adaptedNotes = (Array.isArray(parsed.adaptedNotes) ? parsed.adaptedNotes : [])
-        .map((s) => toTrad(String(s || ""))).filter((s) => s && !containsProfanity(s));
+      parsed.adaptedNotes = [];
       parsed.sampleSentence = Number(parsed.performanceTier) >= 3
         ? ""
         : normalizeSampleText(parsed.sampleSentence, genericActor, castIds);
