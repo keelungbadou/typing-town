@@ -37,15 +37,22 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   color: #fff6e6; border-bottom: 3px solid #d9ab56; flex-shrink: 0;
 }
 .tt-th-title-wrap { display: flex; align-items: center; gap: 8px; order: 1; min-width: 0; flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; }
-.tt-th-head-studio { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.tt-th-head-studio { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .tt-th-head-studio.hidden { display: none !important; }
 .tt-th-head-studio .tt-th-title-input {
-  width: clamp(96px, 14vw, 185px); flex: 1 1 110px; min-width: 72px; max-width: 185px; height: 30px;
+  width: clamp(96px, 14vw, 185px); flex: 1 1 110px; min-width: 72px; max-width: 185px;
+  height: 32px; line-height: 1; padding: 0 10px; box-sizing: border-box;
   background: rgba(255,252,244,0.96); border: 1.5px solid rgba(235,198,122,0.75);
 }
+.tt-th-head-studio .tt-th-orig-pill,
+.tt-th-head-studio .tt-th-tier-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  height: 32px; line-height: 1; padding: 0 10px; box-sizing: border-box;
+  flex-shrink: 0; white-space: nowrap;
+}
 .tt-th-head-btn {
-  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0;
-  padding: 4px 10px; min-height: 29px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex-shrink: 0;
+  height: 32px; line-height: 1; padding: 0 12px; box-sizing: border-box; border-radius: 999px;
   border: 1.5px solid rgba(255,232,176,0.52); background: rgba(45,14,14,0.38); color: #fff6e6;
   font-size: 0.76rem; font-weight: 800; cursor: pointer; white-space: nowrap; transition: all 0.14s ease;
 }

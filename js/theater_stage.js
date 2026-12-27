@@ -715,6 +715,11 @@ export function createTheaterStage(hostEl, {
   function runAction(act) {
     if (!act || _disposed) return;
     if (act.cmd === "narrate") {
+      actorsRow.querySelectorAll(".tt-th-puppet").forEach((p) => {
+        p.classList.remove("is-speaking");
+        const oldB = p.querySelector("[data-bubble]");
+        if (oldB) oldB.className = "tt-th-bubble hidden";
+      });
       showNarration(act.text || "");
       theaterAudio.pop();
       return;
@@ -763,6 +768,7 @@ export function createTheaterStage(hostEl, {
     if (!el) return;
 
     if (act.cmd === "say") {
+      hideNarration();
       actorsRow.querySelectorAll(".tt-th-puppet").forEach((p) => {
         p.classList.remove("is-speaking");
         const oldB = p.querySelector("[data-bubble]");

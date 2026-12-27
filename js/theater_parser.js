@@ -156,10 +156,35 @@ function extractDialogue(text) {
   return list[0] || null;
 }
 
+function normalizeSpeechKey(s) {
+  return String(s || "").replace(/[\s「」『』“”"！？!?。，,、：:…\.]/g, "").toLowerCase();
+}
+
+function stripDialogueFromNarration(raw) {
+  let s = String(raw || "");
+  // 移除「（逗號後的說話者名稱＋）動詞 + 引號台詞」與單獨的引號台詞（避免應該放在角色對話框的文字跑進旁白 HUD）
+  s = s.replace(
+    /(?:(?:^|[，,。；;！？!?]\s*)[^，,。；;！？!?「『“"\s]{1,6}(?:又|還|連忙|急得|委屈地|壓低聲音|笑得|笑著|小聲|輕聲|大聲|悄悄|哭喪著臉|一本正經地)?\s*(?:大喊|怒吼|大叫|驚呼|呼喊|嘀咕|嘟囔|偷唸|哭喊|笑說|喊道|叫道|說道|回答|轉頭說|問道|喊|叫|說|問)|(?:又|還|連忙|急得|委屈地|壓低聲音|笑得|笑著|小聲|輕聲|大聲|悄悄|哭喪著臉|一本正經地)?\s*(?:大喊|怒吼|大叫|驚呼|呼喊|嘀咕|嘟囔|偷唸|哭喊|笑說|喊道|叫道|說道|回答|轉頭說|問道|喊|叫|說|問|shouts?|roars?|cries?|yells?|whispers?|calls?(?:\s+out)?|says?|asks?))?\s*[,，:：]?\s*(?:「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*")/gi,
+    "｜"
+  );
+  // 若還有截斷未閉合的引號尾巴，一併切除
+  s = s.replace(/[「『“][^」』”]*$/g, "");
+  return s
+    .split("｜")
+    .map((part) => part.replace(/^[\s，,、。；;：:！!？?\-]+|[\s，,、；;：:]+$/g, "").trim())
+    .filter((part) => part.length >= 2)
+    .join("，")
+    .replace(/，+/g, "，")
+    .trim();
+}
+
 function extractNarrationSegments(text) {
-  // 移除引號內的對白文字（含引號），保留學生原文旁白，絕不改寫或潤飾！
+  // 移除引號內的對白文字（含引號與引導說話動詞），保留學生原文旁白，絕不改寫或潤飾！
   const stripped = String(text || "")
-    .replace(/(?:大喊|怒吼|大叫|驚呼|小聲說|輕聲說|笑著說|說|問|喊|叫)?\s*[:：]?\s*(?:「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*")/g, "｜")
+    .replace(
+      /(?:(?:又|還|連忙|急得|委屈地|壓低聲音|笑得|笑著|小聲|輕聲|大聲|悄悄|哭喪著臉|一本正經地)?\s*(?:大喊|怒吼|大叫|驚呼|呼喊|嘀咕|嘟囔|偷唸|哭喊|笑說|喊道|叫道|說道|回答|轉頭說|問道|喊|叫|說|問|shouts?|roars?|cries?|yells?|whispers?|calls?(?:\s+out)?|says?|asks?))?\s*[,，:：]?\s*(?:「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*")/gi,
+      "｜"
+    )
     .trim();
   const parts = stripped
     .split(/(?:[。！？!?；;｜]+)/)
@@ -426,9 +451,30 @@ export function sanitizeCoachResult(raw, { castIds = [], lang = "zh", text = "",
       if (!item || typeof item !== "object") return null;
       const tVal = (typeof item.t === "number" && Number.isFinite(item.t)) ? Math.max(0, Math.min(30, item.t)) : idx * 1.1;
       if (item.cmd === "narrate") {
-        const line = String(item.text || "").trim().slice(0, 90);
-        if (!line) return null;
-        return { t: tVal, cmd: "narrate", text: line };
+        const rawLine = String(item.text || "").trim().slice(0, 120);
+        if (!rawLine) return null;
+        const existingSayKeys = new Set(
+          (Array.isArray(raw.actions) ? raw.actions : [])
+            .filter((other) => other?.cmd === "say" && other.text)
+            .map((other) => normalizeSpeechKey(other.text))
+            .filter(Boolean)
+        );
+        // 絕不讓角色引號台詞混入旁白 HUD；若整句只有台詞且未重複，自動升級為 say
+        const cleanNarr = stripDialogueFromNarration(rawLine);
+        if (!cleanNarr || cleanNarr.length < 2) {
+          const dlgs = extractDialoguesWithSpeaker(rawLine, castIds);
+          if (dlgs[0] && !existingSayKeys.has(normalizeSpeechKey(dlgs[0].text))) {
+            const spk = actorSet.has(item.actor) ? item.actor : dlgs[0].actor;
+            return { t: tVal, actor: spk, cmd: "say", text: dlgs[0].text.slice(0, 90), bubble: dlgs[0].bubble };
+          }
+          return null;
+        }
+        // 若旁白只是某句既定台詞的複製（去除標點後完全相同），直接丟棄避免重複
+        const srcNorm = normalizeSpeechKey(cleanNarr);
+        if (srcNorm && existingSayKeys.has(srcNorm)) {
+          return null;
+        }
+        return { t: tVal, cmd: "narrate", text: cleanNarr.slice(0, 90) };
       }
       const actor = actorSet.has(item.actor) ? item.actor : fallbackActor;
       const safeFace = (item.face === "left" || item.face === "right") ? item.face : undefined;
