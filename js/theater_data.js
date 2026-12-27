@@ -39,9 +39,9 @@ export const THEATER_ACTORS = [
   { id: "player", name: "我自己", group: "player", emoji: "🧑‍🎨", render: "player", aliases: ["主角", "玩家", "小鎮長"] },
 
   // ── 主鎮 9 大 NPC ──
-  { id: "npc_bear", name: "熊博士", group: "npc", emoji: "🐻", render: "sheet2x2", sheet: "assets/pets/npc_townhall_bear.webp", aliases: ["市政廳長", "廳長熊"] },
-  { id: "npc_bunny", name: "奶霜兔", group: "npc", emoji: "🐰", render: "sheet2x2", sheet: "assets/pets/npc_bakery_bunny.webp", aliases: ["麵包師", "奶霜", "麵包兔"] },
-  { id: "npc_owl", name: "咕咕博士", group: "npc", emoji: "🦉", render: "sheet2x2", sheet: "assets/pets/pet_english_1.webp", aliases: ["咕咕", "貓頭鷹", "書局老闆"] },
+  { id: "npc_bear", name: "熊博士", group: "npc", emoji: "🐻", render: "sheet2x2", sheet: "assets/pets/npc_townhall_bear.webp", aliases: ["市政廳長", "廳長熊", "Dr. Bear"] },
+  { id: "npc_bunny", name: "奶霜兔", group: "npc", emoji: "🐰", render: "sheet2x2", sheet: "assets/pets/npc_bakery_bunny.webp", aliases: ["麵包師", "奶霜", "麵包兔", "Cream Bunny"] },
+  { id: "npc_owl", name: "咕咕博士", group: "npc", emoji: "🦉", render: "sheet2x2", sheet: "assets/pets/pet_english_1.webp", aliases: ["咕咕", "貓頭鷹", "書局老闆", "Prof. Owl"] },
   { id: "npc_turtle", name: "小龜吉", group: "npc", emoji: "🐢", render: "sheet2x2", sheet: "assets/pets/pet_social_1.webp", aliases: ["龜吉", "小烏龜", "市集老闆"] },
   { id: "npc_fox", name: "赤尾郵差", group: "npc", emoji: "🦊", render: "sheet2x2", sheet: "assets/pets/npc_post_fox.webp", aliases: ["赤尾", "狐狸郵差", "郵差先生"] },
   { id: "npc_panda", name: "花茶團子", group: "npc", emoji: "🐼", render: "sheet2x2", sheet: "assets/pets/npc_gazebo_panda.webp", aliases: ["團子", "熊貓", "花茶熊貓"] },
@@ -50,9 +50,9 @@ export const THEATER_ACTORS = [
   { id: "npc_cat", name: "喵喵站長", group: "npc", emoji: "🐱", render: "sheet2x2", sheet: "assets/pets/pet_science_1.webp", aliases: ["喵喵", "橘貓站長", "火車站長"] },
 
   // ── 主鎮特別來賓／事件角色（SVG 紙雕偶） ──
-  { id: "jigura", name: "吉古拉", group: "special", emoji: "🦖", render: "svg_puppet", palette: { body: "#4f8368", belly: "#d9e3b8", accent: "#e8a84b" }, aliases: ["哥吉拉", "小怪獸吉古拉", "怪獸吉古拉", "吉古拉弟弟"] },
-  { id: "principal", name: "女校長", group: "special", emoji: "👩‍🏫", render: "svg_puppet", palette: { body: "#5b647d", belly: "#f5efe6", accent: "#c85e4c" }, aliases: ["校長大人", "巡堂校長", "校長"] },
-  { id: "alien", name: "外星人", group: "special", emoji: "👽", render: "svg_puppet", palette: { body: "#6bc49c", belly: "#d4f2e2", accent: "#6aa8d8" }, aliases: ["外星大哥", "外星救援隊", "外星小隊長", "飛碟", "UFO"] },
+  { id: "jigura", name: "吉古拉", group: "special", emoji: "🦖", render: "svg_puppet", palette: { body: "#4f8368", belly: "#d9e3b8", accent: "#e8a84b" }, aliases: ["哥吉拉", "小怪獸吉古拉", "怪獸吉古拉", "吉古拉弟弟", "Jigura"] },
+  { id: "principal", name: "女校長", group: "special", emoji: "👩‍🏫", render: "svg_puppet", palette: { body: "#5b647d", belly: "#f5efe6", accent: "#c85e4c" }, aliases: ["校長大人", "巡堂校長", "校長", "Principal"] },
+  { id: "alien", name: "外星人", group: "special", emoji: "👽", render: "svg_puppet", palette: { body: "#6bc49c", belly: "#d4f2e2", accent: "#6aa8d8" }, aliases: ["外星大哥", "外星救援隊", "外星小隊長", "飛碟", "UFO", "Alien"] },
   { id: "paper_train", name: "紙雕小火車", group: "special", emoji: "🚂", render: "svg_puppet", palette: { body: "#b55645", belly: "#e8d2a8", accent: "#3f4b52" }, aliases: ["蒸氣火車", "小火車", "火車", "列車", "高鐵"] },
 
   // ── 後山怪獸軍團（來自 papercraft_plaza.js 隱藏驚喜池） ──
@@ -107,11 +107,11 @@ export const THEATER_ACTORS = [
 
 // ── 16 項固定動作指令白名單 ──
 export const THEATER_ACTIONS = [
-  { id: "enter_left", name: "左側進場", category: "move", icon: "➡️", hints: ["走進來", "登場", "從左邊跑來", "悄悄出現"], regex: /從?左邊?.{0,4}(?:進場|走進|跑進|出現|登場)|(?:走進來|登場了?|上場)/ },
+  { id: "enter_left", name: "左側進場", category: "move", icon: "➡️", hints: ["走進來", "登場", "從左邊跑來", "悄悄出現"], regex: /從?左邊?.{0,4}(?:進場|走進|跑進|出現|登場)|(?:走進來|登場了?|上場)|\b(?:enter|walk|run)(?:s|ed|ing)?\b/i },
   { id: "enter_right", name: "右側進場", category: "move", icon: "⬅️", hints: ["從右邊來", "衝出來", "右邊現身"], regex: /從?右邊.{0,4}(?:進場|走進|跑進|衝出|出現|登場)|衝出來/ },
   { id: "move_to", name: "走近對方", category: "move", icon: "🚶", hints: ["走上前", "靠近", "跑到身旁", "湊過去"], regex: /走上前|走近|靠近|跑到.{0,4}(?:旁|身邊|面前)|湊過去/ },
   { id: "retreat", name: "後退逃跑", category: "move", icon: "🏃", hints: ["往後退", "逃跑", "退後兩步", "躲起來"], regex: /後退|退後|逃跑|躲起來|溜走|嚇跑/ },
-  { id: "exit", name: "退場", category: "move", icon: "👋", hints: ["離開", "回家", "消失在幕後", "道別離開"], regex: /退場|離開|回家|消失在|告別/ },
+  { id: "exit", name: "退場", category: "move", icon: "👋", hints: ["離開", "回家", "消失在幕後", "道別離開"], regex: /退場|離開|回家|消失在|告別|\bleav(?:e|es|ing)\b/i },
 
   { id: "jump", name: "跳躍", category: "body", icon: "🦘", hints: ["跳起來", "蹦蹦跳跳", "躍起", "跳上舞台"], regex: /跳起來?|蹦蹦跳跳|躍起|一躍|跳躍|彈跳|\bjump(?:s|ed|ing)?\b/i },
   { id: "wave", name: "揮手", category: "body", icon: "🙋", hints: ["揮揮手", "打招呼", "招手", "早安揮手"], regex: /揮揮?手|招招?手|打招呼|\bwave(?:s|d|ing)?\b/i },
@@ -124,7 +124,7 @@ export const THEATER_ACTIONS = [
   { id: "emo_angry", name: "生氣冒火", category: "emotion", icon: "💢", hints: ["生氣", "跺腳", "氣呼呼", "皺眉", "怒吼"], regex: /生氣|氣呼呼|跺腳|發火|憤怒|怒吼|皺眉|\bangry\b/i },
   { id: "emo_sad", name: "難過落淚", category: "emotion", icon: "💧", hints: ["難過", "嘆氣", "掉眼淚", "委屈", "傷心"], regex: /難過|傷心|掉眼淚|哭了|落淚|嘆氣|委屈|\bsad\b|\bcry(?:ing)?\b/i },
   { id: "emo_surprise", name: "驚訝困惑", category: "emotion", icon: "❗", hints: ["嚇一大跳", "歪頭困惑", "不敢相信", "愣住"], regex: /驚訝|嚇一大?跳|不敢相信|愣住|害羞|臉紅|困惑|歪頭|\bsurpris(?:e|ed|ing)\b/i },
-  { id: "prop_spotlight", name: "道具與聚光", category: "stage", icon: "🔦", hints: ["拿出麵包", "遞出信件", "亮起聚光燈", "舉起書"], regex: /拿出|遞出|遞給|捧著|舉起|放下|聚光燈|照亮|燈光/ },
+  { id: "prop_spotlight", name: "道具與聚光", category: "stage", icon: "🔦", hints: ["拿出麵包", "遞出信件", "亮起聚光燈", "舉起書"], regex: /拿出|遞出|遞給|捧著|舉起|放下|聚光燈|照亮|燈光|\b(?:hold|holds|holding|give|gives|giving)\b/i },
 ];
 
 // ── 18 項修辭法與核心句型魔法特效庫（對齊國小 1–6 年級課綱、收緊假陽性） ──

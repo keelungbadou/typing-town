@@ -92,20 +92,28 @@ function extractDialogue(text) {
   return null;
 }
 
-function buildGuidedSample(mainActorId, lang, tier) {
-  const actor = getTheaterActorById(mainActorId || "npc_bunny");
-  const name = actor?.id === "player" ? "奶霜兔" : (actor?.name || "奶霜兔");
+function buildGuidedSample(castIds = [], lang = "zh", tier = 1) {
+  // 選用不在目前選角中的通用夥伴，與後端反換皮代寫原則一致！
+  const candidates = [
+    { id: "animal_rabbit", en: "Little Rabbit" },
+    { id: "animal_fox", en: "Red Fox" },
+    { id: "npc_turtle", en: "Pip the Turtle" },
+    { id: "npc_panda", en: "Mochi Panda" },
+  ];
+  const pick = candidates.find((c) => !castIds.includes(c.id)) || candidates[0];
+  const name = lang === "en" ? pick.en : (getTheaterActorById(pick.id)?.name || "小兔子");
+  if (tier >= 3) return ""; // 大師級不塞示範句，免得點開誤扣原創星！
   if (lang === "en") {
-    if (tier <= 1) return `${name} waves happily and says, "Hello! Nice to meet you!"`;
-    return `Look! ${name} is jumping excitedly, "I feel happy because the sunshine is warm!"`;
+    if (tier <= 1) return `${name} waves happily and says, "Hi! Nice to meet you!"`;
+    return `${name} is smiling, "I feel excited because the sun is shining!"`;
   }
-  if (tier <= 1) return `${name}開心地揮揮手說：「早安，今天真開心！」`;
-  if (tier === 2) return `${name}蹦蹦跳跳地走上前，眼睛亮晶晶的，彷彿看見兩顆閃閃發光的小星星！`;
-  return "可以試試在下一幕加入一個小小的「轉折」或「設問」，讓故事更有起伏喔！";
+  if (tier <= 1) return `${name}開心地揮揮手，笑咪咪地說：「今天天氣真棒！」`;
+  return `${name}靜悄悄地走上前，眼睛亮晶晶的，彷彿看見兩顆閃閃發光的小星星！`;
 }
 
-export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSample = false } = {}) {
+export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSample = false, grade = 4 } = {}) {
   const text = cleanText(rawText);
+  const isLowerGrade = Number(grade) <= 2;
   if (!text) {
     return {
       ok: true,
@@ -117,10 +125,14 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
       actions: [],
       stageFx: [],
       adaptedNotes: [],
-      stageFeedback: "先寫下這一幕發生了什麼事吧！就算只有幾個詞，也能先彩排看看喔。",
-      guidedPrompts: ["誰登場了？", "他做了什麼動作或說了什麼話？"],
+      stageFeedback: lang === "en"
+        ? "Write 1–2 short English sentences about what happens in this scene!"
+        : "先寫下這一幕發生了什麼事吧！就算只有幾個詞，也能先彩排看看喔。",
+      guidedPrompts: lang === "en"
+        ? ["Who is on stage?", "What is the character doing or saying?"]
+        : ["誰登場了？", "他做了什麼動作或說了什麼話？"],
       vocabHints: lang === "en" ? ["happily", "waving", "excited"] : ["蹦蹦跳跳", "開開心心", "揮揮手"],
-      sampleSentence: buildGuidedSample(castIds[0], lang, 1),
+      sampleSentence: buildGuidedSample(castIds, lang, 1),
     };
   }
 
@@ -179,45 +191,80 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
     });
   }
 
-  // 公平評分：避免重疊標籤雙重計分，讓「純寫景 2+ 修辭」與「豐富對話」都能衝上 3 級
+  // 想像動作友善替代說明（例如「騎恐龍飛上火星」）
+  const adaptedNotes = [];
+  if (/飛上|外太空|火星|飛碟|太空|騎.*龍|變身/.test(text)) {
+    adaptedNotes.push("想像力超棒！舞台先用「跳躍＋星光特效」幫你演出飛翔的感覺喔！");
+    if (!stageFx.includes("fx_sparkle")) stageFx.push("fx_sparkle");
+    if (!actions.some((a) => a.cmd === "jump")) actions.push({ t: 0.2, actor: mainActor, cmd: "jump", note: "飛躍替代" });
+  }
+
+  // 公平評分：中／英文分流計算（修復英文模式本地最高僅 7 分的天花板 bug！）
   const uniqueRhetoric = new Set(detectedRhetoric);
   const nonOverlapPatterns = detectedPatterns.filter((id) => id !== "sp_quote");
-  const len = text.replace(/\s+/g, "").length;
   const hasPunctuation = /[，,。！？!?「」『』“”"]/.test(text);
+  let performanceTier = 1;
 
-  let score = 0;
-  if (len >= 12) score += 1;
-  if (len >= 26) score += 1;
-  if (matchedActionDefs.length >= 1) score += 1;
-  if (matchedActionDefs.length >= 2) score += 1;
-  if (hasPunctuation) score += 1;
-  score += Math.min(3, uniqueRhetoric.size);
-  score += Math.min(2, nonOverlapPatterns.length);
-  if (dialogue && uniqueRhetoric.size >= 1) score += 1;
-
-  const performanceTier = (score >= 8 || uniqueRhetoric.size >= 3 || (uniqueRhetoric.size >= 2 && nonOverlapPatterns.length >= 1))
-    ? 3
-    : (score >= 3 ? 2 : 1);
+  if (lang === "en") {
+    const words = text.split(/\s+/).filter(Boolean).length;
+    const enHits = detectedPatterns.filter((id) => id.startsWith("en_")).length;
+    let enScore = 0;
+    if (words >= 4) enScore += 1;
+    if (words >= 8) enScore += 1;
+    if (matchedActionDefs.length >= 1) enScore += 1;
+    if (hasPunctuation) enScore += 1;
+    if (dialogue) enScore += 1;
+    enScore += Math.min(3, enHits * 1.5);
+    performanceTier = (enScore >= 6 || enHits >= 2 && (dialogue || words >= 7)) ? 3 : (enScore >= 3 ? 2 : 1);
+  } else {
+    const len = text.replace(/\s+/g, "").length;
+    let score = 0;
+    if (len >= 12) score += 1;
+    if (len >= 26) score += 1;
+    if (matchedActionDefs.length >= 1) score += 1;
+    if (matchedActionDefs.length >= 2) score += 1;
+    if (hasPunctuation) score += 1;
+    score += Math.min(3, uniqueRhetoric.size);
+    score += Math.min(2, nonOverlapPatterns.length);
+    if (dialogue && uniqueRhetoric.size >= 1) score += 1;
+    performanceTier = (score >= 8 || uniqueRhetoric.size >= 3 || (uniqueRhetoric.size >= 2 && nonOverlapPatterns.length >= 1))
+      ? 3
+      : (score >= 3 ? 2 : 1);
+  }
 
   if (performanceTier === 3 && !stageFx.includes("fx_confetti")) {
     stageFx.push("fx_confetti");
   }
 
   const guidedPrompts = [];
-  if (!matchedActionDefs.length) guidedPrompts.push("試著加上角色的動作詞（如跳躍、揮手、發抖）");
-  if (!dialogue && uniqueRhetoric.size < 2) guidedPrompts.push("試著用「……」加上角色說的話，或寫寫周圍景色");
-  if (!uniqueRhetoric.size) {
-    guidedPrompts.push(lang === "en"
-      ? "Try adding a feeling with 'because' (e.g. happy because...)"
-      : "挑戰加一個亮晶晶的「疊字詞」或「像…一樣」比喻吧");
+  if (lang === "en") {
+    if (!matchedActionDefs.length) guidedPrompts.push("Add an action word (e.g., jumping, waving, bowing)");
+    if (!dialogue) guidedPrompts.push('Add spoken lines with quotes: "Hello! Nice to meet you!"');
+    if (!detectedPatterns.some((id) => id === "en_feel")) guidedPrompts.push("Try sharing a feeling with 'because' (happy because...)");
+  } else {
+    if (text.replace(/\s+/g, "").length < 12) guidedPrompts.push("試著用逗號把零碎的詞連成一句順暢的話");
+    if (!matchedActionDefs.length) guidedPrompts.push(isLowerGrade ? "說說看他怎麼動？（跳一跳、揮揮手、發抖）" : "試著加上角色的動作詞（如跳躍、揮手、發抖）");
+    if (!dialogue && uniqueRhetoric.size < 2) guidedPrompts.push("加上「……」讓角色開口說話，會更有戲感！");
+    if (!uniqueRhetoric.size) {
+      guidedPrompts.push(isLowerGrade
+        ? "加一個可愛的疊字詞吧！（如蹦蹦跳跳、亮晶晶）"
+        : "挑戰加一種修辭法（如疊字詞或「像……一樣」比喻）");
+    }
   }
-  if (len < 12) guidedPrompts.push("試著用逗號把零碎的詞連成一句順暢的話");
 
-  const feedbackByTier = {
-    3: "劇場大師！你的描寫畫面感十足、修辭層次豐富，聚光燈與紙花全場為你亮起！",
-    2: "生動演出！動作與情緒已經跳出來囉，再加一點比喻或五感描寫就能衝上大師級！",
-    1: "初稿彩排也能存檔喔！重點都有抓到，試著補上表情、動作副詞或一句台詞讓紙偶活起來！",
-  };
+  const feedbackByTier = lang === "en"
+    ? {
+        3: "Master Show! Your English lines are lively and expressive — spotlights and confetti are on!",
+        2: "Great scene! Add one more feeling or action (-ing) word to reach Master level!",
+        1: "Draft ready! Try adding an action or quoted line to bring your puppets to life!",
+      }
+    : {
+        3: "劇場大師！你的描寫畫面感十足、修辭層次豐富，聚光燈與紙花全場為你亮起！",
+        2: "生動演出！動作與情緒已經跳出來囉，再加一點比喻或五感描寫就能衝上大師級！",
+        1: isLowerGrade
+          ? "初稿完成囉！試著多說一句「他怎麼動」和「他說了什麼」，紙偶就會跳起來！"
+          : "初稿彩排也能存檔喔！重點都有抓到，試著補上表情、動作細節或一句台詞吧！",
+      };
 
   return {
     ok: true,
@@ -228,13 +275,13 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
     detectedPatterns,
     actions,
     stageFx,
-    adaptedNotes: [],
+    adaptedNotes,
     stageFeedback: feedbackByTier[performanceTier],
     guidedPrompts: guidedPrompts.slice(0, 3),
     vocabHints: lang === "en"
       ? ["happily", "excitedly", "because", "shiny"]
-      : ["蹦蹦跳跳", "亮晶晶", "彷彿", "暖呼呼"],
-    sampleSentence: buildGuidedSample(mainActor, lang, performanceTier),
+      : (isLowerGrade ? ["蹦蹦跳跳", "開開心心", "笑咪咪", "暖呼呼"] : ["蹦蹦跳跳", "亮晶晶", "彷彿", "暖呼呼"]),
+    sampleSentence: buildGuidedSample(castIds, lang, performanceTier),
   };
 }
 
