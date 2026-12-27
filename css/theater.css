@@ -433,8 +433,40 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-floor-cap.is-aud-t2 { background: #eef7ef; border: 1.5px solid #5c996e; color: #1e4d30; font-weight: 900; animation: thPopInScale 0.25s ease both; }
 .tt-th-floor-cap.is-aud-t1 { background: rgba(244,238,226,0.96); border: 1.5px solid rgba(120,104,88,0.42); color: #5c4b3a; }
 .tt-th-floor-cap.hidden { display: none !important; }
-.tt-th-narrate { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); max-width: 86%; padding: 4px 14px; border-radius: 10px; background: rgba(48,32,22,0.92); color: #fff3d9; border: 1.5px solid #e0b25c; font-size: 0.78rem; font-weight: 700; text-align: center; z-index: 18; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.24); }
-.tt-th-narrate.hidden { display: none !important; }
+/* Dedicated Stage-Level Narration HUD (outside camera rig: never zooms, pans, shakes, or clips!) */
+.tt-th-narrate-hud {
+  position: absolute; top: 28px; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 8px;
+  max-width: min(88%, 820px); width: fit-content;
+  padding: 6px 14px 6px 8px; border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255,251,241,0.96) 0%, rgba(246,236,214,0.95) 100%);
+  border: 1.5px solid #c9973e;
+  box-shadow: 0 5px 16px rgba(32,18,10,0.24), inset 0 1px 0 rgba(255,255,255,0.7);
+  z-index: 15; pointer-events: none; box-sizing: border-box;
+}
+.tt-th-narrate-hud.hidden,
+.tt-th-stage-box.is-backstage .tt-th-narrate-hud { display: none !important; }
+.tt-th-narrate-hud.is-in { animation: thNarrateIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.tt-th-narrate-tag {
+  flex-shrink: 0; padding: 2px 8px; border-radius: 999px;
+  background: #7d2c28; color: #fff6e6; border: 1px solid #e2b85f;
+  font-size: 0.7rem; font-weight: 900; line-height: 1.3; letter-spacing: 0.02em; white-space: nowrap;
+}
+.tt-th-narrate-text {
+  font-size: clamp(0.76rem, 1.55dvh, 0.92rem); font-weight: 800; line-height: 1.42;
+  color: #3a261c; text-align: left;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  word-break: break-word;
+}
+@keyframes thNarrateIn {
+  from { opacity: 0; transform: translate(-50%, -6px) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@media (max-width: 640px) {
+  .tt-th-narrate-hud { top: 20px; max-width: 92%; padding: 4px 10px 4px 6px; gap: 6px; border-radius: 10px; }
+  .tt-th-narrate-tag { font-size: 0.62rem; padding: 1px 6px; }
+  .tt-th-narrate-text { font-size: 0.72rem; -webkit-line-clamp: 2; }
+}
 
 .tt-th-orig-star, .tt-th-orig-pill { padding: 2px 7px; border-radius: 999px; background: #ffe89e; color: #7c4902; font-size: 0.7rem; font-weight: 900; }
 

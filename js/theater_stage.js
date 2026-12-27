@@ -29,7 +29,7 @@ function esc(s) {
 }
 
 const PAPER_COLORS = ["#f4c752", "#e36c5b", "#6cb89a", "#fff6df", "#7caad6", "#e8a2b2"];
-const MS_PER_SEC = 900;
+const MS_PER_SEC = 1000;
 
 export function createTheaterStage(hostEl, {
   backdropId = "plaza",
@@ -99,8 +99,11 @@ export function createTheaterStage(hostEl, {
         <div class="tt-th-floor" id="thFloorLayer">
           <div class="tt-th-floor-tex" aria-hidden="true"></div>
           <div class="tt-th-footlights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-          <div class="tt-th-narrate hidden" id="thNarrateBar"></div>
         </div>
+      </div>
+      <div class="tt-th-narrate-hud hidden" id="thNarrateHud" role="status" aria-live="polite">
+        <span class="tt-th-narrate-tag">📖 旁白</span>
+        <span class="tt-th-narrate-text" id="thNarrateText"></span>
       </div>
       <div class="tt-th-curtain-side left" id="thCurtainL"></div>
       <div class="tt-th-curtain-side right" id="thCurtainR"></div>
@@ -124,7 +127,42 @@ export function createTheaterStage(hostEl, {
   const actorsRow = hostEl.querySelector("#thActorsRow");
   const projLayer = hostEl.querySelector("#thProjLayer");
   const fxLayer = hostEl.querySelector("#thFxLayer");
-  const narrateEl = hostEl.querySelector("#thNarrateBar");
+  const narrateEl = hostEl.querySelector("#thNarrateHud");
+  const narrateTextEl = hostEl.querySelector("#thNarrateText");
+
+  function showNarration(text) {
+    if (_disposed || !narrateEl || !narrateTextEl) return;
+    const line = String(text || "").trim();
+    if (!line) { hideNarration(); return; }
+    narrateTextEl.textContent = line;
+    narrateEl.classList.remove("hidden", "is-in");
+    void narrateEl.offsetWidth;
+    narrateEl.classList.add("is-in");
+  }
+
+  function hideNarration() {
+    if (!narrateEl || !narrateTextEl) return;
+    narrateEl.classList.add("hidden");
+    narrateEl.classList.remove("is-in");
+    narrateTextEl.textContent = "";
+  }
+
+  function avoidActorOverlap(actorId, desiredX) {
+    let x = Math.max(8, Math.min(92, desiredX));
+    const others = [];
+    for (const [id, pos] of _actorPos.entries()) {
+      if (id === actorId) continue;
+      if (pos >= 0 && pos <= 100) others.push(pos);
+    }
+    const minSep = 16;
+    const isTooClose = (cand) => others.some((p) => Math.abs(p - cand) < minSep);
+    if (!isTooClose(x)) return x;
+    for (const offset of [minSep, -minSep, minSep * 1.4, -minSep * 1.4, 26, -26]) {
+      const cand = Math.max(8, Math.min(92, x + offset));
+      if (!isTooClose(cand)) return cand;
+    }
+    return x;
+  }
 
   const clearTimers = () => {
     for (const id of _timers) clearTimeout(id);
@@ -443,8 +481,7 @@ export function createTheaterStage(hostEl, {
     resetCamera();
     if (projLayer) projLayer.innerHTML = "";
     fxLayer.innerHTML = "";
-    narrateEl.classList.add("hidden");
-    narrateEl.textContent = "";
+    hideNarration();
     actorsRow.querySelectorAll(".tt-th-puppet").forEach((el, idx) => {
       clearPuppetActions(el);
       const x = getDefaultSlotX(idx, _renderedCast.length);
@@ -649,8 +686,7 @@ export function createTheaterStage(hostEl, {
   function runAction(act) {
     if (!act || _disposed) return;
     if (act.cmd === "narrate") {
-      narrateEl.textContent = act.text || "";
-      narrateEl.classList.remove("hidden");
+      showNarration(act.text || "");
       theaterAudio.pop();
       return;
     }
@@ -758,18 +794,18 @@ export function createTheaterStage(hostEl, {
     // ── True horizontal staging & wings (enter/exit/dash/peek) ──
     const slotIdx = Number(el.dataset.slot || 0);
     const homeX = getDefaultSlotX(slotIdx, _renderedCast.length);
-    const dur = typeof act.dur === "number" ? act.dur : 0.78;
+    const dur = typeof act.dur === "number" ? act.dur : 1.1;
 
     clearPuppetActions(el);
     void el.offsetWidth;
 
     if (act.cmd === "enter_left") {
       const startX = typeof act.fromX === "number" ? act.fromX : -14;
-      const destX = typeof act.toX === "number" ? act.toX : Math.min(homeX, 42);
+      const destX = avoidActorOverlap(act.actor, typeof act.toX === "number" ? act.toX : Math.min(homeX, 42));
       setActorX(el, act.actor, startX, 0);
       el.style.opacity = "1";
       void el.offsetWidth;
-      setActorX(el, act.actor, destX, dur);
+      setActorX(el, act.actor, destX, Math.max(0.95, Math.min(1.8, dur)));
       el.classList.add("act-run-bounce");
       spawnBurstAt(6, 76, "💨", 3);
       theaterAudio.dash();
@@ -777,19 +813,20 @@ export function createTheaterStage(hostEl, {
     }
     if (act.cmd === "enter_right") {
       const startX = typeof act.fromX === "number" ? act.fromX : 114;
-      const destX = typeof act.toX === "number" ? act.toX : Math.max(homeX, 58);
+      const destX = avoidActorOverlap(act.actor, typeof act.toX === "number" ? act.toX : Math.max(homeX, 58));
       setActorX(el, act.actor, startX, 0);
       el.style.opacity = "1";
       void el.offsetWidth;
-      setActorX(el, act.actor, destX, dur);
+      setActorX(el, act.actor, destX, Math.max(0.95, Math.min(1.8, dur)));
       el.classList.add("act-run-bounce");
       spawnBurstAt(94, 76, "💨", 3);
       theaterAudio.dash();
       return;
     }
     if (act.cmd === "move_to") {
-      const destX = typeof act.toX === "number" ? act.toX : (curX < 50 ? curX + 18 : curX - 18);
-      setActorX(el, act.actor, Math.max(8, Math.min(92, destX)), dur);
+      const rawDest = typeof act.toX === "number" ? act.toX : (curX < 50 ? curX + 18 : curX - 18);
+      const destX = avoidActorOverlap(act.actor, rawDest);
+      setActorX(el, act.actor, destX, Math.max(0.9, Math.min(1.6, dur)));
       el.classList.add("act-walk-bob");
       return;
     }
@@ -799,8 +836,9 @@ export function createTheaterStage(hostEl, {
         void el.offsetWidth;
       }
       const startPos = _actorPos.get(act.actor) ?? curX;
-      const destX = typeof act.toX === "number" ? act.toX : (startPos < 50 ? 86 : 14);
-      setActorX(el, act.actor, Math.max(-16, Math.min(116, destX)), Math.min(0.68, dur));
+      const rawDest = typeof act.toX === "number" ? act.toX : (startPos < 50 ? 64 : 24);
+      const destX = (rawDest < 0 || rawDest > 100) ? rawDest : avoidActorOverlap(act.actor, rawDest);
+      setActorX(el, act.actor, Math.max(-16, Math.min(116, destX)), Math.max(1.05, Math.min(1.65, dur)));
       el.classList.add("act-dash");
       spawnBurstAt(Math.max(4, Math.min(96, startPos)), 78, "💨", 4);
       theaterAudio.dash();
@@ -812,19 +850,20 @@ export function createTheaterStage(hostEl, {
       const peekX = typeof act.toX === "number" ? act.toX : (sideRight ? 91 : 9);
       setActorX(el, act.actor, offX, 0);
       void el.offsetWidth;
-      setActorX(el, act.actor, peekX, 0.52);
+      setActorX(el, act.actor, peekX, Math.max(0.85, Math.min(1.3, dur)));
       el.classList.add("act-peek");
       theaterAudio.pop();
       return;
     }
     if (act.cmd === "retreat") {
-      const destX = typeof act.toX === "number" ? act.toX : (curX < 50 ? Math.max(10, curX - 16) : Math.min(90, curX + 16));
-      setActorX(el, act.actor, destX, 0.48);
+      const rawDest = typeof act.toX === "number" ? act.toX : (curX < 50 ? Math.max(10, curX - 16) : Math.min(90, curX + 16));
+      const destX = avoidActorOverlap(act.actor, rawDest);
+      setActorX(el, act.actor, destX, Math.max(0.85, Math.min(1.3, dur)));
       el.classList.add("act-retreat");
       return;
     }
     if (act.cmd === "exit_left") {
-      setActorX(el, act.actor, -16, 0.65);
+      setActorX(el, act.actor, -16, Math.max(1.0, Math.min(1.5, dur)));
       el.classList.add("act-dash", "is-offstage");
       spawnBurstAt(Math.max(4, curX), 76, "💨", 3);
       theaterAudio.whoosh();
@@ -832,7 +871,7 @@ export function createTheaterStage(hostEl, {
     }
     if (act.cmd === "exit") {
       const destX = typeof act.toX === "number" ? act.toX : 116;
-      setActorX(el, act.actor, destX, 0.65);
+      setActorX(el, act.actor, destX, Math.max(1.0, Math.min(1.5, dur)));
       el.classList.add("act-dash", "is-offstage");
       spawnBurstAt(Math.min(96, curX), 76, "💨", 3);
       theaterAudio.whoosh();
@@ -873,8 +912,7 @@ export function createTheaterStage(hostEl, {
 
   // 舞台純演出：謝幕拍手句子一律透過 onStatus 送到舞台外（控制列右側／底部狀態列）呈現！
   function showAudienceReaction(tier) {
-    narrateEl.classList.add("hidden");
-    narrateEl.textContent = "";
+    hideNarration();
     if (tier >= 3) {
       onStatus?.({ text: "👏🎉 全場起立鼓掌歡呼！太精彩了！", tone: "t3" });
     } else if (tier === 2) {
@@ -893,6 +931,7 @@ export function createTheaterStage(hostEl, {
       return;
     }
     _backstageState = state;
+    hideNarration();
     root.classList.remove("is-curtain-open");
     root.classList.add("is-backstage");
     backstageEl.classList.remove("hidden");
@@ -1060,14 +1099,18 @@ export function createTheaterStage(hostEl, {
       later(() => triggerRhetoricFx(rhetIds, scene.stageFx || []), 680);
     }
 
-    let endActionMs = 2000;
+    let endActionMs = 2400;
     for (const act of sortedActions) {
-      const ms = Math.round(400 + Math.max(0, Number(act.t || 0)) * MS_PER_SEC);
-      let holdMs = 1200;
-      if (act.cmd === "say" || act.cmd === "narrate") {
-        holdMs = Math.min(5400, 1750 + String(act.text || "").length * 115);
+      const ms = Math.round(450 + Math.max(0, Number(act.t || 0)) * MS_PER_SEC);
+      let holdMs = 1400;
+      if (act.cmd === "say") {
+        holdMs = Math.min(5800, 2200 + String(act.text || "").length * 115);
+      } else if (act.cmd === "narrate") {
+        holdMs = Math.min(5600, 2100 + String(act.text || "").length * 95);
       } else if (act.cmd === "throw_prop" || act.cmd === "drop_prop") {
-        holdMs = 1150;
+        holdMs = 1450;
+      } else if (typeof act.dur === "number") {
+        holdMs = Math.max(1300, Math.round(act.dur * 1000) + 450);
       }
       endActionMs = Math.max(endActionMs, ms + holdMs);
       later(() => runAction(act), ms);

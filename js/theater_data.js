@@ -103,7 +103,7 @@ export const THEATER_ACTIONS = [
   { id: "move_to", name: "走近對方", category: "move", icon: "🚶", hints: ["走上前", "靠近", "跑到身旁", "湊過去"], regex: /走上前|走近|靠近|跑到.{0,4}(?:旁|身邊|面前)|湊過去|邁步走向/ },
   { id: "dash_across", name: "飛奔穿越", category: "move", icon: "💨", hints: ["飛奔過去", "衝過舞台", "疾馳穿越", "一路狂奔"], regex: /飛奔|衝過|狂奔|穿越舞台|追著跑|一溜煙衝|衝來衝去|奔跑|\b(?:dash|sprint|rush|chase)(?:es|ed|ing)?\b/i },
   { id: "peek", name: "幕邊偷看", category: "move", icon: "👀", hints: ["從幕邊探頭", "偷偷探頭", "探出頭張望"], regex: /探頭|偷看|探出頭|躲在幕後張望|鬼鬼祟祟|\bpeek(?:s|ed|ing)?\b/i },
-  { id: "retreat", name: "後退閃避", category: "move", icon: "🏃", hints: ["往後退", "閃開", "退後兩步", "躲起來"], regex: /後退|退後|閃避|閃開|逃跑|躲起來|溜走|嚇跑|縮到.{0,4}後/ },
+  { id: "retreat", name: "後退閃避", category: "move", icon: "🏃", hints: ["往後退", "閃開", "退後兩步", "躲起來"], regex: /後退|退後|閃避|閃開|逃跑|躲起來|躲到|溜走|嚇跑|縮到.{0,4}後/ },
   { id: "exit_left", name: "左邊出鏡", category: "move", icon: "↩️", hints: ["從左邊逃走", "衝出左邊鏡頭", "向左退場"], regex: /(?:往|向|從)左.{0,4}(?:逃|退場|衝出|跑掉|離開|出鏡)|向左溜走/ },
   { id: "exit", name: "右側出鏡", category: "move", icon: "👋", hints: ["退場", "衝出右邊鏡頭", "離開舞台", "消失在幕後"], regex: /退場|出鏡|離開|回家|消失在|告別|衝下台|跑掉|\bleav(?:e|es|ing)\b|\bexit(?:s|ed|ing)?\b/i },
 

@@ -263,7 +263,13 @@ export default async function handler(req, res) {
     `- actor: ${castDesc}`,
     `- cmd: ${actList}, say, narrate`,
     `- propId: ${propList}`,
-    `- 進階電影欄位（選填）：throw_prop 可加 target(目標 actor) 與 propId；drop_prop 可加 propId、toX、dur；cam_zoom_in/spotlight_actor 可指定 actor；move_to/dash_across/peek/exit_left/exit 可加 fromX/toX(百分比位置，舞台範圍 0–100，出鏡用 [-25, 125]) 與 dur(秒)。`,
+    `- 旁白與對話必填欄位（不可省略 text，且 text 只能節錄學生原文，禁止代寫潤飾）：`,
+    `  * 旁白：{"t":0,"cmd":"narrate","text":"學生原文中的敘事句子"}（務必安排 1–2 段 narrate 供舞台上方旁白 HUD 顯示）`,
+    `  * 對話：{"t":3.2,"actor":"實際說話的角色id","cmd":"say","text":"引號內原文台詞","bubble":"round|shout|whisper"}（務必對齊真正開口的角色！）`,
+    `- 節奏與走位（避免瞬移與角色重疊）：`,
+    `  * 相鄰動作 t 至少間隔 1.1–1.6 秒；旁白／對話後至少留 2.0–3.2 秒閱讀時間。`,
+    `  * 走位 dur 建議 0.95–1.5 秒（dash_across 至少 1.1 秒）；不同角色停頓的 toX 至少間隔 18（舞台範圍 8–92，出鏡才用 -14 / 114）。`,
+    `- 進階電影欄位（選填）：throw_prop 可加 target(目標 actor) 與 propId；drop_prop 可加 propId、toX、dur；cam_zoom_in/spotlight_actor 可指定 actor；move_to/dash_across/peek/exit_left/exit 可加 fromX/toX 與 dur(秒)。`,
     `- detectedRhetoric（僅限修辭）: ${rhetList}`,
     `- detectedPatterns（僅限句型）: ${patList}`,
     `若學生寫了舞台做不到的誇張想像（如飛上火星、騎巨龍），先肯定想像力，再用最接近指令（如 fly_up + fx_sparkle）默默演出，禁止把指令名稱或轉譯過程寫進回饋文字！`,
@@ -274,7 +280,7 @@ export default async function handler(req, res) {
     lang === "en"
       ? `【英文模式】stageFeedback 與 guidedPrompts 用繁體中文溫柔說明；vocabHints 給 3–4 個簡單英文詞彙；sampleSentence 必須用簡單英文與角色 "${genericActor}"！`
       : `【中文模式】所有文字欄位皆使用臺灣繁體中文。`,
-    `只輸出單一合法 JSON：{"performanceTier":2,"detectedRhetoric":[],"detectedPatterns":[],"actions":[{"t":0,"actor":"${castIds[0]}","cmd":"enter_left"}],"stageFx":["fx_sparkle"],"adaptedNotes":[],"stageFeedback":"<=60字","guidedPrompts":["問題1","問題2"],"vocabHints":["詞1","詞2","詞3"],"sampleSentence":"不同情境之+1階示範句"}`,
+    `只輸出單一合法 JSON：{"performanceTier":2,"detectedRhetoric":[],"detectedPatterns":[],"actions":[{"t":0,"cmd":"narrate","text":"原文旁白"},{"t":0.6,"actor":"${castIds[0]}","cmd":"enter_left","toX":28,"dur":1.1},{"t":2.2,"actor":"${castIds[0]}","cmd":"say","text":"原文台詞","bubble":"round"}],"stageFx":["fx_sparkle"],"adaptedNotes":[],"stageFeedback":"<=60字","guidedPrompts":["問題1","問題2"],"vocabHints":["詞1","詞2","詞3"],"sampleSentence":"不同情境之+1階示範句"}`,
   ].join("\n");
 
   const userPayload = safeThemeNote

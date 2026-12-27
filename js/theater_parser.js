@@ -29,10 +29,10 @@ function buildSpanMatcher(items, { useLower = false } = {}) {
   return entries;
 }
 
-function matchWithMask(text, entries, { useLower = false } = {}) {
+function matchWithMask(text, entries, { useLower = false, sortByPos = false } = {}) {
   const src = useLower ? text.toLowerCase() : text;
   const used = new Array(src.length).fill(false);
-  const found = [];
+  const hits = [];
   for (const { id, key } of entries) {
     let from = 0;
     while (from < src.length) {
@@ -44,53 +44,138 @@ function matchWithMask(text, entries, { useLower = false } = {}) {
       }
       if (!overlaps) {
         for (let i = idx; i < idx + key.length; i++) used[i] = true;
-        if (!found.includes(id)) found.push(id);
+        if (!hits.some((h) => h.id === id)) hits.push({ id, idx });
         break;
       }
       from = idx + 1;
     }
   }
-  return found;
+  if (sortByPos) hits.sort((a, b) => a.idx - b.idx);
+  return hits.map((h) => h.id);
+}
+
+function findActorMentions(text, castIds = []) {
+  const pool = castIds.length
+    ? THEATER_ACTORS.filter((a) => castIds.includes(a.id))
+    : THEATER_ACTORS;
+  const entries = buildSpanMatcher(pool);
+  const used = new Array(text.length).fill(false);
+  const mentions = [];
+  for (const { id, key } of entries) {
+    let from = 0;
+    while (from < text.length) {
+      const idx = text.indexOf(key, from);
+      if (idx < 0) break;
+      let overlaps = false;
+      for (let i = idx; i < idx + key.length; i++) {
+        if (used[i]) { overlaps = true; break; }
+      }
+      if (!overlaps) {
+        for (let i = idx; i < idx + key.length; i++) used[i] = true;
+        mentions.push({ id, idx, end: idx + key.length });
+      }
+      from = idx + 1;
+    }
+  }
+  mentions.sort((a, b) => a.idx - b.idx);
+  return mentions;
+}
+
+function findNearestActorBefore(mentions, pos, fallbackId, { skipPossessive = false, text = "" } = {}) {
+  let picked = "";
+  let fallbackPos = "";
+  for (const m of mentions) {
+    if (m.idx <= pos) {
+      fallbackPos = m.id;
+      const nextCh = text ? text[m.end] : "";
+      if (!skipPossessive || nextCh !== "的") picked = m.id;
+    } else break;
+  }
+  return picked || fallbackPos || mentions[0]?.id || fallbackId || "player";
 }
 
 function detectActors(text, castIds = []) {
   const pool = castIds.length
     ? THEATER_ACTORS.filter((a) => castIds.includes(a.id))
     : THEATER_ACTORS;
-  const inCast = matchWithMask(text, buildSpanMatcher(pool));
+  const inCast = matchWithMask(text, buildSpanMatcher(pool), { sortByPos: true });
   if (inCast.length) return inCast;
-  const anyActor = matchWithMask(text, buildSpanMatcher(THEATER_ACTORS));
+  const anyActor = matchWithMask(text, buildSpanMatcher(THEATER_ACTORS), { sortByPos: true });
   if (anyActor.length) return anyActor;
   return [castIds[0] || "player"];
 }
 
 function detectProps(text) {
-  return matchWithMask(text, buildSpanMatcher(THEATER_PROPS, { useLower: true }), { useLower: true });
+  return matchWithMask(text, buildSpanMatcher(THEATER_PROPS, { useLower: true }), { useLower: true, sortByPos: true });
 }
 
-function extractDialogue(text) {
-  // 嚴格配對同一組開關引號
-  const qPairs = [
-    /「([^」]{1,90})」/,
-    /『([^』]{1,90})』/,
-    /“([^”]{1,90})”/,
-    /"([^"]{1,90})"/,
-  ];
-  for (const re of qPairs) {
-    const m = text.match(re);
-    if (m) {
-      const q = m[1].trim();
-      const isWhisper = /小聲|悄悄|低語|輕聲|whisper/i.test(text);
-      const isShout = /大喊|怒吼|大叫|驚呼|shout|[！!]{1,}/.test(text) && !isWhisper;
-      return { text: q, bubble: isWhisper ? "whisper" : (isShout ? "shout" : "round") };
-    }
+function classifyBubbleTone(leadContext, quoteText) {
+  if (/小聲|悄悄|低語|輕聲|whisper/i.test(leadContext)) return "whisper";
+  if (/大喊|怒吼|大叫|驚呼|呼喊|叫道|喊道|shout/i.test(leadContext) || /[！!]{1,}/.test(quoteText)) return "shout";
+  return "round";
+}
+
+function extractDialoguesWithSpeaker(text, castIds = []) {
+  const mentions = findActorMentions(text, castIds);
+  const fallbackActor = mentions[0]?.id || castIds[0] || "player";
+  const qRe = /「([^」]{1,90})」|『([^』]{1,90})』|“([^”]{1,90})”|"([^"]{1,90})"/g;
+  const results = [];
+  let m;
+  while ((m = qRe.exec(text)) !== null) {
+    const q = (m[1] || m[2] || m[3] || m[4] || "").trim();
+    if (!q) continue;
+    const startIdx = m.index;
+    const lead = text.slice(Math.max(0, startIdx - 18), startIdx);
+    const speaker = findNearestActorBefore(mentions, startIdx, fallbackActor);
+    results.push({
+      text: q,
+      actor: speaker,
+      bubble: classifyBubbleTone(lead, q),
+      idx: startIdx,
+    });
+    if (results.length >= 3) break;
   }
+  if (results.length) return results;
   // 零碎句容錯：排除「聽說、據說、解說、說明、說法、說話、說說、說不定、請問、疑問、問題、叫作、叫做」
   const shortSay = text.match(/(?<![聽據解請疑說])(?:說|喊|問|叫)(?!明|不定|法|話|說|到|穿|破|題|作|做|號|書)\s*[:：]?\s*([^\s，,。！？!?]{1,18})/);
   if (shortSay && shortSay[1]) {
-    return { text: shortSay[1].trim(), bubble: "round" };
+    const idx = shortSay.index ?? 0;
+    const lead = text.slice(Math.max(0, idx - 12), idx + 4);
+    results.push({
+      text: shortSay[1].trim(),
+      actor: findNearestActorBefore(mentions, idx, fallbackActor),
+      bubble: classifyBubbleTone(lead, shortSay[1]),
+      idx,
+    });
   }
-  return null;
+  return results;
+}
+
+function extractDialogue(text) {
+  const list = extractDialoguesWithSpeaker(text, []);
+  return list[0] || null;
+}
+
+function extractNarrationSegments(text) {
+  // 移除引號內的對白文字（含引號），保留學生原文旁白，絕不改寫或潤飾！
+  const stripped = String(text || "")
+    .replace(/(?:大喊|怒吼|大叫|驚呼|小聲說|輕聲說|笑著說|說|問|喊|叫)?\s*[:：]?\s*(?:「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*")/g, "｜")
+    .trim();
+  const parts = stripped
+    .split(/(?:[。！？!?；;｜]+)/)
+    .map((s) => s.replace(/^[，,、：\s]+|[，,、：\s]+$/g, "").trim())
+    .filter((s) => s.length >= 4 && !/^(?:接著|然後|於是|後來)$/.test(s));
+  if (!parts.length) return [];
+  // 合併過短碎句，控制每則旁白簡潔易讀（上限 68 字，最多 2 則）
+  const out = [];
+  for (const p of parts) {
+    if (out.length && (out[out.length - 1].length + p.length + 1) <= 56) {
+      out[out.length - 1] += `，${p}`;
+    } else if (out.length < 2) {
+      out.push(p.slice(0, 68));
+    }
+  }
+  return out;
 }
 
 function buildGuidedSample(castIds = [], lang = "zh", tier = 1) {
@@ -138,9 +223,12 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
   }
 
   const actors = detectActors(text, castIds);
+  const actorMentions = findActorMentions(text, castIds);
   const mainActor = actors[0];
   const props = detectProps(text);
-  const dialogue = extractDialogue(text);
+  const dialogues = extractDialoguesWithSpeaker(text, castIds);
+  const dialogue = dialogues[0] || null;
+  const narrations = extractNarrationSegments(text);
 
   // 偵測 28 動作／運鏡／投擲指令（依文字出現先後順序排列，避免先退場再丟道具；命中 exit_left 時略過 exit）
   const matchedWithPos = [];
@@ -152,8 +240,7 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
   const hasExitLeft = matchedWithPos.some((x) => x.act.id === "exit_left");
   const matchedActionDefs = matchedWithPos
     .filter((x) => !(hasExitLeft && x.act.id === "exit"))
-    .sort((a, b) => a.idx - b.idx)
-    .map((x) => x.act);
+    .sort((a, b) => a.idx - b.idx);
 
   // 偵測 18 修辭與句型
   const detectedRhetoric = [];
@@ -170,19 +257,27 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
     }
   }
 
-  // 編排 Cinetic 動態時間軸（含運鏡、跨台走位、投擲目標與道具配對）
+  // 編排 Cinetic 動態時間軸（旁白 HUD + 依角色位置分配動作 + 舒緩節奏 + 說話角色對白）
   const actions = [];
   let t = 0.0;
+  if (narrations[0]) {
+    actions.push({ t: 0.0, cmd: "narrate", text: narrations[0] });
+    t = 0.65;
+  }
   const maxBodyActions = matchedActionDefs.slice(0, 6);
   if (!maxBodyActions.length && !dialogue) {
-    actions.push({ t: 0.0, actor: mainActor, cmd: "enter_left", note: "登場" });
-    t += 0.9;
+    actions.push({ t: Number(t.toFixed(2)), actor: mainActor, cmd: "enter_left", note: "登場" });
+    t += 1.3;
   } else {
+    const midNarIdx = Math.ceil(maxBodyActions.length / 2);
     for (let i = 0; i < maxBodyActions.length; i++) {
-      const act = maxBodyActions[i];
-      let actor = mainActor;
-      if (act.id === "enter_right" && actors[1]) actor = actors[1];
-      else if (act.id === "retreat" && actors[1] && i > 0) actor = actors[1];
+      if (narrations[1] && i === midNarIdx) {
+        actions.push({ t: Number(t.toFixed(2)), cmd: "narrate", text: narrations[1] });
+        t += 0.55;
+      }
+      const { act, idx: mIdx } = maxBodyActions[i];
+      let actor = findNearestActorBefore(actorMentions, mIdx, mainActor, { skipPossessive: true, text });
+      if (act.id === "enter_right" && actor === mainActor && actors[1] && mIdx > 12) actor = actors[1];
       const entry = { t: Number(t.toFixed(2)), actor, cmd: act.id, note: act.name };
       if ((act.id === "prop_spotlight" || act.id === "throw_prop" || act.id === "drop_prop") && props[0]) {
         entry.propId = props[0];
@@ -192,20 +287,21 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
         if (tgt) entry.target = tgt;
       }
       actions.push(entry);
-      if (act.category === "camera") t += 0.55;
-      else if (act.id === "throw_prop" || act.id === "drop_prop") t += 0.78;
-      else if (act.category === "move") t += 0.85;
-      else t += 0.65;
+      if (act.category === "camera") t += 0.9;
+      else if (act.id === "throw_prop" || act.id === "drop_prop") t += 1.35;
+      else if (act.category === "move") t += 1.45;
+      else t += 1.15;
     }
   }
-  if (dialogue) {
+  for (const dlg of dialogues) {
     actions.push({
       t: Number(t.toFixed(2)),
-      actor: mainActor,
+      actor: dlg.actor || mainActor,
       cmd: "say",
-      text: dialogue.text,
-      bubble: dialogue.bubble,
+      text: dlg.text,
+      bubble: dlg.bubble,
     });
+    t += Math.min(3.8, Math.max(2.2, 1.6 + dlg.text.length * 0.08));
   }
 
     // 想像動作友善替代說明（例如「騎恐龍飛上火星」）
@@ -314,17 +410,32 @@ export function sanitizeCoachResult(raw, { castIds = [], lang = "zh", text = "",
   const rawTier = raw.performanceTier;
   const safeTier = (Number.isInteger(rawTier) && rawTier >= 1 && rawTier <= 3) ? rawTier : 1;
 
+  const MOVE_MIN_DUR = {
+    enter_left: 0.95,
+    enter_right: 0.95,
+    move_to: 0.9,
+    dash_across: 1.05,
+    peek: 0.85,
+    retreat: 0.85,
+    exit_left: 1.0,
+    exit: 1.0,
+  };
   const safeActions = (Array.isArray(raw.actions) ? raw.actions : [])
     .slice(0, 18)
     .map((item, idx) => {
       if (!item || typeof item !== "object") return null;
+      const tVal = (typeof item.t === "number" && Number.isFinite(item.t)) ? Math.max(0, Math.min(30, item.t)) : idx * 1.1;
+      if (item.cmd === "narrate") {
+        const line = String(item.text || "").trim().slice(0, 90);
+        if (!line) return null;
+        return { t: tVal, cmd: "narrate", text: line };
+      }
       const actor = actorSet.has(item.actor) ? item.actor : fallbackActor;
-      const tVal = (typeof item.t === "number" && Number.isFinite(item.t)) ? Math.max(0, Math.min(25, item.t)) : idx * 0.7;
-      if (item.cmd === "say" || item.cmd === "narrate") {
+      if (item.cmd === "say") {
         const line = String(item.text || "").trim().slice(0, 90);
         if (!line) return null;
         const bubble = ["round", "shout", "whisper"].includes(item.bubble) ? item.bubble : "round";
-        return { t: tVal, actor, cmd: item.cmd, text: line, bubble };
+        return { t: tVal, actor, cmd: "say", text: line, bubble };
       }
       if (!THEATER_ACTION_IDS.has(item.cmd)) return null;
       const out = { t: tVal, actor, cmd: item.cmd };
@@ -333,11 +444,55 @@ export function sanitizeCoachResult(raw, { castIds = [], lang = "zh", text = "",
       if (item.target && actorSet.has(item.target)) out.target = item.target;
       if (typeof item.toX === "number" && Number.isFinite(item.toX)) out.toX = Math.max(-25, Math.min(125, Math.round(item.toX)));
       if (typeof item.fromX === "number" && Number.isFinite(item.fromX)) out.fromX = Math.max(-25, Math.min(125, Math.round(item.fromX)));
-      if (typeof item.dur === "number" && Number.isFinite(item.dur)) out.dur = Math.max(0.25, Math.min(4.0, Number(item.dur.toFixed(2))));
+      const minDur = MOVE_MIN_DUR[item.cmd] || 0.25;
+      if (typeof item.dur === "number" && Number.isFinite(item.dur)) {
+        out.dur = Math.max(minDur, Math.min(4.0, Number(item.dur.toFixed(2))));
+      } else if (MOVE_MIN_DUR[item.cmd]) {
+        out.dur = MOVE_MIN_DUR[item.cmd];
+      }
       return out;
     })
     .filter(Boolean)
     .sort((a, b) => a.t - b.t);
+
+  // 保底機制：AI 若漏掉旁白或引號台詞，自動補回學生原文的 narrate / say（絕不代寫）
+  const cleanSrc = cleanText(text);
+  const finalActions = safeActions.length ? [...safeActions] : parseSceneLocally(text, { castIds, lang, usedSample, grade }).actions;
+  if (cleanSrc) {
+    if (!finalActions.some((a) => a.cmd === "narrate")) {
+      const narrs = extractNarrationSegments(cleanSrc);
+      if (narrs[0]) finalActions.unshift({ t: 0, cmd: "narrate", text: narrs[0] });
+    }
+    if (!finalActions.some((a) => a.cmd === "say")) {
+      const dlgs = extractDialoguesWithSpeaker(cleanSrc, castIds);
+      if (dlgs.length) {
+        let endT = finalActions.reduce((mx, a) => Math.max(mx, a.t || 0), 0) + 1.0;
+        for (const dlg of dlgs) {
+          finalActions.push({ t: endT, actor: dlg.actor, cmd: "say", text: dlg.text, bubble: dlg.bubble });
+          endT += 2.6;
+        }
+      }
+    }
+  }
+
+  // 節奏防瞬移正規化：確保相鄰動作與旁白／對話留有舒適閱讀與觀看時間
+  let prevT = -1;
+  let prevCmd = "";
+  let prevLen = 0;
+  for (const a of finalActions) {
+    if (prevT >= 0) {
+      let minGap = 1.05;
+      if (prevCmd === "narrate") minGap = 0.55;
+      else if (prevCmd === "say") minGap = Math.min(3.2, Math.max(1.8, 1.3 + prevLen * 0.06));
+      else if (a.cmd === "say") minGap = 1.15;
+      else if (prevCmd.startsWith("cam_")) minGap = 0.65;
+      else if (MOVE_MIN_DUR[prevCmd]) minGap = 1.2;
+      if (a.t < prevT + minGap) a.t = Number((prevT + minGap).toFixed(2));
+    }
+    prevT = a.t;
+    prevCmd = a.cmd;
+    prevLen = String(a.text || "").length;
+  }
 
   // 分組嚴格過濾：防止 sp_* 混入 detectedRhetoric 或 rh_* 混入 detectedPatterns
   const safeRhetoric = [...new Set(
@@ -364,7 +519,7 @@ export function sanitizeCoachResult(raw, { castIds = [], lang = "zh", text = "",
     originalEligible: !usedSample && safeTier >= 2,
     detectedRhetoric: safeRhetoric,
     detectedPatterns: safePatterns,
-    actions: safeActions.length ? safeActions : parseSceneLocally(text, { castIds, lang, usedSample, grade }).actions,
+    actions: finalActions,
     stageFx: safeFx,
     adaptedNotes: (Array.isArray(raw.adaptedNotes) ? raw.adaptedNotes : []).map((s) => String(s || "").slice(0, 60)).slice(0, 3),
     stageFeedback: String(raw.stageFeedback || "").trim().slice(0, 120) || "好棒的起頭！再加一個動作或感受，舞台就會更亮眼喔！",
