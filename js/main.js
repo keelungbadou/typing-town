@@ -2315,6 +2315,11 @@ async function mountTown(visitTown = null) {
   const champUid = rankedList[0]?.uid || profile.uid;
   const myStanding = rankMap.get(profile.uid) || { rank: totalRanked, title: getRankByStanding(totalRanked, totalRanked).title };
 
+  // 依玩家在榜單設定的篩選（全部 / 年段 / 班級 / 自訂）決定小鎮裡要顯示的同學！
+  const lbPref = getLeaderboardFilterPref(profile?.uid);
+  const plazaAllowedBoard = applyLeaderboardFilterMode(board, lbPref, profile);
+  const plazaAllowedUids = new Set(plazaAllowedBoard.map((b) => b && b.uid).filter(Boolean));
+
   const myLabel = getTownDollLabel(profile);
   const items = [{
     uid: profile.uid,
@@ -2334,7 +2339,7 @@ async function mountTown(visitTown = null) {
   const seen = new Set([profile.uid]);
   for (const p of rankedList) {
     if (!p || !p.uid || seen.has(p.uid)) continue;
-    if (!board.some((b) => b && b.uid === p.uid)) continue;
+    if (!plazaAllowedUids.has(p.uid)) continue;
     seen.add(p.uid);
     const lbl = getTownDollLabel(p);
     const st = rankMap.get(p.uid) || { rank: totalRanked, title: getRankByStanding(totalRanked, totalRanked).title };
@@ -6417,8 +6422,84 @@ function filterBoardForAdminPreview(rawList) {
   };
 }
 
-// 完全比照國中會考複習網排行榜樣式（分頁、獎牌、階級徽章、我標籤）
-async function renderLeaderboardDrawer(pageOverride = 0) {
+// 榜單篩選偏好（全部 / 年段 / 班級 / 自訂勾選），同步套用至小鎮 3D 人物
+let _lbSearchQuery = "";
+let _lbPendingCustomUids = null;
+
+function normLbClassCode(c) {
+  const s = String(c || "").trim();
+  const m = s.match(/^(\d+)\s*年\s*(\d+)\s*班?$/);
+  if (m) return `${m[1]}${String(m[2]).padStart(2, "0")}`;
+  return s;
+}
+
+function getLbGradeCode(c) {
+  const code = normLbClassCode(c);
+  const m = code.match(/^(\d)\d{2}$/);
+  return m ? m[1] : (code.match(/^(\d)/)?.[1] || "");
+}
+
+function getLbFilterStorageKey(uid = "") {
+  return `tt_lb_filter_v1_${String(uid || "guest")}`;
+}
+
+function getLeaderboardFilterPref(uid = "") {
+  try {
+    const raw = localStorage.getItem(getLbFilterStorageKey(uid));
+    if (!raw) return { mode: "all", customUids: [] };
+    const parsed = JSON.parse(raw);
+    const mode = ["all", "grade", "class", "custom"].includes(parsed?.mode) ? parsed.mode : "all";
+    const customUids = Array.isArray(parsed?.customUids)
+      ? [...new Set(parsed.customUids.map((x) => String(x || "").trim()).filter(Boolean))].slice(0, 60)
+      : [];
+    return { mode, customUids };
+  } catch {
+    return { mode: "all", customUids: [] };
+  }
+}
+
+function saveLeaderboardFilterPref(uid, pref) {
+  try {
+    const mode = ["all", "grade", "class", "custom"].includes(pref?.mode) ? pref.mode : "all";
+    const customUids = Array.isArray(pref?.customUids)
+      ? [...new Set(pref.customUids.map((x) => String(x || "").trim()).filter(Boolean))].slice(0, 60)
+      : [];
+    localStorage.setItem(getLbFilterStorageKey(uid), JSON.stringify({ mode, customUids }));
+  } catch {}
+}
+
+function applyLeaderboardFilterMode(list, pref, selfProf) {
+  const src = Array.isArray(list) ? list : [];
+  const mode = pref?.mode || "all";
+  if (mode === "all") return src;
+  if (mode === "custom") {
+    const allow = new Set(Array.isArray(pref?.customUids) ? pref.customUids : []);
+    if (selfProf?.uid) allow.add(selfProf.uid);
+    return src.filter((p) => p && allow.has(p.uid));
+  }
+  const pg = selfProf?.role === "admin" ? getAdminPreviewGrade() : 0;
+  const myClass = normLbClassCode(selfProf?.className || "");
+  const myGrade = pg ? String(pg) : getLbGradeCode(myClass);
+  if (mode === "class") {
+    if (!myClass) return src;
+    return src.filter((p) => p && (p.uid === selfProf?.uid || normLbClassCode(p.className) === myClass));
+  }
+  if (mode === "grade") {
+    if (!myGrade) return src;
+    return src.filter((p) => p && (p.uid === selfProf?.uid || getLbGradeCode(p.className) === myGrade));
+  }
+  return src;
+}
+
+async function reloadPlazaForLeaderboardFilter(showMsg = "") {
+  if (active3DWorldView === "plaza" && !visitingPlayer) {
+    await mountTown(null);
+  }
+  if (showMsg) showToast(showMsg, 2600);
+}
+
+// 榜單：恢復 Y 軸捲軸、移除上下頁，底部改為篩選下拉（全部／年段／班級／自訂）＋搜尋框＋自訂勾選與設定按鈕
+async function renderLeaderboardDrawer() {
   const drawer = $("leaderboardListDrawer");
   if (!drawer) return;
   if (!drawer._lbCache) {
@@ -6432,102 +6513,191 @@ async function renderLeaderboardDrawer(pageOverride = 0) {
   const { list: allList, previewGrade } = filterBoardForAdminPreview(fetchedList);
   const { map: lbRankMap, total: lbTotal } = buildStandingRankMap(allList);
   drawer._lbCache = allList;
-  const PAGE_SIZE = 8;
-  const totalPages = Math.max(1, Math.ceil(allList.length / PAGE_SIZE));
-  const curPage = Math.max(0, Math.min(totalPages - 1, Number(pageOverride) || 0));
-  const startIdx = curPage * PAGE_SIZE;
-  const pageItems = allList.slice(startIdx, startIdx + PAGE_SIZE);
-  const myGlobalIdx = allList.findIndex((x) => x.uid === profile.uid);
-  const myPage = myGlobalIdx >= 0 ? Math.floor(myGlobalIdx / PAGE_SIZE) : -1;
+
+  const pref = getLeaderboardFilterPref(profile?.uid);
+  let activeMode = pref.mode;
+  if (activeMode === "custom" && !_lbPendingCustomUids) {
+    _lbPendingCustomUids = new Set(pref.customUids);
+  }
+
+  const modeLabelMap = {
+    all: "全部",
+    grade: "年段",
+    class: "班級",
+    custom: "自訂",
+  };
+
+  function getRowsForView() {
+    // 自訂模式下顯示完整名單供勾選（搭配搜尋），套用後小鎮人物依勾選結果顯示
+    const baseList = activeMode === "custom"
+      ? allList
+      : applyLeaderboardFilterMode(allList, { mode: activeMode, customUids: pref.customUids }, profile);
+    const q = _lbSearchQuery.trim().toLowerCase();
+    if (!q) return baseList;
+    return baseList.filter((it) => {
+      const hay = `${it.displayName || ""} ${it.className || ""} ${it.seatNo || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function renderBodyAndHeader() {
+    const viewRows = getRowsForView();
+    const headCount = drawer.querySelector("#lbHeadTitle");
+    if (headCount) {
+      const customNote = activeMode === "custom" ? ` · 已勾 ${_lbPendingCustomUids?.size || 0}` : "";
+      headCount.textContent = `🏆 努力值排行榜（${previewGrade ? `預覽 ${previewGrade} 年級 · ` : ""}${modeLabelMap[activeMode]} ${viewRows.length} 人${customNote}）`;
+    }
+    const bodyEl = drawer.querySelector("#lbDrawerBody");
+    if (!bodyEl) return;
+    if (!viewRows.length) {
+      bodyEl.innerHTML = `<div class="lb-drawer-empty">找不到符合篩選條件的居民喔～</div>`;
+      return;
+    }
+    const isCustom = activeMode === "custom";
+    bodyEl.innerHTML = viewRows.map((it) => {
+      const globalIdx = allList.findIndex((x) => x.uid === it.uid);
+      const rankIdx = globalIdx >= 0 ? globalIdx : 0;
+      const isMe = it.uid === profile.uid;
+      const rk = lbRankMap.get(it.uid) || getRankByStanding(rankIdx + 1, lbTotal);
+      const st = getTierBadgeStyle(rk.title);
+      const medal = rankIdx === 0 ? "🥇" : rankIdx === 1 ? "🥈" : rankIdx === 2 ? "🥉" : `#${rankIdx + 1}`;
+      const isAlienPick = rankIdx >= 16;
+      const checked = isCustom && (isMe || _lbPendingCustomUids?.has(it.uid));
+      const rowContent = `
+        ${isCustom ? `<input type="checkbox" class="lb-custom-chk" data-lb-chk="${escapeHtml(it.uid || "")}" ${checked ? "checked" : ""} ${isMe ? "disabled title=\"自己固定顯示\"" : ""} aria-label="勾選 ${escapeHtml(it.displayName || "小鎮居民")}" />` : ""}
+        <span class="lb-dr-rank">${medal}</span>
+        <span class="lb-dr-badge" style="background:${st.bg};border-color:${st.border};color:${st.color};">${escapeHtml(rk.title)}</span>
+        <span class="lb-dr-name"><span class="lb-dr-name-txt">${escapeHtml(it.displayName || "小鎮居民")}</span>${isMe ? '<em class="lb-dr-me-tag">我</em>' : ""}${isAlienPick ? '<em class="lb-dr-alien-tag" title="點我呼叫外星飛碟抓來放風！">🛸</em>' : ""}</span>
+        <span class="lb-dr-xp">${Number(it.xp || 0).toLocaleString()} XP</span>
+      `;
+      if (isCustom) {
+        return `<label class="lb-drawer-row is-custom-row${isMe ? " is-me" : ""}${rankIdx === 0 ? " is-champ" : ""}" data-lb-uid-row="${escapeHtml(it.uid || "")}">${rowContent}</label>`;
+      }
+      return `<button type="button" class="lb-drawer-row${isMe ? " is-me" : " is-visitable"}${rankIdx === 0 ? " is-champ" : ""}${isAlienPick ? " is-alien" : ""}" data-lb-idx="${rankIdx}" data-visit-uid="${escapeHtml(it.uid || "")}" data-visit-name="${escapeHtml(it.displayName || "小鎮居民")}">${rowContent}</button>`;
+    }).join("");
+
+    if (isCustom) {
+      bodyEl.querySelectorAll("[data-lb-chk]").forEach((chk) => {
+        chk.addEventListener("change", () => {
+          const cid = chk.getAttribute("data-lb-chk");
+          if (!cid || cid === profile.uid) return;
+          if (!_lbPendingCustomUids) _lbPendingCustomUids = new Set();
+          if (chk.checked) _lbPendingCustomUids.add(cid);
+          else _lbPendingCustomUids.delete(cid);
+          const ht = drawer.querySelector("#lbHeadTitle");
+          if (ht) {
+            ht.textContent = `🏆 努力值排行榜（${previewGrade ? `預覽 ${previewGrade} 年級 · ` : ""}自訂 ${getRowsForView().length} 人 · 已勾 ${_lbPendingCustomUids.size}）`;
+          }
+        });
+      });
+    } else {
+      bodyEl.querySelectorAll("[data-visit-uid]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const lbIdx = Number(btn.getAttribute("data-lb-idx") ?? -1);
+          const targetUid = btn.getAttribute("data-visit-uid");
+          const targetName = btn.getAttribute("data-visit-name") || "同學";
+          // Easter egg: ranks 17+ summon the Alien UFO to abduct the player for a 30s visit!
+          if (lbIdx >= 16 && plaza?.summonAlienVisitor) {
+            const item = allList[lbIdx];
+            if (item) {
+              drawer.classList.add("hidden");
+              $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+              if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
+              const alienLabel = getTownDollLabel(item);
+              plaza.summonAlienVisitor({
+                uid: item.uid,
+                label: alienLabel,
+                displayName: alienLabel,
+                fullName: alienLabel,
+                xp: item.xp || 0,
+                paperDoll: item.paperDoll || null,
+              }, lbIdx + 1);
+              showToast(`🛸 第 ${lbIdx + 1} 名「${alienLabel}」被外星飛碟抓來廣場放風 30 秒啦！`, 3600);
+              return;
+            }
+          }
+          // Ranks 1-16 (and self): locate & focus that character right on the plaza!
+          if (!targetUid) return;
+          drawer.classList.add("hidden");
+          $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+          if (targetUid === profile.uid) {
+            if (visitingPlayer) exitVisitMode();
+            else {
+              if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
+              plaza?.focusDollByUid?.(profile.uid);
+            }
+            return;
+          }
+          if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
+          const found = plaza?.focusDollByUid?.(targetUid);
+          if (found) {
+            showToast(`🎯 已找到「${targetName}」！移動角色會拉回視角喔～`, 2600);
+          } else {
+            showToast(`目前廣場上還沒看到「${targetName}」，可以去小鎮車站搭車拜訪喔！`, 3000);
+          }
+        });
+      });
+    }
+  }
 
   drawer.innerHTML = `
     <div class="lb-drawer-head">
-      <span>🏆 努力值排行榜（${previewGrade ? `預覽 ${previewGrade} 年級 · ` : ""}共 ${allList.length} 人）</span>
+      <span id="lbHeadTitle">🏆 努力值排行榜</span>
       <button type="button" class="tt-icon-btn" id="btnCloseLbDrawer" aria-label="關閉">✕</button>
     </div>
-    <div class="lb-drawer-body">
-      ${pageItems.map((it, localIdx) => {
-        const idx = startIdx + localIdx;
-        const isMe = it.uid === profile.uid;
-        const rk = lbRankMap.get(it.uid) || getRankByStanding(idx + 1, lbTotal);
-        const st = getTierBadgeStyle(rk.title);
-        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
-        const isAlienPick = idx >= 16;
-        return `
-          <button type="button" class="lb-drawer-row${isMe ? " is-me" : " is-visitable"}${idx === 0 ? " is-champ" : ""}${isAlienPick ? " is-alien" : ""}" data-lb-idx="${idx}" data-visit-uid="${escapeHtml(it.uid || "")}" data-visit-name="${escapeHtml(it.displayName || "小鎮居民")}">
-            <span class="lb-dr-rank">${medal}</span>
-            <span class="lb-dr-badge" style="background:${st.bg};border-color:${st.border};color:${st.color};">${escapeHtml(rk.title)}</span>
-            <span class="lb-dr-name"><span class="lb-dr-name-txt">${escapeHtml(it.displayName || "小鎮居民")}</span>${isMe ? '<em class="lb-dr-me-tag">我</em>' : ""}${isAlienPick ? '<em class="lb-dr-alien-tag" title="點我呼叫外星飛碟抓來放風！">🛸</em>' : ""}</span>
-            <span class="lb-dr-xp">${Number(it.xp || 0).toLocaleString()} XP</span>
-          </button>
-        `;
-      }).join("")}
+    <div class="lb-drawer-body" id="lbDrawerBody"></div>
+    <div class="lb-drawer-tools" id="lbDrawerTools">
+      <select id="lbFilterMode" class="lb-tool-select" aria-label="榜單篩選">
+        <option value="all" ${activeMode === "all" ? "selected" : ""}>全部</option>
+        <option value="grade" ${activeMode === "grade" ? "selected" : ""}>年段</option>
+        <option value="class" ${activeMode === "class" ? "selected" : ""}>班級</option>
+        <option value="custom" ${activeMode === "custom" ? "selected" : ""}>自訂</option>
+      </select>
+      <input type="search" id="lbSearchInput" class="lb-tool-search" value="${escapeHtml(_lbSearchQuery)}" placeholder="搜尋姓名／班級…" aria-label="搜尋榜單" />
+      <button type="button" id="btnLbApply" class="lb-tool-apply${activeMode === "custom" ? "" : " hidden"}">設定</button>
     </div>
-    ${totalPages > 1 ? `
-      <div class="lb-drawer-pager">
-        <button type="button" class="lb-pg-btn" data-lb-page="${curPage - 1}" ${curPage <= 0 ? "disabled" : ""}>‹ 上一頁</button>
-        <span class="lb-pg-info">第 ${curPage + 1} / ${totalPages} 頁（#${startIdx + 1}–#${startIdx + pageItems.length}）</span>
-        ${myPage >= 0 && myPage !== curPage ? `<button type="button" class="lb-pg-btn is-me-jump" data-lb-page="${myPage}">🎯 我(#${myGlobalIdx + 1})</button>` : ""}
-        <button type="button" class="lb-pg-btn" data-lb-page="${curPage + 1}" ${curPage >= totalPages - 1 ? "disabled" : ""}>下一頁 ›</button>
-      </div>
-    ` : ""}
   `;
+
+  renderBodyAndHeader();
 
   $("btnCloseLbDrawer")?.addEventListener("click", () => {
     drawer.classList.add("hidden");
     $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
   });
-  drawer.querySelectorAll("[data-lb-page]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      renderLeaderboardDrawer(Number(btn.getAttribute("data-lb-page")));
-    });
+
+  const selMode = drawer.querySelector("#lbFilterMode");
+  const applyBtn = drawer.querySelector("#btnLbApply");
+  const searchInp = drawer.querySelector("#lbSearchInput");
+
+  selMode?.addEventListener("change", async () => {
+    activeMode = selMode.value || "all";
+    applyBtn?.classList.toggle("hidden", activeMode !== "custom");
+    if (activeMode === "custom") {
+      const latestPref = getLeaderboardFilterPref(profile?.uid);
+      _lbPendingCustomUids = new Set(latestPref.customUids);
+      renderBodyAndHeader();
+      return;
+    }
+    const latestPref = getLeaderboardFilterPref(profile?.uid);
+    saveLeaderboardFilterPref(profile?.uid, { mode: activeMode, customUids: latestPref.customUids });
+    renderBodyAndHeader();
+    if ((activeMode === "class" && !normLbClassCode(profile?.className)) || (activeMode === "grade" && !getLbGradeCode(profile?.className) && !getAdminPreviewGrade())) {
+      await reloadPlazaForLeaderboardFilter(`⚠️ 帳號未設定班級，暫時顯示全部名單`);
+    } else {
+      await reloadPlazaForLeaderboardFilter(`✅ 榜單與小鎮人物已切換為「${modeLabelMap[activeMode]}」`);
+    }
   });
-  drawer.querySelectorAll("[data-visit-uid]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const lbIdx = Number(btn.getAttribute("data-lb-idx") ?? -1);
-      const targetUid = btn.getAttribute("data-visit-uid");
-      const targetName = btn.getAttribute("data-visit-name") || "同學";
-      // Easter egg: ranks 17+ summon the Alien UFO to abduct the player for a 30s visit!
-      if (lbIdx >= 16 && plaza?.summonAlienVisitor) {
-        const item = allList[lbIdx];
-        if (item) {
-          drawer.classList.add("hidden");
-          $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
-          if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
-          const alienLabel = getTownDollLabel(item);
-          plaza.summonAlienVisitor({
-            uid: item.uid,
-            label: alienLabel,
-            displayName: alienLabel,
-            fullName: alienLabel,
-            xp: item.xp || 0,
-            paperDoll: item.paperDoll || null,
-          }, lbIdx + 1);
-          showToast(`🛸 第 ${lbIdx + 1} 名「${alienLabel}」被外星飛碟抓來廣場放風 30 秒啦！`, 3600);
-          return;
-        }
-      }
-      // Ranks 1-16 (and self): locate & focus that character right on the plaza!
-      if (!targetUid) return;
-      drawer.classList.add("hidden");
-      $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
-      if (targetUid === profile.uid) {
-        if (visitingPlayer) exitVisitMode();
-        else {
-          if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
-          plaza?.focusDollByUid?.(profile.uid);
-        }
-        return;
-      }
-      if (active3DWorldView !== "plaza") sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
-      const found = plaza?.focusDollByUid?.(targetUid);
-      if (found) {
-        showToast(`🎯 已找到「${targetName}」！移動角色會拉回視角喔～`, 2600);
-      } else {
-        showToast(`目前廣場上還沒看到「${targetName}」，可以去小鎮車站搭車拜訪喔！`, 3000);
-      }
-    });
+
+  searchInp?.addEventListener("input", () => {
+    _lbSearchQuery = String(searchInp.value || "");
+    renderBodyAndHeader();
+  });
+
+  applyBtn?.addEventListener("click", async () => {
+    const picked = [...(_lbPendingCustomUids || [])].filter((id) => id && id !== profile.uid);
+    saveLeaderboardFilterPref(profile?.uid, { mode: "custom", customUids: picked });
+    await reloadPlazaForLeaderboardFilter(`✅ 已套用自訂榜單（${picked.length} 位同學＋自己），小鎮已同步更新！`);
+    renderLeaderboardDrawer();
   });
 }
 
@@ -7020,7 +7190,11 @@ function applySeasonalAtmosphere() {
 async function enterTownWithProfile(p) {
   await loadAllDistricts().catch(() => []);
   applySeasonalAtmosphere();
+  const prevAdminShowcase = Number(p?.townEngine?.adminFullShowcaseV1 || 0);
   profile = ensureProfileDefaults(p);
+  if (profile?.role === "admin" && Number(profile?.townEngine?.adminFullShowcaseV1 || 0) !== prevAdminShowcase) {
+    saveProfile(profile).catch(() => {});
+  }
   const riverExitPenalty = applyRiverExitPenaltyIfNeeded(profile);
   const principalExitPenalty = applyPrincipalExitPenaltyIfNeeded(profile);
   const localRefund = enforceSingleBusinessBuildingLimit(profile);

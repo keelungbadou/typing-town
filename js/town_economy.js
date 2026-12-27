@@ -19,6 +19,7 @@ import {
   computeArchitectHint,
 } from "./rule_evaluator.js";
 import { calcLevelFromXp } from "./typing_engine.js";
+import { ADMIN_FULL_SHOWCASE_VERSION, ADMIN_FULL_DISTRICT_PLACED } from "./admin_district_showcase.js";
 
 // 自由順序開拓門檻：
 // 1) 開拓第 1 座知識城鎮（任選生態鎮／英語港／數學城）：主小鎮需經營到一定程度
@@ -324,7 +325,16 @@ export function ensureTownEngineDefaults(p) {
       for (const m of (dist.materials || [])) {
         if (m?.id && Number(te.materials[m.id] || 0) < 99) te.materials[m.id] = 99;
       }
+      if (te.adminFullShowcaseV1 !== ADMIN_FULL_SHOWCASE_VERSION && ADMIN_FULL_DISTRICT_PLACED[did]) {
+        ds.placed = Object.fromEntries(
+          Object.entries(ADMIN_FULL_DISTRICT_PLACED[did]).map(([k, v]) => [k, { ...v }])
+        );
+      }
     }
+  }
+  if (isAdmin && te.adminFullShowcaseV1 !== ADMIN_FULL_SHOWCASE_VERSION) {
+    const allLoaded = DISTRICT_ORDER.every((did) => Boolean(getDistrictExact(did) && te.districts[did]));
+    if (allLoaded) te.adminFullShowcaseV1 = ADMIN_FULL_SHOWCASE_VERSION;
   }
   // 每日黃金時段（每天前 3 局 2 倍原料）
   if (!te.dailyBoost || te.dailyBoost.date !== today) {
