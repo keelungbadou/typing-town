@@ -1359,43 +1359,82 @@
       pg.fillStyle = "#b0a290";
       pg.beginPath(); pg.ellipse(cx0, cz0, 21.1 * sx, 14.8 * sz, 0, 0, Math.PI * 2); pg.fill();
 
-      // 14 圈高解析同心手作紙雕石磚（含受光斜角與微陰影）
+      // 14 圈高解析同心手作紙雕石磚（等弧長取樣＋依實際間距反推磚寬，內外圈零重疊！）
       const hiCols = ["#d6cab9", "#cabda9", "#ded4c5", "#cfc2ae", "#d2c5b2"];
+      const brickPitch = isMobile ? 24 : 48;
+      const mortarGap = isMobile ? 4.0 : 8.0;
+      const radialStepPx = 1.18 * 0.7 * sz;
+      const bhBase = Math.max(isMobile ? 11 : 22, Math.min(isMobile ? 14 : 28, Math.round(radialStepPx - mortarGap)));
+      const rad = isMobile ? 2.8 : 5.6;
+
       for (let ring = 0; ring < 14; ring++) {
         const rWorld = 4.4 + ring * 1.18;
         const rx = rWorld * sx, rz = (rWorld * 0.7) * sz;
-        const count = Math.round(22 + ring * 6.5);
-        const bw = (isMobile ? 22 : 44) * (1 + Math.min(ring, 4) * 0.04);
-        const bh = (isMobile ? 15.5 : 31) * (1 + Math.min(ring, 4) * 0.03);
-        const rad = isMobile ? 3.2 : 6.4;
+        // 建立高密度弧長查找表，確保橢圓頂/底/側每塊磚間距完全均勻
+        const SAMPLES = 256;
+        const cum = new Float64Array(SAMPLES + 1);
+        let prevX = cx0 + rx, prevZ = cz0;
+        for (let k = 1; k <= SAMPLES; k++) {
+          const a = (k / SAMPLES) * Math.PI * 2;
+          const x = cx0 + Math.cos(a) * rx;
+          const z = cz0 + Math.sin(a) * rz;
+          cum[k] = cum[k - 1] + Math.hypot(x - prevX, z - prevZ);
+          prevX = x; prevZ = z;
+        }
+        const totalLen = cum[SAMPLES];
+        const count = Math.max(16, Math.round(totalLen / brickPitch));
+        const actualStep = totalLen / count;
+        const bw = Math.max(isMobile ? 12 : 24, actualStep - mortarGap);
+        const bh = bhBase;
+        const phaseOffset = (ring % 2) * (actualStep * 0.5);
+
+        const sampleAt = (dist) => {
+          let d = ((dist % totalLen) + totalLen) % totalLen;
+          let lo = 0, hi = SAMPLES;
+          while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (cum[mid] < d) lo = mid + 1;
+            else hi = mid;
+          }
+          const idx = Math.max(1, lo);
+          const span = Math.max(1e-6, cum[idx] - cum[idx - 1]);
+          const f = (d - cum[idx - 1]) / span;
+          const a = ((idx - 1 + f) / SAMPLES) * Math.PI * 2;
+          return { x: cx0 + Math.cos(a) * rx, z: cz0 + Math.sin(a) * rz, a };
+        };
+
         for (let i = 0; i < count; i++) {
-          const a = (i / count) * Math.PI * 2 + (ring % 2) * (Math.PI / count);
-          const bx = cx0 + Math.cos(a) * rx + (pr() - 0.5) * 1.6;
-          const bz = cz0 + Math.sin(a) * rz + (pr() - 0.5) * 1.6;
+          const sDist = i * actualStep + phaseOffset;
+          const pt = sampleAt(sDist);
+          const ptNext = sampleAt(sDist + 4);
+          const ptPrev = sampleAt(sDist - 4);
+          const tanAngle = Math.atan2(ptNext.z - ptPrev.z, ptNext.x - ptPrev.x);
+          const bx = pt.x + (pr() - 0.5) * (isMobile ? 0.6 : 1.0);
+          const bz = pt.z + (pr() - 0.5) * (isMobile ? 0.6 : 1.0);
           pg.save();
           pg.translate(bx, bz);
-          pg.rotate(a + Math.PI / 2 + (pr() - 0.5) * 0.05);
+          pg.rotate(tanAngle + (pr() - 0.5) * 0.03);
           // 磚塊底側微縫陰影
           pg.fillStyle = "rgba(86, 72, 56, 0.28)";
-          pg.beginPath(); pg.roundRect(-bw * 0.5 + 1.4, -bh * 0.5 + 1.8, bw, bh, rad); pg.fill();
+          pg.beginPath(); pg.roundRect(-bw * 0.5 + 1.2, -bh * 0.5 + 1.6, bw, bh, rad); pg.fill();
           // 磚塊本體
           pg.fillStyle = hiCols[(i + ring * 2) % hiCols.length];
           pg.beginPath(); pg.roundRect(-bw * 0.5, -bh * 0.5, bw, bh, rad); pg.fill();
-          // 磚面左上受光微高光 + 邊框
+          // 磚面左上受光微高光 + 細框
           pg.strokeStyle = "rgba(255, 250, 240, 0.42)";
-          pg.lineWidth = isMobile ? 1.0 : 1.8;
+          pg.lineWidth = isMobile ? 0.9 : 1.6;
           pg.beginPath();
-          pg.moveTo(-bw * 0.44, bh * 0.25);
-          pg.lineTo(-bw * 0.44, -bh * 0.42);
-          pg.lineTo(bw * 0.36, -bh * 0.42);
+          pg.moveTo(-bw * 0.44, bh * 0.24);
+          pg.lineTo(-bw * 0.44, -bh * 0.40);
+          pg.lineTo(bw * 0.36, -bh * 0.40);
           pg.stroke();
           pg.strokeStyle = "rgba(112, 96, 78, 0.30)";
-          pg.lineWidth = isMobile ? 0.9 : 1.5;
+          pg.lineWidth = isMobile ? 0.8 : 1.4;
           pg.beginPath(); pg.roundRect(-bw * 0.5, -bh * 0.5, bw, bh, rad); pg.stroke();
           // 細微手繪石紋斑點
           pg.fillStyle = pr() > 0.5 ? "rgba(255,250,238,0.14)" : "rgba(104,88,68,0.11)";
           pg.beginPath();
-          pg.ellipse((pr() - 0.5) * bw * 0.5, (pr() - 0.5) * bh * 0.45, bw * 0.14, bh * 0.12, 0, 0, Math.PI * 2);
+          pg.ellipse((pr() - 0.5) * bw * 0.46, (pr() - 0.5) * bh * 0.42, bw * 0.13, bh * 0.11, 0, 0, Math.PI * 2);
           pg.fill();
           pg.restore();
         }
@@ -1439,6 +1478,130 @@
       plazaMesh.renderOrder = 1;
       plazaMesh.userData.isDecor = true;
       grp.add(plazaMesh);
+
+      // 高解析重複貼圖石磚道路疊層（消除放大糊邊，並自動避開溪流與鐵道！）
+      const rW = isMobile ? 256 : 512;
+      const rH = isMobile ? 128 : 256;
+      const rCanvas = document.createElement("canvas");
+      rCanvas.width = rW; rCanvas.height = rH;
+      const rg = rCanvas.getContext("2d");
+      const rr = P2.rng(7823);
+
+      // 兩側暖白路緣與石縫底色
+      rg.fillStyle = "#afa393";
+      rg.fillRect(0, 0, rW, rH);
+      const curbPx = rH * 0.075;
+      rg.fillStyle = "#e6dfd0";
+      rg.fillRect(0, 0, rW, curbPx);
+      rg.fillRect(0, rH - curbPx, rW, curbPx);
+      rg.fillStyle = "#f5efe2";
+      rg.fillRect(0, curbPx * 0.25, rW, curbPx * 0.55);
+      rg.fillRect(0, rH - curbPx * 0.80, rW, curbPx * 0.55);
+
+      const roadCols = ["#d6cab9", "#c8bba7", "#dfd5c6", "#cec1ae", "#cfc3b2"];
+      const rRows = 5;
+      const rCols = 6;
+      const innerH = rH - curbPx * 2.2;
+      const cellW = rW / rCols;
+      const cellH = innerH / rRows;
+      const gap = isMobile ? 3.5 : 7.0;
+      const bwR = cellW - gap;
+      const bhR = cellH - gap * 0.9;
+      const radR = isMobile ? 4 : 8;
+      for (let row = 0; row < rRows; row++) {
+        const yC = curbPx * 1.1 + (row + 0.5) * cellH;
+        const offX = (row % 2) * (cellW * 0.5);
+        for (let col = -1; col <= rCols; col++) {
+          const xC = (col + 0.5) * cellW + offX;
+          const jx = (rr() - 0.5) * (gap * 0.22);
+          const jy = (rr() - 0.5) * (gap * 0.16);
+          const bx = xC + jx, bz = yC + jy;
+          rg.fillStyle = "rgba(86, 72, 56, 0.26)";
+          rg.beginPath(); rg.roundRect(bx - bwR * 0.5 + 1.2, bz - bhR * 0.5 + 1.4, bwR, bhR, radR); rg.fill();
+          rg.fillStyle = roadCols[(col + rCols + row * 2) % roadCols.length];
+          rg.beginPath(); rg.roundRect(bx - bwR * 0.5, bz - bhR * 0.5, bwR, bhR, radR); rg.fill();
+          rg.strokeStyle = "rgba(255, 250, 240, 0.40)";
+          rg.lineWidth = isMobile ? 0.9 : 1.6;
+          rg.beginPath();
+          rg.moveTo(bx - bwR * 0.44, bz + bhR * 0.24);
+          rg.lineTo(bx - bwR * 0.44, bz - bhR * 0.40);
+          rg.lineTo(bx + bwR * 0.36, bz - bhR * 0.40);
+          rg.stroke();
+          rg.strokeStyle = "rgba(112, 96, 78, 0.28)";
+          rg.lineWidth = isMobile ? 0.8 : 1.3;
+          rg.beginPath(); rg.roundRect(bx - bwR * 0.5, bz - bhR * 0.5, bwR, bhR, radR); rg.stroke();
+        }
+      }
+      rg.save();
+      rg.globalCompositeOperation = "multiply";
+      rg.globalAlpha = 0.35;
+      rg.fillStyle = rg.createPattern(paper.sheet, "repeat");
+      rg.fillRect(0, 0, rW, rH);
+      rg.restore();
+
+      const roadBaseTex = new THREE.Texture(rCanvas);
+      roadBaseTex.wrapS = THREE.RepeatWrapping;
+      roadBaseTex.wrapT = THREE.ClampToEdgeWrapping;
+      roadBaseTex.colorSpace = THREE.SRGBColorSpace;
+      roadBaseTex.anisotropy = aniso || (isMobile ? 2 : 8);
+      roadBaseTex.generateMipmaps = true;
+      roadBaseTex.minFilter = THREE.LinearMipmapLinearFilter;
+
+      const HI_LANES = [
+        { pts: [[-135, 2], [-32, 1], [0, 2], [32, 1], [135, 2]], w: 7.4 },
+        { pts: [[0, -29], [0, -8], [0, 6], [0, 96]], w: 8.0 },
+        { pts: [[-26, -34], [-22, -20], [-16, -6], [0, 2], [22, 14], [58, 42]], w: 6.0 },
+        { pts: [[26, -34], [22, -20], [16, -6], [0, 2], [-22, 14], [-58, 42]], w: 6.0 },
+      ];
+      const isBlockedRoadPt = (x, z) => {
+        const rWaterZ = -21 + Math.sin(x * 0.07) * 1.4;
+        if (Math.abs(z - rWaterZ) < 5.3) return true;
+        if (Math.abs(z + 31) < 2.3) return true;
+        return false;
+      };
+      const addRoadRibbon = (ax, az, bx, bz, w) => {
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 1.2) return;
+        const tex = roadBaseTex.clone();
+        tex.needsUpdate = true;
+        tex.repeat.set(Math.max(0.5, len / 7.8), 1);
+        const mat = P3.paperMaterial({ map: tex });
+        mat.polygonOffset = true;
+        mat.polygonOffsetFactor = -1;
+        mat.polygonOffsetUnits = -1;
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, w), mat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.rotation.z = -Math.atan2(bz - az, bx - ax);
+        mesh.position.set((ax + bx) * 0.5, 0.010, (az + bz) * 0.5);
+        mesh.receiveShadow = true;
+        mesh.renderOrder = 0;
+        mesh.userData.isDecor = true;
+        grp.add(mesh);
+      };
+
+      for (const ln of HI_LANES) {
+        for (let s = 0; s < ln.pts.length - 1; s++) {
+          const [x0, z0] = ln.pts[s], [x1, z1] = ln.pts[s + 1];
+          const segLen = Math.hypot(x1 - x0, z1 - z0);
+          const steps = Math.max(2, Math.ceil(segLen / 1.5));
+          let runStart = null;
+          let prevOk = null;
+          for (let k = 0; k <= steps; k++) {
+            const t = k / steps;
+            const pxW = x0 + (x1 - x0) * t;
+            const pzW = z0 + (z1 - z0) * t;
+            const ok = !isBlockedRoadPt(pxW, pzW);
+            if (ok) {
+              if (!runStart) runStart = [pxW, pzW];
+              prevOk = [pxW, pzW];
+            } else if (runStart && prevOk) {
+              addRoadRibbon(runStart[0], runStart[1], prevOk[0], prevOk[1], ln.w);
+              runStart = null; prevOk = null;
+            }
+          }
+          if (runStart && prevOk) addRoadRibbon(runStart[0], runStart[1], prevOk[0], prevOk[1], ln.w);
+        }
+      }
     }
 
     const apron = new THREE.Mesh(
