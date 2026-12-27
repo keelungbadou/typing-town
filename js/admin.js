@@ -148,13 +148,22 @@ function syncMailBadge() {
 function switchTab(tab, opts = {}) {
   currentTab = tab;
   document.querySelectorAll("[data-adm-tab]").forEach((b) => {
-    b.classList.toggle("is-active", b.getAttribute("data-adm-tab") === tab);
+    const active = b.getAttribute("data-adm-tab") === tab;
+    b.classList.toggle("is-active", active);
+    b.setAttribute("aria-selected", active ? "true" : "false");
+    if (active) b.scrollIntoView?.({ behavior: "smooth", inline: "nearest", block: "nearest" });
   });
   $("adminPaneUsers")?.classList.toggle("hidden", tab !== "users");
   $("adminPaneMail")?.classList.toggle("hidden", tab !== "mail");
   $("adminPaneTeachers")?.classList.toggle("hidden", tab !== "teachers");
   $("adminPaneReports")?.classList.toggle("hidden", tab !== "reports");
+  $("adminPaneTheater")?.classList.toggle("hidden", tab !== "theater");
   $("adminPaneSettings")?.classList.toggle("hidden", tab !== "settings");
+  if (tab === "theater") {
+    import("./admin_theater.js")
+      .then((m) => { if (currentTab === "theater") m.mountAdminTheaterPane($("adminPaneTheater"), toast); })
+      .catch(() => { if (currentTab === "theater") toast("⚠️ 載入劇場管理模組失敗"); });
+  }
   if (tab === "mail" && backendOnline && !opts.skipLoad) loadMail();
   if (tab === "teachers") renderTeachersPane();
   if (tab === "reports") {
@@ -1444,6 +1453,7 @@ function buildReportInnerHtml(rep) {
           <ul>
             <li>中打 ${m.zhRounds || 0} 回合 · 英打 ${m.enRounds || 0} 回合 · 英文表達 ${m.enExpressHits || 0} 次</li>
             <li>最高連擊 ${m.maxCombo || 0} · 連續登入 ${m.streakDays || 0} 天 · 繁榮度 ${m.district?.prosperity || 0}</li>
+            ${rep.theaterStats?.scriptCount ? `<li>🎭 小鎮劇場：共 ${Number(rep.theaterStats.scriptCount)} 部（公演 ${Number(rep.theaterStats.publishedCount || 0)} · 精選 ${Number(rep.theaterStats.featuredCount || 0)}）· 平均等級 ${Number(rep.theaterStats.avgTier || 1).toFixed(1)}（${Number(rep.theaterStats.avgTier || 1) >= 2.8 ? "🥇 大師" : (Number(rep.theaterStats.avgTier || 1) >= 2 ? "🥈 生動" : "🥉 初稿")}）· ✨ 原創星 ×${Number(rep.theaterStats.originalStars || 0)}</li>` : ""}
           </ul>
         </div>
       </div>

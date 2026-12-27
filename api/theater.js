@@ -12,8 +12,30 @@ import {
   rtdbPutIfMatch,
   signSession,
   verifySession,
+  isValidUid,
 } from "./_firebase.js";
-import { getVerifiedStaffContext } from "./_rbac.js";
+import {
+  getVerifiedStaffContext,
+  normalizeClassCode,
+  canStaffManagePlayer,
+} from "./_rbac.js";
+
+function getPlayerClassCode(player) {
+  return normalizeClassCode(player?.className || player?.classCode || "");
+}
+
+function canStaffManageScript(staffCtx, script, authorPlayer = null) {
+  if (!staffCtx?.ok || !script) return false;
+  if (staffCtx.role === "admin") return true;
+  if (authorPlayer) {
+    return canStaffManagePlayer(staffCtx, authorPlayer);
+  }
+  return canStaffManagePlayer(staffCtx, {
+    uid: script.authorUid,
+    className: script.classCode || "",
+    role: "student",
+  });
+}
 import { containsProfanity } from "../js/profanity_filter.js";
 import {
   THEATER_ECONOMY,
@@ -382,23 +404,25 @@ export default async function handler(req, res) {
         const featuredOnly = req.query?.featuredOnly === "1" || req.query?.featuredOnly === "true";
         const q = String(req.query?.q || "").trim().toLowerCase();
         const sort = String(req.query?.sort || "score");
-        const classCode = String(req.query?.classCode || "").trim();
+        const classCode = normalizeClassCode(String(req.query?.classCode || "").trim());
 
-        const [scriptsMap, purchasesMap, reviewsMap] = await Promise.all([
+        const [scriptsMap, purchasesMap, reviewsMap, playersMap] = await Promise.all([
           rtdbGet("theater/scripts", {}) || {},
           viewerUid ? rtdbGet("theater/purchases", {}) : Promise.resolve({}),
           viewerUid ? rtdbGet("theater/reviews", {}) : Promise.resolve({}),
+          isStaff ? rtdbGet("players", {}) : Promise.resolve({}),
         ]);
         const list = Object.values(scriptsMap || {})
           .filter((s) => s && s.status === "published")
           .filter((s) => lang === "all" || s.lang === lang)
           .filter((s) => !featuredOnly || s.featured)
-          .filter((s) => !classCode || s.classCode === classCode)
+          .filter((s) => !classCode || normalizeClassCode(s.classCode || "") === classCode)
           .filter((s) => !q || String(s.title || "").toLowerCase().includes(q) || String(s.authorName || "").toLowerCase().includes(q))
           .map((s) => {
             const pRec = viewerUid ? purchasesMap?.[s.id]?.[viewerUid] : null;
             const rRec = viewerUid ? reviewsMap?.[s.id]?.[viewerUid] : null;
-            const sum = buildPublicSummary(s, { viewerUid, isStaff, purchase: pRec, review: rRec });
+            const canStaffSeeThis = Boolean(isStaff && canStaffManageScript(staffCtx, s, playersMap?.[s.authorUid] || null));
+            const sum = buildPublicSummary(s, { viewerUid, isStaff: canStaffSeeThis, purchase: pRec, review: rRec });
             delete sum.scenes;
             return sum;
           });
@@ -426,10 +450,10 @@ export default async function handler(req, res) {
           .filter((s) => s && s.authorUid === viewerUid)
           .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
           .map((s) => buildPublicSummary(s, { viewerUid, isStaff }));
-        const myClass = String(me?.classCode || "").trim();
+        const myClass = getPlayerClassCode(me);
         const assignments = Object.values(assignmentsMap || {})
           .filter((a) => a && a.active !== false)
-          .filter((a) => !Array.isArray(a.targetClasses) || !a.targetClasses.length || (myClass && a.targetClasses.includes(myClass)));
+          .filter((a) => !Array.isArray(a.targetClasses) || !a.targetClasses.length || (myClass && a.targetClasses.map(normalizeClassCode).includes(myClass)));
         return res.status(200).json({ ok: true, items: myItems, ledger, assignments, coins: safeInt(me?.coins, 0, 1_000_000_000, 0) });
       }
 
@@ -441,8 +465,10 @@ export default async function handler(req, res) {
 
         const script = await rtdbGet(`theater/scripts/${scriptId}`, null);
         if (!script) return res.status(404).json({ ok: false, error: "NOT_FOUND" });
+        const authorPlayer = isStaff ? await rtdbGet(`players/${script.authorUid}`, null) : null;
         const isAuthor = Boolean(viewerUid && script.authorUid === viewerUid);
-        if (script.status !== "published" && !isAuthor && !isStaff) {
+        const canStaffView = Boolean(isStaff && canStaffManageScript(staffCtx, script, authorPlayer));
+        if (script.status !== "published" && !isAuthor && !canStaffView) {
           return res.status(403).json({ ok: false, error: "FORBIDDEN" });
         }
         const [pRec, rMap] = await Promise.all([
@@ -451,13 +477,14 @@ export default async function handler(req, res) {
         ]);
         const validPurchase = isValidPurchase(pRec);
         const myReview = viewerUid && isValidReview(rMap?.[viewerUid]) ? rMap[viewerUid] : null;
-        const canSeeContent = isAuthor || isStaff || script.featured || Number(script.ticketPrice || 0) <= 0 || validPurchase;
-        const sum = buildPublicSummary(script, { viewerUid, isStaff, purchase: pRec, review: myReview });
+        const canSeeContent = isAuthor || canStaffView || script.featured || Number(script.ticketPrice || 0) <= 0 || validPurchase;
+        const sum = buildPublicSummary(script, { viewerUid, isStaff: canStaffView, purchase: pRec, review: myReview });
         if (canSeeContent) sum.scenes = script.scenes || [];
         else delete sum.scenes;
         const reviews = Object.entries(rMap || {})
           .filter(([, r]) => isValidReview(r))
           .map(([rUid, r]) => ({
+            ...(canStaffView ? { viewerUid: rUid } : {}),
             viewerName: r?.viewerName || "小鎮觀眾",
             tag: VALID_TAGS.has(r?.tag) ? r.tag : "beauty",
             comment: cleanText(r?.comment, 120),
@@ -471,6 +498,99 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, script: sum, locked: !canSeeContent, reviews });
       }
 
+      if (action === "staff_list") {
+        if (!staffCtx?.ok) return res.status(403).json({ ok: false, error: "STAFF_REQUIRED" });
+        const [scriptsMap, reviewsMap, assignmentsMap, playersMap] = await Promise.all([
+          rtdbGet("theater/scripts", {}),
+          rtdbGet("theater/reviews", {}),
+          rtdbGet("theater/assignments", {}),
+          rtdbGet("players", {}),
+        ]);
+        const allScripts = Object.values(scriptsMap || {}).filter(Boolean);
+        const scopedScripts = allScripts
+          .filter((s) => canStaffManageScript(staffCtx, s, playersMap?.[s.authorUid] || null))
+          .map((s) => {
+            const pRec = playersMap?.[s.authorUid];
+            const classCode = getPlayerClassCode(pRec) || normalizeClassCode(s.classCode || "");
+            const rawRevs = reviewsMap?.[s.id] || {};
+            const revs = Object.entries(rawRevs)
+              .filter(([, r]) => isValidReview(r))
+              .map(([rUid, r]) => ({
+                viewerUid: rUid,
+                viewerName: cleanText(r?.viewerName || "小鎮觀眾", 20),
+                classCode: normalizeClassCode(r?.classCode || ""),
+                tag: VALID_TAGS.has(r?.tag) ? r.tag : "beauty",
+                comment: cleanText(r?.comment, 120),
+                flagged: containsProfanity(String(r?.comment || "")),
+                countedForRank: r?.countedForRank !== false,
+                ts: Number(r?.ts || 0),
+              }))
+              .sort((a, b) => b.ts - a.ts);
+            return {
+              ...buildPublicSummary({ ...s, classCode }, { viewerUid: staffCtx.uid, isStaff: true }),
+              modNote: cleanText(s.modNote || "", 120),
+              scenes: Array.isArray(s.scenes) ? s.scenes : [],
+              reviews: revs,
+              flaggedReviewCount: revs.filter((r) => r.flagged).length,
+            };
+          })
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+        // 排除 hidden 劇本以免汙染修辭統計；同時提供 submissionCount 給任務列表
+        const rhetoricTotals = {};
+        const assignmentCounts = {};
+        let validScriptCount = 0;
+        let publishedScriptCount = 0;
+        for (const s of scopedScripts) {
+          if (s.assignmentId) assignmentCounts[s.assignmentId] = (assignmentCounts[s.assignmentId] || 0) + 1;
+          if (s.status === "hidden") continue;
+          validScriptCount += 1;
+          if (s.status === "published") publishedScriptCount += 1;
+          for (const [rid, cnt] of Object.entries(s.rhetoricCounts || {})) {
+            rhetoricTotals[rid] = (rhetoricTotals[rid] || 0) + safeInt(cnt, 0, 1000, 0);
+          }
+        }
+
+        const assignments = Object.values(assignmentsMap || {})
+          .filter(Boolean)
+          .filter((a) => {
+            if (staffCtx.role === "admin") return true;
+            const tCls = Array.isArray(a.targetClasses) ? a.targetClasses.map(normalizeClassCode) : [];
+            if (!tCls.length) return true; // 全校任務可供老師瀏覽（但不可刪改）
+            return tCls.some((c) => staffCtx.assignedClasses.includes(c));
+          })
+          .map((a) => ({
+            ...a,
+            submissionCount: assignmentCounts[a.id] || 0,
+            canEdit: staffCtx.role === "admin" || a.createdByUid === staffCtx.uid,
+          }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+        const allClassCodes = [...new Set(
+          Object.values(playersMap || {})
+            .filter((p) => p && p.role === "student")
+            .map(getPlayerClassCode)
+            .filter(Boolean)
+        )].sort();
+        const uidClassCodes = (staffCtx.assignedStudentUids || [])
+          .map((u) => getPlayerClassCode(playersMap?.[u]))
+          .filter(Boolean);
+        const availableClasses = staffCtx.role === "admin"
+          ? allClassCodes
+          : [...new Set([...(staffCtx.assignedClasses || []).map(normalizeClassCode), ...uidClassCodes].filter(Boolean))].sort();
+
+        return res.status(200).json({
+          ok: true,
+          staffRole: staffCtx.role,
+          scripts: scopedScripts,
+          assignments,
+          rhetoricTotals,
+          validScriptCount,
+          publishedScriptCount,
+          availableClasses,
+        });
+      }
+
       return res.status(400).json({ ok: false, error: "UNKNOWN_ACTION" });
     }
 
@@ -478,8 +598,8 @@ export default async function handler(req, res) {
       return res.status(405).json({ ok: false, error: "Method not allowed" });
     }
 
-    if (!viewerUid) {
-      return res.status(401).json({ ok: false, error: "AUTH_REQUIRED", message: "請先登入學生帳號再進行此操作喔！" });
+    if (!viewerUid && req.method === "POST") {
+      // 允許 staff_* 操作僅靠 staff cookie 通過，其餘學生操作仍須非訪客學生 session
     }
 
     let body = {};
@@ -490,6 +610,158 @@ export default async function handler(req, res) {
     }
 
     const action = String(body.action || "");
+
+    // ── Phase 5: 管理員／教師 RBAC 專屬操作（允許僅持 staff cookie 呼叫） ──
+    if (action.startsWith("staff_")) {
+      if (!staffCtx?.ok) {
+        return res.status(staffCtx?.status || 403).json({ ok: false, error: staffCtx?.error || "STAFF_REQUIRED" });
+      }
+      if (action === "staff_feature") {
+        const scriptId = String(body.id || "").trim();
+        if (!SCRIPT_ID_RE.test(scriptId) || scriptId.startsWith("demo_")) return res.status(400).json({ ok: false, error: "INVALID_ID" });
+        const path = `theater/scripts/${scriptId}`;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const { value: script, etag } = await rtdbGetWithEtag(path, null);
+          if (!script) return res.status(404).json({ ok: false, error: "NOT_FOUND" });
+          const authorPlayer = await rtdbGet(`players/${script.authorUid}`, null);
+          if (!canStaffManageScript(staffCtx, script, authorPlayer)) return res.status(403).json({ ok: false, error: "FORBIDDEN_CLASS" });
+          const nextFeatured = Boolean(body.featured);
+          if (nextFeatured && script.status !== "published") {
+            return res.status(400).json({ ok: false, error: "只能將「公演中」的作品設為老師精選喔！" });
+          }
+          // 保留原 ticketPrice（精選時顯示與購買邏輯自動免費），取消精選後恢復原價
+          const updated = {
+            ...script,
+            featured: nextFeatured,
+            updatedAt: Date.now(),
+          };
+          updated.stats = { ...(script.stats || { plays: 0, likes: 0, reviews: 0, revenueCoins: 0 }) };
+          updated.stats.score = computeReputationScore(updated);
+          const put = await rtdbPutIfMatch(path, updated, etag);
+          if (put.ok) return res.status(200).json({ ok: true, featured: nextFeatured, script: buildPublicSummary(updated, { viewerUid: staffCtx.uid, isStaff: true }) });
+        }
+        return res.status(409).json({ ok: false, error: "CONFLICT_RETRY" });
+      }
+
+      if (action === "staff_moderate") {
+        const scriptId = String(body.id || "").trim();
+        const nextStatus = body.status === "hidden" ? "hidden" : "draft";
+        const modNote = cleanText(body.modNote || "", 120);
+        if (!SCRIPT_ID_RE.test(scriptId) || scriptId.startsWith("demo_")) return res.status(400).json({ ok: false, error: "INVALID_ID" });
+        const path = `theater/scripts/${scriptId}`;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const { value: script, etag } = await rtdbGetWithEtag(path, null);
+          if (!script) return res.status(404).json({ ok: false, error: "NOT_FOUND" });
+          const authorPlayer = await rtdbGet(`players/${script.authorUid}`, null);
+          if (!canStaffManageScript(staffCtx, script, authorPlayer)) return res.status(403).json({ ok: false, error: "FORBIDDEN_CLASS" });
+          const updated = {
+            ...script,
+            status: nextStatus,
+            featured: nextStatus === "hidden" ? false : Boolean(script.featured),
+            modNote: nextStatus === "hidden" ? modNote : "",
+            updatedAt: Date.now(),
+          };
+          const put = await rtdbPutIfMatch(path, updated, etag);
+          if (put.ok) return res.status(200).json({ ok: true, status: nextStatus });
+        }
+        return res.status(409).json({ ok: false, error: "CONFLICT_RETRY" });
+      }
+
+      if (action === "staff_delete_review") {
+        const scriptId = String(body.id || "").trim();
+        const targetViewerUid = String(body.viewerUid || "").trim();
+        if (!SCRIPT_ID_RE.test(scriptId) || !isValidUid(targetViewerUid)) {
+          return res.status(400).json({ ok: false, error: "INVALID_ID" });
+        }
+        const script = await rtdbGet(`theater/scripts/${scriptId}`, null);
+        if (!script) return res.status(404).json({ ok: false, error: "NOT_FOUND" });
+        const authorPlayer = await rtdbGet(`players/${script.authorUid}`, null);
+        if (!canStaffManageScript(staffCtx, script, authorPlayer)) return res.status(403).json({ ok: false, error: "FORBIDDEN_CLASS" });
+        const revPath = `theater/reviews/${scriptId}/${targetViewerUid}`;
+        const revSnap = await rtdbGetWithEtag(revPath, null);
+        const rev = revSnap.value;
+        if (!isValidReview(rev)) return res.status(404).json({ ok: false, error: "REVIEW_NOT_FOUND" });
+        const del = await rtdbPutIfMatch(revPath, null, revSnap.etag);
+        if (!del.ok) return res.status(409).json({ ok: false, error: "此短評正在更新或已被刪除，請重新整理。" });
+        await bumpScriptStats(scriptId, (st) => ({
+          ...st,
+          reviews: Math.max(0, st.reviews - 1),
+          likes: rev.countedForRank === true ? Math.max(0, st.likes - 1) : st.likes,
+        }));
+        return res.status(200).json({ ok: true });
+      }
+
+      if (action === "staff_create_assignment") {
+        const title = cleanText(body.title, 40);
+        const promptDesc = cleanText(body.promptDesc, 180);
+        if (!title || !promptDesc) return res.status(400).json({ ok: false, error: "請填寫任務標題與說明！" });
+        if (containsProfanity(title) || containsProfanity(promptDesc)) {
+          return res.status(400).json({ ok: false, error: "任務內容含有不雅字眼，請修改後再派發！" });
+        }
+        const lang = body.lang === "en" ? "en" : "zh";
+        const minScenes = safeInt(body.minScenes, 1, THEATER_ECONOMY.maxScenes, 3);
+        const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.dueDate || "")) ? String(body.dueDate) : "";
+        const rawClasses = Array.isArray(body.targetClasses) ? body.targetClasses.map(normalizeClassCode).filter(Boolean) : [];
+        let targetClasses = [...new Set(rawClasses)];
+        if (staffCtx.role === "teacher") {
+          const allowed = new Set((staffCtx.assignedClasses || []).map(normalizeClassCode));
+          targetClasses = targetClasses.filter((c) => allowed.has(c));
+          if (!targetClasses.length) {
+            return res.status(403).json({ ok: false, error: "教師請至少選擇一個您負責的班級！" });
+          }
+        }
+        const reqPatterns = Array.isArray(body.requiredPatterns)
+          ? [...new Set(body.requiredPatterns.map((x) => cleanText(x, 30)).filter(Boolean))].slice(0, 6)
+          : [];
+        const id = `asg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+        const rec = {
+          id,
+          title,
+          promptDesc,
+          lang,
+          minScenes,
+          requiredPatterns: reqPatterns,
+          targetClasses,
+          dueDate,
+          createdByUid: staffCtx.uid,
+          createdByName: cleanText(staffCtx.displayName || "老師", 20),
+          active: true,
+          createdAt: Date.now(),
+        };
+        await rtdbSet(`theater/assignments/${id}`, rec);
+        return res.status(200).json({ ok: true, assignment: rec });
+      }
+
+      if (action === "staff_toggle_assignment") {
+        const id = String(body.id || "").trim();
+        if (!SCRIPT_ID_RE.test(id)) return res.status(400).json({ ok: false, error: "INVALID_ID" });
+        const cur = await rtdbGet(`theater/assignments/${id}`, null);
+        if (!cur) return res.status(404).json({ ok: false, error: "NOT_FOUND" });
+        if (staffCtx.role !== "admin" && cur.createdByUid !== staffCtx.uid) {
+          return res.status(403).json({ ok: false, error: "只能管理自己建立的任務喔！" });
+        }
+        const active = Boolean(body.active);
+        await rtdbSet(`theater/assignments/${id}`, { active }, "PATCH");
+        return res.status(200).json({ ok: true, active });
+      }
+
+      if (action === "staff_delete_assignment") {
+        const id = String(body.id || "").trim();
+        if (!SCRIPT_ID_RE.test(id)) return res.status(400).json({ ok: false, error: "INVALID_ID" });
+        const cur = await rtdbGet(`theater/assignments/${id}`, null);
+        if (!cur) return res.status(404).json({ ok: false, error: "NOT_FOUND" });
+        if (staffCtx.role !== "admin" && cur.createdByUid !== staffCtx.uid) {
+          return res.status(403).json({ ok: false, error: "只能刪除自己建立的任務喔！" });
+        }
+        await rtdbSet(`theater/assignments/${id}`, null, "DELETE");
+        return res.status(200).json({ ok: true });
+      }
+      return res.status(400).json({ ok: false, error: "UNKNOWN_STAFF_ACTION" });
+    }
+
+    if (!viewerUid) {
+      return res.status(401).json({ ok: false, error: "AUTH_REQUIRED", message: "請先登入學生帳號再進行此操作喔！" });
+    }
     const me = await rtdbGet(`players/${viewerUid}`, null);
     if (!me) return res.status(401).json({ ok: false, error: "PLAYER_NOT_FOUND" });
 
@@ -513,8 +785,8 @@ export default async function handler(req, res) {
       let validAssignId = null;
       if (body.assignmentId && SCRIPT_ID_RE.test(String(body.assignmentId))) {
         const assignObj = await rtdbGet(`theater/assignments/${String(body.assignmentId)}`, null);
-        const myClass = String(me.classCode || "").trim();
-        if (assignObj && assignObj.active !== false && (!Array.isArray(assignObj.targetClasses) || !assignObj.targetClasses.length || (myClass && assignObj.targetClasses.includes(myClass)))) {
+        const myClass = getPlayerClassCode(me);
+        if (assignObj && assignObj.active !== false && (!Array.isArray(assignObj.targetClasses) || !assignObj.targetClasses.length || (myClass && assignObj.targetClasses.map(normalizeClassCode).includes(myClass)))) {
           validAssignId = String(body.assignmentId);
         }
       }
@@ -542,7 +814,7 @@ export default async function handler(req, res) {
           const updated = {
             ...existing,
             authorName: cleanText(me.displayName || me.nickname || "小鎮編劇", 20),
-            classCode: cleanText(me.classCode || "", 16),
+            classCode: getPlayerClassCode(me),
             title,
             lang,
             status: finalStatus,
@@ -581,7 +853,7 @@ export default async function handler(req, res) {
         id: scriptId,
         authorUid: viewerUid,
         authorName: cleanText(me.displayName || me.nickname || "小鎮編劇", 20),
-        classCode: cleanText(me.classCode || "", 16),
+        classCode: getPlayerClassCode(me),
         title,
         lang,
         status: "draft",
@@ -701,8 +973,10 @@ export default async function handler(req, res) {
 
       const script = await rtdbGet(`theater/scripts/${scriptId}`, null);
       if (!script) return res.status(404).json({ ok: false, error: "NOT_FOUND" });
+      const authorPlayer = isStaff ? await rtdbGet(`players/${script.authorUid}`, null) : null;
       const isAuthor = script.authorUid === viewerUid;
-      if (script.status !== "published" && !isAuthor && !isStaff) {
+      const canStaffView = Boolean(isStaff && canStaffManageScript(staffCtx, script, authorPlayer));
+      if (script.status !== "published" && !isAuthor && !canStaffView) {
         return res.status(403).json({ ok: false, error: "NOT_PUBLISHED", message: "這部劇本目前還沒開放公演喔！" });
       }
 
@@ -712,11 +986,11 @@ export default async function handler(req, res) {
       const validOwned = isValidPurchase(pVal);
       const sceneCount = Array.isArray(script.scenes) ? script.scenes.length : 1;
       const now = Date.now();
-      const price = (script.featured || isAuthor || isStaff) ? 0 : clampTicketPrice(script.ticketPrice, script.avgTier);
+      const price = (script.featured || isAuthor || canStaffView) ? 0 : clampTicketPrice(script.ticketPrice, script.avgTier);
 
       // 已購買（非 pending） / 作者 / 老師 / 老師精選 / 免費票
-      if (validOwned || isAuthor || isStaff || price <= 0) {
-        if (!validOwned && !isAuthor && !isStaff && (!pVal || (pVal.pending && now - Number(pVal.ts || 0) > STALE_PENDING_MS))) {
+      if (validOwned || isAuthor || canStaffView || price <= 0) {
+        if (!validOwned && !isAuthor && !canStaffView && (!pVal || (pVal.pending && now - Number(pVal.ts || 0) > STALE_PENDING_MS))) {
           const claim = await rtdbPutIfMatch(purchasePath, {
             pricePaid: 0, creatorEarned: 0, burnedTax: 0, startedAt: now, completedAt: 0, liked: false, counted: false, ts: now,
           }, existingPurchase.etag);
@@ -731,7 +1005,7 @@ export default async function handler(req, res) {
           creatorEarned: 0,
           burnedTax: 0,
           ticketToken: makeTicketToken({ scriptId, viewerUid, startedAt: now, sceneCount }),
-          script: { ...buildPublicSummary(script, { viewerUid, isStaff, purchase: validOwned ? pVal : { ts: now } }), scenes: script.scenes || [] },
+          script: { ...buildPublicSummary(script, { viewerUid, isStaff: canStaffView, purchase: validOwned ? pVal : { ts: now } }), scenes: script.scenes || [] },
           coins: safeInt(me.coins, 0, 1_000_000_000, 0),
         });
       }
@@ -760,7 +1034,7 @@ export default async function handler(req, res) {
             alreadyOwned: true,
             pricePaid: 0,
             ticketToken: makeTicketToken({ scriptId, viewerUid, startedAt: now, sceneCount }),
-            script: { ...buildPublicSummary(script, { viewerUid, isStaff, purchase: fresh }), scenes: script.scenes || [] },
+            script: { ...buildPublicSummary(script, { viewerUid, isStaff: canStaffView, purchase: fresh }), scenes: script.scenes || [] },
             coins: safeInt(me.coins, 0, 1_000_000_000, 0),
           });
         }
@@ -835,7 +1109,7 @@ export default async function handler(req, res) {
         burnedTax,
         creatorCapHit: ledgerRes.ok && creatorEarned < rawCreatorEarn,
         ticketToken: makeTicketToken({ scriptId, viewerUid, startedAt: now, sceneCount }),
-        script: { ...buildPublicSummary(bumped || script, { viewerUid, isStaff, purchase: finalPurchase }), scenes: script.scenes || [] },
+        script: { ...buildPublicSummary(bumped || script, { viewerUid, isStaff: canStaffView, purchase: finalPurchase }), scenes: script.scenes || [] },
         coins: debit.coins,
       });
     }
@@ -973,7 +1247,7 @@ export default async function handler(req, res) {
         tag,
         comment,
         viewerName: cleanText(me.displayName || me.nickname || "小鎮觀眾", 20),
-        classCode: cleanText(me.classCode || "", 16),
+        classCode: getPlayerClassCode(me),
         countedForRank,
         ts: now,
       };

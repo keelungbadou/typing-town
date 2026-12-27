@@ -341,6 +341,18 @@ function renderStudioTab() {
       <span class="tt-th-small-muted" id="thOrigStarCount">原創星：✨ ${syncDraftOriginalCount()}</span>
     </div>
     ${renderSceneRailHtml()}
+    ${_draft.themeSpec?.title ? `
+      <div class="tt-th-meta" id="thThemeTargetBar" style="padding:5px 10px;border-radius:10px;background:#eef7f2;border:1.5px solid rgba(47,107,83,0.3);">
+        <strong>📝 主題任務：${esc(_draft.themeSpec.title)}</strong>
+        ${Array.isArray(_draft.themeSpec.requiredPatterns) && _draft.themeSpec.requiredPatterns.length ? `
+          <span>挑戰技巧：${_draft.themeSpec.requiredPatterns.map((pid) => {
+            const def = getTheaterRhetoricDef(pid);
+            const hit = [...(displayCoach.detectedRhetoric || []), ...(displayCoach.detectedPatterns || [])].includes(pid);
+            return `<span class="tt-th-tier-pill ${hit ? "t2" : ""}">${hit ? "✓ " : ""}${esc(def ? `${def.icon} ${def.name}` : pid)}</span>`;
+          }).join(" ")}</span>
+        ` : ""}
+      </div>
+    ` : ""}
     <div id="thStageHost" class="tt-th-stage-host"></div>
     <div class="tt-th-ctrl-bar">
       <button type="button" class="tt-th-cta-primary" id="btnThCoachPlay" data-th-coach="1" aria-busy="${_coachBusy ? "true" : "false"}" ${_coachBusy ? "disabled" : ""}>${_coachBusy ? "🤖 導演思考中…" : "✨ 請導演指導＆正式彩排"}</button>
@@ -564,7 +576,16 @@ function renderMineTab() {
           <div class="tt-th-assign-card">
             <div>
               <strong>${esc(a.title || "主題劇本任務")}</strong>
-              <div class="tt-th-small-muted">${esc(a.promptDesc || "")}${Number(a.minScenes) > 0 ? ` · 至少 ${Number(a.minScenes)} 幕` : ""}</div>
+              <div class="tt-th-small-muted">${esc(a.promptDesc || "")} · ${a.lang === "en" ? "英文" : "中文"}${Number(a.minScenes) > 0 ? ` · 至少 ${Number(a.minScenes)} 幕` : ""}${a.dueDate ? ` · 截止 ${esc(a.dueDate)}` : ""}</div>
+              ${Array.isArray(a.requiredPatterns) && a.requiredPatterns.length ? `
+                <div class="tt-th-vocab-row" style="margin-top:4px;">
+                  <span class="tt-th-small-muted">挑戰技巧：</span>
+                  ${a.requiredPatterns.map((pid) => {
+                    const def = getTheaterRhetoricDef(pid);
+                    return `<span class="tt-th-vocab-chip">${esc(def ? `${def.icon} ${def.name}` : pid)}</span>`;
+                  }).join("")}
+                </div>
+              ` : ""}
             </div>
             <button type="button" class="tt-btn-primary tt-btn-sm" data-th-start-assign="${esc(a.id)}">✍️ 開始創作</button>
           </div>
@@ -602,7 +623,7 @@ function renderMineTab() {
               ? [0]
               : [0, ...Array.from({ length: Math.max(0, maxPrice - 1) }, (_, i) => i + 2)];
             const lockHint = sc.status === "hidden"
-              ? "老師先幫你暫存起來囉"
+              ? (sc.modNote ? `老師留言：${sc.modNote}` : "老師先幫你暫存起來囉，可以找老師聊聊！")
               : (scenesCnt < THEATER_ECONOMY.minScenesToPublish
                   ? `🌱 再寫 ${THEATER_ECONOMY.minScenesToPublish - scenesCnt} 幕就能開演！`
                   : (avg < THEATER_ECONOMY.minPublishAvgTier ? "✨ 請 AI 導演幫忙加動作升上 🥈！" : ""));

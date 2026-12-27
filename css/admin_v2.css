@@ -797,12 +797,37 @@ html.is-embedded .adm-shell {
   gap: 6px;
 }
 
+/* Theater Management Admin Helpers (Phase 5) */
+.adm-nav-tab { flex-shrink: 0; }
+.adm-nav-tab:focus-visible, .btn:focus-visible, .adm-input:focus-visible, .adm-select:focus-visible, .adm-textarea:focus-visible, .admin-filter-pill:focus-visible { outline: 2.5px solid var(--primary, #3d7a6e); outline-offset: 2px; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.adm-th-assign-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.adm-th-search { flex: 1 1 200px; max-width: 260px; }
+.adm-th-rhet-row { display: grid; grid-template-columns: 168px 1fr 62px auto; gap: 10px; align-items: center; font-size: 0.86rem; }
+.adm-th-rhet-track { height: 14px; border-radius: 999px; background: #efe8da; overflow: hidden; }
+.adm-th-rhet-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #3d7a6e, #6ba892); }
+.adm-th-rhet-cnt { text-align: right; font-weight: 700; color: #1f5c43; }
+.adm-th-rhet-cnt.is-zero { color: var(--muted, #6c655d); }
+.adm-th-actions-cell { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.adm-th-fieldset { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin: 0; }
+.adm-th-fieldset legend { font-size: 0.82rem; font-weight: 700; padding: 0 4px; color: var(--text); }
+@media (max-width: 640px) {
+  .adm-nav-tabs { -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 92%, transparent 100%); mask-image: linear-gradient(90deg, #000 0%, #000 92%, transparent 100%); padding-right: 22px; }
+  .adm-th-search { max-width: none; flex: 1 1 100%; }
+  .adm-th-actions-cell .btn-sm { min-height: 40px; padding: 6px 12px; }
+  .sb-cls-chip { min-height: 36px; padding: 6px 11px; }
+}
+@media (max-width: 560px) {
+  .adm-th-rhet-row { grid-template-columns: 1fr auto; gap: 5px 8px; }
+  .adm-th-rhet-track { grid-column: 1 / -1; }
+}
+
 /* Print-friendly PDF export */
 @page { size: A4; margin: 12mm; }
 @media print {
   html, body { background: #fff !important; }
   .adm-topbar, .adm-nav-tabs, .adm-report-toolbar, .adm-batch-prog, .adm-no-print, #admToast, #versionBadge, #admFpsBadge, #adminGate,
-  #adminPaneUsers, #adminPaneMail, #adminPaneTeachers, #adminPaneSettings { display: none !important; }
+  #adminPaneUsers, #adminPaneMail, #adminPaneTeachers, #adminPaneTheater, #adminPaneSettings { display: none !important; }
   .adm-shell { padding: 0 !important; max-width: none !important; }
   .card { border: none !important; box-shadow: none !important; padding: 0 !important; }
   .adm-batch-print-item { page-break-before: always; break-before: page; border-top: none; margin-top: 0; padding-top: 0; }

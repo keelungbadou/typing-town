@@ -4,6 +4,7 @@ import { isRtdbConfigured, isValidUid, rtdbGet, rtdbSet } from "./_firebase.js";
 import { canStaffManagePlayer, filterPlayersForStaff, getVerifiedStaffContext, normalizeClassCode } from "./_rbac.js";
 import { computeClassTypingScore } from "../js/typing_engine.js";
 import { EDU_DOMAIN_ORDER, KIND_LABELS, resolveEduDomain, getDomainLabel, getLandmarkLabel } from "../js/edu_domains.js";
+import { THEATER_RHETORIC } from "../js/theater_data.js";
 
 const AGNES_ENDPOINT = "https://apihub.agnes-ai.com/v1/chat/completions";
 const AGNES_MODEL = "agnes-3.0-flash";
@@ -829,14 +830,59 @@ export default async function handler(req, res) {
       const label = `${metrics.displayName}${metrics.className ? `（${metrics.className}）` : ""}`;
       const reportKey = sanitizeReportKey(`stu_${uid}`);
 
+      // 彙整小鎮劇場創作與修辭句型使用統計（轉譯為全中文鍵名，僅於有作答診斷時抓取以免徒增 RTDB 負載）
+      let theaterStats = null;
+      let theaterZhPayload = null;
+      if (qaStats.hasQaData) {
+        try {
+          const allScripts = await rtdbGet("theater/scripts", {});
+          const mine = Object.values(allScripts || {}).filter((s) => s && s.authorUid === uid && s.status !== "hidden");
+          if (mine.length) {
+            const rhetoricCounts = {};
+            const rhetoricZh = {};
+            let sumTier = 0;
+            let origStars = 0;
+            for (const s of mine) {
+              sumTier += Math.max(1, Math.min(3, Number(s.avgTier || 1)));
+              origStars += Math.max(0, Number(s.originalStars || 0));
+              for (const [k, v] of Object.entries(s.rhetoricCounts || {})) {
+                const n = Math.max(0, Number(v || 0));
+                rhetoricCounts[k] = (rhetoricCounts[k] || 0) + n;
+                const def = THEATER_RHETORIC.find((x) => x.id === k);
+                const zhName = def ? def.name : k;
+                rhetoricZh[zhName] = (rhetoricZh[zhName] || 0) + n;
+              }
+            }
+            const avgTier = Number((sumTier / mine.length).toFixed(2));
+            theaterStats = {
+              scriptCount: mine.length,
+              publishedCount: mine.filter((s) => s.status === "published").length,
+              featuredCount: mine.filter((s) => s.featured).length,
+              avgTier,
+              originalStars: origStars,
+              rhetoricCounts,
+            };
+            theaterZhPayload = {
+              劇本總數: theaterStats.scriptCount,
+              公演劇本數: theaterStats.publishedCount,
+              老師精選數: theaterStats.featuredCount,
+              平均演出等級: avgTier,
+              原創靈感星總數: origStars,
+              已使用修辭與句型統計: rhetoricZh,
+            };
+          }
+        } catch {}
+      }
+
       // 純打字數據不送 AI：只有累積題目作答明細時才調用 AI 進行作答與領域診斷
       let aiUsed = false;
       let provider = "stats_only";
       let analysis = null;
       if (qaStats.hasQaData) {
         const zhPayload = buildZhQaPromptData(qaStats, label, false);
+        if (theaterZhPayload) zhPayload.小鎮劇場寫作統計 = theaterZhPayload;
         const fb = buildQaFallback(qaStats, label, false);
-        const userPrompt = `請針對以下學生的「各領域／學科作答紀錄與錯題樣本」進行教學診斷分析：\n${JSON.stringify(zhPayload)}`;
+        const userPrompt = `請針對以下學生的「各領域／學科作答紀錄與錯題樣本（若含小鎮劇場寫作統計則一併補充寫作修辭表現）」進行教學診斷分析：\n${JSON.stringify(zhPayload)}`;
         const llm = await callLlmJson(systemPrompt, userPrompt);
         aiUsed = llm.ok;
         provider = llm.provider;
@@ -855,6 +901,7 @@ export default async function handler(req, res) {
         noQaData: !qaStats.hasQaData,
         metrics,
         qaStats,
+        theaterStats,
         analysis,
       };
       await rtdbSet(`reports/${reportKey}`, report).catch(() => {});

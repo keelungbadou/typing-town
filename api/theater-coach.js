@@ -195,7 +195,15 @@ export default async function handler(req, res) {
     if (containsProfanity(tTitle) || containsProfanity(tDesc)) {
       return res.status(200).json({ ok: false, fallback: true, error: "PROFANITY_FILTERED", message: "⚠️ 主題內容含有不雅字眼，請修改後再送出！" });
     }
-    if (tTitle) safeThemeNote = `主題：${tTitle}${tDesc ? `；說明：${tDesc}` : ""}`;
+    const reqPatNames = Array.isArray(body.themeSpec.requiredPatterns)
+      ? body.themeSpec.requiredPatterns
+          .slice(0, 6)
+          .map((pid) => THEATER_RHETORIC.find((r) => r.id === pid)?.name)
+          .filter(Boolean)
+      : [];
+    if (tTitle) {
+      safeThemeNote = `主題：${tTitle}${tDesc ? `；說明：${tDesc}` : ""}${reqPatNames.length ? `；建議練習技巧：${reqPatNames.join("、")}` : ""}`;
+    }
   }
 
   if (!text) {
