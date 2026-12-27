@@ -628,6 +628,8 @@ function renderHeadStudioHtml() {
     <input id="thScriptTitle" type="text" class="tt-th-title-input" maxlength="28" value="${esc(_draft.title)}" aria-label="故事標題" placeholder="故事標題…" data-tt-tip="th_title_input" />
     <span class="tt-th-orig-pill" id="thOrigStarCount" data-tt-tip="th_orig_star" style="flex-shrink:0;">✨ ${origCnt}</span>
     <span id="thTierBadge" class="${tierBadgeCls(displayCoach.performanceTier)}" data-tt-tip="th_tier">${tierBadgeText(displayCoach.performanceTier)}</span>
+    <button type="button" class="tt-th-head-btn" data-th-play="demo" data-tt-tip="th_play_demo">🌟 示範 ▾</button>
+    <button type="button" class="tt-th-head-btn is-save" id="btnThSaveDraft" data-th-save-draft="1" ${_saveBusy ? "disabled" : ""} data-tt-tip="th_save">${_saveBusy ? "⏳" : "💾 儲存"}</button>
   `;
 }
 
@@ -784,9 +786,7 @@ function renderStudioTab() {
       <button type="button" class="tt-th-cta-primary" id="btnThPreviewPlay" data-th-play="current" aria-busy="${_coachBusy ? "true" : "false"}" ${_coachBusy ? "disabled" : ""} data-tt-tip="th_play_cur" aria-label="預演本段">${_coachBusy ? "⏳ 排戲中…" : "▶ 預演"}</button>
       <div class="tt-th-ctrl-sub">
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="all" data-tt-tip="th_play_all" aria-label="連播全文">🎬 全文</button>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="demo" data-tt-tip="th_play_demo">🌟 示範 ▾</button>
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="stop" data-tt-tip="th_stop" aria-label="停止演出">⏹</button>
-        <button type="button" class="tt-th-save-btn" id="btnThSaveDraft" data-th-save-draft="1" ${_saveBusy ? "disabled" : ""} data-tt-tip="th_save">${_saveBusy ? "⏳" : "💾 儲存"}</button>
       </div>
       <span class="tt-th-ctrl-sep" aria-hidden="true"></span>
       ${renderSceneRailHtml()}

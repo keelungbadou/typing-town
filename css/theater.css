@@ -40,9 +40,19 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-head-studio { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .tt-th-head-studio.hidden { display: none !important; }
 .tt-th-head-studio .tt-th-title-input {
-  width: clamp(130px, 18vw, 220px); flex: 0 1 190px; height: 30px;
+  width: clamp(130px, 16vw, 200px); flex: 0 1 175px; height: 30px;
   background: rgba(255,252,244,0.96); border: 1.5px solid rgba(235,198,122,0.75);
 }
+.tt-th-head-btn {
+  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0;
+  padding: 4px 10px; min-height: 29px; border-radius: 999px;
+  border: 1.5px solid rgba(255,232,176,0.52); background: rgba(45,14,14,0.38); color: #fff6e6;
+  font-size: 0.76rem; font-weight: 800; cursor: pointer; white-space: nowrap; transition: all 0.14s ease;
+}
+.tt-th-head-btn:hover:not(:disabled) { background: rgba(235,198,122,0.28); border-color: #f3ce7b; }
+.tt-th-head-btn.is-save { background: #e8f5ee; border-color: #a9d6bc; color: #1b543a; }
+.tt-th-head-btn.is-save:hover:not(:disabled) { background: #d6efe1; }
+.tt-th-head-btn:disabled { opacity: 0.6; cursor: wait; }
 .tt-th-head-studio .tt-th-chip { background: rgba(45,14,14,0.38); border-color: rgba(255,232,176,0.45); color: #fcebd0; min-height: 26px; }
 .tt-th-head-studio .tt-th-chip.active { background: #fcf4e0; border-color: #f3ce7b; color: #6d2322; }
 .tt-th-title-wrap h2 { margin: 0; font-size: 1.15rem; font-weight: 900; letter-spacing: 0.04em; text-shadow: 0 2px 4px rgba(0,0,0,0.25); white-space: nowrap; }
