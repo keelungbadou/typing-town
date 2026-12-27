@@ -473,7 +473,6 @@ function renderCueCardsHtml(parseRes) {
     return `
       <button type="button" class="tt-th-cue-chip ${hitSet.has(r.id) ? "is-hit" : ""}" data-cue-id="${esc(r.id)}" data-cue-insert="${esc(tpl)}" data-tt-tip="th_cue_${esc(r.id)}">
         <span>${esc(r.icon)} ${esc(r.name)}</span>
-        <small>${esc(r.grade)}</small>
       </button>
     `;
   }).join("");
