@@ -230,13 +230,6 @@ function toggleDemoMenu(anchorBtn) {
     document.body.appendChild(_demoMenuEl);
     _demoMenuEl.addEventListener("click", (ev) => {
       if (ev.target.closest("[data-th-demo-close]")) { closeDemoMenu(); return; }
-      const playBtn = ev.target.closest("[data-th-demo-play]");
-      if (playBtn) {
-        const d = THEATER_DEMO_SCRIPTS.find((x) => x.id === playBtn.dataset.thDemoPlay);
-        closeDemoMenu();
-        if (d) runDemoPlayback(d);
-        return;
-      }
       const loadBtn = ev.target.closest("[data-th-demo-load]");
       if (loadBtn) {
         const demo = THEATER_DEMO_SCRIPTS.find((x) => x.id === loadBtn.dataset.thDemoLoad);
@@ -293,7 +286,6 @@ function toggleDemoMenu(anchorBtn) {
         <small>${esc(d.authorName || "")} · ${d.scenes.length} 段 · ${isStarter ? "保留第 2 段原創星" : "完整示範"}</small>
       </div>
       <div class="tt-th-demo-acts">
-        <button type="button" data-th-demo-play="${esc(d.id)}">▶ 播放</button>
         <button type="button" class="is-main" data-th-demo-load="${esc(d.id)}">${isStarter ? "✍️ 接寫" : "👀 載入"}</button>
       </div>
     </div>
@@ -349,7 +341,7 @@ registerRichTip("th_play_cur", {
     icon: "🌟", title: "挑選示範／接寫劇本", badge: "7 部範例",
     sections: [
       { label: "包含內容", items: ["4 部完整搞笑範例（中／英文）", "3 部留白接寫挑戰（開頭鋪梗、你寫結局）"] },
-      { label: "留意重點", tone: "gold", items: ["點擊會打開清單讓你手動挑選「播放」或「載入編輯／接寫」。"] },
+      { label: "留意重點", tone: "gold", items: ["點擊會打開清單讓你手動挑選「載入」或「接寫」。"] },
     ],
   });
   registerRichTip("th_stop", { icon: "⏹", title: "停止演出", sections: [{ label: "說明", text: "中斷播放並把舞台恢復成編輯狀態。" }] });
