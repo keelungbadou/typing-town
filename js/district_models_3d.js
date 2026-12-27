@@ -3110,34 +3110,198 @@
 
         // --- 📐 數學幾何城 T1/T2（11 棟，全數對照 Sheet #5 精修）---
         case "bld_unit_block": {
-          // 單位基準方塊（對照 Sheet#5 R1C1）：暖象牙石雕刻度方塊＋四角銅鉚釘＋內凹方框面板
-          const rulerTex = sb.tex("mg_ruler", "#efe5ce", "#faf3e2", "#d8ccb0", 401, (g) => {
-            g.strokeStyle = "rgba(98,76,48,0.52)";
-            for (let i = 1; i < 20; i++) {
-              const p = (256 / 20) * i;
-              const len = i % 5 === 0 ? 28 : 16;
+          // 單位方磚地基（精準對照 gflow-cli 重繪概念圖 bld_unit_block_v2）：
+          // 3 層砌石苔蘚階梯基座＋深藍青刻度尺邊框＋4 塊立體斜角 2×2 深青/鼠尾草綠方磚＋四角 L 形黃銅護角
+          // ＋四角錐形石樁金帽與張力測量繩＋左前積木堆與斜靠黃銅三角板＋右前藍圖捲軸與石方塊＋右後測量旗
+          const brassM = pMat("#d8aa4f", 0.12);
+          const stoneDarkM = sb.brickMat("mg_ub_b0", "#b6a57d", "#c8b992", "#8e825a", 402);
+          const stoneMidM = sb.brickMat("mg_ub_b1", "#cfc19f", "#dfd3b6", "#aa9b7a", 403);
+          const stoneTopM = sb.brickMat("mg_ub_b2", "#e8ddc4", "#f5eedc", "#c6b99c", 404);
+          const mossM = pMat("#7f8c55", 0.18);
+          const terraM = pMat("#cf744c", 0.15);
+          const creamCubeM = sMat("#f3ead6", 0.13);
+
+          // 刻度藍圖邊框貼圖（外深藍青刻度框＋米白十字分隔底）
+          const frameTex = sb.tex("mg_ruler_v3", "#36697a", "#457b8d", "#295363", 409, (g) => {
+            g.fillStyle = "#efe6cf";
+            g.fillRect(0, 0, 256, 256);
+            g.fillStyle = "#36697a";
+            g.fillRect(10, 10, 236, 236);
+            // 內槽米白十字磚縫底
+            g.fillStyle = "#efe5cd";
+            g.fillRect(30, 30, 196, 196);
+            // 四邊尺規刻度（清晰白色短線）
+            g.strokeStyle = "rgba(255,248,230,0.92)";
+            for (let i = 0; i <= 20; i++) {
+              const p = 18 + (220 / 20) * i;
+              const len = i % 5 === 0 ? 11 : 6;
               g.lineWidth = i % 5 === 0 ? 3 : 2;
-              g.beginPath(); g.moveTo(p, 0); g.lineTo(p, len); g.moveTo(p, 256); g.lineTo(p, 256 - len);
-              g.moveTo(0, p); g.lineTo(len, p); g.moveTo(256, p); g.lineTo(256 - len, p); g.stroke();
+              g.beginPath();
+              g.moveTo(p, 12); g.lineTo(p, 12 + len);
+              g.moveTo(p, 244); g.lineTo(p, 244 - len);
+              g.moveTo(12, p); g.lineTo(12 + len, p);
+              g.moveTo(244, p); g.lineTo(244 - len, p);
+              g.stroke();
             }
-            g.strokeStyle = "rgba(130,104,68,0.45)"; g.lineWidth = 4;
-            g.strokeRect(36, 36, 184, 184);
-          }, { blotches: 16 });
-          const blkGeo = new THREE.BoxGeometry(3.26, 0.62, 3.26);
-          const blk = new THREE.Mesh(blkGeo, sMat("#e6dac0", 0.16));
-          blk.position.y = 0.31; blk.castShadow = true; blk.receiveShadow = true;
-          const bE = sb.edge(blkGeo, 25, 0.40); bE.position.copy(blk.position);
-          const topGeo = new THREE.BoxGeometry(3.16, 0.12, 3.16);
-          const top = new THREE.Mesh(topGeo, sb.paperMat({ map: rulerTex, normalScale: 0.54 }));
-          top.position.y = 0.66; top.receiveShadow = true;
-          const tE = sb.edge(topGeo, 25, 0.36); tE.position.copy(top.position);
-          const inner = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.05, 2.14), sMat("#f7f0de", 0.12));
-          inner.position.y = 0.725;
-          [[-1.34, -1.34], [1.34, -1.34], [-1.34, 1.34], [1.34, 1.34]].forEach(([bx, bz]) => {
-            const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 10), pMat("#cfa24c", 0.12));
-            stud.position.set(bx, 0.76, bz); stud.castShadow = true; grp.add(stud);
+            // 邊緣金色壓線
+            g.strokeStyle = "rgba(222,178,86,0.72)";
+            g.lineWidth = 3;
+            g.strokeRect(28, 28, 200, 200);
+          }, { blotches: 8 });
+
+          // 1) 三層砌石階梯底座（由寬漸窄＋局部苔蘚點綴）
+          const tier1Geo = new THREE.BoxGeometry(3.66, 0.24, 3.66);
+          const tier1 = new THREE.Mesh(tier1Geo, stoneDarkM);
+          tier1.position.y = 0.12; tier1.castShadow = true; tier1.receiveShadow = true;
+          const t1E = sb.edge(tier1Geo, 25, 0.42); t1E.position.copy(tier1.position);
+
+          const tier2Geo = new THREE.BoxGeometry(3.46, 0.22, 3.46);
+          const tier2 = new THREE.Mesh(tier2Geo, stoneMidM);
+          tier2.position.y = 0.35; tier2.castShadow = true; tier2.receiveShadow = true;
+          const t2E = sb.edge(tier2Geo, 25, 0.40); t2E.position.copy(tier2.position);
+
+          const tier3Geo = new THREE.BoxGeometry(3.26, 0.20, 3.26);
+          const tier3 = new THREE.Mesh(tier3Geo, stoneTopM);
+          tier3.position.y = 0.56; tier3.castShadow = true; tier3.receiveShadow = true;
+          const t3E = sb.edge(tier3Geo, 25, 0.38); t3E.position.copy(tier3.position);
+
+          // 石縫苔蘚小簇（還原手繪石基的溫暖歲月感）
+          [
+            [-1.35, 0.24, 1.72, 0.18], [0.42, 0.24, 1.73, 0.15], [1.72, 0.24, -0.78, 0.16],
+            [-1.72, 0.24, 0.32, 0.15], [-0.82, 0.46, 1.62, 0.12], [1.22, 0.46, 1.60, 0.13],
+            [1.61, 0.46, 0.48, 0.12], [-1.61, 0.46, -1.04, 0.13],
+          ].forEach(([mx, my, mz, mr]) => {
+            const moss = new THREE.Mesh(new THREE.DodecahedronGeometry(mr, 0), mossM);
+            moss.scale.set(1.25, 0.55, 0.95);
+            moss.position.set(mx, my, mz);
+            grp.add(moss);
           });
-          grp.add(blk, bE, top, tE, inner);
+
+          // 2) 深藍青尺規外框盤
+          const frameGeo = new THREE.BoxGeometry(2.58, 0.09, 2.58);
+          const frame = new THREE.Mesh(frameGeo, sb.paperMat({ map: frameTex, normalScale: 0.38 }));
+          frame.position.y = 0.695;
+          frame.receiveShadow = true;
+          const fE = sb.edge(frameGeo, 25, 0.34); fE.position.copy(frame.position);
+
+          // 3) 4 塊獨立立體 2×2 雙色磚（深藍青 & 鼠尾草灰綠交錯，對照概念圖！）
+          const tileDeepTex = sb.tex("mg_t_deep", "#33697c", "#427d91", "#255060", 411, (g) => {
+            g.strokeStyle = "rgba(220,242,248,0.22)";
+            g.lineWidth = 3;
+            g.strokeRect(18, 18, 220, 220);
+          }, { blotches: 14 });
+          const tileSageTex = sb.tex("mg_t_sage", "#7ea198", "#94b6ad", "#64847c", 412, (g) => {
+            g.strokeStyle = "rgba(242,250,246,0.24)";
+            g.lineWidth = 3;
+            g.strokeRect(18, 18, 220, 220);
+          }, { blotches: 14 });
+          const deepM = sb.paperMat({ map: tileDeepTex, normalScale: 0.44 });
+          const sageM = sb.paperMat({ map: tileSageTex, normalScale: 0.44 });
+          [
+            [-0.51, -0.51, sageM],
+            [ 0.51, -0.51, deepM],
+            [-0.51,  0.51, deepM],
+            [ 0.51,  0.51, sageM],
+          ].forEach(([tx, tz, tm]) => {
+            const tileGeo = new THREE.BoxGeometry(0.92, 0.08, 0.92);
+            const tile = new THREE.Mesh(tileGeo, tm);
+            tile.position.set(tx, 0.77, tz);
+            tile.castShadow = true;
+            tile.receiveShadow = true;
+            const te = sb.edge(tileGeo, 25, 0.34);
+            te.position.copy(tile.position);
+            grp.add(tile, te);
+          });
+
+          // 4) 四角 L 形黃銅鉚釘護角
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => {
+            const armX = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.13), brassM);
+            armX.position.set(sx * 1.07, 0.75, sz * 1.21);
+            const armZ = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.04, 0.42), brassM);
+            armZ.position.set(sx * 1.21, 0.75, sz * 1.07);
+            const rv = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.06, 8), pMat("#8f6c2e", 0.14));
+            rv.position.set(sx * 1.20, 0.77, sz * 1.20);
+            grp.add(armX, armZ, rv);
+          });
+
+          // 5) 四角錐形石樁＋黃銅圓帽＋金黃測量圍繩
+          const bldPos = [[-1.46, -1.46], [1.46, -1.46], [1.46, 1.46], [-1.46, 1.46]];
+          bldPos.forEach(([bx, bz]) => {
+            const plinthCap = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.10, 0.38), stoneTopM);
+            plinthCap.position.set(bx, 0.71, bz);
+            plinthCap.castShadow = true;
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.125, 0.46, 10), sMat("#ebe2ce", 0.14));
+            post.position.set(bx, 0.99, bz);
+            post.castShadow = true;
+            const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.045, 10), brassM);
+            ring.position.set(bx, 1.18, bz);
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.102, 10, 8), brassM);
+            dome.scale.set(1, 0.65, 1);
+            dome.position.set(bx, 1.24, bz);
+            dome.castShadow = true;
+            grp.add(plinthCap, post, ring, dome);
+          });
+          [
+            [[-1.46, 1.14, -1.46], [ 1.46, 1.14, -1.46]],
+            [[ 1.46, 1.14, -1.46], [ 1.46, 1.14,  1.46]],
+            [[ 1.46, 1.14,  1.46], [-1.46, 1.14,  1.46]],
+            [[-1.46, 1.14,  1.46], [-1.46, 1.14, -1.46]],
+          ].forEach(([a, b]) => {
+            grp.add(sb.bar(new THREE.Vector3(...a), new THREE.Vector3(...b), 0.022, brassM));
+          });
+
+          // 6) 左前緣迷你 3 塊單位積木堆（2 赤陶 + 1 象牙白，穩坐於 tier3 頂面 y=0.66）
+          const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), terraM);
+          c1.position.set(-0.96, 0.79, 1.47); c1.castShadow = true;
+          const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), creamCubeM);
+          c2.position.set(-0.68, 0.79, 1.47); c2.castShadow = true;
+          const c3 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), terraM);
+          c3.position.set(-0.82, 1.03, 1.46); c3.rotation.y = 0.14; c3.castShadow = true;
+
+          // 7) 左前緣斜靠黃銅直角三角板（鏤空直角三角形，超有辨識度！）
+          const triSh = new THREE.Shape();
+          triSh.moveTo(0, 0);
+          triSh.lineTo(0.62, 0);
+          triSh.lineTo(0, 0.62);
+          triSh.closePath();
+          const hole = new THREE.Path();
+          hole.moveTo(0.11, 0.11);
+          hole.lineTo(0.36, 0.11);
+          hole.lineTo(0.11, 0.36);
+          hole.closePath();
+          triSh.holes.push(hole);
+          const triGeo = new THREE.ExtrudeGeometry(triSh, { depth: 0.06, bevelEnabled: false });
+          const tri = new THREE.Mesh(triGeo, brassM);
+          tri.position.set(-0.34, 0.66, 1.54);
+          tri.rotation.x = -0.18;
+          tri.castShadow = true;
+
+          // 8) 右前緣羊皮紙藍圖捲軸＋小方石（穩坐於 tier3 頂面 y=0.66）
+          const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.82, 12), sMat("#f4ead4", 0.12));
+          scroll.rotation.z = Math.PI / 2;
+          scroll.rotation.y = Math.PI / 2;
+          scroll.position.set(1.46, 0.742, 0.18);
+          scroll.castShadow = true;
+          const capF = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.84, 10), pMat("#c8b694", 0.14));
+          capF.rotation.z = Math.PI / 2; capF.rotation.y = Math.PI / 2;
+          capF.position.copy(scroll.position);
+          const smallStone = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.28), stoneTopM);
+          smallStone.position.set(1.46, 0.79, 0.90);
+          smallStone.castShadow = true;
+
+          // 9) 右後角木質測量標竿＋赤陶三角旗
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.96, 8), pMat("#74583c"));
+          pole.position.set(1.16, 1.12, -1.32);
+          pole.castShadow = true;
+          const flagSh = new THREE.Shape();
+          flagSh.moveTo(0, 0); flagSh.lineTo(0.48, -0.12); flagSh.lineTo(0, -0.26); flagSh.closePath();
+          const flagGeo = new THREE.ExtrudeGeometry(flagSh, { depth: 0.03, bevelEnabled: false });
+          const flag = new THREE.Mesh(flagGeo, pMat("#d6724c", 0.14));
+          flag.position.set(1.18, 1.56, -1.33);
+          flag.rotation.y = -0.24;
+          flag.castShadow = true;
+
+          grp.add(tier1, t1E, tier2, t2E, tier3, t3E, frame, fE, c1, c2, c3, tri, scroll, capF, smallStone, pole, flag);
           break;
         }
         case "bld_pipe_half": {

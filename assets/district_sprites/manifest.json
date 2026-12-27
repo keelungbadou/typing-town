@@ -66,6 +66,19 @@
       "status": "completed",
       "duration_sec": 41,
       "sprites": ["bld_unit_block", "bld_pipe_half", "bld_pipe_quarter", "bld_budget_mint", "bld_square_plaza", "bld_aqueduct_hub", "bld_budget_hall", "bld_math_clock", "bld_math_forge", "bld_math_lib", "bld_math_bank", "prop_armillary_monument"]
+    },
+    {
+      "run_id": "bld_unit_block_v2_redesign",
+      "media_name": "12d1774a-38e5-40de-90cb-fd189bfab04f",
+      "workflow_id": "6b319d8c-91be-4733-b575-c87985067a78",
+      "project_id": "3875fab0-d2f5-4537-ae6f-910f61a47768",
+      "seed": 1284943573,
+      "aspect": "1:1",
+      "dimensions": "1024x1024",
+      "raw_path": "assets/district_sprites/raw/bld_unit_block_v2.jpg",
+      "status": "completed",
+      "duration_sec": 32,
+      "sprites": ["bld_unit_block"]
     }
   ]
 }

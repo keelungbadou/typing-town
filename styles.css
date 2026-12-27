@@ -10128,10 +10128,17 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
 }
 .tt-player-town-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 5px;
-  padding: 0 2px;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  border-top: 1.5px dashed rgba(154, 128, 96, 0.34);
+  border-radius: 0 0 18px 18px;
+  background: linear-gradient(180deg, rgba(235, 247, 239, 0.42), rgba(220, 240, 228, 0.65));
+  padding: 8px 12px 9px;
+  margin: 2px 0 0;
 }
 /* === Inline Buff Pills Inside Town Center Button (Single Row) === */
 .tt-player-card {
@@ -10203,22 +10210,23 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
   box-shadow: 0 2px 8px rgba(30, 38, 68, 0.28);
 }
 #btnOpenTownPlanner {
-  display: flex !important;
+  display: inline-flex !important;
   align-items: center !important;
-  justify-content: space-between !important;
+  justify-content: flex-start !important;
+  flex: 0 1 auto !important;
   flex-wrap: nowrap !important;
-  gap: 12px !important;
+  gap: 8px !important;
   white-space: nowrap !important;
-  width: 100% !important;
+  width: auto !important;
+  min-width: 0 !important;
   box-sizing: border-box !important;
   border: 0 !important;
-  border-top: 1.5px dashed rgba(154, 128, 96, 0.34) !important;
-  border-radius: 0 0 18px 18px !important;
-  background: linear-gradient(180deg, rgba(235, 247, 239, 0.42), rgba(220, 240, 228, 0.65)) !important;
+  border-radius: 999px !important;
+  background: transparent !important;
   box-shadow: none !important;
-  padding: 8px 12px 9px !important;
-  margin: 2px 0 0 !important;
-  transition: background 0.16s ease;
+  padding: 0 !important;
+  margin: 0 !important;
+  transition: transform 0.14s ease;
 }
 #btnOpenTownPlanner .tt-tp-hud-lbl,
 #btnOpenTownPlanner .tt-ptb-left {
@@ -10255,7 +10263,7 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
   white-space: nowrap !important;
 }
 #btnOpenTownPlanner:hover {
-  background: rgba(45, 118, 90, 0.07) !important;
+  background: transparent !important;
 }
 .tt-player-card .tt-player-trigger {
   padding-bottom: 6px !important;
@@ -10535,12 +10543,19 @@ body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-buy-btn {
   }
 }
 .tt-player-town-row > #btnOpenTownPlanner {
-  flex: 1 1 auto;
+  flex: 0 1 auto !important;
   min-width: 0;
 }
 .tt-player-town-row > #hudBuffRow {
-  margin: 0;
-  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 !important;
+  margin-left: auto !important;
+  flex: 0 0 auto !important;
+}
+.tt-player-town-row > #hudBuffRow.hidden {
+  display: none !important;
 }
 .tt-buff-pill.is-help {
   cursor: help;

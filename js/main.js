@@ -511,8 +511,29 @@ function renderHud() {
   if ($("hudTickets")) $("hudTickets").textContent = `🎫 ${profile.visitTickets || 0}`;
   if ($("hudCombo")) $("hudCombo").textContent = `🔥 ${profile.combo || 0}`;
 
-  // Active Buff pills
-  const buffBtn = $("hudBuffRow");
+  // Active Buff summary button (self-healing if cached HTML omitted or nested it)
+  let buffBtn = $("hudBuffRow");
+  const townBtn = $("btnOpenTownPlanner");
+  if (!buffBtn && townBtn?.parentElement) {
+    buffBtn = document.createElement("button");
+    buffBtn.type = "button";
+    buffBtn.id = "hudBuffRow";
+    buffBtn.className = "tt-buff-summary hidden";
+    buffBtn.setAttribute("data-tt-tip", "hud_all_buffs");
+    buffBtn.setAttribute("aria-label", "查看目前所有增益效果");
+    if (townBtn.parentElement.classList.contains("tt-player-town-row")) {
+      townBtn.parentElement.appendChild(buffBtn);
+    } else {
+      const row = document.createElement("div");
+      row.className = "tt-player-town-row";
+      townBtn.parentElement.insertBefore(row, townBtn);
+      row.appendChild(townBtn);
+      row.appendChild(buffBtn);
+    }
+  } else if (buffBtn && townBtn && buffBtn.parentElement === townBtn && townBtn.parentElement) {
+    // Move out of button if loaded from stale DOM
+    townBtn.parentElement.appendChild(buffBtn);
+  }
   const teNow = ensureTownEngineDefaults(profile);
   const activeDistSnap = getActiveDistrictAndState(profile);
   const taxPerCycle = Number(activeDistSnap?.evalRes?.totalCoinsPerCycle || 0);

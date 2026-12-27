@@ -297,7 +297,7 @@
       "metrics": {
         "budget": 1
       },
-      "sprite": "assets/district_sprites/bld_solar_patch.webp",
+      "sprite": "assets/district_sprites/bld_unit_block.webp",
       "desc": "每塊邊長 2、面積 4 平方單位！把 4 塊拼成緊湊的 2×2 正方形（周長 16）即可啟動幾何廣場，並提供市政預算 +1。",
       "rules": [],
       "activeOutput": {
