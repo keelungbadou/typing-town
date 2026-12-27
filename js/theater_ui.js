@@ -610,7 +610,7 @@ function renderSceneRailHtml() {
         });
         return `
         <button type="button" class="tt-th-scene-pill ${i === _activeSceneIdx ? "active" : ""}" data-th-scene="${i}" aria-current="${i === _activeSceneIdx ? "step" : "false"}" data-tt-tip="${esc(tipId)}">
-          ${i + 1}段${arc}${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}
+          ${i + 1}段-${arc}${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}
         </button>
       `;
       }).join("")}
@@ -645,7 +645,7 @@ function updateSceneRailInPlace() {
     const arc = getParagraphArcLabel(i, total);
     btn.classList.toggle("active", isAct);
     btn.setAttribute("aria-current", isAct ? "step" : "false");
-    btn.textContent = `${i + 1}段${arc}${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}`;
+    btn.textContent = `${i + 1}段-${arc}${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}`;
   });
 }
 
@@ -798,7 +798,7 @@ function renderStudioTab() {
           <button type="button" role="tab" aria-selected="${_leftTab === "script" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "script" ? "active" : ""}" data-th-left-tab="script">✍️ 劇本</button>
           <button type="button" role="tab" aria-selected="${_leftTab === "coach" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "coach" ? "active" : ""}" data-th-left-tab="coach">🤖 指導${scene.coachDirty ? `<i class="tt-th-dot"></i>` : ""}</button>
           <button type="button" role="tab" aria-selected="${_leftTab === "cues" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "cues" ? "active" : ""}" data-th-left-tab="cues">✨ 技巧(中)</button>
-          <button type="button" role="tab" aria-selected="${_leftTab === "cues_en" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "cues_en" ? "active" : ""}" data-th-left-tab="cues_en">🇬🇧 技巧(英)</button>
+          <button type="button" role="tab" aria-selected="${_leftTab === "cues_en" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "cues_en" ? "active" : ""}" data-th-left-tab="cues_en">🔤 技巧(英)</button>
           <div class="tt-th-meta-inline" id="thLiveMeta" data-tt-tip="th_live_meta">
             <span>🎬${displayCoach.actions.length}</span>
             <span>✨${displayCoach.detectedRhetoric.length}</span>
