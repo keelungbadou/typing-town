@@ -1998,22 +1998,72 @@ function openPlannerGuarded(tab = "overview", opts = {}) {
   openTownPlannerModal(tab, { ...opts, viewPlaza: opts.viewPlaza ?? isPlazaNow });
 }
 
+const WORLD_TRANSITION_IDS = new Set([
+  "plaza",
+  "science_ecosystem_v1",
+  "english_harbor_v1",
+  "math_geometry_v1",
+]);
+
+function hideWorldSwitchCurtain() {
+  const el = $("worldSwitchCurtain");
+  if (!el) return;
+  if (worldCurtainTimer) { clearTimeout(worldCurtainTimer); worldCurtainTimer = 0; }
+  if (worldCurtainHideTimer) { clearTimeout(worldCurtainHideTimer); worldCurtainHideTimer = 0; }
+  const vid = $("worldCurtainVideo");
+  el.classList.remove("is-show");
+  worldCurtainHideTimer = setTimeout(() => {
+    el.classList.add("hidden");
+    if (vid) {
+      try { vid.pause(); } catch {}
+    }
+  }, 260);
+}
+
 function playWorldSwitchCurtain(stop) {
   const el = $("worldSwitchCurtain");
   if (!el || !stop) return;
+  if (!el.dataset.skipBound) {
+    el.dataset.skipBound = "1";
+    el.addEventListener("click", () => hideWorldSwitchCurtain());
+  }
   if (worldCurtainTimer) { clearTimeout(worldCurtainTimer); worldCurtainTimer = 0; }
   if (worldCurtainHideTimer) { clearTimeout(worldCurtainHideTimer); worldCurtainHideTimer = 0; }
   if ($("worldCurtainIcon")) $("worldCurtainIcon").textContent = stop.icon || "🏡";
   if ($("worldCurtainTitle")) $("worldCurtainTitle").textContent = stop.name || "紙雕小鎮";
   if ($("worldCurtainSub")) $("worldCurtainSub").textContent = stop.subtitle || "正在前往目的地…";
+
+  const vid = $("worldCurtainVideo");
+  const vidId = WORLD_TRANSITION_IDS.has(stop.viewId) ? stop.viewId : "";
+  const reducedMotion = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+
+  if (vidId) {
+    el.style.backgroundImage = `url('assets/town_transitions/${vidId}.webp')`;
+  } else {
+    el.style.backgroundImage = "radial-gradient(circle at 50% 45%, rgba(255, 252, 243, 0.96) 0%, rgba(235, 222, 198, 0.95) 100%)";
+  }
+
+  let showMs = 520;
+  if (vid && vidId && !reducedMotion) {
+    const src = `assets/town_transitions/${vidId}.mp4`;
+    vid.classList.remove("hidden");
+    if (vid.dataset.curSrc !== src) {
+      vid.src = src;
+      vid.dataset.curSrc = src;
+      vid.poster = `assets/town_transitions/${vidId}.webp`;
+    }
+    try { vid.currentTime = 0; } catch {}
+    const playPromise = vid.play?.();
+    if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => {});
+    showMs = 2250;
+  } else if (vid) {
+    vid.classList.add("hidden");
+    try { vid.pause(); } catch {}
+  }
+
   el.classList.remove("hidden");
   requestAnimationFrame(() => el.classList.add("is-show"));
-  worldCurtainTimer = setTimeout(() => {
-    el.classList.remove("is-show");
-    worldCurtainHideTimer = setTimeout(() => {
-      el.classList.add("hidden");
-    }, 220);
-  }, 340);
+  worldCurtainTimer = setTimeout(() => hideWorldSwitchCurtain(), showMs);
 }
 
 function getEnrichedDistrictSnapshot(targetProf, districtId, { readOnly = false } = {}) {

@@ -1,0 +1,48 @@
+{
+  "run_id": "20261228_town_transitions_v1",
+  "project_name": "typing-town-transitions",
+  "model": "veo_3_1_lite",
+  "mode": "t2v",
+  "aspect": "16:9",
+  "status": "completed",
+  "retried": false,
+  "postprocess": "ffmpeg 960x540 24fps H.264 yuv420p CRF 27 -an +faststart (2.6s) + WebP poster q78",
+  "items": [
+    {
+      "world_id": "plaza",
+      "name": "紙雕主小鎮廣場",
+      "media_id": "100d8fcf-3e51-46de-8be3-d1fbd5941ba6",
+      "video": "assets/town_transitions/plaza.mp4",
+      "poster": "assets/town_transitions/plaza.webp",
+      "status": "completed",
+      "prompt": "Handcrafted layered Japanese watercolor and colored-pencil papercraft diorama of a cozy sunlit European town plaza with terracotta-roof cottages, a stone clocktower in the center, and a small fountain. Soft paper clouds drift across a pastel blue sky, pink paper cherry blossom petals float gently, warm sunlight sweeps softly across the scene, smooth gentle push-in camera movement. Visible paper texture and subtle cardboard drop shadows, storybook picture-book style, bright cheerful daylight, no text, no letters, no people, no watermark"
+    },
+    {
+      "world_id": "science_ecosystem_v1",
+      "name": "翡翠生態鎮",
+      "media_id": "3de369df-0963-4e86-88c7-6c3b6bee2d44",
+      "video": "assets/town_transitions/science_ecosystem_v1.mp4",
+      "poster": "assets/town_transitions/science_ecosystem_v1.webp",
+      "status": "completed",
+      "prompt": "Handcrafted layered Japanese watercolor and colored-pencil papercraft diorama of a lush emerald eco town with a sparkling glass botanical dome, terraced green paper hills, a tiny wooden waterwheel turning beside a clear blue paper stream, small cottages with garden beds, and sunlit soft paper clouds drifting slowly above. Smooth gentle push-in camera movement, golden morning sunbeams, visible paper texture and subtle cardboard drop shadows, storybook picture-book style, bright cheerful daylight, no text, no letters, no people, no watermark"
+    },
+    {
+      "world_id": "english_harbor_v1",
+      "name": "英語商業港",
+      "media_id": "4b0499c6-e82d-48ac-80eb-85bf88d77bbd",
+      "video": "assets/town_transitions/english_harbor_v1.mp4",
+      "poster": "assets/town_transitions/english_harbor_v1.webp",
+      "status": "completed",
+      "prompt": "Handcrafted layered Japanese watercolor and colored-pencil papercraft diorama of a sunny coastal harbor trading town with a striped red-and-cream lighthouse on a stone pier, a charming wooden sailing merchant ship gliding gently across rippling turquoise paper waves, cozy seaside cafe cottages, fluffy cream paper clouds drifting slowly across a pastel sky. Smooth gentle push-in camera movement, visible paper texture and subtle cardboard drop shadows, storybook picture-book style, bright cheerful daylight, no text, no letters, no people, no watermark"
+    },
+    {
+      "world_id": "math_geometry_v1",
+      "name": "數學幾何城",
+      "media_id": "c69d4338-3297-4f64-bd7a-c8872d5ed978",
+      "video": "assets/town_transitions/math_geometry_v1.mp4",
+      "poster": "assets/town_transitions/math_geometry_v1.webp",
+      "status": "completed",
+      "prompt": "Handcrafted layered Japanese watercolor and colored-pencil papercraft diorama of a golden geometric hillside citadel town with cream stone aqueduct arches, terraced pastel staircases, geometric spire towers and a shining golden dome crowned at the top, cypress paper trees, and warm sunlit paper clouds drifting slowly overhead. Smooth gentle push-in camera movement, subtle cardboard drop shadows and visible paper grain, storybook picture-book style, bright cheerful daylight, no text, no numbers, no people, no watermark"
+    }
+  ]
+}
