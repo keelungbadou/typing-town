@@ -102,7 +102,7 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-stage-host { width: 100%; flex-shrink: 0; }
 .tt-th-stage-box {
   position: relative; width: 100%;
-  height: clamp(270px, 43dvh, 420px);
+  height: clamp(270px, 46dvh, 445px);
   border-radius: 16px; overflow: hidden;
   border: 3px solid #7d2c28;
   box-shadow: 0 8px 24px rgba(45,22,20,0.26), inset 0 0 28px rgba(0,0,0,0.16);
@@ -147,8 +147,8 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-stage-box[data-mood="night"] .tt-th-stars { opacity: 0.85; animation: thTwinkle 2.4s ease-in-out infinite alternate; }
 
 .tt-th-bg-img {
-  position: absolute; left: -5%; bottom: 38px; width: 110%; height: calc(100% - 38px);
-  object-fit: cover; object-position: center bottom;
+  position: absolute; left: -2.5%; top: 20px; bottom: 48px; width: 105%; height: calc(100% - 68px);
+  object-fit: cover; object-position: center 36%;
   z-index: 1; pointer-events: none; user-select: none;
   transform: translateX(calc(var(--cam-x, 0%) * -0.22));
   transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
@@ -247,10 +247,10 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-particle.is-paper { width: 10px; height: 6px; border-radius: 1.5px; box-shadow: 0 1px 2px rgba(0,0,0,0.18); }
 
 /* Placed Draggable Stage Props & Wardrobe Cutouts */
-.tt-th-props-layer { position: absolute; left: 20px; right: 20px; bottom: 34px; top: 26px; pointer-events: none; z-index: 4; }
+.tt-th-props-layer { position: absolute; left: 20px; right: 20px; bottom: 48px; top: 26px; pointer-events: none; z-index: 4; }
 .tt-th-stage-prop svg { width: 100%; height: 100%; display: block; pointer-events: none; }
   .tt-th-stage-prop {
-  position: absolute; bottom: 4px; transform: translateX(-50%);
+  position: absolute; bottom: 0; transform: translateX(-50%);
   width: clamp(58px, 10dvh, 88px); height: clamp(58px, 10dvh, 88px);
   display: flex; align-items: flex-end; justify-content: center;
   filter: drop-shadow(0 0 2px #fffdf5) drop-shadow(0 5px 6px rgba(32,20,12,0.28));
@@ -260,7 +260,7 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-stage-prop.is-front { z-index: 8; }
 .tt-th-stage-prop.is-scene {
   width: clamp(92px, 16dvh, 146px); height: clamp(92px, 16dvh, 146px);
-  bottom: 2px; z-index: 1; opacity: 0.96;
+  bottom: 0; z-index: 1; opacity: 0.96;
 }
 .tt-th-stage-prop.is-scene.is-front { z-index: 8; }
 .tt-th-sprop-inner {
@@ -334,12 +334,12 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-stage-prop.is-dragging .tt-th-sprop-del { opacity: 1; }
 
 /* REAL DIE-CUT TRANSPARENT TOWN CUTOUT PUPPETS (True X-axis staging + facing flip + offscreen wings!) */
-.tt-th-actors-row { position: absolute; left: 0; right: 0; bottom: 36px; height: 58%; z-index: 6; pointer-events: none; perspective: 600px; }
+.tt-th-actors-row { position: absolute; left: 0; right: 0; bottom: 48px; height: 58%; z-index: 6; pointer-events: none; perspective: 600px; }
 .tt-th-puppet {
   position: absolute; bottom: 0; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0;
   min-width: 0; width: clamp(92px, 16.5dvh, 142px);
-  filter: drop-shadow(0 7px 7px rgba(30,18,10,0.28));
+  filter: drop-shadow(0 6px 6px rgba(30,18,10,0.26));
   will-change: left, transform;
 }
 .tt-th-puppet.is-editable { pointer-events: auto; cursor: pointer; }
@@ -358,13 +358,13 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 }
 .tt-th-puppet.is-edge-left .tt-th-bubble { left: 10%; --pop-tx: -8%; text-align: left; }
 .tt-th-puppet.is-edge-right .tt-th-bubble { left: auto; right: 10%; --pop-tx: 8%; text-align: right; }
-.tt-th-puppet-ava img, .tt-th-puppet-ava svg, .tt-th-actor-mini img, .tt-th-actor-mini svg { width: 100%; height: 100%; object-fit: contain; display: block; }
-.tt-th-real-cutout { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.tt-th-puppet-ava img, .tt-th-puppet-ava svg, .tt-th-actor-mini img, .tt-th-actor-mini svg { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block; }
+.tt-th-real-cutout { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block; pointer-events: none; }
 .tt-th-wb-cell { width: 100%; height: 100%; display: block; background-size: 400% 400%; background-repeat: no-repeat; pointer-events: none; }
 .tt-th-puppet-sheet2 { width: 100%; height: 100%; background-size: 200% 200%; background-position: 0% 0%; background-repeat: no-repeat; }
 .tt-th-puppet-sheet12 { width: 100%; height: 100%; background-size: 1200% 400%; background-position: 0% 0%; background-repeat: no-repeat; }
-.tt-th-puppet-name { font-size: 0.72rem; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: rgba(255,251,242,0.94); color: #3f2d1e; border: 1px solid rgba(82,56,34,0.35); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tt-th-stick { width: 4px; height: 14px; background: linear-gradient(180deg, #9a7048, #6b482c); border-radius: 2px; margin-top: -1px; opacity: 0.85; }
+.tt-th-puppet-name { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); font-size: 0.68rem; font-weight: 800; line-height: 1.15; padding: 1px 7px; border-radius: 999px; background: rgba(255,251,242,0.96); color: #3f2d1e; border: 1px solid rgba(82,56,34,0.35); max-width: 112%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; z-index: 12; pointer-events: none; }
+.tt-th-stick { display: none; }
 
 .tt-th-bubble {
   position: absolute; bottom: calc(100% + 6px); left: 50%;
@@ -384,7 +384,7 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-prop { position: absolute; right: -16px; top: 16px; font-size: 1.4rem; filter: drop-shadow(0 3px 4px rgba(0,0,0,0.25)); animation: thPopInScale 0.3s ease both; z-index: 9; }
 .tt-th-prop.hidden { display: none !important; }
 
-.tt-th-floor { position: relative; min-height: 40px; padding: 3px 34px; border-top: 2.5px solid rgba(90,62,36,0.35); z-index: 7; display: flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; }
+.tt-th-floor { position: relative; min-height: 48px; padding: 21px 28px 4px; border-top: 2.5px solid rgba(90,62,36,0.38); z-index: 5; display: flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; }
 .tt-th-floor-tex {
   position: absolute; inset: 0; pointer-events: none; opacity: 0.42;
   background-image: repeating-linear-gradient(90deg, rgba(96,74,50,0.16) 0 2px, transparent 2px 34px),
@@ -625,13 +625,15 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   .tt-th-title-input { max-width: none; flex: 1 1 100%; }
   .tt-th-studio-grid { grid-template-columns: 1fr; flex: 0 0 auto; overflow: visible; }
   .tt-th-dock-card { min-height: 220px; }
-  .tt-th-stage-box { height: clamp(210px, 34dvh, 280px); }
+  .tt-th-stage-box { height: clamp(220px, 35dvh, 295px); }
+  .tt-th-bg-img { top: 20px; bottom: 44px; height: calc(100% - 64px); object-position: center 36%; }
   .tt-th-puppet-ava { width: clamp(64px, 13dvh, 86px); height: clamp(72px, 14dvh, 96px); font-size: 2.2rem; }
-  .tt-th-puppet-name { font-size: 0.66rem; padding: 1px 5px; }
+  .tt-th-puppet-name { font-size: 0.62rem; padding: 1px 5px; }
   .tt-th-curtain-side { width: 14px; }
   .tt-th-hud-top { left: 18px; right: 18px; top: 24px; }
-  .tt-th-actors-row { left: 18px; right: 18px; bottom: 34px; }
-  .tt-th-floor { padding: 3px 18px; }
+  .tt-th-actors-row { left: 18px; right: 18px; bottom: 44px; }
+  .tt-th-props-layer { left: 18px; right: 18px; bottom: 44px; }
+  .tt-th-floor { min-height: 44px; padding: 19px 14px 3px; }
   .tt-th-stage-status { font-size: 0.66rem; padding: 2px 7px; }
   .tt-th-bg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tt-th-cast-grid { max-height: 185px; }
@@ -647,14 +649,17 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   .tt-th-dock-card { min-height: 180px; }
   .tt-th-top-toolbar { padding: 4px 8px; gap: 4px; }
   .tt-th-title-input { height: 34px; }
-  .tt-th-stage-box { height: 152px; }
+  .tt-th-stage-box { height: 162px; }
+  .tt-th-bg-img { top: 14px; bottom: 36px; height: calc(100% - 50px); object-position: center 36%; }
   .tt-th-stage-prop { width: 44px; height: 44px; }
   .tt-th-stage-prop.is-scene { width: 68px; height: 68px; }
   .tt-th-curtain-top { height: 14px; }
   .tt-th-hud-top { top: 16px; }
   .tt-th-puppet-ava { width: 42px; height: 42px; font-size: 1.4rem; }
-  .tt-th-actors-row { bottom: 26px; }
-  .tt-th-floor { min-height: 26px; }
+  .tt-th-puppet-name { font-size: 0.58rem; padding: 0 4px; top: calc(100% + 1px); }
+  .tt-th-actors-row { bottom: 36px; }
+  .tt-th-props-layer { bottom: 36px; }
+  .tt-th-floor { min-height: 36px; padding: 15px 12px 2px; }
   .tt-th-ctrl-bar { padding: 4px 8px; gap: 4px; }
   .tt-th-cta-primary { min-height: 36px; padding: 4px 12px; font-size: 0.8rem; }
 }
