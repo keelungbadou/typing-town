@@ -49,14 +49,32 @@ function tierBadgeText(t) { return t >= 3 ? "🥇 劇場大師" : (t === 2 ? "�
 function tierBadgeCls(t) { return t >= 3 ? "tt-th-tier-pill t3" : (t === 2 ? "tt-th-tier-pill t2" : "tt-th-tier-pill"); }
 
 function formatFloorCaption() {
-  return "按「指導彩排」拉幕演出";
+  return "按「預演」觀看演出與建議";
 }
 
 function setCtrlStatus(text = "", tone = "") {
-  const el = _modalEl?.querySelector("#thCtrlStatus");
-  if (!el) return;
-  el.textContent = String(text || "");
-  el.className = `tt-th-ctrl-status${tone ? ` is-${tone}` : ""}${text ? "" : " hidden"}`;
+  // 演出進度與謝幕拍手回饋已整合進左側「🤖 指導」分頁卡片內，不再佔用控制列！
+  const box = _modalEl?.querySelector("#thCoachApplause");
+  if (!box) return;
+  if (!text) {
+    box.className = "tt-th-coach-applause hidden";
+    box.textContent = "";
+    return;
+  }
+  box.textContent = String(text);
+  box.className = `tt-th-coach-applause${tone ? ` is-${tone}` : ""}`;
+}
+
+function switchLeftTab(tab) {
+  _leftTab = tab || "script";
+  _modalEl?.querySelectorAll("[data-th-left-tab]").forEach((b) => {
+    const act = b.dataset.thLeftTab === _leftTab;
+    b.classList.toggle("active", act);
+    b.setAttribute("aria-selected", act ? "true" : "false");
+  });
+  _modalEl?.querySelectorAll("[data-th-left-pane]").forEach((p) => {
+    p.classList.toggle("hidden", p.dataset.thLeftPane !== _leftTab);
+  });
 }
 
 function getEffectiveGrade() {
@@ -164,11 +182,11 @@ function cancelInFlightCoach() {
     _coachAbort = null;
   }
   _coachBusy = false;
-  const btn = _modalEl?.querySelector("#btnThCoachPlay");
+  const btn = _modalEl?.querySelector("#btnThPreviewPlay");
   if (btn?.isConnected) {
     btn.disabled = false;
     btn.removeAttribute("aria-busy");
-    btn.textContent = "✨ 指導彩排";
+    btn.textContent = "▶ 預演";
   }
   const box = _modalEl?.querySelector("#thCoachBox");
   box?.removeAttribute("aria-busy");
@@ -296,7 +314,7 @@ function ensureTheaterRichTips() {
   registerRichTip("th_title", {
     icon: "🎭", title: "紙雕大劇場", badge: "創作＋寫作",
     sections: [
-      { label: "怎麼玩？", items: ["選角色、換背景、擺道具與衣櫥配件", "在左側寫下劇情，按「指導彩排」拉開紅幕演出"] },
+      { label: "怎麼玩？", items: ["選角色、換背景、擺道具與衣櫥配件", "在左側寫下故事，按「▶ 預演」直接拉幕並看指導建議"] },
       { label: "留意重點", tone: "gold", items: ["善用修辭與句型會觸發聚光燈、紙花與特效！"] },
     ],
   });
@@ -307,7 +325,12 @@ function ensureTheaterRichTips() {
       { label: "留意重點", tone: "warn", items: ["改寫文字後按鈕會出現橘點「待更新」，記得再按一次重新排戲！"] },
     ],
   });
-  registerRichTip("th_play_cur", { icon: "▶", title: "預演本段", sections: [{ label: "說明", text: "直接重播目前這一段已排好的動作與對白，不重新花時間指導。" }] });
+registerRichTip("th_play_cur", {
+    icon: "▶", title: "預演本段", badge: "核心按鈕",
+    sections: [
+      { label: "按下後會做什麼", items: ["自動切到左側「🤖 指導」分頁並排戲演出", "文字有修改時會重新請 AI 閱讀轉譯運鏡與給寫作建議！"] },
+    ],
+  });
   registerRichTip("th_play_all", { icon: "🎬", title: "連播全文", sections: [{ label: "說明", text: "從第 1 段一口氣連播到最後一段，檢查整篇故事的節奏與笑點！" }] });
   registerRichTip("th_play_demo", {
     icon: "🌟", title: "挑選示範／接寫劇本", badge: "7 部範例",
@@ -496,6 +519,7 @@ function renderCoachPanelHtml(coachRes, scene) {
           <span id="thCoachStarWrap">${origStar ? `<span class="tt-th-orig-pill" data-tt-tip="th_orig_star">✨ 原創星</span>` : (scene.usedSample ? `<span class="tt-th-small-muted">已看示範</span>` : "")}</span>
         </span>
       </div>
+      <div class="tt-th-coach-applause hidden" id="thCoachApplause" aria-live="polite"></div>
       <p class="tt-th-coach-msg">${esc(res.stageFeedback)}</p>
       ${adapted.length ? `<ul class="tt-th-coach-list">${adapted.map((n) => `<li>🎬 ${esc(n)}</li>`).join("")}</ul>` : ""}
       ${prompts.length ? `<ul class="tt-th-coach-list">${prompts.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
@@ -678,9 +702,8 @@ function renderStudioTab() {
     ` : ""}
     <div id="thStageHost" class="tt-th-stage-host"></div>
     <div class="tt-th-ctrl-bar">
-      <button type="button" class="tt-th-cta-primary" id="btnThCoachPlay" data-th-coach="1" aria-busy="${_coachBusy ? "true" : "false"}" ${_coachBusy ? "disabled" : ""} data-tt-tip="th_coach_play">${_coachBusy ? "⏳ 指導中…" : "✨ 指導彩排"}</button>
+      <button type="button" class="tt-th-cta-primary" id="btnThPreviewPlay" data-th-play="current" aria-busy="${_coachBusy ? "true" : "false"}" ${_coachBusy ? "disabled" : ""} data-tt-tip="th_play_cur" aria-label="預演本段">${_coachBusy ? "⏳ 排戲中…" : "▶ 預演"}</button>
       <div class="tt-th-ctrl-sub">
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="current" data-tt-tip="th_play_cur" aria-label="預演本段">▶ 預演</button>
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="all" data-tt-tip="th_play_all" aria-label="連播全文">🎬 全文</button>
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="demo" data-tt-tip="th_play_demo">🌟 示範 ▾</button>
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="stop" data-tt-tip="th_stop" aria-label="停止演出">⏹</button>
@@ -694,7 +717,6 @@ function renderStudioTab() {
       </div>
       ${renderSceneRailHtml()}
       <span id="thTierBadge" class="${tierBadgeCls(displayCoach.performanceTier)}" data-tt-tip="th_tier">${tierBadgeText(displayCoach.performanceTier)}</span>
-      <span class="tt-th-ctrl-status hidden" id="thCtrlStatus" aria-live="polite"></span>
       <button type="button" class="tt-pill tt-btn tt-btn-sm tt-th-mute-btn" id="btnThMute" data-th-mute="1" aria-pressed="${muted ? "true" : "false"}" aria-label="音效" data-tt-tip="th_mute">${muted ? "🔇" : "🔊"}</button>
     </div>
     <div class="tt-th-studio-grid">
@@ -1330,8 +1352,8 @@ async function runCoachAndPlay() {
   _coachAbort = controller;
   _coachBusy = true;
 
-  const btn = _modalEl?.querySelector("#btnThCoachPlay");
-  if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.textContent = "⏳ 指導中…"; }
+  const btn = _modalEl?.querySelector("#btnThPreviewPlay");
+  if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.textContent = "⏳ 排戲中…"; }
   _modalEl?.querySelector("#thCoachBox")?.setAttribute("aria-busy", "true");
   _statusText = "⏳ 導演排戲中…";
   syncFoot();
@@ -1368,8 +1390,8 @@ async function runCoachAndPlay() {
           _coachAbort = null;
           _statusText = json.message || "⚠️ 內容含有不雅字眼，請修改後再送出喔！";
           syncFoot();
-          const curBtn = _modalEl?.querySelector("#btnThCoachPlay");
-          if (curBtn) { curBtn.disabled = false; curBtn.removeAttribute("aria-busy"); curBtn.textContent = "✨ 指導彩排"; }
+          const curBtn = _modalEl?.querySelector("#btnThPreviewPlay");
+          if (curBtn) { curBtn.disabled = false; curBtn.removeAttribute("aria-busy"); curBtn.textContent = "▶ 預演"; }
           _modalEl?.querySelector("#thCoachBox")?.removeAttribute("aria-busy");
         }
         return;
@@ -1407,8 +1429,8 @@ async function runCoachAndPlay() {
   targetSc.coachDirty = false;
   syncDraftSummary();
 
-  const curBtn = _modalEl?.querySelector("#btnThCoachPlay");
-  if (curBtn) { curBtn.disabled = false; curBtn.removeAttribute("aria-busy"); curBtn.textContent = "✨ 指導彩排"; }
+  const curBtn = _modalEl?.querySelector("#btnThPreviewPlay");
+  if (curBtn) { curBtn.disabled = false; curBtn.removeAttribute("aria-busy"); curBtn.textContent = "▶ 預演"; }
 
   if (_activeTab !== "studio" || curScene().id !== reqSceneId || _draft.lang !== reqLang) {
     updateSceneRailInPlace();
@@ -2011,6 +2033,7 @@ function handleModalClick(e) {
       return;
     }
     if (mode === "all") {
+      switchLeftTab("coach");
       _draft.scenes.forEach((sc) => {
         if (!sc.actions?.length && sc.text) {
           const p = parseSceneLocally(sc.text, { castIds: _draft.castIds, lang: _draft.lang, usedSample: sc.usedSample, grade: getEffectiveGrade() });
@@ -2024,8 +2047,14 @@ function handleModalClick(e) {
       });
       return;
     }
-    // 優先重播 AI 導演已編排好的本幕動作！
+    // 預演時直接切到「🤖 指導」分頁；若文字未分析或已修改，先呼叫 AI 排戲再演！
+    switchLeftTab("coach");
     const sc = curScene();
+    const hasText = String(sc.text || "").trim().length > 0;
+    if (hasText && (!sc.coachResult || sc.coachDirty)) {
+      runCoachAndPlay();
+      return;
+    }
     const playData = (sc.actions && sc.actions.length)
       ? { ...sc, performanceTier: sc.tier || 1 }
       : parseSceneLocally(sc.text, { castIds: _draft.castIds, lang: _draft.lang, usedSample: sc.usedSample, grade: getEffectiveGrade() });

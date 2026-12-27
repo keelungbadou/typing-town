@@ -431,16 +431,16 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-stage-box.is-curtain-open .tt-th-curtain-side.left { transform: translateX(-42%); }
 .tt-th-stage-box.is-curtain-open .tt-th-curtain-side.right { transform: translateX(42%); }
 
-.tt-th-ctrl-status {
-  font-size: 0.76rem; font-weight: 800; padding: 3px 10px; border-radius: 999px;
-  background: rgba(255,252,244,0.95); border: 1px solid rgba(154,128,96,0.34); color: #54412d;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 44%; flex-shrink: 1;
+.tt-th-coach-applause {
+  display: inline-flex; align-items: center; gap: 4px; align-self: flex-start;
+  font-size: 0.76rem; font-weight: 900; padding: 3px 10px; border-radius: 999px;
+  background: #fff8e6; border: 1.5px solid #d49b3a; color: #5b3b0e;
 }
-.tt-th-ctrl-status.hidden { display: none !important; }
-.tt-th-ctrl-status.is-play { background: #fff8e6; border-color: #d49b3a; color: #5b3b0e; }
-.tt-th-ctrl-status.is-t3 { background: #fff4cc; border: 1.5px solid #c9973e; color: #5b3306; font-weight: 900; }
-.tt-th-ctrl-status.is-t2 { background: #eef7ef; border: 1.5px solid #5c996e; color: #1e4d30; font-weight: 900; }
-.tt-th-ctrl-status.is-t1 { background: rgba(244,238,226,0.96); border: 1.5px solid rgba(120,104,88,0.42); color: #5c4b3a; }
+.tt-th-coach-applause.hidden { display: none !important; }
+.tt-th-coach-applause.is-play { background: #eef6fc; border-color: #6b9ec2; color: #204966; }
+.tt-th-coach-applause.is-t3 { background: #fff4cc; border-color: #c9973e; color: #5b3306; }
+.tt-th-coach-applause.is-t2 { background: #eef7ef; border-color: #5c996e; color: #1e4d30; }
+.tt-th-coach-applause.is-t1 { background: rgba(244,238,226,0.96); border-color: rgba(120,104,88,0.42); color: #5c4b3a; }
 
 /* Control Bar (single crisp line!) */
 .tt-th-ctrl-bar {
@@ -647,7 +647,6 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   .tt-th-actors-row { left: 18px; right: 18px; bottom: 24px; }
   .tt-th-props-layer { left: 18px; right: 18px; bottom: 24px; }
   .tt-th-floor { min-height: 24px; height: 24px; padding: 0 14px; }
-  .tt-th-ctrl-status { max-width: 100%; }
   .tt-th-bg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tt-th-cast-grid { max-height: 185px; }
   .tt-th-cue-list { max-height: 165px; }
