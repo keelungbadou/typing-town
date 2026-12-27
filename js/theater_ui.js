@@ -632,14 +632,15 @@ function renderShowingTab() {
           const stats = sc.stats || {};
           const price = Number(sc.ticketPrice || 0);
           const isFree = Boolean(sc.featured || price <= 0 || sc.isDemo);
+          const isStarter = sc.scriptKind === "starter";
           const ctaText = sc.isDemo
-            ? "🎬 播放示範劇"
+            ? (isStarter ? "▶ 預演開頭" : "🎬 播放搞笑範例")
             : (sc.isAuthor ? "▶ 觀看我的演出" : (sc.owned ? "▶ 再次觀賞" : (isFree ? "🎬 免費入場" : `🎟️ 購票 ${price} 🪙`)));
           return `
             <article class="tt-th-poster">
               <div class="tt-th-poster-banner" style="background:linear-gradient(180deg, ${esc(bg.sky[0])}, ${esc(bg.hills[0])});">
                 <span class="tt-th-poster-cast">${(sc.castIds || []).slice(0, 4).map((id) => esc(getTheaterActorById(id).emoji)).join(" ")}</span>
-                ${sc.featured ? `<span class="tt-th-tier-pill is-feat">🌟 老師精選</span>` : (isFree ? `<span class="tt-th-tier-pill t2">免費</span>` : `<span class="tt-th-tier-pill is-price">🪙 ${price}</span>`)}
+                ${isStarter ? `<span class="tt-th-tier-pill is-feat">✍️ 接寫挑戰</span>` : (sc.isDemo ? `<span class="tt-th-tier-pill is-feat">🤣 搞笑範例</span>` : (sc.featured ? `<span class="tt-th-tier-pill is-feat">🌟 老師精選</span>` : (isFree ? `<span class="tt-th-tier-pill t2">免費</span>` : `<span class="tt-th-tier-pill is-price">🪙 ${price}</span>`)))}
               </div>
               <div class="tt-th-poster-top">
                 <span class="${tierBadgeCls(Math.floor(sc.avgTier || 1))}">${tierBadgeText(Math.floor(sc.avgTier || 1))}</span>
@@ -658,7 +659,7 @@ function renderShowingTab() {
               </div>
               <div class="tt-th-poster-btns">
                 <button type="button" class="tt-btn-primary tt-btn-sm" data-th-enter-script="${esc(sc.id)}">${ctaText}</button>
-                ${sc.isDemo ? `<button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-load-demo="${esc(sc.id)}">👀 載入編輯</button>` : ""}
+                ${sc.isDemo ? `<button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-load-demo="${esc(sc.id)}">${isStarter ? "✍️ 來接寫結局" : "👀 載入編輯"}</button>` : ""}
               </div>
             </article>
           `;
@@ -804,13 +805,23 @@ async function fetchShowingList() {
     if (seq !== _showingReqSeq) return;
     _showingLoading = false;
     _showingLoaded = true;
-    _showingItems = ok && Array.isArray(json.items) ? json.items : [...THEATER_DEMO_SCRIPTS.map((d) => ({ ...d, isDemo: true, owned: true, sceneCount: d.scenes.length, stats: { plays: 18, likes: 12, reviews: 3 } }))];
-    if (json?.offline) _statusText = "💡 目前為離線預覽模式，顯示官方示範劇本。";
+    const demoRows = THEATER_DEMO_SCRIPTS
+      .filter((d) => _showingFilter.lang === "all" || (d.lang || "zh") === _showingFilter.lang)
+      .filter((d) => {
+        const q = _showingFilter.q.trim().toLowerCase();
+        if (!q) return true;
+        return d.title.toLowerCase().includes(q) || String(d.authorName || "").toLowerCase().includes(q);
+      })
+      .map((d) => ({ ...d, isDemo: true, owned: true, sceneCount: d.scenes.length, stats: { plays: 18, likes: 12, reviews: 3 } }));
+    const cloudItems = ok && Array.isArray(json.items) ? json.items : [];
+    const seenIds = new Set(cloudItems.map((it) => it.id));
+    _showingItems = [...cloudItems, ...demoRows.filter((d) => !seenIds.has(d.id))];
+    if (json?.offline) _statusText = "💡 目前為離線預覽模式，顯示官方搞笑範例與接寫挑戰。";
   } catch {
     if (seq !== _showingReqSeq) return;
     _showingLoading = false;
-    _showingItems = [...THEATER_DEMO_SCRIPTS.map((d) => ({ ...d, isDemo: true, owned: true, sceneCount: d.scenes.length, stats: { plays: 18, likes: 12, reviews: 3 } }))];
-    _statusText = "🌧 讀取售票廳失敗，先顯示示範劇本。";
+    _showingItems = THEATER_DEMO_SCRIPTS.map((d) => ({ ...d, isDemo: true, owned: true, sceneCount: d.scenes.length, stats: { plays: 18, likes: 12, reviews: 3 } }));
+    _statusText = "🌧 讀取售票廳失敗，先顯示官方範例與接寫挑戰。";
   }
   if (_activeTab === "showing" && !_screening && isTheaterModalOpen()) {
     const body = _modalEl?.querySelector("#theaterBody");
@@ -1706,7 +1717,13 @@ function handleModalClick(e) {
       syncFoot();
       return;
     }
-    if (mode === "demo") { runDemoPlayback(THEATER_DEMO_SCRIPTS[0]); return; }
+    if (mode === "demo") {
+      const completeList = THEATER_DEMO_SCRIPTS.filter((d) => d.scriptKind !== "starter" && (_draft.lang === "en" ? d.lang === "en" : d.lang !== "en"));
+      const pool = completeList.length ? completeList : THEATER_DEMO_SCRIPTS.filter((d) => d.scriptKind !== "starter");
+      const pick = pool[Math.floor(Math.random() * pool.length)] || THEATER_DEMO_SCRIPTS[0];
+      runDemoPlayback(pick);
+      return;
+    }
     if (mode === "all") {
       _draft.scenes.forEach((sc) => {
         if (!sc.actions?.length && sc.text) {
@@ -1790,14 +1807,24 @@ function handleModalClick(e) {
     const demo = THEATER_DEMO_SCRIPTS.find((s) => s.id === demoBtn.dataset.thLoadDemo);
     if (demo) {
       cancelInFlightCoach();
+      const isStarter = demo.scriptKind === "starter";
       // 建立全新草稿 ID 並清除舊 status/assignmentId/themeSpec，避免誤覆蓋玩家原稿或將示範劇本直接掛牌售票！
-      _draft = createEmptyScript({ title: `${demo.title}（練習）`, backdropId: demo.backdropId, lang: demo.lang || "zh" });
+      _draft = createEmptyScript({ title: isStarter ? `${demo.title}（我的續寫）` : `${demo.title}（練習）`, backdropId: demo.backdropId, lang: demo.lang || "zh" });
       _draft.castIds = [...demo.castIds];
-      _draft.scenes = demo.scenes.map((s) => ({ ...s, usedSample: true, actions: [...(s.actions || [])], coachResult: null, coachDirty: false }));
-      _activeSceneIdx = 0;
+      _draft.scenes = demo.scenes.map((s, si) => ({
+        ...s,
+        usedSample: isStarter ? (si === 0) : true,
+        actions: [...(s.actions || [])],
+        coachResult: null,
+        coachDirty: false,
+      }));
+      _activeSceneIdx = isStarter && _draft.scenes.length > 1 ? 1 : 0;
+      _leftTab = "script";
       _sampleOpen = false;
       _activeTab = "studio";
-      _statusText = `👀 已另存為練習新草稿「${_draft.title}」（不會覆蓋你原本的雲端劇本），可點各幕分鏡學習差異！`;
+      _statusText = isStarter
+        ? `✍️ ${demo.starterHint || "開頭已經鋪好笑點，在第 2 幕自由接寫爆笑結局吧！"}`
+        : `👀 已另存為練習草稿「${_draft.title}」，可點各幕分鏡學習節奏！`;
       render();
     }
   }

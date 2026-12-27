@@ -5147,8 +5147,8 @@
       [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
         const but = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.95, 0.62), quoinMat);
         but.position.set(sx * 1.52, baseY + 0.96, sz * 1.52); but.castShadow = true;
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 7.0, 0.22), trimMat);
-        strip.position.set(sx * 1.32, baseY + 3.5, sz * 1.32);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.72, 0.22), trimMat);
+        strip.position.set(sx * 1.32, baseY + 3.36, sz * 1.32);
         grp.add(but, strip);
       }));
 
@@ -5170,11 +5170,13 @@
       addPottedPlant3D(grp, -1.08, baseY, 1.72, 0.78, "leaf", 110);
       addPottedPlant3D(grp, 1.12, baseY, 1.72, 0.72, "herb", 111);
 
-      // Clock box housing + 4 giant antique cream clock dials with brass rims!
+      // Clock box housing + molding collar + 4 giant antique cream clock dials with brass rims!
       const clkBoxY = baseY + 7.95;
+      const clkLedge = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.14, 3.04), quoinMat);
+      clkLedge.position.y = baseY + 6.76; clkLedge.castShadow = true; clkLedge.receiveShadow = true;
       const clkBox = new THREE.Mesh(new THREE.BoxGeometry(2.86, 2.38, 2.86), wallMat);
       clkBox.position.y = clkBoxY; clkBox.castShadow = true;
-      grp.add(clkBox);
+      grp.add(clkLedge, clkBox);
       [[0, 1.48, 0], [0, -1.48, Math.PI], [1.48, 0, Math.PI / 2], [-1.48, 0, -Math.PI / 2]].forEach(([cx, cz, ry]) => {
         const dg = new THREE.Group();
         const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 0.14, 20), brassMat);
@@ -17832,7 +17834,6 @@
     const captureTownActorSprite = (actorId) => {
       const id = String(actorId || "");
       if (!id || !renderer) return "";
-      if (id === "paper_train") return captureTrainSprite(getTrainVariant()?.id || "enoden");
       if (_actorSpriteCache[id]) return _actorSpriteCache[id];
       let target = null;
       let disposeClone = false;
@@ -17846,8 +17847,13 @@
           disposeClone = true;
         } else if (id === "alien") {
           const a = buildAlienUfoAndCage(false);
+          if (a?.beam) a.beam.visible = false;
           target = a?.ufoGroup || null;
           disposeClone = true;
+        } else if (id === "paper_train") {
+          const targetV = (trainVariants || []).find((v) => v.id === (getTrainVariant()?.id || "enoden")) || (trainVariants && trainVariants[0]);
+          target = targetV?.group || null;
+          disposeClone = false;
         } else if (id === "goof_leek") target = mLeftPool[0];
         else if (id === "goof_pan") target = mLeftPool[1];
         else if (id === "goof_toast") target = mLeftPool[2];
@@ -17856,7 +17862,8 @@
         else if (id === "goof_eggplant") target = mRightPool[2];
         if (!target) return "";
 
-        const W = 256, H = 256;
+        const W = id === "paper_train" ? 420 : 256;
+        const H = id === "paper_train" ? 192 : 256;
         const rt = new THREE.WebGLRenderTarget(W, H, {
           format: THREE.RGBAFormat, type: THREE.UnsignedByteType,
           minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
@@ -17875,18 +17882,42 @@
 
         target.visible = true;
         target.position.set(0, 0, 0);
-        target.rotation.set(0, id === "jigura" ? 0.32 : (id === "principal" ? -0.18 : 0.14), 0);
+        target.rotation.set(0, id === "jigura" ? 0.34 : (id === "principal" ? -0.18 : (id === "paper_train" ? 0.24 : 0.14)), 0);
         target.scale.set(1, 1, 1);
         snapScene.add(target);
         target.updateMatrixWorld(true);
 
-        const box = new THREE.Box3().setFromObject(target);
+        // Compute tight bounding box of VISIBLE meshes only (ignores hidden tractor beam cone!)
+        const box = new THREE.Box3();
+        target.traverse((o) => {
+          if (!o.isMesh || !o.geometry) return;
+          let cur = o;
+          let vis = true;
+          while (cur) { if (cur.visible === false) { vis = false; break; } cur = cur.parent; }
+          if (!vis) return;
+          o.geometry.computeBoundingBox();
+          if (o.geometry.boundingBox) box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+        });
+        if (box.isEmpty()) box.setFromObject(target);
         const size = new THREE.Vector3(); box.getSize(size);
         const center = new THREE.Vector3(); box.getCenter(center);
-        const half = Math.max(size.x, size.y, 1.5) * 0.58;
-        const snapCam = new THREE.OrthographicCamera(center.x - half, center.x + half, center.y + half, center.y - half, 0.1, 80);
-        snapCam.position.set(center.x, center.y + half * 0.12, center.z + Math.max(size.z, 10) + 12);
-        snapCam.lookAt(center.x, center.y, center.z);
+
+        // OrthographicCamera left/right/top/bottom are in CAMERA-LOCAL space (centered at 0,0), NOT world coords!
+        const aspect = W / H;
+        let halfH = Math.max(size.y * 0.58, (size.x * 0.58) / aspect, 0.8);
+        let halfW = halfH * aspect;
+        let camFocusX = center.x;
+        let camFocusY = center.y;
+        if (id === "paper_train") {
+          // Frame the iconic front locomotive + first coach closely so it pops on cards & stage!
+          halfH = Math.max(size.y * 0.62, 2.2);
+          halfW = halfH * aspect;
+          camFocusX = box.max.x - halfW * 0.92;
+          camFocusY = center.y + 0.15;
+        }
+        const snapCam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 120);
+        snapCam.position.set(camFocusX, camFocusY + (id === "alien" ? halfH * 0.22 : halfH * 0.12), center.z + Math.max(size.z, 12) + 18);
+        snapCam.lookAt(camFocusX, camFocusY, center.z);
 
         const prevTarget = renderer.getRenderTarget();
         const prevClearCol = new THREE.Color(); renderer.getClearColor(prevClearCol);
@@ -17916,25 +17947,52 @@
         renderer.toneMappingExposure = prevExp;
         rt.dispose();
 
-        const c2d = document.createElement("canvas"); c2d.width = W; c2d.height = H;
-        const ctx = c2d.getContext("2d");
-        const img = ctx.createImageData(W, H);
+        // Flip Y, apply sRGB LUT, and auto-trim to visible alpha bbox so every actor fills its frame cleanly!
+        const rawCanvas = document.createElement("canvas"); rawCanvas.width = W; rawCanvas.height = H;
+        const rawCtx = rawCanvas.getContext("2d");
+        const img = rawCtx.createImageData(W, H);
         const dst = img.data;
         const lut = new Uint8Array(256);
         for (let k = 0; k < 256; k++) lut[k] = Math.min(255, Math.round(Math.pow(k / 255, 1 / 2.2) * 255));
+        let minX = W, minY = H, maxX = -1, maxY = -1;
         for (let y = 0; y < H; y++) {
           const srcRow = (H - 1 - y) * W * 4;
           const dstRow = y * W * 4;
-          for (let x = 0; x < W * 4; x += 4) {
-            const a = buf[srcRow + x + 3];
-            dst[dstRow + x] = a > 0 ? lut[buf[srcRow + x]] : 0;
-            dst[dstRow + x + 1] = a > 0 ? lut[buf[srcRow + x + 1]] : 0;
-            dst[dstRow + x + 2] = a > 0 ? lut[buf[srcRow + x + 2]] : 0;
-            dst[dstRow + x + 3] = a;
+          for (let x = 0; x < W; x++) {
+            const p = x * 4;
+            const a = buf[srcRow + p + 3];
+            dst[dstRow + p] = a > 0 ? lut[buf[srcRow + p]] : 0;
+            dst[dstRow + p + 1] = a > 0 ? lut[buf[srcRow + p + 1]] : 0;
+            dst[dstRow + p + 2] = a > 0 ? lut[buf[srcRow + p + 2]] : 0;
+            dst[dstRow + p + 3] = a;
+            if (a > 12) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
           }
         }
-        ctx.putImageData(img, 0, 0);
-        const url = c2d.toDataURL("image/png");
+        rawCtx.putImageData(img, 0, 0);
+
+        let url = "";
+        if (maxX >= minX && maxY >= minY) {
+          const bw = maxX - minX + 1;
+          const bh = maxY - minY + 1;
+          const outW = 256, outH = 256;
+          const pad = 16;
+          const scale = Math.min((outW - pad * 2) / bw, (outH - pad * 2) / bh);
+          const dw = Math.round(bw * scale);
+          const dh = Math.round(bh * scale);
+          const outCanvas = document.createElement("canvas"); outCanvas.width = outW; outCanvas.height = outH;
+          const octx = outCanvas.getContext("2d");
+          octx.imageSmoothingEnabled = true;
+          octx.imageSmoothingQuality = "high";
+          octx.drawImage(rawCanvas, minX, minY, bw, bh, Math.round((outW - dw) * 0.5), Math.round(outH - pad * 0.65 - dh), dw, dh);
+          url = outCanvas.toDataURL("image/png");
+        } else {
+          url = rawCanvas.toDataURL("image/png");
+        }
         _actorSpriteCache[id] = url;
         return url;
       } catch (err) {

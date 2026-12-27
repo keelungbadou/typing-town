@@ -320,9 +320,9 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-small-muted { color: #6c5c4c; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
 .tt-th-dirty-note { font-size: 0.7rem; font-weight: 800; color: #8c5a09; background: #fff3d1; padding: 1px 7px; border-radius: 999px; }
 .tt-th-dirty-note.hidden { display: none !important; }
-.tt-th-chip-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; padding-bottom: 1px; }
+.tt-th-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; flex-shrink: 0; padding-bottom: 1px; }
 .tt-th-chip-row::-webkit-scrollbar { display: none; }
-.tt-th-chip { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; min-height: 28px; border-radius: 999px; border: 1.5px solid rgba(154,128,96,0.35); background: #fffdf8; color: #47392b; font-size: 0.72rem; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.tt-th-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 7px; min-height: 26px; border-radius: 999px; border: 1.5px solid rgba(154,128,96,0.35); background: #fffdf8; color: #47392b; font-size: 0.7rem; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 .tt-th-chip.active { background: #1f6249; color: #fffdf8; border-color: #1f6249; }
 .tt-th-cast-grid { flex: 1 1 0; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); align-content: start; gap: 5px; padding: 2px; }
 .tt-th-actor-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 3px; border-radius: 10px; border: 1.5px solid rgba(154,128,96,0.22); background: rgba(255,255,255,0.72); cursor: pointer; font-size: 0.68rem; font-weight: 800; color: #3f3224; text-align: center; }
