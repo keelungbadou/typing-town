@@ -746,30 +746,52 @@ export const FARM_CARE_TERMS = [];
 export const TOWN_QUESTS = [
   { id: "q_talk_3", titleZh: "和 3 位店長聊聊天", titleEn: "Chat 3 times with shopkeepers", target: 3, rewardCoins: 3, rewardMat: 2, rewardXp: 18, metric: "rounds" },
   { id: "q_en_3", titleZh: "用英文完成 3 句對話", titleEn: "Complete 3 English chats", target: 3, rewardCoins: 4, rewardMat: 3, rewardXp: 32, metric: "en_rounds" },
-  { id: "q_bakery", titleZh: "去麵包店買 1 個麵包", titleEn: "Buy 1 bread at the Bakery", target: 1, rewardCoins: 2, rewardMat: 2, rewardXp: 14, metric: "bought_bakery" },
-  { id: "q_bookshop", titleZh: "去書局買 1 本書", titleEn: "Buy 1 book at the Bookshop", target: 1, rewardCoins: 2, rewardMat: 2, rewardXp: 16, metric: "bought_bookshop" },
   { id: "q_chars_40", titleZh: "累積打出 40 個字", titleEn: "Type 40 characters", target: 40, rewardCoins: 3, rewardMat: 3, rewardXp: 28, metric: "chars" },
   { id: "q_combo_3", titleZh: "達成 3 次連擊", titleEn: "Reach a 3x combo", target: 3, rewardCoins: 3, rewardMat: 2, rewardXp: 22, metric: "combo" },
+  { id: "q_plaza_placed", titleZh: "在主小鎮自建 1 件建築或擺設", titleEn: "Place 1 build or decor in Main Town", target: 1, rewardCoins: 3, rewardMat: 3, rewardXp: 24, metric: "plaza_placed", absolute: true },
+  { id: "q_player_level", titleZh: "主鎮等級達 Lv.2（解鎖開拓新鎮）", titleEn: "Reach Lv.2 to unlock new towns", target: 2, rewardCoins: 4, rewardMat: 4, rewardXp: 30, metric: "player_level", absolute: true },
 ];
 
-// Progressive daily quests: reward Tier-1 materials + XP + tiny symbolic coins (never bypassing town tax economy!)
-export function buildDailyQuests(tier = 1) {
+// Progressive dual-track daily quests:
+// - Onboarding (!hasDistrict): guide players to level up & build in Main Town to unlock their first Knowledge Town.
+// - District (hasDistrict): tie daily typing loops directly to building, relocating, upgrading, fog clearing, and bag bartering.
+// Reward guardrail: primarily Tier-1 raw materials + XP + tiny symbolic coins (never bypassing town tax economy!).
+export function buildDailyQuests(tier = 1, opts = {}) {
+  const { hasDistrict = false } = opts || {};
   const t = Math.max(1, Math.floor(Number(tier) || 1));
   const xpMult = Math.min(2.2, 1 + (t - 1) * 0.25);
   const matBonus = Math.min(3, Math.floor((t - 1) / 2));
   const talkT = 3 + (t - 1) * 2;
   const enT = 3 + (t - 1) * 2;
-  const bakeryT = 1 + Math.floor((t - 1) / 2);
-  const bookT = 1 + Math.floor((t - 1) / 2);
   const charsT = 40 + (t - 1) * 35;
   const comboT = Math.min(15, 3 + (t - 1) * 2);
+
+  const core = [
+    { id: `q_t${t}_talk`,  titleZh: `和 ${talkT} 位店長聊聊天`, titleEn: `Chat ${talkT} times with shopkeepers`, target: talkT,  rewardCoins: 3, rewardMat: 2 + matBonus, rewardXp: Math.round(18 * xpMult), metric: "rounds" },
+    { id: `q_t${t}_en`,    titleZh: `用英文完成 ${enT} 句對話`, titleEn: `Complete ${enT} English chats`,        target: enT,    rewardCoins: 4, rewardMat: 3 + matBonus, rewardXp: Math.round(32 * xpMult), metric: "en_rounds" },
+    { id: `q_t${t}_chars`, titleZh: `累積打出 ${charsT} 個字`,  titleEn: `Type ${charsT} characters`,            target: charsT, rewardCoins: 3, rewardMat: 3 + matBonus, rewardXp: Math.round(28 * xpMult), metric: "chars" },
+    { id: `q_t${t}_combo`, titleZh: `達成 ${comboT} 次連擊`,    titleEn: `Reach a ${comboT}x combo`,             target: comboT, rewardCoins: 3, rewardMat: 2 + matBonus, rewardXp: Math.round(22 * xpMult), metric: "combo" },
+  ];
+
+  if (!hasDistrict) {
+    const plazaT = Math.min(3, t);
+    const lvT = Math.min(5, t + 1);
+    const lvTitle = lvT === 2 ? "主鎮等級達 Lv.2（解鎖開拓新鎮）" : `主鎮等級達 Lv.${lvT}`;
+    return [
+      ...core,
+      { id: `q_t${t}_plaza_placed`, titleZh: `在主小鎮自建 ${plazaT} 件建築或擺設`, titleEn: `Place ${plazaT} builds in Main Town`, target: plazaT, rewardCoins: 3, rewardMat: 3 + matBonus, rewardXp: Math.round(24 * xpMult), metric: "plaza_placed", absolute: true },
+      { id: `q_t${t}_player_level`, titleZh: lvTitle, titleEn: `Reach Lv.${lvT}`, target: lvT, rewardCoins: 4, rewardMat: 4 + matBonus, rewardXp: Math.round(30 * xpMult), metric: "player_level", absolute: true },
+    ];
+  }
+
+  const bldT = Math.min(4, 1 + Math.floor((t - 1) / 2));
+  const barterT = Math.min(3, 1 + Math.floor((t - 1) / 3));
+  const expT = Math.min(3, 1 + Math.floor((t - 1) / 2));
   return [
-    { id: `q_t${t}_talk`,     titleZh: `和 ${talkT} 位店長聊聊天`,   titleEn: `Chat ${talkT} times with shopkeepers`, target: talkT,   rewardCoins: 3, rewardMat: 2 + matBonus, rewardXp: Math.round(18 * xpMult), metric: "rounds" },
-    { id: `q_t${t}_en`,       titleZh: `用英文完成 ${enT} 句對話`,   titleEn: `Complete ${enT} English chats`,        target: enT,     rewardCoins: 4, rewardMat: 3 + matBonus, rewardXp: Math.round(32 * xpMult), metric: "en_rounds" },
-    { id: `q_t${t}_bakery`,   titleZh: `去麵包店買 ${bakeryT} 個麵包`, titleEn: `Buy ${bakeryT} bread at the Bakery`,   target: bakeryT, rewardCoins: 2, rewardMat: 2 + matBonus, rewardXp: Math.round(14 * xpMult), metric: "bought_bakery" },
-    { id: `q_t${t}_bookshop`, titleZh: `去書局買 ${bookT} 本書`,     titleEn: `Buy ${bookT} book at the Bookshop`,    target: bookT,   rewardCoins: 2, rewardMat: 2 + matBonus, rewardXp: Math.round(16 * xpMult), metric: "bought_bookshop" },
-    { id: `q_t${t}_chars`,    titleZh: `累積打出 ${charsT} 個字`,    titleEn: `Type ${charsT} characters`,            target: charsT,  rewardCoins: 3, rewardMat: 3 + matBonus, rewardXp: Math.round(28 * xpMult), metric: "chars" },
-    { id: `q_t${t}_combo`,    titleZh: `達成 ${comboT} 次連擊`,      titleEn: `Reach a ${comboT}x combo`,             target: comboT,  rewardCoins: 3, rewardMat: 2 + matBonus, rewardXp: Math.round(22 * xpMult), metric: "combo" },
+    ...core,
+    { id: `q_t${t}_district_build`,  titleZh: `在知識城鎮建設或搬遷 ${bldT} 棟建築`, titleEn: `Build or move ${bldT} district buildings`, target: bldT,    rewardCoins: 3, rewardMat: 2 + matBonus, rewardXp: Math.round(22 * xpMult), metric: "district_builds" },
+    { id: `q_t${t}_bag_barter`,      titleZh: `在背包打字換料或補料 ${barterT} 次`,   titleEn: `Barter or restock ${barterT} times in Bag`, target: barterT, rewardCoins: 2, rewardMat: 2 + matBonus, rewardXp: Math.round(18 * xpMult), metric: "bag_barter" },
+    { id: `q_t${t}_district_expand`, titleZh: `升星建築或開墾迷霧地塊 ${expT} 次`,   titleEn: `Upgrade or clear fog ${expT} times`,        target: expT,    rewardCoins: 3, rewardMat: 3 + matBonus, rewardXp: Math.round(26 * xpMult), metric: "district_expand" },
   ];
 }
 

@@ -277,9 +277,15 @@ function ensureProfileDefaults(p) {
   ensureRentDailyState(p);
   if (!p.inventory || typeof p.inventory !== "object") p.inventory = {};
   if (!p.questStats || typeof p.questStats !== "object") {
-    p.questStats = { rounds: 0, en_rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 };
+    p.questStats = {
+      rounds: 0, en_rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0,
+      district_builds: 0, bag_barter: 0, district_expand: 0,
+    };
   }
   if (p.questStats.en_rounds === undefined) p.questStats.en_rounds = 0;
+  if (p.questStats.district_builds === undefined) p.questStats.district_builds = 0;
+  if (p.questStats.bag_barter === undefined) p.questStats.bag_barter = 0;
+  if (p.questStats.district_expand === undefined) p.questStats.district_expand = 0;
   if (!p.dailyFirstWin || typeof p.dailyFirstWin !== "object") {
     p.dailyFirstWin = { zh: "", en: "" };
   }
@@ -2337,6 +2343,7 @@ async function mountTown(visitTown = null) {
       if (te) te.activeDistrictId = did;
       const res = buildOnDistrictCell(profile, r, c, bldId);
       if (res?.ok) {
+        bumpQuestStat("district_builds");
         saveProfile(profile).catch(() => {});
         renderHud();
         renderHudTownPill();
@@ -2352,6 +2359,7 @@ async function mountTown(visitTown = null) {
       if (te) te.activeDistrictId = did;
       const res = upgradeBuildingStar(profile, r, c);
       if (res?.ok) {
+        bumpQuestStat("district_expand");
         saveProfile(profile).catch(() => {});
         renderHud();
         renderHudTownPill();
@@ -2367,6 +2375,7 @@ async function mountTown(visitTown = null) {
       if (te) te.activeDistrictId = did;
       const res = relocateDistrictBuilding(profile, fromR, fromC, toR, toC);
       if (res?.ok) {
+        bumpQuestStat("district_builds");
         saveProfile(profile).catch(() => {});
         renderHud();
         renderHudTownPill();
@@ -2406,6 +2415,7 @@ async function mountTown(visitTown = null) {
       if (te) te.activeDistrictId = did;
       const res = unlockFogCell(profile, r, c);
       if (res?.ok) {
+        bumpQuestStat("district_expand");
         saveProfile(profile).catch(() => {});
         renderHud();
         renderHudTownPill();
@@ -5678,10 +5688,36 @@ function recordEduAttempt({ landmarkKey, kind, lang, question, studentAns, refAn
   }
 }
 
+function snapshotQuestBaseStats(p) {
+  const st = p?.questStats || {};
+  return {
+    rounds: Number(st.rounds || 0),
+    en_rounds: Number(st.en_rounds || 0),
+    bought_bakery: Number(st.bought_bakery || 0),
+    bought_bookshop: Number(st.bought_bookshop || 0),
+    chars: Number(st.chars || 0),
+    district_builds: Number(st.district_builds || 0),
+    bag_barter: Number(st.bag_barter || 0),
+    district_expand: Number(st.district_expand || 0),
+  };
+}
+
+function bumpQuestStat(key, delta = 1) {
+  if (!profile) return;
+  ensureDailyQuestState(profile);
+  if (!profile.questStats || typeof profile.questStats !== "object") {
+    profile.questStats = {};
+  }
+  profile.questStats[key] = Math.max(0, Number(profile.questStats[key] || 0)) + delta;
+}
+
 function ensureDailyQuestState(p) {
   if (!p) return { date: getTodayDateKey(), tier: 1, baseStats: {}, comboMax: 0, claimed: [] };
   if (!p.questStats || typeof p.questStats !== "object") {
-    p.questStats = { rounds: 0, en_rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0 };
+    p.questStats = {
+      rounds: 0, en_rounds: 0, bought_bakery: 0, bought_bookshop: 0, chars: 0, combo: 0,
+      district_builds: 0, bag_barter: 0, district_expand: 0,
+    };
   }
   const today = getTodayDateKey();
   const qs = p.questState;
@@ -5690,13 +5726,7 @@ function ensureDailyQuestState(p) {
     p.questState = {
       date: today,
       tier: 1,
-      baseStats: {
-        rounds: Number(p.questStats.rounds || 0),
-        en_rounds: Number(p.questStats.en_rounds || 0),
-        bought_bakery: Number(p.questStats.bought_bakery || 0),
-        bought_bookshop: Number(p.questStats.bought_bookshop || 0),
-        chars: Number(p.questStats.chars || 0),
-      },
+      baseStats: snapshotQuestBaseStats(p),
       comboMax: 0,
       claimed: [],
     };
@@ -5709,14 +5739,26 @@ function ensureDailyQuestState(p) {
   return p.questState;
 }
 
+function hasUnlockedAnyDistrict(p) {
+  const list = p?.townEngine?.unlockedDistricts;
+  return Array.isArray(list) && list.length > 0;
+}
+
 function getActiveQuests(p) {
   const qs = ensureDailyQuestState(p);
-  return buildDailyQuests(qs.tier);
+  return buildDailyQuests(qs.tier, { hasDistrict: hasUnlockedAnyDistrict(p) });
 }
 
 function getQuestProgress(p, q) {
   const qs = ensureDailyQuestState(p);
   if (q.metric === "combo") return Math.max(0, Number(qs.comboMax || 0));
+  if (q.metric === "plaza_placed") {
+    const added = Array.isArray(p?.sceneEdits?.added) ? p.sceneEdits.added : [];
+    return added.filter((a) => a && !a.adminOnly).length;
+  }
+  if (q.metric === "player_level") {
+    return calcLevelFromXp(p?.xp || 0).level;
+  }
   const cur = Number(p?.questStats?.[q.metric] || 0);
   const base = Number(qs.baseStats?.[q.metric] || 0);
   return Math.max(0, cur - base);
@@ -5731,7 +5773,8 @@ function openQuestsModal(typed = "") {
   const qs = ensureDailyQuestState(profile);
   const quests = getActiveQuests(profile);
   const badge = $("questsTierBadge");
-  if (badge) badge.textContent = `今日第 ${qs.tier} 輪 · 每日刷新`;
+  const trackLbl = hasUnlockedAnyDistrict(profile) ? "知識城鎮經營" : "主鎮新手引導";
+  if (badge) badge.textContent = `今日第 ${qs.tier} 輪 · ${trackLbl} · 每日刷新`;
   const norm = String(typed || "").trim();
   list.innerHTML = quests.map((q, idx) => {
     const cur = Math.min(q.target, getQuestProgress(profile, q));
@@ -5834,13 +5877,7 @@ async function handleQuestTypingSubmit(rawValue) {
   let advancedTier = 0;
   if (quests.every((q) => qs.claimed.includes(q.id))) {
     qs.tier += 1;
-    qs.baseStats = {
-      rounds: Number(profile.questStats.rounds || 0),
-      en_rounds: Number(profile.questStats.en_rounds || 0),
-      bought_bakery: Number(profile.questStats.bought_bakery || 0),
-      bought_bookshop: Number(profile.questStats.bought_bookshop || 0),
-      chars: Number(profile.questStats.chars || 0),
-    };
+    qs.baseStats = snapshotQuestBaseStats(profile);
     qs.comboMax = 0;
     qs.claimed = [];
     advancedTier = qs.tier;
@@ -6022,6 +6059,7 @@ async function handleBagTypingSubmit(rawValue) {
       fb.classList.add("is-err"); fb.dataset.keep = "1";
       return;
     }
+    bumpQuestStat("bag_barter");
     await saveProfile(profile);
     renderHud();
     $("bagTypingInput").value = "";
@@ -6048,6 +6086,7 @@ async function handleBagTypingSubmit(rawValue) {
       fb.classList.add("is-err"); fb.dataset.keep = "1";
       return;
     }
+    bumpQuestStat("bag_barter");
     await saveProfile(profile);
     renderHud();
     $("bagTypingInput").value = "";
