@@ -70,13 +70,12 @@ let _swapGetId = "";
 let _lastDistrictId = "";
 let _busy = false;
 
-const GLOBAL_NAV_TABS = new Set(["worldmap", "events", "arena", "codex", "barter"]);
+const GLOBAL_NAV_TABS = new Set(["worldmap", "events", "arena", "codex"]);
 const GLOBAL_TAB_TITLES = {
   worldmap: "🌍 世界地圖",
   events: "⛵ 商船活動",
   arena: "📚 知識競技場",
   codex: "📖 圖鑑名片",
-  barter: "🧺 換料市集",
 };
 
 function syncGlobalSidebarActive() {
@@ -420,7 +419,7 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
   } else if (_activeTab === "codex") {
     bodyEl.innerHTML = renderCodexTab(p, te, district);
     renderCallingCardCanvas(p);
-  } else if (_activeTab === "barter") bodyEl.innerHTML = renderBarterTab(p, te, district);
+  }
   renderHudTownPill();
   if (!isChallengeRunning() && _activeTab !== "arena") restoreModalFocus(prevFocusSel);
 }

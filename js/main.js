@@ -97,6 +97,11 @@ import {
   relocateDistrictBuilding,
   demolishDistrictBuilding,
   requestArchitectHint,
+  isMaterialUnlockedForBarter,
+  getBarterBuyPrice,
+  getBarterSwapRatio,
+  barterBuyMaterial,
+  barterSwapMaterials,
   RELOCATE_FEE_COINS,
   DEMOLISH_FEE_COINS,
   ARCHITECT_HINT_COINS,
@@ -5864,23 +5869,86 @@ function openBagModal(typed = "") {
   const fb = $("bagFeedback");
   const card = grid?.closest(".tt-modal-card");
   if (!card || card.parentElement === modal) modal.classList.remove("hidden");
+
+  const norm = String(typed || "").trim().toLowerCase();
+  const isSellMode = bagActionMode === "sell";
+  const isSwapMode = bagActionMode === "swap";
+  const isBuyMode = bagActionMode === "buy";
+  $("tabBagUse")?.classList.toggle("active", bagActionMode === "use");
+  $("tabBagSell")?.classList.toggle("active", isSellMode);
+  $("tabBagSwap")?.classList.toggle("active", isSwapMode);
+  $("tabBagBuy")?.classList.toggle("active", isBuyMode);
+
+  const PAGE_SIZE = window.innerWidth <= 640 ? 6 : 9;
+
+  if (isSwapMode || isBuyMode) {
+    const te = ensureTownEngineDefaults(profile);
+    const { district } = getActiveDistrictAndState(profile);
+    const mats = Array.isArray(district?.materials) ? district.materials : [];
+    const isAdmin = Boolean(profile?.isAdmin);
+    $("bagEnergyBanner").textContent = isSwapMode
+      ? `🔄 ${district?.districtName || "知識城鎮"}・免金幣換料｜同階 2→1・一升二 5→1・二降一 1→2`
+      : `🛒 ${district?.districtName || "知識城鎮"}・金幣補料（持有 ${profile.coins || 0} 🪙）｜打原料名稱購買`;
+    if ($("bagTypingInput")) {
+      $("bagTypingInput").placeholder = isSwapMode
+        ? "輸入：交出原料 > 換取原料（例：草地種子 > 純淨水源）"
+        : "打原料名稱補 1 份…";
+    }
+    const totalPages = Math.max(1, Math.ceil(mats.length / PAGE_SIZE));
+    if (bagPage >= totalPages) bagPage = totalPages - 1;
+    if (bagPage < 0) bagPage = 0;
+    const slice = mats.slice(bagPage * PAGE_SIZE, bagPage * PAGE_SIZE + PAGE_SIZE);
+    const slotsHtml = [];
+    for (let i = 0; i < PAGE_SIZE; i++) {
+      const m = slice[i];
+      if (!m) {
+        slotsHtml.push(`<div class="tt-bag-slot is-empty">空格</div>`);
+      } else {
+        const qty = te.materials?.[m.id] || 0;
+        const unlocked = isMaterialUnlockedForBarter(profile, district, m);
+        const price = getBarterBuyPrice(m);
+        const isMatch = norm && (m.name.toLowerCase().includes(norm) || norm.split(/[>→➔,\s/]+/).some((tok) => tok && m.name.toLowerCase().startsWith(tok.trim())));
+        const tagHtml = !unlocked
+          ? `<span class="tt-bag-tag is-seed">🔒 需運作二階工坊</span>`
+          : isBuyMode
+            ? `<span class="tt-bag-tag is-sell">${isAdmin ? "免費補料" : `🪙 ${price} / 份`}</span>`
+            : `<span class="tt-bag-tag is-buff">${m.tier === 1 ? "一階原料" : "二階產物"}</span>`;
+        slotsHtml.push(`
+          <div class="tt-bag-slot${isMatch ? " is-match" : ""}${unlocked ? "" : " is-empty"}" style="opacity:${unlocked ? 1 : 0.72};">
+            <span class="tt-bag-qty">×${qty}</span>
+            ${m.sprite ? `<img src="${escapeHtml(m.sprite)}" alt="${escapeHtml(m.name)}" style="width:42px;height:42px;object-fit:contain;margin:2px auto 4px;" />` : `<span class="tt-bag-emoji">🧱</span>`}
+            <div class="tt-bag-name">${escapeHtml(m.name)}</div>
+            ${tagHtml}
+            <div class="tt-bag-desc">${isSwapMode ? "輸入：交出 > 換取" : "打名稱買 1 份"}</div>
+          </div>
+        `);
+      }
+    }
+    grid.innerHTML = slotsHtml.join("");
+    if (pager && pageInfo) {
+      pager.classList.toggle("hidden", totalPages <= 1);
+      pageInfo.textContent = `第 ${bagPage + 1} / ${totalPages} 頁`;
+      if ($("btnBagPrev")) $("btnBagPrev").disabled = bagPage <= 0;
+      if ($("btnBagNext")) $("btnBagNext").disabled = bagPage >= totalPages - 1;
+    }
+    if (fb && !fb.dataset.keep) fb.textContent = "";
+    if (fb) delete fb.dataset.keep;
+    if (!isTouchDevice) setTimeout(() => $("bagTypingInput")?.focus(), 40);
+    return;
+  }
+
   $("bagEnergyBanner").textContent = `⚡ 目前能量：${profile.energy} / ${profile.maxEnergy}`;
   const ownedEntries = Object.entries(profile.inventory || {})
     .filter(([, qty]) => qty > 0)
     .map(([id, qty]) => ({ item: ALL_SHOP_ITEMS.find((x) => x.id === id), qty }))
     .filter((x) => Boolean(x.item));
 
-  const PAGE_SIZE = window.innerWidth <= 640 ? 6 : 9;
   const totalPages = Math.max(1, Math.ceil(ownedEntries.length / PAGE_SIZE));
   if (bagPage >= totalPages) bagPage = totalPages - 1;
   if (bagPage < 0) bagPage = 0;
   const start = bagPage * PAGE_SIZE;
   const slice = ownedEntries.slice(start, start + PAGE_SIZE);
 
-  const norm = String(typed || "").trim().toLowerCase();
-  const isSellMode = bagActionMode === "sell";
-  $("tabBagUse")?.classList.toggle("active", !isSellMode);
-  $("tabBagSell")?.classList.toggle("active", isSellMode);
   if ($("bagTypingInput")) {
     $("bagTypingInput").placeholder = isSellMode
       ? "打作物名稱賣出…"
@@ -5930,6 +5998,68 @@ async function handleBagTypingSubmit(rawValue) {
   const val = String(rawValue || "").trim();
   if (!val) return;
   const fb = $("bagFeedback");
+
+  // 打字換料模式（免金幣以物易物：交出原料 > 換取原料）
+  if (bagActionMode === "swap") {
+    const { district } = getActiveDistrictAndState(profile);
+    const mats = Array.isArray(district?.materials) ? district.materials : [];
+    const parts = val.split(/\s*(?:>|→|➔|->|換|,|，|\/)\s*/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length !== 2) {
+      fb.textContent = "請輸入格式：交出原料 > 換取原料（例如：草地種子 > 純淨水源）";
+      fb.classList.add("is-err"); fb.dataset.keep = "1";
+      return;
+    }
+    const giveDef = mats.find((m) => m.name === parts[0]);
+    const getDef = mats.find((m) => m.name === parts[1]);
+    if (!giveDef || !getDef) {
+      fb.textContent = `找不到「${!giveDef ? parts[0] : parts[1]}」，請打出完整原料名稱！`;
+      fb.classList.add("is-err"); fb.dataset.keep = "1";
+      return;
+    }
+    const res = barterSwapMaterials(profile, giveDef.id, getDef.id);
+    if (!res.ok) {
+      fb.textContent = res.error || "兌換失敗，請確認原料庫存與解鎖狀態";
+      fb.classList.add("is-err"); fb.dataset.keep = "1";
+      return;
+    }
+    await saveProfile(profile);
+    renderHud();
+    $("bagTypingInput").value = "";
+    const msg = `🔄 已用 ${res.giveQty}「${giveDef.name}」換得 ${res.getQty}「${getDef.name}」！`;
+    fb.textContent = msg; fb.classList.remove("is-err"); fb.dataset.keep = "1";
+    showToast(msg);
+    openBagModal("");
+    return;
+  }
+
+  // 打字補料模式（金幣救急購買 1 份原料）
+  if (bagActionMode === "buy") {
+    const { district } = getActiveDistrictAndState(profile);
+    const mats = Array.isArray(district?.materials) ? district.materials : [];
+    const mat = mats.find((m) => m.name === val);
+    if (!mat) {
+      fb.textContent = "找不到這個原料喔，請打出完整原料名稱！";
+      fb.classList.add("is-err"); fb.dataset.keep = "1";
+      return;
+    }
+    const res = barterBuyMaterial(profile, mat.id);
+    if (!res.ok) {
+      fb.textContent = res.error || "補料失敗，請確認金幣與解鎖狀態";
+      fb.classList.add("is-err"); fb.dataset.keep = "1";
+      return;
+    }
+    await saveProfile(profile);
+    renderHud();
+    $("bagTypingInput").value = "";
+    const msg = res.price > 0
+      ? `🛒 已補 1 份「${mat.name}」（-${res.price} 🪙）！`
+      : `🛒 管理員免費補 1 份「${mat.name}」！`;
+    fb.textContent = msg; fb.classList.remove("is-err"); fb.dataset.keep = "1";
+    showToast(msg);
+    openBagModal("");
+    return;
+  }
+
   const ownedEntries = Object.entries(profile.inventory || {})
     .filter(([, qty]) => qty > 0)
     .map(([id, qty]) => ({ item: ALL_SHOP_ITEMS.find((x) => x.id === id), qty }))
@@ -6883,7 +7013,7 @@ const GUIDE_STOPS = [
   {
     title: "📊 城鎮中心・全新雙欄總樞紐",
     tag: "核心功能",
-    desc: "左側「主要／世界／個人」一鍵切換：城鎮資訊、互動科技樹、3D 建設、世界地圖、商船活動、知識競技場、圖鑑名片、換料市集、任務、背包、衣櫥與日夜切換！",
+    desc: "左側「主要／世界／個人」一鍵切換：城鎮資訊、互動科技樹、3D 建設、世界地圖、商船活動、知識競技場、圖鑑名片、任務、背包（含打字使用／售出／換料／補料）與衣櫥！",
     cam: [0, 4.0, -4.0, 92],
     spotlight: "#btnOpenTownPlanner",
   },
@@ -7323,8 +7453,10 @@ function bindEvents() {
     onSubmit: (val) => handleBagTypingSubmit(val),
     onCancel: () => $("bagModal").classList.add("hidden"),
   });
-  $("tabBagUse")?.addEventListener("click", () => { bagActionMode = "use"; $("bagTypingInput").value = ""; openBagModal(""); });
-  $("tabBagSell")?.addEventListener("click", () => { bagActionMode = "sell"; $("bagTypingInput").value = ""; openBagModal(""); });
+  $("tabBagUse")?.addEventListener("click", () => { bagActionMode = "use"; bagPage = 0; $("bagTypingInput").value = ""; openBagModal(""); });
+  $("tabBagSell")?.addEventListener("click", () => { bagActionMode = "sell"; bagPage = 0; $("bagTypingInput").value = ""; openBagModal(""); });
+  $("tabBagSwap")?.addEventListener("click", () => { bagActionMode = "swap"; bagPage = 0; $("bagTypingInput").value = ""; openBagModal(""); });
+  $("tabBagBuy")?.addEventListener("click", () => { bagActionMode = "buy"; bagPage = 0; $("bagTypingInput").value = ""; openBagModal(""); });
 
   $("btnCloseFieldPlot")?.addEventListener("click", closeFieldPlotModal);
   const fieldImeBinding = attachImeSafeInput($("fieldTypingInput"), {
@@ -9029,36 +9161,92 @@ async function init() {
     const did = dist?.districtId || "plaza";
     const DESIGN_NOTES = {
       science_ecosystem_v1: {
-        design: "以「自然生態鏈＋潔淨能源」為核心設計：生產者（草地／花圃）養活初級消費者（牧場），濕地分解者淨化環境，高地與海岸最適合風力發電；遠離鐵匠工坊排煙才能拿到最高生態倍率！",
+        design: "以「自然生態鏈＋潔淨能源」為核心設計：生產者（草地／花圃）養活初級消費者（牧場），濕地分解者淨化環境，高地最適合風力發電；遠離鐵匠工坊排煙才能拿到最高生態倍率！",
         steps: [
           "1. 到主小鎮打字採集「草地種子、純淨水源、微風氣流、暖陽能量」（每日黃金前 3 局 2× 雙倍）",
-          "2. 進入「🏗️ 建設」把一階生產者與水源蓋在一起，啟動二階牧場／濕地／綠電工坊",
-          "3. 串連雙支線解鎖三階奇觀（生態巨蛋／方舟溫室），並開墾迷霧尋找高地與水晶礦脈",
+          "2. 進入「🏗️ 建設」把生產者與水源蓋在一起，啟動二階牧場／濕地／綠電工坊",
+          "3. 串連雙支線解鎖三階奇觀（未來生態巨蛋／生命方舟溫室），開墾迷霧尋找高地與水晶礦脈",
         ],
+        box3Label: "🌿 生態鎮地形加成",
+        box3Items: [
+          "💎 水晶礦脈：蓋在上面稅收 +25%",
+          "⛰️ 高地台地：風力發電最佳選址加成",
+          "🌊 清澈溪流：不可蓋樓，提供鄰格水源與水力磨坊動力",
+          "🌿 肥沃平地：一般可建空地，適合農牧與草地",
+        ],
+        box4Label: "🧭 生態鎮操作",
+        box4Items: [
+          "滑鼠移到建築卡片或 3D 格子直接看相鄰生態規則；科技樹節點點「?」看解鎖條件",
+          "點「🏗️ 建設」可選空地購買、拖曳搬遷、升星、旋轉或拆除，外圍可自費擺景物（上限 60 件）",
+          "缺乏原料時可開「🎒 背包」用打字「換料／補料」",
+        ],
+        footer: "🌿 本鎮重點：清溪鄰格＋遠離排煙，打造高永續倍率生態鏈！",
       },
       english_harbor_v1: {
-        design: "以「S-V-O 英文句型商店街」為核心設計：將主詞（S）、動詞（V）、受詞（O）依序並排，啟動 S-V-O 黃金商店街加成並印製雙語菜單與貿易證書，體驗用句型結構創造商業繁榮！",
+        design: "以「S-V-O 英文句型商店街」為核心設計：將主詞（S）、動詞（V）、受詞（O）依序並排，啟動 S-V-O 黃金商店街加成並印製雙語菜單與貿易證書，用句型結構創造商業繁榮！",
         steps: [
-          "1. 到主小鎮商店或「📚 競技場」打英文短句，收集主詞／動詞／受詞字卡與海風香料",
-          "2. 進入「🏗️ 建設」依 S → V → O 順序排列攤位，相鄰海港水道可啟動碼頭貿易",
-          "3. 升級星等與解鎖三階國際港奇觀，讓稅收總倍率一路往上疊加",
+          "1. 到主小鎮或「📚 競技場」練習英文短句，收集主詞／動詞／受詞字卡與海風香料",
+          "2. 進入「🏗️ 建設」依 S → V → O 順序排列攤位與店舖，相鄰海港水道可啟動碼頭貿易",
+          "3. 升級星等並解鎖三階「國際語文大港」奇觀，讓港口稅收倍率層層疊加",
         ],
+        box3Label: "⚓ 商業港地形加成",
+        box3Items: [
+          "🏖️ 海岸灣：觀光繁榮度 +20%",
+          "💎 水晶礦脈：蓋在上面稅收 +25%",
+          "🌊 港灣水道：鄰近可啟動貿易木碼頭與海港加成",
+          "🧱 港島石坪：適合排列 S-V-O 商店街與咖啡館",
+        ],
+        box4Label: "🧭 商業港操作",
+        box4Items: [
+          "滑鼠移到建築卡片或 3D 格子確認 S／V／O 語序連線規則；科技樹節點點「?」看條件",
+          "點「🏗️ 建設」可選空地購買、拖曳搬遷、升星、旋轉或拆除，外圍可自費擺景物（上限 60 件）",
+          "缺乏字卡原料時可開「🎒 背包」用打字「換料／補料」",
+        ],
+        footer: "⚓ 本鎮重點：主詞 → 動詞 → 受詞並排連線，啟動雙倍商業繁榮！",
       },
       math_geometry_v1: {
-        design: "以「幾何面積周長＋分數供水配平」為核心設計：方磚建築組合成緊湊矩形才能省下周長並提升效率；分數水管（1/2、1/4）需精準配平總流量，透過空間邏輯打造高效率幾何新城！",
+        design: "以「幾何面積周長＋分數供水配平」為核心設計：方磚建築組成緊湊矩形才能省下周長並提升效率；分數水管（1/2、1/4）需精準配平總流量，透過空間邏輯打造高效率幾何新城！",
         steps: [
-          "1. 到主小鎮或「📚 競技場」練習數學概念收集單位方磚、分數管線等原料",
-          "2. 進入「🏗️ 建設」對照外框 A–I × 1–6 座標規劃，善用 3D 因果光帶檢查相鄰加成",
-          "3. 善用水晶礦脈（稅收 +25%）與黃金螺旋灣（繁榮 +20%），衝刺三階幾何奇觀",
+          "1. 到主小鎮或「📚 競技場」練習數學收集單位方磚、分數管線等學科原料",
+          "2. 進入「🏗️ 建設」對照外框 A–I × 1–6 座標緊湊排列，善用 3D 光帶檢查鄰接條件",
+          "3. 善用黃金螺旋灣與水晶礦脈加成，解鎖三階「黃金幾何聖殿」奇觀",
         ],
+        box3Label: "📐 幾何城地形加成",
+        box3Items: [
+          "💎 水晶礦脈：蓋在上面稅收 +25%",
+          "🌊 黃金螺旋灣：觀光繁榮度 +20%",
+          "🏛️ 基準座標台：外框附 A–I × 1–6 座標輔助定位",
+          "🔗 分數配平：1/2、1/4 導水管與配平水塔連動",
+        ],
+        box4Label: "🧭 幾何城操作",
+        box4Items: [
+          "滑鼠停在 3D 格子直接看座標與加成；科技樹節點點「?」看解鎖規則",
+          "點「🏗️ 建設」可選空地購買、拖曳搬遷、升星、旋轉或拆除，外圍可自費擺景物（上限 60 件）",
+          "缺乏幾何原料時可開「🎒 背包」用打字「換料／補料」",
+        ],
+        footer: "📐 本鎮重點：座標緊湊排佈＋分數流量配平，衝刺幾何極致稅率！",
       },
       plaza: {
-        design: "主小鎮廣場是日常打字冒險的基地：包含市政廳、麵包店、書局、郵局、農田與車站，也能搭火車拜訪同學小鎮或幫同學種田！",
+        design: "紙雕主小鎮是您日常打字冒險與社交的大本營！這裡沒有地形格子加成限制，而是以自由散步探索為主，靠互動賺取金幣、經驗與學科原料，再前往三大知識城鎮建設發展。",
         steps: [
-          "1. 使用 WASD／方向鍵（或手機搖桿）散步，走近建築按 Enter 互動與打字採集原料",
-          "2. 點螢幕左右兩側的「‹ / ›」按鈕切換至三大 9×6 知識城鎮（生態鎮、英語港、數學城）",
-          "3. 從「📊 城鎮中心」掌握全鎮統計圖表、資源樹狀圖、科技樹、商船活動與競技場",
+          "1. 使用 WASD／方向鍵（或手機搖桿）在廣場散步，走近建築或攤位按 Enter 打字互動",
+          "2. 農田播種、澆水與收成，也能搭火車拜訪同學小鎮、幫同學照顧農田",
+          "3. 點螢幕左右兩側的「‹ / ›」前往生態鎮、英語港、數學城，用賺來的原料建設領稅金",
         ],
+        box3Label: "🏛️ 主小鎮設施速覽",
+        box3Items: [
+          "🏛️ 市政廳：領取每日委託任務、兌換獎勵",
+          "📚 書局／🍞 麵包店：打字買學科書與補能量餐點",
+          "📮 郵局／🚂 火車站：寫信給同學、搭車拜訪參觀",
+          "🌾 農田／☕ 咖啡廳：種作物賺金幣與互動聊天",
+        ],
+        box4Label: "🧭 主小鎮快捷操作",
+        box4Items: [
+          "點「🏗️ 建設」擺放廣場建築與裝飾景物（支援拖曳與旋轉）",
+          "點「🎒 背包」用打字使用道具、賣作物、換料或補料",
+          "右上角時段圖示可一鍵切換晨／午／夕／夜與即時天色",
+        ],
+        footer: "✨ 每天前 3 局打字享 2× 雙倍學科原料採集！（主鎮無地形格子限制）",
       },
     };
     const info = DESIGN_NOTES[did] || DESIGN_NOTES.plaza;
@@ -9069,15 +9257,15 @@ async function init() {
       badge: isV ? "參觀模式" : (did === "plaza" ? "主基地" : "9×6 知識城鎮"),
       sections: isV
         ? [
-            { label: "👀 參觀操作", items: ["點選 3D 地塊或走近建築查看同學的稅收與配置", "點螢幕左右兩側「‹ / ›」切換同學其他已開拓城鎮", "回到主小鎮可幫同學澆水、放種子（不能收成）"] },
+            { label: "👀 參觀操作", items: ["點選 3D 地塊或走近建築查看同學的配置與稅收", "點螢幕左右兩側「‹ / ›」切換同學其他已開拓城鎮", "回到主小鎮可幫同學澆水、放種子（不能收成）"] },
           ]
         : [
             { label: "🎨 城鎮設計理念", text: info.design },
             { label: "🎮 核心玩法步驟", items: info.steps },
-            { label: "💎 地形加成速覽", items: ["💎 水晶礦脈：蓋在上面稅收 +25%", "🏖️ 海岸灣：觀光繁榮度 +20%", "⛰️ 高地台地：風電／觀測最佳選址", "🌊 清澈溪流：不可蓋樓，提供鄰格水源與水力"] },
-            { label: "🧭 快捷操作", items: ["滑鼠移到卡片、原料或 3D 格子直接看說明；科技樹節點請點「?」看規則", "左右兩側「‹ / ›」按鈕隨時切換四座城鎮", "點「🏗️ 建設」可點選／拖曳搬遷、升星、旋轉或拆除建築；外圍空地也能自費擺景物裝飾（每人最多 60 件，刪除退 50%）"] },
+            { label: info.box3Label, items: info.box3Items },
+            { label: info.box4Label, items: info.box4Items },
           ],
-      footer: dist?.districtSubtitle ? `✨ 本鎮主題：${dist.districtSubtitle}` : "✨ 每天前 3 局打字享 2× 雙倍學科原料採集！",
+      footer: info.footer,
     };
   });
   const closeWhatsNew = () => {
