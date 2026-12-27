@@ -1166,48 +1166,91 @@
         }
         return false;
       };
-      // 採樣外圍谷地與河岸草叢（自然分群）
-      const tuftTarget = 380;
+      // 採樣外圍谷地與河岸草叢（自然分群，低矮柔和融入草坡）
+      const tuftTarget = 680;
       let attempts = 0;
-      while (positions.length < tuftTarget && attempts < 4000) {
+      const patchCenters = [];
+      for (let i = 0; i < 42; i++) {
+        const px = (mRng() - 0.5) * 176;
+        const pz = (mRng() - 0.5) * 116;
+        if (pz < -54 || pz > 62 || Math.abs(px) > 92) continue;
+        if (isRoadOrRiver(px, pz)) continue;
+        patchCenters.push({ x: px, z: pz });
+      }
+      while (positions.length < tuftTarget && attempts < 6000) {
         attempts++;
-        const x = (mRng() - 0.5) * 188;
-        const z = (mRng() - 0.5) * 124;
+        let x, z;
+        if (patchCenters.length > 0 && mRng() < 0.72) {
+          const pc = patchCenters[Math.floor(mRng() * patchCenters.length)];
+          const a = mRng() * Math.PI * 2;
+          const dist = Math.sqrt(mRng()) * 5.8;
+          x = pc.x + Math.cos(a) * dist;
+          z = pc.z + Math.sin(a) * dist;
+        } else {
+          x = (mRng() - 0.5) * 188;
+          z = (mRng() - 0.5) * 124;
+        }
         if (z < -56 || z > 66 || Math.abs(x) > 96) continue;
         if (isRoadOrRiver(x, z)) continue;
-        const sc = 0.72 + mRng() * 0.85;
+        const sc = 0.70 + mRng() * 0.62;
         const yaw = mRng() * Math.PI * 2;
         positions.push({ x, z, sc, yaw });
-        if (mRng() < 0.28) {
-          flowerPositions.push({ x: x + (mRng() - 0.5) * 0.9, z: z + (mRng() - 0.5) * 0.9, sc: 0.7 + mRng() * 0.7, yaw: mRng() * Math.PI * 2 });
+        if (mRng() < 0.22) {
+          flowerPositions.push({ x: x + (mRng() - 0.5) * 0.55, z: z + (mRng() - 0.5) * 0.55, sc: 0.68 + mRng() * 0.45, yaw: mRng() * Math.PI * 2 });
         }
       }
       if (positions.length > 0) {
-        // 3 片交叉立體摺紙草葉合併成單一 BufferGeometry
+        // 7 片由根部向外放射彎曲的纖細柔草葉（絕非尖錐小樹！）
         const verts = [];
-        for (let b = 0; b < 3; b++) {
-          const ang = (b * Math.PI) / 3;
-          const dx = Math.cos(ang) * 0.42, dz = Math.sin(ang) * 0.42;
-          const h = 0.82 + (b === 1 ? 0.24 : 0);
+        const bladeCount = 7;
+        for (let b = 0; b < bladeCount; b++) {
+          const ang = (b / bladeCount) * Math.PI * 2 + (b % 2) * 0.22;
+          const dirX = Math.cos(ang), dirZ = Math.sin(ang);
+          const tanX = -dirZ, tanZ = dirX;
+          const h = 0.34 + (b % 3) * 0.11;
+          const reach = 0.28 + (b % 2) * 0.14;
+          const rootOff = 0.04;
+          const hwBase = 0.048;
+          const hwMid = 0.032;
+          const rX = dirX * rootOff, rZ = dirZ * rootOff;
+          const mX = dirX * (rootOff + reach * 0.46), mZ = dirZ * (rootOff + reach * 0.46);
+          const tX = dirX * (rootOff + reach), tZ = dirZ * (rootOff + reach);
+          const yMid = h * 0.58;
+          const yTip = h;
+          // 下段四邊形（兩三角）
           verts.push(
-            -dx, 0, -dz,  dx, 0, dz,  dx * 0.18, h, -dz * 0.18,
-            -dx * 0.75, 0, -dz * 0.75,  dx * 0.22, h * 0.86, dz * 0.22,  -dx * 0.45, h * 0.65, -dz * 0.45
+            rX - tanX * hwBase, 0, rZ - tanZ * hwBase,
+            rX + tanX * hwBase, 0, rZ + tanZ * hwBase,
+            mX + tanX * hwMid, yMid, mZ + tanZ * hwMid,
+            rX - tanX * hwBase, 0, rZ - tanZ * hwBase,
+            mX + tanX * hwMid, yMid, mZ + tanZ * hwMid,
+            mX - tanX * hwMid, yMid, mZ - tanZ * hwMid
+          );
+          // 上段收尖彎葉
+          verts.push(
+            mX - tanX * hwMid, yMid, mZ - tanZ * hwMid,
+            mX + tanX * hwMid, yMid, mZ + tanZ * hwMid,
+            tX, yTip, tZ
           );
         }
         const tuftGeo = new THREE.BufferGeometry();
         tuftGeo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-        tuftGeo.computeVertexNormals();
+        // AAA 草地秘訣：將草葉法線全數朝上，受光與草坡完全無縫融合，零黑面！
+        const upNormals = [];
+        for (let vi = 0; vi < verts.length; vi += 3) upNormals.push(0, 1, 0);
+        tuftGeo.setAttribute("normal", new THREE.Float32BufferAttribute(upNormals, 3));
         const tuftMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
         const tuftMesh = new THREE.InstancedMesh(tuftGeo, tuftMat, positions.length);
         tuftMesh.receiveShadow = true;
         const dummy = new THREE.Object3D();
+        // 明度貼合 AoE4 草坡（不再發黑像暗松針）
         const grassPalette = theme.sceneryStyle === "geometry"
-          ? ["#5f7240", "#73884d", "#84985a", "#4e6234", "#919e62"]
-          : ["#4b6b33", "#5d803e", "#719449", "#3f5d2b", "#84a456"];
+          ? ["#72884c", "#7e9454", "#8ca05e", "#677c44", "#96a866"]
+          : ["#61803f", "#6e8e48", "#7d9c52", "#59763a", "#8ba65b"];
         positions.forEach((p, idx) => {
-          dummy.position.set(p.x, 0.02, p.z);
+          dummy.position.set(p.x, 0.01, p.z);
           dummy.rotation.set(0, p.yaw, 0);
-          dummy.scale.set(p.sc, p.sc * (0.88 + (idx % 3) * 0.14), p.sc);
+          dummy.scale.set(p.sc, p.sc * (0.85 + (idx % 3) * 0.14), p.sc);
           dummy.updateMatrix();
           tuftMesh.setMatrixAt(idx, dummy.matrix);
           tuftMesh.setColorAt(idx, new THREE.Color(grassPalette[idx % grassPalette.length]));
@@ -1217,25 +1260,36 @@
         group.add(tuftMesh);
       }
       if (flowerPositions.length > 0) {
-        // 小巧立體五瓣紙雕小花頭（立於草叢上方 y=0.62）
-        const flGeo = new THREE.CylinderGeometry(0.24, 0.12, 0.12, 6);
+        // 接地纖細綠花莖 ＋ 低矮柔和紙雕小花頭（絕不浮空）
+        const stemGeo = new THREE.CylinderGeometry(0.022, 0.028, 0.42, 4);
+        const stemMat = new THREE.MeshLambertMaterial({ color: "#688944" });
+        const stemMesh = new THREE.InstancedMesh(stemGeo, stemMat, flowerPositions.length);
+        const flGeo = new THREE.CylinderGeometry(0.16, 0.08, 0.06, 6);
         const flMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
         const flMesh = new THREE.InstancedMesh(flGeo, flMat, flowerPositions.length);
         const dummy = new THREE.Object3D();
         const flPalette = theme.sceneryStyle === "geometry"
           ? ["#f7f0dc", "#f0cc5c", "#e8d29c", "#d8e6f0"]
-          : ["#fff9e8", "#f4cf58", "#ec968e", "#a9c8ec", "#f0b254"];
+          : ["#fff8e6", "#f4cf58", "#ec9a92", "#b4ceee", "#f2b85c"];
         flowerPositions.forEach((p, idx) => {
-          dummy.position.set(p.x, 0.56 * p.sc, p.z);
-          dummy.rotation.set((idx % 2 ? 0.18 : -0.14), p.yaw, (idx % 3 - 1) * 0.12);
+          const h = 0.42 * p.sc;
+          dummy.position.set(p.x, h * 0.5, p.z);
+          dummy.rotation.set(0, p.yaw, 0);
+          dummy.scale.set(p.sc, p.sc, p.sc);
+          dummy.updateMatrix();
+          stemMesh.setMatrixAt(idx, dummy.matrix);
+
+          dummy.position.set(p.x, h + 0.02, p.z);
+          dummy.rotation.set((idx % 2 ? 0.22 : -0.16), p.yaw, (idx % 3 - 1) * 0.14);
           dummy.scale.setScalar(p.sc);
           dummy.updateMatrix();
           flMesh.setMatrixAt(idx, dummy.matrix);
           flMesh.setColorAt(idx, new THREE.Color(flPalette[idx % flPalette.length]));
         });
+        stemMesh.instanceMatrix.needsUpdate = true;
         flMesh.instanceMatrix.needsUpdate = true;
         if (flMesh.instanceColor) flMesh.instanceColor.needsUpdate = true;
-        group.add(flMesh);
+        group.add(stemMesh, flMesh);
       }
     }
 
