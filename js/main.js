@@ -2937,9 +2937,12 @@ function startMarkerProjectionLoop() {
         continue;
       }
       // 依各棟建築個別偏移，讓每個店主都精準貼在自己的店旁邊不跑位
+      const liveLm = plaza.getLandmarkWorldPos?.(lm.key);
+      const baseX = liveLm && Number.isFinite(liveLm.x) ? liveLm.x : lm.coords.x;
+      const baseZ = liveLm && Number.isFinite(liveLm.z) ? liveLm.z : lm.coords.z;
       const ox = lm.coords.dx ?? 3.8;
       const oy = lm.coords.dy ?? 0;
-      const p = plaza.projectWorldToScreen(lm.coords.x + ox, Math.max(3.6, (lm.coords.roofY || 6.2) - 1.2 + oy), lm.coords.z);
+      const p = plaza.projectWorldToScreen(baseX + ox, Math.max(3.6, (lm.coords.roofY || 6.2) - 1.2 + oy), baseZ);
       if (!p.visible || p.x < -80 || p.x > window.innerWidth + 80 || p.y < -80 || p.y > window.innerHeight + 80) {
         if (el._vis !== 0) { el.style.opacity = "0"; el._vis = 0; }
         continue;
@@ -3434,7 +3437,7 @@ function updateProximity() {
     syncTouchControls();
     return;
   }
-  const hit = pos ? resolveLandmarkByPos(pos.x, pos.z) : null;
+  const hit = pos ? resolveLandmarkByPos(pos.x, pos.z, (k) => plaza?.getLandmarkWorldPos?.(k)) : null;
   nearestZone = hit;
   nearestFarmPlot = (!hit && pos) ? resolveFarmPlotByPos(pos.x, pos.z) : null;
   nearestRentProp = (!hit && !nearestFarmPlot && pos) ? resolveRentPropByPos(pos.x, pos.z) : null;

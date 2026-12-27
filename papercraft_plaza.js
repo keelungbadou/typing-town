@@ -16449,6 +16449,24 @@
       return district3d.worldToTile(myDoll.root.position.x, myDoll.root.position.z);
     };
 
+    const LANDMARK_PROP_ID_MAP = {
+      townhall: "def_townhall",
+      bookshop: "def_bookshop",
+      bakery: "def_bakery",
+      postoffice: "def_postoffice",
+      market: "def_stall_1",
+      gazebo: "def_gazebo",
+      farm: "def_windmill",
+      fountain: "def_fountain",
+      theater: "def_theater",
+    };
+    const getLandmarkWorldPos = (key) => {
+      const pid = LANDMARK_PROP_ID_MAP[key];
+      if (!pid) return null;
+      const rec = editableProps.get(pid);
+      if (!rec) return null;
+      return { x: Number(rec.x), z: Number(rec.z), scale: Number(rec.scale || 1) };
+    };
     const setDistrictSceneryEdits = (districtId, edits) => {
       district3d?.setDistrictSceneryEdits?.(districtId, edits);
       wake();
@@ -16460,7 +16478,7 @@
       getCurrentPerfConfig, applyCustomPerfConfig,
       // Typing Town Game Mode API
       setPlayerMoveInput, setPlayerMoveLock, setGameCameraFollow,
-      getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos,
+      getPlayerPos, getZoneBounds, findNearestZone, teleportPlayerToZone, teleportPlayerToPos, getLandmarkWorldPos,
       projectWorldToScreen, setPlayerSpeech, setNpcSpeechByZone, triggerPlayerEmote,
       getPropCatalogList, buyAndPlacePropNearPlayer, removeRandomUserProp, setFarmPlotsVisual,
       setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera, resolveGodzilla, skipGodzillaToTyping, resolveRiverFall,

@@ -813,11 +813,15 @@ export function buildDailyQuests(tier = 1, opts = {}) {
   ];
 }
 
-export function resolveLandmarkByPos(px, pz) {
+export function resolveLandmarkByPos(px, pz, livePosFn = null) {
   let best = null;
   for (const lm of TOWN_LANDMARKS) {
-    const dist = Math.hypot(px - lm.coords.x, pz - lm.coords.z);
-    if (dist <= lm.coords.r && (!best || dist < best.dist)) {
+    const live = typeof livePosFn === "function" ? livePosFn(lm.key) : null;
+    const lx = live && Number.isFinite(live.x) ? live.x : lm.coords.x;
+    const lz = live && Number.isFinite(live.z) ? live.z : lm.coords.z;
+    const rad = live && Number.isFinite(live.scale) ? lm.coords.r * Math.max(0.75, Math.min(1.6, live.scale)) : lm.coords.r;
+    const dist = Math.hypot(px - lx, pz - lz);
+    if (dist <= rad && (!best || dist < best.dist)) {
       best = { landmark: lm, dist };
     }
   }
