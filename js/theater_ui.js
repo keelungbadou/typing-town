@@ -347,7 +347,7 @@ registerRichTip("th_play_cur", {
       { label: "留意重點", tone: "warn", items: ["關閉視窗前別忘了先儲存，才不會弄丟心血！"] },
     ],
   });
-  registerRichTip("th_mute", { icon: "🔊", title: "切換音效", sections: [{ label: "說明", text: "開啟或靜音劇場的過門鼓點、笑聲、紙花與轉場音效。" }] });
+  registerRichTip("th_mute", { icon: "🔊", title: "切換音效", sections: [{ label: "說明", text: "開啟或靜音劇場音效（含 40 種擬聲詞與環境聲、動作、轉場與掌聲）。" }] });
   registerRichTip("th_orig_star", {
     icon: "✨", title: "原創星", badge: "售票加成",
     sections: [

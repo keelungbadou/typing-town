@@ -943,6 +943,17 @@ export function createTheaterStage(hostEl, {
       later(() => runAction(act), ms);
     }
 
+    // 擬聲詞／環境聲音自動配音：依文章出現先後順序均勻穿插於演出期間（最多 4 種、零吵雜重疊！）
+    const cueSourceText = [scene.text || "", ...sortedActions.filter((a) => a.text).map((a) => a.text)].join(" ");
+    const soundCues = theaterAudio.findSoundCues(cueSourceText);
+    if (soundCues.length) {
+      const span = Math.max(1200, endActionMs - 700);
+      soundCues.forEach((cid, i) => {
+        const atMs = Math.round(480 + (span * i) / Math.max(1, soundCues.length));
+        later(() => theaterAudio.playSoundCue(cid), atMs);
+      });
+    }
+
     later(() => {
       applyCamera({ x: 0, zoom: 1 });
       root.classList.remove("fx-spot-track");
