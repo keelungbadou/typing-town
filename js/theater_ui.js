@@ -30,6 +30,7 @@ import {
 import { createTheaterStage } from "./theater_stage.js";
 import { theaterAudio } from "./theater_audio.js";
 import { attachImeSafeInput } from "./typing_engine.js";
+import { initRichTooltip, registerRichTip, setDynamicRichTip, hideRichTooltip } from "./rich_tooltip.js";
 
 export { renderActorPortraitHtml };
 
@@ -185,7 +186,197 @@ function onDocVisChange() {
   }
 }
 
+let _demoMenuEl = null;
+
+function closeDemoMenu() {
+  if (_demoMenuEl) _demoMenuEl.classList.add("hidden");
+}
+
+function toggleDemoMenu(anchorBtn) {
+  if (!anchorBtn) return;
+  if (!_demoMenuEl || !_demoMenuEl.isConnected) {
+    _demoMenuEl = document.createElement("div");
+    _demoMenuEl.id = "thDemoMenu";
+    _demoMenuEl.className = "tt-th-demo-menu hidden";
+    _demoMenuEl.setAttribute("role", "menu");
+    _demoMenuEl.setAttribute("aria-label", "挑選示範或接寫劇本");
+    document.body.appendChild(_demoMenuEl);
+    _demoMenuEl.addEventListener("click", (ev) => {
+      if (ev.target.closest("[data-th-demo-close]")) { closeDemoMenu(); return; }
+      const playBtn = ev.target.closest("[data-th-demo-play]");
+      if (playBtn) {
+        const d = THEATER_DEMO_SCRIPTS.find((x) => x.id === playBtn.dataset.thDemoPlay);
+        closeDemoMenu();
+        if (d) runDemoPlayback(d);
+        return;
+      }
+      const loadBtn = ev.target.closest("[data-th-demo-load]");
+      if (loadBtn) {
+        const demo = THEATER_DEMO_SCRIPTS.find((x) => x.id === loadBtn.dataset.thDemoLoad);
+        closeDemoMenu();
+        if (demo) {
+          cancelInFlightCoach();
+          const isStarter = demo.scriptKind === "starter";
+          _draft = createEmptyScript({ title: isStarter ? `${demo.title}（我的續寫）` : `${demo.title}（練習）`, backdropId: demo.backdropId, lang: demo.lang || "zh" });
+          _draft.castIds = [...demo.castIds];
+          _draft.scenes = demo.scenes.map((s, si) => ({
+            ...s,
+            usedSample: isStarter ? (si === 0) : true,
+            actions: [...(s.actions || [])],
+            coachResult: null,
+            coachDirty: false,
+          }));
+          _activeSceneIdx = isStarter && _draft.scenes.length > 1 ? 1 : 0;
+          _leftTab = "script";
+          _sampleOpen = false;
+          _activeTab = "studio";
+          _statusText = isStarter
+            ? `✍️ ${demo.starterHint || "開頭已經鋪好笑點，在第 2 幕自由接寫爆笑結局吧！"}`
+            : `👀 已另存為練習草稿「${_draft.title}」，可點各幕分鏡學習節奏！`;
+          render();
+        }
+      }
+    });
+    document.addEventListener("pointerdown", (ev) => {
+      if (!_demoMenuEl || _demoMenuEl.classList.contains("hidden")) return;
+      if (!ev.target.closest?.("#thDemoMenu") && !ev.target.closest?.("[data-th-play='demo']")) closeDemoMenu();
+    });
+  }
+  if (!_demoMenuEl.classList.contains("hidden")) {
+    closeDemoMenu();
+    return;
+  }
+  hideRichTooltip();
+  const complete = THEATER_DEMO_SCRIPTS.filter((d) => d.scriptKind !== "starter");
+  const starters = THEATER_DEMO_SCRIPTS.filter((d) => d.scriptKind === "starter");
+  const rowHtml = (d, isStarter) => `
+    <div class="tt-th-demo-row">
+      <div class="tt-th-demo-info">
+        <strong>${d.lang === "en" ? "🇬🇧 " : ""}${esc(d.title)}</strong>
+        <small>${esc(d.authorName || "")} · ${d.scenes.length} 幕 · ${isStarter ? "保留第 2 幕原創星" : "完整示範"}</small>
+      </div>
+      <div class="tt-th-demo-acts">
+        <button type="button" data-th-demo-play="${esc(d.id)}">▶ 播放</button>
+        <button type="button" class="is-main" data-th-demo-load="${esc(d.id)}">${isStarter ? "✍️ 接寫" : "👀 載入"}</button>
+      </div>
+    </div>
+  `;
+  _demoMenuEl.innerHTML = `
+    <div class="tt-th-demo-head">
+      <span>🌟 挑選示範／接寫劇本</span>
+      <button type="button" class="tt-rt-close" data-th-demo-close aria-label="關閉清單">✕</button>
+    </div>
+    <div class="tt-th-demo-sec">🤣 完整搞笑範例（${complete.length}）</div>
+    ${complete.map((d) => rowHtml(d, false)).join("")}
+    <div class="tt-th-demo-sec is-starter">✍️ 接寫挑戰（${starters.length}）</div>
+    ${starters.map((d) => rowHtml(d, true)).join("")}
+  `;
+  _demoMenuEl.classList.remove("hidden");
+  const aRect = anchorBtn.getBoundingClientRect();
+  const pRect = _demoMenuEl.getBoundingClientRect();
+  const margin = 12;
+  const left = Math.max(margin, Math.min(window.innerWidth - pRect.width - margin, aRect.left + aRect.width / 2 - pRect.width / 2));
+  const fitBelow = aRect.bottom + 8 + pRect.height <= window.innerHeight - margin;
+  const top = fitBelow ? aRect.bottom + 8 : Math.max(margin, aRect.top - pRect.height - 8);
+  _demoMenuEl.style.left = `${Math.round(left)}px`;
+  _demoMenuEl.style.top = `${Math.round(top)}px`;
+}
+
+let _theaterTipsReady = false;
+function ensureTheaterRichTips() {
+  initRichTooltip();
+  if (_theaterTipsReady) return;
+  _theaterTipsReady = true;
+  registerRichTip("th_title", {
+    icon: "🎭", title: "紙雕大劇場", badge: "創作＋寫作",
+    sections: [
+      { label: "怎麼玩？", items: ["選角色、換背景、擺道具與衣櫥配件", "在左側寫下劇情，按「指導彩排」拉開紅幕演出"] },
+      { label: "留意重點", tone: "gold", items: ["善用修辭與句型會觸發聚光燈、紙花與特效！"] },
+    ],
+  });
+  registerRichTip("th_coach_play", {
+    icon: "✨", title: "指導彩排", badge: "核心按鈕",
+    sections: [
+      { label: "按下後會做什麼", items: ["閱讀你寫的句子，幫角色編排動作與對白", "立刻拉開紅幕，把整幕演出給你看！"] },
+      { label: "留意重點", tone: "warn", items: ["改寫文字後按鈕會出現橘點「待更新」，記得再按一次重新排戲！"] },
+    ],
+  });
+  registerRichTip("th_play_cur", { icon: "▶", title: "預演本幕", sections: [{ label: "說明", text: "直接重播目前這一幕已排好的動作與對白，不重新花時間指導。" }] });
+  registerRichTip("th_play_all", { icon: "🎬", title: "連播全劇", sections: [{ label: "說明", text: "從第 1 幕一口氣連播到最後一幕，檢查整齣戲的節奏與笑點！" }] });
+  registerRichTip("th_play_demo", {
+    icon: "🌟", title: "挑選示範／接寫劇本", badge: "7 部範例",
+    sections: [
+      { label: "包含內容", items: ["4 部完整搞笑範例（中／英文）", "3 部留白接寫挑戰（開頭鋪梗、你寫結局）"] },
+      { label: "留意重點", tone: "gold", items: ["點擊會打開清單讓你手動挑選「播放」或「載入編輯／接寫」。"] },
+    ],
+  });
+  registerRichTip("th_stop", { icon: "⏹", title: "停止演出", sections: [{ label: "說明", text: "中斷播放並把舞台恢復成編輯狀態。" }] });
+  registerRichTip("th_save", {
+    icon: "💾", title: "儲存草稿",
+    sections: [
+      { label: "說明", text: "將劇本、角色、背景與擺放的道具位置／大小／層級存到雲端。" },
+      { label: "留意重點", tone: "warn", items: ["關閉視窗前別忘了先儲存，才不會弄丟心血！"] },
+    ],
+  });
+  registerRichTip("th_mute", { icon: "🔊", title: "切換音效", sections: [{ label: "說明", text: "開啟或靜音劇場的過門鼓點、笑聲、紙花與轉場音效。" }] });
+  registerRichTip("th_orig_star", {
+    icon: "✨", title: "原創星", badge: "售票加成",
+    sections: [
+      { label: "獲得條件", tone: "ok", items: ["本幕「沒看過示範句」", "且演出等級達到 🥈 生動演出 或 🥇 大師聚光"] },
+      { label: "留意重點", tone: "gold", items: ["有原創星的劇本在「熱映」上架後，才可以設定金幣門票喔！"] },
+    ],
+  });
+  registerRichTip("th_dirty", { icon: "●", title: "內容已修改", sections: [{ label: "留意重點", tone: "warn", text: "文字已更動，記得再按一次「指導彩排」才會更新舞台動作與評等。" }] });
+  registerRichTip("th_sample", {
+    icon: "👀", title: "看一句示範",
+    sections: [
+      { label: "說明", text: "卡關時可以偷看一句改寫示範找靈感。" },
+      { label: "留意重點", tone: "warn", items: ["參考示範不會扣分，但「這一幕」將不會計入 ✨ 原創星喔！"] },
+    ],
+  });
+  registerRichTip("th_add_scene", { icon: "＋", title: "新增一幕", sections: [{ label: "說明", text: `最多可建立 ${THEATER_ECONOMY.maxScenes} 幕，建議起、承、轉、合分開寫更有節奏！` }] });
+  registerRichTip("th_del_scene", { icon: "🗑", title: "刪除此幕", sections: [{ label: "留意重點", tone: "warn", text: "至少會保留 1 幕，刪除前請確認文字是否還需要。" }] });
+  registerRichTip("th_live_meta", {
+    icon: "📊", title: "本幕偵測統計",
+    sections: [{ label: "圖示意思", items: ["🎬 動作指令拍數", "✨ 修辭法數量", "🧩 核心句型數量"] }],
+  });
+  registerRichTip("th_lang_zh", { icon: "中", title: "中文劇本", sections: [{ label: "說明", text: "偵測中文修辭法（譬喻、擬人、誇飾…）與核心句型。" }] });
+  registerRichTip("th_lang_en", { icon: "EN", title: "英文短劇", sections: [{ label: "說明", text: "偵測問候、情緒、-ing 動作與禮貌請求等英文句型！" }] });
+  registerRichTip("th_wb_hint", {
+    icon: "👗", title: "衣櫥與道具操作",
+    sections: [{ label: "小撇步", items: ["點擊道具放到舞台（最多 8 件）", "點選舞台上的道具會浮出工具列：縮小／放大、左右翻轉、移到角色前後、移除", "直接左右拖曳即可調整位置！"] }],
+  });
+  registerRichTip("th_tier", {
+    icon: "🏅", title: "本幕演出等級",
+    sections: [{ label: "三種等級", items: ["🥉 初稿彩排：有基本角色／對話就能演", "🥈 生動演出：語句通順＋動作或修辭", "🥇 大師聚光：多種修辭＋句型，全場灑紙花！"] }],
+  });
+  registerRichTip("th_title_input", { icon: "📝", title: "劇本標題", sections: [{ label: "說明", text: "最多 28 字，取個好笑又吸睛的名稱會吸引更多同學買票看戲！" }] });
+  registerRichTip("th_close", { icon: "✕", title: "關閉劇場", sections: [{ label: "留意重點", tone: "warn", text: "離開前記得先按「💾 儲存」，才不會遺失草稿。" }] });
+
+  // Pre-register every action & rhetoric rich tooltip once
+  THEATER_ACTIONS.forEach((act) => {
+    registerRichTip(`th_cue_${act.id}`, {
+      icon: act.icon, title: act.name, badge: "動作指令",
+      sections: [
+        { label: "可以這樣寫", tone: "ok", items: act.hints },
+        { label: "操作小撇步", tone: "gold", text: "點擊這張晶片，會直接把提示詞插進劇本游標處！" },
+      ],
+    });
+  });
+  THEATER_RHETORIC.forEach((r) => {
+    registerRichTip(`th_cue_${r.id}`, {
+      icon: r.icon, title: r.name, badge: `${r.grade} 年級`,
+      kv: [{ k: "句型骨架", v: r.skeleton }, { k: "舞台特效", v: r.stageDesc }],
+      sections: [
+        { label: "例句參考", tone: "ok", items: r.hints || [] },
+        { label: "留意重點", tone: "gold", text: "點擊晶片直接插入骨架，把「……」或「＿＿」換成自己的句子就能拿高分！" },
+      ],
+    });
+  });
+}
+
 function ensureModalDom() {
+  ensureTheaterRichTips();
   if (_modalEl && _modalEl.isConnected) return _modalEl;
   const el = document.createElement("div");
   el.id = "theaterModal";
@@ -197,24 +388,24 @@ function ensureModalDom() {
     <div class="tt-theater-shell">
       <header class="tt-th-head">
         <div class="tt-th-title-wrap">
-          <h2 id="theaterDialogTitle" title="選角色、擺道具、寫劇本，拉開紅幕演出！">🎭 紙雕大劇場</h2>
+          <h2 id="theaterDialogTitle" data-tt-tip="th_title">🎭 紙雕大劇場</h2>
         </div>
         <nav class="tt-th-tabs" role="tablist" aria-label="劇場分頁">
           <button type="button" role="tab" aria-selected="false" class="tt-th-tab" data-th-tab="showing">🎬 熱映</button>
           <button type="button" role="tab" aria-selected="false" class="tt-th-tab" data-th-tab="studio">✍️ 創作室</button>
           <button type="button" role="tab" aria-selected="false" class="tt-th-tab" data-th-tab="mine">📁 我的劇本</button>
         </nav>
-        <button type="button" class="tt-th-close" id="btnCloseTheater" aria-label="關閉劇場" title="關閉">✕</button>
+        <button type="button" class="tt-th-close" id="btnCloseTheater" aria-label="關閉劇場" data-tt-tip="th_close">✕</button>
       </header>
       <main class="tt-th-body" id="theaterBody"></main>
       <footer class="tt-th-foot" id="theaterFoot" role="status" aria-live="polite"></footer>
     </div>
   `;
   document.body.appendChild(el);
-  el.querySelector("#btnCloseTheater")?.addEventListener("click", closeTheaterModal);
+  el.querySelector("#btnCloseTheater")?.addEventListener("click", () => { closeDemoMenu(); hideRichTooltip(); closeTheaterModal(); });
   el.addEventListener("mousedown", (e) => { _backdropDownOnSelf = (e.target === el); });
   el.addEventListener("click", (e) => {
-    if (e.target === el && _backdropDownOnSelf) closeTheaterModal();
+    if (e.target === el && _backdropDownOnSelf) { closeDemoMenu(); hideRichTooltip(); closeTheaterModal(); }
     else if (e.target !== el) handleModalClick(e);
     _backdropDownOnSelf = false;
   });
@@ -237,9 +428,9 @@ function renderCueCardsHtml(parseRes) {
   ]);
   if (_cueTab === "actions") {
     return THEATER_ACTIONS.map((act) => {
-      const tip = `可寫：${act.hints.join("、")}`;
+      const tpl = act.hints?.[0] || act.name;
       return `
-        <button type="button" class="tt-th-cue-chip ${hitSet.has(act.id) ? "is-hit" : ""}" data-cue-id="${esc(act.id)}" title="${esc(tip)}">
+        <button type="button" class="tt-th-cue-chip ${hitSet.has(act.id) ? "is-hit" : ""}" data-cue-id="${esc(act.id)}" data-cue-insert="${esc(tpl)}" data-tt-tip="th_cue_${esc(act.id)}">
           <span>${esc(act.icon)} ${esc(act.name)}</span>
         </button>
       `;
@@ -247,9 +438,9 @@ function renderCueCardsHtml(parseRes) {
   }
   const items = THEATER_RHETORIC.filter((r) => r.group === _cueTab);
   return items.map((r) => {
-    const tip = `${r.grade}年級｜句式：${r.skeleton}｜效果：${r.stageDesc}`;
+    const tpl = String(r.skeleton || "").split("／")[0].replace(/（[^）]*）/g, "").trim() || r.hints?.[0] || r.name;
     return `
-      <button type="button" class="tt-th-cue-chip ${hitSet.has(r.id) ? "is-hit" : ""}" data-cue-id="${esc(r.id)}" title="${esc(tip)}">
+      <button type="button" class="tt-th-cue-chip ${hitSet.has(r.id) ? "is-hit" : ""}" data-cue-id="${esc(r.id)}" data-cue-insert="${esc(tpl)}" data-tt-tip="th_cue_${esc(r.id)}">
         <span>${esc(r.icon)} ${esc(r.name)}</span>
         <small>${esc(r.grade)}</small>
       </button>
@@ -295,8 +486,8 @@ function renderCoachPanelHtml(coachRes, scene) {
       <div class="tt-th-coach-head">
         <span>${res?.fallback === false ? "🤖 導演回饋" : "💡 靈感小提示"}</span>
         <span style="display:inline-flex;gap:5px;align-items:center;">
-          <span class="tt-th-dirty-note ${scene.coachDirty ? "" : "hidden"}" id="thCoachDirtyNote" title="內容已修改，可再按「指導彩排」更新">● 待更新</span>
-          <span id="thCoachStarWrap">${origStar ? `<span class="tt-th-orig-pill" title="未使用示範句並達到生動演出以上">✨ 原創星</span>` : (scene.usedSample ? `<span class="tt-th-small-muted">已看示範</span>` : "")}</span>
+          <span class="tt-th-dirty-note ${scene.coachDirty ? "" : "hidden"}" id="thCoachDirtyNote" data-tt-tip="th_dirty">● 待更新</span>
+          <span id="thCoachStarWrap">${origStar ? `<span class="tt-th-orig-pill" data-tt-tip="th_orig_star">✨ 原創星</span>` : (scene.usedSample ? `<span class="tt-th-small-muted">已看示範</span>` : "")}</span>
         </span>
       </div>
       <p class="tt-th-coach-msg">${esc(res.stageFeedback)}</p>
@@ -305,7 +496,7 @@ function renderCoachPanelHtml(coachRes, scene) {
       ${vocabs.length ? `<div class="tt-th-vocab-row">${vocabs.map((v) => `<span class="tt-th-vocab-chip">${esc(v)}</span>`).join("")}</div>` : ""}
       ${res.sampleSentence ? `
         <div class="tt-th-sample-box">
-          <button type="button" class="tt-th-sample-btn" id="btnThToggleSample" data-th-toggle-sample="1" aria-expanded="${_sampleOpen ? "true" : "false"}" aria-controls="thSamplePanel" title="參考不扣分，但本幕不計入原創星">
+          <button type="button" class="tt-th-sample-btn" id="btnThToggleSample" data-th-toggle-sample="1" aria-expanded="${_sampleOpen ? "true" : "false"}" aria-controls="thSamplePanel" data-tt-tip="th_sample">
             ${_sampleOpen ? "🙈 收起示範句" : "👀 看一句示範"}
           </button>
           <div id="thSamplePanel" class="tt-th-sample-panel ${_sampleOpen ? "" : "hidden"}">
@@ -321,12 +512,12 @@ function renderSceneRailHtml() {
   return `
     <div class="tt-th-scene-rail" id="thSceneRail" role="group" aria-label="幕次切換">
       ${_draft.scenes.map((s, i) => `
-        <button type="button" class="tt-th-scene-pill ${i === _activeSceneIdx ? "active" : ""}" data-th-scene="${i}" aria-current="${i === _activeSceneIdx ? "step" : "false"}" title="第 ${i + 1} 幕">
+        <button type="button" class="tt-th-scene-pill ${i === _activeSceneIdx ? "active" : ""}" data-th-scene="${i}" aria-current="${i === _activeSceneIdx ? "step" : "false"}">
           ${i + 1}幕${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}
         </button>
       `).join("")}
-      <button type="button" class="tt-th-scene-act" data-th-add-scene="1" title="新增一幕（最多 ${THEATER_ECONOMY.maxScenes} 幕）" ${_draft.scenes.length >= THEATER_ECONOMY.maxScenes ? "disabled" : ""}>＋</button>
-      <button type="button" class="tt-th-scene-act is-del" data-th-del-scene="1" title="刪除此幕" ${_draft.scenes.length <= 1 ? "disabled" : ""}>🗑</button>
+      <button type="button" class="tt-th-scene-act" data-th-add-scene="1" data-tt-tip="th_add_scene" ${_draft.scenes.length >= THEATER_ECONOMY.maxScenes ? "disabled" : ""}>＋</button>
+      <button type="button" class="tt-th-scene-act is-del" data-th-del-scene="1" data-tt-tip="th_del_scene" ${_draft.scenes.length <= 1 ? "disabled" : ""}>🗑</button>
     </div>
   `;
 }
@@ -346,12 +537,21 @@ function updateSceneRailInPlace() {
 }
 
 function renderCastGridHtml() {
-  return getTheaterActorsByGroup(_actorGroup).map((a) => `
-    <button type="button" class="tt-th-actor-btn ${_draft.castIds.includes(a.id) ? "selected" : ""}" data-th-actor="${esc(a.id)}" title="${esc(a.name)}（點擊上台／下台，最多4位）" aria-pressed="${_draft.castIds.includes(a.id) ? "true" : "false"}">
-      <div class="tt-th-actor-mini is-cutout">${renderActorPortraitHtml(a, { mini: true, labelled: true })}</div>
-      <span>${esc(a.name)}</span>
-    </button>
-  `).join("");
+  return getTheaterActorsByGroup(_actorGroup).map((a) => {
+    const tipId = setDynamicRichTip(`th_act_${a.id}`, {
+      icon: a.emoji || "🎭", title: a.name, badge: _draft.castIds.includes(a.id) ? "已在舞台" : "可上場",
+      sections: [
+        { label: "操作方式", items: ["點擊讓角色上台或回後台休息（最多 4 位）"] },
+        ...(Array.isArray(a.aliases) && a.aliases.length ? [{ label: "劇本裡也可以叫他", tone: "gold", text: a.aliases.slice(0, 4).join("、") }] : []),
+      ],
+    });
+    return `
+      <button type="button" class="tt-th-actor-btn ${_draft.castIds.includes(a.id) ? "selected" : ""}" data-th-actor="${esc(a.id)}" data-tt-tip="${esc(tipId)}" aria-pressed="${_draft.castIds.includes(a.id) ? "true" : "false"}">
+        <div class="tt-th-actor-mini is-cutout">${renderActorPortraitHtml(a, { mini: true, labelled: true })}</div>
+        <span>${esc(a.name)}</span>
+      </button>
+    `;
+  }).join("");
 }
 
 function renderPropsGridHtml() {
@@ -362,8 +562,12 @@ function renderPropsGridHtml() {
     const thumb = p.img
       ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" draggable="false" />`
       : `<span class="tt-th-prop-emo">${esc(p.icon)}</span>`;
+    const tipId = setDynamicRichTip(`th_sp_${p.id}`, {
+      icon: p.icon || "🎁", title: p.name, badge: p.cat === "scene" ? "舞台造景" : "道具",
+      sections: [{ label: "操作方式", items: ["點擊擺上舞台（最多 8 件）", "點選舞台上道具可縮小／放大、左右翻轉、調整前後層或移除"] }],
+    });
     return `
-      <button type="button" class="tt-th-actor-btn ${isOn ? "selected" : ""}" data-th-sprop="${esc(p.id)}" title="${esc(p.name)}（點擊放到舞台，最多 8 件）" aria-pressed="${isOn ? "true" : "false"}">
+      <button type="button" class="tt-th-actor-btn ${isOn ? "selected" : ""}" data-th-sprop="${esc(p.id)}" data-tt-tip="${esc(tipId)}" aria-pressed="${isOn ? "true" : "false"}">
         <div class="tt-th-actor-mini is-cutout">${thumb}</div>
         <span>${esc(p.name)}</span>
       </button>
@@ -378,9 +582,12 @@ function renderWardrobeGridHtml() {
   return items.map((it) => {
     const pid = `wb_${it.id}`;
     const isOn = placedIds.has(pid);
-    const tip = `${it.label}${it.owned ? "" : "（點擊也可擺上舞台試戲）"}`;
+    const tipId = setDynamicRichTip(`th_wb_${it.id}`, {
+      icon: "👗", title: it.label, badge: it.owned ? "已擁有" : "可試戲擺設",
+      sections: [{ label: "操作方式", items: ["點擊擺上舞台當裝飾配件（最多 8 件）", "點選後可調整大小、翻轉、移到角色前後！"] }],
+    });
     return `
-      <button type="button" class="tt-th-actor-btn ${isOn ? "selected" : ""}" data-th-wb-item="${esc(it.id)}" data-th-wb-atlas="${esc(it.atlas)}" data-th-wb-cell="${it.cell}" data-th-wb-name="${esc(it.label)}" title="${esc(tip)}" aria-pressed="${isOn ? "true" : "false"}">
+      <button type="button" class="tt-th-actor-btn ${isOn ? "selected" : ""}" data-th-wb-item="${esc(it.id)}" data-th-wb-atlas="${esc(it.atlas)}" data-th-wb-cell="${it.cell}" data-th-wb-name="${esc(it.label)}" data-tt-tip="${esc(tipId)}" aria-pressed="${isOn ? "true" : "false"}">
         <div class="tt-th-actor-mini is-cutout">${renderWardrobeCellHtml(it.atlas, it.cell, it.label)}</div>
         <span>${esc(it.label)}</span>
       </button>
@@ -392,12 +599,18 @@ function renderRightPaneBodyHtml() {
   if (_rightTab === "bg") {
     return `
       <div class="tt-th-bg-grid">
-        ${THEATER_BACKDROPS.map((b) => `
-          <button type="button" class="tt-th-bg-card ${_draft.backdropId === b.id ? "selected" : ""}" data-th-bg="${esc(b.id)}" aria-pressed="${_draft.backdropId === b.id ? "true" : "false"}" title="切換背景：${esc(b.name)}">
+        ${THEATER_BACKDROPS.map((b) => {
+          const tipId = setDynamicRichTip(`th_bg_${b.id}`, {
+            icon: b.icon, title: b.name, badge: _draft.backdropId === b.id ? "使用中" : "背景幕",
+            sections: [{ label: "說明", text: "點擊立即切換整座戲台的天空、遠山與地板氛圍。" }],
+          });
+          return `
+          <button type="button" class="tt-th-bg-card ${_draft.backdropId === b.id ? "selected" : ""}" data-th-bg="${esc(b.id)}" aria-pressed="${_draft.backdropId === b.id ? "true" : "false"}" data-tt-tip="${esc(tipId)}">
             <span class="tt-th-bg-swatch" style="background:linear-gradient(180deg, ${b.sky[0]} 0%, ${b.sky[1]} 48%, ${b.hills[1]} 48%, ${b.hills[0]} 74%, ${b.floor} 74%);"></span>
             <strong>${esc(b.icon)} ${esc(b.name)}</strong>
           </button>
-        `).join("")}
+        `;
+        }).join("")}
       </div>
     `;
   }
@@ -407,7 +620,7 @@ function renderRightPaneBodyHtml() {
         <button type="button" class="tt-th-chip ${_propCat === "all" ? "active" : ""}" data-th-prop-cat="all">全部</button>
         <button type="button" class="tt-th-chip ${_propCat === "item" ? "active" : ""}" data-th-prop-cat="item">物品</button>
         <button type="button" class="tt-th-chip ${_propCat === "scene" ? "active" : ""}" data-th-prop-cat="scene">造景</button>
-        <span class="tt-th-small-muted" style="margin-left:auto;" id="thPropCount">${(_draft.stageProps || []).length}/8</span>
+        <span class="tt-th-small-muted" style="margin-left:auto;" id="thPropCount" data-tt-tip="th_wb_hint">${(_draft.stageProps || []).length}/8</span>
       </div>
       <div class="tt-th-cast-grid" id="thPropsGrid">${renderPropsGridHtml()}</div>
     `;
@@ -419,7 +632,7 @@ function renderRightPaneBodyHtml() {
         <button type="button" class="tt-th-chip ${_wbCat === "prop" ? "active" : ""}" data-th-wb-cat="prop">手持</button>
         <button type="button" class="tt-th-chip ${_wbCat === "outfit" ? "active" : ""}" data-th-wb-cat="outfit">服裝</button>
         <button type="button" class="tt-th-chip ${_wbCat === "back" ? "active" : ""}" data-th-wb-cat="back">背飾</button>
-        <span class="tt-th-small-muted" style="margin-left:auto;" title="點擊擺上舞台並可左右拖曳">${(_draft.stageProps || []).length}/8</span>
+        <span class="tt-th-small-muted" style="margin-left:auto;" data-tt-tip="th_wb_hint">${(_draft.stageProps || []).length}/8</span>
       </div>
       <div class="tt-th-cast-grid" id="thWbGrid">${renderWardrobeGridHtml()}</div>
     `;
@@ -427,7 +640,7 @@ function renderRightPaneBodyHtml() {
   return `
     <div class="tt-th-chip-row" id="thGroupTabs" role="group" aria-label="角色分組">
       ${THEATER_ACTOR_GROUPS.map((g) => `
-        <button type="button" class="tt-th-chip ${_actorGroup === g.id ? "active" : ""}" data-th-group="${esc(g.id)}" aria-pressed="${_actorGroup === g.id ? "true" : "false"}" title="${esc(g.label)}">${esc(g.icon)} ${esc(g.label)}</button>
+        <button type="button" class="tt-th-chip ${_actorGroup === g.id ? "active" : ""}" data-th-group="${esc(g.id)}" aria-pressed="${_actorGroup === g.id ? "true" : "false"}">${esc(g.icon)} ${esc(g.label)}</button>
       `).join("")}
       <span class="tt-th-small-muted" style="margin-left:auto;" id="thCastCount">${_draft.castIds.length}/4</span>
     </div>
@@ -442,13 +655,13 @@ function renderStudioTab() {
   const muted = theaterAudio.isMuted();
   return `
     <div class="tt-th-top-toolbar">
-      <input id="thScriptTitle" type="text" class="tt-th-title-input" maxlength="28" value="${esc(_draft.title)}" aria-label="劇本標題" placeholder="劇本標題…" title="劇本名稱" />
+      <input id="thScriptTitle" type="text" class="tt-th-title-input" maxlength="28" value="${esc(_draft.title)}" aria-label="劇本標題" placeholder="劇本標題…" data-tt-tip="th_title_input" />
       <div class="tt-th-lang-group">
-        <button type="button" class="tt-th-chip ${_draft.lang === "zh" ? "active" : ""}" data-th-lang="zh" aria-pressed="${_draft.lang === "zh" ? "true" : "false"}" title="中文劇本">中</button>
-        <button type="button" class="tt-th-chip ${_draft.lang === "en" ? "active" : ""}" data-th-lang="en" aria-pressed="${_draft.lang === "en" ? "true" : "false"}" title="英文短劇">EN</button>
+        <button type="button" class="tt-th-chip ${_draft.lang === "zh" ? "active" : ""}" data-th-lang="zh" aria-pressed="${_draft.lang === "zh" ? "true" : "false"}" data-tt-tip="th_lang_zh">中</button>
+        <button type="button" class="tt-th-chip ${_draft.lang === "en" ? "active" : ""}" data-th-lang="en" aria-pressed="${_draft.lang === "en" ? "true" : "false"}" data-tt-tip="th_lang_en">EN</button>
       </div>
       ${renderSceneRailHtml()}
-      <span class="tt-th-small-muted" id="thOrigStarCount" title="未看示範句並達到生動演出以上的幕數">✨${syncDraftOriginalCount()}</span>
+      <span class="tt-th-small-muted" id="thOrigStarCount" data-tt-tip="th_orig_star">✨${syncDraftOriginalCount()}</span>
     </div>
     ${_draft.themeSpec?.title ? `
       <div class="tt-th-meta tt-th-theme-bar" id="thThemeTargetBar">
@@ -464,16 +677,16 @@ function renderStudioTab() {
     ` : ""}
     <div id="thStageHost" class="tt-th-stage-host"></div>
     <div class="tt-th-ctrl-bar">
-      <button type="button" class="tt-th-cta-primary" id="btnThCoachPlay" data-th-coach="1" aria-busy="${_coachBusy ? "true" : "false"}" ${_coachBusy ? "disabled" : ""} title="請導演回饋並拉幕彩排">${_coachBusy ? "⏳ 指導中…" : "✨ 指導彩排"}</button>
+      <button type="button" class="tt-th-cta-primary" id="btnThCoachPlay" data-th-coach="1" aria-busy="${_coachBusy ? "true" : "false"}" ${_coachBusy ? "disabled" : ""} data-tt-tip="th_coach_play">${_coachBusy ? "⏳ 指導中…" : "✨ 指導彩排"}</button>
       <div class="tt-th-ctrl-sub">
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="current" title="預演這一幕">▶ 預演</button>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="all" title="連播所有幕次">🎬 全劇</button>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="demo" title="觀看示範三幕">🌟 示範</button>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="stop" title="停止演出">⏹</button>
-        <button type="button" class="tt-th-save-btn" id="btnThSaveDraft" data-th-save-draft="1" ${_saveBusy ? "disabled" : ""} title="儲存草稿">${_saveBusy ? "⏳" : "💾 儲存"}</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="current" data-tt-tip="th_play_cur">▶ 預演</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="all" data-tt-tip="th_play_all">🎬 全劇</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="demo" data-tt-tip="th_play_demo">🌟 示範 ▾</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="stop" data-tt-tip="th_stop">⏹</button>
+        <button type="button" class="tt-th-save-btn" id="btnThSaveDraft" data-th-save-draft="1" ${_saveBusy ? "disabled" : ""} data-tt-tip="th_save">${_saveBusy ? "⏳" : "💾 儲存"}</button>
       </div>
-      <span id="thTierBadge" class="${tierBadgeCls(displayCoach.performanceTier)}" title="本幕演出等級">${tierBadgeText(displayCoach.performanceTier)}</span>
-      <button type="button" class="tt-pill tt-btn tt-btn-sm tt-th-mute-btn" id="btnThMute" data-th-mute="1" aria-pressed="${muted ? "true" : "false"}" aria-label="音效" title="切換音效">${muted ? "🔇" : "🔊"}</button>
+      <span id="thTierBadge" class="${tierBadgeCls(displayCoach.performanceTier)}" data-tt-tip="th_tier">${tierBadgeText(displayCoach.performanceTier)}</span>
+      <button type="button" class="tt-pill tt-btn tt-btn-sm tt-th-mute-btn" id="btnThMute" data-th-mute="1" aria-pressed="${muted ? "true" : "false"}" aria-label="音效" data-tt-tip="th_mute">${muted ? "🔇" : "🔊"}</button>
     </div>
     <div class="tt-th-studio-grid">
       <section class="tt-th-card tt-th-dock-card">
@@ -481,7 +694,7 @@ function renderStudioTab() {
           <button type="button" role="tab" aria-selected="${_leftTab === "script" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "script" ? "active" : ""}" data-th-left-tab="script">✍️ 劇本</button>
           <button type="button" role="tab" aria-selected="${_leftTab === "coach" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "coach" ? "active" : ""}" data-th-left-tab="coach">🤖 指導${scene.coachDirty ? `<i class="tt-th-dot"></i>` : ""}</button>
           <button type="button" role="tab" aria-selected="${_leftTab === "cues" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "cues" ? "active" : ""}" data-th-left-tab="cues">✨ 技巧</button>
-          <div class="tt-th-meta-inline" id="thLiveMeta" title="目前偵測到的動作、修辭與句型">
+          <div class="tt-th-meta-inline" id="thLiveMeta" data-tt-tip="th_live_meta">
             <span>🎬${displayCoach.actions.length}</span>
             <span>✨${displayCoach.detectedRhetoric.length}</span>
             <span>🧩${displayCoach.detectedPatterns.length}</span>
@@ -1320,6 +1533,10 @@ function render() {
           const hit = (_draft.stageProps || []).find((p) => p.id === id);
           if (hit) hit.x = x;
         },
+        onPropUpdate: (id, patch) => {
+          const hit = (_draft.stageProps || []).find((p) => p.id === id);
+          if (hit && patch && typeof patch === "object") Object.assign(hit, patch);
+        },
         onPropRemove: (id) => {
           _draft.stageProps = (_draft.stageProps || []).filter((p) => p.id !== id);
           const rightPane = _modalEl?.querySelector("#thRightPane");
@@ -1584,6 +1801,35 @@ function handleModalClick(e) {
     return;
   }
 
+  const cueInsertBtn = e.target.closest("[data-cue-insert]");
+  if (cueInsertBtn) {
+    const tpl = String(cueInsertBtn.dataset.cueInsert || "").trim();
+    const ta = _modalEl?.querySelector("#thSceneInput");
+    if (tpl && ta) {
+      const start = typeof ta.selectionStart === "number" ? ta.selectionStart : ta.value.length;
+      const end = typeof ta.selectionEnd === "number" ? ta.selectionEnd : ta.value.length;
+      const nextVal = `${ta.value.slice(0, start)}${tpl}${ta.value.slice(end)}`;
+      ta.value = nextVal.slice(0, 260);
+      const sc = curScene();
+      sc.text = ta.value;
+      sc.coachDirty = true;
+      _leftTab = "script";
+      _modalEl?.querySelectorAll("[data-th-left-tab]").forEach((b) => {
+        const act = b.dataset.thLeftTab === "script";
+        b.classList.toggle("active", act);
+        b.setAttribute("aria-selected", act ? "true" : "false");
+      });
+      _modalEl?.querySelectorAll("[data-th-left-pane]").forEach((p) => p.classList.toggle("hidden", p.dataset.thLeftPane !== "script"));
+      ta.focus?.();
+      const pos = Math.min(ta.value.length, start + tpl.length);
+      try { ta.setSelectionRange(pos, pos); } catch {}
+      syncLiveStudioMetrics(ta.value);
+      _statusText = `✍️ 已插入提示「${tpl}」，把＿＿換成你的創意吧！`;
+      syncFoot();
+    }
+    return;
+  }
+
   const leftTabBtn = e.target.closest("[data-th-left-tab]");
   if (leftTabBtn) {
     _leftTab = leftTabBtn.dataset.thLeftTab || "script";
@@ -1643,7 +1889,10 @@ function handleModalClick(e) {
       _draft.stageProps.splice(idx, 1);
     } else if (_draft.stageProps.length < 8) {
       const slotX = 16 + ((_draft.stageProps.length * 19) % 70);
-      _draft.stageProps.push({ id: def.id, name: def.name, cat: def.cat, icon: def.icon, img: def.img || "", x: slotX });
+      _draft.stageProps.push({ id: def.id, name: def.name, cat: def.cat, icon: def.icon, img: def.img || "", x: slotX, scale: 1, flipX: false, zOrder: 0 });
+    } else {
+      _statusText = "舞台最多放 8 件道具喔，請先點掉一件！";
+      syncFoot();
     }
     _stage?.setStageProps(_draft.stageProps);
     const pane = _modalEl?.querySelector("#thRightPane");
@@ -1664,7 +1913,10 @@ function handleModalClick(e) {
       _draft.stageProps.splice(idx, 1);
     } else if (_draft.stageProps.length < 8) {
       const slotX = 20 + ((_draft.stageProps.length * 18) % 64);
-      _draft.stageProps.push({ id: pid, name, cat: "item", icon: "👗", img: "", atlas, cell, x: slotX });
+      _draft.stageProps.push({ id: pid, name, cat: "item", icon: "👗", img: "", atlas, cell, x: slotX, scale: 1, flipX: false, zOrder: 0 });
+    } else {
+      _statusText = "舞台最多放 8 件道具喔，請先點掉一件！";
+      syncFoot();
     }
     _stage?.setStageProps(_draft.stageProps);
     const pane = _modalEl?.querySelector("#thRightPane");
@@ -1718,10 +1970,7 @@ function handleModalClick(e) {
       return;
     }
     if (mode === "demo") {
-      const completeList = THEATER_DEMO_SCRIPTS.filter((d) => d.scriptKind !== "starter" && (_draft.lang === "en" ? d.lang === "en" : d.lang !== "en"));
-      const pool = completeList.length ? completeList : THEATER_DEMO_SCRIPTS.filter((d) => d.scriptKind !== "starter");
-      const pick = pool[Math.floor(Math.random() * pool.length)] || THEATER_DEMO_SCRIPTS[0];
-      runDemoPlayback(pick);
+      toggleDemoMenu(playBtn);
       return;
     }
     if (mode === "all") {

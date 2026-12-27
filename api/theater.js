@@ -252,7 +252,11 @@ function sanitizeStageProps(raw) {
     const atlas = SAFE_ATLAS.test(String(item.atlas || "")) ? String(item.atlas) : "";
     const cell = atlas && Number.isInteger(Number(item.cell)) && Number(item.cell) >= 0 && Number(item.cell) <= 15 ? Number(item.cell) : null;
     const x = Math.max(6, Math.min(94, Math.round(Number(item.x ?? 50))));
-    const rec = { id, name, cat, icon, img, x };
+    const rawScale = Number(item.scale ?? 1);
+    const scale = rawScale <= 0.85 ? 0.75 : (rawScale >= 1.2 ? 1.35 : 1);
+    const flipX = Boolean(item.flipX);
+    const zOrder = Number(item.zOrder) === 1 ? 1 : 0;
+    const rec = { id, name, cat, icon, img, x, scale, flipX, zOrder };
     if (atlas && cell !== null) { rec.atlas = atlas; rec.cell = cell; }
     out.push(rec);
   }

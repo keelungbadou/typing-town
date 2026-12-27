@@ -333,7 +333,7 @@
     return _wcAtlasPromise;
   }
 
-  const GROUND_CACHE_NAME = "cap-plaza-ground-v4";
+  const GROUND_CACHE_NAME = "cap-plaza-ground-v5";
   const getGroundCacheUrl = (ppu) => `/__plaza_ground_ppu_${ppu}.webp`;
 
   async function restoreCachedGroundTexture(ppu) {
@@ -1468,14 +1468,14 @@
       plazaMat.transparent = true;
       plazaMat.depthWrite = false;
       plazaMat.polygonOffset = true;
-      plazaMat.polygonOffsetFactor = -1;
-      plazaMat.polygonOffsetUnits = -1;
+      plazaMat.polygonOffsetFactor = -3;
+      plazaMat.polygonOffsetUnits = -6;
 
       const plazaMesh = new THREE.Mesh(new THREE.PlaneGeometry(pW_world, pH_world), plazaMat);
       plazaMesh.rotation.x = -Math.PI / 2;
-      plazaMesh.position.set(0, 0.014, 2.0);
+      plazaMesh.position.set(0, 0.048, 2.0);
       plazaMesh.receiveShadow = true;
-      plazaMesh.renderOrder = 1;
+      plazaMesh.renderOrder = 2;
       plazaMesh.userData.isDecor = true;
       grp.add(plazaMesh);
 
@@ -1557,6 +1557,8 @@
         const rWaterZ = -21 + Math.sin(x * 0.07) * 1.4;
         if (Math.abs(z - rWaterZ) < 5.3) return true;
         if (Math.abs(z + 31) < 2.3) return true;
+        // Skip straight road strips underneath the central cobblestone plaza so they never Z-fight with plazaMesh!
+        if (Math.hypot(x / 19.6, (z - 2.0) / 13.6) < 1.0) return true;
         return false;
       };
       const addRoadRibbon = (ax, az, bx, bz, w) => {
@@ -1568,13 +1570,13 @@
         const mat = P3.paperMaterial({ map: tex });
         mat.polygonOffset = true;
         mat.polygonOffsetFactor = -1;
-        mat.polygonOffsetUnits = -1;
+        mat.polygonOffsetUnits = -2;
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, w), mat);
         mesh.rotation.x = -Math.PI / 2;
         mesh.rotation.z = -Math.atan2(bz - az, bx - ax);
-        mesh.position.set((ax + bx) * 0.5, 0.010, (az + bz) * 0.5);
+        mesh.position.set((ax + bx) * 0.5, 0.022, (az + bz) * 0.5);
         mesh.receiveShadow = true;
-        mesh.renderOrder = 0;
+        mesh.renderOrder = 1;
         mesh.userData.isDecor = true;
         grp.add(mesh);
       };
@@ -5936,81 +5938,278 @@
     };
     addEditableProp("def_postoffice", "house", "📮 郵局", registerGlow(buildPostoffice3D(318)), 33.5, 1.5, -0.50, 0.04, 0.02, 0.22, 4.15);
 
-    // ☕ 9) Cozy Cafe (extra selectable building style with giant 3D steaming coffee cup!)
+    // ☕ 9) Cozy European Corner Cafe (rebuilt from assets/plaza_ref/extra/prompt_0_0.jpg — latte cream walls, espresso timber framing, chocolate scalloped shingle roof + dormer, terracotta awning, glowing window, sage-green cup w/ curling steam ribbons, A-frame menu, mini bistro table & rosemary pots!)
     const buildCafe3D = (seed = 330) => {
       const grp = new THREE.Group();
-      const cafe = P3.boxFold({
-        w: 6.0, d: 4.2, wallH: 3.8, roofH: 2.2, overhang: 0.34, paper, seed, print: printOpts,
-        paints: {
-          front: paintPencilHouseWall(P2, { wall: "#ebd6b8", trim: "#6e4e38", shutter: "#c9857a", door: true, stories: 1 }),
-          gable: paintPencilHouseWall(P2, { wall: "#dfcaa8", trim: "#6e4e38", door: false, stories: 1 }),
-          roof: paintPencilRoof(P2, "#7c5d44", 5),
-        },
+      const baseMat = mkPaperMat({ color: "#e9e0cf", normalScale: 0.28 });
+      const wallMat = mkPaperMat({ map: mkWallTex("#f2e4c9", "#e4d2b0", seed), normalScale: 0.30 });
+      const timberMat = mkPaperMat({ color: "#5e4332", normalScale: 0.34 });
+      const oakMat = mkPaperMat({ color: "#9c7048", normalScale: 0.32 });
+      const chocPal = ["#694a38", "#785642", "#5c4030", "#82604b"];
+      const cfRoof = mkShingleMatSet("#3c281e", chocPal, 6, 10, 512, 256, 0.40);
+      const cfDorm = mkShingleMatSet("#3c281e", chocPal, 4, 5, 256, 128, 0.38);
+      const sageMat = mkPaperMat({ color: "#8ba37c", normalScale: 0.26 });
+      const steamMat = mkPaperMat({ color: "#fbf3df", normalScale: 0.14, side: THREE.DoubleSide });
+
+      // Clean rounded cream diorama plinth
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(4.15, 4.25, 0.30, 28), baseMat);
+      plinth.position.set(0, 0.15, 0.15); plinth.castShadow = true; plinth.receiveShadow = true;
+      grp.add(plinth);
+      const baseY = 0.30, hw = 5.4, hd = 4.1, hh = 3.55;
+
+      // Latte cream stucco walls + espresso corner & beam framing
+      const body = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, hd), wallMat);
+      body.position.set(0, baseY + hh * 0.5, -0.15); body.castShadow = true; body.receiveShadow = true;
+      grp.add(body);
+      [-hw * 0.5, hw * 0.5].forEach((px) => [-hd * 0.5, hd * 0.5].forEach((pz) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, hh + 0.04, 0.22), timberMat);
+        post.position.set(px, baseY + hh * 0.5, -0.15 + pz);
+        grp.add(post);
+      }));
+      // Left gable exposed timber truss!
+      const ridgeH = 2.35, ov = 0.44;
+      addGablePanel(grp, hd, ridgeH, 0.22, wallMat, -hw * 0.5 + 0.10, baseY + hh, -0.15, Math.PI / 2);
+      addGablePanel(grp, hd, ridgeH, 0.22, wallMat, hw * 0.5 - 0.10, baseY + hh, -0.15, Math.PI / 2);
+      const gBeam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, hd + 0.06), timberMat);
+      gBeam.position.set(-hw * 0.5 - 0.03, baseY + hh + 0.04, -0.15);
+      const gStrutL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.45, 0.12), timberMat);
+      gStrutL.position.set(-hw * 0.5 - 0.03, baseY + hh + 0.65, -0.68); gStrutL.rotation.x = -0.64;
+      const gStrutR = gStrutL.clone(); gStrutR.position.z = 0.38; gStrutR.rotation.x = 0.64;
+      grp.add(gBeam, gStrutL, gStrutR);
+      addRectWin3D(grp, 0.64, 0.68, -hw * 0.5 - 0.04, baseY + hh + 1.18, -0.15, -Math.PI / 2, "#5e4332", "#ffedb8", "#f0b85a", 2, 2, true);
+
+      // Chocolate-brown scalloped fish-scale shingle pitched roof (opposite slope offset +0.004)
+      const slopeLen = Math.hypot(hd * 0.5 + ov, ridgeH + 0.14);
+      const slopeAng = Math.atan2(ridgeH, hd * 0.5);
+      const rf = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2, 0.15, slopeLen), cfRoof.f);
+      rf.position.set(0, baseY + hh + ridgeH * 0.5 + 0.08, -0.15 + (hd * 0.5 + ov) * 0.5);
+      rf.rotation.x = slopeAng; rf.castShadow = true; rf.receiveShadow = true;
+      const rb = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2, 0.15, slopeLen), cfRoof.b);
+      rb.position.set(0.004, baseY + hh + ridgeH * 0.5 + 0.08, -0.15 - (hd * 0.5 + ov) * 0.5);
+      rb.rotation.x = -slopeAng; rb.castShadow = true; rb.receiveShadow = true;
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2 + 0.08, 0.18, 0.22), timberMat);
+      ridge.position.set(0, baseY + hh + ridgeH + 0.16, -0.15);
+      grp.add(rf, rb, ridge);
+
+      // Cute front roof dormer
+      const dormY = baseY + hh + 0.96;
+      const dormBody = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.05, 1.25), wallMat);
+      dormBody.position.set(0.75, dormY, 0.85); dormBody.castShadow = true;
+      grp.add(dormBody);
+      addGablePanel(grp, 1.18, 0.52, 0.16, wallMat, 0.75, dormY + 0.52, 1.40, 0);
+      const dRL = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.11, 1.54), cfDorm.l);
+      dRL.position.set(0.42, dormY + 0.78, 0.84); dRL.rotation.z = 0.62;
+      const dRR = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.11, 1.54), cfDorm.r);
+      dRR.position.set(1.08, dormY + 0.78, 0.84 + 0.004); dRR.rotation.z = -0.62;
+      grp.add(dRL, dRR);
+      addRectWin3D(grp, 0.56, 0.62, 0.75, dormY + 0.04, 1.49, 0, "#5e4332", "#ffedb8", "#f0b85a", 2, 2, true);
+
+      // Giant sculpted matte sage-green paper coffee cup + curling cardstock steam ribbons!
+      const cupY = baseY + hh + ridgeH + 0.24;
+      const cupOuter = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 0.74, 1.52, 20), sageMat);
+      cupOuter.position.set(-0.35, cupY + 0.74, -0.15); cupOuter.castShadow = true;
+      const cupRim = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.08, 8, 22), sageMat);
+      cupRim.rotation.x = Math.PI / 2; cupRim.position.set(-0.35, cupY + 1.48, -0.15);
+      const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.08, 18), mkPaperMat({ color: "#7c573c" }));
+      coffee.position.set(-0.35, cupY + 1.42, -0.15);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.40, 0.11, 8, 14, Math.PI * 1.1), sageMat);
+      handle.rotation.z = -Math.PI * 0.55; handle.position.set(0.60, cupY + 0.84, -0.15);
+      grp.add(cupOuter, cupRim, coffee, handle);
+      [[-0.58, 0.05, 0.35], [-0.32, 0.25, -0.25], [-0.10, 0.10, 0.55]].forEach(([sx, sy, rz], i) => {
+        const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.32 + i * 0.05, 0.075, 6, 14, Math.PI * 1.35), steamMat);
+        ribbon.scale.set(0.85, 1.25, 0.45);
+        ribbon.position.set(sx, cupY + 2.02 + sy, -0.15 + (i - 1) * 0.06);
+        ribbon.rotation.z = rz;
+        grp.add(ribbon);
       });
-      cafe.position.set(0, 0, 2.1);
-      grp.add(cafe);
-      addAwning(grp, 3.4, 2.15, 2.55, "#8c6244", "#faf3e2", seed + 1);
-      addSignPedestal(grp, 6.05, 2.2, 1.5);
-      const saucer = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.85, 0.14, 14), bMat("#fffcf2"));
-      saucer.position.set(0, 6.22, 0);
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.58, 1.05, 14), bMat("#7ba89b"));
-      cup.position.set(0, 6.8, 0); cup.castShadow = true;
-      const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.08, 12), bMat("#5c3a24"));
-      coffee.position.set(0, 7.3, 0);
-      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.1, 8, 12, Math.PI), bMat("#7ba89b"));
-      handle.rotation.z = -Math.PI / 2; handle.position.set(0.76, 6.82, 0);
-      const steam1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), bMat("#faf5ea", 0.12));
-      steam1.position.set(-0.15, 7.75, 0);
-      const steam2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), bMat("#faf5ea", 0.12));
-      steam2.position.set(0.18, 8.1, 0);
-      grp.add(saucer, cup, coffee, handle, steam1, steam2);
-      return grp;
+
+      // Arched oak front door + side arched door + glowing cafe display window + terracotta scalloped awning!
+      const addCafeDoor = (x, z, ry) => {
+        const dg = new THREE.Group();
+        const frame = new THREE.Shape();
+        frame.moveTo(-0.58, 0); frame.lineTo(0.58, 0); frame.lineTo(0.58, 1.35);
+        frame.absarc(0, 1.35, 0.58, 0, Math.PI, false); frame.closePath();
+        const df = new THREE.Mesh(new THREE.ExtrudeGeometry(frame, { depth: 0.14, bevelEnabled: false }), timberMat);
+        df.position.z = -0.02;
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.32, 0.17), oakMat);
+        panel.position.set(0, 0.66, 0.04);
+        const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.17, 12, 1, false, 0, Math.PI), oakMat);
+        arch.rotation.z = Math.PI / 2; arch.rotation.y = Math.PI / 2; arch.position.set(0, 1.32, 0.04);
+        const win = makeGlowMesh(new THREE.CircleGeometry(0.30, 12, 0, Math.PI), "#ffedb8", "#f0b85a");
+        win.position.set(0, 1.32, 0.135);
+        const winB = makeGlowMesh(new THREE.PlaneGeometry(0.60, 0.24), "#ffedb8", "#f0b85a");
+        winB.position.set(0, 1.20, 0.135);
+        dg.add(df, panel, arch, win, winB);
+        dg.position.set(x, baseY, z); dg.rotation.y = ry;
+        grp.add(dg);
+      };
+      addCafeDoor(-1.42, 1.92, 0);
+      addCafeDoor(-hw * 0.5 - 0.02, -0.15, -Math.PI / 2);
+
+      // Glowing wide bakery display window + wainscot panel + scalloped terracotta-cream awning!
+      const wain = new THREE.Mesh(new THREE.BoxGeometry(2.72, 0.78, 0.14), oakMat);
+      wain.position.set(0.92, baseY + 0.39, 1.93);
+      const wFrame = new THREE.Mesh(new THREE.BoxGeometry(2.78, 1.48, 0.12), timberMat);
+      wFrame.position.set(0.92, baseY + 1.50, 1.90);
+      const wGlow = makeGlowMesh(new THREE.PlaneGeometry(2.44, 1.20), "#ffefb8", "#f2b852");
+      wGlow.position.set(0.92, baseY + 1.50, 1.97);
+      grp.add(wain, wFrame, wGlow);
+      addScallopedAwning(grp, 2.95, 1.22, "#c26b4a", "#f7edd8", 0.92, baseY + 2.52, 1.90, 0, 0.48, 7);
+
+      // Cute outdoor wooden A-frame chalkboard sign + mini cafe table + rosemary pots!
+      const sgL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.92, 0.07), timberMat);
+      sgL.position.set(-2.35, baseY + 0.44, 2.75); sgL.rotation.x = -0.18; sgL.rotation.y = 0.28; sgL.castShadow = true;
+      const sgFace = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.66), mkPaperMat({ color: "#343638" }));
+      sgFace.position.set(-2.35, baseY + 0.46, 2.80); sgFace.rotation.x = -0.18; sgFace.rotation.y = 0.28;
+      grp.add(sgL, sgFace);
+      const tTop = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.07, 14), oakMat);
+      tTop.position.set(1.22, baseY + 0.72, 2.96); tTop.castShadow = true;
+      const tPed = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.70, 8), timberMat);
+      tPed.position.set(1.22, baseY + 0.35, 2.96);
+      grp.add(tTop, tPed);
+      addPottedPlant3D(grp, -2.95, baseY, 1.92, 0.85, "herb", seed + 2);
+      addPottedPlant3D(grp, 2.86, baseY, 2.02, 0.88, "herb", seed + 4);
+      addPottedPlant3D(grp, -3.15, baseY, -0.55, 0.82, "herb", seed + 6);
+      return registerGlow(grp);
     };
 
-    // 🍵 10) Japanese Matcha Teahouse (two-tier tiled eaves, noren curtain & hanging lantern!)
+    // 🍵 10) Japanese Matcha Teahouse (rebuilt from assets/plaza_ref/extra/prompt_1_0.jpg — stepped slate plinth, washi ivory walls w/ dark cedar beams, warm shoji lattice windows, curved charcoal-slate tiled roof w/ copper upturned ridge, lower pent porch, 5 sage noren curtains, 2 glowing coral lanterns, matcha kyusu teapot crest, bamboo pot!)
     const buildTeahouse3D = (seed = 340) => {
       const grp = new THREE.Group();
-      const base = P3.boxFold({
-        w: 6.2, d: 4.4, wallH: 3.4, roofH: 2.3, overhang: 0.52, paper, seed, print: printOpts,
-        paints: {
-          front: paintPencilHouseWall(P2, { wall: "#f5efe0", trim: "#594335", shutter: "#7ba372", door: true, stories: 1 }),
-          gable: paintPencilHouseWall(P2, { wall: "#ebe3d0", trim: "#594335", door: false, stories: 1 }),
-          roof: paintPencilRoof(P2, "#5c686e", 5),
-        },
+      const stoneMat = mkPaperMat({ map: mkBrickTex("#9a9992", ["#b8b7af", "#a8a79f", "#c4c3bb"], 4, 8, 256, 128), normalScale: 0.36 });
+      const wallMat = mkPaperMat({ map: mkWallTex("#f7f1e2", "#ebe2ce", seed), normalScale: 0.30 });
+      const cedarMat = mkPaperMat({ color: "#5e4332", normalScale: 0.36 });
+      const copperMat = mkPaperMat({ color: "#ad7450", normalScale: 0.30 });
+      const slatePal = ["#4c5a64", "#586872", "#3e4c56", "#62727e"];
+      const thRoof = mkShingleMatSet("#2a353e", slatePal, 6, 10, 512, 256, 0.42);
+      const norenMat = mkPaperMat({ color: "#8ba378", normalScale: 0.24, side: THREE.DoubleSide });
+      const teaMat = mkPaperMat({ color: "#76905c", normalScale: 0.26 });
+      const brassMat = mkPaperMat({ color: "#cfa24d", normalScale: 0.24 });
+      const mossMat = mkPaperMat({ color: "#6c864e", normalScale: 0.36 });
+
+      // Stepped slate-grey stone garden plinth + front steps + moss tufts
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.48, 5.8), stoneMat);
+      plinth.position.set(0, 0.24, 0.25); plinth.castShadow = true; plinth.receiveShadow = true;
+      const step1 = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.22, 0.65), stoneMat);
+      step1.position.set(0, 0.11, 3.38); step1.receiveShadow = true;
+      const step2 = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.20, 0.45), stoneMat);
+      step2.position.set(0, 0.29, 3.16);
+      grp.add(plinth, step1, step2);
+      [[-3.45, 0.9], [-3.3, -1.8], [3.4, 1.8], [3.35, -1.2], [2.4, 3.15]].forEach(([mx, mz]) => {
+        const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), mossMat);
+        m.scale.set(1.4, 0.55, 1.1); m.position.set(mx, 0.16, mz);
+        grp.add(m);
       });
-      base.position.set(0, 0, 2.2);
-      grp.add(base);
-      // Japanese lower pent eave (hisashi) + matcha noren curtains + glowing paper lanterns
-      const hisashi = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.16, 1.35), bMat("#5c686e"));
-      hisashi.position.set(0, 2.75, 2.55); hisashi.rotation.x = 0.24; hisashi.castShadow = true;
-      grp.add(hisashi);
-      [-2.2, 2.2].forEach((px) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 2.65, 8), bMat("#6e4e38"));
-        post.position.set(px, 1.32, 2.85); post.castShadow = true;
+      const baseY = 0.48, hw = 5.4, hd = 4.2, hh = 3.55;
+
+      // Pale washi ivory walls + dark cedar post-and-beam timber framing
+      const body = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, hd), wallMat);
+      body.position.set(0, baseY + hh * 0.5, -0.30); body.castShadow = true; body.receiveShadow = true;
+      grp.add(body);
+      [-hw * 0.5, 0, hw * 0.5].forEach((px) => [-hd * 0.5, hd * 0.5].forEach((pz) => {
+        if (px === 0 && pz > 0) return;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, hh + 0.04, 0.22), cedarMat);
+        post.position.set(px, baseY + hh * 0.5, -0.30 + pz);
         grp.add(post);
+      }));
+      [0.10, 1.32, 2.72, hh - 0.04].forEach((ry) => {
+        const bandF = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.10, 0.14, hd + 0.10), cedarMat);
+        bandF.position.set(0, baseY + ry, -0.30);
+        grp.add(bandF);
       });
-      [-0.55, 0, 0.55].forEach((nx) => {
-        const noren = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.08), bMat("#6d947c"));
-        noren.position.set(nx, 1.85, 2.38);
-        grp.add(noren);
+
+      // Glowing shoji sliding entrance doors + side warm lattice shoji window
+      const dFrame = new THREE.Mesh(new THREE.BoxGeometry(2.75, 2.38, 0.16), cedarMat);
+      dFrame.position.set(0, baseY + 1.19, 1.80);
+      const dGlow = makeGlowMesh(new THREE.PlaneGeometry(2.42, 2.12), "#ffedb8", "#f0b85a");
+      dGlow.position.set(0, baseY + 1.19, 1.89);
+      [-0.62, 0, 0.62].forEach((gx) => {
+        const mull = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.16, 0.05), cedarMat);
+        mull.position.set(gx, baseY + 1.19, 1.91); grp.add(mull);
       });
-      [-1.6, 1.6].forEach((lx) => {
-        const lant = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.42, 8), bMat("#d4665c"));
-        lant.position.set(lx, 2.38, 2.78);
-        grp.add(lant);
+      grp.add(dFrame, dGlow);
+      [1, -1].forEach((sx) => {
+        addRectWin3D(grp, 2.15, 1.75, sx * (hw * 0.5 + 0.05), baseY + 1.75, -0.30, sx * Math.PI / 2, "#5e4332", "#ffedb8", "#f0b85a", 4, 4, true);
       });
-      // Rooftop Japanese teapot (with spout & arched handle!)
-      addSignPedestal(grp, 5.75, 2.0, 1.2);
-      const pot = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 8), bMat("#6d947c"));
-      pot.scale.set(1.15, 0.85, 1.15); pot.position.set(0, 6.25, 0); pot.castShadow = true;
-      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.22, 8), bMat("#cfa354"));
-      lid.position.set(0, 6.76, 0);
-      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.65, 8), bMat("#6d947c"));
-      spout.position.set(-0.68, 6.38, 0); spout.rotation.z = 0.78;
-      const tHandle = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 8, 12, Math.PI), bMat("#7c583c"));
-      tHandle.rotation.z = -Math.PI / 2; tHandle.position.set(0.62, 6.28, 0);
-      grp.add(pot, lid, spout, tHandle);
-      return grp;
+
+      // Lower pent eave porch (hisashi) on round cedar columns + 5 sage noren curtains + 2 glowing coral chochin lanterns!
+      const hisashi = new THREE.Mesh(new THREE.BoxGeometry(6.05, 0.16, 1.78), thRoof.f);
+      hisashi.position.set(0, baseY + 2.86, 2.48); hisashi.rotation.x = 0.28; hisashi.castShadow = true;
+      const hTrim = new THREE.Mesh(new THREE.BoxGeometry(6.14, 0.14, 0.14), copperMat);
+      hTrim.position.set(0, baseY + 2.63, 3.30);
+      grp.add(hisashi, hTrim);
+      [-2.42, 2.42].forEach((px) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 2.65, 12), cedarMat);
+        col.position.set(px, baseY + 1.32, 2.98); col.castShadow = true;
+        grp.add(col);
+        // Coral-red glowing paper chochin lantern w/ tassel
+        const lTop = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.08, 10), cedarMat);
+        lTop.position.set(px, baseY + 2.38, 3.22);
+        const lGlow = makeGlowMesh(new THREE.SphereGeometry(0.32, 12, 10), "#ff9c82", "#e85d4c");
+        lGlow.scale.set(0.92, 1.18, 0.92); lGlow.position.set(px, baseY + 2.02, 3.22);
+        const lBot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.07, 10), cedarMat);
+        lBot.position.set(px, baseY + 1.64, 3.22);
+        const tas = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.28, 6), mkPaperMat({ color: "#e85d4c" }));
+        tas.position.set(px, baseY + 1.46, 3.22);
+        grp.add(lTop, lGlow, lBot, tas);
+      });
+      const nRod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 3.25, 6), cedarMat);
+      nRod.rotation.z = Math.PI / 2; nRod.position.set(0, baseY + 2.54, 2.75);
+      grp.add(nRod);
+      [-1.16, -0.58, 0, 0.58, 1.16].forEach((nx, i) => {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.88, 0.05), norenMat);
+        panel.position.set(nx, baseY + 2.08, 2.76 + (i % 2) * 0.015);
+        panel.rotation.x = i % 2 ? -0.05 : 0.04;
+        grp.add(panel);
+      });
+
+      // Upper charcoal-slate scalloped tiled gable roof with copper ridge & upturned wing tips!
+      const ridgeH = 2.45, ov = 0.65;
+      addGablePanel(grp, hd, ridgeH, 0.22, wallMat, -hw * 0.5 + 0.10, baseY + hh, -0.30, Math.PI / 2);
+      addGablePanel(grp, hd, ridgeH, 0.22, wallMat, hw * 0.5 - 0.10, baseY + hh, -0.30, Math.PI / 2);
+      const slopeLen = Math.hypot(hd * 0.5 + ov, ridgeH + 0.16);
+      const slopeAng = Math.atan2(ridgeH, hd * 0.5);
+      const rf = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2, 0.16, slopeLen), thRoof.f);
+      rf.position.set(0, baseY + hh + ridgeH * 0.5 + 0.08, -0.30 + (hd * 0.5 + ov) * 0.5);
+      rf.rotation.x = slopeAng; rf.castShadow = true; rf.receiveShadow = true;
+      const rb = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2, 0.16, slopeLen), thRoof.b);
+      rb.position.set(0.004, baseY + hh + ridgeH * 0.5 + 0.08, -0.30 - (hd * 0.5 + ov) * 0.5);
+      rb.rotation.x = -slopeAng; rb.castShadow = true; rb.receiveShadow = true;
+      const cRidge = new THREE.Mesh(new THREE.BoxGeometry(hw + ov * 2 + 0.16, 0.22, 0.28), copperMat);
+      cRidge.position.set(0, baseY + hh + ridgeH + 0.18, -0.30);
+      grp.add(rf, rb, cRidge);
+      // Upturned ridge horns!
+      [-1, 1].forEach((sx) => {
+        const horn = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.28), copperMat);
+        horn.position.set(sx * (hw * 0.5 + ov + 0.16), baseY + hh + ridgeH + 0.34, -0.30);
+        horn.rotation.z = sx * 0.48;
+        grp.add(horn);
+      });
+
+      // Rooftop sculpted matte matcha-green kyusu teapot crest w/ brass lid knob!
+      const pY = baseY + hh + ridgeH + 0.28;
+      const pot = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), teaMat);
+      pot.scale.set(1.12, 0.84, 1.08); pot.position.set(0, pY + 0.46, -0.30); pot.castShadow = true;
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.14, 12), brassMat);
+      lid.position.set(0, pY + 0.94, -0.30);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), brassMat);
+      knob.position.set(0, pY + 1.08, -0.30);
+      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 0.62, 8), teaMat);
+      spout.position.set(-0.72, pY + 0.56, -0.30); spout.rotation.z = 0.85;
+      const sideHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.68, 8), teaMat);
+      sideHandle.position.set(0.76, pY + 0.58, -0.30); sideHandle.rotation.z = -1.25;
+      grp.add(pot, lid, knob, spout, sideHandle);
+
+      // Cute miniature bamboo planter by front steps!
+      const bPot = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.24, 0.42, 10), mkPaperMat({ color: "#b68856" }));
+      bPot.position.set(1.62, baseY + 0.21, 3.08);
+      grp.add(bPot);
+      [-0.08, 0, 0.09].forEach((bx, i) => {
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.15 + i * 0.22, 6), mossMat);
+        stalk.position.set(1.62 + bx, baseY + 0.82 + i * 0.08, 3.08);
+        grp.add(stalk);
+      });
+      return registerGlow(grp);
     };
 
     // ⛪ 11) Storybook Hillside Chapel Church (rebuilt from assets/plaza_ref/b/prompt_4_0.jpg — contour grass hillside, stone steps flanked by cypress, stone buttresses, glowing stained-glass rose window, dusty-blue slate roof & bell steeple!)

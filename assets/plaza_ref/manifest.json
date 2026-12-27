@@ -4,7 +4,7 @@
   "aspect": "1:1",
   "variants": 1,
   "profile": "keelungbadou",
-  "total_generated": 24,
+  "total_generated": 29,
   "status": "completed",
   "batches": [
     {
@@ -79,6 +79,16 @@
         { "file": "prompt_0_0.jpg", "id": "station_shinkansen", "builder": "buildShinkansenStation", "label": "新幹線車站" },
         { "file": "prompt_1_0.jpg", "id": "station_steam", "builder": "buildSteamStation", "label": "蒸汽紅磚火車站" },
         { "file": "prompt_2_0.jpg", "id": "station_freight", "builder": "buildFreightStation", "label": "貨運木造倉庫站" }
+      ]
+    },
+    {
+      "id": "extra",
+      "project_name": "typing-town-plaza-extra",
+      "dir": "assets/plaza_ref/extra",
+      "duration": "46s",
+      "items": [
+        { "file": "prompt_0_0.jpg", "id": "cafe", "builder": "buildCafe3D", "label": "歐風轉角咖啡館" },
+        { "file": "prompt_1_0.jpg", "id": "teahouse", "builder": "buildTeahouse3D", "label": "日式抹茶茶屋" }
       ]
     }
   ]

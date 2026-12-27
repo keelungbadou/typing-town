@@ -28,6 +28,7 @@ export function createTheaterStage(hostEl, {
   stageProps = [],
   editableProps = false,
   onPropMove = null,
+  onPropUpdate = null,
   onPropRemove = null,
 } = {}) {
   if (!hostEl) return null;
@@ -35,6 +36,7 @@ export function createTheaterStage(hostEl, {
   let _baseCast = [...new Set(castIds)].slice(0, 4);
   let _renderedCast = [..._baseCast];
   let _placedProps = Array.isArray(stageProps) ? [...stageProps] : [];
+  let _selectedPropId = "";
   let _tier = 1;
   let _timers = [];
   let _playing = false;
@@ -130,11 +132,20 @@ export function createTheaterStage(hostEl, {
     root.classList.toggle("is-tier-3", _tier >= 3);
   }
 
+  const PROP_SCALES = [0.75, 1, 1.35];
+  function normalizePropScale(v) {
+    const n = Number(v ?? 1);
+    return n <= 0.85 ? 0.75 : (n >= 1.2 ? 1.35 : 1);
+  }
   function renderPlacedProps() {
     if (!propsLayer || _disposed) return;
     propsLayer.innerHTML = _placedProps.slice(0, 8).map((p) => {
       const xPct = Math.max(6, Math.min(94, Number(p.x ?? 50)));
+      const sc = normalizePropScale(p.scale);
+      const flip = p.flipX ? -1 : 1;
+      const isFront = Number(p.zOrder) === 1;
       const isScene = p.cat === "scene";
+      const isSel = editableProps && _selectedPropId === p.id;
       const safeImg = /^assets\/(?!.*\.\.)[a-z0-9_\/.-]+\.(?:webp|png|jpg|jpeg)$/i.test(String(p.img || "")) ? p.img : "";
       let inner = `<span class="tt-th-sprop-emo">${esc(p.icon || "🎁")}</span>`;
       if (p.atlas && p.cell != null) {
@@ -142,10 +153,20 @@ export function createTheaterStage(hostEl, {
       } else if (safeImg) {
         inner = `<img src="${esc(safeImg)}" alt="${esc(p.name || "")}" draggable="false" />`;
       }
+      const scLabel = sc < 0.9 ? "小" : (sc > 1.1 ? "大" : "中");
       return `
-        <div class="tt-th-stage-prop ${isScene ? "is-scene" : ""} ${editableProps ? "is-editable" : ""}" data-sprop-id="${esc(p.id)}" style="left:${xPct}%;" title="${esc(p.name || "")}${editableProps ? "（可拖曳移動）" : ""}">
-          ${inner}
-          ${editableProps ? `<button type="button" class="tt-th-sprop-del" data-sprop-del="${esc(p.id)}" aria-label="移除${esc(p.name || "道具")}" title="移除">×</button>` : ""}
+        <div class="tt-th-stage-prop ${isScene ? "is-scene" : ""} ${isFront ? "is-front" : "is-back"} ${editableProps ? "is-editable" : ""} ${isSel ? "is-selected" : ""}" data-sprop-id="${esc(p.id)}" style="left:${xPct}%;" aria-label="${esc(p.name || "")}">
+          <div class="tt-th-sprop-inner" style="--sp-scale:${sc};--sp-flip:${flip};">${inner}</div>
+          ${isSel ? `
+            <div class="tt-th-sprop-bar" role="toolbar" aria-label="道具調整">
+              <button type="button" data-sprop-act="size_dn" data-sprop-target="${esc(p.id)}" aria-label="縮小" ${sc <= 0.75 ? "disabled" : ""}>−</button>
+              <span class="tt-th-sprop-sz">${scLabel}</span>
+              <button type="button" data-sprop-act="size_up" data-sprop-target="${esc(p.id)}" aria-label="放大" ${sc >= 1.35 ? "disabled" : ""}>＋</button>
+              <button type="button" data-sprop-act="flip" data-sprop-target="${esc(p.id)}" aria-label="左右翻轉">⇄</button>
+              <button type="button" data-sprop-act="layer" data-sprop-target="${esc(p.id)}" aria-label="${isFront ? "移到角色後面" : "移到角色前面"}">${isFront ? "後" : "前"}</button>
+              <button type="button" class="is-del" data-sprop-del="${esc(p.id)}" aria-label="移除${esc(p.name || "道具")}">×</button>
+            </div>
+          ` : (editableProps ? `<button type="button" class="tt-th-sprop-del" data-sprop-del="${esc(p.id)}" aria-label="移除${esc(p.name || "道具")}">×</button>` : "")}
         </div>
       `;
     }).join("");
@@ -160,17 +181,57 @@ export function createTheaterStage(hostEl, {
         e.stopPropagation();
         const rid = delBtn.dataset.spropDel;
         _placedProps = _placedProps.filter((x) => x.id !== rid);
+        if (_selectedPropId === rid) _selectedPropId = "";
         renderPlacedProps();
         onPropRemove?.(rid);
+        return;
+      }
+      const actBtn = e.target.closest("[data-sprop-act]");
+      if (actBtn) {
+        e.stopPropagation();
+        const act = actBtn.dataset.spropAct;
+        const tid = actBtn.dataset.spropTarget;
+        const hit = _placedProps.find((x) => x.id === tid);
+        if (!hit) return;
+        let patch = null;
+        if (act === "size_dn" || act === "size_up") {
+          const curIdx = PROP_SCALES.indexOf(normalizePropScale(hit.scale));
+          const nextIdx = Math.max(0, Math.min(PROP_SCALES.length - 1, curIdx + (act === "size_up" ? 1 : -1)));
+          hit.scale = PROP_SCALES[nextIdx];
+          patch = { scale: hit.scale };
+        } else if (act === "flip") {
+          hit.flipX = !hit.flipX;
+          patch = { flipX: hit.flipX };
+        } else if (act === "layer") {
+          hit.zOrder = Number(hit.zOrder) === 1 ? 0 : 1;
+          patch = { zOrder: hit.zOrder };
+        }
+        renderPlacedProps();
+        if (patch) onPropUpdate?.(hit.id, patch);
         return;
       }
       const pEl = e.target.closest("[data-sprop-id]");
       if (!pEl) return;
       e.preventDefault();
-      dragEl = pEl;
       dragId = pEl.dataset.spropId;
-      dragEl.classList.add("is-dragging");
-      try { dragEl.setPointerCapture(e.pointerId); } catch {}
+      if (_selectedPropId !== dragId) {
+        _selectedPropId = dragId;
+        renderPlacedProps();
+        dragEl = propsLayer.querySelector(`[data-sprop-id="${typeof CSS !== "undefined" && CSS.escape ? CSS.escape(dragId) : dragId}"]`);
+      } else {
+        dragEl = pEl;
+      }
+      if (dragEl) {
+        dragEl.classList.add("is-dragging");
+        try { dragEl.setPointerCapture(e.pointerId); } catch {}
+      }
+    });
+    root.addEventListener("pointerdown", (e) => {
+      if (!_selectedPropId) return;
+      if (!e.target.closest("[data-sprop-id]") && !e.target.closest(".tt-th-sprop-bar")) {
+        _selectedPropId = "";
+        renderPlacedProps();
+      }
     });
     propsLayer.addEventListener("pointermove", (e) => {
       if (!dragEl) return;
