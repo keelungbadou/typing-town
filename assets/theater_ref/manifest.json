@@ -1,0 +1,14 @@
+{
+  "run_id": "theater_ref_v1",
+  "project_id": "c01e0d61-10fd-4155-ac7b-592acbdffc41",
+  "project_name": "typing-town-theater",
+  "model": "nano2",
+  "aspect": "1:1",
+  "count": 1,
+  "status": "completed",
+  "seed": 605162860,
+  "dimensions": "1024x1024",
+  "output_path": "assets/theater_ref/07dc6aed-4ff3-4628-90a3-219de6033405_1.jpg",
+  "prompt": "Isometric 3/4 view of a single charming miniature papercraft grand puppet theater building isolated on a clean solid cream background, Japanese handmade layered cardstock and soft colored-pencil watercolor texture, warm ivory paper walls, arched doorway with draped velvet-crimson theater curtains tied back with gold tassels, scalloped red-and-cream marquee canopy with warm glowing string bulbs, miniature ticket booth window on the side, stone step plinth with tiny potted flowers, ornate pitched crimson shingle roof topped with a golden theater mask and star crest, crisp matte paper craft edges, soft studio lighting, no text, no watermark",
+  "created_at": "2026-12-27T17:07:40+08:00"
+}

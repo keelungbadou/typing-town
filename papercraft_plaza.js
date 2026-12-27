@@ -5054,46 +5054,388 @@
     };
     addEditableProp("def_church", "church", "⛪ 教堂", buildChurch3D(345), 38.5, -10.8, -0.35, 0.02, 0.01, 0.2, 4.4);
 
-    // 🎭 12) Paper Puppet Theater: Cream cardstock hall + velvet-crimson pitched roof + glowing marquee + golden mask crest!
+    // 🎭 12) Paper Puppet Theater (rebuilt from gflow-cli papercraft concept: assets/theater_ref/07dc6aed-4ff3-4628-90a3-219de6033405_1.jpg)
     const buildTheater3D = (seed = 398) => {
       const grp = new THREE.Group();
-      // Stone base plinth (reuses outer bMat -> real P3.paperMaterial with normalMap!)
-      const base = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.52, 5.2), bMat("#c8bfa9", 0.3));
-      base.position.set(0, 0.26, 0);
-      base.receiveShadow = true;
-      base.castShadow = true;
-      grp.add(base);
-      // Main cream auditorium hall with crimson roof
-      const hall = P3.boxFold({
-        w: 6.4, d: 4.5, h: 4.6, roof: "gable", roofH: 1.9, center: true, paper, seed, print: printOpts,
-        paints: {
-          front: paintPencilHouseWall(P2, { wall: "#fcf2df", trim: "#8b2d2b", door: true, stories: 2 }),
-          side: paintPencilHouseWall(P2, { wall: "#f5e8cf", trim: "#8b2d2b", door: false, stories: 2 }),
-          roof: paintPencilRoof(P2, "#8f2c2b", 5),
-        },
+      const rng = P2.rng(seed);
+      const mkPaperTex = (w, h, drawFn) => {
+        const cv = document.createElement("canvas");
+        cv.width = w; cv.height = h;
+        const g = cv.getContext("2d");
+        drawFn(g, w, h);
+        if (paper?.sheet) {
+          g.save();
+          g.globalCompositeOperation = "multiply";
+          g.globalAlpha = 0.28;
+          g.fillStyle = g.createPattern(paper.sheet, "repeat");
+          g.fillRect(0, 0, w, h);
+          g.restore();
+        }
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = sharedCache.maxAniso || 8;
+        return tex;
+      };
+      const mkMat = (opts) => P3.paperMaterial({
+        normalMap: paper?.normalMap || null,
+        normalScale: opts.normalScale ?? 0.42,
+        ...opts,
       });
-      hall.position.set(0, 0.52, 0);
-      grp.add(hall);
-      // Velvet-crimson marquee canopy + gold trim
-      addAwning(grp, 4.6, 2.55, 2.8, "#8f2b2a", "#f5e6c8", seed + 1);
-      // Glowing marquee signboard & warm string bulbs (night lighting!)
-      const signBoard = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.72, 0.28), bMat("#6d2120", 0.24));
-      signBoard.position.set(0, 3.65, 2.42);
-      grp.add(signBoard);
-      const signGlow = makeGlowMesh(new THREE.BoxGeometry(3.86, 0.48, 0.12), "#ffeaad", "#ffbe55");
-      signGlow.position.set(0, 3.65, 2.54);
-      grp.add(signGlow);
-      for (let i = -3; i <= 3; i++) {
-        const bulb = makeGlowMesh(new THREE.SphereGeometry(0.11, 8, 8), "#fff2bf", "#ffcf66");
-        bulb.position.set(i * 0.62, 3.22, 2.6);
-        grp.add(bulb);
+
+      // --- Textures: (1) Hand-painted sandstone brick plinth (8:1 ratio matching plinth!) ---
+      const stoneTex = mkPaperTex(512, 64, (g, w, h) => {
+        g.fillStyle = "#b5a692"; g.fillRect(0, 0, w, h);
+        const cols = ["#cfc2af", "#c2b39f", "#d8ccb8", "#b9ab97"];
+        const rows = 3, perRow = 12, cw = w / perRow, rh = h / rows;
+        for (let r = 0; r < rows; r++) {
+          const off = (r % 2) * (cw * 0.5);
+          for (let c = -1; c <= perRow; c++) {
+            const bx = c * cw + off + 2, by = r * rh + 2;
+            g.fillStyle = cols[((c + perRow) % cols.length + r * 2) % cols.length];
+            g.beginPath(); g.roundRect(bx, by, cw - 4, rh - 4, 2.5); g.fill();
+            g.strokeStyle = "rgba(255,250,238,0.38)"; g.lineWidth = 1.0;
+            g.beginPath(); g.moveTo(bx + 1.5, by + rh - 6); g.lineTo(bx + 1.5, by + 1.5); g.lineTo(bx + cw - 6, by + 1.5); g.stroke();
+            g.strokeStyle = "rgba(96,80,62,0.28)"; g.lineWidth = 1.0;
+            g.beginPath(); g.roundRect(bx, by, cw - 4, rh - 4, 2.5); g.stroke();
+          }
+        }
+      });
+      // --- Texture: (2) Warm ivory watercolor cardstock wall ---
+      const wallTex = mkPaperTex(256, 256, (g, w, h) => {
+        const grad = g.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "#fcf5e6"); grad.addColorStop(1, "#ede1c8");
+        g.fillStyle = grad; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 42; i++) {
+          g.fillStyle = i % 2 ? "rgba(218,198,166,0.14)" : "rgba(255,252,245,0.20)";
+          g.beginPath(); g.ellipse(rng() * w, rng() * h, 18 + rng() * 34, 12 + rng() * 24, rng(), 0, Math.PI * 2); g.fill();
+        }
+        g.strokeStyle = "rgba(182,158,126,0.32)"; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
+      });
+      // --- Texture: (3) Layered crimson fish-scale shingle roof (rotated ±90° per slope so scallops cascade downward!) ---
+      const shingleTexBase = mkPaperTex(512, 256, (g, w, h) => {
+        g.fillStyle = "#6e1f24"; g.fillRect(0, 0, w, h);
+        const sCols = ["#9b2f36", "#8d2830", "#a6383e", "#812329"];
+        const rows = 7, perRow = 11, cw = w / perRow, rh = h / rows;
+        for (let r = 0; r <= rows; r++) {
+          const off = (r % 2) * (cw * 0.5);
+          const cy = r * rh;
+          for (let c = -1; c <= perRow + 1; c++) {
+            const cx = c * cw + off;
+            g.fillStyle = "rgba(44,10,14,0.38)";
+            g.beginPath(); g.arc(cx, cy + 4, cw * 0.54, 0, Math.PI); g.fill();
+            g.fillStyle = sCols[(c + perRow + r * 3) % sCols.length];
+            g.beginPath(); g.rect(cx - cw * 0.53, cy - rh * 0.72, cw * 1.06, rh * 0.74); g.arc(cx, cy, cw * 0.53, 0, Math.PI); g.fill();
+            g.strokeStyle = "rgba(255,212,208,0.18)"; g.lineWidth = 1.4;
+            g.beginPath(); g.arc(cx, cy, cw * 0.49, 0.25, Math.PI - 0.25); g.stroke();
+            g.strokeStyle = "rgba(62,14,18,0.42)"; g.lineWidth = 1.5;
+            g.beginPath(); g.arc(cx, cy, cw * 0.53, 0, Math.PI); g.stroke();
+          }
+        }
+      });
+      const shingleTexL = shingleTexBase.clone();
+      shingleTexL.needsUpdate = true;
+      shingleTexL.center.set(0.5, 0.5);
+      shingleTexL.rotation = -Math.PI / 2;
+      const shingleTexR = shingleTexBase.clone();
+      shingleTexR.needsUpdate = true;
+      shingleTexR.center.set(0.5, 0.5);
+      shingleTexR.rotation = Math.PI / 2;
+
+      // --- Texture: (4) Red & ivory striped marquee canopy ---
+      const awningTex = mkPaperTex(512, 128, (g, w, h) => {
+        const stripes = 11, sw = w / stripes;
+        for (let i = 0; i < stripes; i++) {
+          g.fillStyle = i % 2 === 0 ? "#a5353a" : "#f7ebd4";
+          g.fillRect(i * sw, 0, sw + 0.5, h);
+          g.strokeStyle = "rgba(104,70,54,0.22)"; g.lineWidth = 1.5;
+          g.beginPath(); g.moveTo(i * sw, 0); g.lineTo(i * sw, h); g.stroke();
+        }
+        const shade = g.createLinearGradient(0, 0, 0, h);
+        shade.addColorStop(0, "rgba(60,30,22,0.18)"); shade.addColorStop(0.55, "rgba(255,250,240,0)"); shade.addColorStop(1, "rgba(60,28,22,0.14)");
+        g.fillStyle = shade; g.fillRect(0, 0, w, h);
+      });
+
+      const stoneMat = mkMat({ map: stoneTex, normalScale: 0.48 });
+      const stoneTopMat = mkMat({ color: "#dfd3bf", normalScale: 0.34 });
+      const wallMat = mkMat({ map: wallTex, normalScale: 0.32 });
+      const trimMat = mkMat({ color: "#efe3cc", normalScale: 0.25 });
+      const roofMatL = mkMat({ map: shingleTexL, normalScale: 0.56 });
+      const roofMatR = mkMat({ map: shingleTexR, normalScale: 0.56 });
+      const velvetMat = mkMat({ color: "#8c1d2c", normalScale: 0.5 });
+      const velvetDblMat = mkMat({ color: "#8c1d2c", normalScale: 0.5, side: THREE.DoubleSide });
+      const trimDblMat = mkMat({ color: "#efe3cc", normalScale: 0.25, side: THREE.DoubleSide });
+      const velvetDarkMat = mkMat({ color: "#63121d", normalScale: 0.45 });
+      const goldMat = mkMat({ color: "#dfb14a", normalScale: 0.25, emissive: "#5a3c0c", emissiveIntensity: 0.14 });
+      const woodMat = mkMat({ color: "#c9aa82", normalScale: 0.35 });
+      const potMat = mkMat({ color: "#b67452", normalScale: 0.36 });
+      const leafMat = mkMat({ color: "#6b9362", normalScale: 0.3 });
+
+      const addBox = (w, h, d, mat, x, y, z, shadow = true) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y, z);
+        m.castShadow = shadow; m.receiveShadow = true;
+        grp.add(m);
+        return m;
+      };
+
+      // 1) Stepped stone-brick plinth & 2-step grand front staircase
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.72, 5.6), [stoneMat, stoneMat, stoneTopMat, stoneMat, stoneMat, stoneMat]);
+      plinth.position.set(0, 0.36, 0);
+      plinth.castShadow = true; plinth.receiveShadow = true;
+      grp.add(plinth);
+      addBox(3.5, 0.48, 0.52, stoneMat, 0, 0.24, 3.04);
+      addBox(3.5, 0.06, 0.54, stoneTopMat, 0, 0.49, 3.04, false);
+      addBox(3.5, 0.24, 0.52, stoneMat, 0, 0.12, 3.54);
+      addBox(3.5, 0.05, 0.54, stoneTopMat, 0, 0.25, 3.54, false);
+
+      // 2) Main ivory cardstock auditorium hall + corner paper pilasters
+      addBox(5.9, 3.65, 4.5, wallMat, 0, 0.72 + 1.825, -0.1);
+      [[-2.94, 2.13], [2.94, 2.13], [-2.94, -2.33], [2.94, -2.33]].forEach(([cx, cz]) => {
+        addBox(0.24, 3.68, 0.24, trimMat, cx, 0.72 + 1.84, cz);
+      });
+
+      // 3) Deep arched doorway + velvet-crimson draped curtains + gold tassels + miniature diorama stage inside!
+      const archX = 0, archZ = 2.17;
+      const archHoleShape = new THREE.Shape();
+      archHoleShape.moveTo(-1.35, 0);
+      archHoleShape.lineTo(-1.35, 1.55);
+      archHoleShape.quadraticCurveTo(-1.35, 2.48, 0, 2.52);
+      archHoleShape.quadraticCurveTo(1.35, 2.48, 1.35, 1.55);
+      archHoleShape.lineTo(1.35, 0);
+      archHoleShape.closePath();
+
+      // Inner dark wooden shadow box behind curtains
+      const recess = new THREE.Mesh(new THREE.ShapeGeometry(archHoleShape), mkMat({ color: "#4e2a1e", normalScale: 0.2 }));
+      recess.position.set(archX, 0.74, archZ);
+      grp.add(recess);
+      // Warm miniature puppet stage diorama glowing inside doorway!
+      const stageFloor = addBox(2.4, 0.12, 0.18, woodMat, 0, 1.02, archZ + 0.04, false);
+      const miniBack = makeGlowMesh(new THREE.PlaneGeometry(1.75, 1.25), "#fff2c6", "#f4c878");
+      miniBack.position.set(0, 1.72, archZ + 0.03);
+      grp.add(miniBack);
+      const miniHill = new THREE.Mesh(new THREE.CircleGeometry(0.68, 14, 0, Math.PI), leafMat);
+      miniHill.position.set(-0.22, 1.08, archZ + 0.05);
+      const miniHill2 = new THREE.Mesh(new THREE.CircleGeometry(0.55, 14, 0, Math.PI), mkMat({ color: "#88ab72" }));
+      miniHill2.position.set(0.32, 1.08, archZ + 0.06);
+      grp.add(miniHill, miniHill2);
+
+      // Ornate layered cardstock arch frame around doorway
+      const outerArch = new THREE.Shape();
+      outerArch.moveTo(-1.62, 0);
+      outerArch.lineTo(-1.62, 1.62);
+      outerArch.quadraticCurveTo(-1.62, 2.76, 0, 2.82);
+      outerArch.quadraticCurveTo(1.62, 2.76, 1.62, 1.62);
+      outerArch.lineTo(1.62, 0);
+      outerArch.lineTo(1.32, 0);
+      outerArch.lineTo(1.32, 1.54);
+      outerArch.quadraticCurveTo(1.32, 2.46, 0, 2.50);
+      outerArch.quadraticCurveTo(-1.32, 2.46, -1.32, 1.54);
+      outerArch.lineTo(-1.32, 0);
+      outerArch.closePath();
+      const archFrame = new THREE.Mesh(new THREE.ExtrudeGeometry(outerArch, { depth: 0.22, bevelEnabled: false }), trimMat);
+      archFrame.position.set(archX, 0.72, archZ - 0.02);
+      archFrame.castShadow = true; archFrame.receiveShadow = true;
+      grp.add(archFrame);
+
+      // Velvet-crimson draped side curtains with gold tieback tassels
+      [-1, 1].forEach((side) => {
+        const topCur = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.16, 1.18, 10), velvetMat);
+        topCur.position.set(side * 1.02, 2.42, archZ + 0.12);
+        topCur.rotation.z = side * 0.28;
+        const botCur = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 1.16, 10), velvetMat);
+        botCur.position.set(side * 0.94, 1.32, archZ + 0.12);
+        botCur.rotation.z = -side * 0.18;
+        const foldInner = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.95, 8), velvetDarkMat);
+        foldInner.position.set(side * 1.15, 1.82, archZ + 0.08);
+        const tie = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 7, 14), goldMat);
+        tie.position.set(side * 0.88, 1.82, archZ + 0.14);
+        tie.rotation.x = Math.PI * 0.48;
+        const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.32, 8), goldMat);
+        tassel.position.set(side * 0.78, 1.62, archZ + 0.22);
+        grp.add(topCur, botCur, foldInner, tie, tassel);
+      });
+      // Top arched velvet valance swag
+      const valance = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.22, 8, 18, Math.PI), velvetMat);
+      valance.position.set(0, 2.26, archZ + 0.11);
+      valance.scale.set(1.12, 0.72, 0.65);
+      grp.add(valance);
+
+      // 4) Side ticket booth windows (right & left walls, classical pediment + wooden ledge!)
+      [-1, 1].forEach((side) => {
+        const wx = side * 2.98, wz = -0.05;
+        const booth = new THREE.Group();
+        booth.position.set(wx, 1.95, wz);
+        booth.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+        const winBg = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.48), mkMat({ color: "#e6d8be" }));
+        // Upper warm glowing frosted transom glass + lower dark arched ticket speak-hole (matches concept!)
+        const winGlass = makeGlowMesh(new THREE.PlaneGeometry(0.76, 0.56), "#ffedb8", "#f0b85a");
+        winGlass.position.set(0, 0.24, 0.03);
+        const winDivH = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.08, 0.08), trimMat);
+        winDivH.position.set(0, -0.05, 0.05);
+        const winHole = new THREE.Mesh(new THREE.CircleGeometry(0.24, 14, 0, Math.PI), mkMat({ color: "#3b231c" }));
+        winHole.position.set(0, -0.34, 0.03);
+        const winHoleBot = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.30), mkMat({ color: "#3b231c" }));
+        winHoleBot.position.set(0, -0.49, 0.03);
+        const winFrameL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.48, 0.12), trimMat); winFrameL.position.set(-0.56, 0, 0.04);
+        const winFrameR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.48, 0.12), trimMat); winFrameR.position.set(0.56, 0, 0.04);
+        const pedL = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 0.16), trimMat); pedL.position.set(-0.34, 0.86, 0.06); pedL.rotation.z = 0.44;
+        const pedR = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 0.16), trimMat); pedR.position.set(0.34, 0.86, 0.06); pedR.rotation.z = -0.44;
+        const ledge = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.12, 0.56), woodMat); ledge.position.set(0, -0.68, 0.24);
+        ledge.castShadow = true;
+        booth.add(winBg, winGlass, winDivH, winHole, winHoleBot, winFrameL, winFrameR, pedL, pedR, ledge);
+        grp.add(booth);
+      });
+
+      // 5) Stepped gambrel / two-tier crimson fish-scale shingle roof + true arched upper window!
+      const addRoofSlope = (w, len, x, y, z, rx, rz, sideMat) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, len), sideMat);
+        m.position.set(x, y, z);
+        m.rotation.set(rx, 0, rz);
+        m.castShadow = true; m.receiveShadow = true;
+        grp.add(m);
+        return m;
+      };
+      // Lower side eaves skirts (fish-scale shingles cascade downward!)
+      addRoofSlope(1.88, 5.2, -2.58, 4.78, -0.1, 0, 0.52, roofMatL);
+      addRoofSlope(1.88, 5.2,  2.58, 4.78, -0.1, 0, -0.52, roofMatR);
+      // Raised center clerestory gable body
+      addBox(3.65, 1.48, 4.5, wallMat, 0, 5.10, -0.1);
+      // Triangular gable peak prism (matches clerestory wall ±1.825 cleanly!)
+      const peakShape = new THREE.Shape();
+      peakShape.moveTo(-1.825, 0); peakShape.lineTo(0, 1.32); peakShape.lineTo(1.825, 0); peakShape.closePath();
+      const peakMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(peakShape, { depth: 4.52, bevelEnabled: false }), wallMat);
+      peakMesh.position.set(0, 5.82, -2.36);
+      peakMesh.castShadow = true; peakMesh.receiveShadow = true;
+      grp.add(peakMesh);
+      // Upper pitched crimson fish-scale shingle roof slopes
+      const upSlopeAng = Math.atan2(1.32, 1.825);
+      addRoofSlope(2.60, 5.22, -1.10, 6.46, -0.1, 0, upSlopeAng, roofMatL);
+      addRoofSlope(2.60, 5.22,  1.10, 6.46, -0.1, 0, -upSlopeAng, roofMatR);
+      // Cream cardstock ridge cap & front gable trim edges
+      addBox(0.28, 0.22, 5.24, trimMat, 0, 7.20, -0.1);
+      const tEdgeL = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.16, 0.14), trimMat);
+      tEdgeL.position.set(-1.10, 6.44, 2.50); tEdgeL.rotation.z = upSlopeAng;
+      const tEdgeR = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.16, 0.14), trimMat);
+      tEdgeR.position.set(1.10, 6.44, 2.50); tEdgeR.rotation.z = -upSlopeAng;
+      grp.add(tEdgeL, tEdgeR);
+
+      // True glowing arched clerestory window on upper front gable
+      const upArchS = new THREE.Shape();
+      upArchS.moveTo(-0.46, -0.46); upArchS.lineTo(-0.46, 0.14); upArchS.absarc(0, 0.14, 0.46, Math.PI, 0, true); upArchS.lineTo(0.46, -0.46); upArchS.closePath();
+      const upFrame = new THREE.Mesh(new THREE.ExtrudeGeometry(upArchS, { depth: 0.12, bevelEnabled: false }), trimMat);
+      upFrame.position.set(0, 5.36, 2.15);
+      const upGlowTop = makeGlowMesh(new THREE.CircleGeometry(0.35, 14, 0, Math.PI), "#fff3c4", "#f6bc52");
+      upGlowTop.position.set(0, 5.50, 2.28);
+      const upGlowBot = makeGlowMesh(new THREE.PlaneGeometry(0.70, 0.50), "#fff3c4", "#f6bc52");
+      upGlowBot.position.set(0, 5.25, 2.28);
+      const upBarV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.80, 0.06), woodMat); upBarV.position.set(0, 5.40, 2.30);
+      const upBarH = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.06, 0.06), woodMat); upBarH.position.set(0, 5.36, 2.30);
+      grp.add(upFrame, upGlowTop, upGlowBot, upBarV, upBarH);
+
+      // 6) Scalloped red-and-cream striped marquee awning (tucked neatly inside side eaves, zero wall gap!)
+      const awnMat = mkMat({ map: awningTex, normalScale: 0.28, side: THREE.DoubleSide });
+      const awning = new THREE.Mesh(new THREE.PlaneGeometry(5.65, 1.54), awnMat);
+      awning.position.set(0, 4.02, 2.84);
+      awning.rotation.x = -Math.PI * 0.36;
+      awning.castShadow = true; awning.receiveShadow = true;
+      grp.add(awning);
+      const tabGeo = new THREE.CircleGeometry(0.256, 12, Math.PI, Math.PI);
+      for (let i = 0; i < 11; i++) {
+        const tx = -2.56 + i * 0.512;
+        const tabMat = i % 2 === 0 ? velvetDblMat : trimDblMat;
+        const tab = new THREE.Mesh(tabGeo, tabMat);
+        tab.position.set(tx, 3.69, 3.53);
+        grp.add(tab);
       }
-      // Golden rooftop theater emblem arch
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.14, 8, 18, Math.PI), bMat("#d9a742", 0.2));
-      arch.position.set(0, 6.25, 0.35);
-      const star = makeGlowMesh(new THREE.OctahedronGeometry(0.32, 0), "#ffe799", "#f2b63f");
-      star.position.set(0, 6.55, 0.38);
-      grp.add(arch, star);
+
+      // Draped glowing string bulbs along front awning AND both side eaves (lights up at dusk/night!)
+      const addBulbGarland = (pts) => {
+        const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+        const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.025, 5, false), mkMat({ color: "#3b2c22" }));
+        grp.add(wire);
+        for (let i = 1; i < 8; i++) {
+          const p = curve.getPoint(i / 8);
+          const bulb = makeGlowMesh(new THREE.SphereGeometry(0.105, 8, 8), "#fff5c8", "#ffca5c");
+          bulb.position.set(p.x, p.y - 0.11, p.z);
+          grp.add(bulb);
+        }
+      };
+      addBulbGarland([[-2.72, 3.74, 3.57], [-1.36, 3.46, 3.61], [0, 3.62, 3.59], [1.36, 3.46, 3.61], [2.72, 3.74, 3.57]]);
+      [-1, 1].forEach((side) => {
+        const bx = side * 3.16;
+        addBulbGarland([[bx, 4.22, 1.95], [bx, 3.92, 0.75], [bx, 4.18, -0.25], [bx, 3.90, -1.35], [bx, 4.20, -2.2]]);
+      });
+
+      // 7) Ornate golden die-cut theater masks & 3-star rooftop crest (in front of ridge & staggered Z!)
+      const crest = new THREE.Group();
+      crest.position.set(0, 7.18, 2.66);
+      const maskShape = new THREE.Shape();
+      maskShape.moveTo(0, 0.50);
+      maskShape.bezierCurveTo(0.38, 0.50, 0.42, 0.06, 0.34, -0.22);
+      maskShape.quadraticCurveTo(0.22, -0.52, 0, -0.54);
+      maskShape.quadraticCurveTo(-0.22, -0.52, -0.34, -0.22);
+      maskShape.bezierCurveTo(-0.42, 0.06, -0.38, 0.50, 0, 0.50);
+      const maskGeo = new THREE.ExtrudeGeometry(maskShape, { depth: 0.08, bevelEnabled: false });
+      const makeMask = (x, z, rotZ, happy) => {
+        const mGrp = new THREE.Group();
+        mGrp.position.set(x, 0, z);
+        mGrp.rotation.z = rotZ;
+        const face = new THREE.Mesh(maskGeo, goldMat);
+        const eyeGeo = new THREE.BoxGeometry(0.18, 0.07, 0.12);
+        const eyeMat = mkMat({ color: "#6b4710" });
+        const eL = new THREE.Mesh(eyeGeo, eyeMat); eL.position.set(-0.15, 0.14, 0.04);
+        const eR = new THREE.Mesh(eyeGeo, eyeMat); eR.position.set(0.15, 0.14, 0.04);
+        const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.036, 6, 12, Math.PI), eyeMat);
+        if (happy) {
+          // 笑臉 ∪：旋轉 π，置於略高處
+          mouth.position.set(0, -0.10, 0.09);
+          mouth.rotation.z = Math.PI;
+        } else {
+          // 悲臉 ∩：不旋轉，置於略低處
+          mouth.position.set(0, -0.26, 0.09);
+          mouth.rotation.z = 0;
+        }
+        mGrp.add(face, eL, eR, mouth);
+        return mGrp;
+      };
+      crest.add(makeMask(-0.40, 0.0, 0.16, true), makeMask(0.40, 0.08, -0.16, false));
+      const addStar = (x, y, r) => {
+        const st = makeGlowMesh(new THREE.OctahedronGeometry(r, 0), "#ffe999", "#e8b33c");
+        st.scale.set(1, 1.05, 0.35);
+        st.position.set(x, y, 0.02);
+        crest.add(st);
+      };
+      addStar(0, 0.72, 0.28);
+      addStar(-0.44, 0.56, 0.17);
+      addStar(0.44, 0.56, 0.17);
+      grp.add(crest);
+
+      // 8) 4 cute miniature terracotta potted flowers flanking the front steps
+      const addPottedFlower = (x, y, z, petalHex) => {
+        const p = new THREE.Group();
+        p.position.set(x, y, z);
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.38, 10), potMat);
+        pot.position.y = 0.19; pot.castShadow = true;
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.24, 0.08, 10), potMat);
+        rim.position.y = 0.37;
+        p.add(pot, rim);
+        const flMat = mkMat({ color: petalHex });
+        for (let k = 0; k < 4; k++) {
+          const ang = (k / 4) * Math.PI * 2 + rng() * 0.4;
+          const lf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 7), leafMat);
+          lf.scale.set(0.7, 1.3, 0.4);
+          lf.position.set(Math.cos(ang) * 0.14, 0.50, Math.sin(ang) * 0.14);
+          const bl = new THREE.Mesh(new THREE.SphereGeometry(0.10, 7, 7), flMat);
+          bl.position.set(Math.cos(ang + 0.3) * 0.13, 0.62 + rng() * 0.12, Math.sin(ang + 0.3) * 0.13);
+          p.add(lf, bl);
+        }
+        grp.add(p);
+      };
+      addPottedFlower(-2.38, 0.72, 2.38, "#e88da3");
+      addPottedFlower(-1.42, 0.48, 3.04, "#f2b8c6");
+      addPottedFlower( 2.02, 0.0,  3.22, "#c63e4a");
+      addPottedFlower( 2.42, 0.72, 2.38, "#f7e6e6");
+
       return grp;
     };
     addEditableProp("def_theater", "theater", "🎭 紙雕大劇場", buildTheater3D(398), -20.0, -10.5, 0.16, 0.02, 0.01, 0.2, 3.8);

@@ -649,83 +649,7 @@
     const isUnlocked = (r, c) => Boolean(dState.unlockedCells?.[`${r},${c}`]);
     const terrAt = (r, c) => (r >= 0 && r < GRID_ROWS && c >= 0 && c < GRID_COLS && tMap[r]?.[c]) || "plain";
 
-    // 1) 僅保留外框明亮紙雕鵝卵石環城大道（柔邊草緣融合，內部保持乾淨完整空地！）
-    const PEBBLE_COLS = ["#bdb3a4", "#d1c8b8", "#c5bcae", "#dbd3c5", "#b2a898"];
-    const outerW = 3.2;
-    const strokeOuterFrame = (strokeCol, lineW) => {
-      ctx.save();
-      ctx.strokeStyle = strokeCol;
-      ctx.lineWidth = lineW * ppu;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      drawRoundedRectPath(ctx, toPxX(-HALF_W), toPxY(-HALF_H), BOARD_W * ppuX, BOARD_H * ppuY, 0.8 * ppu);
-      ctx.stroke();
-      ctx.restore();
-    };
-    strokeOuterFrame("rgba(138, 122, 92, 0.24)", outerW + 2.1);
-    strokeOuterFrame("rgba(226, 216, 196, 0.82)", outerW + 1.0);
-    strokeOuterFrame("#dfd7c7", outerW);
-
-    // 四向聯外道路 T 字路口無縫融合
-    const blendJunction = (cxU, czU, horiz) => {
-      const cx = toPxX(cxU), cy = toPxY(czU);
-      const pw = (horiz ? 4.4 : outerW + 0.6) * ppu;
-      const ph = (horiz ? outerW + 0.6 : 4.4) * ppu;
-      ctx.save();
-      ctx.fillStyle = "rgba(226, 216, 196, 0.82)";
-      ctx.fillRect(cx - (pw + 0.5 * ppu) / 2, cy - (ph + 0.5 * ppu) / 2, pw + 0.5 * ppu, ph + 0.5 * ppu);
-      ctx.fillStyle = "#dfd7c7";
-      ctx.fillRect(cx - pw / 2, cy - ph / 2, pw, ph);
-      ctx.restore();
-    };
-    blendJunction(0, -HALF_H, true);
-    blendJunction(0, HALF_H, true);
-    blendJunction(-HALF_W, 0, false);
-    blendJunction(HALF_W, 0, false);
-
-    // 外框環城大道與路口手繪多色鵝卵石（使用固定種子避免建造時石頭跳動！）
-    {
-      const pebbleRng = makeSimpleRng(9127);
-      const drawPebbleStrip = (x0, z0, x1, z1, wU) => {
-        const horiz = Math.abs(z1 - z0) < 0.01;
-        const len = horiz ? Math.abs(x1 - x0) : Math.abs(z1 - z0);
-        const rows = 3;
-        const steps = Math.max(4, Math.floor(len / 1.12));
-        for (let s = 0; s <= steps; s++) {
-          const t = s / steps;
-          const cx = x0 + (x1 - x0) * t;
-          const cz = z0 + (z1 - z0) * t;
-          for (let ri = 0; ri < rows; ri++) {
-            const frac = (ri + 0.5) / rows - 0.5;
-            const off = frac * (wU * 0.72) + ((s + ri) % 2 ? 0.14 : -0.14);
-            const jx = horiz ? cx + (pebbleRng() - 0.5) * 0.18 : cx + off + (pebbleRng() - 0.5) * 0.14;
-            const jz = horiz ? cz + off + (pebbleRng() - 0.5) * 0.14 : cz + (pebbleRng() - 0.5) * 0.18;
-            ctx.save();
-            ctx.translate(toPxX(jx), toPxY(jz));
-            ctx.rotate((horiz ? 0 : Math.PI / 2) + (pebbleRng() - 0.5) * 0.55);
-            const rx = (0.36 + pebbleRng() * 0.22) * ppu;
-            const ry = (0.26 + pebbleRng() * 0.15) * ppu;
-            ctx.fillStyle = PEBBLE_COLS[(s * 3 + ri * 2) % PEBBLE_COLS.length];
-            ctx.strokeStyle = "rgba(116, 102, 86, 0.24)";
-            ctx.lineWidth = 0.85;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.restore();
-          }
-        }
-      };
-      drawPebbleStrip(-HALF_W, -HALF_H, HALF_W, -HALF_H, outerW);
-      drawPebbleStrip(-HALF_W, HALF_H, HALF_W, HALF_H, outerW);
-      drawPebbleStrip(-HALF_W, -HALF_H, -HALF_W, HALF_H, outerW);
-      drawPebbleStrip(HALF_W, -HALF_H, HALF_W, HALF_H, outerW);
-      // 補上四向入口接縫處的鵝卵石銜接，消除斷層
-      drawPebbleStrip(0, -HALF_H - 2.6, 0, -HALF_H + 0.8, 3.0);
-      drawPebbleStrip(0, HALF_H - 0.8, 0, HALF_H + 2.6, 3.0);
-      drawPebbleStrip(-HALF_W - 2.6, 0, -HALF_W + 0.8, 0, 3.0);
-      drawPebbleStrip(HALF_W - 0.8, 0, HALF_W + 2.6, 0, 3.0);
-    }
+    // 1) 外框環城大道與四向道路改由獨立高解析 3D 重複貼圖石磚帶渲染（buildDistrictRoadRibbons），拉近銳利不糊且無雙層重影！
 
     // 1.5) 連貫自然溪流（內部無道路切分，自然流暢！）
     const riverNodes = [];
@@ -1472,9 +1396,195 @@
     overlayMesh.receiveShadow = true;
     districtStage.add(overlayMesh);
 
+    let sharedRoadTex = null;
+    let sharedCurblessRoadTex = null;
+    const drawRoadBrickGrid = (rg, rW, rH, withCurb) => {
+      rg.fillStyle = "#afa393";
+      rg.fillRect(0, 0, rW, rH);
+      const curbPx = withCurb ? rH * 0.08 : 0;
+      if (withCurb) {
+        rg.fillStyle = "#e6dfd0";
+        rg.fillRect(0, 0, rW, curbPx);
+        rg.fillRect(0, rH - curbPx, rW, curbPx);
+        rg.fillStyle = "#f5efe2";
+        rg.fillRect(0, curbPx * 0.25, rW, curbPx * 0.55);
+        rg.fillRect(0, rH - curbPx * 0.80, rW, curbPx * 0.55);
+      }
+      // 6 色對齊 6 欄，搭配確定性 hash 讓 U=0 / U=1 橫向無縫重複！
+      const roadCols = ["#d6cab9", "#c8bba7", "#dfd5c6", "#cec1ae", "#d3c6b4", "#c5b7a3"];
+      const rRows = 5;
+      const rCols = 6;
+      const innerH = rH - curbPx * (withCurb ? 2.2 : 0);
+      const cellW = rW / rCols;
+      const cellH = innerH / rRows;
+      const gap = isMobile ? 3.5 : 7.0;
+      const bwR = cellW - gap;
+      const bhR = cellH - gap * 0.9;
+      const radR = isMobile ? 4 : 8;
+      const pHash = (c, rw, salt) => {
+        const x = Math.sin((c * 127.1 + rw * 311.7 + salt * 74.7)) * 43758.5453;
+        return x - Math.floor(x);
+      };
+      for (let row = 0; row < rRows; row++) {
+        const yC = curbPx * (withCurb ? 1.1 : 0) + (row + 0.5) * cellH;
+        const offX = (row % 2) * (cellW * 0.5);
+        for (let col = -1; col <= rCols; col++) {
+          const wCol = ((col % rCols) + rCols) % rCols;
+          const xC = (col + 0.5) * cellW + offX;
+          const bx = xC + (pHash(wCol, row, 1) - 0.5) * (gap * 0.2);
+          const bz = yC + (pHash(wCol, row, 2) - 0.5) * (gap * 0.15);
+          rg.fillStyle = "rgba(86, 72, 56, 0.26)";
+          rg.beginPath(); rg.roundRect(bx - bwR * 0.5 + 1.2, bz - bhR * 0.5 + 1.4, bwR, bhR, radR); rg.fill();
+          rg.fillStyle = roadCols[(wCol + row * 2) % roadCols.length];
+          rg.beginPath(); rg.roundRect(bx - bwR * 0.5, bz - bhR * 0.5, bwR, bhR, radR); rg.fill();
+          rg.strokeStyle = "rgba(255, 250, 240, 0.40)";
+          rg.lineWidth = isMobile ? 0.9 : 1.6;
+          rg.beginPath();
+          rg.moveTo(bx - bwR * 0.44, bz + bhR * 0.24);
+          rg.lineTo(bx - bwR * 0.44, bz - bhR * 0.40);
+          rg.lineTo(bx + bwR * 0.36, bz - bhR * 0.40);
+          rg.stroke();
+          rg.strokeStyle = "rgba(112, 96, 78, 0.28)";
+          rg.lineWidth = isMobile ? 0.8 : 1.3;
+          rg.beginPath(); rg.roundRect(bx - bwR * 0.5, bz - bhR * 0.5, bwR, bhR, radR); rg.stroke();
+        }
+      }
+      if (paper?.sheet) {
+        rg.save();
+        rg.globalCompositeOperation = "multiply";
+        rg.globalAlpha = 0.34;
+        rg.fillStyle = rg.createPattern(paper.sheet, "repeat");
+        rg.fillRect(0, 0, rW, rH);
+        rg.restore();
+      }
+    };
+    const getSharedRoadTex = (withCurb = true) => {
+      if (withCurb && sharedRoadTex) return sharedRoadTex;
+      if (!withCurb && sharedCurblessRoadTex) return sharedCurblessRoadTex;
+      const rW = isMobile ? 256 : 512;
+      const rH = isMobile ? 128 : 256;
+      const rCanvas = document.createElement("canvas");
+      rCanvas.width = rW; rCanvas.height = rH;
+      drawRoadBrickGrid(rCanvas.getContext("2d"), rW, rH, withCurb);
+      const tex = new THREE.Texture(rCanvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = withCurb ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = safeAniso();
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      if (withCurb) sharedRoadTex = tex;
+      else sharedCurblessRoadTex = tex;
+      return tex;
+    };
+
+    const buildDistrictRoadRibbons = (districtId) => {
+      const theme = getTheme(districtId);
+      const baseTex = getSharedRoadTex(true);
+      const hubTex = getSharedRoadTex(false);
+      const roadGrp = new THREE.Group();
+      roadGrp.name = `districtRoads_${districtId}`;
+
+      const addStrip = (ax, az, bx, bz, w, yOff = 0.015, rOrd = 0) => {
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 0.8) return;
+        const tex = baseTex.clone();
+        tex.needsUpdate = true;
+        tex.repeat.set(Math.max(0.5, len / Math.max(4.5, w * 1.45)), 1);
+        const mat = new THREE.MeshLambertMaterial({
+          map: tex,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, w), mat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.rotation.z = -Math.atan2(bz - az, bx - ax);
+        mesh.position.set((ax + bx) * 0.5, yOff, (az + bz) * 0.5);
+        mesh.receiveShadow = true;
+        mesh.renderOrder = rOrd;
+        roadGrp.add(mesh);
+      };
+
+      // 無路緣石圓角方塊補丁：蓋住 4 個轉角與 4 個 T 字路口，消除路緣石橫切接縫！
+      const addJunctionPatch = (cx, cz, pw, ph, yOff = 0.020, rOrd = 3) => {
+        const tex = hubTex.clone();
+        tex.needsUpdate = true;
+        tex.repeat.set(Math.max(0.4, pw / 5.2), Math.max(0.4, ph / 4.2));
+        const mat = new THREE.MeshLambertMaterial({
+          map: tex,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        });
+        const cap = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mat);
+        cap.rotation.x = -Math.PI / 2;
+        cap.position.set(cx, yOff, cz);
+        cap.receiveShadow = true;
+        cap.renderOrder = rOrd;
+        roadGrp.add(cap);
+      };
+
+      // 外框 9×6 環城高解析石磚大道（分層 yOffset 完全杜絕 Z-fighting！）
+      const ringW = 3.2;
+      addStrip(-HALF_W - ringW * 0.5, -HALF_H, HALF_W + ringW * 0.5, -HALF_H, ringW, 0.019, 2);
+      addStrip(-HALF_W - ringW * 0.5,  HALF_H, HALF_W + ringW * 0.5,  HALF_H, ringW, 0.019, 2);
+      addStrip(-HALF_W, -HALF_H, -HALF_W, HALF_H, ringW, 0.017, 1);
+      addStrip( HALF_W, -HALF_H,  HALF_W, HALF_H, ringW, 0.017, 1);
+      // 4 個轉角與 4 個 T 字路口無路緣石平滑融合
+      addJunctionPatch(-HALF_W, -HALF_H, ringW * 0.94, ringW * 0.94);
+      addJunctionPatch( HALF_W, -HALF_H, ringW * 0.94, ringW * 0.94);
+      addJunctionPatch(-HALF_W,  HALF_H, ringW * 0.94, ringW * 0.94);
+      addJunctionPatch( HALF_W,  HALF_H, ringW * 0.94, ringW * 0.94);
+      addJunctionPatch(0, -HALF_H, 3.6, ringW * 0.92);
+      addJunctionPatch(0,  HALF_H, 3.8, ringW * 0.92);
+      addJunctionPatch(-HALF_W, 0, ringW * 0.92, 3.6);
+      addJunctionPatch( HALF_W, 0, ringW * 0.92, 3.6);
+
+      // 四向聯外高解析石磚大道（y=0.015 < 環城 y=0.017，自動避開翡翠生態鎮溪流！）
+      const addSegWithSkip = (ax, az, bx, bz, w, skipFn) => {
+        if (!skipFn) { addStrip(ax, az, bx, bz, w, 0.015, 0); return; }
+        const len = Math.hypot(bx - ax, bz - az);
+        const steps = Math.max(2, Math.ceil(len / 1.5));
+        let start = null, prev = null;
+        for (let k = 0; k <= steps; k++) {
+          const t = k / steps;
+          const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+          if (!skipFn(x, z)) {
+            if (!start) start = [x, z];
+            prev = [x, z];
+          } else if (start && prev) {
+            addStrip(start[0], start[1], prev[0], prev[1], w, 0.015, 0);
+            start = null; prev = null;
+          }
+        }
+        if (start && prev) addStrip(start[0], start[1], prev[0], prev[1], w, 0.015, 0);
+      };
+
+      if (theme.sceneryStyle === "harbor") {
+        addStrip(-58.5, 0, -HALF_W + 0.5, 0, 3.8, 0.015, 0);
+        addStrip(HALF_W - 0.5, 0, 58.5, 0, 3.8, 0.015, 0);
+        addStrip(0, -37.2, 0, -HALF_H + 0.5, 3.8, 0.015, 0);
+        addStrip(0, HALF_H - 0.5, 0, 42.5, 3.8, 0.015, 0);
+      } else if (theme.sceneryStyle === "geometry") {
+        addStrip(-142, 0, -HALF_W + 0.5, 0, 3.8, 0.015, 0);
+        addStrip(HALF_W - 0.5, 0, 142, 0, 3.8, 0.015, 0);
+        addStrip(0, -64, 0, -HALF_H + 0.5, 3.8, 0.015, 0);
+        addStrip(0, HALF_H - 0.5, 0, 108, 4.0, 0.015, 0);
+      } else {
+        const isNearRiver = (cx, cz) => Math.abs(cz - (-42.0 + Math.sin(cx * 0.048) * 1.6)) < 6.2;
+        addSegWithSkip(-142, 0, -HALF_W + 0.5, 0, 3.8, isNearRiver);
+        addSegWithSkip(HALF_W - 0.5, 0, 142, 0, 3.8, isNearRiver);
+        addSegWithSkip(0, -64, 0, -HALF_H + 0.5, 3.8, isNearRiver);
+        addSegWithSkip(0, HALF_H - 0.5, 0, 108, 4.0, isNearRiver);
+      }
+      return roadGrp;
+    };
+
     const ensureDistrictBackdrop = (districtId) => {
       for (const [id, rec] of valleyCache.entries()) {
         rec.mesh.visible = (id === districtId);
+        if (rec.roads) rec.roads.visible = (id === districtId);
       }
       if (!valleyCache.has(districtId)) {
         const cv = createDistrictValleyCanvas(districtId, plazaKit, isMobile);
@@ -1491,7 +1601,9 @@
         mesh.rotation.x = -Math.PI / 2;
         mesh.receiveShadow = true;
         districtStage.add(mesh);
-        valleyCache.set(districtId, { mesh, tex, mat, geo });
+        const roads = buildDistrictRoadRibbons(districtId);
+        districtStage.add(roads);
+        valleyCache.set(districtId, { mesh, tex, mat, geo, roads });
       }
       for (const [id, sc] of sceneryCache.entries()) {
         sc.group.visible = (id === districtId);
