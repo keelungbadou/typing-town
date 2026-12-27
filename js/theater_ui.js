@@ -80,7 +80,7 @@ let _wbCat = "hat";
 let _autoPlayDemoOnStudio = false;
 let _sampleOpen = false;
 let _activeSceneIdx = 0;
-let _draft = createEmptyScript({ title: "吉古拉的新朋友", backdropId: "plaza", lang: "zh" });
+let _draft = createEmptyScript({ title: "我的小鎮新劇", backdropId: "plaza", lang: "zh" });
 let _statusText = "🎭 點擊角色、道具或直接寫劇本吧！";
 
 // Phase 4 state: 正在熱映 / 放映廳短評 / 我的劇本雲端同步
@@ -612,7 +612,7 @@ function renderRightPaneBodyHtml() {
           });
           return `
           <button type="button" class="tt-th-bg-card ${_draft.backdropId === b.id ? "selected" : ""}" data-th-bg="${esc(b.id)}" aria-pressed="${_draft.backdropId === b.id ? "true" : "false"}" data-tt-tip="${esc(tipId)}">
-            <span class="tt-th-bg-swatch" style="background:linear-gradient(180deg, ${b.sky[0]} 0%, ${b.sky[1]} 48%, ${b.hills[1]} 48%, ${b.hills[0]} 74%, ${b.floor} 74%);"></span>
+            <span class="tt-th-bg-swatch" style="${b.img ? `background-image:url('${esc(b.img)}');background-size:cover;background-position:center bottom;` : `background:linear-gradient(180deg, ${b.sky[0]} 0%, ${b.sky[1]} 48%, ${b.hills[1]} 48%, ${b.hills[0]} 74%, ${b.floor} 74%);`}"></span>
             <strong>${esc(b.icon)} ${esc(b.name)}</strong>
           </button>
         `;
@@ -1097,6 +1097,7 @@ async function saveDraftToCloud() {
       lang: _draft.lang,
       backdropId: _draft.backdropId,
       castIds: _draft.castIds,
+      castFlips: (_draft.castFlips && typeof _draft.castFlips === "object") ? _draft.castFlips : {},
       stageProps: Array.isArray(_draft.stageProps) ? _draft.stageProps.slice(0, 8) : [],
       assignmentId: _draft.assignmentId || null,
       scenes: _draft.scenes.map((s) => ({
@@ -1250,6 +1251,7 @@ function restoreDraftToStage() {
   const sc = curScene();
   const coach = getActiveCoachOrLocal(sc);
   _stage.setBackdrop(_draft.backdropId);
+  _stage.setCastFlips(_draft.castFlips || {});
   _stage.setCast(_draft.castIds);
   _stage.setStageProps(_draft.stageProps || []);
   _stage.setTierPreview(sc.tier || 1, formatFloorCaption(coach));
@@ -1496,6 +1498,7 @@ function render() {
         _stage = createTheaterStage(host, {
           backdropId: _screening.script.backdropId,
           castIds: _screening.script.castIds,
+          castFlips: _screening.script.castFlips || {},
           stageProps: _screening.script.stageProps || [],
         });
         _stage.playScript(_screening.script, {
@@ -1533,6 +1536,7 @@ function render() {
       _stage = createTheaterStage(host, {
         backdropId: _draft.backdropId,
         castIds: _draft.castIds,
+        castFlips: _draft.castFlips || {},
         stageProps: _draft.stageProps || [],
         editableProps: true,
         onPropMove: (id, x) => {
@@ -1547,6 +1551,23 @@ function render() {
           _draft.stageProps = (_draft.stageProps || []).filter((p) => p.id !== id);
           const rightPane = _modalEl?.querySelector("#thRightPane");
           if (rightPane && (_rightTab === "props" || _rightTab === "wardrobe")) rightPane.innerHTML = renderRightPaneBodyHtml();
+        },
+        onActorUpdate: (id, patch) => {
+          if (!_draft.castFlips || typeof _draft.castFlips !== "object") _draft.castFlips = {};
+          if (patch && typeof patch.flipX === "boolean") _draft.castFlips[id] = patch.flipX;
+          _statusText = patch?.flipX ? `⇄ 已將「${getTheaterActorById(id).name}」水平翻轉` : `⇄ 已將「${getTheaterActorById(id).name}」轉回預設方向`;
+          syncFoot();
+        },
+        onActorRemove: (id) => {
+          _draft.castIds = _draft.castIds.filter((cid) => cid !== id);
+          if (_draft.castFlips && typeof _draft.castFlips === "object") delete _draft.castFlips[id];
+          const castCnt = _modalEl?.querySelector("#thCastCount");
+          if (castCnt) castCnt.textContent = `${_draft.castIds.length}/4`;
+          const btn = _modalEl?.querySelector(`[data-th-actor="${id}"]`);
+          if (btn) { btn.classList.remove("selected"); btn.setAttribute("aria-pressed", "false"); }
+          _statusText = `已請「${getTheaterActorById(id).name}」先回後台休息。`;
+          syncLiveStudioMetrics(curScene().text, { castOnly: true });
+          syncFoot();
         },
       });
       _stage?.setTierPreview(sc.tier || 1, formatFloorCaption(getActiveCoachOrLocal(sc)));
@@ -1644,7 +1665,8 @@ function handleModalClick(e) {
       return;
     }
     cancelInFlightCoach();
-    const safeCast = Array.isArray(sc.castIds) && sc.castIds.length ? [...sc.castIds] : ["npc_bunny", "jigura"];
+    const safeCast = Array.isArray(sc.castIds) ? [...sc.castIds] : [];
+    const safeFlips = (sc.castFlips && typeof sc.castFlips === "object") ? { ...sc.castFlips } : {};
     const safeScenes = sc.scenes.filter((s) => s && typeof s === "object").map((s) => ({ ...s, coachResult: null, coachDirty: false }));
     if (!safeScenes.length) {
       _statusText = "⚠️ 這部劇本目前沒有可編輯的幕次內容。";
@@ -1654,6 +1676,7 @@ function handleModalClick(e) {
     _draft = {
       ...sc,
       castIds: safeCast,
+      castFlips: safeFlips,
       stageProps: Array.isArray(sc.stageProps) ? sc.stageProps.map((p) => ({ ...p })) : [],
       scenes: safeScenes,
     };
@@ -2000,6 +2023,7 @@ function handleModalClick(e) {
       : parseSceneLocally(sc.text, { castIds: _draft.castIds, lang: _draft.lang, usedSample: sc.usedSample, grade: getEffectiveGrade() });
     maybeScrollStageIntoView();
     _stage.setBackdrop(_draft.backdropId);
+    _stage.setCastFlips(_draft.castFlips || {});
     _stage.setCast(_draft.castIds);
     _stage.playScene(playData, {
       caption: `第 ${_activeSceneIdx + 1} 幕`,
@@ -2032,14 +2056,11 @@ function handleModalClick(e) {
     const id = actBtn.dataset.thActor;
     const idx = _draft.castIds.indexOf(id);
     if (idx >= 0) {
-      if (_draft.castIds.length <= 1) {
-        _statusText = "舞台上至少要留 1 位角色喔！";
-      } else {
-        _draft.castIds.splice(idx, 1);
-        actBtn.classList.remove("selected");
-        actBtn.setAttribute("aria-pressed", "false");
-        _statusText = `已請「${getTheaterActorById(id).name}」先回後台休息。`;
-      }
+      _draft.castIds.splice(idx, 1);
+      if (_draft.castFlips && typeof _draft.castFlips === "object") delete _draft.castFlips[id];
+      actBtn.classList.remove("selected");
+      actBtn.setAttribute("aria-pressed", "false");
+      _statusText = `已請「${getTheaterActorById(id).name}」先回後台休息。`;
     } else if (_draft.castIds.length >= 4) {
       _statusText = "每幕舞台最多同時上場 4 位角色喔，請先換下一位！";
     } else {
@@ -2125,7 +2146,7 @@ export function openTheaterModal(ctx = null, tab = "studio") {
       _mineLedger = { creatorEarnedCoins: 0, viewerRewardedPlays: 0 };
       _mineCoins = null;
       _screening = null;
-      _draft = createEmptyScript({ title: "吉古拉的新朋友", backdropId: "plaza", lang: "zh" });
+      _draft = createEmptyScript({ title: "我的小鎮新劇", backdropId: "plaza", lang: "zh" });
       _activeSceneIdx = 0;
     }
     _ctx = ctx;

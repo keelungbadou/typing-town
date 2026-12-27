@@ -32,19 +32,24 @@ const MS_PER_SEC = 900;
 
 export function createTheaterStage(hostEl, {
   backdropId = "plaza",
-  castIds = ["npc_bunny", "jigura"],
+  castIds = [],
+  castFlips = {},
   stageProps = [],
   editableProps = false,
   onPropMove = null,
   onPropUpdate = null,
   onPropRemove = null,
+  onActorUpdate = null,
+  onActorRemove = null,
 } = {}) {
   if (!hostEl) return null;
   let _bgId = backdropId;
-  let _baseCast = [...new Set(castIds)].slice(0, 4);
+  let _baseCast = [...new Set(castIds || [])].slice(0, 4);
+  let _baseCastFlips = (castFlips && typeof castFlips === "object") ? { ...castFlips } : {};
   let _renderedCast = [..._baseCast];
   let _placedProps = Array.isArray(stageProps) ? [...stageProps] : [];
   let _selectedPropId = "";
+  let _selectedActorId = "";
   let _tier = 1;
   let _timers = [];
   let _rafIds = new Set();
@@ -66,6 +71,7 @@ export function createTheaterStage(hostEl, {
           <div class="tt-th-cloud c3">☁️</div>
           <div class="tt-th-stars" aria-hidden="true">✦ ✧ · ✦ · ✧</div>
         </div>
+        <img class="tt-th-bg-img hidden" id="thBgImg" alt="" draggable="false" />
         <div class="tt-th-far-scenery" id="thFarScenery" aria-hidden="true"></div>
         <div class="tt-th-hills-back" id="thHillsBack"></div>
         <div class="tt-th-near-scenery" id="thNearScenery" aria-hidden="true"></div>
@@ -91,7 +97,6 @@ export function createTheaterStage(hostEl, {
         <div class="tt-th-dual-cool"></div>
         <div class="tt-th-vignette"></div>
       </div>
-      <div class="tt-th-audience hidden" id="thAudienceBar" aria-hidden="true"></div>
       <div class="tt-th-curtain-side left" id="thCurtainL"></div>
       <div class="tt-th-curtain-side right" id="thCurtainR"></div>
       <div class="tt-th-curtain-top"></div>
@@ -106,6 +111,7 @@ export function createTheaterStage(hostEl, {
   const camWorld = hostEl.querySelector("#thCamWorld");
   const skyEl = hostEl.querySelector("#thSkyLayer");
   const celEl = hostEl.querySelector("#thCelestial");
+  const bgImgEl = hostEl.querySelector("#thBgImg");
   const farScenery = hostEl.querySelector("#thFarScenery");
   const nearScenery = hostEl.querySelector("#thNearScenery");
   const hillsBack = hostEl.querySelector("#thHillsBack");
@@ -117,7 +123,6 @@ export function createTheaterStage(hostEl, {
   const fxLayer = hostEl.querySelector("#thFxLayer");
   const narrateEl = hostEl.querySelector("#thNarrateBar");
   const badgeRow = hostEl.querySelector("#thRhetBadgeRow");
-  const audBar = hostEl.querySelector("#thAudienceBar");
   const statusEl = hostEl.querySelector("#thStageStatus");
   const capEl = hostEl.querySelector("#thFloorCaption");
 
@@ -166,15 +171,27 @@ export function createTheaterStage(hostEl, {
     _bgId = id;
     const bg = getTheaterBackdropById(id);
     root.dataset.bg = bg.id;
+    const hasImg = Boolean(bg.img && /^assets\/theater_backdrops\/[a-z0-9_]+\.webp$/i.test(bg.img));
+    root.classList.toggle("has-bg-img", hasImg);
     skyEl.style.background = `linear-gradient(180deg, ${bg.sky[0]} 0%, ${bg.sky[1]} 100%)`;
-    hillsBack.style.background = bg.id === "classroom" ? "transparent" : `linear-gradient(180deg, ${bg.hills[0]} 0%, ${bg.hills[1]} 100%)`;
-    hillsFront.style.background = bg.id === "classroom" ? "transparent" : `linear-gradient(180deg, ${bg.hills[1]} 0%, ${bg.hills[0]} 100%)`;
     floorEl.style.background = bg.floor;
     root.dataset.mood = bg.mood || "day";
-    celEl.textContent = bg.mood === "night" ? "🌙" : (bg.mood === "warm" ? "💡" : "☀️");
-    const sc = renderBackdropSceneryHtml(bg.id);
-    if (farScenery) farScenery.innerHTML = sc.farSvg;
-    if (nearScenery) nearScenery.innerHTML = sc.nearSvg;
+    if (hasImg && bgImgEl) {
+      bgImgEl.src = bg.img;
+      bgImgEl.classList.remove("hidden");
+      hillsBack.style.background = "transparent";
+      hillsFront.style.background = "transparent";
+      if (farScenery) farScenery.innerHTML = "";
+      if (nearScenery) nearScenery.innerHTML = "";
+    } else {
+      if (bgImgEl) { bgImgEl.removeAttribute("src"); bgImgEl.classList.add("hidden"); }
+      hillsBack.style.background = bg.id === "classroom" ? "transparent" : `linear-gradient(180deg, ${bg.hills[0]} 0%, ${bg.hills[1]} 100%)`;
+      hillsFront.style.background = bg.id === "classroom" ? "transparent" : `linear-gradient(180deg, ${bg.hills[1]} 0%, ${bg.hills[0]} 100%)`;
+      celEl.textContent = bg.mood === "night" ? "🌙" : (bg.mood === "warm" ? "💡" : "☀️");
+      const sc = renderBackdropSceneryHtml(bg.id);
+      if (farScenery) farScenery.innerHTML = sc.farSvg;
+      if (nearScenery) nearScenery.innerHTML = sc.nearSvg;
+    }
     syncStatus();
   }
 
@@ -275,6 +292,7 @@ export function createTheaterStage(hostEl, {
       dragId = pEl.dataset.spropId;
       if (_selectedPropId !== dragId) {
         _selectedPropId = dragId;
+        if (_selectedActorId) { _selectedActorId = ""; renderPuppets(_renderedCast); }
         renderPlacedProps();
         dragEl = propsLayer.querySelector(`[data-sprop-id="${typeof CSS !== "undefined" && CSS.escape ? CSS.escape(dragId) : dragId}"]`);
       } else {
@@ -286,11 +304,52 @@ export function createTheaterStage(hostEl, {
       }
     });
     root.addEventListener("pointerdown", (e) => {
-      if (!_selectedPropId) return;
-      if (!e.target.closest("[data-sprop-id]") && !e.target.closest(".tt-th-sprop-bar")) {
+      if (_selectedPropId && !e.target.closest("[data-sprop-id]") && !e.target.closest(".tt-th-sprop-bar")) {
         _selectedPropId = "";
         renderPlacedProps();
       }
+      if (_selectedActorId && !e.target.closest("[data-actor-id]") && !e.target.closest(".tt-th-actor-bar")) {
+        _selectedActorId = "";
+        renderPuppets(_renderedCast);
+      }
+    });
+    actorsRow.addEventListener("pointerdown", (e) => {
+      if (_playing) return;
+      const delBtn = e.target.closest("[data-actor-del]");
+      if (delBtn) {
+        e.stopPropagation();
+        const rid = delBtn.dataset.actorDel;
+        _baseCast = _baseCast.filter((id) => id !== rid);
+        delete _baseCastFlips[rid];
+        if (_selectedActorId === rid) _selectedActorId = "";
+        renderPuppets(_baseCast);
+        onActorRemove?.(rid);
+        return;
+      }
+      const actBtn = e.target.closest("[data-actor-act]");
+      if (actBtn) {
+        e.stopPropagation();
+        const act = actBtn.dataset.actorAct;
+        const tid = actBtn.dataset.actorTarget;
+        if (act === "flip" && tid) {
+          const nextFlip = !_baseCastFlips[tid];
+          _baseCastFlips[tid] = nextFlip;
+          const flipVal = nextFlip ? -1 : 1;
+          _actorFacing.set(tid, flipVal);
+          const pEl = findPuppetEl(tid);
+          const ava = pEl?.querySelector(".tt-th-puppet-ava");
+          if (ava) ava.style.setProperty("--aflip", String(flipVal));
+          onActorUpdate?.(tid, { flipX: nextFlip });
+        }
+        return;
+      }
+      const pEl = e.target.closest("[data-actor-id]");
+      if (!pEl) return;
+      e.stopPropagation();
+      const aid = pEl.dataset.actorId;
+      if (_selectedPropId) { _selectedPropId = ""; renderPlacedProps(); }
+      _selectedActorId = (_selectedActorId === aid) ? "" : aid;
+      renderPuppets(_renderedCast);
     });
     propsLayer.addEventListener("pointermove", (e) => {
       if (!dragEl) return;
@@ -336,15 +395,23 @@ export function createTheaterStage(hostEl, {
     actorsRow.innerHTML = _renderedCast.map((cid, idx) => {
       const a = getTheaterActorById(cid);
       const x = getDefaultSlotX(idx, total);
+      const initFlip = _baseCastFlips[a.id] ? -1 : 1;
       _actorPos.set(a.id, x);
-      _actorFacing.set(a.id, 1);
+      _actorFacing.set(a.id, initFlip);
       const edgeCls = x < 22 ? "is-edge-left" : (x > 78 ? "is-edge-right" : "");
+      const isSel = editableProps && !_playing && _selectedActorId === a.id;
       return `
-        <div class="tt-th-puppet ${edgeCls}" data-actor-id="${esc(a.id)}" data-render="${esc(a.render)}" data-slot="${idx}" style="left:${x}%;">
+        <div class="tt-th-puppet ${edgeCls} ${editableProps ? "is-editable" : ""} ${isSel ? "is-selected" : ""}" data-actor-id="${esc(a.id)}" data-render="${esc(a.render)}" data-slot="${idx}" style="left:${x}%;">
+          ${isSel ? `
+            <div class="tt-th-sprop-bar tt-th-actor-bar" role="toolbar" aria-label="角色調整">
+              <button type="button" data-actor-act="flip" data-actor-target="${esc(a.id)}" aria-label="水平翻轉${esc(a.name)}" title="水平翻轉">⇄</button>
+              <button type="button" class="is-del" data-actor-del="${esc(a.id)}" aria-label="移除${esc(a.name)}" title="移除角色">×</button>
+            </div>
+          ` : ""}
           <div class="tt-th-bubble hidden" data-bubble></div>
           <div class="tt-th-emo hidden" data-emo></div>
           <div class="tt-th-prop hidden" data-prop></div>
-          <div class="tt-th-puppet-ava" style="--aflip:1;">${renderActorPortraitHtml(a, { labelled: true })}</div>
+          <div class="tt-th-puppet-ava" style="--aflip:${initFlip};">${renderActorPortraitHtml(a, { labelled: true })}</div>
           <span class="tt-th-puppet-name">${esc(a.name)}</span>
           <span class="tt-th-stick" aria-hidden="true"></span>
         </div>
@@ -380,16 +447,16 @@ export function createTheaterStage(hostEl, {
     fxLayer.innerHTML = "";
     narrateEl.classList.add("hidden");
     narrateEl.textContent = "";
-    capEl.classList.remove("hidden");
+    capEl.classList.remove("hidden", "is-aud-t1", "is-aud-t2", "is-aud-t3");
     badgeRow.innerHTML = "";
-    audBar.classList.add("hidden");
-    audBar.innerHTML = "";
     actorsRow.querySelectorAll(".tt-th-puppet").forEach((el, idx) => {
       clearPuppetActions(el);
       const x = getDefaultSlotX(idx, _renderedCast.length);
       setActorX(el, el.dataset.actorId, x, 0);
+      const initFlip = _baseCastFlips[el.dataset.actorId] ? -1 : 1;
+      _actorFacing.set(el.dataset.actorId, initFlip);
       const ava = el.querySelector(".tt-th-puppet-ava");
-      if (ava) ava.style.setProperty("--aflip", "1");
+      if (ava) ava.style.setProperty("--aflip", String(initFlip));
       const b = el.querySelector("[data-bubble]");
       if (b) { b.className = "tt-th-bubble hidden"; b.textContent = ""; }
       const e = el.querySelector("[data-emo]");
@@ -814,15 +881,20 @@ export function createTheaterStage(hostEl, {
     }
   }
 
-  // 舞台只顯示乾淨的觀眾拍手反應；「原創靈感星」已移至下方第幾幕那行整合顯示！
+  // 觀眾拍手反應不再浮在舞台畫面上，統一整合進舞台下方那行（#thFloorCaption）！
   function showAudienceReaction(tier) {
-    audBar.classList.remove("hidden");
+    narrateEl.classList.add("hidden");
+    narrateEl.textContent = "";
+    capEl.classList.remove("hidden", "is-aud-t1", "is-aud-t2", "is-aud-t3");
     if (tier >= 3) {
-      audBar.innerHTML = `<span>👏🎉 全場起立鼓掌歡呼！太精彩了！</span>`;
+      capEl.textContent = "👏🎉 全場起立鼓掌歡呼！太精彩了！";
+      capEl.classList.add("is-aud-t3");
     } else if (tier === 2) {
-      audBar.innerHTML = `<span>👏👏 觀眾拍手稱讚！再加點修辭就滿分啦！</span>`;
+      capEl.textContent = "👏👏 觀眾拍手稱讚！再加點修辭就滿分啦！";
+      capEl.classList.add("is-aud-t2");
     } else {
-      audBar.innerHTML = `<span>🐾 小貓稀疏拍兩下⋯ 💤（加動作、運鏡或描寫讓舞台亮起來！）</span>`;
+      capEl.textContent = "🐾 小貓稀疏拍兩下⋯ 💤（加動作、運鏡或描寫讓舞台亮起來！）";
+      capEl.classList.add("is-aud-t1");
     }
     theaterAudio.applause(tier);
   }
@@ -832,6 +904,12 @@ export function createTheaterStage(hostEl, {
     clearTimers();
     theaterAudio.stopAll();
     if (!fromScript) { _scriptQueue = []; _scriptIdx = 0; }
+    if (_selectedActorId || _selectedPropId) {
+      _selectedActorId = "";
+      _selectedPropId = "";
+      renderPlacedProps();
+      renderPuppets(_renderedCast);
+    }
     resetEffects();
     _playing = true;
     _tier = scene.tier || scene.performanceTier || 1;
@@ -862,6 +940,7 @@ export function createTheaterStage(hostEl, {
     }
 
     syncStatus(caption);
+    capEl.classList.remove("is-aud-t1", "is-aud-t2", "is-aud-t3");
     capEl.textContent = caption || (scene.text ? `「${scene.text.slice(0, 46)}${scene.text.length > 46 ? "…" : ""}」` : "");
 
     root.classList.add("is-curtain-open");
@@ -908,6 +987,9 @@ export function createTheaterStage(hostEl, {
     if (Array.isArray(script.stageProps)) {
       _placedProps = [...script.stageProps];
       renderPlacedProps();
+    }
+    if (script.castFlips && typeof script.castFlips === "object") {
+      _baseCastFlips = { ...script.castFlips };
     }
     renderPuppets(script.castIds || _baseCast);
     _scriptQueue = validScenes;
@@ -962,7 +1044,13 @@ export function createTheaterStage(hostEl, {
     setCast: (ids) => {
       if (_disposed) return;
       _baseCast = [...new Set(ids || [])].slice(0, 4);
+      if (_selectedActorId && !_baseCast.includes(_selectedActorId)) _selectedActorId = "";
       renderPuppets(_baseCast);
+    },
+    setCastFlips: (flips) => {
+      if (_disposed) return;
+      _baseCastFlips = (flips && typeof flips === "object") ? { ...flips } : {};
+      if (!_playing) renderPuppets(_renderedCast);
     },
     setStageProps: (props) => {
       if (_disposed) return;
@@ -973,7 +1061,10 @@ export function createTheaterStage(hostEl, {
       if (_disposed || _playing) return;
       _tier = tier;
       syncStatus();
-      if (caption) capEl.textContent = caption;
+      if (caption) {
+        capEl.classList.remove("is-aud-t1", "is-aud-t2", "is-aud-t3");
+        capEl.textContent = caption;
+      }
     },
     playScene,
     playScript,

@@ -272,12 +272,12 @@ export const THEATER_RHETORIC = [
 ];
 
 export const THEATER_BACKDROPS = [
-  { id: "plaza", name: "主鎮廣場", icon: "🏛️", sky: ["#9ed0df", "#e6e2cd"], hills: ["#8ba878", "#b3c992"], floor: "#dcd4c1", mood: "day" },
-  { id: "eco", name: "翡翠生態鎮", icon: "🌿", sky: ["#9ed5ca", "#dfebd2"], hills: ["#6ea07b", "#a7c894"], floor: "#c6daa2", mood: "day" },
-  { id: "harbor", name: "英語商業港", icon: "⚓", sky: ["#7cb4cf", "#d7e8f0"], hills: ["#5d8fa6", "#82bdd0"], floor: "#dfd7c7", mood: "day" },
-  { id: "math", name: "數學幾何城", icon: "📐", sky: ["#b9cfe0", "#ece6d1"], hills: ["#899f80", "#cbd6a2"], floor: "#d0daa6", mood: "day" },
-  { id: "night_forest", name: "星夜童話林", icon: "🌙", sky: ["#1f304c", "#425c7d"], hills: ["#2e4742", "#476656"], floor: "#5f6e5c", mood: "night" },
-  { id: "classroom", name: "溫馨教室台", icon: "🏫", sky: ["#f5e8cf", "#efe0c4"], hills: ["#7f9982", "#c8b392"], floor: "#b99268", mood: "warm" },
+  { id: "plaza", name: "主鎮廣場", icon: "🏛️", img: "assets/theater_backdrops/plaza.webp", sky: ["#9ed0df", "#e6e2cd"], hills: ["#8ba878", "#b3c992"], floor: "#dcd4c1", mood: "day" },
+  { id: "eco", name: "翡翠生態鎮", icon: "🌿", img: "assets/theater_backdrops/eco.webp", sky: ["#9ed5ca", "#dfebd2"], hills: ["#6ea07b", "#a7c894"], floor: "#c6daa2", mood: "day" },
+  { id: "harbor", name: "英語商業港", icon: "⚓", img: "assets/theater_backdrops/harbor.webp", sky: ["#7cb4cf", "#d7e8f0"], hills: ["#5d8fa6", "#82bdd0"], floor: "#dfd7c7", mood: "day" },
+  { id: "math", name: "數學幾何城", icon: "📐", img: "assets/theater_backdrops/math.webp", sky: ["#b9cfe0", "#ece6d1"], hills: ["#899f80", "#cbd6a2"], floor: "#d0daa6", mood: "day" },
+  { id: "night_forest", name: "星夜童話林", icon: "🌙", img: "assets/theater_backdrops/night_forest.webp", sky: ["#1f304c", "#425c7d"], hills: ["#2e4742", "#476656"], floor: "#5f6e5c", mood: "night" },
+  { id: "classroom", name: "溫馨教室台", icon: "🏫", img: "assets/theater_backdrops/classroom.webp", sky: ["#f5e8cf", "#efe0c4"], hills: ["#7f9982", "#c8b392"], floor: "#b99268", mood: "warm" },
 ];
 
 export const THEATER_PROPS = [
@@ -400,7 +400,8 @@ export function createEmptyScript({ title = "我的小鎮新劇", backdropId = "
     assignmentId,
     themeSpec,
     backdropId,
-    castIds: ["npc_bunny", "jigura"],
+    castIds: [],
+    castFlips: {},
     stageProps: [],
     avgTier: 1,
     originalStars: 0,

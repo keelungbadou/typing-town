@@ -195,6 +195,10 @@ function validateAndSanitizeScenes(rawScenes, { castIds, lang }) {
 }
 
 function checkPublishQuality(script) {
+  const castIds = Array.isArray(script?.castIds) ? script.castIds.filter(Boolean) : [];
+  if (castIds.length < 1) {
+    return { ok: false, error: "EMPTY_CAST", message: "請先在右側「角色」挑選至少 1 位紙偶上場，再拉開紅幕公演喔！" };
+  }
   const scenes = Array.isArray(script?.scenes) ? script.scenes.filter(Boolean) : [];
   if (scenes.length < THEATER_ECONOMY.minScenesToPublish) {
     const need = THEATER_ECONOMY.minScenesToPublish - scenes.length;
@@ -233,6 +237,16 @@ function makeTicketToken({ scriptId, viewerUid, startedAt, sceneCount }) {
     sceneCount,
     exp: Date.now() + TICKET_TTL_MS,
   });
+}
+
+function sanitizeCastFlips(raw, castIds) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  const allow = new Set(Array.isArray(castIds) ? castIds : []);
+  for (const [k, v] of Object.entries(raw)) {
+    if (allow.has(k) && VALID_ACTORS.has(k) && v === true) out[k] = true;
+  }
+  return out;
 }
 
 function sanitizeStageProps(raw) {
@@ -284,7 +298,8 @@ function buildPublicSummary(script, { viewerUid = "", isStaff = false, purchase 
     assignmentId: script.assignmentId || null,
     themeSpec: script.themeSpec || null,
     backdropId: script.backdropId || "plaza",
-    castIds: Array.isArray(script.castIds) ? script.castIds : ["npc_bunny", "jigura"],
+    castIds: Array.isArray(script.castIds) ? script.castIds : [],
+    castFlips: sanitizeCastFlips(script.castFlips, script.castIds),
     stageProps: sanitizeStageProps(script.stageProps),
     avgTier: Number(script.avgTier || 1),
     originalStars: Number(script.originalStars || 0),
@@ -809,7 +824,7 @@ export default async function handler(req, res) {
       const castIds = Array.isArray(body.castIds)
         ? [...new Set(body.castIds.filter((id) => VALID_ACTORS.has(id)))].slice(0, 4)
         : [];
-      if (!castIds.length) castIds.push("npc_bunny", "jigura");
+      const castFlips = sanitizeCastFlips(body.castFlips, castIds);
       const stageProps = sanitizeStageProps(body.stageProps);
 
       const checked = validateAndSanitizeScenes(body.scenes, { castIds, lang });
@@ -855,6 +870,7 @@ export default async function handler(req, res) {
             assignmentId: validAssignId || existing.assignmentId || null,
             backdropId,
             castIds,
+            castFlips,
             stageProps,
             avgTier: checked.avgTier,
             originalStars: checked.originalStars,
@@ -897,6 +913,7 @@ export default async function handler(req, res) {
         themeSpec: null,
         backdropId,
         castIds,
+        castFlips,
         stageProps,
         avgTier: checked.avgTier,
         originalStars: checked.originalStars,
