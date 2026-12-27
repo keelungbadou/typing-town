@@ -1346,6 +1346,149 @@
     apron.position.y = -0.6;
     apron.receiveShadow = true;
     grp.add(apron);
+
+    // 主小鎮同步加入真實 3D 立體 InstancedMesh 柔草叢與野花（3 次 draw call，零平面貼紙拉伸！）
+    if (THREE.InstancedMesh && THREE.BufferGeometry) {
+      const LANES = [
+        { pts: [[-135, 2], [-32, 1], [0, 2], [32, 1], [135, 2]], w: 7.4 },
+        { pts: [[0, -29], [0, -8], [0, 6], [0, 96]], w: 8.0 },
+        { pts: [[-26, -34], [-22, -20], [-16, -6], [0, 2], [22, 14], [58, 42]], w: 6.0 },
+        { pts: [[26, -34], [22, -20], [16, -6], [0, 2], [-22, 14], [-58, 42]], w: 6.0 },
+      ];
+      const FIELDS = [
+        [-59, 13, 15.5, 15.5], [-52, -9.5, 16.5, 11.5], [-16, 26, 15.5, 11.5],
+        [-16, 39, 15.5, 11.5], [48, 20, 16.5, 12.5], [31.8, 11.6, 8.2, 6.8],
+      ];
+      const dSeg = (x, z, x0, z0, x1, z1) => {
+        const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz;
+        if (!l2) return Math.hypot(x - x0, z - z0);
+        const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2));
+        return Math.hypot(x - (x0 + t * dx), z - (z0 + t * dz));
+      };
+      const blocked = (x, z) => {
+        // 避開中央圓形石磚廣場
+        if (Math.hypot(x / 23.0, (z - 2.0) / 16.8) < 1.0) return true;
+        // 避開溪流與鐵路
+        if (Math.abs(z - (-21 + Math.sin(x * 0.07) * 1.4)) < 6.4) return true;
+        if (Math.abs(z + 31) < 3.6) return true;
+        // 避開農田與野餐墊
+        for (const [fx, fz, fw, fh] of FIELDS) {
+          if (Math.abs(x - fx) < fw * 0.52 && Math.abs(z - fz) < fh * 0.52) return true;
+        }
+        // 避開石板主道路
+        for (const { pts, w } of LANES) {
+          for (let s = 0; s < pts.length - 1; s++) {
+            if (dSeg(x, z, pts[s][0], pts[s][1], pts[s + 1][0], pts[s + 1][1]) < w * 0.5 + 1.2) return true;
+          }
+        }
+        return false;
+      };
+      const gRng = P2.rng(8321);
+      const patchCenters = [];
+      for (let i = 0; i < 48; i++) {
+        const px0 = (gRng() - 0.5) * 186;
+        const pz0 = (gRng() - 0.5) * 124;
+        if (pz0 < -56 || pz0 > 66 || Math.abs(px0) > 96) continue;
+        if (blocked(px0, pz0)) continue;
+        patchCenters.push({ x: px0, z: pz0 });
+      }
+      const tuftTarget = isMobile ? 420 : 760;
+      const positions = [];
+      const flowerPositions = [];
+      let tries = 0;
+      while (positions.length < tuftTarget && tries < 7000) {
+        tries++;
+        let x, z;
+        if (patchCenters.length > 0 && gRng() < 0.74) {
+          const pc = patchCenters[Math.floor(gRng() * patchCenters.length)];
+          const a = gRng() * Math.PI * 2;
+          const dist = Math.sqrt(gRng()) * 6.4;
+          x = pc.x + Math.cos(a) * dist;
+          z = pc.z + Math.sin(a) * dist;
+        } else {
+          x = (gRng() - 0.5) * 196;
+          z = (gRng() - 0.5) * 132;
+        }
+        if (z < -56 || z > 66 || Math.abs(x) > 98 || blocked(x, z)) continue;
+        const sc = 0.72 + gRng() * 0.62;
+        const yaw = gRng() * Math.PI * 2;
+        positions.push({ x, z, sc, yaw });
+        if (gRng() < 0.24) {
+          flowerPositions.push({ x: x + (gRng() - 0.5) * 0.6, z: z + (gRng() - 0.5) * 0.6, sc: 0.7 + gRng() * 0.45, yaw: gRng() * Math.PI * 2 });
+        }
+      }
+      if (positions.length > 0) {
+        const verts = [];
+        const upNormals = [];
+        for (let b = 0; b < 7; b++) {
+          const ang = (b / 7) * Math.PI * 2 + (b % 2) * 0.22;
+          const dirX = Math.cos(ang), dirZ = Math.sin(ang);
+          const tanX = -dirZ, tanZ = dirX;
+          const h = 0.34 + (b % 3) * 0.11;
+          const reach = 0.28 + (b % 2) * 0.14;
+          const rootOff = 0.04, hwBase = 0.048, hwMid = 0.032;
+          const rX = dirX * rootOff, rZ = dirZ * rootOff;
+          const mX = dirX * (rootOff + reach * 0.46), mZ = dirZ * (rootOff + reach * 0.46);
+          const tX = dirX * (rootOff + reach), tZ = dirZ * (rootOff + reach);
+          const yMid = h * 0.58;
+          verts.push(
+            rX - tanX * hwBase, 0, rZ - tanZ * hwBase,
+            rX + tanX * hwBase, 0, rZ + tanZ * hwBase,
+            mX + tanX * hwMid, yMid, mZ + tanZ * hwMid,
+            rX - tanX * hwBase, 0, rZ - tanZ * hwBase,
+            mX + tanX * hwMid, yMid, mZ + tanZ * hwMid,
+            mX - tanX * hwMid, yMid, mZ - tanZ * hwMid,
+            mX - tanX * hwMid, yMid, mZ - tanZ * hwMid,
+            mX + tanX * hwMid, yMid, mZ + tanZ * hwMid,
+            tX, h, tZ
+          );
+        }
+        for (let vi = 0; vi < verts.length; vi += 3) upNormals.push(0, 1, 0);
+        const tuftGeo = new THREE.BufferGeometry();
+        tuftGeo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+        tuftGeo.setAttribute("normal", new THREE.Float32BufferAttribute(upNormals, 3));
+        const tuftMesh = new THREE.InstancedMesh(tuftGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), positions.length);
+        tuftMesh.receiveShadow = true;
+        const dummy = new THREE.Object3D();
+        const grassPalette = ["#9ab874", "#a8c682", "#b8d290", "#8eae68", "#c2da9c"];
+        positions.forEach((p, idx) => {
+          dummy.position.set(p.x, 0.01, p.z);
+          dummy.rotation.set(0, p.yaw, 0);
+          dummy.scale.set(p.sc, p.sc * (0.86 + (idx % 3) * 0.14), p.sc);
+          dummy.updateMatrix();
+          tuftMesh.setMatrixAt(idx, dummy.matrix);
+          tuftMesh.setColorAt(idx, new THREE.Color(grassPalette[idx % grassPalette.length]));
+        });
+        tuftMesh.instanceMatrix.needsUpdate = true;
+        if (tuftMesh.instanceColor) tuftMesh.instanceColor.needsUpdate = true;
+        grp.add(tuftMesh);
+      }
+      if (flowerPositions.length > 0) {
+        const stemGeo = new THREE.CylinderGeometry(0.022, 0.028, 0.42, 4);
+        const stemMesh = new THREE.InstancedMesh(stemGeo, new THREE.MeshLambertMaterial({ color: "#88ab62" }), flowerPositions.length);
+        const flGeo = new THREE.CylinderGeometry(0.16, 0.08, 0.06, 6);
+        const flMesh = new THREE.InstancedMesh(flGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), flowerPositions.length);
+        const dummy = new THREE.Object3D();
+        const flPalette = ["#fff9ea", "#f6d260", "#ee9e96", "#b6d0f0", "#f4bc60"];
+        flowerPositions.forEach((p, idx) => {
+          const h = 0.42 * p.sc;
+          dummy.position.set(p.x, h * 0.5, p.z);
+          dummy.rotation.set(0, p.yaw, 0);
+          dummy.scale.setScalar(p.sc);
+          dummy.updateMatrix();
+          stemMesh.setMatrixAt(idx, dummy.matrix);
+          dummy.position.set(p.x, h + 0.02, p.z);
+          dummy.rotation.set((idx % 2 ? 0.22 : -0.16), p.yaw, (idx % 3 - 1) * 0.14);
+          dummy.updateMatrix();
+          flMesh.setMatrixAt(idx, dummy.matrix);
+          flMesh.setColorAt(idx, new THREE.Color(flPalette[idx % flPalette.length]));
+        });
+        stemMesh.instanceMatrix.needsUpdate = true;
+        flMesh.instanceMatrix.needsUpdate = true;
+        if (flMesh.instanceColor) flMesh.instanceColor.needsUpdate = true;
+        grp.add(stemMesh, flMesh);
+      }
+    }
     return grp;
   }
 
