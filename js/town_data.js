@@ -662,6 +662,24 @@ export const TOWN_LANDMARKS = [
       },
     },
   },
+  {
+    key: "theater",
+    icon: "🎭",
+    nameZh: "紙雕大劇場",
+    nameEn: "Paper Theater",
+    npcNameZh: "小鎮導演",
+    npcNameEn: "Stage Director",
+    portrait: { type: "emoji", emoji: "🎭" },
+    coords: { x: -20.0, z: -10.5, r: 8.6, roofY: 7.4, dx: 0.0, dy: 0.4 },
+    roleDescZh: "寫劇本・紙偶演出",
+    lessonTheme: "寫作創作、句型與修辭運用（譬喻、擬人、排比、因果、轉折、五感摹寫）",
+    persona: "熱愛紙偶戲與故事創作的小鎮導演，引導學生用生動的句子演出精彩戲劇。",
+    bonusType: "theater",
+    isTheater: true,
+    shopItems: [],
+    greetings: { zh: { 1: "歡迎來到紙雕大劇場！" }, en: { 1: { en: "Welcome to the Paper Theater!", zh: "歡迎來到紙雕大劇場！" } } },
+    typingGoals: { zh: { 1: [] }, en: { 1: [] } },
+  },
 ];
 
 export const CROP_ITEMS = [

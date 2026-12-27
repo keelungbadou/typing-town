@@ -9619,18 +9619,28 @@ body.zhuyin-on.tt-body .tt-tgraph-wrap * {
   overflow: hidden;
 }
 #townCenterQuickBar.tt-tc-quick-bar {
-  flex: 0 0 116px;
+  flex: 0 0 132px;
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;
   align-items: stretch;
-  gap: 7px;
+  gap: 6px;
   padding: 10px 8px;
   margin: 0;
   border-radius: 16px;
   background: rgba(245, 238, 224, 0.88);
   border: 1.5px solid rgba(173, 148, 108, 0.28);
   overflow-y: auto;
+}
+@media (max-height: 520px) {
+  #townCenterQuickBar.tt-tc-quick-bar {
+    gap: 4px;
+    padding: 6px 6px;
+  }
+  #townCenterQuickBar .tt-tc-quick-btn {
+    padding: 5px 8px;
+    font-size: 0.78rem;
+  }
 }
 .tt-tc-rail-lbl {
   font-size: 0.70rem;

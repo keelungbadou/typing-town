@@ -2,12 +2,16 @@
 // 策略：/api/* 一律走網路；圖片/字型/vendor/three 獨立長效快取；HTML 網路優先；JS/CSS/JSON 採 stale-while-revalidate（先秒開快取、背景更新）
 // Exclude /admin assets from stale-while-revalidate so staff immediately receive updates
 const ADMIN_ASSET_RE = /\/(admin\.html|js\/admin\.js|css\/admin_v2\.css|css\/admin_cap\.css)(\?|$)/;
-const CACHE_NAME = "typing-town-app-v270";
+const CACHE_NAME = "typing-town-app-v272";
 const STATIC_CACHE = "typing-town-static-v3";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./styles.css",
+  "./css/theater.css",
+  "./js/theater_data.js",
+  "./js/theater_parser.js",
+  "./js/theater_ui.js",
   "./js/district_models_3d.js",
   "./js/district_world_3d.js",
   "./js/rich_tooltip.js",

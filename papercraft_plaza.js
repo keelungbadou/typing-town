@@ -3063,7 +3063,7 @@
     const keepOnlyCore = Boolean(opts.keepOnlyCoreBuildings);
     const CORE_NPC_IDS = new Set([
       "def_townhall", "def_bookshop", "def_bakery", "def_postoffice",
-      "def_windmill", "def_gazebo", "def_stall_1", "def_fountain",
+      "def_windmill", "def_gazebo", "def_stall_1", "def_fountain", "def_theater",
     ]);
     const addEditableProp = (id, type, label, node, x, z, yaw = 0, delay = 0.06, rest = 0, size = 0.18, obsRadius = 0, isUserAdded = false, initScale = 1) => {
       if (!isUserAdded && sceneEdits.deleted.includes(id)) return null;
@@ -3683,22 +3683,24 @@
       }
     };
 
+    // Shared glowing mesh factory for station & theater marquee night lighting
+    const makeGlowMesh = (geo, color, glowHex) => {
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        emissive: new THREE.Color(glowHex),
+        emissiveIntensity: 0.45,
+        roughness: 0.5,
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.userData.setGlow = (v) => { if (m.material) m.material.emissiveIntensity = v; };
+      return m;
+    };
+
     // Grand Heritage Railway Station sits BEHIND the railway track (z = -36.5) so the train runs IN FRONT of it!
     // 4 GENUINELY DISTINCT architectural silhouettes that morph when the matching train approaches!
     const createThemedStation3D = () => {
       const root = new THREE.Group();
       const stMat = (c, ns = 0.22) => P3.paperMaterial({ color: c, normalMap: paper.normalMap, normalScale: ns });
-      const makeGlowMesh = (geo, color, glowHex) => {
-        const mat = new THREE.MeshStandardMaterial({
-          color,
-          emissive: new THREE.Color(glowHex),
-          emissiveIntensity: 0.45,
-          roughness: 0.5,
-        });
-        const m = new THREE.Mesh(geo, mat);
-        m.userData.setGlow = (v) => { if (m.material) m.material.emissiveIntensity = v; };
-        return m;
-      };
       const addClockDial = (grp, x, y, z, r, rimC, faceC) => {
         const rim = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.14, 16), stMat(rimC));
         rim.rotation.x = Math.PI / 2; rim.position.set(x, y, z);
@@ -4408,7 +4410,7 @@
       grp.add(entab, ped, cupola, dome, pole, flag);
       return grp;
     };
-    addEditableProp("def_townhall", "house", "🏛️ 市政廳", buildTownhall3D(), -19.5, -10.5, 0.24, 0, 0.01, 0.2, 5.7);
+    addEditableProp("def_townhall", "house", "🏛️ 市政廳", buildTownhall3D(), -38.64, -7.0, 0.24, 0, 0.01, 0.2, 5.7);
 
     // 🕰️ 2) Baroque Clock Tower: Hexagonal tower + 4 protruding golden clocks + belfry + Baroque onion dome!
     const buildClocktower3D = () => {
@@ -4463,7 +4465,7 @@
       grp.add(bell, bCap, onion, onionTip, orb, spire);
       return grp;
     };
-    addEditableProp("def_clocktower", "house", "🕰️ 鐘樓", buildClocktower3D(), -19.5, -13.6, 0.24, 0, 0, 0.18, 2.8);
+    addEditableProp("def_clocktower", "house", "🕰️ 鐘樓", buildClocktower3D(), -12.51, -12.53, 0.24, 0, 0, 0.18, 2.8);
 
     const daisBase = P3.prismFold(P2.shape.ngon(8, 3.8), {
       h: 1.0, roof: "flat", center: true, paper, seed: 120, print: printOpts,
@@ -4788,6 +4790,50 @@
       return grp;
     };
     addEditableProp("def_church", "church", "⛪ 教堂", buildChurch3D(345), 38.5, -10.8, -0.35, 0.02, 0.01, 0.2, 4.4);
+
+    // 🎭 12) Paper Puppet Theater: Cream cardstock hall + velvet-crimson pitched roof + glowing marquee + golden mask crest!
+    const buildTheater3D = (seed = 398) => {
+      const grp = new THREE.Group();
+      // Stone base plinth (reuses outer bMat -> real P3.paperMaterial with normalMap!)
+      const base = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.52, 5.2), bMat("#c8bfa9", 0.3));
+      base.position.set(0, 0.26, 0);
+      base.receiveShadow = true;
+      base.castShadow = true;
+      grp.add(base);
+      // Main cream auditorium hall with crimson roof
+      const hall = P3.boxFold({
+        w: 6.4, d: 4.5, h: 4.6, roof: "gable", roofH: 1.9, center: true, paper, seed, print: printOpts,
+        paints: {
+          front: paintPencilHouseWall(P2, { wall: "#fcf2df", trim: "#8b2d2b", door: true, stories: 2 }),
+          side: paintPencilHouseWall(P2, { wall: "#f5e8cf", trim: "#8b2d2b", door: false, stories: 2 }),
+          roof: paintPencilRoof(P2, "#8f2c2b", 5),
+        },
+      });
+      hall.position.set(0, 0.52, 0);
+      grp.add(hall);
+      // Velvet-crimson marquee canopy + gold trim
+      addAwning(grp, 4.6, 2.55, 2.8, "#8f2b2a", "#f5e6c8", seed + 1);
+      // Glowing marquee signboard & warm string bulbs (night lighting!)
+      const signBoard = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.72, 0.28), bMat("#6d2120", 0.24));
+      signBoard.position.set(0, 3.65, 2.42);
+      grp.add(signBoard);
+      const signGlow = makeGlowMesh(new THREE.BoxGeometry(3.86, 0.48, 0.12), "#ffeaad", "#ffbe55");
+      signGlow.position.set(0, 3.65, 2.54);
+      grp.add(signGlow);
+      for (let i = -3; i <= 3; i++) {
+        const bulb = makeGlowMesh(new THREE.SphereGeometry(0.11, 8, 8), "#fff2bf", "#ffcf66");
+        bulb.position.set(i * 0.62, 3.22, 2.6);
+        grp.add(bulb);
+      }
+      // Golden rooftop theater emblem arch
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.14, 8, 18, Math.PI), bMat("#d9a742", 0.2));
+      arch.position.set(0, 6.25, 0.35);
+      const star = makeGlowMesh(new THREE.OctahedronGeometry(0.32, 0), "#ffe799", "#f2b63f");
+      star.position.set(0, 6.55, 0.38);
+      grp.add(arch, star);
+      return grp;
+    };
+    addEditableProp("def_theater", "theater", "🎭 紙雕大劇場", buildTheater3D(398), -20.0, -10.5, 0.16, 0.02, 0.01, 0.2, 3.8);
 
     // Spinning Windmill in SW Farm (editable landmark & reusable catalog builder)
     const windmillHubs = [];

@@ -649,7 +649,44 @@ function closePlayerMenu() {
   $("hudMenuBadge")?.setAttribute("aria-expanded", "false");
 }
 
+let theaterMod = null;
+let theaterOpenSeq = 0;
+async function openTheaterApp(tab = "studio") {
+  const seq = ++theaterOpenSeq;
+  if (!theaterMod) {
+    try {
+      theaterMod = await import("./theater_ui.js");
+    } catch (err) {
+      console.error("[theater] lazy load failed:", err);
+      showToast?.("⚠️ 劇場模組載入失敗，請檢查網路後再試！", 3000);
+      return;
+    }
+  }
+  if (seq !== theaterOpenSeq) return;
+  if (!$("godzillaModal")?.classList.contains("hidden") || !($("riverRescueModal")?.classList.contains("hidden") ?? true)) {
+    return;
+  }
+  closeAllFloatingPanels("theater");
+  theaterMod.openTheaterModal({
+    profile,
+    onOpen: () => {
+      keysDown.clear();
+      plaza?.setPlayerMoveLock?.(true);
+    },
+    onClose: () => {
+      if (!panelOpen && isAnyModalClosed()) {
+        plaza?.setPlayerMoveLock?.(false);
+      }
+    },
+  }, tab);
+}
+
+function isTheaterAppOpen() {
+  return Boolean(theaterMod?.isTheaterModalOpen?.());
+}
+
 function closeAllFloatingPanels(except = "") {
+  if (except !== "theater" && theaterMod?.isTheaterModalOpen?.()) theaterMod.closeTheaterModal();
   if (except !== "menu") closePlayerMenu();
   if (except !== "perf") closePerfPanel();
   if (except !== "leaderboard") {
@@ -3393,6 +3430,7 @@ function isAnyModalClosed() {
     $("bagModal").classList.contains("hidden") &&
     $("decorModal").classList.contains("hidden") &&
     !isTownPlannerOpen() &&
+    !isTheaterAppOpen() &&
     $("godzillaModal").classList.contains("hidden") &&
     ($("riverRescueModal")?.classList.contains("hidden") ?? true) &&
     ($("alienGuideDealDock")?.classList.contains("hidden") ?? true) &&
@@ -4874,6 +4912,10 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   }
   if (previewFullTownOn) {
     showToast("🌄 欣賞模式僅供瀏覽喔，按「↩ 結束欣賞」就能進店打字！", 2400);
+    return;
+  }
+  if (landmark.isTheater) {
+    openTheaterApp("studio");
     return;
   }
   closeAllFloatingPanels("typing");
@@ -8720,6 +8762,9 @@ function bindEvents() {
     closeAllFloatingPanels();
     openWardrobeModal();
   });
+  $("btnTheater")?.addEventListener("click", () => {
+    openTheaterApp("studio");
+  });
   $("btnRewardWardrobe").addEventListener("click", () => { closeAllFloatingPanels(); openWardrobeModal(); });
   $("btnLeaderboard").addEventListener("click", () => { toggleLeaderboardDrawer(); });
 
@@ -9037,6 +9082,7 @@ function wireAppConfirmModal() {
       if (!$("adminPerfPanel")?.classList.contains("hidden")) { closePerfPanel(); return; }
       if (!$("fieldPlotModal")?.classList.contains("hidden")) { closeFieldPlotModal(); return; }
       if (!$("rentModal")?.classList.contains("hidden")) { closeRentModal(); return; }
+      if (isTheaterAppOpen()) { theaterMod.closeTheaterModal(); return; }
       if (activeTownEmbedKey && isTownPlannerOpen()) { clearTownEmbed(); return; }
       if (isTownPlannerOpen()) { closeTownPlannerModal(); return; }
       if (!$("decorModal").classList.contains("hidden")) { $("decorModal").classList.add("hidden"); return; }
