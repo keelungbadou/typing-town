@@ -24,28 +24,28 @@
     science_ecosystem_v1: {
       skyHex: "#d3e8df",
       sceneryStyle: "forest",
-      mountainCols: ["#7f9c9f", "#618c72", "#557d4d"],
-      groundBase: "#637d47",
-      padCol: "rgba(214, 203, 174, 0.84)",
-      padEdge: "rgba(86, 76, 52, 0.42)",
+      mountainCols: ["#8fa8b8", "#7ba695", "#81ab77"],
+      groundBase: "#c6daa2",
+      padCol: "rgba(235, 226, 204, 0.88)",
+      padEdge: "rgba(130, 114, 86, 0.32)",
       subtitleColor: "#256649",
     },
     english_harbor_v1: {
       skyHex: "#cae1f1",
       sceneryStyle: "harbor",
-      mountainCols: ["#7a96ac", "#5e879c", "#52788a"],
-      groundBase: "#4f839c",
-      padCol: "rgba(222, 212, 190, 0.88)",
-      padEdge: "rgba(92, 78, 58, 0.42)",
+      mountainCols: ["#8ea7bd", "#739cb3", "#6a91a4"],
+      groundBase: "#82bdd0",
+      padCol: "rgba(238, 229, 212, 0.90)",
+      padEdge: "rgba(116, 98, 76, 0.34)",
       subtitleColor: "#245c82",
     },
     math_geometry_v1: {
       skyHex: "#ece2cb",
       sceneryStyle: "geometry",
-      mountainCols: ["#8f92a3", "#9b8e6f", "#738654"],
-      groundBase: "#73844e",
-      padCol: "rgba(232, 220, 194, 0.90)",
-      padEdge: "rgba(130, 96, 48, 0.44)",
+      mountainCols: ["#a2a4b6", "#b6a98a", "#a4b37e"],
+      groundBase: "#d0daa6",
+      padCol: "rgba(246, 237, 214, 0.92)",
+      padEdge: "rgba(154, 116, 56, 0.38)",
       subtitleColor: "#8a5a14",
     },
   };
@@ -128,7 +128,7 @@
     const px = (x) => (x + VALLEY_W / 2) * PPU;
     const pz = (z) => (z + VALLEY_H / 2) * PPU;
 
-    const PEBBLE_COLS = ["#9c9488", "#b5ac9c", "#8e867a", "#c2b9a8", "#7f796e"];
+    const PEBBLE_COLS = ["#bdb3a4", "#d1c8b8", "#c5bcae", "#dbd3c5", "#b2a898"];
     const paintAoE4Meadow = (baseCol, tones, earthTones, flowerSet) => {
       // 解析 hex 轉 RGB
       const hexRgb = (h) => {
@@ -287,16 +287,16 @@
       g.save();
       g.lineCap = "round";
       g.lineJoin = "round";
-      // 柔和自然泥土草緣過渡（取代生硬白邊！）
-      g.strokeStyle = "rgba(74, 68, 44, 0.32)";
-      g.lineWidth = (widthW + 2.4) * PPU;
+      // 柔和自然泥土草緣過渡（比照主鎮明亮粉彩紙雕彩度！）
+      g.strokeStyle = "rgba(138, 122, 92, 0.24)";
+      g.lineWidth = (widthW + 2.2) * PPU;
       g.beginPath();
       pts.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z))));
       g.stroke();
-      g.strokeStyle = "rgba(136, 118, 86, 0.72)";
-      g.lineWidth = (widthW + 1.2) * PPU;
+      g.strokeStyle = "rgba(226, 216, 196, 0.82)";
+      g.lineWidth = (widthW + 1.1) * PPU;
       g.stroke();
-      g.strokeStyle = "#b4a384";
+      g.strokeStyle = "#dfd7c7";
       g.lineWidth = widthW * PPU;
       g.stroke();
 
@@ -378,8 +378,8 @@
     };
 
     if (theme.sceneryStyle === "harbor") {
-      // === ⚓ 英語商業港：蔚藍水彩港灣海面 ＋ 石板港島半島 ＋ 木質碼頭棧橋 ===
-      g.fillStyle = "#7cb7cc";
+      // === ⚓ 英語商業港：明亮粉彩水彩港灣海面 ＋ 石板港島半島 ＋ 木質碼頭棧橋 ===
+      g.fillStyle = "#82bdd0";
       g.fillRect(0, 0, W, H);
       [
         [-58, -36, 62, 34, "#67a4bd", 0.65],
@@ -497,12 +497,12 @@
       drawPebbleLane([[0, -37.5], [0, -28.0]], 3.8);
       drawPebbleLane([[0, 28.0], [0, 42.5]], 3.8);
     } else if (theme.sceneryStyle === "geometry") {
-      // === 📐 數學幾何城：世紀帝國 4 暖橄欖歐風草原 ＋ 暖石天文大廣場 ===
+      // === 📐 數學幾何城：比照主鎮彩度之明亮紙雕 fBM 暖橄欖草坡 ＋ 暖石天文大廣場 ===
       paintAoE4Meadow(
-        "#73844e",
-        ["#5f703f", "#6a7b46", "#839154", "#8e9a5d", "#55683a"],
-        ["#8d7c54", "#a08e64", "#7a6d48"],
-        ["#f6eed6", "#ecd274", "#dcd2b4"]
+        "#d0daa6",
+        ["#b8ca8e", "#c4d498", "#d6e2ae", "#e0e8ba", "#adc084"],
+        ["#d9cfa8", "#e4dbb8", "#c8be96"],
+        ["#fff8e6", "#f2cf64", "#e8d6b2"]
       );
 
       // 地表不再貼畫 2D 花草（改以真實 3D InstancedMesh 立體草叢與野花點綴）
@@ -543,12 +543,12 @@
       }
       g.restore();
     } else {
-      // === 🌿 翡翠生態鎮：世紀帝國 4 厚塗感深淺草坡 × 苔蘚土斑 × 深藍礫石河岸 ===
+      // === 🌿 翡翠生態鎮：比照主鎮彩度之明亮紙雕 fBM 草坡 × 柔和泥斑 × 清透水彩礫石河岸 ===
       paintAoE4Meadow(
-        "#647e48",
-        ["#4b6434", "#57723b", "#6e8a4c", "#7f9a56", "#899e5e", "#445c2f"],
-        ["#7b6f4a", "#8d7e54", "#695e3d", "#9a8a5e"],
-        ["#f4f0dc", "#ecd274", "#e8b4ae"]
+        "#c6daa2",
+        ["#a8c484", "#b8d294", "#cde0a8", "#dae8b8", "#e3e8b6", "#9db87a"],
+        ["#d2c6a2", "#dfd4b2", "#c4b68e", "#e6dcc0"],
+        ["#fff9ea", "#f4d262", "#f0b8b0"]
       );
 
       const isNearRiver = (cx, cz) => Math.abs(cz - (-42.0 + Math.sin(cx * 0.048) * 1.6)) < 6.4;
@@ -576,12 +576,12 @@
         g.stroke();
         g.restore();
       };
-      strokeRiver("rgba(74, 72, 48, 0.56)", 13.6);
-      strokeRiver("#625b43", 11.4);
-      strokeRiver("#786d50", 9.6);
-      strokeRiver("#6da4b5", 8.2);
-      strokeRiver("#457690", 6.8);
-      strokeRiver("#325a75", 4.2);
+      strokeRiver("rgba(138, 128, 96, 0.32)", 13.0);
+      strokeRiver("#bcae90", 11.2);
+      strokeRiver("#d6cab0", 9.6);
+      strokeRiver("#98cbd8", 8.2);
+      strokeRiver("#78b8cc", 6.6);
+      strokeRiver("#5fa2b8", 4.0);
       // 柔和碎白水紋與深水反光
       g.save();
       g.strokeStyle = "rgba(210, 236, 246, 0.42)";
@@ -649,8 +649,8 @@
     const isUnlocked = (r, c) => Boolean(dState.unlockedCells?.[`${r},${c}`]);
     const terrAt = (r, c) => (r >= 0 && r < GRID_ROWS && c >= 0 && c < GRID_COLS && tMap[r]?.[c]) || "plain";
 
-    // 1) 僅保留外框自然泥土鵝卵石環城大道（柔邊草緣融合，內部保持乾淨完整空地！）
-    const PEBBLE_COLS = ["#9c9488", "#b5ac9c", "#8e867a", "#c2b9a8", "#7f796e"];
+    // 1) 僅保留外框明亮紙雕鵝卵石環城大道（柔邊草緣融合，內部保持乾淨完整空地！）
+    const PEBBLE_COLS = ["#bdb3a4", "#d1c8b8", "#c5bcae", "#dbd3c5", "#b2a898"];
     const outerW = 3.2;
     const strokeOuterFrame = (strokeCol, lineW) => {
       ctx.save();
@@ -662,9 +662,9 @@
       ctx.stroke();
       ctx.restore();
     };
-    strokeOuterFrame("rgba(74, 68, 44, 0.34)", outerW + 2.2);
-    strokeOuterFrame("rgba(136, 118, 86, 0.72)", outerW + 1.1);
-    strokeOuterFrame("#b4a384", outerW);
+    strokeOuterFrame("rgba(138, 122, 92, 0.24)", outerW + 2.1);
+    strokeOuterFrame("rgba(226, 216, 196, 0.82)", outerW + 1.0);
+    strokeOuterFrame("#dfd7c7", outerW);
 
     // 四向聯外道路 T 字路口無縫融合
     const blendJunction = (cxU, czU, horiz) => {
@@ -672,9 +672,9 @@
       const pw = (horiz ? 4.4 : outerW + 0.6) * ppu;
       const ph = (horiz ? outerW + 0.6 : 4.4) * ppu;
       ctx.save();
-      ctx.fillStyle = "rgba(136, 118, 86, 0.72)";
+      ctx.fillStyle = "rgba(226, 216, 196, 0.82)";
       ctx.fillRect(cx - (pw + 0.5 * ppu) / 2, cy - (ph + 0.5 * ppu) / 2, pw + 0.5 * ppu, ph + 0.5 * ppu);
-      ctx.fillStyle = "#b4a384";
+      ctx.fillStyle = "#dfd7c7";
       ctx.fillRect(cx - pw / 2, cy - ph / 2, pw, ph);
       ctx.restore();
     };
@@ -760,11 +760,11 @@
         }
         ctx.restore();
       };
-      drawRiverLayer("rgba(74, 72, 48, 0.56)", 5.6);
-      drawRiverLayer("#625b43", 4.6);
-      drawRiverLayer("#7a6f52", 3.95);
-      drawRiverLayer("#5b92a6", 3.35);
-      drawRiverLayer("#386580", 2.05);
+      drawRiverLayer("rgba(138, 128, 96, 0.32)", 5.5);
+      drawRiverLayer("#bcae90", 4.6);
+      drawRiverLayer("#d8ccb2", 3.95);
+      drawRiverLayer("#8ac4d4", 3.35);
+      drawRiverLayer("#68aec2", 2.05);
       // 水面柔和波光短線＋岸邊小碎石
       ctx.save();
       const creekRng = makeSimpleRng(4119);
@@ -1243,10 +1243,10 @@
         const tuftMesh = new THREE.InstancedMesh(tuftGeo, tuftMat, positions.length);
         tuftMesh.receiveShadow = true;
         const dummy = new THREE.Object3D();
-        // 明度貼合 AoE4 草坡（不再發黑像暗松針）
+        // 明度比照主鎮明亮粉彩紙雕彩度，與草坡無縫融合！
         const grassPalette = theme.sceneryStyle === "geometry"
-          ? ["#72884c", "#7e9454", "#8ca05e", "#677c44", "#96a866"]
-          : ["#61803f", "#6e8e48", "#7d9c52", "#59763a", "#8ba65b"];
+          ? ["#a6ba7a", "#b4c686", "#c0d092", "#9ab06e", "#cad69e"]
+          : ["#98b872", "#a8c682", "#b6d290", "#8cae66", "#c2da9c"];
         positions.forEach((p, idx) => {
           dummy.position.set(p.x, 0.01, p.z);
           dummy.rotation.set(0, p.yaw, 0);

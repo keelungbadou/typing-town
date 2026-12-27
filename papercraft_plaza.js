@@ -333,7 +333,7 @@
     return _wcAtlasPromise;
   }
 
-  const GROUND_CACHE_NAME = "cap-plaza-ground-v3";
+  const GROUND_CACHE_NAME = "cap-plaza-ground-v4";
   const getGroundCacheUrl = (ppu) => `/__plaza_ground_ppu_${ppu}.webp`;
 
   async function restoreCachedGroundTexture(ppu) {
@@ -1005,62 +1005,106 @@
         return false;
       };
 
-      // 1. Lush sunlit sketchbook meadow base with crisp grass-blade ticks & tiny 5-petal wildflowers
-      g.fillStyle = "#cde0a8";
-      g.fillRect(0, 0, W, H);
-
-      // Regional pastel watercolor washes & soft rolling meadow hills
-      [
-        [-70, -48, 66, 36, "#b4cf94", 0.65], // NW pine forest hills
-        [70, -48, 66, 36, "#bcd49a", 0.65],  // NE cedar forest hills
-        [-64, 24, 54, 42, "#e1dc9e", 0.48],  // W/SW golden farmland
-        [62, 26, 56, 40, "#ebd1d0", 0.45],   // E/SE sakura park
-        [0, -76, 115, 36, "#a8c2a4", 0.68],  // Far mountain foothills
-        [-20, 42, 48, 28, "#bbd598", 0.52],  // South meadow
-        [25, 40, 46, 28, "#c0d89e", 0.5],
-      ].forEach(([x, z, rx, rz, col, a]) => {
-        g.save(); g.globalAlpha = a; g.fillStyle = col;
-        g.beginPath(); g.ellipse(px(x), pz(z), rx * PPU, rz * PPU, (r() - 0.5) * 0.25, 0, Math.PI * 2); g.fill();
-        g.restore();
-      });
-      addPencilHatching(g, 0, 0, W, H, "#7c9e64", 0.2, isMobile ? 360 : 520, r);
-
-      // Crisp storybook grass-blade ticks + tiny multi-petal wildflowers (reference style!)
-      g.save();
-      const grassCount = isMobile ? 1400 : 2100;
-      for (let i = 0; i < grassCount; i++) {
-      const gx = (r() - 0.5) * (GW - 10);
-      const gz = (r() - 0.5) * (GH - 10);
-      if (Math.hypot(gx, gz - 2) < 22.5 || Math.abs(gz + 21) < 5.8 || Math.abs(gz + 31) < 3.0 || isOnAnyLane(gx, gz, 0.9)) continue;
-      const sx = px(gx), sz = pz(gz);
-      // 1-2 crisp short diagonal grass strokes
-      g.strokeStyle = i % 3 === 0 ? "#5a7f42" : (i % 2 === 0 ? "#6e9452" : "#80a662");
-      g.lineWidth = 1.65;
-      g.lineCap = "round";
-      const h1 = 4.5 + r() * 4.5;
-      const tilt = (r() - 0.5) * 3.5;
-      g.beginPath();
-      g.moveTo(sx, sz); g.lineTo(sx + tilt, sz - h1);
-      if (i % 2 === 0) {
-        g.moveTo(sx + 3.2, sz + 0.5); g.lineTo(sx + 3.2 + tilt + 1.4, sz - h1 * 0.8);
-      }
-      g.stroke();
-      // Tiny 5-petal wildflowers scattered organically
-      if (i % 13 === 0) {
-        const fx = sx + 6, fy = sz - 2;
-        const pCol = i % 26 === 0 ? "#e56b52" : (i % 39 === 0 ? "#f4c254" : "#fffcf2");
-        g.fillStyle = "rgba(62, 88, 44, 0.22)";
-        g.beginPath(); g.ellipse(fx + 1, fy + 1.5, 4.2, 2.2, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = pCol;
-        for (let p = 0; p < 5; p++) {
-          const pa = (p / 5) * Math.PI * 2;
-          g.beginPath(); g.arc(fx + Math.cos(pa) * 2.4, fy + Math.sin(pa) * 2.0, 1.8, 0, Math.PI * 2); g.fill();
+      // 1. 明亮紙雕粉彩 fBM 有機草坡（對齊三座知識城鎮，告別平塗斜線與貼紙假花！）
+      {
+        const hexRgb = (h) => {
+          const s = String(h).replace("#", "");
+          return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+        };
+        const lerp = (a, b, t) => a + (b - a) * t;
+        const cBase = hexRgb("#cde0a8");
+        const cDeep = hexRgb("#b0cb8e");
+        const cMid  = hexRgb("#c2d89c");
+        const cSun  = hexRgb("#d2e2b0");
+        const cHi   = hexRgb("#dfebc0");
+        const cDirt = hexRgb("#d8cca6");
+        const cOchre = hexRgb("#e5dab6");
+        const seedBase = 7719;
+        const hash = (ix, iy) => {
+          let n = (ix * 374761393 + iy * 668265263 + seedBase * 1442695041) | 0;
+          n = (n ^ (n >>> 13)) * 1274126177;
+          return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+        };
+        const vNoise = (x, y) => {
+          const ix = Math.floor(x), iy = Math.floor(y);
+          const fx = x - ix, fy = y - iy;
+          const ux = fx * fx * (3 - 2 * fx);
+          const uy = fy * fy * (3 - 2 * fy);
+          return lerp(
+            lerp(hash(ix, iy), hash(ix + 1, iy), ux),
+            lerp(hash(ix, iy + 1), hash(ix + 1, iy + 1), ux),
+            uy
+          );
+        };
+        const fbm = (x, y) => (
+          vNoise(x, y) * 0.50 +
+          vNoise(x * 2.03 + 11.7, y * 2.01 + 3.1) * 0.28 +
+          vNoise(x * 4.17 + 5.3, y * 4.11 + 19.3) * 0.14 +
+          vNoise(x * 8.41 + 2.9, y * 8.33 + 7.7) * 0.08
+        );
+        const nw = isMobile ? 350 : 520;
+        const nh = isMobile ? 300 : 445;
+        const off = document.createElement("canvas");
+        off.width = nw; off.height = nh;
+        const og = off.getContext("2d");
+        const img = og.createImageData(nw, nh);
+        const data = img.data;
+        for (let y = 0; y < nh; y++) {
+          const vy = y / nh;
+          for (let x = 0; x < nw; x++) {
+            const vx = x / nw;
+            const macro = fbm(vx * 6.4, vy * 5.4);
+            const dirtMask = Math.max(0, Math.min(1, (fbm(vx * 8.8 + 31.4, vy * 7.4 + 12.8) - 0.58) * 3.0));
+            const micro = (vNoise(vx * 62 + 4.2, vy * 52 + 8.7) - 0.5) * 0.18 + (hash(x, y) - 0.5) * 0.06;
+            let cr, cg, cb;
+            if (macro < 0.42) {
+              const t = Math.max(0, Math.min(1, macro / 0.42));
+              cr = lerp(cDeep[0], cMid[0], t); cg = lerp(cDeep[1], cMid[1], t); cb = lerp(cDeep[2], cMid[2], t);
+            } else if (macro < 0.66) {
+              const t = (macro - 0.42) / 0.24;
+              cr = lerp(cMid[0], cSun[0], t); cg = lerp(cMid[1], cSun[1], t); cb = lerp(cMid[2], cSun[2], t);
+            } else {
+              const t = Math.max(0, Math.min(1, (macro - 0.66) / 0.34));
+              cr = lerp(cSun[0], cHi[0], t); cg = lerp(cSun[1], cHi[1], t); cb = lerp(cSun[2], cHi[2], t);
+            }
+            if (dirtMask > 0.01) {
+              const dt = dirtMask * 0.52;
+              const om = Math.max(0, Math.min(1, vNoise(vx * 18, vy * 15)));
+              cr = lerp(cr, lerp(cDirt[0], cOchre[0], om), dt);
+              cg = lerp(cg, lerp(cDirt[1], cOchre[1], om), dt);
+              cb = lerp(cb, lerp(cDirt[2], cOchre[2], om), dt);
+            }
+            const gr = 1 + micro;
+            const idx = (y * nw + x) * 4;
+            data[idx]     = Math.max(0, Math.min(255, Math.round(lerp(cBase[0], cr, 0.88) * gr)));
+            data[idx + 1] = Math.max(0, Math.min(255, Math.round(lerp(cBase[1], cg, 0.88) * gr)));
+            data[idx + 2] = Math.max(0, Math.min(255, Math.round(lerp(cBase[2], cb, 0.88) * gr)));
+            data[idx + 3] = 255;
+          }
         }
-        g.fillStyle = pCol === "#fffcf2" ? "#f2b84b" : "#fff7d6";
-        g.beginPath(); g.arc(fx, fy, 1.3, 0, Math.PI * 2); g.fill();
+        og.putImageData(img, 0, 0);
+        g.imageSmoothingEnabled = true;
+        g.drawImage(off, 0, 0, W, H);
+        // 溫潤區域色韻（保持西南農田暖金與東南櫻花區淡粉微暈）
+        [
+          [-64, 24, 54, 42, "rgba(232, 224, 158, 0.24)"],
+          [62, 26, 56, 40, "rgba(236, 208, 210, 0.22)"],
+        ].forEach(([x, z, rx, rz, col]) => {
+          const rg = g.createRadialGradient(px(x), pz(z), rx * PPU * 0.1, px(x), pz(z), rx * PPU);
+          rg.addColorStop(0, col); rg.addColorStop(1, "rgba(0,0,0,0)");
+          g.fillStyle = rg;
+          g.beginPath(); g.ellipse(px(x), pz(z), rx * PPU, rz * PPU, 0, 0, Math.PI * 2); g.fill();
+        });
+        // 極細微無方向性苔蘚／土壤微斑（取代平貼 2D 假花草）
+        g.save();
+        const speckN = isMobile ? 2000 : 3800;
+        for (let i = 0; i < speckN; i++) {
+          const sx = r() * W, sy = r() * H, rad = 0.8 + r() * 1.8;
+          g.fillStyle = i % 3 === 0 ? "rgba(88, 114, 58, 0.11)" : (i % 3 === 1 ? "rgba(242, 246, 210, 0.12)" : "rgba(154, 136, 94, 0.10)");
+          g.beginPath(); g.arc(sx, sy, rad, 0, Math.PI * 2); g.fill();
+        }
+        g.restore();
       }
-    }
-    g.restore();
 
     // 2. Patchwork Japanese Farmland with Pseudo-3D Soil Ridges & Crops (strictly clear of roads & buildings!)
     const drawFieldPatch = (x, z, fw, fh, baseCol, ridgeCol, cropType = "wheat", rot = 0) => {
@@ -1188,15 +1232,33 @@
       g.stroke();
       g.restore();
     };
-    strokeRiver("#c5b190", 11.0);
-    strokeRiver("#efe6d2", 9.8);
-    strokeRiver("#7ec0d1", 8.2);
-    strokeRiver("#a9dce8", 4.2);
+    strokeRiver("rgba(138, 128, 96, 0.30)", 13.0);
+    strokeRiver("#bcae90", 11.2);
+    strokeRiver("#dcd0b8", 9.8);
+    strokeRiver("#96cad8", 8.2);
+    strokeRiver("#78b8cc", 6.6);
+    strokeRiver("#5fa2b8", 4.0);
     g.save();
-    g.strokeStyle = "rgba(255,253,248,0.82)"; g.lineWidth = 2.4; g.lineCap = "round";
+    g.strokeStyle = "rgba(255,253,248,0.75)"; g.lineWidth = 2.2; g.lineCap = "round";
     for (let x = -132; x <= 132; x += 6.0) {
       const rz = -21 + Math.sin(x * 0.07) * 1.4;
       g.beginPath(); g.moveTo(px(x - 1.8), pz(rz)); g.lineTo(px(x + 1.8), pz(rz + 0.22)); g.stroke();
+    }
+    // 沿岸自然鵝卵岩塊與青苔
+    const mRockCols = ["#8a8376", "#a29a8c", "#787268", "#b2aa9c"];
+    for (let i = 0; i < (isMobile ? 90 : 150); i++) {
+      const seg = Math.floor(r() * (riverPts.length - 1));
+      const t = r();
+      const [x0, z0] = riverPts[seg], [x1, z1] = riverPts[seg + 1];
+      const cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t;
+      const side = i % 2 === 0 ? 1 : -1;
+      const off = 5.1 + (r() - 0.3) * 2.2;
+      const rxU = cx, rzU = cz + off * side;
+      const radX = (0.34 + r() * 0.78) * PPU, radY = radX * (0.58 + r() * 0.3);
+      g.fillStyle = "rgba(62, 58, 44, 0.24)";
+      g.beginPath(); g.ellipse(px(rxU) + 1.5, pz(rzU) + 2, radX, radY, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = mRockCols[i % mRockCols.length];
+      g.beginPath(); g.ellipse(px(rxU), pz(rzU), radX, radY, 0, 0, Math.PI * 2); g.fill();
     }
     g.restore();
 
@@ -1270,7 +1332,7 @@
     const grp = new THREE.Group();
     const groundMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(GW, GH),
-      P3.paperMaterial({ map, normalMap: paper.normalMap, normalScale: 0.22 })
+      P3.paperMaterial({ map, normalMap: paper.normalMap, normalScale: 0.34 })
     );
     groundMesh.rotation.x = -Math.PI / 2;
     groundMesh.receiveShadow = true;
