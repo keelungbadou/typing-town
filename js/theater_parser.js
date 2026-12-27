@@ -5,6 +5,7 @@ import {
   THEATER_ACTIONS,
   THEATER_RHETORIC,
   THEATER_PROPS,
+  THEATER_STAGE_PROPS,
   THEATER_ACTION_IDS,
   THEATER_RHETORIC_ONLY_IDS,
   THEATER_PATTERN_IDS,
@@ -370,5 +371,155 @@ export function sanitizeCoachResult(raw, { castIds = [], lang = "zh", text = "",
     guidedPrompts: (Array.isArray(raw.guidedPrompts) ? raw.guidedPrompts : []).map((s) => String(s || "").slice(0, 120)).slice(0, 3),
     vocabHints: (Array.isArray(raw.vocabHints) ? raw.vocabHints : []).map((s) => String(s || "").slice(0, 20)).slice(0, 5),
     sampleSentence: String(raw.sampleSentence || "").trim().slice(0, 120),
+  };
+}
+
+// ── 後台清單 vs. 段落文字 一致性檢查（瀏覽器即時預檢 & AI 教練後端共用） ──
+const _STAGE_PROP_MATCHER = buildSpanMatcher(THEATER_STAGE_PROPS, { useLower: true });
+const _ACTOR_MATCHER = buildSpanMatcher(
+  THEATER_ACTORS.filter((a) => a.id !== "player"),
+  { useLower: true }
+);
+
+function doesWardrobePropMatchText(prop, lowerText) {
+  const nm = String(prop?.name || "").trim().toLowerCase();
+  if (!nm) return false;
+  if (lowerText.includes(nm)) return true;
+  if (nm.length >= 4 && lowerText.includes(nm.slice(-2))) return true;
+  return false;
+}
+
+export function checkSceneBackstageConsistency(rawText, { backdropId = "", castIds = [], stageProps = [], lang = "zh" } = {}) {
+  const text = cleanText(rawText);
+  const safeCast = [...new Set(Array.isArray(castIds) ? castIds : [])].filter(Boolean);
+  const safeProps = Array.isArray(stageProps) ? stageProps.filter((p) => p && typeof p === "object") : [];
+  const missingBackdrop = Boolean(text && !backdropId);
+
+  if (!text) {
+    return {
+      ok: true,
+      missingBackdrop: false,
+      mentionedCastIds: [],
+      mentionedPropIds: [],
+      missingCast: [],
+      unusedCast: [],
+      missingProps: [],
+      unusedProps: [],
+      hints: [],
+    };
+  }
+
+  const lower = text.toLowerCase();
+  const mentionedCastIds = matchWithMask(text, _ACTOR_MATCHER, { useLower: true });
+  // 先遮罩已命中的角色名稱（避免「紫角蔥棒怪」誤觸道具「青蔥棒」！）
+  let propScanText = lower;
+  for (const e of _ACTOR_MATCHER) {
+    if (propScanText.includes(e.key)) propScanText = propScanText.split(e.key).join(" ".repeat(e.key.length));
+  }
+  const mentionedSet = new Set(mentionedCastIds);
+  if (/jigura/i.test(text)) mentionedSet.add("jigura");
+  if (/cream bunny|bunny|rabbit/i.test(text) && safeCast.includes("npc_bunny")) mentionedSet.add("npc_bunny");
+  if (/prof\.?\s*owl|owl/i.test(text)) mentionedSet.add("npc_owl");
+  if (/penguin|bobo/i.test(text) && safeCast.includes("npc_penguin")) mentionedSet.add("npc_penguin");
+  if (safeCast.includes("player") && (/我|my\b|\bi\b|\bme\b/i.test(text))) mentionedSet.add("player");
+
+  const propMatchedIds = matchWithMask(propScanText, _STAGE_PROP_MATCHER, { useLower: true });
+  const mentionedPropSet = new Set(propMatchedIds);
+  for (const p of safeProps) {
+    if (String(p.id || "").startsWith("wb_") && doesWardrobePropMatchText(p, lower)) {
+      mentionedPropSet.add(p.id);
+    }
+  }
+
+  const missingCast = [...mentionedSet]
+    .filter((id) => id !== "player" && !safeCast.includes(id))
+    .slice(0, 3)
+    .map((id) => {
+      const a = getTheaterActorById(id);
+      return { id, name: a?.name || id, icon: a?.emoji || "🎭" };
+    });
+
+  const unusedCast = safeCast
+    .filter((id) => !mentionedSet.has(id))
+    .slice(0, 4)
+    .map((id) => {
+      const a = getTheaterActorById(id);
+      return { id, name: a?.name || id, icon: a?.emoji || "🎭" };
+    });
+
+  const placedPropIds = new Set(safeProps.map((p) => p.id));
+  const missingProps = [...mentionedPropSet]
+    .filter((id) => !placedPropIds.has(id))
+    .slice(0, 3)
+    .map((id) => {
+      const p = THEATER_STAGE_PROPS.find((x) => x.id === id);
+      return p ? { id: p.id, name: p.name, icon: p.icon || "🎁" } : null;
+    })
+    .filter(Boolean);
+
+  const unusedProps = safeProps
+    .filter((p) => !mentionedPropSet.has(p.id))
+    .slice(0, 6)
+    .map((p) => ({ id: p.id, name: p.name || p.id, icon: p.icon || "🎁" }));
+
+  const hints = [];
+  if (missingBackdrop) {
+    hints.push(lang === "en" ? "Pick a backdrop from the right panel so your stage has a setting!" : "本段還沒選背景喔！請從右側「背景」挑一張吧。");
+  }
+  if (missingCast.length) {
+    const names = missingCast.map((x) => `「${x.name}」`).join("、");
+    hints.push(lang === "en"
+      ? `Your story mentions ${names} — add them to Backstage from the Cast tab!`
+      : `文章寫到${names}，但後台還沒安排登場喔，記得從右側「角色」放進來！`);
+  }
+  if (missingProps.length) {
+    const names = missingProps.map((x) => `「${x.name}」`).join("、");
+    hints.push(lang === "en"
+      ? `Your story mentions ${names} — add them to Backstage from the Props tab!`
+      : `文章寫到${names}，但後台還沒準備喔，記得從右側「道具」放進來！`);
+  }
+  if (unusedCast.length) {
+    const names = unusedCast.map((x) => `「${x.name}」`).join("、");
+    hints.push(lang === "en"
+      ? `${names} is waiting backstage — write them into the scene or remove them.`
+      : `後台的${names}還沒寫進文章裡喔！試著寫出他做了什麼，或先從後台移開吧。`);
+  }
+  if (unusedProps.length) {
+    const names = unusedProps.map((x) => `「${x.name}」`).join("、");
+    hints.push(lang === "en"
+      ? `${names} is waiting backstage — describe it in your scene or remove it.`
+      : `後台的${names}還沒寫進文章裡喔！試著寫出它在哪裡或怎麼用，或先從後台移開吧。`);
+  }
+
+  return {
+    ok: !missingBackdrop && !missingCast.length && !missingProps.length && !unusedCast.length && !unusedProps.length,
+    missingBackdrop,
+    mentionedCastIds: [...mentionedSet],
+    mentionedPropIds: [...mentionedPropSet],
+    missingCast,
+    unusedCast,
+    missingProps,
+    unusedProps,
+    hints: hints.slice(0, 4),
+  };
+}
+
+// 嚴格依段落文字過濾「實際上台演出」的後台角色與道具（未寫到者留在後台，不搶戲！）
+export function filterCastAndPropsByProse(rawText, { castIds = [], stageProps = [], actions = [] } = {}) {
+  const safeCast = [...new Set(Array.isArray(castIds) ? castIds : [])].filter(Boolean);
+  const safeProps = Array.isArray(stageProps) ? stageProps.filter((p) => p && typeof p === "object") : [];
+  if (!cleanText(rawText)) return { castIds: [], stageProps: [] };
+
+  const chk = checkSceneBackstageConsistency(rawText, { castIds: safeCast, stageProps: safeProps });
+  const activeCastSet = new Set(chk.mentionedCastIds);
+  const activePropSet = new Set(chk.mentionedPropIds);
+  for (const a of Array.isArray(actions) ? actions : []) {
+    if (a?.actor && safeCast.includes(a.actor)) activeCastSet.add(a.actor);
+    if (a?.target && safeCast.includes(a.target)) activeCastSet.add(a.target);
+    if (a?.propId) activePropSet.add(a.propId);
+  }
+  return {
+    castIds: safeCast.filter((id) => activeCastSet.has(id)),
+    stageProps: safeProps.filter((p) => activePropSet.has(p.id)),
   };
 }

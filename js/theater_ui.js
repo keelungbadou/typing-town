@@ -22,7 +22,7 @@ import {
   detectTheaterLang,
   createEmptyScript,
 } from "./theater_data.js";
-import { parseSceneLocally, sanitizeCoachResult } from "./theater_parser.js";
+import { parseSceneLocally, sanitizeCoachResult, checkSceneBackstageConsistency } from "./theater_parser.js";
 import {
   renderActorPortraitHtml,
   setTheaterPlayerPaperDollConfig,
@@ -248,16 +248,21 @@ function toggleDemoMenu(anchorBtn) {
           _draft.castIds = [...demo.castIds];
           const demoProps = Array.isArray(demo.stageProps) ? demo.stageProps : [];
           _draft.stageProps = [];
-          _draft.scenes = demo.scenes.map((s, si) => ({
-            ...s,
-            stageProps: Array.isArray(s.stageProps)
-              ? s.stageProps.map((p) => ({ ...p }))
-              : (String(s.text || "").trim() ? demoProps.map((p) => ({ ...p })) : []),
-            usedSample: isStarter ? (si === 0) : true,
-            actions: [...(s.actions || [])],
-            coachResult: null,
-            coachDirty: false,
-          }));
+          _draft.scenes = demo.scenes.map((s, si) => {
+            const hasTxt = String(s.text || "").trim().length > 0;
+            return {
+              ...s,
+              backdropId: s.backdropId !== undefined ? s.backdropId : (hasTxt ? (demo.backdropId || "plaza") : ""),
+              castIds: Array.isArray(s.castIds) ? [...s.castIds] : (hasTxt ? [...(demo.castIds || [])] : []),
+              stageProps: Array.isArray(s.stageProps)
+                ? s.stageProps.map((p) => ({ ...p }))
+                : (hasTxt ? demoProps.map((p) => ({ ...p })) : []),
+              usedSample: isStarter ? (si === 0) : true,
+              actions: [...(s.actions || [])],
+              coachResult: null,
+              coachDirty: false,
+            };
+          });
           _activeSceneIdx = isStarter && _draft.scenes.length > 1 ? 1 : 0;
           _leftTab = "script";
           _sampleOpen = false;
@@ -546,6 +551,17 @@ function updateCueHitClassesInPlace(parseRes) {
   });
 }
 
+function renderBackstageHintsHtml(scene) {
+  const chk = checkSceneBackstageConsistency(scene?.text || "", {
+    backdropId: getCurSceneBg(),
+    castIds: getCurSceneCast(),
+    stageProps: getCurSceneProps(),
+    lang: _draft?.lang || "zh",
+  });
+  if (!chk.hints.length) return `<div id="thBackstageHintsWrap"></div>`;
+  return `<div id="thBackstageHintsWrap"><ul class="tt-th-bs-warn-list">${chk.hints.map((h) => `<li>${esc(h)}</li>`).join("")}</ul></div>`;
+}
+
 function renderCoachPanelHtml(coachRes, scene) {
   const res = coachRes || getActiveCoachOrLocal(scene);
   const origStar = !scene.usedSample && (Number(res.performanceTier || scene.tier || 1) >= 2);
@@ -563,6 +579,7 @@ function renderCoachPanelHtml(coachRes, scene) {
           <span id="thCoachStarWrap">${origStar ? `<span class="tt-th-orig-pill" data-tt-tip="th_orig_star">✨ 原創星</span>` : (scene.usedSample ? `<span class="tt-th-small-muted">已看示範</span>` : "")}</span>
         </span>
       </div>
+      ${renderBackstageHintsHtml(scene)}
       <p class="tt-th-coach-msg">${esc(res.stageFeedback)}</p>
       ${prompts.length ? `<ul class="tt-th-coach-list">${prompts.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
       ${vocabs.length ? `<div class="tt-th-vocab-row">${vocabs.map((v) => `<span class="tt-th-vocab-chip">${esc(v)}</span>`).join("")}</div>` : ""}
@@ -654,16 +671,18 @@ function updateSceneRailInPlace() {
 }
 
 function renderCastGridHtml() {
+  const curCast = getCurSceneCast();
   return getTheaterActorsByGroup(_actorGroup).map((a) => {
+    const isOn = curCast.includes(a.id);
     const tipId = setDynamicRichTip(`th_act_${a.id}`, {
-      icon: a.emoji || "🎭", title: a.name, badge: _draft.castIds.includes(a.id) ? "已在舞台" : "可上場",
+      icon: a.emoji || "🎭", title: a.name, badge: isOn ? "已在後台" : "可放進後台",
       sections: [
-        { label: "操作方式", items: ["點擊讓角色上台或回後台休息（最多 4 位）"] },
+        { label: "操作方式", items: ["點擊將角色放進本段後台或移出（最多 4 位）"] },
         ...(Array.isArray(a.aliases) && a.aliases.length ? [{ label: "劇本裡也可以叫他", tone: "gold", text: a.aliases.slice(0, 4).join("、") }] : []),
       ],
     });
     return `
-      <button type="button" class="tt-th-actor-btn ${_draft.castIds.includes(a.id) ? "selected" : ""}" data-th-actor="${esc(a.id)}" data-tt-tip="${esc(tipId)}" aria-pressed="${_draft.castIds.includes(a.id) ? "true" : "false"}">
+      <button type="button" class="tt-th-actor-btn ${isOn ? "selected" : ""}" data-th-actor="${esc(a.id)}" data-tt-tip="${esc(tipId)}" aria-pressed="${isOn ? "true" : "false"}">
         <div class="tt-th-actor-mini is-cutout">${renderActorPortraitHtml(a, { mini: true, labelled: true })}</div>
         <span>${esc(a.name)}</span>
       </button>
@@ -671,11 +690,47 @@ function renderCastGridHtml() {
   }).join("");
 }
 
+function getCurSceneBg() {
+  return String(curScene()?.backdropId || "");
+}
+
+function getCurSceneCast() {
+  const sc = curScene();
+  if (!sc) return [];
+  if (!Array.isArray(sc.castIds)) sc.castIds = [];
+  return sc.castIds;
+}
+
 function getCurSceneProps() {
   const sc = curScene();
   if (!sc) return [];
   if (!Array.isArray(sc.stageProps)) sc.stageProps = [];
   return sc.stageProps;
+}
+
+function syncStageBackstage() {
+  if (!_stage || _activeTab !== "studio") return;
+  const sc = curScene();
+  if (!sc) return;
+  const total = _draft.scenes.length;
+  const arc = getParagraphArcLabel(_activeSceneIdx, total);
+  const label = `第 ${_activeSceneIdx + 1} 段${arc ? `-${arc}` : ""} · 後台準備區`;
+  const hasText = String(sc.text || "").trim().length > 0;
+  const check = checkSceneBackstageConsistency(sc.text || "", {
+    backdropId: getCurSceneBg(),
+    castIds: getCurSceneCast(),
+    stageProps: getCurSceneProps(),
+    lang: _draft.lang || "zh",
+  });
+  _stage.setBackstage({
+    active: true,
+    label,
+    hasText,
+    backdropId: getCurSceneBg(),
+    castIds: getCurSceneCast(),
+    stageProps: getCurSceneProps(),
+    check,
+  });
 }
 
 function renderPropsGridHtml() {
@@ -723,15 +778,17 @@ function renderWardrobeGridHtml() {
 
 function renderRightPaneBodyHtml() {
   if (_rightTab === "bg") {
+    const curBg = getCurSceneBg();
     return `
       <div class="tt-th-bg-grid">
         ${THEATER_BACKDROPS.map((b) => {
+          const isOn = curBg === b.id;
           const tipId = setDynamicRichTip(`th_bg_${b.id}`, {
-            icon: b.icon, title: b.name, badge: _draft.backdropId === b.id ? "使用中" : "背景幕",
-            sections: [{ label: "說明", text: "點擊立即切換整座戲台的天空、遠山與地板氛圍。" }],
+            icon: b.icon, title: b.name, badge: isOn ? "已放入本段後台" : "背景幕",
+            sections: [{ label: "說明", text: "點擊為本段挑選背景；每段可以獨立切換不同場景！" }],
           });
           return `
-          <button type="button" class="tt-th-bg-card ${_draft.backdropId === b.id ? "selected" : ""}" data-th-bg="${esc(b.id)}" aria-pressed="${_draft.backdropId === b.id ? "true" : "false"}" data-tt-tip="${esc(tipId)}">
+          <button type="button" class="tt-th-bg-card ${isOn ? "selected" : ""}" data-th-bg="${esc(b.id)}" aria-pressed="${isOn ? "true" : "false"}" data-tt-tip="${esc(tipId)}">
             <span class="tt-th-bg-swatch" style="${b.img ? `background-image:url('${esc(b.img)}');background-size:cover;background-position:center bottom;` : `background:linear-gradient(180deg, ${b.sky[0]} 0%, ${b.sky[1]} 48%, ${b.hills[1]} 48%, ${b.hills[0]} 74%, ${b.floor} 74%);`}"></span>
             <strong>${esc(b.icon)} ${esc(b.name)}</strong>
           </button>
@@ -768,7 +825,7 @@ function renderRightPaneBodyHtml() {
       ${THEATER_ACTOR_GROUPS.map((g) => `
         <button type="button" class="tt-th-chip ${_actorGroup === g.id ? "active" : ""}" data-th-group="${esc(g.id)}" aria-pressed="${_actorGroup === g.id ? "true" : "false"}">${esc(g.icon)} ${esc(g.label)}</button>
       `).join("")}
-      <span class="tt-th-small-muted" style="margin-left:auto;" id="thCastCount">${_draft.castIds.length}/4</span>
+      <span class="tt-th-small-muted" style="margin-left:auto;" id="thCastCount">${getCurSceneCast().length}/4</span>
     </div>
     <div class="tt-th-cast-grid" id="thCastGrid">${renderCastGridHtml()}</div>
   `;
@@ -776,7 +833,7 @@ function renderRightPaneBodyHtml() {
 
 function renderStudioTab() {
   const scene = curScene();
-  const liveParsed = parseSceneLocally(scene.text, { castIds: _draft.castIds, lang: _draft.lang, usedSample: scene.usedSample, grade: getEffectiveGrade() });
+  const liveParsed = parseSceneLocally(scene.text, { castIds: getCurSceneCast(), lang: _draft.lang, usedSample: scene.usedSample, grade: getEffectiveGrade() });
   const displayCoach = scene.coachResult || liveParsed;
   const muted = theaterAudio.isMuted();
   return `
@@ -797,6 +854,7 @@ function renderStudioTab() {
       <button type="button" class="tt-th-cta-primary" id="btnThPreviewPlay" data-th-play="current" aria-busy="${_coachBusy ? "true" : "false"}" ${_coachBusy ? "disabled" : ""} data-tt-tip="th_play_cur" aria-label="預演本段">${_coachBusy ? "⏳ 排戲中…" : "▶ 預演"}</button>
       <div class="tt-th-ctrl-sub">
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="all" data-tt-tip="th_play_all" aria-label="連播全文">🎬 全文</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="backstage" aria-label="回後台修改">↺ 後台</button>
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-play="stop" data-tt-tip="th_stop" aria-label="停止演出">⏹</button>
       </div>
       <span class="tt-th-ctrl-sep" aria-hidden="true"></span>
@@ -1208,13 +1266,15 @@ async function saveDraftToCloud() {
   const origLabels = btns.map((b) => b.textContent);
   btns.forEach((b) => { b.disabled = true; b.textContent = "⏳ 儲存中…"; });
   try {
+    const firstSceneBg = _draft.scenes.map((s) => s?.backdropId).find(Boolean) || _draft.backdropId || "plaza";
+    const unionCast = [...new Set(_draft.scenes.flatMap((s) => (Array.isArray(s?.castIds) ? s.castIds : [])))].slice(0, 4);
     const { status, ok, json } = await apiTheaterPost({
       action: "save_draft",
       id: _draft.id?.startsWith("demo_") ? "" : _draft.id,
       title,
       lang: detectTheaterLang(_draft.scenes.map((s) => s?.text || "").join(" "), _draft.themeSpec?.lang || _draft.lang || "zh"),
-      backdropId: _draft.backdropId,
-      castIds: _draft.castIds,
+      backdropId: firstSceneBg,
+      castIds: unionCast.length ? unionCast : _draft.castIds,
       castFlips: (_draft.castFlips && typeof _draft.castFlips === "object") ? _draft.castFlips : {},
       stageProps: getCurSceneProps().slice(0, 8),
       assignmentId: _draft.assignmentId || null,
@@ -1222,6 +1282,8 @@ async function saveDraftToCloud() {
         id: s.id,
         text: s.text,
         usedSample: Boolean(s.usedSample),
+        backdropId: String(s.backdropId || ""),
+        castIds: Array.isArray(s.castIds) ? s.castIds.slice(0, 4) : [],
         stageProps: Array.isArray(s.stageProps) ? s.stageProps.slice(0, 8) : [],
         actions: Array.isArray(s.actions) ? s.actions : [],
       })),
@@ -1369,11 +1431,12 @@ function restoreDraftToStage() {
   if (!_stage) return;
   const sc = curScene();
   const coach = getActiveCoachOrLocal(sc);
-  _stage.setBackdrop(_draft.backdropId);
+  _stage.setBackdrop(getCurSceneBg() || "plaza");
   _stage.setCastFlips(_draft.castFlips || {});
-  _stage.setCast(_draft.castIds);
+  _stage.setCast(getCurSceneCast());
   _stage.setStageProps(getCurSceneProps());
   _stage.setTierPreview(sc.tier || 1, formatFloorCaption(coach));
+  syncStageBackstage();
 }
 
 // 局部更新即時指標：保留 AI 教練卡片不中斷閱讀，且不重置 #thCueList 捲軸！
@@ -1385,7 +1448,7 @@ function syncLiveStudioMetrics(val, { castOnly = false } = {}) {
     const allTxt = _draft.scenes.map((s) => s?.text || "").join(" ");
     _draft.lang = detectTheaterLang(allTxt, _draft.themeSpec?.lang || _draft.lang || "zh");
   }
-  const parsed = parseSceneLocally(sc.text, { castIds: _draft.castIds, lang: _draft.lang, usedSample: sc.usedSample, grade: getEffectiveGrade() });
+  const parsed = parseSceneLocally(sc.text, { castIds: getCurSceneCast(), lang: _draft.lang, usedSample: sc.usedSample, grade: getEffectiveGrade() });
   const keepAiCard = Boolean(sc.coachResult && sc.coachResult.fallback === false);
 
   if (!keepAiCard) {
@@ -1409,7 +1472,7 @@ function syncLiveStudioMetrics(val, { castOnly = false } = {}) {
   const dirtyNote = _modalEl?.querySelector("#thCoachDirtyNote");
   if (dirtyNote) dirtyNote.classList.toggle("hidden", !sc.coachDirty);
 
-  // 若目前沒有鎖定 AI 卡片才更新教練內文；有 AI 卡片時保留提示詞與示範句！
+  // 若目前沒有鎖定 AI 卡片才更新教練內文；有 AI 卡片時只即時刷新後台檢查提示！
   if (!keepAiCard) {
     const coachBox = _modalEl?.querySelector("#thCoachBox");
     if (coachBox && !_sampleOpen) {
@@ -1417,12 +1480,18 @@ function syncLiveStudioMetrics(val, { castOnly = false } = {}) {
     } else if (coachBox) {
       const starWrap = _modalEl?.querySelector("#thCoachStarWrap");
       if (starWrap) starWrap.innerHTML = sc.usedSample ? `<span class="tt-th-small-muted">已看示範</span>` : "";
+      const bsWrap = _modalEl?.querySelector("#thBackstageHintsWrap");
+      if (bsWrap) bsWrap.outerHTML = renderBackstageHintsHtml(sc);
     }
+  } else {
+    const bsWrap = _modalEl?.querySelector("#thBackstageHintsWrap");
+    if (bsWrap) bsWrap.outerHTML = renderBackstageHintsHtml(sc);
   }
   updateSceneRailInPlace();
   updateCueHitClassesInPlace(parsed);
   if (_stage && !_stage.isPlaying()) {
     _stage.setTierPreview(keepAiCard ? sc.tier : parsed.performanceTier, formatFloorCaption(parsed));
+    syncStageBackstage();
   }
 }
 
@@ -1442,7 +1511,9 @@ async function runCoachAndPlay() {
   const reqText = text;
   const reqLang = detectTheaterLang(_draft.scenes.map((s) => s?.text || "").join(" "), _draft.themeSpec?.lang || _draft.lang || "zh");
   _draft.lang = reqLang;
-  const reqCast = [..._draft.castIds];
+  const reqCast = [...getCurSceneCast()];
+  const reqBg = getCurSceneBg();
+  const reqProps = [...getCurSceneProps()];
   const reqGrade = getEffectiveGrade();
   const controller = new AbortController();
   _coachAbort = controller;
@@ -1467,7 +1538,9 @@ async function runCoachAndPlay() {
         text: reqText,
         lang: reqLang,
         grade: reqGrade,
+        backdropId: reqBg,
         castIds: reqCast,
+        stageProps: reqProps,
         usedSample: sc.usedSample,
         themeSpec: _draft.themeSpec || null,
       }),
@@ -1545,11 +1618,18 @@ async function runCoachAndPlay() {
   if (badge) { badge.className = tierBadgeCls(result.performanceTier); badge.textContent = tierBadgeText(result.performanceTier); }
 
   maybeScrollStageIntoView();
-  _stage?.setBackdrop(_draft.backdropId);
-  _stage?.setCast(_draft.castIds);
+  _stage?.setBackdrop(getCurSceneBg() || "plaza");
+  _stage?.setCast(getCurSceneCast());
   _statusText = noticeMsg || `${usedAi ? "🤖 AI 導演排戲完成" : "💡 小鎮小導演排戲完成"}（${tierBadgeText(result.performanceTier)}）— 正在開演！`;
   syncFoot();
-  _stage?.playScene(result, {
+  _stage?.playScene({
+    ...result,
+    text: targetSc.text,
+    backdropId: getCurSceneBg() || "plaza",
+    castIds: getCurSceneCast(),
+    stageProps: getCurSceneProps(),
+    strictProse: true,
+  }, {
     caption: `第 ${_activeSceneIdx + 1} 段`,
     onComplete: () => {
       const tip = result.guidedPrompts?.[0] ? ` ｜ 下一步：${result.guidedPrompts[0]}` : "";
@@ -1664,47 +1744,51 @@ function render() {
     if (host) {
       const sc = curScene();
       _stage = createTheaterStage(host, {
-        backdropId: _draft.backdropId,
-        castIds: _draft.castIds,
+        backdropId: getCurSceneBg() || "plaza",
+        castIds: getCurSceneCast(),
         castFlips: _draft.castFlips || {},
         stageProps: getCurSceneProps(),
-        editableProps: true,
-        onPropMove: (id, x) => {
-          const hit = getCurSceneProps().find((p) => p.id === id);
-          if (hit) hit.x = x;
-        },
-        onPropUpdate: (id, patch) => {
-          const hit = getCurSceneProps().find((p) => p.id === id);
-          if (hit && patch && typeof patch === "object") Object.assign(hit, patch);
-        },
-        onPropRemove: (id) => {
-          const sc = curScene();
-          if (sc) sc.stageProps = (Array.isArray(sc.stageProps) ? sc.stageProps : []).filter((p) => p.id !== id);
+        editableProps: false,
+        backstageMode: true,
+        onBackstageRemove: (kind, id) => {
+          const cur = curScene();
+          if (!cur) return;
+          if (kind === "bg") {
+            cur.backdropId = "";
+          } else if (kind === "cast") {
+            cur.castIds = getCurSceneCast().filter((cid) => cid !== id);
+            if (_draft.castFlips && typeof _draft.castFlips === "object") delete _draft.castFlips[id];
+          } else if (kind === "prop") {
+            cur.stageProps = getCurSceneProps().filter((p) => p.id !== id);
+          }
           const rightPane = _modalEl?.querySelector("#thRightPane");
-          if (rightPane && (_rightTab === "props" || _rightTab === "wardrobe")) rightPane.innerHTML = renderRightPaneBodyHtml();
-        },
-        onActorUpdate: (id, patch) => {
-          if (!_draft.castFlips || typeof _draft.castFlips !== "object") _draft.castFlips = {};
-          if (patch && typeof patch.flipX === "boolean") _draft.castFlips[id] = patch.flipX;
-          _statusText = patch?.flipX ? `⇄ 已將「${getTheaterActorById(id).name}」水平翻轉` : `⇄ 已將「${getTheaterActorById(id).name}」轉回預設方向`;
+          if (rightPane) rightPane.innerHTML = renderRightPaneBodyHtml();
+          syncLiveStudioMetrics(cur.text, { castOnly: true });
+          syncStageBackstage();
           syncFoot();
         },
-        onActorRemove: (id) => {
-          _draft.castIds = _draft.castIds.filter((cid) => cid !== id);
-          if (_draft.castFlips && typeof _draft.castFlips === "object") delete _draft.castFlips[id];
-          const castCnt = _modalEl?.querySelector("#thCastCount");
-          if (castCnt) castCnt.textContent = `${_draft.castIds.length}/4`;
-          const btn = _modalEl?.querySelector(`[data-th-actor="${id}"]`);
-          if (btn) { btn.classList.remove("selected"); btn.setAttribute("aria-pressed", "false"); }
-          _statusText = `已請「${getTheaterActorById(id).name}」先回後台休息。`;
-          syncLiveStudioMetrics(curScene().text, { castOnly: true });
-          syncFoot();
+        onBackstageJumpTab: (tab) => {
+          _rightTab = tab || "cast";
+          _modalEl?.querySelectorAll("[data-th-right-tab]").forEach((b) => {
+            const act = b.dataset.thRightTab === _rightTab;
+            b.classList.toggle("active", act);
+            b.setAttribute("aria-selected", act ? "true" : "false");
+          });
+          const pane = _modalEl?.querySelector("#thRightPane");
+          if (pane) pane.innerHTML = renderRightPaneBodyHtml();
+          if (_rightTab === "cast") {
+            ensureTheaterRealCutouts(getTheaterActorsByGroup(_actorGroup).map((a) => a.id), () => {
+              const g = _modalEl?.querySelector("#thCastGrid");
+              if (g) g.innerHTML = renderCastGridHtml();
+            });
+          }
         },
         onStatus: ({ text, tone }) => {
           setCtrlStatus(text, tone);
         },
       });
       _stage?.setTierPreview(sc.tier || 1, formatFloorCaption(getActiveCoachOrLocal(sc)));
+      syncStageBackstage();
       if (_autoPlayDemoOnStudio) {
         _autoPlayDemoOnStudio = false;
         runDemoPlayback(THEATER_DEMO_SCRIPTS[0]);
@@ -1801,9 +1885,12 @@ function handleModalClick(e) {
     cancelInFlightCoach();
     const safeCast = Array.isArray(sc.castIds) ? [...sc.castIds] : [];
     const safeFlips = (sc.castFlips && typeof sc.castFlips === "object") ? { ...sc.castFlips } : {};
+    const legacyBg = String(sc.backdropId || "");
     const legacyProps = Array.isArray(sc.stageProps) ? sc.stageProps : [];
     const safeScenes = sc.scenes.filter((s) => s && typeof s === "object").map((s) => ({
       ...s,
+      backdropId: s.backdropId !== undefined ? String(s.backdropId || "") : legacyBg,
+      castIds: Array.isArray(s.castIds) ? [...s.castIds] : [...safeCast],
       stageProps: Array.isArray(s.stageProps)
         ? s.stageProps.map((p) => ({ ...p }))
         : legacyProps.map((p) => ({ ...p })),
@@ -1914,7 +2001,7 @@ function handleModalClick(e) {
     if (_draft.scenes.length >= THEATER_ECONOMY.maxScenes) return;
     cancelInFlightCoach();
     const id = `sc_${Date.now().toString(36)}_${_draft.scenes.length + 1}`;
-    _draft.scenes.push({ id, text: "", usedSample: false, tier: 1, stageProps: [], actions: [], detectedRhetoric: [], detectedPatterns: [], stageFx: [], aiFeedback: "", coachResult: null, coachDirty: false });
+    _draft.scenes.push({ id, text: "", usedSample: false, tier: 1, backdropId: "", castIds: [], stageProps: [], actions: [], detectedRhetoric: [], detectedPatterns: [], stageFx: [], aiFeedback: "", coachResult: null, coachDirty: false });
     _activeSceneIdx = _draft.scenes.length - 1;
     _sampleOpen = false;
     _statusText = `➕ 已新增第 ${_draft.scenes.length} 段！`;
@@ -2055,6 +2142,8 @@ function handleModalClick(e) {
       syncFoot();
     }
     _stage?.setStageProps(props);
+    syncLiveStudioMetrics(curScene().text, { castOnly: true });
+    syncStageBackstage();
     const pane = _modalEl?.querySelector("#thRightPane");
     if (pane) pane.innerHTML = renderRightPaneBodyHtml();
     return;
@@ -2079,6 +2168,8 @@ function handleModalClick(e) {
       syncFoot();
     }
     _stage?.setStageProps(props);
+    syncLiveStudioMetrics(curScene().text, { castOnly: true });
+    syncStageBackstage();
     const pane = _modalEl?.querySelector("#thRightPane");
     if (pane) pane.innerHTML = renderRightPaneBodyHtml();
     return;
@@ -2130,10 +2221,16 @@ function handleModalClick(e) {
   const playBtn = e.target.closest("[data-th-play]");
   if (playBtn && _stage) {
     const mode = playBtn.dataset.thPlay;
+    if (mode === "backstage") {
+      syncStageBackstage();
+      _statusText = "🎭 已拉下布幕回到後台，調整本段背景、角色與道具吧！";
+      syncFoot();
+      return;
+    }
     if (mode === "stop") {
       _stage.stop();
       restoreDraftToStage();
-      _statusText = "⏹ 已停止演出並回到目前草稿。";
+      _statusText = "⏹ 已停止演出並回到後台。";
       syncFoot();
       return;
     }
@@ -2145,14 +2242,14 @@ function handleModalClick(e) {
       switchLeftTab("coach");
       _draft.scenes.forEach((sc) => {
         if (!sc.actions?.length && sc.text) {
-          const p = parseSceneLocally(sc.text, { castIds: _draft.castIds, lang: _draft.lang, usedSample: sc.usedSample, grade: getEffectiveGrade() });
+          const p = parseSceneLocally(sc.text, { castIds: Array.isArray(sc.castIds) ? sc.castIds : _draft.castIds, lang: _draft.lang, usedSample: sc.usedSample, grade: getEffectiveGrade() });
           Object.assign(sc, { tier: p.performanceTier, actions: p.actions, detectedRhetoric: p.detectedRhetoric, detectedPatterns: p.detectedPatterns, stageFx: p.stageFx });
         }
       });
       maybeScrollStageIntoView();
-      _stage.playScript(_draft, {
+      _stage.playScript({ ..._draft, strictProse: true }, {
         onSceneChange: (idx) => { _statusText = `🎬 正在演出「${_draft.title}」第 ${idx + 1}/${_draft.scenes.length} 段…`; syncFoot(); },
-        onComplete: () => { restoreDraftToStage(); _statusText = `🎉 全劇「${_draft.title}」演出完畢！`; syncFoot(); },
+        onComplete: () => { _statusText = `🎉 全劇「${_draft.title}」演出完畢！（點「↺ 後台」即可繼續修改）`; syncFoot(); },
       });
       return;
     }
@@ -2166,12 +2263,19 @@ function handleModalClick(e) {
     }
     const playData = (sc.actions && sc.actions.length)
       ? { ...sc, performanceTier: sc.tier || 1 }
-      : parseSceneLocally(sc.text, { castIds: _draft.castIds, lang: _draft.lang, usedSample: sc.usedSample, grade: getEffectiveGrade() });
+      : parseSceneLocally(sc.text, { castIds: getCurSceneCast(), lang: _draft.lang, usedSample: sc.usedSample, grade: getEffectiveGrade() });
     maybeScrollStageIntoView();
-    _stage.setBackdrop(_draft.backdropId);
+    _stage.setBackdrop(getCurSceneBg() || "plaza");
     _stage.setCastFlips(_draft.castFlips || {});
-    _stage.setCast(_draft.castIds);
-    _stage.playScene(playData, {
+    _stage.setCast(getCurSceneCast());
+    _stage.playScene({
+      ...playData,
+      text: sc.text,
+      backdropId: getCurSceneBg() || "plaza",
+      castIds: getCurSceneCast(),
+      stageProps: getCurSceneProps(),
+      strictProse: true,
+    }, {
       caption: `第 ${_activeSceneIdx + 1} 段`,
       onComplete: () => {
         const fb = sc.aiFeedback || playData.stageFeedback || "";
@@ -2183,16 +2287,19 @@ function handleModalClick(e) {
   }
   const bgBtn = e.target.closest("[data-th-bg]");
   if (bgBtn) {
-    _draft.backdropId = bgBtn.dataset.thBg || "plaza";
-    const bg = getTheaterBackdropById(_draft.backdropId);
+    const picked = bgBtn.dataset.thBg || "plaza";
+    curScene().backdropId = picked;
+    const bg = getTheaterBackdropById(picked);
     _modalEl?.querySelectorAll("[data-th-bg]").forEach((b) => {
-      const act = b.dataset.thBg === _draft.backdropId;
+      const act = b.dataset.thBg === picked;
       b.classList.toggle("active", act);
       b.classList.toggle("selected", act);
       b.setAttribute("aria-pressed", act ? "true" : "false");
     });
-    _stage?.setBackdrop(_draft.backdropId);
-    _statusText = `🎨 ${bg.name}`;
+    _stage?.setBackdrop(picked);
+    syncLiveStudioMetrics(curScene().text, { castOnly: true });
+    syncStageBackstage();
+    _statusText = `🎨 本段背景：${bg.name}`;
     syncFoot();
     return;
   }
@@ -2200,25 +2307,27 @@ function handleModalClick(e) {
   const actBtn = e.target.closest("[data-th-actor]");
   if (actBtn) {
     const id = actBtn.dataset.thActor;
-    const idx = _draft.castIds.indexOf(id);
+    const curCast = getCurSceneCast();
+    const idx = curCast.indexOf(id);
     if (idx >= 0) {
-      _draft.castIds.splice(idx, 1);
+      curCast.splice(idx, 1);
       if (_draft.castFlips && typeof _draft.castFlips === "object") delete _draft.castFlips[id];
       actBtn.classList.remove("selected");
       actBtn.setAttribute("aria-pressed", "false");
-      _statusText = `已請「${getTheaterActorById(id).name}」先回後台休息。`;
-    } else if (_draft.castIds.length >= 4) {
-      _statusText = "每段舞台最多同時上場 4 位角色喔，請先換下一位！";
+      _statusText = `已將「${getTheaterActorById(id).name}」移出本段後台。`;
+    } else if (curCast.length >= 4) {
+      _statusText = "每段後台最多放 4 位角色喔，請先移開一位！";
     } else {
-      _draft.castIds.push(id);
+      curCast.push(id);
       actBtn.classList.add("selected");
       actBtn.setAttribute("aria-pressed", "true");
-      _statusText = `🌟 「${getTheaterActorById(id).name}」已站上紙偶舞台！`;
+      _statusText = `🌟 「${getTheaterActorById(id).name}」已放進本段後台候場！`;
     }
     const castCnt = _modalEl?.querySelector("#thCastCount");
-    if (castCnt) castCnt.textContent = `${_draft.castIds.length}/4`;
-    _stage?.setCast(_draft.castIds);
+    if (castCnt) castCnt.textContent = `${curCast.length}/4`;
+    _stage?.setCast(curCast);
     syncLiveStudioMetrics(curScene().text, { castOnly: true });
+    syncStageBackstage();
     syncFoot();
     return;
   }
@@ -2235,16 +2344,21 @@ function handleModalClick(e) {
       const demoProps = Array.isArray(demo.stageProps) ? demo.stageProps : [];
       _draft.castIds = [...demo.castIds];
       _draft.stageProps = [];
-      _draft.scenes = demo.scenes.map((s, si) => ({
-        ...s,
-        stageProps: Array.isArray(s.stageProps)
-          ? s.stageProps.map((p) => ({ ...p }))
-          : (String(s.text || "").trim() ? demoProps.map((p) => ({ ...p })) : []),
-        usedSample: isStarter ? (si === 0) : true,
-        actions: [...(s.actions || [])],
-        coachResult: null,
-        coachDirty: false,
-      }));
+      _draft.scenes = demo.scenes.map((s, si) => {
+        const hasTxt = String(s.text || "").trim().length > 0;
+        return {
+          ...s,
+          backdropId: s.backdropId !== undefined ? s.backdropId : (hasTxt ? (demo.backdropId || "plaza") : ""),
+          castIds: Array.isArray(s.castIds) ? [...s.castIds] : (hasTxt ? [...(demo.castIds || [])] : []),
+          stageProps: Array.isArray(s.stageProps)
+            ? s.stageProps.map((p) => ({ ...p }))
+            : (hasTxt ? demoProps.map((p) => ({ ...p })) : []),
+          usedSample: isStarter ? (si === 0) : true,
+          actions: [...(s.actions || [])],
+          coachResult: null,
+          coachDirty: false,
+        };
+      });
       _activeSceneIdx = isStarter && _draft.scenes.length > 1 ? 1 : 0;
       _leftTab = "script";
       _sampleOpen = false;

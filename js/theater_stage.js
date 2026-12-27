@@ -16,6 +16,7 @@ import {
   renderScenicPropHtml,
   renderBackdropSceneryHtml,
 } from "./theater_puppets.js";
+import { filterCastAndPropsByProse } from "./theater_parser.js";
 import { theaterAudio } from "./theater_audio.js";
 
 function esc(s) {
@@ -36,6 +37,9 @@ export function createTheaterStage(hostEl, {
   castFlips = {},
   stageProps = [],
   editableProps = false,
+  backstageMode = false,
+  onBackstageRemove = null,
+  onBackstageJumpTab = null,
   onPropMove = null,
   onPropUpdate = null,
   onPropRemove = null,
@@ -49,6 +53,7 @@ export function createTheaterStage(hostEl, {
   let _baseCastFlips = (castFlips && typeof castFlips === "object") ? { ...castFlips } : {};
   let _renderedCast = [..._baseCast];
   let _placedProps = Array.isArray(stageProps) ? [...stageProps] : [];
+  let _backstageState = null;
   let _selectedPropId = "";
   let _selectedActorId = "";
   let _tier = 1;
@@ -99,11 +104,13 @@ export function createTheaterStage(hostEl, {
       </div>
       <div class="tt-th-curtain-side left" id="thCurtainL"></div>
       <div class="tt-th-curtain-side right" id="thCurtainR"></div>
+      <div class="tt-th-backstage hidden" id="thBackstageBoard" aria-label="舞台後台準備區"></div>
       <div class="tt-th-curtain-top"></div>
     </div>
   `;
 
   const root = hostEl.querySelector("#thStageRoot");
+  const backstageEl = hostEl.querySelector("#thBackstageBoard");
   const camWorld = hostEl.querySelector("#thCamWorld");
   const skyEl = hostEl.querySelector("#thSkyLayer");
   const celEl = hostEl.querySelector("#thCelestial");
@@ -878,6 +885,107 @@ export function createTheaterStage(hostEl, {
     theaterAudio.applause(tier);
   }
 
+  function renderBackstageBoard(state) {
+    if (_disposed || !backstageEl) return;
+    if (!state || !state.active) {
+      root.classList.remove("is-backstage");
+      backstageEl.classList.add("hidden");
+      return;
+    }
+    _backstageState = state;
+    root.classList.remove("is-curtain-open");
+    root.classList.add("is-backstage");
+    backstageEl.classList.remove("hidden");
+
+    const bgDef = state.backdropId ? getTheaterBackdropById(state.backdropId) : null;
+    const cast = Array.isArray(state.castIds) ? state.castIds : [];
+    const props = Array.isArray(state.stageProps) ? state.stageProps : [];
+    const chk = state.check || null;
+    const unusedCastSet = new Set((chk?.unusedCast || []).map((x) => x.id));
+    const unusedPropSet = new Set((chk?.unusedProps || []).map((x) => x.id));
+    const issueCnt = (chk?.missingBackdrop ? 1 : 0)
+      + (chk?.missingCast?.length || 0)
+      + (chk?.missingProps?.length || 0)
+      + unusedCastSet.size
+      + unusedPropSet.size;
+    const statusPill = !state.hasText
+      ? `<span class="tt-th-bs-pill">挑好後寫故事，按「預演」拉開布幕</span>`
+      : (issueCnt === 0
+          ? `<span class="tt-th-bs-pill is-ok">✓ 後台與文章一致</span>`
+          : `<span class="tt-th-bs-pill is-warn">⚠ 有 ${issueCnt} 項待檢查</span>`);
+
+    const bgThumb = bgDef
+      ? `<div class="tt-th-bs-card is-bg">
+           <span class="tt-th-bs-bg-swatch" style="${bgDef.img ? `background-image:url('${esc(bgDef.img)}');` : `background:linear-gradient(180deg, ${bgDef.sky[0]}, ${bgDef.hills[0]});`}"></span>
+           <span class="tt-th-bs-name">${esc(bgDef.icon)} ${esc(bgDef.name)}</span>
+           <button type="button" class="tt-th-bs-del" data-bs-del="bg" data-bs-id="${esc(bgDef.id)}" aria-label="移除背景">×</button>
+         </div>`
+      : `<button type="button" class="tt-th-bs-empty is-bg" data-bs-jump="bg">＋ 選背景</button>`;
+
+    const castHtml = cast.map((cid) => {
+      const a = getTheaterActorById(cid);
+      const isUnused = unusedCastSet.has(cid);
+      return `<div class="tt-th-bs-card ${isUnused ? "is-unused" : ""}">
+        <div class="tt-th-bs-thumb">${renderActorPortraitHtml(a, { mini: true, labelled: true })}</div>
+        <span class="tt-th-bs-name">${esc(a.name)}</span>
+        ${isUnused ? `<span class="tt-th-bs-flag">未寫到</span>` : ""}
+        <button type="button" class="tt-th-bs-del" data-bs-del="cast" data-bs-id="${esc(cid)}" aria-label="移除${esc(a.name)}">×</button>
+      </div>`;
+    }).join("") + (cast.length < 4 ? `<button type="button" class="tt-th-bs-empty" data-bs-jump="cast">＋ 角色</button>` : "");
+
+    const propsHtml = props.map((p) => {
+      const isUnused = unusedPropSet.has(p.id);
+      const thumb = p.atlas
+        ? renderWardrobeCellHtml(p.atlas, p.cell, p.name)
+        : (p.svg
+            ? (renderScenicPropHtml(p.svg, p.name) || `<span class="tt-th-prop-emo">${esc(p.icon)}</span>`)
+            : (p.img
+                ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" draggable="false" />`
+                : `<span class="tt-th-prop-emo">${esc(p.icon)}</span>`));
+      return `<div class="tt-th-bs-card ${isUnused ? "is-unused" : ""}">
+        <div class="tt-th-bs-thumb">${thumb}</div>
+        <span class="tt-th-bs-name">${esc(p.name)}</span>
+        ${isUnused ? `<span class="tt-th-bs-flag">未寫到</span>` : ""}
+        <button type="button" class="tt-th-bs-del" data-bs-del="prop" data-bs-id="${esc(p.id)}" aria-label="移除${esc(p.name)}">×</button>
+      </div>`;
+    }).join("") + (props.length < 8 ? `<button type="button" class="tt-th-bs-empty" data-bs-jump="props">＋ 道具</button>` : "");
+
+    backstageEl.innerHTML = `
+      <div class="tt-th-bs-head">
+        <strong>🎭 ${esc(state.label || "後台準備區")}</strong>
+        ${statusPill}
+      </div>
+      <div class="tt-th-bs-zones">
+        <div class="tt-th-bs-zone is-bg-zone">
+          <div class="tt-th-bs-ztitle">背景</div>
+          <div class="tt-th-bs-list">${bgThumb}</div>
+        </div>
+        <div class="tt-th-bs-zone is-cast-zone">
+          <div class="tt-th-bs-ztitle">角色 ${cast.length}/4</div>
+          <div class="tt-th-bs-list">${castHtml}</div>
+        </div>
+        <div class="tt-th-bs-zone is-prop-zone">
+          <div class="tt-th-bs-ztitle">道具 ${props.length}/8</div>
+          <div class="tt-th-bs-list">${propsHtml}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  backstageEl?.addEventListener("click", (ev) => {
+    const delBtn = ev.target.closest("[data-bs-del]");
+    if (delBtn) {
+      ev.stopPropagation();
+      onBackstageRemove?.(delBtn.dataset.bsDel, delBtn.dataset.bsId);
+      return;
+    }
+    const jumpBtn = ev.target.closest("[data-bs-jump]");
+    if (jumpBtn) {
+      ev.stopPropagation();
+      onBackstageJumpTab?.(jumpBtn.dataset.bsJump);
+    }
+  });
+
   function playScene(scene, { onComplete = null, caption = "", fromScript = false } = {}) {
     if (_disposed || !scene) { onComplete?.(); return; }
     clearTimers();
@@ -889,17 +997,35 @@ export function createTheaterStage(hostEl, {
       renderPlacedProps();
       renderPuppets(_renderedCast);
     }
+    root.classList.remove("is-backstage");
+    backstageEl?.classList.add("hidden");
     resetEffects();
     _playing = true;
     _tier = scene.tier || scene.performanceTier || 1;
 
-    if (Array.isArray(scene.stageProps)) {
-      _placedProps = [...scene.stageProps];
+    const rawSceneBg = scene.backdropId || "";
+    if (rawSceneBg && rawSceneBg !== _bgId) applyBackdrop(rawSceneBg);
+    const sceneBaseCast = Array.isArray(scene.castIds) ? scene.castIds : _baseCast;
+    const rawSceneProps = Array.isArray(scene.stageProps) ? scene.stageProps : _placedProps;
+    if (scene.strictProse) {
+      const filtered = filterCastAndPropsByProse(scene.text || "", {
+        castIds: sceneBaseCast,
+        stageProps: rawSceneProps,
+        actions: scene.actions || [],
+      });
+      _placedProps = filtered.stageProps;
       renderPlacedProps();
+      const mergedCast = filtered.castIds.slice(0, 4);
+      if (mergedCast.join(",") !== _renderedCast.join(",")) renderPuppets(mergedCast);
+    } else {
+      if (Array.isArray(scene.stageProps)) {
+        _placedProps = [...scene.stageProps];
+        renderPlacedProps();
+      }
+      const extraActors = (scene.actions || []).flatMap((a) => [a.actor, a.target]).filter(Boolean);
+      const mergedCast = [...new Set([...sceneBaseCast, ...extraActors])].slice(0, 4);
+      if (mergedCast.join(",") !== _renderedCast.join(",")) renderPuppets(mergedCast);
     }
-    const extraActors = (scene.actions || []).flatMap((a) => [a.actor, a.target]).filter(Boolean);
-    const mergedCast = [...new Set([..._baseCast, ...extraActors])].slice(0, 4);
-    if (mergedCast.join(",") !== _renderedCast.join(",")) renderPuppets(mergedCast);
 
     // 若本幕含進場／偷看類移動指令，先預置在幕後翼區（跳過 drop_prop／運鏡等非移動指令避免瞬移穿幫！）
     const STAGING_CMDS = new Set(["enter_left", "enter_right", "peek", "dash_across", "move_to", "exit", "exit_left", "retreat"]);
@@ -992,13 +1118,31 @@ export function createTheaterStage(hostEl, {
       }
       const sc = _scriptQueue[_scriptIdx];
       const idxNow = _scriptIdx;
-      _placedProps = Array.isArray(sc.stageProps)
+      const scBg = sc.backdropId || script.backdropId || "plaza";
+      applyBackdrop(scBg);
+      const scCast = Array.isArray(sc.castIds) && sc.castIds.length
+        ? sc.castIds
+        : (Array.isArray(script.castIds) ? script.castIds : _baseCast);
+      const scProps = Array.isArray(sc.stageProps)
         ? [...sc.stageProps]
         : (Array.isArray(script.stageProps) ? [...script.stageProps] : []);
-      renderPlacedProps();
+      if (script.strictProse) {
+        const filtered = filterCastAndPropsByProse(sc.text || "", {
+          castIds: scCast,
+          stageProps: scProps,
+          actions: sc.actions || [],
+        });
+        _placedProps = filtered.stageProps;
+        renderPlacedProps();
+        renderPuppets(filtered.castIds.slice(0, 4));
+      } else {
+        _placedProps = scProps;
+        renderPlacedProps();
+        renderPuppets(scCast);
+      }
       onSceneChange?.(idxNow, sc);
       _scriptIdx += 1;
-      playScene(sc, {
+      playScene({ ...sc, backdropId: scBg, castIds: scCast, stageProps: scProps, strictProse: Boolean(script.strictProse) }, {
         caption: `第 ${idxNow + 1}/${_scriptQueue.length} 段`,
         fromScript: true,
         onComplete: () => {
@@ -1031,6 +1175,9 @@ export function createTheaterStage(hostEl, {
   applyBackdrop(_bgId);
   renderPlacedProps();
   renderPuppets(_baseCast);
+  if (backstageMode) {
+    renderBackstageBoard({ active: true, label: "後台準備區", backdropId: _bgId, castIds: _baseCast, stageProps: _placedProps, check: null, hasText: false });
+  }
 
   return {
     setBackdrop: (id) => applyBackdrop(id),
@@ -1049,6 +1196,22 @@ export function createTheaterStage(hostEl, {
       if (_disposed) return;
       _placedProps = Array.isArray(props) ? [...props] : [];
       renderPlacedProps();
+    },
+    setBackstage: (state) => renderBackstageBoard(state),
+    enterBackstage: () => {
+      if (_disposed) return;
+      clearTimers();
+      theaterAudio.stopAll();
+      _playing = false;
+      _scriptQueue = [];
+      _scriptIdx = 0;
+      resetEffects();
+      if (_backstageState) renderBackstageBoard({ ..._backstageState, active: true });
+      else {
+        root.classList.remove("is-curtain-open");
+        root.classList.add("is-backstage");
+        backstageEl?.classList.remove("hidden");
+      }
     },
     setTierPreview: (tier, caption = "") => {
       if (_disposed || _playing) return;

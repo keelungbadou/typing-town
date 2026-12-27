@@ -13,7 +13,7 @@ import {
   THEATER_PROPS,
   detectTheaterLang,
 } from "../js/theater_data.js";
-import { parseSceneLocally, sanitizeCoachResult } from "../js/theater_parser.js";
+import { parseSceneLocally, sanitizeCoachResult, checkSceneBackstageConsistency } from "../js/theater_parser.js";
 
 const AGNES_ENDPOINT = "https://apihub.agnes-ai.com/v1/chat/completions";
 const AGNES_MODEL = "agnes-3.0-flash";
@@ -184,10 +184,13 @@ export default async function handler(req, res) {
   const lang = detectTheaterLang(text, body.lang === "en" ? "en" : "zh");
   const grade = Math.max(1, Math.min(6, Math.floor(Number(body.grade) || 4)));
   const usedSample = Boolean(body.usedSample);
-  let castIds = Array.isArray(body.castIds)
+  const rawCastIds = Array.isArray(body.castIds)
     ? [...new Set(body.castIds.filter((id) => THEATER_ACTORS.some((a) => a.id === id)))].slice(0, 4)
     : [];
-  if (!castIds.length) castIds = ["npc_bunny", "jigura"];
+  const rawBackdropId = String(body.backdropId || "").trim();
+  const rawStageProps = Array.isArray(body.stageProps) ? body.stageProps.filter((p) => p && typeof p === "object").slice(0, 8) : [];
+  const backstageCheck = checkSceneBackstageConsistency(text, { backdropId: rawBackdropId, castIds: rawCastIds, stageProps: rawStageProps, lang });
+  let castIds = rawCastIds.length ? [...rawCastIds] : ["npc_bunny", "jigura"];
 
   let safeThemeNote = "";
   if (body.themeSpec && typeof body.themeSpec === "object") {
@@ -208,7 +211,7 @@ export default async function handler(req, res) {
   }
 
   if (!text) {
-    return res.status(200).json({ ok: true, fallback: true, data: parseSceneLocally("", { castIds, lang, usedSample, grade }) });
+    return res.status(200).json({ ok: true, fallback: true, backstageCheck, data: parseSceneLocally("", { castIds, lang, usedSample, grade }) });
   }
   if (containsProfanity(text)) {
     return res.status(200).json({
@@ -221,7 +224,7 @@ export default async function handler(req, res) {
 
   const localFallback = parseSceneLocally(text, { castIds, lang, usedSample, grade });
   if (!checkRateLimit(rateKey)) {
-    return res.status(429).json({ ok: true, fallback: true, rateLimited: true, data: localFallback });
+    return res.status(429).json({ ok: true, fallback: true, rateLimited: true, backstageCheck, data: localFallback });
   }
 
   const agnesKeys = getAgnesPool();
@@ -265,6 +268,9 @@ export default async function handler(req, res) {
     `- detectedPatterns（僅限句型）: ${patList}`,
     `若學生寫了舞台做不到的誇張想像（如飛上火星、騎巨龍），先肯定想像力，再用最接近指令（如 fly_up + fx_sparkle）默默演出，禁止把指令名稱或轉譯過程寫進回饋文字！`,
     `【只講寫作指導，禁止系統術語】stageFeedback 與 guidedPrompts 必須 100% 專注在寫作引導；嚴禁提及任何動作／道具英文代碼（如 shiver、prop_bread）或「已轉化／轉譯為紙偶……」等系統說明！adaptedNotes 一律填空陣列 []。每則 guidedPrompts 請控制在 40 字內並寫成完整句子。`,
+    ...(backstageCheck.hints.length
+      ? [`【本段後台檢查提醒】學生後台準備與文章出現以下差異：${backstageCheck.hints.join("；")}。請溫柔地在 guidedPrompts 提醒學生「補寫進去」或「把漏放／多餘的調整好」，讓後台與文字一致！`]
+      : []),
     lang === "en"
       ? `【英文模式】stageFeedback 與 guidedPrompts 用繁體中文溫柔說明；vocabHints 給 3–4 個簡單英文詞彙；sampleSentence 必須用簡單英文與角色 "${genericActor}"！`
       : `【中文模式】所有文字欄位皆使用臺灣繁體中文。`,
@@ -312,11 +318,11 @@ export default async function handler(req, res) {
           });
       }
       const safe = sanitizeCoachResult({ ...parsed, fallback: false }, { castIds, lang, text, usedSample, grade });
-      return res.status(200).json({ ok: true, fallback: false, source: aiRes.source, model: aiRes.model, data: safe });
+      return res.status(200).json({ ok: true, fallback: false, source: aiRes.source, model: aiRes.model, backstageCheck, data: safe });
     } catch (err) {
       console.warn("[theater-coach]", pool.name, err?.message || err);
     }
   }
 
-  return res.status(200).json({ ok: true, fallback: true, data: localFallback });
+  return res.status(200).json({ ok: true, fallback: true, backstageCheck, data: localFallback });
 }

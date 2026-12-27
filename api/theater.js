@@ -144,8 +144,13 @@ function validateAndSanitizeScenes(rawScenes, { castIds, lang }) {
     if (text && containsProfanity(text)) {
       return { error: `第 ${i + 1} 段含有不雅字眼，請修改後再儲存！` };
     }
+    const sceneBackdrop = sc.backdropId && THEATER_BACKDROP_IDS.has(sc.backdropId) ? sc.backdropId : "";
+    const sceneCast = Array.isArray(sc.castIds)
+      ? [...new Set(sc.castIds.filter((id) => VALID_ACTORS.has(id)))].slice(0, 4)
+      : [];
+    const evalCast = sceneCast.length ? sceneCast : castIds;
     const usedSample = Boolean(sc.usedSample);
-    const localEval = parseSceneLocally(text, { castIds, lang, usedSample });
+    const localEval = parseSceneLocally(text, { castIds: evalCast, lang, usedSample });
     const clientActions = Array.isArray(sc.actions) ? sc.actions : [];
     const safeFromClient = clientActions.length
       ? sanitizeCoachResult(
@@ -163,7 +168,7 @@ function validateAndSanitizeScenes(rawScenes, { castIds, lang }) {
             guidedPrompts: localEval.guidedPrompts,
             vocabHints: localEval.vocabHints,
           },
-          { castIds, lang, text, usedSample }
+          { castIds: evalCast, lang, text, usedSample }
         )
       : localEval;
 
@@ -179,6 +184,8 @@ function validateAndSanitizeScenes(rawScenes, { castIds, lang }) {
       text,
       usedSample,
       tier,
+      backdropId: sceneBackdrop,
+      castIds: sceneCast,
       stageProps: sanitizeStageProps(sc.stageProps),
       actions: safeFromClient.actions?.length ? safeFromClient.actions : localEval.actions,
       detectedRhetoric,
@@ -197,11 +204,12 @@ function validateAndSanitizeScenes(rawScenes, { castIds, lang }) {
 }
 
 function checkPublishQuality(script) {
-  const castIds = Array.isArray(script?.castIds) ? script.castIds.filter(Boolean) : [];
-  if (castIds.length < 1) {
-    return { ok: false, error: "EMPTY_CAST", message: "請先在右側「角色」挑選至少 1 位紙偶上場，再拉開紅幕公演喔！" };
-  }
   const scenes = Array.isArray(script?.scenes) ? script.scenes.filter(Boolean) : [];
+  const topCast = Array.isArray(script?.castIds) ? script.castIds.filter(Boolean) : [];
+  const sceneCast = scenes.flatMap((s) => (Array.isArray(s?.castIds) ? s.castIds.filter(Boolean) : []));
+  if (topCast.length < 1 && sceneCast.length < 1) {
+    return { ok: false, error: "EMPTY_CAST", message: "請先在右側「角色」挑選至少 1 位紙偶放入後台，再拉開紅幕公演喔！" };
+  }
   if (scenes.length < THEATER_ECONOMY.minScenesToPublish) {
     const need = THEATER_ECONOMY.minScenesToPublish - scenes.length;
     return { ok: false, error: "MIN_SCENES", message: `再補寫 ${need} 段就能拉開紅幕公演囉！（目前 ${scenes.length} / ${THEATER_ECONOMY.minScenesToPublish} 段）` };
@@ -823,10 +831,12 @@ export default async function handler(req, res) {
 
       const rawAllText = Array.isArray(body.scenes) ? body.scenes.map((s) => s?.text || "").join(" ") : "";
       const lang = detectTheaterLang(rawAllText, body.lang === "en" ? "en" : "zh");
-      const backdropId = THEATER_BACKDROP_IDS.has(body.backdropId) ? body.backdropId : "plaza";
-      const castIds = Array.isArray(body.castIds)
-        ? [...new Set(body.castIds.filter((id) => VALID_ACTORS.has(id)))].slice(0, 4)
-        : [];
+      const rawScenes = Array.isArray(body.scenes) ? body.scenes : [];
+      const firstSceneBg = rawScenes.map((s) => s?.backdropId).find((id) => THEATER_BACKDROP_IDS.has(id));
+      const backdropId = THEATER_BACKDROP_IDS.has(body.backdropId) ? body.backdropId : (firstSceneBg || "plaza");
+      const rawTopCast = Array.isArray(body.castIds) ? body.castIds : [];
+      const unionSceneCast = rawScenes.flatMap((s) => (Array.isArray(s?.castIds) ? s.castIds : []));
+      const castIds = [...new Set([...rawTopCast, ...unionSceneCast].filter((id) => VALID_ACTORS.has(id)))].slice(0, 4);
       const castFlips = sanitizeCastFlips(body.castFlips, castIds);
       const stageProps = sanitizeStageProps(body.stageProps);
 
