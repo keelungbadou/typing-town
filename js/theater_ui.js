@@ -17,6 +17,7 @@ import {
   getTheaterActorsByGroup,
   getTheaterBackdropById,
   getTheaterRhetoricDef,
+  detectTheaterLang,
   createEmptyScript,
 } from "./theater_data.js";
 import { parseSceneLocally, sanitizeCoachResult } from "./theater_parser.js";
@@ -559,10 +560,6 @@ function renderHeadStudioHtml() {
   const origCnt = syncDraftOriginalCount();
   return `
     <input id="thScriptTitle" type="text" class="tt-th-title-input" maxlength="28" value="${esc(_draft.title)}" aria-label="故事標題" placeholder="故事標題…" data-tt-tip="th_title_input" />
-    <div class="tt-th-lang-group">
-      <button type="button" class="tt-th-chip ${_draft.lang === "zh" ? "active" : ""}" data-th-lang="zh" aria-pressed="${_draft.lang === "zh" ? "true" : "false"}" data-tt-tip="th_lang_zh">中</button>
-      <button type="button" class="tt-th-chip ${_draft.lang === "en" ? "active" : ""}" data-th-lang="en" aria-pressed="${_draft.lang === "en" ? "true" : "false"}" data-tt-tip="th_lang_en">EN</button>
-    </div>
     <span class="tt-th-orig-pill" id="thOrigStarCount" data-tt-tip="th_orig_star" style="flex-shrink:0;">✨ ${origCnt}</span>
     <span id="thTierBadge" class="${tierBadgeCls(displayCoach.performanceTier)}" data-tt-tip="th_tier">${tierBadgeText(displayCoach.performanceTier)}</span>
   `;
@@ -1128,7 +1125,7 @@ async function saveDraftToCloud() {
       action: "save_draft",
       id: _draft.id?.startsWith("demo_") ? "" : _draft.id,
       title,
-      lang: _draft.lang,
+      lang: detectTheaterLang(_draft.scenes.map((s) => s?.text || "").join(" "), _draft.themeSpec?.lang || _draft.lang || "zh"),
       backdropId: _draft.backdropId,
       castIds: _draft.castIds,
       castFlips: (_draft.castFlips && typeof _draft.castFlips === "object") ? _draft.castFlips : {},
@@ -1297,6 +1294,8 @@ function syncLiveStudioMetrics(val, { castOnly = false } = {}) {
   if (!castOnly && val !== sc.text) {
     sc.text = val;
     if (sc.coachResult?.fallback === false) sc.coachDirty = true;
+    const allTxt = _draft.scenes.map((s) => s?.text || "").join(" ");
+    _draft.lang = detectTheaterLang(allTxt, _draft.themeSpec?.lang || _draft.lang || "zh");
   }
   const parsed = parseSceneLocally(sc.text, { castIds: _draft.castIds, lang: _draft.lang, usedSample: sc.usedSample, grade: getEffectiveGrade() });
   const keepAiCard = Boolean(sc.coachResult && sc.coachResult.fallback === false);
@@ -1353,7 +1352,8 @@ async function runCoachAndPlay() {
   const reqId = ++_coachReqId;
   const reqSceneId = sc.id;
   const reqText = text;
-  const reqLang = _draft.lang;
+  const reqLang = detectTheaterLang(_draft.scenes.map((s) => s?.text || "").join(" "), _draft.themeSpec?.lang || _draft.lang || "zh");
+  _draft.lang = reqLang;
   const reqCast = [..._draft.castIds];
   const reqGrade = getEffectiveGrade();
   const controller = new AbortController();
@@ -1802,18 +1802,7 @@ function handleModalClick(e) {
     }
     return;
   }
-  const langBtn = e.target.closest("[data-th-lang]");
-  if (langBtn) {
-    cancelInFlightCoach();
-    _draft.lang = langBtn.dataset.thLang === "en" ? "en" : "zh";
-    _cueTab = _draft.lang === "en" ? "en" : "rhetoric";
-    curScene().coachResult = null;
-    curScene().coachDirty = false;
-    _sampleOpen = false;
-    _statusText = _draft.lang === "en" ? "🇬🇧 已切換為英文短劇模式！" : "🇹🇼 已切換為繁體中文劇本模式！";
-    render();
-    return;
-  }
+  if (e.target.closest("[data-th-lang]")) return;
   const sceneBtn = e.target.closest("[data-th-scene]");
   if (sceneBtn) {
     cancelInFlightCoach();

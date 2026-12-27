@@ -11,6 +11,7 @@ import {
   THEATER_ACTIONS,
   THEATER_RHETORIC,
   THEATER_PROPS,
+  detectTheaterLang,
 } from "../js/theater_data.js";
 import { parseSceneLocally, sanitizeCoachResult } from "../js/theater_parser.js";
 
@@ -180,7 +181,7 @@ export default async function handler(req, res) {
   }
 
   const text = stripCtrlAndBrackets(body.text, 260);
-  const lang = body.lang === "en" ? "en" : "zh";
+  const lang = detectTheaterLang(text, body.lang === "en" ? "en" : "zh");
   const grade = Math.max(1, Math.min(6, Math.floor(Number(body.grade) || 4)));
   const usedSample = Boolean(body.usedSample);
   let castIds = Array.isArray(body.castIds)

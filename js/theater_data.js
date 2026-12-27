@@ -390,6 +390,15 @@ export function getTheaterBackdropById(id) {
   return THEATER_BACKDROPS.find((b) => b.id === id) || THEATER_BACKDROPS[0];
 }
 
+// 自動偵測故事語言：含中文字視為 "zh"，無中文且含英文詞句視為 "en"，空白則沿用預設（如英文作業 themeSpec.lang）
+export function detectTheaterLang(text = "", fallback = "zh") {
+  const s = String(text || "").trim();
+  if (!s) return fallback === "en" ? "en" : "zh";
+  if (/[\u3400-\u9fff\u3105-\u312f]/.test(s)) return "zh";
+  if (/[a-zA-Z]{2,}/.test(s)) return "en";
+  return fallback === "en" ? "en" : "zh";
+}
+
 export function createEmptyScript({ title = "我的小鎮新劇", backdropId = "plaza", lang = "zh", assignmentId = null, themeSpec = null } = {}) {
   return {
     id: `scr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,

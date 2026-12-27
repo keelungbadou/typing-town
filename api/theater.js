@@ -44,6 +44,7 @@ import {
   THEATER_BACKDROP_IDS,
   THEATER_SCENIC_SVGS,
   THEATER_DEMO_SCRIPTS,
+  detectTheaterLang,
 } from "../js/theater_data.js";
 import { parseSceneLocally, sanitizeCoachResult } from "../js/theater_parser.js";
 
@@ -819,7 +820,8 @@ export default async function handler(req, res) {
       if (!title) return res.status(400).json({ ok: false, error: "EMPTY_TITLE", message: "請先為你的劇本取個好聽的標題！" });
       if (containsProfanity(title)) return res.status(400).json({ ok: false, error: "PROFANITY_FILTERED", message: "標題含有不雅字眼，請修改後再儲存！" });
 
-      const lang = body.lang === "en" ? "en" : "zh";
+      const rawAllText = Array.isArray(body.scenes) ? body.scenes.map((s) => s?.text || "").join(" ") : "";
+      const lang = detectTheaterLang(rawAllText, body.lang === "en" ? "en" : "zh");
       const backdropId = THEATER_BACKDROP_IDS.has(body.backdropId) ? body.backdropId : "plaza";
       const castIds = Array.isArray(body.castIds)
         ? [...new Set(body.castIds.filter((id) => VALID_ACTORS.has(id)))].slice(0, 4)
