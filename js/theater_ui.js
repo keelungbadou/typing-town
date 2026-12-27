@@ -451,13 +451,14 @@ function getActiveCoachOrLocal(scene) {
   return parseSceneLocally(scene.text, { castIds: _draft.castIds, lang: _draft.lang, usedSample: scene.usedSample, grade: getEffectiveGrade() });
 }
 
-function renderCueCardsHtml(parseRes) {
+function renderCueCardsHtml(parseRes, groupOverride = null) {
+  const grp = groupOverride || (_cueTab === "en" ? "rhetoric" : _cueTab);
   const hitSet = new Set([
     ...(parseRes?.detectedRhetoric || []),
     ...(parseRes?.detectedPatterns || []),
     ...(parseRes?.actions || []).map((a) => a.cmd),
   ]);
-  if (_cueTab === "actions") {
+  if (grp === "actions") {
     return THEATER_ACTIONS.map((act) => {
       const tpl = act.hints?.[0] || act.name;
       return `
@@ -467,7 +468,7 @@ function renderCueCardsHtml(parseRes) {
       `;
     }).join("");
   }
-  const items = THEATER_RHETORIC.filter((r) => r.group === _cueTab);
+  const items = THEATER_RHETORIC.filter((r) => r.group === grp);
   return items.map((r) => {
     const tpl = String(r.skeleton || "").split("／")[0].replace(/（[^）]*）/g, "").trim() || r.hints?.[0] || r.name;
     return `
@@ -493,15 +494,17 @@ function updateThemeTargetBarInPlace(parseRes) {
 
 function updateCueHitClassesInPlace(parseRes) {
   updateThemeTargetBarInPlace(parseRes);
-  const list = _modalEl?.querySelector("#thCueList");
-  if (!list) return;
   const hitSet = new Set([
     ...(parseRes?.detectedRhetoric || []),
     ...(parseRes?.detectedPatterns || []),
     ...(parseRes?.actions || []).map((a) => a.cmd),
   ]);
-  list.querySelectorAll("[data-cue-id]").forEach((card) => {
-    card.classList.toggle("is-hit", hitSet.has(card.dataset.cueId));
+  ["#thCueList", "#thCueListEn"].forEach((sel) => {
+    const list = _modalEl?.querySelector(sel);
+    if (!list) return;
+    list.querySelectorAll("[data-cue-id]").forEach((card) => {
+      card.classList.toggle("is-hit", hitSet.has(card.dataset.cueId));
+    });
   });
 }
 
@@ -728,7 +731,8 @@ function renderStudioTab() {
         <div class="tt-th-dock-tabs" role="tablist" aria-label="寫作工具">
           <button type="button" role="tab" aria-selected="${_leftTab === "script" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "script" ? "active" : ""}" data-th-left-tab="script">✍️ 劇本</button>
           <button type="button" role="tab" aria-selected="${_leftTab === "coach" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "coach" ? "active" : ""}" data-th-left-tab="coach">🤖 指導${scene.coachDirty ? `<i class="tt-th-dot"></i>` : ""}</button>
-          <button type="button" role="tab" aria-selected="${_leftTab === "cues" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "cues" ? "active" : ""}" data-th-left-tab="cues">✨ 技巧</button>
+          <button type="button" role="tab" aria-selected="${_leftTab === "cues" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "cues" ? "active" : ""}" data-th-left-tab="cues">✨ 技巧(中)</button>
+          <button type="button" role="tab" aria-selected="${_leftTab === "cues_en" ? "true" : "false"}" class="tt-th-dock-tab ${_leftTab === "cues_en" ? "active" : ""}" data-th-left-tab="cues_en">🇬🇧 技巧(英)</button>
           <div class="tt-th-meta-inline" id="thLiveMeta" data-tt-tip="th_live_meta">
             <span>🎬${displayCoach.actions.length}</span>
             <span>✨${displayCoach.detectedRhetoric.length}</span>
@@ -744,13 +748,15 @@ function renderStudioTab() {
           ${renderCoachPanelHtml(displayCoach, scene)}
         </div>
         <div class="tt-th-dock-pane ${_leftTab === "cues" ? "" : "hidden"}" data-th-left-pane="cues">
-          <div class="tt-th-chip-row" id="thCueTabs" role="group" aria-label="技巧分類">
+          <div class="tt-th-chip-row" id="thCueTabs" role="group" aria-label="中文技巧分類">
             <button type="button" class="tt-th-chip ${_cueTab === "actions" ? "active" : ""}" data-th-cue="actions">動作</button>
-            <button type="button" class="tt-th-chip ${_cueTab === "rhetoric" ? "active" : ""}" data-th-cue="rhetoric">修辭</button>
+            <button type="button" class="tt-th-chip ${_cueTab === "rhetoric" || _cueTab === "en" ? "active" : ""}" data-th-cue="rhetoric">修辭</button>
             <button type="button" class="tt-th-chip ${_cueTab === "pattern" ? "active" : ""}" data-th-cue="pattern">句型</button>
-            <button type="button" class="tt-th-chip ${_cueTab === "en" ? "active" : ""}" data-th-cue="en">英文</button>
           </div>
           <div class="tt-th-cue-list" id="thCueList">${renderCueCardsHtml(displayCoach)}</div>
+        </div>
+        <div class="tt-th-dock-pane ${_leftTab === "cues_en" ? "" : "hidden"}" data-th-left-pane="cues_en">
+          <div class="tt-th-cue-list" id="thCueListEn">${renderCueCardsHtml(displayCoach, "en")}</div>
         </div>
       </section>
 
