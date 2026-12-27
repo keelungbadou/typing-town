@@ -15,8 +15,14 @@
       plazaKit,
     } = deps;
 
-    const pMat = (col, ns = 0.2) => (typeof bMat === "function" ? bMat(col, ns) : (typeof smMat === "function" ? smMat(col, ns) : new THREE.MeshLambertMaterial({ color: col })));
-    const sMat = (col, ns = 0.22) => (typeof smMat === "function" ? smMat(col, ns) : pMat(col, ns));
+    const pMat = (col, ns = 0.24) => {
+      const pns = Math.min(0.68, ns * 2.05);
+      return (typeof bMat === "function" ? bMat(col, pns) : (typeof smMat === "function" ? smMat(col, pns) : new THREE.MeshLambertMaterial({ color: col })));
+    };
+    const sMat = (col, ns = 0.26) => {
+      const pns = Math.min(0.72, ns * 2.1);
+      return (typeof smMat === "function" ? smMat(col, pns) : pMat(col, ns));
+    };
 
     const makeLetterSign = (letter, bgHex, fgHex, w = 1.15, h = 1.05) => {
       const cv = document.createElement("canvas");
@@ -202,14 +208,84 @@
     // =========================================================================
     // 共用「繪本水彩紙雕」精修工具套件（所有知識城鎮 T1/T2/T3 共用，確保一致質感）
     // =========================================================================
-    const SB_INK = "#5a3e20";
+    const SB_INK = "#52351b";
     const _sbTexCache = new Map();
     const _sbMatCache = new Map();
     const sb = {
-      edge(geo, threshold = 25, opacity = 0.40) {
+      _paperNormalTex: null,
+      paperNormal() {
+        if (paper?.normalMap) return paper.normalMap;
+        if (sb._paperNormalTex) return sb._paperNormalTex;
+        const W = 128, H = 128;
+        const h = new Float32Array(W * H);
+        let s = 1337;
+        const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+        for (let i = 0; i < W * H; i++) h[i] = (rnd() - 0.5) * 0.75;
+        for (let y = 0; y < H; y++) {
+          const rib = Math.sin((y / H) * Math.PI * 36) * 0.22;
+          for (let x = 0; x < W; x++) h[y * W + x] += rib;
+        }
+        // 加入短纖壓紋凹凸感
+        for (let f = 0; f < 90; f++) {
+          let fx = Math.floor(rnd() * W), fy = Math.floor(rnd() * H);
+          const ang = rnd() * Math.PI * 2, len = 4 + Math.floor(rnd() * 10);
+          const delta = f % 2 === 0 ? 0.35 : -0.3;
+          for (let k = 0; k < len; k++) {
+            const xi = (Math.round(fx + Math.cos(ang) * k) + W * 4) % W;
+            const yi = (Math.round(fy + Math.sin(ang) * k) + H * 4) % H;
+            h[yi * W + xi] += delta;
+          }
+        }
+        const cv = document.createElement("canvas");
+        cv.width = W; cv.height = H;
+        const g = cv.getContext("2d");
+        const img = g.createImageData(W, H);
+        const at = (x, y) => h[((y + H) % H) * W + ((x + W) % W)];
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const dx = (at(x - 1, y) - at(x + 1, y)) * 1.65;
+            const dy = (at(x, y - 1) - at(x, y + 1)) * 1.65;
+            const inv = 1 / Math.hypot(dx, dy, 1.0);
+            const idx = (y * W + x) * 4;
+            img.data[idx] = Math.round((dx * inv * 0.5 + 0.5) * 255);
+            img.data[idx + 1] = Math.round((dy * inv * 0.5 + 0.5) * 255);
+            img.data[idx + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+            img.data[idx + 3] = 255;
+          }
+        }
+        g.putImageData(img, 0, 0);
+        const t = new THREE.CanvasTexture(cv);
+        t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+        sb._paperNormalTex = t;
+        return t;
+      },
+      paperMat(opts = {}) {
+        const nm = opts.normalMap === null ? null : (opts.normalMap || sb.paperNormal());
+        const ns = opts.normalScale ?? 0.56;
+        if (typeof P3?.paperMaterial === "function" && !opts.transparent) {
+          return P3.paperMaterial({
+            color: opts.color ?? "#ffffff",
+            map: opts.map || null,
+            normalMap: nm,
+            normalScale: ns,
+            side: opts.side ?? THREE.FrontSide,
+          });
+        }
+        const m = new THREE.MeshLambertMaterial({
+          color: opts.color ?? "#ffffff",
+          map: opts.map || null,
+          normalMap: nm,
+          side: opts.side ?? THREE.FrontSide,
+          transparent: Boolean(opts.transparent),
+          opacity: opts.opacity ?? 1,
+        });
+        if (nm && m.normalScale) m.normalScale.set(ns, ns);
+        return m;
+      },
+      edge(geo, threshold = 25, opacity = 0.50) {
         return new THREE.LineSegments(
           new THREE.EdgesGeometry(geo, threshold),
-          new THREE.LineBasicMaterial({ color: SB_INK, transparent: true, opacity })
+          new THREE.LineBasicMaterial({ color: SB_INK, transparent: true, opacity: Math.min(0.72, opacity * 1.18) })
         );
       },
       tex(key, base, hi, lo, seed = 17, drawFn = null, opts = {}) {
@@ -231,9 +307,23 @@
           g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
         }
         if (typeof drawFn === "function") drawFn(g, rnd);
-        for (let i = 0; i < 160; i++) {
-          const sx = rnd() * 256, sy = rnd() * 256, sr = 0.7 + rnd() * 1.4;
-          g.fillStyle = i % 2 === 0 ? "rgba(255,252,240,0.07)" : "rgba(65,45,25,0.06)";
+        // 手工紙雕壓紋：橫向簾紋（laid ribs）＋綿密短紙纖維＋暖紙漿微斑
+        for (let y = 0; y < 256; y += 6) {
+          g.fillStyle = (y / 6) % 2 === 0 ? "rgba(255,250,236,0.042)" : "rgba(72,48,24,0.032)";
+          g.fillRect(0, y, 256, 2);
+        }
+        for (let i = 0; i < 150; i++) {
+          const fx = rnd() * 256, fy = rnd() * 256;
+          const ang = rnd() * Math.PI * 2, len = 6 + rnd() * 14;
+          const ex = fx + Math.cos(ang) * len, ey = fy + Math.sin(ang) * len;
+          const cx = (fx + ex) * 0.5 + (rnd() - 0.5) * 4, cy = (fy + ey) * 0.5 + (rnd() - 0.5) * 4;
+          g.strokeStyle = i % 2 === 0 ? "rgba(255,252,240,0.14)" : "rgba(82,56,30,0.11)";
+          g.lineWidth = 0.8 + rnd() * 0.9;
+          g.beginPath(); g.moveTo(fx, fy); g.quadraticCurveTo(cx, cy, ex, ey); g.stroke();
+        }
+        for (let i = 0; i < 240; i++) {
+          const sx = rnd() * 256, sy = rnd() * 256, sr = 0.7 + rnd() * 1.5;
+          g.fillStyle = i % 3 === 0 ? "rgba(255,252,240,0.10)" : "rgba(65,45,25,0.085)";
           g.beginPath(); g.arc(sx, sy, sr, 0, Math.PI * 2); g.fill();
         }
         const t = new THREE.CanvasTexture(cv);
@@ -258,7 +348,7 @@
               g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 1 + rnd() * 2.8, 0, Math.PI * 2); g.fill();
             }
           });
-          return new THREE.MeshLambertMaterial({ map, normalMap: paper?.normalMap || null });
+          return sb.paperMat({ map, normalScale: 0.54 });
         });
       },
       turfMat(key = "sb_turf", base = "#9fc068", hi = "#b8d47e", lo = "#82a650", seed = 41) {
@@ -270,7 +360,7 @@
               g.fillRect(x, y, 2, 5 + rnd() * 4);
             }
           });
-          return new THREE.MeshLambertMaterial({ map, normalMap: paper?.normalMap || null });
+          return sb.paperMat({ map, normalScale: 0.48 });
         });
       },
       waterMat(key = "sb_water", base = "#7ec4d2", hi = "#a8dde6", lo = "#5ca6b8", seed = 53) {
@@ -309,7 +399,7 @@
               g.stroke();
             }
           });
-          return new THREE.MeshLambertMaterial({ map, normalMap: paper?.normalMap || null });
+          return sb.paperMat({ map, normalScale: 0.56 });
         });
       },
       brickMat(key, base, hi, lo, seed = 79) {
@@ -330,7 +420,7 @@
               }
             }
           });
-          return new THREE.MeshLambertMaterial({ map, normalMap: paper?.normalMap || null });
+          return sb.paperMat({ map, normalScale: 0.60 });
         });
       },
       shingleMat(key, base, hi, lo, rows = 20, seed = 89) {
@@ -359,7 +449,7 @@
               }
             }
           }, { blotches: 14 });
-          return new THREE.MeshLambertMaterial({ map, normalMap: paper?.normalMap || null });
+          return sb.paperMat({ map, normalScale: 0.66 });
         });
       },
       normalizeExtrudeUV(geo, scale = 0.45) {
@@ -675,7 +765,7 @@
           spFrame.position.set(0.92, y0 + 0.88, 0.06); spFrame.rotation.set(0.56, 0.24, 0); spFrame.castShadow = true;
           const spBackBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.10, 0.38), pMat("#7d878b"));
           spBackBox.position.set(0, -0.09, -0.08);
-          const spCells = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.03, 1.10), new THREE.MeshLambertMaterial({ map: spTex }));
+          const spCells = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.03, 1.10), sb.paperMat({ map: spTex, normalScale: 0.36 }));
           spCells.position.y = 0.065;
           spFrame.add(spCells, spBackBox, sb.edge(spFrameGeo, 28, 0.44));
           grp.add(sBase, sPost, sBrace, spFrame);
@@ -1246,7 +1336,7 @@
           const brassMat = pMat("#e0b85c", 0.10);
           const brassMidMat = pMat("#c89a3e", 0.12);
           const brassDarkMat = pMat("#9f752b", 0.15);
-          const stoneWallMat = new THREE.MeshLambertMaterial({ map: stoneTex, normalMap: paper?.normalMap || null });
+          const stoneWallMat = sb.paperMat({ map: stoneTex, normalScale: 0.60 });
           const stoneTopMat = pMat("#dac5a6", 0.16);
           const glassMat = new THREE.MeshLambertMaterial({
             map: glassTex,
@@ -1310,7 +1400,7 @@
           // 內部暖綠水彩草地
           const gardenFloor = new THREE.Mesh(
             new THREE.CylinderGeometry(R_BASE * 0.905, R_BASE * 0.905, 0.07, 8),
-            new THREE.MeshLambertMaterial({ map: floorTex, normalMap: paper?.normalMap || null })
+            sb.paperMat({ map: floorTex, normalScale: 0.48 })
           );
           gardenFloor.rotation.y = ROT_OCT;
           gardenFloor.position.y = PLINTH_H + 0.05;
@@ -1659,8 +1749,8 @@
           const stoneMat = pMat("#cdc0aa", 0.18);
           const rockMat = sMat("#c2bcb0", 0.24);
           const rockLightMat = sMat("#d4cfc4", 0.22);
-          const soilMat = new THREE.MeshLambertMaterial({ map: soilTex, normalMap: paper?.normalMap || null });
-          const turfMat = new THREE.MeshLambertMaterial({ map: grassTex, normalMap: paper?.normalMap || null });
+          const soilMat = sb.paperMat({ map: soilTex, normalScale: 0.56 });
+          const turfMat = sb.paperMat({ map: grassTex, normalScale: 0.50 });
           const waterMat = new THREE.MeshLambertMaterial({ map: waterTex, transparent: true, opacity: 0.84, side: THREE.DoubleSide });
           const fallMat = new THREE.MeshLambertMaterial({ map: fallTex, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
           const glassMat = new THREE.MeshLambertMaterial({
@@ -2006,7 +2096,7 @@
               g.fillRect((256 / 6) * i, 0, 256 / 6 + 1, 256);
             }
           }, { blotches: 8 });
-          const stripeMat = new THREE.MeshLambertMaterial({ map: stripeTex, normalMap: paper?.normalMap || null });
+          const stripeMat = sb.paperMat({ map: stripeTex, normalScale: 0.48 });
           // 櫃檯主體＋4 根木立柱
           const cntGeo = new THREE.BoxGeometry(2.38, 1.02, 1.18);
           const cnt = new THREE.Mesh(cntGeo, sb.plankMat("ws_cnt", "#bc9060", "#d0a474", "#966c42", true, 307));
@@ -2175,7 +2265,7 @@
           door.position.set(-0.46, y0 + 0.46, 1.04);
           const shopW = sb.win(0.68, 0.68, { frame: "#7c6044", glow: true });
           shopW.position.set(0.46, y0 + 0.78, 1.04);
-          const awn = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.08, 0.48), new THREE.MeshLambertMaterial({ map: stripeT }));
+          const awn = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.08, 0.48), sb.paperMat({ map: stripeT, normalScale: 0.48 }));
           awn.position.set(0.46, y0 + 1.24, 1.24); awn.rotation.x = 0.40; awn.castShadow = true;
           const bWin1 = sb.win(0.46, 0.50, { frame: "#7c6044", glow: true }); bWin1.position.set(-0.48, y0 + 0.86, -1.04);
           const bWin2 = bWin1.clone(); bWin2.position.x = 0.48;
@@ -2201,7 +2291,7 @@
               g.fillRect((256 / 8) * i, 0, 256 / 8 + 1, 256);
             }
           }, { blotches: 8 });
-          const awnM = new THREE.MeshLambertMaterial({ map: awnTex, normalMap: paper?.normalMap || null });
+          const awnM = sb.paperMat({ map: awnTex, normalScale: 0.48 });
           // 咖啡館本體（偏後左，讓出前右露台座位區）
           const bGeo = new THREE.BoxGeometry(1.94, 1.88, 1.90);
           const body = new THREE.Mesh(bGeo, sMat("#f2e6cb", 0.16));
@@ -2372,7 +2462,7 @@
             g.lineWidth = 4;
             g.strokeRect(24, 24, 208, 208);
           }, { blotches: 10 });
-          const crateM = new THREE.MeshLambertMaterial({ map: crateTex, normalMap: paper?.normalMap || null });
+          const crateM = sb.paperMat({ map: crateTex, normalScale: 0.58 });
           [[-1.00, 0.68, -0.96, 0.64], [-0.32, 0.68, -1.02, 0.56], [-0.66, 1.20, -0.99, 0.52], [-1.36, 0.58, -0.42, 0.44]].forEach(([cx, cy, cz, sz]) => {
             const cg = new THREE.BoxGeometry(sz, sz, sz);
             const c = new THREE.Mesh(cg, crateM);
@@ -2735,10 +2825,10 @@
           });
 
           const seaMat = new THREE.MeshLambertMaterial({ map: seaTex, transparent: true, opacity: 0.88 });
-          const dockMat = new THREE.MeshLambertMaterial({ map: dockPlankTex, normalMap: paper?.normalMap || null });
-          const brickMat = new THREE.MeshLambertMaterial({ map: brickTex, normalMap: paper?.normalMap || null });
-          const stoneBaseMat = new THREE.MeshLambertMaterial({ map: ashlarTex, normalMap: paper?.normalMap || null });
-          const roofMat = new THREE.MeshLambertMaterial({ map: roofTex, normalMap: paper?.normalMap || null });
+          const dockMat = sb.paperMat({ map: dockPlankTex, normalScale: 0.56 });
+          const brickMat = sb.paperMat({ map: brickTex, normalScale: 0.60 });
+          const stoneBaseMat = sb.paperMat({ map: ashlarTex, normalScale: 0.58 });
+          const roofMat = sb.paperMat({ map: roofTex, normalScale: 0.66 });
           const cliffMat = sMat("#b9a184", 0.24);
           const grassMat = sMat("#a2b86d", 0.24);
           const creamWallMat = sMat("#efe6d4", 0.18);
@@ -3029,7 +3119,7 @@
           blk.position.y = 0.31; blk.castShadow = true; blk.receiveShadow = true;
           const bE = sb.edge(blkGeo, 25, 0.40); bE.position.copy(blk.position);
           const topGeo = new THREE.BoxGeometry(3.16, 0.12, 3.16);
-          const top = new THREE.Mesh(topGeo, new THREE.MeshLambertMaterial({ map: rulerTex, normalMap: paper?.normalMap || null }));
+          const top = new THREE.Mesh(topGeo, sb.paperMat({ map: rulerTex, normalScale: 0.54 }));
           top.position.y = 0.66; top.receiveShadow = true;
           const tE = sb.edge(topGeo, 25, 0.36); tE.position.copy(top.position);
           const inner = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.05, 2.14), sMat("#f7f0de", 0.12));
@@ -3180,7 +3270,7 @@
           const slab = new THREE.Mesh(slabGeo, sMat("#dfd6c0", 0.16));
           slab.position.y = 0.17; slab.castShadow = true; slab.receiveShadow = true;
           const sE = sb.edge(slabGeo, 25, 0.38); sE.position.copy(slab.position);
-          const mosaic = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.06, 3.32), new THREE.MeshLambertMaterial({ map: compTex, normalMap: paper?.normalMap || null }));
+          const mosaic = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.06, 3.32), sb.paperMat({ map: compTex, normalScale: 0.52 }));
           mosaic.position.y = 0.36; mosaic.receiveShadow = true;
           [[-1.48, -1.48], [1.48, -1.48], [-1.48, 1.48], [1.48, 1.48]].forEach(([bx, bz]) => {
             const p = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.72, 10), sMat("#e6dcc6"));
@@ -3502,11 +3592,11 @@
             }
           });
 
-          const creamMat = new THREE.MeshLambertMaterial({ map: creamTex, normalMap: paper?.normalMap || null });
-          const plazaMat = new THREE.MeshLambertMaterial({ map: plazaTex, normalMap: paper?.normalMap || null });
+          const creamMat = sb.paperMat({ map: creamTex, normalScale: 0.56 });
+          const plazaMat = sb.paperMat({ map: plazaTex, normalScale: 0.52 });
           const ivoryTrimMat = pMat("#e8dcc4", 0.14);
           const ivoryCapMat = pMat("#dcd0b6", 0.16);
-          const goldMat = new THREE.MeshLambertMaterial({ map: goldTex, normalMap: paper?.normalMap || null });
+          const goldMat = sb.paperMat({ map: goldTex, normalScale: 0.44 });
           const goldTrimMat = pMat("#dfba54", 0.10);
           const goldBrightMat = pMat("#f0cf6a", 0.10);
           const glassWinMat = new THREE.MeshLambertMaterial({ map: leadGlassTex });
