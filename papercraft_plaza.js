@@ -5073,7 +5073,7 @@
         }
         const tex = new THREE.CanvasTexture(cv);
         tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = sharedCache.maxAniso || 8;
+        tex.anisotropy = customAniso || 8;
         return tex;
       };
       const mkMat = (opts) => P3.paperMaterial({

@@ -2305,7 +2305,10 @@ async function mountTown(visitTown = null) {
     if (items.length >= 17) break;
   }
 
-  if (!_defaultSceneCache) {
+  const cloudDefault = townSettings?.plazaDefaultScene || getCachedTownSettings()?.plazaDefaultScene || null;
+  if (cloudDefault) {
+    _defaultSceneCache = cloudDefault;
+  } else if (!_defaultSceneCache) {
     try {
       const sResp = await fetch("./js/default_plaza_scene.json");
       if (sResp.ok) _defaultSceneCache = await sResp.json();
@@ -2511,6 +2514,21 @@ async function mountTown(visitTown = null) {
       profile.sceneEdits = edits;
       saveProfile(profile);
     },
+    onSetDefaultScene: isAdmin ? async (edits) => {
+      const resp = await fetch("/api/players", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "admin_set_plaza_default_scene", sceneEdits: edits }),
+      });
+      const json = await resp.json().catch(() => ({ ok: false }));
+      if (!resp.ok || !json?.ok) throw new Error(json?.error || "設為預設場景失敗");
+      const saved = json.plazaDefaultScene || edits;
+      _defaultSceneCache = saved;
+      if (json.settings) townSettings = json.settings;
+      showToast("📌 已儲存為全站小鎮預設場景！", 3200);
+      return saved;
+    } : null,
     onRequestBuyProp: (type, def) => {
       if (isVisiting) return false;
       if (BUILDING_RENT_MAP[type] && countUserBusinessBuilding(type, profile) >= 1) {

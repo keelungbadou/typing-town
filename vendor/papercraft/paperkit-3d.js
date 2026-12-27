@@ -1175,15 +1175,17 @@ float contactAO( vec2 uv, vec2 texel ) {
   vec3 N = normalize( cross( dx, dy ) );
   float R = uAo.y;
   vec2 rUv = R * uProjXY / ( 2.0 * max( -P.z, 1e-3 ) );
-  float phi = ign( gl_FragCoord.xy * 1.37 ) * 6.2831853, occ = 0.0;
-  for ( int i = 0; i < 10; i ++ ) {
-    float r = sqrt( ( float( i ) + 0.5 ) / 10.0 ), t = float( i ) * 2.39996323 + phi;
+  // Deterministic 16-tap dual-ring Vogel spiral (no per-pixel IGN cross-hatch stipple dots!)
+  const float phi = 0.35;
+  float occ = 0.0;
+  for ( int i = 0; i < 16; i ++ ) {
+    float r = sqrt( ( float( i ) + 0.5 ) / 16.0 ), t = float( i ) * 2.39996323 + phi;
     vec3 v = viewAt( uv + vec2( cos( t ), sin( t ) ) * r * rUv ) - P;
     float dv = dot( v, v );
     float fall = clamp( 1.0 - dv / ( R * R ), 0.0, 1.0 );
-    occ += min( max( dot( v, N ) - uAo.z, 0.0 ) / ( dv + 1e-4 ) * R, 1.6 ) * fall;
+    occ += min( max( dot( v, N ) - uAo.z, 0.0 ) / ( dv + 1e-4 ) * R, 1.6 ) * fall * fall;
   }
-  return clamp( 1.0 - uAo.x * occ / 4.5, 0.0, 1.0 );
+  return clamp( 1.0 - uAo.x * occ / 5.4, 0.0, 1.0 );
 }
 vec3 worldAt( vec2 uv, float depth ) {
   vec4 v = uInvProj * vec4( uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0 );

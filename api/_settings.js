@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   },
   perfProfiles: {}, // optional admin-saved cloud defaults per tier: { smooth?, standard?, high? }
   districtSceneryEdits: {}, // optional admin-saved surrounding scenery presets per districtId
+  plazaDefaultScene: null, // optional admin-saved default main town plaza layout
 };
 
 const clampNum = (v, min, max, fallback = null) => {
@@ -84,6 +85,46 @@ export function sanitizeDistrictSceneryEdits(raw) {
   return { moved, deleted, added };
 }
 
+export function sanitizePlazaDefaultScene(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const moved = {};
+  if (raw.moved && typeof raw.moved === "object") {
+    let cnt = 0;
+    for (const [k, v] of Object.entries(raw.moved)) {
+      if (cnt++ >= 220) break;
+      const id = String(k || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
+      if (!id || !v || typeof v !== "object") continue;
+      const x = clampNum(v.x, -140, 140);
+      const z = clampNum(v.z, -120, 120);
+      const yaw = clampNum(v.yaw, -10, 10, 0);
+      const sc = clampNum(v.sc, 0.4, 2.6, 1);
+      if (x !== null && z !== null) moved[id] = { x: Number(x.toFixed(2)), z: Number(z.toFixed(2)), yaw: Number(yaw.toFixed(3)), sc: Number(sc.toFixed(2)) };
+    }
+  }
+  const deleted = Array.isArray(raw.deleted)
+    ? [...new Set(raw.deleted.map((s) => String(s || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48)).filter(Boolean))].slice(0, 220)
+    : [];
+  const added = [];
+  if (Array.isArray(raw.added)) {
+    for (const a of raw.added.slice(0, 220)) {
+      if (!a || typeof a !== "object") continue;
+      const id = String(a.id || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
+      const type = String(a.type || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+      const x = clampNum(a.x, -140, 140);
+      const z = clampNum(a.z, -120, 120);
+      const yaw = clampNum(a.yaw, -10, 10, 0);
+      const sc = clampNum(a.sc, 0.4, 2.6, 1);
+      if (id && type && x !== null && z !== null) {
+        const item = { id, type, x: Number(x.toFixed(2)), z: Number(z.toFixed(2)), yaw: Number(yaw.toFixed(3)), sc: Number(sc.toFixed(2)) };
+        if (a.adminOnly) item.adminOnly = true;
+        if (a.label) item.label = String(a.label).slice(0, 30);
+        added.push(item);
+      }
+    }
+  }
+  return { moved, deleted, added };
+}
+
 export function normalizeClassKey(raw) {
   const s = String(raw || "").trim();
   if (!s) return "";
@@ -142,6 +183,7 @@ export function sanitizeSettings(raw) {
     },
     perfProfiles,
     districtSceneryEdits,
+    plazaDefaultScene: sanitizePlazaDefaultScene(src.plazaDefaultScene),
   };
 }
 

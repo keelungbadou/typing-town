@@ -382,10 +382,11 @@ export default async function handler(req, res) {
       if (action === "admin_save_settings") {
         if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
         const incoming = body.settings && typeof body.settings === "object" ? { ...body.settings } : {};
-        if (!("perfProfiles" in incoming) || !("districtSceneryEdits" in incoming)) {
+        if (!("perfProfiles" in incoming) || !("districtSceneryEdits" in incoming) || !("plazaDefaultScene" in incoming)) {
           const cur = await getTownSettings();
           if (!("perfProfiles" in incoming) && cur.perfProfiles && Object.keys(cur.perfProfiles).length > 0) incoming.perfProfiles = cur.perfProfiles;
           if (!("districtSceneryEdits" in incoming) && cur.districtSceneryEdits && Object.keys(cur.districtSceneryEdits).length > 0) incoming.districtSceneryEdits = cur.districtSceneryEdits;
+          if (!("plazaDefaultScene" in incoming) && cur.plazaDefaultScene) incoming.plazaDefaultScene = cur.plazaDefaultScene;
         }
         const saved = await saveTownSettings(incoming);
         return res.status(200).json({ ok: true, settings: saved });
@@ -417,6 +418,13 @@ export default async function handler(req, res) {
         else nextScenery[districtId] = body.edits;
         const saved = await saveTownSettings({ ...cur, districtSceneryEdits: nextScenery });
         return res.status(200).json({ ok: true, settings: saved });
+      }
+
+      if (action === "admin_set_plaza_default_scene") {
+        if (sess.role !== "admin") return res.status(403).json({ ok: false, error: "需要管理員權限" });
+        const cur = await getTownSettings();
+        const saved = await saveTownSettings({ ...cur, plazaDefaultScene: body.sceneEdits || null });
+        return res.status(200).json({ ok: true, plazaDefaultScene: saved.plazaDefaultScene, settings: saved });
       }
 
       if (action === "admin_set_visibility") {
