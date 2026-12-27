@@ -542,16 +542,46 @@ function renderCoachPanelHtml(coachRes, scene) {
   `;
 }
 
+const PARAGRAPH_ARC_LABELS = {
+  1: ["總"],
+  2: ["起", "合"],
+  3: ["起", "轉", "合"],
+  4: ["起", "承", "轉", "合"],
+  5: ["起", "承", "轉", "開", "合"],
+  6: ["起", "承", "續", "轉", "開", "合"],
+};
+const PARAGRAPH_ARC_TIPS = {
+  "總": "完整說出時間、人物、事件與感想，寫成一段精巧小短文。",
+  "起": "交代時間、地點、人物與故事開頭，吸引讀者看下去！",
+  "承": "接續開頭，鋪陳事件的細節、動作與對話。",
+  "續": "延伸情節，多寫一個小互動或鋪陳線索，讓故事更豐富。",
+  "轉": "出現突發狀況、誤會或轉折，製造笑點或緊張感！",
+  "開": "把轉折展開，推進到故事最精彩的高潮！",
+  "合": "解開誤會、圓滿收尾，或留下溫馨／好笑的結尾！",
+};
+function getParagraphArcLabel(idx, total) {
+  const arr = PARAGRAPH_ARC_LABELS[Math.max(1, Math.min(6, Number(total) || 1))] || PARAGRAPH_ARC_LABELS[4];
+  return arr[idx] || "";
+}
+
 function renderSceneRailHtml() {
+  const total = _draft.scenes.length;
   return `
     <div class="tt-th-scene-rail" id="thSceneRail" role="group" aria-label="段落切換">
-      ${_draft.scenes.map((s, i) => `
-        <button type="button" class="tt-th-scene-pill ${i === _activeSceneIdx ? "active" : ""}" data-th-scene="${i}" aria-current="${i === _activeSceneIdx ? "step" : "false"}">
-          ${i + 1}段${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}
+      ${_draft.scenes.map((s, i) => {
+        const arc = getParagraphArcLabel(i, total);
+        const tipId = setDynamicRichTip(`th_arc_${total}_${i}`, {
+          icon: "📝", title: `第 ${i + 1} 段 · ${arc}`, badge: `${total}段結構`,
+          sections: [{ label: "這一段可以怎麼寫", text: PARAGRAPH_ARC_TIPS[arc] || "寫下這一段發生的事情！" }],
+        });
+        return `
+        <button type="button" class="tt-th-scene-pill ${i === _activeSceneIdx ? "active" : ""}" data-th-scene="${i}" aria-current="${i === _activeSceneIdx ? "step" : "false"}" data-tt-tip="${esc(tipId)}">
+          ${i + 1}段${arc}${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}
         </button>
-      `).join("")}
-      <button type="button" class="tt-th-scene-act" data-th-add-scene="1" data-tt-tip="th_add_scene" ${_draft.scenes.length >= THEATER_ECONOMY.maxScenes ? "disabled" : ""}>＋</button>
-      <button type="button" class="tt-th-scene-act is-del" data-th-del-scene="1" data-tt-tip="th_del_scene" ${_draft.scenes.length <= 1 ? "disabled" : ""}>🗑</button>
+      `;
+      }).join("")}
+      <button type="button" class="tt-th-scene-act" data-th-add-scene="1" data-tt-tip="th_add_scene" ${total >= THEATER_ECONOMY.maxScenes ? "disabled" : ""}>＋</button>
+      <button type="button" class="tt-th-scene-act is-del" data-th-del-scene="1" data-tt-tip="th_del_scene" ${total <= 1 ? "disabled" : ""}>🗑</button>
     </div>
   `;
 }
@@ -570,14 +600,16 @@ function renderHeadStudioHtml() {
 function updateSceneRailInPlace() {
   const rail = _modalEl?.querySelector("#thSceneRail");
   if (!rail) return;
+  const total = _draft.scenes.length;
   rail.querySelectorAll("[data-th-scene]").forEach((btn) => {
     const i = Number(btn.dataset.thScene);
     const s = _draft.scenes[i];
     if (!s) return;
     const isAct = i === _activeSceneIdx;
+    const arc = getParagraphArcLabel(i, total);
     btn.classList.toggle("active", isAct);
     btn.setAttribute("aria-current", isAct ? "step" : "false");
-    btn.textContent = `${i + 1}段${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}`;
+    btn.textContent = `${i + 1}段${arc}${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}`;
   });
 }
 
