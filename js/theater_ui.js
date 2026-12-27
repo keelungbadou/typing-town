@@ -418,6 +418,7 @@ function ensureModalDom() {
       <header class="tt-th-head">
         <div class="tt-th-title-wrap">
           <h2 id="theaterDialogTitle" data-tt-tip="th_title">🎭 紙雕大劇場</h2>
+          <div class="tt-th-head-studio" id="thHeadStudio"></div>
         </div>
         <nav class="tt-th-tabs" role="tablist" aria-label="劇場分頁">
           <button type="button" role="tab" aria-selected="false" class="tt-th-tab" data-th-tab="showing">🎬 熱映</button>
@@ -539,7 +540,6 @@ function renderCoachPanelHtml(coachRes, scene) {
 }
 
 function renderSceneRailHtml() {
-  const origCnt = syncDraftOriginalCount();
   return `
     <div class="tt-th-scene-rail" id="thSceneRail" role="group" aria-label="段落切換">
       ${_draft.scenes.map((s, i) => `
@@ -549,8 +549,22 @@ function renderSceneRailHtml() {
       `).join("")}
       <button type="button" class="tt-th-scene-act" data-th-add-scene="1" data-tt-tip="th_add_scene" ${_draft.scenes.length >= THEATER_ECONOMY.maxScenes ? "disabled" : ""}>＋</button>
       <button type="button" class="tt-th-scene-act is-del" data-th-del-scene="1" data-tt-tip="th_del_scene" ${_draft.scenes.length <= 1 ? "disabled" : ""}>🗑</button>
-      <span class="tt-th-orig-pill" id="thOrigStarCount" data-tt-tip="th_orig_star" style="flex-shrink:0;">✨ ${origCnt}</span>
     </div>
+  `;
+}
+
+function renderHeadStudioHtml() {
+  const scene = curScene();
+  const displayCoach = scene.coachResult || parseSceneLocally(scene.text, { castIds: _draft.castIds, lang: _draft.lang, usedSample: scene.usedSample, grade: getEffectiveGrade() });
+  const origCnt = syncDraftOriginalCount();
+  return `
+    <input id="thScriptTitle" type="text" class="tt-th-title-input" maxlength="28" value="${esc(_draft.title)}" aria-label="故事標題" placeholder="故事標題…" data-tt-tip="th_title_input" />
+    <div class="tt-th-lang-group">
+      <button type="button" class="tt-th-chip ${_draft.lang === "zh" ? "active" : ""}" data-th-lang="zh" aria-pressed="${_draft.lang === "zh" ? "true" : "false"}" data-tt-tip="th_lang_zh">中</button>
+      <button type="button" class="tt-th-chip ${_draft.lang === "en" ? "active" : ""}" data-th-lang="en" aria-pressed="${_draft.lang === "en" ? "true" : "false"}" data-tt-tip="th_lang_en">EN</button>
+    </div>
+    <span class="tt-th-orig-pill" id="thOrigStarCount" data-tt-tip="th_orig_star" style="flex-shrink:0;">✨ ${origCnt}</span>
+    <span id="thTierBadge" class="${tierBadgeCls(displayCoach.performanceTier)}" data-tt-tip="th_tier">${tierBadgeText(displayCoach.performanceTier)}</span>
   `;
 }
 
@@ -710,13 +724,7 @@ function renderStudioTab() {
         <button type="button" class="tt-th-save-btn" id="btnThSaveDraft" data-th-save-draft="1" ${_saveBusy ? "disabled" : ""} data-tt-tip="th_save">${_saveBusy ? "⏳" : "💾 儲存"}</button>
       </div>
       <span class="tt-th-ctrl-sep" aria-hidden="true"></span>
-      <input id="thScriptTitle" type="text" class="tt-th-title-input" maxlength="28" value="${esc(_draft.title)}" aria-label="故事標題" placeholder="故事標題…" data-tt-tip="th_title_input" />
-      <div class="tt-th-lang-group">
-        <button type="button" class="tt-th-chip ${_draft.lang === "zh" ? "active" : ""}" data-th-lang="zh" aria-pressed="${_draft.lang === "zh" ? "true" : "false"}" data-tt-tip="th_lang_zh">中</button>
-        <button type="button" class="tt-th-chip ${_draft.lang === "en" ? "active" : ""}" data-th-lang="en" aria-pressed="${_draft.lang === "en" ? "true" : "false"}" data-tt-tip="th_lang_en">EN</button>
-      </div>
       ${renderSceneRailHtml()}
-      <span id="thTierBadge" class="${tierBadgeCls(displayCoach.performanceTier)}" data-tt-tip="th_tier">${tierBadgeText(displayCoach.performanceTier)}</span>
       <button type="button" class="tt-pill tt-btn tt-btn-sm tt-th-mute-btn" id="btnThMute" data-th-mute="1" aria-pressed="${muted ? "true" : "false"}" aria-label="音效" data-tt-tip="th_mute">${muted ? "🔇" : "🔊"}</button>
     </div>
     <div class="tt-th-studio-grid">
@@ -1513,9 +1521,14 @@ function render() {
   });
   const body = el.querySelector("#theaterBody");
   const foot = el.querySelector("#theaterFoot");
+  const headStudio = el.querySelector("#thHeadStudio");
   const isStudio = _activeTab === "studio";
   body.classList.toggle("is-studio", isStudio);
   if (foot) foot.classList.toggle("hidden", isStudio);
+  if (headStudio) {
+    headStudio.classList.toggle("hidden", !isStudio);
+    headStudio.innerHTML = isStudio ? renderHeadStudioHtml() : "";
+  }
   if (_activeTab === "showing") {
     body.innerHTML = renderShowingTab();
     if (_screening) {

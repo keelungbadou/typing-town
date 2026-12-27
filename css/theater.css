@@ -36,8 +36,16 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   background: linear-gradient(90deg, #6f2222 0%, #8f2d2c 50%, #6f2222 100%);
   color: #fff6e6; border-bottom: 3px solid #d9ab56; flex-shrink: 0;
 }
-.tt-th-title-wrap { display: flex; align-items: center; gap: 8px; order: 1; }
-.tt-th-title-wrap h2 { margin: 0; font-size: 1.15rem; font-weight: 900; letter-spacing: 0.04em; text-shadow: 0 2px 4px rgba(0,0,0,0.25); }
+.tt-th-title-wrap { display: flex; align-items: center; gap: 10px; order: 1; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
+.tt-th-head-studio { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.tt-th-head-studio.hidden { display: none !important; }
+.tt-th-head-studio .tt-th-title-input {
+  width: clamp(130px, 18vw, 220px); flex: 0 1 190px; height: 30px;
+  background: rgba(255,252,244,0.96); border: 1.5px solid rgba(235,198,122,0.75);
+}
+.tt-th-head-studio .tt-th-chip { background: rgba(45,14,14,0.38); border-color: rgba(255,232,176,0.45); color: #fcebd0; min-height: 26px; }
+.tt-th-head-studio .tt-th-chip.active { background: #fcf4e0; border-color: #f3ce7b; color: #6d2322; }
+.tt-th-title-wrap h2 { margin: 0; font-size: 1.15rem; font-weight: 900; letter-spacing: 0.04em; text-shadow: 0 2px 4px rgba(0,0,0,0.25); white-space: nowrap; }
 .tt-th-badge { font-size: 0.72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(235,198,122,0.22); border: 1px solid #ecc676; color: #ffe8b0; white-space: nowrap; }
 .tt-th-tabs { display: flex; gap: 6px; flex-wrap: wrap; order: 2; }
 .tt-th-tab {
@@ -444,10 +452,10 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 
 /* Control Bar (single crisp line!) */
 .tt-th-ctrl-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px;
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
   padding: 5px 8px; border-radius: 12px; min-height: 40px;
   background: rgba(255,250,238,0.94); border: 1.5px solid rgba(154,128,96,0.32);
-  flex-shrink: 0;
+  flex-shrink: 0; overflow-x: auto; scrollbar-width: none;
 }
 .tt-th-ctrl-bar::-webkit-scrollbar { display: none; }
 .tt-th-cta-primary {
