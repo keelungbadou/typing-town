@@ -18,6 +18,21 @@ import {
   evaluateDistrictGrid,
   computeArchitectHint,
 } from "./rule_evaluator.js";
+import { calcLevelFromXp } from "./typing_engine.js";
+
+// 自由順序開拓門檻：
+// 1) 開拓第 1 座知識城鎮（任選生態鎮／英語港／數學城）：主小鎮需經營到一定程度
+// 2) 開拓第 2、第 3 座知識城鎮（同樣任選）：已開拓的每一座分鎮都必須經營到一定程度（一次專心經營一個！）
+export const FIRST_DISTRICT_PLAZA_REQ = {
+  minLevel: 2,        // 主小鎮等級達 Lv.2（150 XP）
+  minRounds: 5,       // 完成至少 5 回合互動打字
+  minPlaced: 1,       // 主小鎮至少自建 1 間建築或擺設
+};
+export const NEXT_DISTRICT_MASTERY_REQ = {
+  minActiveBuildings: 4, // 每座已開分鎮至少正常運作 4 棟建築
+  minProsperity: 200,    // 每座已開分鎮繁榮度至少 200
+};
+export const EXPANSION_TICKET_COINS = [0, 220, 360]; // 第 1 座免費，第 2 座 220🪙，第 3 座 360🪙
 
 export const DAILY_BOOST_ROUNDS = 3;
 export const DAILY_BOOST_MULT = 2;
@@ -244,8 +259,11 @@ export function ensureTownEngineDefaults(p) {
   if (!te.activeDistrictId || !DISTRICT_ORDER.includes(te.activeDistrictId)) {
     te.activeDistrictId = "science_ecosystem_v1";
   }
-  if (!Array.isArray(te.unlockedDistricts) || !te.unlockedDistricts.length) {
-    te.unlockedDistricts = ["science_ecosystem_v1"];
+  if (!Array.isArray(te.unlockedDistricts)) {
+    // 向後相容：只有已實際在生態鎮蓋過建築的舊帳號才保留生態鎮；新玩家可自由挑選第一座分鎮！
+    const ecoPlaced = te.districts?.science_ecosystem_v1?.placed;
+    const hasEcoBld = Boolean(ecoPlaced && Object.keys(ecoPlaced).length > 0);
+    te.unlockedDistricts = hasEcoBld ? ["science_ecosystem_v1"] : [];
   }
   const isAdmin = p.role === "admin";
   if (isAdmin) {
@@ -1443,7 +1461,58 @@ export function computeEncyclopediaStats(p) {
 }
 
 /**
- * 世界地圖：解鎖並切換主題分鎮（共享金幣、紙娃娃、稱號、圖鑑與等級，絕不洗掉重來！）
+ * 計算玩家能否自由開拓「下一座」知識城鎮（不限順序，但須先經營好主鎮／已開拓分鎮！）
+ */
+export function getNextExpansionGate(p) {
+  const te = ensureTownEngineDefaults(p);
+  const isAdmin = p?.role === "admin";
+  const unlockedList = Array.isArray(te?.unlockedDistricts) ? te.unlockedDistricts.filter((id) => DISTRICT_ORDER.includes(id)) : [];
+  const stageIdx = unlockedList.length; // 0=準備開第 1 座, 1=第 2 座, 2=第 3 座
+  const coinsHave = Math.max(0, Math.floor(Number(p?.coins || 0)));
+  const reqCoins = EXPANSION_TICKET_COINS[Math.min(stageIdx, EXPANSION_TICKET_COINS.length - 1)] ?? 360;
+
+  if (stageIdx === 0) {
+    const level = calcLevelFromXp(p?.xp || 0).level;
+    const rounds = Math.max(0, Math.floor(Number(p?.totalRounds || 0)));
+    const added = Array.isArray(p?.sceneEdits?.added) ? p.sceneEdits.added : [];
+    const plazaPlaced = added.filter((a) => a && !a.adminOnly).length;
+    const reqs = [
+      { key: "level", label: "主鎮等級", cur: level, need: FIRST_DISTRICT_PLAZA_REQ.minLevel, unit: "Lv.", done: level >= FIRST_DISTRICT_PLAZA_REQ.minLevel },
+      { key: "rounds", label: "互動回合", cur: rounds, need: FIRST_DISTRICT_PLAZA_REQ.minRounds, unit: "回", done: rounds >= FIRST_DISTRICT_PLAZA_REQ.minRounds },
+      { key: "placed", label: "主鎮建設", cur: plazaPlaced, need: FIRST_DISTRICT_PLAZA_REQ.minPlaced, unit: "件", done: plazaPlaced >= FIRST_DISTRICT_PLAZA_REQ.minPlaced },
+    ];
+    const ok = isAdmin || (reqs.every((r) => r.done) && coinsHave >= reqCoins);
+    return { mode: "plaza", stageIdx, reqCoins, coinsHave, reqs, townChecks: [], ok, isAdmin };
+  }
+
+  const townChecks = unlockedList.map((did) => {
+    const d = getDistrictExact(did);
+    const ds = te.districts?.[did] || (d ? createDistrictState(d) : null);
+    const ev = (d && ds) ? evaluateDistrictGrid(d, ds.placed, ds.unlockedCells) : null;
+    const activeCount = ev?.activeCount || 0;
+    const prosperity = ev?.totalProsperity || 0;
+    const doneBld = activeCount >= NEXT_DISTRICT_MASTERY_REQ.minActiveBuildings;
+    const doneProsp = prosperity >= NEXT_DISTRICT_MASTERY_REQ.minProsperity;
+    return {
+      districtId: did,
+      districtName: d?.districtName || did,
+      activeCount,
+      needActive: NEXT_DISTRICT_MASTERY_REQ.minActiveBuildings,
+      prosperity,
+      needProsperity: NEXT_DISTRICT_MASTERY_REQ.minProsperity,
+      done: doneBld && doneProsp,
+      doneBld,
+      doneProsp,
+    };
+  });
+  const ok = isAdmin || (townChecks.every((c) => c.done) && coinsHave >= reqCoins);
+  return { mode: "mastery", stageIdx, reqCoins, coinsHave, reqs: [], townChecks, ok, isAdmin };
+}
+
+/**
+ * 世界地圖：自由順序解鎖並切換主題分鎮（共享金幣、紙娃娃、稱號、圖鑑與等級，絕不洗掉重來！）
+ * - 第 1 座分鎮：主小鎮達標即可從三座中任選其一（免費！）
+ * - 第 2、3 座分鎮：目前所有已開拓分鎮皆須經營達標，且支付開拓船票金幣
  */
 export function unlockOrSwitchDistrict(p, targetDistrictId) {
   const te = ensureTownEngineDefaults(p);
@@ -1454,23 +1523,29 @@ export function unlockOrSwitchDistrict(p, targetDistrictId) {
     if (!te.districts[targetDistrictId]) te.districts[targetDistrictId] = createDistrictState(target);
     return { ok: true, switched: true, district: target };
   }
-  const req = target.unlockRequirement || { coins: 0, prevDistrictProsperity: 0 };
-  const empireProsperity = getTotalEmpireProsperity(p);
+  const gate = getNextExpansionGate(p);
   const isAdmin = p.role === "admin";
   if (!isAdmin) {
-    const orderIdx = DISTRICT_ORDER.indexOf(targetDistrictId);
-    const prevId = orderIdx > 0 ? DISTRICT_ORDER[orderIdx - 1] : "";
-    if (prevId && !te.unlockedDistricts.includes(prevId)) {
-      const prevDist = getDistrictExact(prevId);
-      return { ok: false, error: `請先開拓「${prevDist?.districtName || prevId}」再來挑戰「${target.districtName}」喔！` };
+    if (gate.mode === "plaza") {
+      const missing = gate.reqs.filter((r) => !r.done).map((r) => `${r.label} ${r.cur}/${r.need}`);
+      if (missing.length) {
+        return { ok: false, error: `請先經營主小鎮再來開拓第一座知識城鎮（尚差：${missing.join("、")}）！` };
+      }
+    } else {
+      const unready = gate.townChecks.filter((c) => !c.done).map((c) => {
+        const parts = [];
+        if (!c.doneBld) parts.push(`運作建築 ${c.activeCount}/${c.needActive}`);
+        if (!c.doneProsp) parts.push(`繁榮度 ${c.prosperity}/${c.needProsperity}`);
+        return `「${c.districtName}」(${parts.join("、")})`;
+      });
+      if (unready.length) {
+        return { ok: false, error: `一次專心經營一個！請先讓 ${unready.join("、")} 達標後再開拓下一座！` };
+      }
     }
-    if (empireProsperity < Number(req.prevDistrictProsperity || 0)) {
-      return { ok: false, error: `總繁榮度需達 ${req.prevDistrictProsperity} 才能開拓「${target.districtName}」（目前 ${empireProsperity}）！` };
+    if ((p.coins || 0) < gate.reqCoins) {
+      return { ok: false, error: `開拓船票／鐵路費需要 ${gate.reqCoins} 🪙（目前 ${p.coins || 0} 🪙）！` };
     }
-    if ((p.coins || 0) < Number(req.coins || 0)) {
-      return { ok: false, error: `開拓船票／鐵路費需要 ${req.coins} 🪙（目前 ${p.coins || 0} 🪙）！` };
-    }
-    p.coins -= Number(req.coins || 0);
+    p.coins -= gate.reqCoins;
   }
   te.unlockedDistricts.push(targetDistrictId);
   te.districts[targetDistrictId] = createDistrictState(target);
@@ -1524,35 +1599,27 @@ export function claimArenaQuizReward(p) {
  */
 export function getWorldDistrictCards(p) {
   const te = ensureTownEngineDefaults(p);
-  const empireProsperity = getTotalEmpireProsperity(p);
-  const coins = Math.max(0, Math.floor(Number(p?.coins || 0)));
-  const isAdmin = p?.role === "admin";
+  const gate = getNextExpansionGate(p);
   return getAllDistricts().map((d) => {
     const unlocked = te.unlockedDistricts.includes(d.districtId);
     const active = te.activeDistrictId === d.districtId;
     const ds = te.districts?.[d.districtId];
     const ev = (unlocked && ds) ? evaluateDistrictGrid(d, ds.placed, ds.unlockedCells) : null;
-    const req = d.unlockRequirement || { coins: 0, prevDistrictProsperity: 0 };
-    const prospNeed = Number(req.prevDistrictProsperity || 0);
-    const coinsNeed = Number(req.coins || 0);
-    const orderIdx = DISTRICT_ORDER.indexOf(d.districtId);
-    const prevId = orderIdx > 0 ? DISTRICT_ORDER[orderIdx - 1] : "";
-    const prevLocked = Boolean(prevId && !isAdmin && !te.unlockedDistricts.includes(prevId));
-    const prevLockedName = prevLocked ? (getDistrictExact(prevId)?.districtName || prevId) : "";
-    const canUnlock = !unlocked && (isAdmin || (!prevLocked && empireProsperity >= prospNeed && coins >= coinsNeed));
+    const canUnlock = !unlocked && gate.ok;
     return {
       district: d,
       unlocked,
       active,
-      prevLockedName,
+      prevLockedName: "",
       prosperity: ev?.totalProsperity || 0,
       coinsPerCycle: ev?.totalCoinsPerCycle || 0,
       activeBuildings: ev?.activeCount || 0,
       inactiveBuildings: ev?.inactiveCount || 0,
       unlockedLand: ds ? Object.keys(ds.unlockedCells || {}).length : 0,
       totalLand: getGridDims(d).total,
-      reqProsperity: prospNeed,
-      reqCoins: coinsNeed,
+      reqProsperity: gate.mode === "mastery" ? NEXT_DISTRICT_MASTERY_REQ.minProsperity : 0,
+      reqCoins: gate.reqCoins,
+      gate,
       canUnlock,
     };
   });
@@ -1575,8 +1642,9 @@ export function getWorldSwitchTargets(p, currentView = "plaza", { readOnly = fal
   const unlockedSet = new Set(
     isAdmin
       ? DISTRICT_ORDER
-      : (Array.isArray(te?.unlockedDistricts) && te.unlockedDistricts.length ? te.unlockedDistricts : ["science_ecosystem_v1"])
+      : (Array.isArray(te?.unlockedDistricts) ? te.unlockedDistricts : [])
   );
+  const gate = readOnly ? null : getNextExpansionGate(p);
 
   const stops = [
     {
@@ -1595,7 +1663,11 @@ export function getWorldSwitchTargets(p, currentView = "plaza", { readOnly = fal
     const isUnl = isAdmin || unlockedSet.has(did);
     // 參訪同學時只列出同學已開拓的分鎮（避免看到鎖定牌卻無法替同學購票）
     if (readOnly && !isUnl) continue;
-    const req = dist.unlockRequirement || { coins: 0, prevDistrictProsperity: 0 };
+    const reqText = isUnl
+      ? ""
+      : (gate?.ok
+          ? (gate.reqCoins > 0 ? `可開拓（${gate.reqCoins} 🪙）` : "可免費開拓！")
+          : (gate?.mode === "plaza" ? "先經營主鎮至達標" : "先讓已開分鎮達標"));
     stops.push({
       viewId: did,
       name: dist.districtName,
@@ -1604,7 +1676,7 @@ export function getWorldSwitchTargets(p, currentView = "plaza", { readOnly = fal
       themeColor: dist.themeColor || "#2d765a",
       sprite: dist.emblemSprite || "",
       unlocked: isUnl,
-      reqText: isUnl ? "" : `需繁榮 ${req.prevDistrictProsperity || 0}・${req.coins || 0} 🪙`,
+      reqText,
     });
   }
 

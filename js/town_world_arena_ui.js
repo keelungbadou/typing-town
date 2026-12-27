@@ -185,9 +185,9 @@ export function renderWorldMapTab(p, te) {
     const wonders = (d.buildings || []).filter((b) => Number(b.tier) === 3);
     const wonderTxt = wonders.map((w) => w.name).join("、") || "終極奇觀";
 
-    const prospPct = item.reqProsperity > 0 ? Math.min(100, Math.round((empireProsperity / item.reqProsperity) * 100)) : 100;
-    const coinsHave = Math.max(0, Math.floor(Number(p?.coins || 0)));
-    const coinsPct = item.reqCoins > 0 ? Math.min(100, Math.round((coinsHave / item.reqCoins) * 100)) : 100;
+    const gate = item.gate || { mode: "plaza", reqCoins: item.reqCoins || 0, coinsHave: Math.max(0, Math.floor(Number(p?.coins || 0))), reqs: [], townChecks: [] };
+    const coinsHave = gate.coinsHave;
+    const coinsPct = gate.reqCoins > 0 ? Math.min(100, Math.round((coinsHave / gate.reqCoins) * 100)) : 100;
 
     const dTip = setDynamicRichTip(`wm_dist_${d.districtId}`, {
       icon: "🗺️",
@@ -201,14 +201,60 @@ export function renderWorldMapTab(p, te) {
 
     let actionHtml = "";
     if (!item.unlocked && item.canUnlock) {
-      actionHtml = `<div class="tt-wm-actions"><button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚢 ${isAdmin ? "管理員免費開拓" : `購票開拓（${item.reqCoins} 🪙）`}</button></div>`;
+      const btnText = isAdmin
+        ? "管理員免費開拓"
+        : (gate.reqCoins > 0 ? `開拓本鎮（${gate.reqCoins} 🪙）` : "免費開拓（任選第一座）");
+      actionHtml = `<div class="tt-wm-actions"><button type="button" class="tt-btn tt-btn-primary tt-wm-btn" data-tp-world-go="${esc(d.districtId)}">🚢 ${btnText}</button></div>`;
     } else if (!item.unlocked) {
-      const lacks = [];
-      if (item.prevLockedName) lacks.push(`先開拓「${item.prevLockedName}」`);
-      if (empireProsperity < item.reqProsperity) lacks.push(`繁榮差 ${item.reqProsperity - empireProsperity}`);
-      if (coinsHave < item.reqCoins) lacks.push(`金幣差 ${item.reqCoins - coinsHave}🪙`);
-      actionHtml = `<div class="tt-wm-actions"><button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" disabled>🔒 ${esc(lacks.join("・") || "尚未達標")}</button></div>`;
+      let lackTxt = "尚未達標";
+      if (gate.mode === "plaza") {
+        const miss = (gate.reqs || []).filter((r) => !r.done).map((r) => `${r.label} ${r.cur}/${r.need}`);
+        lackTxt = miss.length ? `先經營主鎮（${miss.join("・")}）` : (coinsHave < gate.reqCoins ? `金幣差 ${gate.reqCoins - coinsHave}🪙` : "尚未達標");
+      } else {
+        const unready = (gate.townChecks || []).find((c) => !c.done);
+        if (unready) {
+          const ps = [];
+          if (!unready.doneBld) ps.push(`建築 ${unready.activeCount}/${unready.needActive}`);
+          if (!unready.doneProsp) ps.push(`繁榮 ${unready.prosperity}/${unready.needProsperity}`);
+          lackTxt = `先完成「${unready.districtName}」（${ps.join("・")}）`;
+        } else if (coinsHave < gate.reqCoins) {
+          lackTxt = `船票差 ${gate.reqCoins - coinsHave}🪙`;
+        }
+      }
+      actionHtml = `<div class="tt-wm-actions"><button type="button" class="tt-btn tt-btn-ghost tt-wm-btn" disabled>🔒 ${esc(lackTxt)}</button></div>`;
     }
+
+    const reqRowsHtml = (() => {
+      if (gate.mode === "plaza") {
+        return (gate.reqs || []).map((r) => {
+          const pct = r.need > 0 ? Math.min(100, Math.round((r.cur / r.need) * 100)) : 100;
+          return `
+            <div class="tt-wm-req-row">
+              <span>${r.done ? "✅" : "⏳"} ${esc(r.label)}（${r.cur}/${r.need}${esc(r.unit === "Lv." ? "" : r.unit)}）</span>
+              <div class="tt-wm-bar" role="progressbar" aria-label="${esc(r.label)}進度" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+            </div>`;
+        }).join("");
+      }
+      const townRows = (gate.townChecks || []).map((c) => {
+        const bPct = Math.min(100, Math.round((c.activeCount / c.needActive) * 100));
+        const pPct = Math.min(100, Math.round((c.prosperity / c.needProsperity) * 100));
+        return `
+          <div class="tt-wm-req-row">
+            <span>${c.doneBld ? "✅" : "⏳"} ${esc(c.districtName)}運作建築（${c.activeCount}/${c.needActive}）</span>
+            <div class="tt-wm-bar" role="progressbar" aria-valuenow="${bPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${bPct}%"></i></div>
+          </div>
+          <div class="tt-wm-req-row">
+            <span>${c.doneProsp ? "✅" : "⏳"} ${esc(c.districtName)}繁榮度（${c.prosperity}/${c.needProsperity}）</span>
+            <div class="tt-wm-bar" role="progressbar" aria-valuenow="${pPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pPct}%"></i></div>
+          </div>`;
+      }).join("");
+      const ticketRow = gate.reqCoins > 0 ? `
+        <div class="tt-wm-req-row">
+          <span>${coinsHave >= gate.reqCoins ? "✅" : "🪙"} 船票（${coinsHave}/${gate.reqCoins}）</span>
+          <div class="tt-wm-bar" role="progressbar" aria-label="船票金幣進度" aria-valuenow="${coinsPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${coinsPct}%"></i></div>
+        </div>` : "";
+      return townRows + ticketRow;
+    })();
 
     const cardClickAttrs = item.unlocked
       ? `data-tp-walk-3d="${esc(d.districtId)}" role="button" tabindex="0"`
@@ -223,7 +269,7 @@ export function renderWorldMapTab(p, te) {
           <div class="tt-wm-card-head">
             <div class="tt-wm-title-row">
               <h4 class="tt-sec-head-left">${esc(d.districtName)}</h4>
-              <span class="tt-badge ${item.active ? "is-ok" : (item.unlocked ? "is-ok" : "is-warn")}">${item.active ? "📍 目前所在" : (item.unlocked ? "✅ 已開拓" : "🔒 未開拓")}</span>
+              <span class="tt-badge ${item.active ? "is-ok" : (item.unlocked ? "is-ok" : "is-warn")}">${item.active ? "📍 目前所在" : (item.unlocked ? "✅ 已開拓" : (item.canUnlock ? "✨ 可自由開拓" : "🔒 尚未達標"))}</span>
             </div>
             <div class="tt-wm-rule-pill">${esc(ruleMeta.badge)}</div>
           </div>
@@ -238,14 +284,7 @@ export function renderWorldMapTab(p, te) {
           </div>
         ` : `
           <div class="tt-wm-reqs">
-            <div class="tt-wm-req-row">
-              <span>⭐ 繁榮（${empireProsperity}/${item.reqProsperity}）</span>
-              <div class="tt-wm-bar" role="progressbar" aria-label="繁榮度開拓進度" aria-valuenow="${prospPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${prospPct}%"></i></div>
-            </div>
-            <div class="tt-wm-req-row">
-              <span>🪙 船票（${coinsHave}/${item.reqCoins}）</span>
-              <div class="tt-wm-bar" role="progressbar" aria-label="船票金幣進度" aria-valuenow="${coinsPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${coinsPct}%"></i></div>
-            </div>
+            ${reqRowsHtml}
           </div>
         `}
 
