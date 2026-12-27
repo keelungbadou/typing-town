@@ -127,7 +127,7 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
       adaptedNotes: [],
       stageFeedback: lang === "en"
         ? "Write 1–2 short English sentences about what happens in this scene!"
-        : "先寫下這一幕發生了什麼事吧！就算只有幾個詞，也能先彩排看看喔。",
+        : "先寫下這一段發生了什麼事吧！就算只有幾個詞，也能先彩排看看喔。",
       guidedPrompts: lang === "en"
         ? ["Who is on stage?", "What is the character doing or saying?"]
         : ["誰登場了？", "他做了什麼動作或說了什麼話？"],

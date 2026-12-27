@@ -129,10 +129,10 @@ function computeReputationScore(script) {
 
 function validateAndSanitizeScenes(rawScenes, { castIds, lang }) {
   if (!Array.isArray(rawScenes) || !rawScenes.length) {
-    return { error: "劇本至少需要 1 幕內容。" };
+    return { error: "故事至少需要 1 段內容。" };
   }
   if (rawScenes.length > THEATER_ECONOMY.maxScenes) {
-    return { error: `劇本最多 ${THEATER_ECONOMY.maxScenes} 幕。` };
+    return { error: `故事最多 ${THEATER_ECONOMY.maxScenes} 段。` };
   }
   const out = [];
   const rhetoricCounts = {};
@@ -141,7 +141,7 @@ function validateAndSanitizeScenes(rawScenes, { castIds, lang }) {
     if (!sc || typeof sc !== "object") continue;
     const text = cleanText(sc.text, 260);
     if (text && containsProfanity(text)) {
-      return { error: `第 ${i + 1} 幕含有不雅字眼，請修改後再儲存！` };
+      return { error: `第 ${i + 1} 段含有不雅字眼，請修改後再儲存！` };
     }
     const usedSample = Boolean(sc.usedSample);
     const localEval = parseSceneLocally(text, { castIds, lang, usedSample });
@@ -187,7 +187,7 @@ function validateAndSanitizeScenes(rawScenes, { castIds, lang }) {
       updatedAt: Date.now(),
     });
   }
-  if (!out.length) return { error: "劇本至少需要 1 幕有效內容。" };
+  if (!out.length) return { error: "故事至少需要 1 段有效內容。" };
   const tiers = out.map((s) => s.tier);
   const avgTier = Number((tiers.reduce((a, b) => a + b, 0) / tiers.length).toFixed(2));
   const originalStars = out.filter((s) => !s.usedSample && s.tier >= 2).length;
@@ -202,7 +202,7 @@ function checkPublishQuality(script) {
   const scenes = Array.isArray(script?.scenes) ? script.scenes.filter(Boolean) : [];
   if (scenes.length < THEATER_ECONOMY.minScenesToPublish) {
     const need = THEATER_ECONOMY.minScenesToPublish - scenes.length;
-    return { ok: false, error: "MIN_SCENES", message: `再補寫 ${need} 幕就能拉開紅幕公演囉！（目前 ${scenes.length} / ${THEATER_ECONOMY.minScenesToPublish} 幕）` };
+    return { ok: false, error: "MIN_SCENES", message: `再補寫 ${need} 段就能拉開紅幕公演囉！（目前 ${scenes.length} / ${THEATER_ECONOMY.minScenesToPublish} 段）` };
   }
   const isEn = script?.lang === "en";
   const normSet = new Set();
@@ -210,15 +210,15 @@ function checkPublishQuality(script) {
     const txt = String(scenes[i]?.text || "").trim();
     if (isEn) {
       const words = txt.split(/\s+/).filter(Boolean).length;
-      if (words < 4) return { ok: false, error: "SCENE_TOO_SHORT", message: `第 ${i + 1} 幕有點太短囉，試著寫滿至少 4 個英文單字！` };
+      if (words < 4) return { ok: false, error: "SCENE_TOO_SHORT", message: `第 ${i + 1} 段有點太短囉，試著寫滿至少 4 個英文單字！` };
     } else {
       const chars = txt.replace(/\s+/g, "").length;
-      if (chars < 8) return { ok: false, error: "SCENE_TOO_SHORT", message: `第 ${i + 1} 幕有點太短囉，試著寫滿至少 8 個字讓紙偶演得更生動！` };
+      if (chars < 8) return { ok: false, error: "SCENE_TOO_SHORT", message: `第 ${i + 1} 段有點太短囉，試著寫滿至少 8 個字讓紙偶演得更生動！` };
     }
     normSet.add(txt.replace(/[\s\p{P}\p{S}]/gu, "").toLowerCase());
   }
   if (normSet.size < THEATER_ECONOMY.minScenesToPublish) {
-    return { ok: false, error: "DUPLICATE_SCENES", message: "有兩幕以上的內容一模一樣喔！試著加上不同的劇情發展吧！" };
+    return { ok: false, error: "DUPLICATE_SCENES", message: "有兩段以上的內容一模一樣喔！試著加上不同的情節發展吧！" };
   }
   if (Number(script?.avgTier || 1) < THEATER_ECONOMY.minPublishAvgTier) {
     return { ok: false, error: "MIN_TIER", message: "還差一點點就達到 🥈 生動演出！先回編劇室請 AI 導演幫忙加點動作或表情吧！" };

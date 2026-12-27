@@ -270,8 +270,8 @@ export default async function handler(req, res) {
   ].join("\n");
 
   const userPayload = safeThemeNote
-    ? `【教師主題參考資料】${safeThemeNote}\n【學生本幕文字資料】「${text}」`
-    : `【學生本幕文字資料】「${text}」`;
+    ? `【教師主題參考資料】${safeThemeNote}\n【學生本段文字資料】「${text}」`
+    : `【學生本段文字資料】「${text}」`;
 
   const messages = [
     { role: "system", content: systemPrompt },

@@ -1006,7 +1006,7 @@ export function createTheaterStage(hostEl, {
       onSceneChange?.(idxNow, sc);
       _scriptIdx += 1;
       playScene(sc, {
-        caption: `第 ${idxNow + 1}/${_scriptQueue.length} 幕`,
+        caption: `第 ${idxNow + 1}/${_scriptQueue.length} 段`,
         fromScript: true,
         onComplete: () => {
           if (_scriptIdx < _scriptQueue.length) {

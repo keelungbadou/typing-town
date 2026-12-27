@@ -233,8 +233,8 @@ function toggleDemoMenu(anchorBtn) {
           _sampleOpen = false;
           _activeTab = "studio";
           _statusText = isStarter
-            ? `✍️ ${demo.starterHint || "開頭已經鋪好笑點，在第 2 幕自由接寫爆笑結局吧！"}`
-            : `👀 已另存為練習草稿「${_draft.title}」，可點各幕分鏡學習節奏！`;
+            ? `✍️ ${demo.starterHint || "開頭已經鋪好笑點，在第 2 段自由接寫爆笑結局吧！"}`
+            : `👀 已另存為練習草稿「${_draft.title}」，可點各段落學習起承轉合！`;
           render();
         }
       }
@@ -255,7 +255,7 @@ function toggleDemoMenu(anchorBtn) {
     <div class="tt-th-demo-row">
       <div class="tt-th-demo-info">
         <strong>${d.lang === "en" ? "🇬🇧 " : ""}${esc(d.title)}</strong>
-        <small>${esc(d.authorName || "")} · ${d.scenes.length} 幕 · ${isStarter ? "保留第 2 幕原創星" : "完整示範"}</small>
+        <small>${esc(d.authorName || "")} · ${d.scenes.length} 段 · ${isStarter ? "保留第 2 段原創星" : "完整示範"}</small>
       </div>
       <div class="tt-th-demo-acts">
         <button type="button" data-th-demo-play="${esc(d.id)}">▶ 播放</button>
@@ -299,12 +299,12 @@ function ensureTheaterRichTips() {
   registerRichTip("th_coach_play", {
     icon: "✨", title: "指導彩排", badge: "核心按鈕",
     sections: [
-      { label: "按下後會做什麼", items: ["閱讀你寫的句子，幫角色編排動作與對白", "立刻拉開紅幕，把整幕演出給你看！"] },
+      { label: "按下後會做什麼", items: ["閱讀你寫的故事，自動幫角色編排動作與對白", "立刻拉開紅幕，把整段故事演出給你看！"] },
       { label: "留意重點", tone: "warn", items: ["改寫文字後按鈕會出現橘點「待更新」，記得再按一次重新排戲！"] },
     ],
   });
-  registerRichTip("th_play_cur", { icon: "▶", title: "預演本幕", sections: [{ label: "說明", text: "直接重播目前這一幕已排好的動作與對白，不重新花時間指導。" }] });
-  registerRichTip("th_play_all", { icon: "🎬", title: "連播全劇", sections: [{ label: "說明", text: "從第 1 幕一口氣連播到最後一幕，檢查整齣戲的節奏與笑點！" }] });
+  registerRichTip("th_play_cur", { icon: "▶", title: "預演本段", sections: [{ label: "說明", text: "直接重播目前這一段已排好的動作與對白，不重新花時間指導。" }] });
+  registerRichTip("th_play_all", { icon: "🎬", title: "連播全文", sections: [{ label: "說明", text: "從第 1 段一口氣連播到最後一段，檢查整篇故事的節奏與笑點！" }] });
   registerRichTip("th_play_demo", {
     icon: "🌟", title: "挑選示範／接寫劇本", badge: "7 部範例",
     sections: [
@@ -324,7 +324,7 @@ function ensureTheaterRichTips() {
   registerRichTip("th_orig_star", {
     icon: "✨", title: "原創星", badge: "售票加成",
     sections: [
-      { label: "獲得條件", tone: "ok", items: ["本幕「沒看過示範句」", "且演出等級達到 🥈 生動演出 或 🥇 大師聚光"] },
+      { label: "獲得條件", tone: "ok", items: ["本段「沒看過示範句」", "且演出等級達到 🥈 生動演出 或 🥇 大師聚光"] },
       { label: "留意重點", tone: "gold", items: ["有原創星的劇本在「熱映」上架後，才可以設定金幣門票喔！"] },
     ],
   });
@@ -333,13 +333,13 @@ function ensureTheaterRichTips() {
     icon: "👀", title: "看一句示範",
     sections: [
       { label: "說明", text: "卡關時可以偷看一句改寫示範找靈感。" },
-      { label: "留意重點", tone: "warn", items: ["參考示範不會扣分，但「這一幕」將不會計入 ✨ 原創星喔！"] },
+      { label: "留意重點", tone: "warn", items: ["參考示範不會扣分，但「這一段」將不會計入 ✨ 原創星喔！"] },
     ],
   });
-  registerRichTip("th_add_scene", { icon: "＋", title: "新增一幕", sections: [{ label: "說明", text: `最多可建立 ${THEATER_ECONOMY.maxScenes} 幕，建議起、承、轉、合分開寫更有節奏！` }] });
-  registerRichTip("th_del_scene", { icon: "🗑", title: "刪除此幕", sections: [{ label: "留意重點", tone: "warn", text: "至少會保留 1 幕，刪除前請確認文字是否還需要。" }] });
+  registerRichTip("th_add_scene", { icon: "＋", title: "新增一段", sections: [{ label: "說明", text: `最多可寫 ${THEATER_ECONOMY.maxScenes} 段（一段就是一幕），建議依起、承、轉、合分段更有條理！` }] });
+  registerRichTip("th_del_scene", { icon: "🗑", title: "刪除此段", sections: [{ label: "留意重點", tone: "warn", text: "至少會保留 1 段，刪除前請確認文字是否還需要。" }] });
   registerRichTip("th_live_meta", {
-    icon: "📊", title: "本幕偵測統計",
+    icon: "📊", title: "本段偵測統計",
     sections: [{ label: "圖示意思", items: ["🎬 動作指令拍數", "✨ 修辭法數量", "🧩 核心句型數量"] }],
   });
   registerRichTip("th_lang_zh", { icon: "中", title: "中文劇本", sections: [{ label: "說明", text: "偵測中文修辭法（譬喻、擬人、誇飾…）與核心句型。" }] });
@@ -349,7 +349,7 @@ function ensureTheaterRichTips() {
     sections: [{ label: "小撇步", items: ["點擊道具放到舞台（最多 8 件）", "點選舞台上的道具會浮出工具列：縮小／放大、左右翻轉、移到角色前後、移除", "直接左右拖曳即可調整位置！"] }],
   });
   registerRichTip("th_tier", {
-    icon: "🏅", title: "本幕演出等級",
+    icon: "🏅", title: "本段演出等級",
     sections: [{ label: "三種等級", items: ["🥉 初稿彩排：有基本角色／對話就能演", "🥈 生動演出：語句通順＋動作或修辭", "🥇 大師聚光：多種修辭＋句型，全場灑紙花！"] }],
   });
   registerRichTip("th_title_input", { icon: "📝", title: "劇本標題", sections: [{ label: "說明", text: "最多 28 字，取個好笑又吸睛的名稱會吸引更多同學買票看戲！" }] });
@@ -513,10 +513,10 @@ function renderCoachPanelHtml(coachRes, scene) {
 function renderSceneRailHtml() {
   const origCnt = syncDraftOriginalCount();
   return `
-    <div class="tt-th-scene-rail" id="thSceneRail" role="group" aria-label="幕次切換">
+    <div class="tt-th-scene-rail" id="thSceneRail" role="group" aria-label="段落切換">
       ${_draft.scenes.map((s, i) => `
         <button type="button" class="tt-th-scene-pill ${i === _activeSceneIdx ? "active" : ""}" data-th-scene="${i}" aria-current="${i === _activeSceneIdx ? "step" : "false"}">
-          ${i + 1}幕${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}
+          ${i + 1}段${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}
         </button>
       `).join("")}
       <button type="button" class="tt-th-scene-act" data-th-add-scene="1" data-tt-tip="th_add_scene" ${_draft.scenes.length >= THEATER_ECONOMY.maxScenes ? "disabled" : ""}>＋</button>
@@ -536,7 +536,7 @@ function updateSceneRailInPlace() {
     const isAct = i === _activeSceneIdx;
     btn.classList.toggle("active", isAct);
     btn.setAttribute("aria-current", isAct ? "step" : "false");
-    btn.textContent = `${i + 1}幕${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}`;
+    btn.textContent = `${i + 1}段${tierEmoji(s.tier || 1)}${!s.usedSample && (s.tier || 1) >= 2 ? "✨" : ""}`;
   });
 }
 
@@ -706,7 +706,7 @@ function renderStudioTab() {
           </div>
         </div>
         <div class="tt-th-dock-pane ${_leftTab === "script" ? "" : "hidden"}" data-th-left-pane="script">
-          <textarea id="thSceneInput" class="tt-th-textarea" aria-label="第 ${_activeSceneIdx + 1} 幕劇本" placeholder="${_draft.lang === "en"
+          <textarea id="thSceneInput" class="tt-th-textarea" aria-label="第 ${_activeSceneIdx + 1} 段故事" placeholder="${_draft.lang === "en"
             ? "Dr. Bear waves happily, \"Hello!\""
             : "例：吉古拉蹦跳進場，笑著說：「早安！」"}">${esc(scene.text)}</textarea>
         </div>
@@ -758,7 +758,7 @@ function renderScreeningView() {
         <strong style="color:#5a2220;font-size:1rem;">🎬 ${esc(sc.title)}</strong>
         ${sc.featured ? `<span class="tt-th-tier-pill is-feat">🌟 老師精選</span>` : ""}
         <span class="${tierBadgeCls(Math.floor(sc.avgTier || 1))}">${tierBadgeText(Math.floor(sc.avgTier || 1))}</span>
-        <span class="tt-th-small-muted">編劇：${esc(sc.authorName || "匿名")} · 共 ${(sc.scenes || []).length} 幕</span>
+        <span class="tt-th-small-muted">編劇：${esc(sc.authorName || "匿名")} · 共 ${(sc.scenes || []).length} 段</span>
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-th-replay-screen="1">↻ 重播全劇</button>
@@ -862,7 +862,7 @@ function renderShowingTab() {
               </div>
               <div class="tt-th-poster-top">
                 <span class="${tierBadgeCls(Math.floor(sc.avgTier || 1))}">${tierBadgeText(Math.floor(sc.avgTier || 1))}</span>
-                <span class="tt-th-small-muted">${sc.lang === "en" ? "🇬🇧 EN" : "🇹🇼 中"} · ${Number(sc.sceneCount || sc.scenes?.length || 1)} 幕</span>
+                <span class="tt-th-small-muted">${sc.lang === "en" ? "🇬🇧 EN" : "🇹🇼 中"} · ${Number(sc.sceneCount || sc.scenes?.length || 1)} 段</span>
               </div>
               <h3>${esc(sc.title)}</h3>
               <div class="tt-th-meta">
@@ -907,7 +907,7 @@ function renderMineTab() {
           <div class="tt-th-assign-card">
             <div>
               <strong>${esc(a.title || "主題劇本任務")}</strong>
-              <div class="tt-th-small-muted">${esc(a.promptDesc || "")} · ${a.lang === "en" ? "英文" : "中文"}${Number(a.minScenes) > 0 ? ` · 至少 ${Number(a.minScenes)} 幕` : ""}${a.dueDate ? ` · 截止 ${esc(a.dueDate)}` : ""}</div>
+              <div class="tt-th-small-muted">${esc(a.promptDesc || "")} · ${a.lang === "en" ? "英文" : "中文"}${Number(a.minScenes) > 0 ? ` · 至少 ${Number(a.minScenes)} 段` : ""}${a.dueDate ? ` · 截止 ${esc(a.dueDate)}` : ""}</div>
               ${Array.isArray(a.requiredPatterns) && a.requiredPatterns.length ? `
                 <div class="tt-th-vocab-row" style="margin-top:4px;">
                   <span class="tt-th-small-muted">挑戰技巧：</span>
@@ -928,7 +928,7 @@ function renderMineTab() {
       <div class="tt-th-poster">
         <h3>${esc(_draft.title)}</h3>
         <div class="tt-th-meta">
-          <span>共 ${_draft.scenes.length} 幕</span>
+          <span>共 ${_draft.scenes.length} 段</span>
           <span>平均 ${tierBadgeText(Math.floor(_draft.avgTier || 1))}</span>
           <span>✨ 原創星 ×${_draft.originalStars}</span>
           <span>背景：${esc(getTheaterBackdropById(_draft.backdropId).name)}</span>
@@ -939,7 +939,7 @@ function renderMineTab() {
       </div>
     </section>
     <section class="tt-th-card">
-      <h3><span>📚 我的雲端劇本（${_mineItems.length}）</span><span class="tt-th-small-muted">寫滿 ${THEATER_ECONOMY.minScenesToPublish} 幕、平均達 🥈 生動演出就能開門售票喔！（初稿也能隨時預演）</span></h3>
+      <h3><span>📚 我的雲端劇本（${_mineItems.length}）</span><span class="tt-th-small-muted">寫滿 ${THEATER_ECONOMY.minScenesToPublish} 段、平均達 🥈 生動演出就能開門售票喔！（初稿也能隨時預演）</span></h3>
       ${_mineLoading ? `<div class="tt-th-empty">讀取雲端劇本中…</div>` : (_mineItems.length ? `
         <div class="tt-th-poster-grid">
           ${_mineItems.map((sc) => {
@@ -956,7 +956,7 @@ function renderMineTab() {
             const lockHint = sc.status === "hidden"
               ? (sc.modNote ? `老師留言：${sc.modNote}` : "老師先幫你暫存起來囉，可以找老師聊聊！")
               : (scenesCnt < THEATER_ECONOMY.minScenesToPublish
-                  ? `🌱 再寫 ${THEATER_ECONOMY.minScenesToPublish - scenesCnt} 幕就能開演！`
+                  ? `🌱 再寫 ${THEATER_ECONOMY.minScenesToPublish - scenesCnt} 段就能開演！`
                   : (avg < THEATER_ECONOMY.minPublishAvgTier ? "✨ 請 AI 導演幫忙加動作升上 🥈！" : ""));
             return `
               <article class="tt-th-poster">
@@ -966,7 +966,7 @@ function renderMineTab() {
                 </div>
                 <h3>${esc(sc.title)}</h3>
                 <div class="tt-th-meta">
-                  <span>共 ${scenesCnt} 幕</span>
+                  <span>共 ${scenesCnt} 段</span>
                   <span>✨ 原創星 ×${origStars}</span>
                   ${sc.status === "published" ? `<span>票價 ${curPrice > 0 ? `${curPrice} 🪙` : "免費"}</span>` : ""}
                 </div>
@@ -1119,7 +1119,7 @@ async function saveDraftToCloud() {
       _mineLoaded = false;
       _showingLoaded = false;
       _statusText = json.downgraded
-        ? "💾 已存回草稿區！等你補滿 3 幕並讓平均達 🥈 生動演出，就能再拉開紅幕公演囉！"
+        ? "💾 已存回草稿區！等你補滿 3 段並讓平均達 🥈 生動演出，就能再拉開紅幕公演囉！"
         : `💾 已儲存「${json.script.title}」至雲端（平均 ${Number(json.script.avgTier).toFixed(1)} · ✨ 原創星 ×${json.script.originalStars}）！`;
     }
   } catch {
@@ -1309,7 +1309,7 @@ async function runCoachAndPlay() {
   const sc = curScene();
   const text = String(sc.text || "").trim();
   if (!text) {
-    _statusText = "先寫下這一幕發生了什麼事，導演才能幫你排戲喔！";
+    _statusText = "先寫下這一段發生了什麼事，才能幫你排上舞台喔！";
     syncFoot();
     return;
   }
@@ -1428,7 +1428,7 @@ async function runCoachAndPlay() {
   _statusText = noticeMsg || `${usedAi ? "🤖 AI 導演排戲完成" : "💡 小鎮小導演排戲完成"}（${tierBadgeText(result.performanceTier)}）— 正在開演！`;
   syncFoot();
   _stage?.playScene(result, {
-    caption: `第 ${_activeSceneIdx + 1} 幕`,
+    caption: `第 ${_activeSceneIdx + 1} 段`,
     onComplete: () => {
       const tip = result.guidedPrompts?.[0] ? ` ｜ 下一步：${result.guidedPrompts[0]}` : "";
       _statusText = `✨ ${result.stageFeedback}${tip}`;
@@ -1464,12 +1464,12 @@ function runDemoPlayback(demo) {
   syncFoot();
   _stage.playScript(demo, {
     onSceneChange: (idx, sc) => {
-      _statusText = `🎬 第 ${idx + 1}/${demo.scenes.length} 幕：${sc.aiFeedback}`;
+      _statusText = `🎬 第 ${idx + 1}/${demo.scenes.length} 段：${sc.aiFeedback}`;
       syncFoot();
     },
     onComplete: () => {
       restoreDraftToStage();
-      _statusText = "🎉 示範三幕連播結束！快試著寫出屬於你的大師級句子吧！";
+      _statusText = "🎉 示範三段連播結束！快試著寫出屬於你的精彩故事吧！";
       syncFoot();
     },
   });
@@ -1503,7 +1503,7 @@ function render() {
         });
         _stage.playScript(_screening.script, {
           onSceneChange: (idx) => {
-            _statusText = `🎬 放映中：「${_screening?.script?.title || ""}」第 ${idx + 1}/${_screening?.script?.scenes?.length || 1} 幕`;
+            _statusText = `🎬 放映中：「${_screening?.script?.title || ""}」第 ${idx + 1}/${_screening?.script?.scenes?.length || 1} 段`;
             syncFoot();
           },
           onComplete: () => {
@@ -1624,7 +1624,7 @@ function handleModalClick(e) {
   if (e.target.closest("[data-th-exit-screen]")) { _screening = null; render(); return; }
   if (e.target.closest("[data-th-replay-screen]") && _screening && _stage) {
     _stage.playScript(_screening.script, {
-      onSceneChange: (idx) => { _statusText = `🎬 重播中：第 ${idx + 1}/${_screening?.script?.scenes?.length || 1} 幕`; syncFoot(); },
+      onSceneChange: (idx) => { _statusText = `🎬 重播中：第 ${idx + 1}/${_screening?.script?.scenes?.length || 1} 段`; syncFoot(); },
       onComplete: () => { _statusText = "👏 重播謝幕！"; syncFoot(); },
     });
     return;
@@ -1669,7 +1669,7 @@ function handleModalClick(e) {
     const safeFlips = (sc.castFlips && typeof sc.castFlips === "object") ? { ...sc.castFlips } : {};
     const safeScenes = sc.scenes.filter((s) => s && typeof s === "object").map((s) => ({ ...s, coachResult: null, coachDirty: false }));
     if (!safeScenes.length) {
-      _statusText = "⚠️ 這部劇本目前沒有可編輯的幕次內容。";
+      _statusText = "⚠️ 這部作品目前沒有可編輯的段落內容。";
       syncFoot();
       return;
     }
@@ -1705,7 +1705,7 @@ function handleModalClick(e) {
       .then(({ ok, json }) => {
         if (!isTheaterModalOpen()) return;
         _statusText = ok
-          ? (json?.forcedFree ? `🎉 「${json?.script?.title || "劇本"}」已免費公演（至少 1 幕原創星才可收費喔）！` : `🎉 「${json?.script?.title || "劇本"}」已正式掛牌公演！`)
+          ? (json?.forcedFree ? `🎉 「${json?.script?.title || "劇本"}」已免費公演（至少 1 段原創星才可收費喔）！` : `🎉 「${json?.script?.title || "劇本"}」已正式掛牌公演！`)
           : (json?.message || "掛牌失敗，請稍候再試。");
         if (ok) { _showingLoaded = false; fetchMineList(); } else syncFoot();
       })
@@ -1786,20 +1786,20 @@ function handleModalClick(e) {
     _draft.scenes.push({ id, text: "", usedSample: false, tier: 1, actions: [], detectedRhetoric: [], detectedPatterns: [], stageFx: [], aiFeedback: "", coachResult: null, coachDirty: false });
     _activeSceneIdx = _draft.scenes.length - 1;
     _sampleOpen = false;
-    _statusText = `➕ 已新增第 ${_draft.scenes.length} 幕！`;
+    _statusText = `➕ 已新增第 ${_draft.scenes.length} 段！`;
     render();
     return;
   }
   if (e.target.closest("[data-th-del-scene]")) {
     if (_draft.scenes.length <= 1) return;
     const sc = curScene();
-    if (String(sc.text || "").trim().length > 0 && !window.confirm(`確定要刪除第 ${_activeSceneIdx + 1} 幕的內容嗎？`)) return;
+    if (String(sc.text || "").trim().length > 0 && !window.confirm(`確定要刪除第 ${_activeSceneIdx + 1} 段的內容嗎？`)) return;
     cancelInFlightCoach();
     _draft.scenes.splice(_activeSceneIdx, 1);
     _activeSceneIdx = Math.max(0, _activeSceneIdx - 1);
     _sampleOpen = false;
     syncDraftSummary();
-    _statusText = "🗑 已刪除該幕。";
+    _statusText = "🗑 已刪除該段。";
     render();
     return;
   }
@@ -2011,7 +2011,7 @@ function handleModalClick(e) {
       });
       maybeScrollStageIntoView();
       _stage.playScript(_draft, {
-        onSceneChange: (idx) => { _statusText = `🎬 正在演出「${_draft.title}」第 ${idx + 1}/${_draft.scenes.length} 幕…`; syncFoot(); },
+        onSceneChange: (idx) => { _statusText = `🎬 正在演出「${_draft.title}」第 ${idx + 1}/${_draft.scenes.length} 段…`; syncFoot(); },
         onComplete: () => { restoreDraftToStage(); _statusText = `🎉 全劇「${_draft.title}」演出完畢！`; syncFoot(); },
       });
       return;
@@ -2026,7 +2026,7 @@ function handleModalClick(e) {
     _stage.setCastFlips(_draft.castFlips || {});
     _stage.setCast(_draft.castIds);
     _stage.playScene(playData, {
-      caption: `第 ${_activeSceneIdx + 1} 幕`,
+      caption: `第 ${_activeSceneIdx + 1} 段`,
       onComplete: () => {
         const fb = sc.aiFeedback || playData.stageFeedback || "";
         _statusText = `✨ 預演完成！${fb}`;
@@ -2062,7 +2062,7 @@ function handleModalClick(e) {
       actBtn.setAttribute("aria-pressed", "false");
       _statusText = `已請「${getTheaterActorById(id).name}」先回後台休息。`;
     } else if (_draft.castIds.length >= 4) {
-      _statusText = "每幕舞台最多同時上場 4 位角色喔，請先換下一位！";
+      _statusText = "每段舞台最多同時上場 4 位角色喔，請先換下一位！";
     } else {
       _draft.castIds.push(id);
       actBtn.classList.add("selected");
@@ -2099,8 +2099,8 @@ function handleModalClick(e) {
       _sampleOpen = false;
       _activeTab = "studio";
       _statusText = isStarter
-        ? `✍️ ${demo.starterHint || "開頭已經鋪好笑點，在第 2 幕自由接寫爆笑結局吧！"}`
-        : `👀 已另存為練習草稿「${_draft.title}」，可點各幕分鏡學習節奏！`;
+        ? `✍️ ${demo.starterHint || "開頭已經鋪好笑點，在第 2 段自由接寫爆笑結局吧！"}`
+        : `👀 已另存為練習草稿「${_draft.title}」，可點各段落學習起承轉合！`;
       render();
     }
   }

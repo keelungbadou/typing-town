@@ -462,7 +462,7 @@ export const THEATER_DEMO_SCRIPTS = [
           { t: 0.9, actor: "jigura", cmd: "prop_spotlight", propId: "prop_bread", note: "拿起麵包" },
           { t: 1.4, actor: "jigura", cmd: "say", text: "很好吃", bubble: "round" },
         ],
-        aiFeedback: "初稿對照組：句子雖然通順，但缺少環境描寫、動作細節和語氣！看看下一幕怎麼寫出畫面感！",
+        aiFeedback: "初稿對照組：句子雖然通順，但缺少環境描寫、動作細節和語氣！看看下一段怎麼寫出畫面感！",
       },
       {
         id: "ds_2",
@@ -756,7 +756,7 @@ export const THEATER_DEMO_SCRIPTS = [
     ticketPrice: 0,
     avgTier: 2,
     originalStars: 2,
-    starterHint: "接寫靈感：第 2 幕試著描寫女校長怎麼發現墨鏡反光，再用對話或誇張動作讓茄子幽靈手忙腳亂地溜走！",
+    starterHint: "接寫靈感：第 2 段試著描寫女校長怎麼發現墨鏡反光，再用對話或誇張動作讓茄子幽靈手忙腳亂地溜走！",
     scenes: [
       {
         id: "se_1",
