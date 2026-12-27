@@ -3009,87 +3009,451 @@
           break;
         }
 
-        // --- 📐 數學幾何城（12 棟）---
+        // --- 📐 數學幾何城 T1/T2（11 棟，全數對照 Sheet #5 精修）---
         case "bld_unit_block": {
-          const blk = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.72, 3.45), sMat("#ebe0c6"));
-          blk.position.y = 0.36; blk.castShadow = true; blk.receiveShadow = true;
-          const cap = new THREE.Mesh(new THREE.BoxGeometry(3.22, 0.14, 3.22), sMat("#f7f0de"));
-          cap.position.y = 0.76;
-          [[-1.42, -1.42], [1.42, -1.42], [-1.42, 1.42], [1.42, 1.42]].forEach(([bx, bz]) => {
-            const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.22, 8), pMat("#cfa354"));
-            stud.position.set(bx, 0.86, bz);
-            grp.add(stud);
+          // 單位基準方塊（對照 Sheet#5 R1C1）：暖象牙石雕刻度方塊＋四角銅鉚釘＋內凹方框面板
+          const rulerTex = sb.tex("mg_ruler", "#efe5ce", "#faf3e2", "#d8ccb0", 401, (g) => {
+            g.strokeStyle = "rgba(98,76,48,0.52)";
+            for (let i = 1; i < 20; i++) {
+              const p = (256 / 20) * i;
+              const len = i % 5 === 0 ? 28 : 16;
+              g.lineWidth = i % 5 === 0 ? 3 : 2;
+              g.beginPath(); g.moveTo(p, 0); g.lineTo(p, len); g.moveTo(p, 256); g.lineTo(p, 256 - len);
+              g.moveTo(0, p); g.lineTo(len, p); g.moveTo(256, p); g.lineTo(256 - len, p); g.stroke();
+            }
+            g.strokeStyle = "rgba(130,104,68,0.45)"; g.lineWidth = 4;
+            g.strokeRect(36, 36, 184, 184);
+          }, { blotches: 16 });
+          const blkGeo = new THREE.BoxGeometry(3.26, 0.62, 3.26);
+          const blk = new THREE.Mesh(blkGeo, sMat("#e6dac0", 0.16));
+          blk.position.y = 0.31; blk.castShadow = true; blk.receiveShadow = true;
+          const bE = sb.edge(blkGeo, 25, 0.40); bE.position.copy(blk.position);
+          const topGeo = new THREE.BoxGeometry(3.16, 0.12, 3.16);
+          const top = new THREE.Mesh(topGeo, new THREE.MeshLambertMaterial({ map: rulerTex, normalMap: paper?.normalMap || null }));
+          top.position.y = 0.66; top.receiveShadow = true;
+          const tE = sb.edge(topGeo, 25, 0.36); tE.position.copy(top.position);
+          const inner = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.05, 2.14), sMat("#f7f0de", 0.12));
+          inner.position.y = 0.725;
+          [[-1.34, -1.34], [1.34, -1.34], [-1.34, 1.34], [1.34, 1.34]].forEach(([bx, bz]) => {
+            const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 10), pMat("#cfa24c", 0.12));
+            stud.position.set(bx, 0.76, bz); stud.castShadow = true; grp.add(stud);
           });
-          grp.add(blk, cap);
+          grp.add(blk, bE, top, tE, inner);
           break;
         }
         case "bld_pipe_half": {
-          const base = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.26, 2.6), sMat("#d9cfb8"));
-          base.position.y = 0.13;
-          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 3.1, 12), pMat("#c99848"));
-          pipe.rotation.z = Math.PI / 2; pipe.position.set(0, 0.95, 0); pipe.castShadow = true;
-          const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 1.25, 12), sMat("#72bfd6", 0.1));
-          tank.position.set(0, 1.55, -0.35);
-          const sg = makeLetterSign("1/2", "#eef7fc", "#1c5e80", 1.28, 0.82);
-          sg.position.set(0, 1.55, 0.82);
-          grp.add(base, pipe, tank, sg);
+          // 二分之一導水管（對照 Sheet#5 R1C2）：雙座砌石拱墩＋青銅法蘭大水管＋中央透明水青視窗＋1/2 銘牌
+          const stoneM = sb.brickMat("mg_p_st", "#dfd6c0", "#efe8d6", "#bfb49c", 405);
+          const bronzeM = pMat("#b8924c", 0.14), rimM = pMat("#8f6c32", 0.16);
+          [-1.02, 1.02].forEach((px) => {
+            const pier = new THREE.Group(); pier.position.set(px, 0, 0);
+            const pSh = new THREE.Shape();
+            pSh.moveTo(-0.56, 0); pSh.lineTo(-0.56, 1.02); pSh.lineTo(0.56, 1.02); pSh.lineTo(0.56, 0);
+            pSh.lineTo(0.32, 0); pSh.absarc(0, 0, 0.32, 0, Math.PI, false); pSh.closePath();
+            const pGeo = new THREE.ExtrudeGeometry(pSh, { depth: 0.72, bevelEnabled: false });
+            sb.normalizeExtrudeUV(pGeo, 0.65);
+            const m = new THREE.Mesh(pGeo, stoneM); m.position.z = -0.36; m.rotation.y = Math.PI / 2; m.position.x = -0.36; m.castShadow = true; m.receiveShadow = true;
+            const e = sb.edge(pGeo, 26, 0.38); e.position.copy(m.position); e.rotation.copy(m.rotation);
+            pier.add(m, e); grp.add(pier);
+          });
+          const pipeL = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.24, 16), bronzeM);
+          pipeL.rotation.z = Math.PI / 2; pipeL.position.set(-1.14, 1.38, 0); pipeL.castShadow = true;
+          const pipeR = pipeL.clone(); pipeR.position.x = 1.14;
+          const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.08, 16), new THREE.MeshLambertMaterial({ color: "#76cadc", transparent: true, opacity: 0.76 }));
+          glass.rotation.z = Math.PI / 2; glass.position.set(0, 1.38, 0);
+          const coreWater = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.04, 12), sb.waterMat("ph_w", "#60b8ce", "#a2e8f2", "#4694aa", 407));
+          coreWater.rotation.z = Math.PI / 2; coreWater.position.set(0, 1.34, 0);
+          [-1.74, -0.54, 0.54, 1.74].forEach((rx) => {
+            const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.14, 16), rimM);
+            fl.rotation.z = Math.PI / 2; fl.position.set(rx, 1.38, 0); fl.castShadow = true; grp.add(fl);
+          });
+          [-1.74, 1.74].forEach((ex) => {
+            const capG = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 14), new THREE.MeshLambertMaterial({ color: "#6ec8dc", transparent: true, opacity: 0.85 }));
+            capG.rotation.z = Math.PI / 2; capG.position.set(ex + (ex > 0 ? 0.08 : -0.08), 1.38, 0); grp.add(capG);
+          });
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.18, 12), rimM);
+          cap.position.set(0, 1.84, 0);
+          // 貼地石座承托 1/2 銅框銘牌（零懸空！）
+          const plBase = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.26, 0.38), stoneM);
+          plBase.position.set(0, 0.13, 0.44); plBase.castShadow = true;
+          const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.50, 0.08), rimM);
+          plaque.position.set(0, 0.48, 0.56);
+          const sg = makeLetterSign("1/2", "#eef7fc", "#1c5e80", 0.86, 0.40);
+          sg.position.set(0, 0.48, 0.61);
+          grp.add(pipeL, pipeR, glass, coreWater, cap, plBase, plaque, sg);
           break;
         }
         case "bld_pipe_quarter": {
-          const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.24, 2.5), sMat("#d9cfb8"));
-          base.position.y = 0.12;
-          const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.8, 10), pMat("#d4a454"));
-          p1.rotation.z = Math.PI / 2; p1.position.set(0, 0.78, 0);
-          const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.1, 10), pMat("#d4a454"));
-          p2.rotation.x = Math.PI / 2; p2.position.set(0, 0.78, 0);
-          const beaker = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.4, 1.05, 10), sMat("#8ad0e4", 0.1));
-          beaker.position.set(0, 1.32, -0.25);
-          const sg = makeLetterSign("1/4", "#eef7fc", "#236282", 1.24, 0.78);
-          sg.position.set(0, 1.32, 0.72);
-          grp.add(base, p1, p2, beaker, sg);
+          // 四分之一分流閥（對照 Sheet#5 R1C3）：四向對稱古銅彎管＋鋼灰聯軸套環＋頂部黃銅手輪閥（緩旋！）
+          const copperM = pMat("#c88a58", 0.14), steelM = pMat("#7c8790", 0.16), brassM = pMat("#d6a648", 0.12);
+          const hub = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 10), brassM);
+          hub.position.y = 0.78; hub.castShadow = true;
+          grp.add(hub);
+          [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach((ry) => {
+            const arm = new THREE.Group(); arm.rotation.y = ry;
+            const run = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.96, 12), copperM);
+            run.rotation.x = Math.PI / 2; run.position.set(0, 0.78, 0.64); run.castShadow = true;
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.30, 12), steelM);
+            collar.rotation.x = Math.PI / 2; collar.position.set(0, 0.78, 0.58);
+            const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.23, 10, 8), copperM);
+            elbow.position.set(0, 0.78, 1.12);
+            const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.66, 12), copperM);
+            drop.position.set(0, 0.45, 1.12); drop.castShadow = true;
+            const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.12, 12), steelM);
+            foot.position.set(0, 0.06, 1.12); foot.receiveShadow = true;
+            arm.add(run, collar, elbow, drop, foot); grp.add(arm);
+          });
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.44, 8), brassM);
+          stem.position.y = 1.24;
+          const wheel = new THREE.Group(); wheel.position.y = 1.48;
+          const wRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.055, 7, 16), brassM);
+          wRim.rotation.x = Math.PI / 2; wheel.add(wRim);
+          for (let i = 0; i < 4; i++) {
+            const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.80, 6), brassM);
+            sp.rotation.z = Math.PI / 2; sp.rotation.y = (i * Math.PI) / 4; wheel.add(sp);
+          }
+          wheel.userData.spinAxis = "y"; spinners.push(wheel);
+          grp.add(stem, wheel);
           break;
         }
         case "bld_budget_mint": {
-          const gz = plazaKit?.makeProp ? plazaKit.makeProp("gazebo") : makeBoxHouse({ w: 2.8, d: 2.8, wallH: 2.2, roofH: 1.4, wall: "#eee3cc", trim: "#8c6532", roof: "#b58234", seed: 705 });
-          if (gz) { gz.scale.setScalar(0.68); grp.add(gz); }
-          const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.14, 12), pMat("#f2c249"));
-          coin.rotation.x = Math.PI / 2; coin.position.set(0, 3.85, 0);
-          grp.add(coin);
+          // 比例稅收鑄幣坊（對照 Sheet#5 R1C4）：米白砌石小屋＋鼠尾草綠瓦斜頂＋金幣交易窗＋側掛黃金天平支架
+          const base = sb.baseSlab(3.35, 3.25, 0.24, { sideMat: pMat("#c4bbb0"), topMat: pMat("#e4dccb") });
+          const y0 = base.userData.topY;
+          grp.add(base);
+          const stoneM = sb.brickMat("bm_st", "#eae0ca", "#f5eedc", "#cfc3a8", 411);
+          const sageM = sb.shingleMat("bm_sage", "#6e9888", "#86b0a0", "#52786a", 20, 413);
+          const bGeo = new THREE.BoxGeometry(2.08, 1.56, 2.02);
+          const body = new THREE.Mesh(bGeo, stoneM);
+          body.position.set(0.10, y0 + 0.78, 0); body.castShadow = true; body.receiveShadow = true;
+          const bE = sb.edge(bGeo, 25, 0.38); bE.position.copy(body.position);
+          const roof = sb.gableRoof(2.14, 2.08, 1.18, sageM, 0.20, pMat("#54685e"));
+          roof.position.set(0.10, y0 + 1.54, 0);
+          // 交易櫃檯窗＋一疊閃亮小金幣
+          const winF = sb.win(0.84, 0.66, { frame: "#7a5e42", glow: true, glowColor: "#ffe49e" });
+          winF.position.set(0.10, y0 + 0.86, 1.03);
+          const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.09, 0.34), pMat("#8f6842"));
+          shelf.position.set(0.10, y0 + 0.50, 1.14);
+          [-0.22, 0.06, 0.28].forEach((cx, i) => {
+            const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.06 + (i % 2) * 0.06, 10), pMat("#e8b648"));
+            coin.position.set(0.10 + cx, y0 + 0.58 + (i % 2) * 0.03, 1.16); grp.add(coin);
+          });
+          // 左側鍛鐵掛臂＋迷你黃銅天平（伸出屋簷外緣＋略微下移，正面 3/4 完全清晰可見！）
+          const brk = sb.bar(new THREE.Vector3(-0.92, y0 + 1.08, 0.72), new THREE.Vector3(-1.82, y0 + 1.08, 0.72), 0.055, pMat("#5c4c3c"));
+          const sBeam = sb.bar(new THREE.Vector3(-1.62, y0 + 0.84, 0.72), new THREE.Vector3(-1.62, y0 + 1.08, 0.72), 0.04, pMat("#c8983c"));
+          const cross = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.048, 0.048), pMat("#e2b44e"));
+          cross.position.set(-1.62, y0 + 0.84, 0.72);
+          [-0.24, 0.24].forEach((px) => {
+            const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.28, 4), pMat("#9e7830"));
+            cord.position.set(-1.62 + px, y0 + 0.70, 0.72);
+            const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.085, 0.055, 10), pMat("#ecc054"));
+            pan.position.set(-1.62 + px, y0 + 0.56, 0.72); grp.add(cord, pan);
+          });
+          const bw = sb.win(0.50, 0.52, { frame: "#7a5e42", glow: true }); bw.position.set(0.10, y0 + 0.86, -1.03);
+          const rw = sb.win(0.46, 0.50, { frame: "#7a5e42", glow: true }); rw.position.set(1.16, y0 + 0.86, 0); rw.rotation.y = Math.PI / 2;
+          grp.add(body, bE, roof, winF, shelf, brk, sBeam, cross, bw, rw);
           break;
         }
         case "bld_square_plaza": {
-          const base = P3.prismFold(P2.shape.ngon(8, 1.98), {
-            h: 0.42, roof: "flat", center: true, paper, seed: 711, print: printOpts,
-            paints: { wall: (P) => { P.fill("#dfd4bc"); }, roof: (P) => { P.fill("#f4ecda"); } },
+          // 幾何羅盤廣場（對照 Sheet#5 R2C1）：鑲嵌羅盤玫瑰石磚方台＋四角石雕球柱燈樁
+          const compTex = sb.tex("mg_compass", "#ede3cc", "#f8f2e4", "#d6cab0", 421, (g) => {
+            g.strokeStyle = "rgba(86,74,56,0.56)"; g.lineWidth = 5;
+            g.strokeRect(18, 18, 220, 220);
+            g.beginPath(); g.arc(128, 128, 88, 0, Math.PI * 2); g.stroke();
+            g.lineWidth = 3;
+            g.beginPath(); g.arc(128, 128, 66, 0, Math.PI * 2); g.stroke();
+            for (let i = 0; i < 8; i++) {
+              const a = (i * Math.PI) / 4;
+              const r = i % 2 === 0 ? 84 : 58;
+              g.fillStyle = i % 2 === 0 ? "rgba(116,136,134,0.42)" : "rgba(196,158,86,0.36)";
+              g.beginPath();
+              g.moveTo(128, 128);
+              g.lineTo(128 + Math.cos(a - 0.16) * 24, 128 + Math.sin(a - 0.16) * 24);
+              g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r);
+              g.lineTo(128 + Math.cos(a + 0.16) * 24, 128 + Math.sin(a + 0.16) * 24);
+              g.closePath(); g.fill(); g.stroke();
+            }
+            g.fillStyle = "#c8a04e";
+            g.beginPath(); g.arc(128, 128, 14, 0, Math.PI * 2); g.fill();
+          }, { blotches: 14 });
+          const slabGeo = new THREE.BoxGeometry(3.45, 0.34, 3.45);
+          const slab = new THREE.Mesh(slabGeo, sMat("#dfd6c0", 0.16));
+          slab.position.y = 0.17; slab.castShadow = true; slab.receiveShadow = true;
+          const sE = sb.edge(slabGeo, 25, 0.38); sE.position.copy(slab.position);
+          const mosaic = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.06, 3.32), new THREE.MeshLambertMaterial({ map: compTex, normalMap: paper?.normalMap || null }));
+          mosaic.position.y = 0.36; mosaic.receiveShadow = true;
+          [[-1.48, -1.48], [1.48, -1.48], [-1.48, 1.48], [1.48, 1.48]].forEach(([bx, bz]) => {
+            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.72, 10), sMat("#e6dcc6"));
+            p.position.set(bx, 0.74, bz); p.castShadow = true;
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), pMat("#d6c9ae"));
+            cap.position.set(bx, 1.18, bz); cap.castShadow = true;
+            grp.add(p, cap);
           });
-          const water = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.16, 8), sMat("#7ec2d4", 0.1));
-          water.position.y = 0.46; water.rotation.y = Math.PI / 8;
-          const spire = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), pMat("#d9a441"));
-          spire.position.y = 1.65; spire.castShadow = true;
-          spire.userData.spinAxis = "y";
-          spinners.push(spire);
-          grp.add(base, water, spire);
+          grp.add(slab, sE, mosaic);
           break;
         }
         case "bld_aqueduct_hub": {
-          // 高腳木石配平水塔＋藍水位刻度
-          [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]].forEach(([lx, lz]) => {
-            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.35, 0.24), sMat("#8a6240"));
-            leg.position.set(lx, 1.18, lz); leg.castShadow = true;
-            grp.add(leg);
+          // 分數配平水塔（對照 Sheet#5 R2C2）：漸縮八角象牙石塔＋古銅腰環＋雙側彎管出水口＋欄杆平台＋木桶儲水塔
+          const ivoryM = sMat("#efe6d2", 0.16), brassM = pMat("#c89e4c", 0.14);
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.24, 0.32, 8), sMat("#dfd4be"));
+          base.position.y = 0.16; base.castShadow = true; base.receiveShadow = true;
+          const shaftGeo = new THREE.CylinderGeometry(0.84, 1.10, 2.38, 8);
+          const shaft = new THREE.Mesh(shaftGeo, ivoryM);
+          shaft.position.y = 0.32 + 1.19; shaft.castShadow = true; shaft.receiveShadow = true;
+          const sE = sb.edge(shaftGeo, 28, 0.36); sE.position.copy(shaft.position);
+          const b1 = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.09, 0.14, 8), brassM); b1.position.y = 1.02;
+          const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.96, 0.14, 8), brassM); b2.position.y = 2.18;
+          // 雙側出水銅管
+          [-1, 1].forEach((s) => {
+            const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.72, 8), pMat("#8b9498"));
+            p1.rotation.z = Math.PI / 2; p1.position.set(s * 1.16, 1.66, 0);
+            const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.28, 8), pMat("#6c767a"));
+            tip.position.set(s * 1.50, 1.54, 0); tip.rotation.z = -s * 0.24;
+            grp.add(p1, tip);
           });
-          const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 1.75, 14), sMat("#73c0d8", 0.1));
-          tank.position.y = 3.15; tank.castShadow = true;
-          const roof = new THREE.Mesh(new THREE.ConeGeometry(1.48, 1.1, 14), pMat("#b88234"));
-          roof.position.y = 4.55;
-          grp.add(tank, roof);
+          // 頂部走道護欄＋木條鐵箍大水桶
+          const deck = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.06, 0.18, 12), sMat("#d6c9b2"));
+          deck.position.y = 2.76; deck.castShadow = true;
+          const rail = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.036, 6, 16), pMat("#7c6042"));
+          rail.rotation.x = Math.PI / 2; rail.position.y = 3.16;
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            const rp = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.36, 5), pMat("#7c6042"));
+            rp.position.set(Math.cos(a) * 1.08, 2.98, Math.sin(a) * 1.08); grp.add(rp);
+          }
+          const barrelGeo = new THREE.CylinderGeometry(0.92, 0.84, 1.24, 14);
+          const barrel = new THREE.Mesh(barrelGeo, sb.plankMat("aq_brl", "#b88a5a", "#cea270", "#8e643a", true, 431));
+          barrel.position.y = 3.44; barrel.castShadow = true;
+          [3.04, 3.46, 3.84].forEach((hy) => {
+            const hp = new THREE.Mesh(new THREE.TorusGeometry(0.89, 0.028, 6, 16), pMat("#5c5044"));
+            hp.rotation.x = Math.PI / 2; hp.position.y = hy; grp.add(hp);
+          });
+          const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.94, 0.94, 0.10, 14), sb.plankMat("aq_lid", "#c89e6e", "#dfb686", "#9c7246", false, 433));
+          lid.position.y = 4.08;
+          grp.add(base, shaft, sE, b1, b2, deck, rail, barrel, lid);
           break;
         }
-        case "bld_budget_hall": built = buildMiniBank("#a8782c", "#f5ebd4", "#6e522c", 721); grp.add(built); break;
-        case "bld_math_clock": built = buildMiniClocktower("#c99438", 731); grp.add(built); break;
-        case "bld_math_forge": built = buildMiniForge("#8c652e", "#f5bc48", "gear", 741); grp.add(built); break;
-        case "bld_math_lib": built = buildMiniLibrary("#9e7430", "#f5ecd8", "#8f6528", 751); grp.add(built); break;
-        case "bld_math_bank": built = buildMiniBank("#e0b248", "#fcf6e6", "#8c6528", 761); grp.add(built); break;
+        case "bld_budget_hall": {
+          // 市政天平議會廳（對照 Sheet#5 R2C3）：對稱三段式象牙廳堂＋鼠尾草綠瓦頂＋中央 4 柱大階梯神殿＋黃金天平山牆
+          const base = sb.baseSlab(3.95, 3.45, 0.24, { sideMat: pMat("#c8bfb0"), topMat: pMat("#e4dccb") });
+          const y0 = base.userData.topY;
+          grp.add(base);
+          const ivoryM = sMat("#f2e8d4", 0.16), sageM = sb.shingleMat("bh_sage", "#6c9684", "#84ae9c", "#507668", 22, 441);
+          const goldM = pMat("#cfa248", 0.12);
+          // 中央主殿＋左右對稱翼樓
+          const cGeo = new THREE.BoxGeometry(1.76, 1.88, 2.02);
+          const center = new THREE.Mesh(cGeo, ivoryM); center.position.set(0, y0 + 0.94, -0.22); center.castShadow = true;
+          const cE = sb.edge(cGeo, 25, 0.36); cE.position.copy(center.position);
+          const cRoof = sb.gableRoof(1.86, 2.38, 0.88, sageM, 0.16, pMat("#546e62")); cRoof.position.set(0, y0 + 1.86, 0.02);
+          [-1.38, 1.38].forEach((wx) => {
+            const wGeo = new THREE.BoxGeometry(1.06, 1.44, 1.62);
+            const wing = new THREE.Mesh(wGeo, ivoryM); wing.position.set(wx, y0 + 0.72, -0.24); wing.castShadow = true;
+            const wE = sb.edge(wGeo, 25, 0.36); wE.position.copy(wing.position);
+            const wRoof = sb.gableRoof(1.12, 1.70, 0.62, sageM, 0.12, pMat("#546e62")); wRoof.position.set(wx, y0 + 1.42, -0.24);
+            const wf = sb.win(0.36, 0.48, { frame: "#8a7860", glow: true }); wf.position.set(wx, y0 + 0.78, 0.59);
+            const wb = wf.clone(); wb.position.z = -1.07;
+            const ws = sb.win(0.36, 0.48, { frame: "#8a7860", glow: true }); ws.position.set(wx + (wx > 0 ? 0.54 : -0.54), y0 + 0.78, -0.24); ws.rotation.y = Math.PI / 2;
+            grp.add(wing, wE, wRoof, wf, wb, ws);
+          });
+          // 前階梯＋4 根愛奧尼柱＋黃金天平徽章＋雙後窗
+          [0, 1].forEach((s) => {
+            const st = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.14, 0.68 - s * 0.24), pMat("#dcd4c0"));
+            st.position.set(0, y0 + 0.07 + s * 0.14, 1.06 - s * 0.10); grp.add(st);
+          });
+          [-0.66, -0.22, 0.22, 0.66].forEach((cx) => {
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 1.62, 10), ivoryM);
+            col.position.set(cx, y0 + 1.06, 1.06); col.castShadow = true; grp.add(col);
+          });
+          const pedScale = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.06), goldM);
+          pedScale.position.set(0, y0 + 2.28, 1.38);
+          const pedRod = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.06), goldM);
+          pedRod.position.set(0, y0 + 2.18, 1.38);
+          [-0.28, 0.28].forEach((px) => {
+            const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.05, 8), goldM);
+            pan.position.set(px, y0 + 2.08, 1.38); grp.add(pan);
+          });
+          const door = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.88, 0.08), sMat("#8a6440"));
+          door.position.set(0, y0 + 0.72, 0.80);
+          [-0.44, 0.44].forEach((wx) => {
+            const bw = sb.win(0.36, 0.56, { frame: "#8a7860", glow: true }); bw.position.set(wx, y0 + 0.98, -1.25); grp.add(bw);
+          });
+          grp.add(center, cE, cRoof, pedScale, pedRod, door);
+          break;
+        }
+        case "bld_math_clock": {
+          // 幾何精密鐘樓（對照 Sheet#5 R2C4）：纖細米白方塔＋細長拱窗＋四面金框鐘盤＋藍綠肋線圓頂＋銅風向標
+          const base = sb.baseSlab(3.25, 3.25, 0.24, { sideMat: pMat("#c8bfb0"), topMat: pMat("#e4dccb") });
+          const y0 = base.userData.topY;
+          grp.add(base);
+          const ivoryM = sMat("#f0e6d2", 0.16), tealM = sb.shingleMat("mc_teal", "#6ea094", "#86b8ac", "#528276", 18, 451);
+          const b1Geo = new THREE.BoxGeometry(1.48, 2.38, 1.48);
+          const b1 = new THREE.Mesh(b1Geo, ivoryM); b1.position.y = y0 + 1.19; b1.castShadow = true;
+          const b1E = sb.edge(b1Geo, 25, 0.36); b1E.position.copy(b1.position);
+          const belt = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.18, 1.66), pMat("#d6cbb4")); belt.position.y = y0 + 2.42;
+          const b2Geo = new THREE.BoxGeometry(1.38, 1.68, 1.38);
+          const b2 = new THREE.Mesh(b2Geo, ivoryM); b2.position.y = y0 + 3.32; b2.castShadow = true;
+          const b2E = sb.edge(b2Geo, 25, 0.36); b2E.position.copy(b2.position);
+          const corn = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.20, 1.64), pMat("#d6cbb4")); corn.position.y = y0 + 4.22;
+          // 藍綠肋線圓頂＋黃銅風向標
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.76, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.54), tealM);
+          dome.position.y = y0 + 4.30; dome.castShadow = true;
+          for (let i = 0; i < 4; i++) {
+            const rib = new THREE.Mesh(new THREE.TorusGeometry(0.77, 0.025, 5, 16, Math.PI), pMat("#c8a048"));
+            rib.rotation.y = (i * Math.PI) / 4; rib.position.y = y0 + 4.30; grp.add(rib);
+          }
+          const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.045, 0.72, 6), pMat("#c89e44"));
+          spire.position.y = y0 + 5.38;
+          const vane = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.06, 0.04), pMat("#d6a848"));
+          vane.position.y = y0 + 5.56; vane.userData.spinAxis = "y"; spinners.push(vane);
+          // 4 面金黃鐘盤＋細長側後窗＋門
+          [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach((ry) => {
+            const d = sb.clockDial(0.44, "#cfa046");
+            d.position.set(Math.sin(ry) * 0.72, y0 + 3.36, Math.cos(ry) * 0.72); d.rotation.y = ry; grp.add(d);
+            if (ry !== 0) {
+              const w = sb.win(0.24, 0.78, { frame: "#8c7658", glow: true });
+              w.position.set(Math.sin(ry) * 0.76, y0 + 1.48, Math.cos(ry) * 0.76); w.rotation.y = ry; grp.add(w);
+            }
+          });
+          const door = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.86, 0.08), sMat("#8a6440"));
+          door.position.set(0, y0 + 0.43, 0.76);
+          grp.add(b1, b1E, belt, b2, b2E, corn, dome, spire, vane, door);
+          break;
+        }
+        case "bld_math_forge": {
+          // 齒輪精密工坊（對照 Sheet#5 R3C1）：米石紅磚底座小屋＋炭灰斜頂＋右側 3 顆咬合旋轉黃銅齒輪＋紅磚煙囪＋暖火門洞
+          const base = sb.baseSlab(3.55, 3.45, 0.24, { sideMat: pMat("#c4bbb0"), topMat: pMat("#dfd7c6") });
+          const y0 = base.userData.topY;
+          grp.add(base);
+          const slateM = sb.shingleMat("mf_slate", "#5a5652", "#726e68", "#423e3a", 20, 461);
+          const brickM = sb.brickMat("mf_brick", "#c47252", "#d88a68", "#9c5238", 463);
+          const bGeo = new THREE.BoxGeometry(2.14, 1.56, 2.24);
+          const body = new THREE.Mesh(bGeo, sMat("#f0e4cc", 0.16));
+          body.position.set(0, y0 + 0.78, 0); body.castShadow = true; body.receiveShadow = true;
+          const bE = sb.edge(bGeo, 25, 0.38); bE.position.copy(body.position);
+          const skirt = new THREE.Mesh(new THREE.BoxGeometry(2.20, 0.42, 2.30), brickM);
+          skirt.position.set(0, y0 + 0.21, 0);
+          const roof = sb.gableRoof(2.20, 2.30, 1.24, slateM, 0.18, pMat("#48423c"));
+          roof.position.set(0, y0 + 1.54, 0);
+          // 紅磚高煙囪
+          const chmGeo = new THREE.BoxGeometry(0.54, 1.72, 0.54);
+          const chm = new THREE.Mesh(chmGeo, brickM); chm.position.set(-0.74, y0 + 2.36, -0.58); chm.castShadow = true;
+          const chmE = sb.edge(chmGeo, 25, 0.38); chmE.position.copy(chm.position);
+          const chmCap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.66), pMat("#7c766e"));
+          chmCap.position.set(-0.74, y0 + 3.24, -0.58);
+          // 右側 3 顆放大咬合黃銅齒輪（旋轉！）
+          [[0.42, 0.98, -0.28], [0.28, 1.32, 0.40], [0.32, 0.68, 0.50]].forEach(([r, gy, gz], i) => {
+            const g = makeGearMesh(r, i % 2 === 0 ? "#e0ae48" : "#c08934");
+            g.rotation.y = Math.PI / 2; g.position.set(1.18, y0 + gy, gz);
+            g.userData.spinAxis = "x"; spinners.push(g); grp.add(g);
+          });
+          // 正面厚實深灰石框拱形爐門＋分層深紅橘火光＋鍛鐵柵條（告別平面亮橘方塊！）
+          const doorF = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.08, 0.16), brickM);
+          doorF.position.set(0, y0 + 0.54, 1.12);
+          const ironL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.92, 0.22), pMat("#484c52"));
+          ironL.position.set(-0.42, y0 + 0.46, 1.14);
+          const ironR = ironL.clone(); ironR.position.x = 0.42;
+          const ironTop = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 0.24), pMat("#484c52"));
+          ironTop.position.set(0, y0 + 0.92, 1.14);
+          const deepBox = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.82, 0.10), new THREE.MeshBasicMaterial({ color: "#8e2d18" }));
+          deepBox.position.set(0, y0 + 0.44, 1.15);
+          const fire = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.54, 0.11), new THREE.MeshBasicMaterial({ color: "#ff9d3b" }));
+          fire.position.set(0, y0 + 0.30, 1.16); fire.userData.isDistrictWindowGlow = true;
+          const coalCore = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.12), new THREE.MeshBasicMaterial({ color: "#ffe27c" }));
+          coalCore.position.set(0, y0 + 0.18, 1.17); coalCore.userData.isDistrictWindowGlow = true;
+          const barH = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.045, 0.22), pMat("#363a40"));
+          barH.position.set(0, y0 + 0.52, 1.18);
+          grp.add(ironL, ironR, ironTop, deepBox, coalCore, barH);
+          const bw = sb.win(0.56, 0.52, { frame: "#6e523a", glow: true }); bw.position.set(0, y0 + 0.94, -1.14);
+          const lw = bw.clone(); lw.position.set(-1.09, y0 + 0.94, 0); lw.rotation.y = Math.PI / 2;
+          grp.add(body, bE, skirt, roof, chm, chmE, chmCap, doorF, fire, bw, lw);
+          break;
+        }
+        case "bld_math_lib": {
+          // 穹頂觀星圖書館（對照 Sheet#5 R3C2）：方型古典象牙館＋四角石瓶頂飾＋高挑尖拱窗＋水青透明肋線玻璃圓頂＋門前日晷柱
+          const base = sb.baseSlab(3.60, 3.60, 0.24, { sideMat: pMat("#c8bfb0"), topMat: pMat("#e4dccb") });
+          const y0 = base.userData.topY;
+          grp.add(base);
+          const ivoryM = sMat("#f2e8d4", 0.14), trimM = pMat("#d6cab2", 0.16);
+          const bGeo = new THREE.BoxGeometry(2.38, 1.88, 2.38);
+          const body = new THREE.Mesh(bGeo, ivoryM); body.position.set(0, y0 + 0.94, -0.14); body.castShadow = true;
+          const bE = sb.edge(bGeo, 25, 0.36); bE.position.copy(body.position);
+          const parapet = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.24, 2.54), trimM);
+          parapet.position.set(0, y0 + 1.96, -0.14); parapet.castShadow = true;
+          // 四角石瓶頂飾
+          [[-1.18, -1.32], [1.18, -1.32], [-1.18, 1.04], [1.18, 1.04]].forEach(([ux, uz]) => {
+            const urn = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), trimM);
+            urn.scale.set(0.9, 1.35, 0.9); urn.position.set(ux, y0 + 2.24, uz); urn.castShadow = true; grp.add(urn);
+          });
+          // 水青透明肋線玻璃穹頂
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.96, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.54), new THREE.MeshLambertMaterial({ color: "#9ad0dc", transparent: true, opacity: 0.72 }));
+          dome.position.set(0, y0 + 2.04, -0.14); dome.castShadow = true;
+          for (let i = 0; i < 4; i++) {
+            const rib = new THREE.Mesh(new THREE.TorusGeometry(0.975, 0.028, 5, 18, Math.PI), pMat("#b89c62"));
+            rib.rotation.y = (i * Math.PI) / 4; rib.position.set(0, y0 + 2.04, -0.14); grp.add(rib);
+          }
+          const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.08, 0.36, 6), pMat("#cfa24c"));
+          fin.position.set(0, y0 + 3.16, -0.14);
+          // 門廊＋四面高挑暖窗＋前庭小日晷座
+          const door = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.94, 0.08), sMat("#8a6440"));
+          door.position.set(0, y0 + 0.47, 1.06);
+          const porch = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.14, 0.38), trimM);
+          porch.position.set(0, y0 + 1.12, 1.22);
+          [-0.58, 0.58].forEach((wx) => {
+            const fw = sb.win(0.32, 0.96, { frame: "#948064", glow: true }); fw.position.set(wx, y0 + 0.96, 1.06);
+            const bw = fw.clone(); bw.position.z = -1.34; grp.add(fw, bw);
+          });
+          [-0.66, -0.14, 0.38].forEach((wz) => {
+            const rw = sb.win(0.30, 0.96, { frame: "#948064", glow: true }); rw.position.set(1.20, y0 + 0.96, wz); rw.rotation.y = Math.PI / 2;
+            const lw = rw.clone(); lw.position.x = -1.20; grp.add(rw, lw);
+          });
+          const dialBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.52, 0.32), trimM);
+          dialBase.position.set(-0.98, y0 + 0.26, 1.38); dialBase.castShadow = true;
+          const dialPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 10), pMat("#d6a648"));
+          dialPlate.position.set(-0.98, y0 + 0.54, 1.38);
+          grp.add(body, bE, parapet, dome, fin, door, porch, dialBase, dialPlate);
+          break;
+        }
+        case "bld_math_bank": {
+          // 銅門金庫銀行（對照 Sheet#5 R3C3）：象牙古典神殿＋4 根愛奧尼柱＋階梯＋醒目圓形輻條青銅金庫大門
+          const base = sb.baseSlab(3.65, 3.65, 0.24, { sideMat: pMat("#c8bfb0"), topMat: pMat("#e4dccb") });
+          const y0 = base.userData.topY;
+          grp.add(base);
+          const ivoryM = sMat("#f4ead6", 0.14), goldM = pMat("#cfa046", 0.12), bronzeM = pMat("#9e7238", 0.16);
+          const s1 = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.16, 2.86), pMat("#e2dac6")); s1.position.y = y0 + 0.08;
+          const s2 = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.16, 2.66), ivoryM); s2.position.y = y0 + 0.24;
+          const bGeo = new THREE.BoxGeometry(2.34, 1.66, 1.92);
+          const body = new THREE.Mesh(bGeo, ivoryM); body.position.set(0, y0 + 0.32 + 0.83, -0.28); body.castShadow = true;
+          const bE = sb.edge(bGeo, 25, 0.36); bE.position.copy(body.position);
+          // 4 根柱＋金柱頭
+          [-0.94, -0.32, 0.32, 0.94].forEach((cx) => {
+            const c = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, 1.54, 10), ivoryM);
+            c.position.set(cx, y0 + 1.12, 1.00); c.castShadow = true;
+            const ct = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.12, 10), goldM);
+            ct.position.set(cx, y0 + 1.88, 1.00); grp.add(c, ct);
+          });
+          // 標誌性圓形輻條青銅金庫大門
+          const vFrame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.16, 0.10), bronzeM);
+          vFrame.position.set(0, y0 + 0.90, 0.69);
+          const vDoor = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.10, 14), goldM);
+          vDoor.rotation.x = Math.PI / 2; vDoor.position.set(0, y0 + 0.92, 0.74);
+          const vHub = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.16, 10), bronzeM);
+          vHub.rotation.x = Math.PI / 2; vHub.position.set(0, y0 + 0.92, 0.76);
+          for (let i = 0; i < 6; i++) {
+            const sp = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.04), bronzeM);
+            sp.position.set(0, y0 + 0.92, 0.79); sp.rotation.z = (i * Math.PI) / 6; grp.add(sp);
+          }
+          const entab = new THREE.Mesh(new THREE.BoxGeometry(2.60, 0.22, 2.74), ivoryM); entab.position.set(0, y0 + 2.02, 0.02); entab.castShadow = true;
+          const roof = sb.gableRoof(2.54, 2.68, 0.88, ivoryM, 0.08, goldM); roof.position.set(0, y0 + 2.12, 0.02);
+          [-0.56, 0.56].forEach((wx) => {
+            const bw = sb.win(0.34, 0.58, { frame: "#9e824c", glow: true }); bw.position.set(wx, y0 + 1.16, -1.25); grp.add(bw);
+          });
+          [-0.80, -0.28, 0.24].forEach((wz) => {
+            const swR = sb.win(0.30, 0.54, { frame: "#9e824c", glow: true }); swR.position.set(1.18, y0 + 1.16, wz); swR.rotation.y = Math.PI / 2;
+            const swL = swR.clone(); swL.position.x = -1.18; grp.add(swR, swL);
+          });
+          grp.add(s1, s2, body, bE, vFrame, vDoor, vHub, entab, roof);
+          break;
+        }
         case "bld_golden_citadel": {
           // 👑 黃金幾何聖殿（對照 bld_golden_citadel.webp 精修）：
           // 暖米石造方形露台＋八角古典柱式雙層殿堂＋左右對稱陽台翼樓＋肋條黃金穹頂與採光小圓亭＋前庭緩旋渾天儀
