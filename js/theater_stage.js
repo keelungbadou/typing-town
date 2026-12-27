@@ -408,6 +408,35 @@ export function createTheaterStage(hostEl, {
     propsLayer.addEventListener("pointercancel", endDrag);
   }
 
+  function setActorFacing(el, actorId, dir) {
+    if (!el || (dir !== "left" && dir !== "right" && dir !== -1 && dir !== 1)) return;
+    const flip = (dir === "left" || dir === -1) ? -1 : 1;
+    _actorFacing.set(actorId, flip);
+    const ava = el.querySelector(".tt-th-puppet-ava");
+    if (ava) ava.style.setProperty("--aflip", String(flip));
+  }
+
+  function faceActorsTowardSpeaker(speakerEl, speakerId, speakerExplicitFace = null) {
+    const sx = _actorPos.get(speakerId) ?? 50;
+    let nearestDist = Infinity;
+    let nearestX = null;
+    actorsRow.querySelectorAll(".tt-th-puppet").forEach((p) => {
+      const pid = p.dataset.actorId;
+      if (!pid || pid === speakerId || p.classList.contains("is-offstage")) return;
+      const px = _actorPos.get(pid);
+      if (typeof px !== "number" || px < 0 || px > 100) return;
+      // 其他在場角色自動轉向說話者，避免背對對話
+      setActorFacing(p, pid, px > sx ? "left" : "right");
+      const d = Math.abs(px - sx);
+      if (d < nearestDist) { nearestDist = d; nearestX = px; }
+    });
+    if (speakerExplicitFace) {
+      setActorFacing(speakerEl, speakerId, speakerExplicitFace);
+    } else if (nearestX !== null && Math.abs(nearestX - sx) > 3) {
+      setActorFacing(speakerEl, speakerId, nearestX < sx ? "left" : "right");
+    }
+  }
+
   function setActorX(el, actorId, xPct, durSec = 0) {
     const prev = _actorPos.has(actorId) ? _actorPos.get(actorId) : xPct;
     _actorPos.set(actorId, xPct);
@@ -739,6 +768,7 @@ export function createTheaterStage(hostEl, {
         const oldB = p.querySelector("[data-bubble]");
         if (oldB && p !== el) oldB.className = "tt-th-bubble hidden";
       });
+      faceActorsTowardSpeaker(el, act.actor, act.face || null);
       el.classList.add("is-speaking");
       const b = el.querySelector("[data-bubble]");
       if (b) {
@@ -757,6 +787,7 @@ export function createTheaterStage(hostEl, {
       const toX = typeof act.toX === "number"
         ? act.toX
         : (tgtEl ? (_actorPos.get(act.target) ?? (curX < 50 ? 78 : 22)) : (curX < 50 ? 80 : 20));
+      setActorFacing(el, act.actor, act.face || (toX < curX ? "left" : "right"));
       clearPuppetActions(el);
       void el.offsetWidth;
       el.classList.add("act-throw");
@@ -806,6 +837,7 @@ export function createTheaterStage(hostEl, {
       el.style.opacity = "1";
       void el.offsetWidth;
       setActorX(el, act.actor, destX, Math.max(0.95, Math.min(1.8, dur)));
+      if (act.face) setActorFacing(el, act.actor, act.face);
       el.classList.add("act-run-bounce");
       spawnBurstAt(6, 76, "💨", 3);
       theaterAudio.dash();
@@ -818,6 +850,7 @@ export function createTheaterStage(hostEl, {
       el.style.opacity = "1";
       void el.offsetWidth;
       setActorX(el, act.actor, destX, Math.max(0.95, Math.min(1.8, dur)));
+      if (act.face) setActorFacing(el, act.actor, act.face);
       el.classList.add("act-run-bounce");
       spawnBurstAt(94, 76, "💨", 3);
       theaterAudio.dash();
@@ -827,6 +860,7 @@ export function createTheaterStage(hostEl, {
       const rawDest = typeof act.toX === "number" ? act.toX : (curX < 50 ? curX + 18 : curX - 18);
       const destX = avoidActorOverlap(act.actor, rawDest);
       setActorX(el, act.actor, destX, Math.max(0.9, Math.min(1.6, dur)));
+      if (act.face) setActorFacing(el, act.actor, act.face);
       el.classList.add("act-walk-bob");
       return;
     }
@@ -839,6 +873,7 @@ export function createTheaterStage(hostEl, {
       const rawDest = typeof act.toX === "number" ? act.toX : (startPos < 50 ? 64 : 24);
       const destX = (rawDest < 0 || rawDest > 100) ? rawDest : avoidActorOverlap(act.actor, rawDest);
       setActorX(el, act.actor, Math.max(-16, Math.min(116, destX)), Math.max(1.05, Math.min(1.65, dur)));
+      if (act.face) setActorFacing(el, act.actor, act.face);
       el.classList.add("act-dash");
       spawnBurstAt(Math.max(4, Math.min(96, startPos)), 78, "💨", 4);
       theaterAudio.dash();
@@ -851,6 +886,7 @@ export function createTheaterStage(hostEl, {
       setActorX(el, act.actor, offX, 0);
       void el.offsetWidth;
       setActorX(el, act.actor, peekX, Math.max(0.85, Math.min(1.3, dur)));
+      if (act.face) setActorFacing(el, act.actor, act.face);
       el.classList.add("act-peek");
       theaterAudio.pop();
       return;
@@ -859,6 +895,7 @@ export function createTheaterStage(hostEl, {
       const rawDest = typeof act.toX === "number" ? act.toX : (curX < 50 ? Math.max(10, curX - 16) : Math.min(90, curX + 16));
       const destX = avoidActorOverlap(act.actor, rawDest);
       setActorX(el, act.actor, destX, Math.max(0.85, Math.min(1.3, dur)));
+      if (act.face) setActorFacing(el, act.actor, act.face);
       el.classList.add("act-retreat");
       return;
     }
@@ -878,6 +915,7 @@ export function createTheaterStage(hostEl, {
       return;
     }
 
+    if (act.face === "left" || act.face === "right") setActorFacing(el, act.actor, act.face);
     el.classList.add(`act-${act.cmd}`);
     if (act.cmd === "jump") theaterAudio.jump();
     else if (act.cmd === "fly_up") { spawnBurstAt(curX, 74, "✨", 5); theaterAudio.sparkle(); }
@@ -1065,6 +1103,14 @@ export function createTheaterStage(hostEl, {
       const mergedCast = [...new Set([...sceneBaseCast, ...extraActors])].slice(0, 4);
       if (mergedCast.join(",") !== _renderedCast.join(",")) renderPuppets(mergedCast);
     }
+
+    // 預設朝向舞台中央（避免右側角色在未觸發移動時背對大家；AI 明確指定 face 時以 AI 為準）
+    actorsRow.querySelectorAll(".tt-th-puppet").forEach((pEl) => {
+      const aid = pEl.dataset.actorId;
+      if (!aid || _baseCastFlips[aid]) return;
+      const px = _actorPos.get(aid) ?? 50;
+      if (px > 56) setActorFacing(pEl, aid, "left");
+    });
 
     // 若本幕含進場／偷看類移動指令，先預置在幕後翼區（跳過 drop_prop／運鏡等非移動指令避免瞬移穿幫！）
     const STAGING_CMDS = new Set(["enter_left", "enter_right", "peek", "dash_across", "move_to", "exit", "exit_left", "retreat"]);

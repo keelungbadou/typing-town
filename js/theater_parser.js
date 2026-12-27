@@ -431,17 +431,21 @@ export function sanitizeCoachResult(raw, { castIds = [], lang = "zh", text = "",
         return { t: tVal, cmd: "narrate", text: line };
       }
       const actor = actorSet.has(item.actor) ? item.actor : fallbackActor;
+      const safeFace = (item.face === "left" || item.face === "right") ? item.face : undefined;
       if (item.cmd === "say") {
         const line = String(item.text || "").trim().slice(0, 90);
         if (!line) return null;
         const bubble = ["round", "shout", "whisper"].includes(item.bubble) ? item.bubble : "round";
-        return { t: tVal, actor, cmd: "say", text: line, bubble };
+        const sayOut = { t: tVal, actor, cmd: "say", text: line, bubble };
+        if (safeFace) sayOut.face = safeFace;
+        return sayOut;
       }
       if (!THEATER_ACTION_IDS.has(item.cmd)) return null;
       const out = { t: tVal, actor, cmd: item.cmd };
       if (item.note) out.note = String(item.note).slice(0, 24);
       if (item.propId && THEATER_PROPS.some((p) => p.id === item.propId)) out.propId = item.propId;
       if (item.target && actorSet.has(item.target)) out.target = item.target;
+      if (safeFace) out.face = safeFace;
       if (typeof item.toX === "number" && Number.isFinite(item.toX)) out.toX = Math.max(-25, Math.min(125, Math.round(item.toX)));
       if (typeof item.fromX === "number" && Number.isFinite(item.fromX)) out.fromX = Math.max(-25, Math.min(125, Math.round(item.fromX)));
       const minDur = MOVE_MIN_DUR[item.cmd] || 0.25;
