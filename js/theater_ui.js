@@ -243,7 +243,21 @@ function renderCueCardsHtml(parseRes) {
   `).join("");
 }
 
+function updateThemeTargetBarInPlace(parseRes) {
+  const bar = _modalEl?.querySelector("#thThemeTargetBar");
+  if (!bar || !Array.isArray(_draft.themeSpec?.requiredPatterns) || !_draft.themeSpec.requiredPatterns.length) return;
+  const hitSet = new Set([...(parseRes?.detectedRhetoric || []), ...(parseRes?.detectedPatterns || [])]);
+  bar.querySelectorAll("[data-th-req-pat]").forEach((pill) => {
+    const pid = pill.dataset.thReqPat;
+    const def = getTheaterRhetoricDef(pid);
+    const hit = hitSet.has(pid);
+    pill.classList.toggle("t2", hit);
+    pill.textContent = `${hit ? "✓ " : ""}${def ? `${def.icon} ${def.name}` : pid}`;
+  });
+}
+
 function updateCueHitClassesInPlace(parseRes) {
+  updateThemeTargetBarInPlace(parseRes);
   const list = _modalEl?.querySelector("#thCueList");
   if (!list) return;
   const hitSet = new Set([
@@ -348,7 +362,7 @@ function renderStudioTab() {
           <span>挑戰技巧：${_draft.themeSpec.requiredPatterns.map((pid) => {
             const def = getTheaterRhetoricDef(pid);
             const hit = [...(displayCoach.detectedRhetoric || []), ...(displayCoach.detectedPatterns || [])].includes(pid);
-            return `<span class="tt-th-tier-pill ${hit ? "t2" : ""}">${hit ? "✓ " : ""}${esc(def ? `${def.icon} ${def.name}` : pid)}</span>`;
+            return `<span class="tt-th-tier-pill ${hit ? "t2" : ""}" data-th-req-pat="${esc(pid)}">${hit ? "✓ " : ""}${esc(def ? `${def.icon} ${def.name}` : pid)}</span>`;
           }).join(" ")}</span>
         ` : ""}
       </div>
@@ -1541,15 +1555,14 @@ function handleModalClick(e) {
     const demo = THEATER_DEMO_SCRIPTS.find((s) => s.id === demoBtn.dataset.thLoadDemo);
     if (demo) {
       cancelInFlightCoach();
-      _draft.title = demo.title;
-      _draft.lang = demo.lang || "zh";
-      _draft.backdropId = demo.backdropId;
+      // 建立全新草稿 ID 並清除舊 status/assignmentId/themeSpec，避免誤覆蓋玩家原稿或將示範劇本直接掛牌售票！
+      _draft = createEmptyScript({ title: `${demo.title}（練習）`, backdropId: demo.backdropId, lang: demo.lang || "zh" });
       _draft.castIds = [...demo.castIds];
-      _draft.scenes = demo.scenes.map((s) => ({ ...s, actions: [...(s.actions || [])], coachResult: null, coachDirty: false }));
+      _draft.scenes = demo.scenes.map((s) => ({ ...s, usedSample: true, actions: [...(s.actions || [])], coachResult: null, coachDirty: false }));
       _activeSceneIdx = 0;
       _sampleOpen = false;
       _activeTab = "studio";
-      _statusText = `👀 已載入完整 ${demo.scenes.length} 幕示範劇本「${demo.title}」，可點各幕分鏡比較差異！`;
+      _statusText = `👀 已另存為練習新草稿「${_draft.title}」（不會覆蓋你原本的雲端劇本），可點各幕分鏡學習差異！`;
       render();
     }
   }

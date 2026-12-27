@@ -1,9 +1,10 @@
 /* 《紙雕小鎮：小鎮劇場》獨立樣式（紅絲絨 × 奶油紙雕 × 墨綠；Phase 3 響應式／無障礙／層級完整精修） */
 
 body.zhuyin-on #theaterModal,
-body.zhuyin-on #theaterModal * {
+body.zhuyin-on #theaterModal *,
+body.zhuyin-on #theaterModal input::placeholder,
+body.zhuyin-on #theaterModal textarea::placeholder {
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
-  font-weight: revert !important;
 }
 
 .tt-theater-backdrop {
@@ -312,7 +313,7 @@ body.zhuyin-on #theaterModal * {
 .tt-th-search-input { flex: 1 1 170px; min-width: 140px; height: 34px; border-radius: 10px; border: 1.5px solid rgba(154,128,96,0.4); padding: 0 10px; font-size: max(16px, 0.85rem); color: #2f2923; background: #fff; }
 .tt-th-poster-banner { height: 54px; border-radius: 10px; padding: 6px 10px; display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; border: 1px solid rgba(90,62,36,0.18); box-shadow: inset 0 -10px 16px rgba(45,30,15,0.12); }
 .tt-th-poster-cast { display: inline-flex; gap: 4px; align-items: center; font-size: 1.05rem; background: rgba(255,252,246,0.82); padding: 2px 7px; border-radius: 999px; }
-.tt-th-price-sel { height: 32px; border-radius: 8px; border: 1.5px solid rgba(154,128,96,0.45); background: #fff; color: #3a2d20; font-weight: 800; font-size: 0.78rem; padding: 0 6px; }
+.tt-th-price-sel { height: 32px; border-radius: 8px; border: 1.5px solid rgba(154,128,96,0.45); background: #fff; color: #3a2d20; font-weight: 800; font-size: max(16px, 0.78rem); padding: 0 6px; }
 .tt-th-ledger-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; background: linear-gradient(135deg, #f3faf6, #fffaf0); border: 1.5px solid rgba(47,107,83,0.3); font-size: 0.8rem; font-weight: 800; color: #1f5c43; }
 .tt-th-screen-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(255,252,245,0.94); border: 1.5px solid rgba(154,128,96,0.35); }
 .tt-th-review-box { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: linear-gradient(135deg, #fffdf8, #f7eedb); border: 2px solid rgba(201,151,62,0.45); }
@@ -405,23 +406,27 @@ body.zhuyin-on #theaterModal * {
   .tt-th-cue-list { max-height: 160px; }
 }
 
-/* Mobile Landscape (e.g. 844x390): ultra-compact top & stage so #thSceneInput stays visible immediately! */
+/* Mobile Landscape (e.g. 844x390): keep velvet stage clear of bubble clipping while keeping controls compact */
 @media (max-height: 520px) {
   .tt-th-head { padding: 4px 10px; gap: 4px; }
   .tt-th-body { padding: 6px 10px; gap: 5px; }
   .tt-th-top-toolbar { padding: 4px 8px; gap: 4px; }
-  .tt-th-title-input { height: 30px; }
-  .tt-th-stage-box { height: 118px; }
-  .tt-th-puppet-ava { width: 40px; height: 40px; font-size: 1.35rem; }
-  .tt-th-actors-row { bottom: 28px; }
-  .tt-th-floor { min-height: 30px; }
+  .tt-th-title-input { height: 34px; }
+  .tt-th-stage-box { height: 152px; }
+  .tt-th-curtain-top { height: 14px; }
+  .tt-th-hud-top { top: 16px; }
+  .tt-th-puppet-ava { width: 42px; height: 42px; font-size: 1.4rem; }
+  .tt-th-actors-row { bottom: 26px; }
+  .tt-th-floor { min-height: 26px; }
   .tt-th-ctrl-bar { padding: 4px 8px; gap: 4px; }
-  .tt-th-cta-primary { min-height: 32px; padding: 4px 12px; font-size: 0.8rem; }
+  .tt-th-cta-primary { min-height: 36px; padding: 4px 12px; font-size: 0.8rem; }
 }
 
-/* Touch device comfortable hit targets */
+/* Touch device comfortable hit targets (40px minimum) */
 @media (pointer: coarse) {
-  .tt-th-chip, .tt-th-scene-pill, .tt-th-scene-act, .tt-th-sample-btn {
+  .tt-th-chip, .tt-th-scene-pill, .tt-th-scene-act, .tt-th-sample-btn,
+  .tt-th-save-btn, .tt-th-btn-danger, .tt-th-price-sel, .tt-th-tab,
+  .tt-th-title-input, .tt-th-search-input {
     min-height: 40px;
     padding-inline: 11px;
   }

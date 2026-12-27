@@ -260,7 +260,9 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
       }
     : {
         3: "劇場大師！你的描寫畫面感十足、修辭層次豐富，聚光燈與紙花全場為你亮起！",
-        2: "生動演出！動作與情緒已經跳出來囉，再加一點比喻或五感描寫就能衝上大師級！",
+        2: isLowerGrade
+          ? "生動演出！動作和心情都跳出來囉，再加一句可愛的比喻或聲音詞，就能衝上大師級！"
+          : "生動演出！動作與情緒已經跳出來囉，再加一點比喻或五感描寫就能衝上大師級！",
         1: isLowerGrade
           ? "初稿完成囉！試著多說一句「他怎麼動」和「他說了什麼」，紙偶就會跳起來！"
           : "初稿彩排也能存檔喔！重點都有抓到，試著補上表情、動作細節或一句台詞吧！",
@@ -286,9 +288,9 @@ export function parseSceneLocally(rawText, { castIds = [], lang = "zh", usedSamp
 }
 
 // 嚴格白名單驗證：防止 AI 產出不存在的指令、跨組污染或隱式型別繞過
-export function sanitizeCoachResult(raw, { castIds = [], lang = "zh", text = "", usedSample = false } = {}) {
+export function sanitizeCoachResult(raw, { castIds = [], lang = "zh", text = "", usedSample = false, grade = 4 } = {}) {
   if (!raw || typeof raw !== "object") {
-    return parseSceneLocally(text, { castIds, lang, usedSample });
+    return parseSceneLocally(text, { castIds, lang, usedSample, grade });
   }
   const actorSet = new Set(THEATER_ACTORS.map((a) => a.id));
   const fallbackActor = castIds[0] && actorSet.has(castIds[0]) ? castIds[0] : "player";
@@ -341,7 +343,7 @@ export function sanitizeCoachResult(raw, { castIds = [], lang = "zh", text = "",
     originalEligible: !usedSample && safeTier >= 2,
     detectedRhetoric: safeRhetoric,
     detectedPatterns: safePatterns,
-    actions: safeActions.length ? safeActions : parseSceneLocally(text, { castIds, lang, usedSample }).actions,
+    actions: safeActions.length ? safeActions : parseSceneLocally(text, { castIds, lang, usedSample, grade }).actions,
     stageFx: safeFx,
     adaptedNotes: (Array.isArray(raw.adaptedNotes) ? raw.adaptedNotes : []).map((s) => String(s || "").slice(0, 60)).slice(0, 3),
     stageFeedback: String(raw.stageFeedback || "").trim().slice(0, 80) || "好棒的起頭！再加一個動作或感受，舞台就會更亮眼喔！",

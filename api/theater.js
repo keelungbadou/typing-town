@@ -808,7 +808,7 @@ export default async function handler(req, res) {
           const pubCheck = wasPub ? checkPublishQuality({ lang, avgTier: checked.avgTier, scenes: checked.scenes }) : { ok: true };
           const finalStatus = (wasPub && pubCheck.ok) ? "published" : "draft";
           const safePrice = finalStatus === "published"
-            ? clampTicketPrice(existing.ticketPrice, checked.avgTier)
+            ? (checked.originalStars < 1 ? 0 : clampTicketPrice(existing.ticketPrice, checked.avgTier))
             : clampTicketPrice(body.ticketPrice, checked.avgTier);
 
           const updated = {

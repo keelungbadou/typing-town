@@ -7052,7 +7052,7 @@ async function enterTownWithProfile(p) {
     else {
       handleDailyCheckIn();
       try {
-        if (localStorage.getItem("tt_whats_new_v2_dismissed") !== "1" && (Number(profile.xp || 0) > 0 || profile.seenGuide)) {
+        if (localStorage.getItem("tt_whats_new_v3_dismissed") !== "1" && (Number(profile.xp || 0) > 0 || profile.seenGuide)) {
           $("whatsNewModal")?.classList.remove("hidden");
         }
       } catch {}
@@ -7134,6 +7134,7 @@ const GUIDE_STOPS = [
   stopGuideLandmark("bookshop", "📚 書局", "紙雕書局｜咕咕博士", "來書局買注音字典、稅收筆記本和魔法故事書，讓打字 XP 與城鎮稅收倍增！", 38),
   stopGuideLandmark("farm", "🌾 農田", "種子商店｜柴柴農夫", "來這裡買種子，再到小鎮四周的 5 塊真 3D 農田裡直接種植與打字催熟！", 42),
   stopGuideLandmark("station", "🚉 車站", "小鎮車站｜喵喵站長", "買區間車～高鐵車票，就能搭火車去參觀其他同學佈置的小鎮！", 44),
+  stopGuideLandmark("theater", "🎭 紙雕大劇場", "紙雕大劇場｜編劇與售票廳", "使用 55 位角色創作 1–6 幕紙偶短劇！搭配動作與修辭句型觸發舞台特效與 AI 導演引導，滿 3 幕達 🥈 生動演出就能掛牌售票、欣賞同學好戲並寫暖心短評喔！", 42),
   {
     title: "📋 下方榜單與廣場同學",
     tag: "介面亮點",
@@ -9364,7 +9365,7 @@ async function init() {
   });
   const closeWhatsNew = () => {
     if ($("chkWhatsNewDismiss")?.checked) {
-      try { localStorage.setItem("tt_whats_new_v2_dismissed", "1"); } catch {}
+      try { localStorage.setItem("tt_whats_new_v3_dismissed", "1"); } catch {}
     }
     $("whatsNewModal")?.classList.add("hidden");
   };
