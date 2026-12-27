@@ -8,6 +8,8 @@ import {
   THEATER_ACTORS,
   THEATER_ACTIONS,
   THEATER_RHETORIC,
+  THEATER_EN_ACTIONS,
+  THEATER_EN_VOCAB,
   THEATER_BACKDROPS,
   THEATER_STAGE_PROPS,
   THEATER_ECONOMY,
@@ -96,6 +98,7 @@ let _coachAbort = null;
 let _activeTab = "studio";
 let _actorGroup = "special";
 let _cueTab = "rhetoric";
+let _cueEnTab = "pattern";
 let _leftTab = "script";
 let _rightTab = "cast";
 let _propCat = "all";
@@ -458,6 +461,37 @@ function renderCueCardsHtml(parseRes, groupOverride = null) {
     ...(parseRes?.detectedPatterns || []),
     ...(parseRes?.actions || []).map((a) => a.cmd),
   ]);
+  if (grp === "en_actions") {
+    return THEATER_EN_ACTIONS.map((a) => {
+      const tipId = setDynamicRichTip(`th_ena_${a.id}`, {
+        icon: a.icon, title: `${a.word} · ${a.zh}`, badge: "英文動作",
+        sections: [
+          { label: "例句參考", tone: "ok", text: a.tip },
+          { label: "小撇步", tone: "gold", text: "點擊直接插入英文動詞，預演時紙偶會跟著演出這個動作！" },
+        ],
+      });
+      return `
+        <button type="button" class="tt-th-cue-chip ${hitSet.has(a.id) ? "is-hit" : ""}" data-cue-id="${esc(a.id)}" data-cue-insert="${esc(a.insert)}" data-tt-tip="${esc(tipId)}">
+          <span>${esc(a.icon)} ${esc(a.word)}</span>
+          <small>${esc(a.zh)}</small>
+        </button>
+      `;
+    }).join("");
+  }
+  if (grp === "en_vocab") {
+    return THEATER_EN_VOCAB.map((v, vi) => {
+      const tipId = setDynamicRichTip(`th_env_${vi}`, {
+        icon: v.icon, title: `${v.word}（${v.zh}）`, badge: v.cat,
+        sections: [{ label: "小撇步", tone: "gold", text: "點擊直接把這個實用英文單字插進故事裡！" }],
+      });
+      return `
+        <button type="button" class="tt-th-cue-chip" data-cue-insert="${esc(v.word)} " data-tt-tip="${esc(tipId)}">
+          <span>${esc(v.icon)} ${esc(v.word)}</span>
+          <small>${esc(v.zh)}</small>
+        </button>
+      `;
+    }).join("");
+  }
   if (grp === "actions") {
     return THEATER_ACTIONS.map((act) => {
       const tpl = act.hints?.[0] || act.name;
@@ -788,7 +822,12 @@ function renderStudioTab() {
           <div class="tt-th-cue-list" id="thCueList">${renderCueCardsHtml(displayCoach)}</div>
         </div>
         <div class="tt-th-dock-pane ${_leftTab === "cues_en" ? "" : "hidden"}" data-th-left-pane="cues_en">
-          <div class="tt-th-cue-list" id="thCueListEn">${renderCueCardsHtml(displayCoach, "en")}</div>
+          <div class="tt-th-chip-row" id="thCueEnTabs" role="group" aria-label="英文技巧分類">
+            <button type="button" class="tt-th-chip ${_cueEnTab === "pattern" ? "active" : ""}" data-th-cue-en="pattern">句型</button>
+            <button type="button" class="tt-th-chip ${_cueEnTab === "en_actions" ? "active" : ""}" data-th-cue-en="en_actions">動作</button>
+            <button type="button" class="tt-th-chip ${_cueEnTab === "en_vocab" ? "active" : ""}" data-th-cue-en="en_vocab">單字</button>
+          </div>
+          <div class="tt-th-cue-list" id="thCueListEn">${renderCueCardsHtml(displayCoach, _cueEnTab === "pattern" ? "en" : _cueEnTab)}</div>
         </div>
       </section>
 
@@ -2032,6 +2071,14 @@ function handleModalClick(e) {
     });
     const cueList = _modalEl?.querySelector("#thCueList");
     if (cueList) cueList.innerHTML = renderCueCardsHtml(getActiveCoachOrLocal(curScene()));
+    return;
+  }
+  const cueEnBtn = e.target.closest("[data-th-cue-en]");
+  if (cueEnBtn) {
+    _cueEnTab = cueEnBtn.dataset.thCueEn || "pattern";
+    _modalEl?.querySelectorAll("[data-th-cue-en]").forEach((b) => b.classList.toggle("active", b.dataset.thCueEn === _cueEnTab));
+    const cueListEn = _modalEl?.querySelector("#thCueListEn");
+    if (cueListEn) cueListEn.innerHTML = renderCueCardsHtml(getActiveCoachOrLocal(curScene()), _cueEnTab === "pattern" ? "en" : _cueEnTab);
     return;
   }
   const grpBtn = e.target.closest("[data-th-group]");

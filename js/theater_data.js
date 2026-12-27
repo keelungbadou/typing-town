@@ -109,7 +109,7 @@ export const THEATER_ACTIONS = [
 
   // 肢體動作（Body）
   { id: "jump", name: "跳躍", category: "body", icon: "🦘", hints: ["跳起來", "蹦蹦跳跳", "躍起", "跳上舞台"], regex: /跳起來?|蹦蹦跳跳|躍起|一躍|跳躍|彈跳|\bjump(?:s|ed|ing)?\b/i },
-  { id: "fly_up", name: "飛天浮起", category: "body", icon: "🚀", hints: ["飛起來", "飄在半空中", "騰空起飛"], regex: /飛起來|飛上天|騰空|飄在.{0,3}空|飄進|飄起來|起飛|\bfly(?:ing)?\b|\bfloat(?:s|ed|ing)?\b/i },
+  { id: "fly_up", name: "飛天浮起", category: "body", icon: "🚀", hints: ["飛起來", "飄在半空中", "騰空起飛"], regex: /飛起來|飛上天|騰空|飄在.{0,3}空|飄進|飄起來|起飛|\bfl(?:y|ies|ying)\b|\bfloat(?:s|ed|ing)?\b/i },
   { id: "wave", name: "揮手", category: "body", icon: "🙋", hints: ["揮揮手", "打招呼", "招手", "早安揮手"], regex: /揮揮?手|招招?手|打招呼|\bwave(?:s|d|ing)?\b/i },
   { id: "bow", name: "鞠躬", category: "body", icon: "🙇", hints: ["鞠躬", "敬禮", "道謝", "道歉"], regex: /鞠躬|敬禮|彎腰|道謝|道歉|\bbow(?:s|ed|ing)?\b|\bthank you\b/i },
   { id: "nod_shake", name: "點頭搖頭", category: "body", icon: "🙂", hints: ["點點頭", "答應", "搖搖頭", "拒絕"], regex: /點點?頭|搖搖?頭|\bnod(?:s|ded|ding)?\b/i },
@@ -119,7 +119,7 @@ export const THEATER_ACTIONS = [
   // 情緒反應（Emotion）
   { id: "emo_happy", name: "開心光芒", category: "emotion", icon: "✨", hints: ["開心", "微笑", "眼睛一亮", "高興", "喜孜孜"], regex: /開心|高興|微笑|笑咪咪|哈哈大笑|喜悅|快樂|興奮|眼睛一亮|\bhappy\b|\bsmil(?:e|es|ed|ing)\b/i },
   { id: "emo_angry", name: "生氣冒火", category: "emotion", icon: "💢", hints: ["生氣", "跺腳", "氣呼呼", "皺眉", "怒吼"], regex: /生氣|氣呼呼|跺腳|發火|憤怒|怒吼|皺眉|吹哨|(?<!\bnot\s)\bangry\b/i },
-  { id: "emo_sad", name: "難過落淚", category: "emotion", icon: "💧", hints: ["難過", "嘆氣", "掉眼淚", "委屈", "傷心"], regex: /難過|傷心|掉眼淚|哭了|落淚|嘆氣|委屈|\bsad\b|\bcry(?:ing)?\b/i },
+  { id: "emo_sad", name: "難過落淚", category: "emotion", icon: "💧", hints: ["難過", "嘆氣", "掉眼淚", "委屈", "傷心"], regex: /難過|傷心|掉眼淚|哭了|落淚|嘆氣|委屈|\bsad\b|\bcr(?:y|ies|ying)\b/i },
   { id: "emo_surprise", name: "驚訝困惑", category: "emotion", icon: "❗", hints: ["嚇一大跳", "歪頭困惑", "不敢相信", "愣住"], regex: /驚訝|嚇一大?跳|不敢相信|愣住|害羞|臉紅|困惑|歪頭|頭昏|\bsurpris(?:e|ed|ing)\b/i },
 
   // 道具與飛射（Props & Projectiles）
@@ -325,6 +325,58 @@ export const THEATER_RHETORIC = [
     fx: "fx_bubble_styled", stageDesc: "彈出清晰角色對話氣泡",
     regex: /"[^"]{2,90}"/,
   },
+];
+
+// 英文常用動作詞（點擊插入游標處，寫進去舞台真的會動！）
+export const THEATER_EN_ACTIONS = [
+  { id: "dash_across", word: "rush / run", zh: "飛奔衝過去", icon: "💨", insert: "rushes across ", tip: "例：Jigura rushes across the sunny plaza." },
+  { id: "peek", word: "peek", zh: "偷偷探頭", icon: "👀", insert: "peeks out ", tip: "例：Cream Bunny peeks out behind the tree." },
+  { id: "jump", word: "jump", zh: "跳起來", icon: "🦘", insert: "jumps up ", tip: "例：Everyone jumps up with joy!" },
+  { id: "fly_up", word: "fly / float", zh: "飛起來", icon: "🚀", insert: "flies up ", tip: "例：Prof. Owl flies up into the sky." },
+  { id: "wave", word: "wave", zh: "揮揮手", icon: "🙋", insert: "waves happily ", tip: "例：Dr. Bear waves happily to us." },
+  { id: "bow", word: "bow", zh: "鞠躬道謝", icon: "🙇", insert: "bows politely ", tip: "例：She bows politely and says, \"Thank you!\"" },
+  { id: "nod_shake", word: "nod", zh: "點點頭", icon: "🙂", insert: "nods ", tip: "例：The principal nods and smiles." },
+  { id: "shiver", word: "shiver", zh: "嚇得發抖", icon: "🥶", insert: "shivers ", tip: "例：The little turtle shivers in the wind." },
+  { id: "spin", word: "spin / dance", zh: "轉圈跳舞", icon: "💃", insert: "spins around ", tip: "例：They dance and spin around!" },
+  { id: "throw_prop", word: "throw / toss", zh: "丟出去", icon: "☄️", insert: "tosses ", tip: "例：She tosses a warm croissant to him." },
+  { id: "drop_prop", word: "drop", zh: "從天掉下", icon: "🌠", insert: "drops ", tip: "例：A big eraser drops onto the desk!" },
+  { id: "prop_spotlight", word: "hold / give", zh: "拿著／遞給", icon: "🎁", insert: "gives ", tip: "例：He gives a flower to his friend." },
+  { id: "exit", word: "leave", zh: "跑開離開", icon: "👋", insert: "leaves ", tip: "例：She leaves the shop quickly." },
+  { id: "emo_happy", word: "smile", zh: "微笑", icon: "😊", insert: "smiles warmly ", tip: "例：Cream Bunny smiles warmly." },
+  { id: "emo_sad", word: "cry", zh: "哭泣", icon: "💧", insert: "cries ", tip: "例：The puppy cries because it is lost." },
+  { id: "cam_shake", word: "shake", zh: "搖晃震動", icon: "💥", insert: "shakes ", tip: "例：His footsteps shake the wooden dock!" },
+];
+
+// 英文故事常用單字（含中文意思＋點擊插入！）
+export const THEATER_EN_VOCAB = [
+  { word: "happy", zh: "開心的", icon: "😄", cat: "心情" },
+  { word: "hungry", zh: "肚子餓", icon: "😋", cat: "心情" },
+  { word: "angry", zh: "生氣的", icon: "😠", cat: "心情" },
+  { word: "scared", zh: "害怕的", icon: "😨", cat: "心情" },
+  { word: "excited", zh: "興奮的", icon: "🤩", cat: "心情" },
+  { word: "shy", zh: "害羞的", icon: "😳", cat: "心情" },
+  { word: "warm", zh: "暖暖的", icon: "☀️", cat: "形容" },
+  { word: "golden", zh: "金黃的", icon: "✨", cat: "形容" },
+  { word: "soft", zh: "軟綿綿", icon: "☁️", cat: "形容" },
+  { word: "sweet", zh: "香甜的", icon: "🍯", cat: "形容" },
+  { word: "sunny", zh: "陽光好", icon: "🌤️", cat: "形容" },
+  { word: "quiet", zh: "靜悄悄", icon: "🤫", cat: "形容" },
+  { word: "heavy", zh: "沉重的", icon: "🪨", cat: "形容" },
+  { word: "cute", zh: "可愛的", icon: "🐰", cat: "形容" },
+  { word: "First,", zh: "首先", icon: "1️⃣", cat: "順序" },
+  { word: "Then,", zh: "接著", icon: "2️⃣", cat: "順序" },
+  { word: "Suddenly,", zh: "突然", icon: "⚡", cat: "順序" },
+  { word: "Finally,", zh: "最後", icon: "🏁", cat: "順序" },
+  { word: "because", zh: "因為", icon: "💡", cat: "連接" },
+  { word: "together", zh: "一起", icon: "🤝", cat: "連接" },
+  { word: "croissant", zh: "可頌", icon: "🥐", cat: "道具" },
+  { word: "bread", zh: "麵包", icon: "🍞", cat: "道具" },
+  { word: "letter", zh: "信件", icon: "💌", cat: "道具" },
+  { word: "flower", zh: "花朵", icon: "🌸", cat: "道具" },
+  { word: "lantern", zh: "燈籠", icon: "🏮", cat: "道具" },
+  { word: "bridge", zh: "拱橋", icon: "🌉", cat: "場景" },
+  { word: "harbor", zh: "港口", icon: "⚓", cat: "場景" },
+  { word: "forest", zh: "森林", icon: "🌲", cat: "場景" },
 ];
 
 export const THEATER_BACKDROPS = [
