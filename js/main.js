@@ -1633,7 +1633,7 @@ function startPrincipalExam() {
 
   if ($("principalExamTitle")) $("principalExamTitle").textContent = meta.title;
   if ($("principalExamBadge")) {
-    $("principalExamBadge").textContent = `+3原料 +收稅 +${PRINCIPAL_PASS_XP}XP`;
+    $("principalExamBadge").innerHTML = `<span>+3原料</span><span>+收稅</span><span>+${PRINCIPAL_PASS_XP}XP</span>`;
     $("principalExamBadge").classList.remove("hidden");
   }
   $("btnTogglePrincipalExplain")?.classList.add("hidden");
