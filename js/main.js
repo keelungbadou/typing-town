@@ -611,7 +611,8 @@ function renderHud() {
   document.body.classList.toggle("serif-tc", !zOn);
   $("btnZhuyinToggle")?.classList.toggle("hidden", lockNoZhuyin);
   $("btnZhuyinToggle")?.classList.toggle("active", zOn);
-  $("btnGuide")?.classList.toggle("tt-pop-span2", lockNoZhuyin);
+  $("btnGuide")?.classList.remove("tt-pop-span2");
+  $("btnRefreshCache")?.classList.toggle("tt-pop-span2", !lockNoZhuyin);
   if ($("zhuyinToggleLabel")) $("zhuyinToggleLabel").textContent = zOn ? "ㄅ 注音：開" : "ㄅ 注音：關";
   const aiOn = isFullAiModeActive();
   $("btnAiModeToggle")?.classList.toggle("hidden", !isAdmin);
@@ -5308,7 +5309,7 @@ function refreshHarvestBannerForTurn(landmarkKey = activeLandmark?.key || "") {
   const boostBadge = boostLeft > 0
     ? `<span class="tt-tp-hud-boost">🔥 每日雙倍原料（剩 ${boostLeft}/${DAILY_BOOST_ROUNDS}）</span>`
     : `<span class="tt-tp-hud-tax">🌿 1× 穩定採集</span>`;
-  el.innerHTML = `<span title="${escapeHtml(m.encyclopediaConcept || "")}"><img src="${escapeHtml(m.sprite)}" alt="" /> 本回合採集：<b>${escapeHtml(m.name)}</b>（${escapeHtml(activeHarvestPrompt.promptText || m.typingPrompt || m.name)}）<small class="tt-harvest-banner-sub" style="opacity:.82;margin-left:4px;">· 打字採原料蓋城鎮，建築運作會自動發金幣稅收！</small></span>${boostBadge}`;
+  el.innerHTML = `<span title="${escapeHtml(m.encyclopediaConcept || "")}"><img src="${escapeHtml(m.sprite)}" alt="" /> 本回合採集：<b>${escapeHtml(m.name)}</b>（${escapeHtml(activeHarvestPrompt.promptText || m.typingPrompt || m.name)}）</span>${boostBadge}`;
   el.classList.remove("hidden");
 }
 
