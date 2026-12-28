@@ -7236,8 +7236,11 @@ function applySeasonalAtmosphere(force = false) {
         items.push(`<span class="tt-weather-rain-drop" style="left:${left}%;height:${h}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
       }
     } else {
-      const ch = SKIN_PARTICLE_MAP[activeSkin] || season.particleChar || "✨";
-      for (let i = 0; i < 12; i++) {
+      // Never drop misleading blue ❄️ snowflakes when weather is clear (no snow on ground)!
+      const rawCh = SKIN_PARTICLE_MAP[activeSkin] || season.particleChar || "✨";
+      const ch = rawCh === "❄️" ? "✨" : rawCh;
+      const count = ch === "✨" ? 8 : 12;
+      for (let i = 0; i < count; i++) {
         const left = ((i * 8.3 + 3) % 96).toFixed(1);
         const dur = (10 + (i % 5) * 2.4).toFixed(1);
         const delay = (-(i * 1.35)).toFixed(1);
