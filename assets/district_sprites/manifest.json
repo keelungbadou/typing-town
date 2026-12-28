@@ -78,7 +78,20 @@
       "raw_path": "assets/district_sprites/raw/bld_unit_block_v2.jpg",
       "status": "completed",
       "duration_sec": 32,
+      "notes": "Redesign math unit block foundation",
       "sprites": ["bld_unit_block"]
+    },
+    {
+      "run_id": "world_map_bg_v1",
+      "media_name": "ea942ce1-cd0a-4fa2-80c9-ee1e44e02939",
+      "workflow_id": "dec8568b-291e-49c4-b6f7-3cf51971c9f4",
+      "project_id": "034e2178-9cf8-44b8-bb3f-d2f132d96c4f",
+      "aspect": "21:9",
+      "dimensions": "3061x1312",
+      "raw_path": "assets/district_sprites/raw/world_map_bg.jpg",
+      "status": "completed",
+      "duration_sec": 41,
+      "sprites": ["world_map_bg"]
     }
   ]
 }

@@ -323,7 +323,41 @@ export function renderWorldMapTab(p, te) {
     </div>
   `;
 
+  const isPlazaActive = !cards.some((c) => c.active);
+  const WORLD_PIN_POS = {
+    plaza: { left: 26, top: 28, icon: "🏡", label: "紙雕主小鎮" },
+    science_ecosystem_v1: { left: 83, top: 27, icon: "🌿", label: "翡翠生態鎮" },
+    english_harbor_v1: { left: 30, top: 73, icon: "⚓", label: "英語商業港" },
+    math_geometry_v1: { left: 79, top: 66, icon: "📐", label: "數學幾何城" },
+  };
+  const pinsHtml = [
+    `<button type="button" class="tt-wm-pin is-unlocked ${isPlazaActive ? "is-active" : ""}" style="left:${WORLD_PIN_POS.plaza.left}%;top:${WORLD_PIN_POS.plaza.top}%;" data-tp-walk-3d="plaza" data-tt-tip="${plazaTip}">
+      <span class="tt-wm-pin-dot" aria-hidden="true"></span>
+      <span class="tt-wm-pin-lbl">${WORLD_PIN_POS.plaza.icon} ${WORLD_PIN_POS.plaza.label}${isPlazaActive ? " · 目前" : ""}</span>
+    </button>`,
+    ...cards.map((item) => {
+      const d = item.district;
+      const pos = WORLD_PIN_POS[d.districtId];
+      if (!pos) return "";
+      const tipId = `wm_dist_${d.districtId}`;
+      const cls = item.active ? "is-active is-unlocked" : (item.unlocked ? "is-unlocked" : (item.canUnlock ? "is-can-unlock" : "is-locked"));
+      const attr = item.unlocked
+        ? `data-tp-walk-3d="${esc(d.districtId)}"`
+        : (item.canUnlock ? `data-tp-world-go="${esc(d.districtId)}"` : "disabled");
+      const statusSuffix = item.active ? " · 目前" : (item.unlocked ? "" : (item.canUnlock ? " · 可開拓" : " · 未開拓"));
+      return `<button type="button" class="tt-wm-pin ${cls}" style="left:${pos.left}%;top:${pos.top}%;" ${attr} data-tt-tip="${esc(tipId)}">
+        <span class="tt-wm-pin-dot" aria-hidden="true"></span>
+        <span class="tt-wm-pin-lbl">${item.unlocked ? pos.icon : "🔒"} ${esc(d.districtName)}${statusSuffix}</span>
+      </button>`;
+    }),
+  ].join("");
+
   return `
+    <div class="tt-wm-map-wrap" role="region" aria-label="紙雕小鎮群島互動世界地圖">
+      <img src="assets/district_sprites/world_map_bg.webp" alt="紙雕小鎮群島手繪地圖" class="tt-wm-map-img" draggable="false" />
+      <div class="tt-wm-map-pins">${pinsHtml}</div>
+      <div class="tt-wm-map-hint">🗺️ 點擊地圖上的城鎮即可出發前往</div>
+    </div>
     <div class="tt-wm-grid">
       ${plazaCardHtml}${cardsHtml || `<div class="tt-tp-empty">分鎮資料載入中…</div>`}
     </div>
