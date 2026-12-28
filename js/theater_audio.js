@@ -13,6 +13,10 @@ try {
 
 function ensureAudio() {
   if (_muted) return null;
+  if (typeof window !== "undefined" && window.townAudio) {
+    const st = window.townAudio.getSettings?.();
+    if (st && (!st.sfxEnabled || st.sfxVol <= 0.001)) return null;
+  }
   if (_ctx && _ctx.state === "closed") {
     _ctx = null;
     _masterGain = null;
@@ -56,6 +60,10 @@ function getNoiseBuffer(ctx) {
 function playTone(freq, { type = "sine", dur = 0.16, gain = 0.08, delay = 0, slideTo = null, cutoff = 2800 } = {}) {
   const ctx = ensureAudio();
   if (!ctx || !_masterGain) return;
+  const volScale = (typeof window !== "undefined" && window.townAudio)
+    ? Math.max(0, Math.min(1, Number(window.townAudio.getSettings?.()?.sfxVol ?? 1)))
+    : 1;
+  _masterGain.gain.value = volScale;
   const now = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const g = ctx.createGain();

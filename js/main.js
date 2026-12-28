@@ -74,6 +74,7 @@ import {
   signOutPlayer,
 } from "./firebase_client.js";
 import { containsProfanity } from "./profanity_filter.js";
+import { townAudio } from "./audio_manager.js";
 import { resolveEduDomain, appendEduAttemptToProfile } from "./edu_domains.js";
 import { checkAndRunExamMode, isExamModeLocked } from "./exam_mode.js";
 import {
@@ -708,11 +709,13 @@ async function openTheaterApp(tab = "studio") {
     onOpen: () => {
       keysDown.clear();
       plaza?.setPlayerMoveLock?.(true);
+      syncSceneAudio();
     },
     onClose: () => {
       if (!panelOpen && isAnyModalClosed()) {
         plaza?.setPlayerMoveLock?.(false);
       }
+      syncSceneAudio();
     },
   }, tab);
 }
@@ -945,6 +948,9 @@ function startGodzillaMinigame() {
   $("godzillaFeedback").classList.remove("is-err");
   modal.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
+  townAudio.playSfx("alert");
+  townAudio.playVoice("godzilla_appear");
+  syncSceneAudio();
   setTimeout(() => $("godzillaInput")?.focus(), 40);
   if (godzillaTimer) clearInterval(godzillaTimer);
   godzillaTimer = setInterval(() => {
@@ -976,6 +982,9 @@ async function handleGodzillaSubmit(rawVal) {
   $("godzillaModal").classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
   plaza?.resolveGodzilla?.(true);
+  townAudio.playSfx("win");
+  townAudio.playVoice("godzilla_win");
+  syncSceneAudio();
   const harvest = settleTypingHarvestAndTaxCycle(profile, {
     isExact: true,
     isZeroMistake: godzillaMistakes === 0,
@@ -1096,6 +1105,9 @@ function startRiverRescue() {
   riverPayBusy = false;
   riverExitPenaltySent = false;
   markRiverFallPending(profile);
+  townAudio.playSfx("splash");
+  townAudio.playVoice("river_fall");
+  syncSceneAudio();
 
   const mode = townSettings?.classLangMode || "free";
   const enRatio = getEnRatioByGrade(getEffectiveGrade()) * 0.55;
@@ -1132,6 +1144,9 @@ function startRiverRescue() {
   $("btnAdminCloseRiver")?.classList.toggle("hidden", profile?.role !== "admin");
   modal.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
+  townAudio.playSfx("alert");
+  townAudio.playVoice("godzilla_appear");
+  syncSceneAudio();
   setTimeout(() => $("riverInput")?.focus(), 40);
 
   if (riverRescueTimer) clearInterval(riverRescueTimer);
@@ -1266,6 +1281,12 @@ async function tryBuyHiddenAdBlock(source = "shop") {
       ? "🕵️ 發現隱藏道具！管理員免費獲得 🛡️ AdBlock，夜間外星廣告已永久封鎖（已收入背包）！"
       : `🕵️ 發現隱藏道具！以 ${price} 🪙 購得 🛡️ AdBlock，夜間外星廣告已永久封鎖（已收入背包）！`);
   showToast(msg, 5200);
+  if (source === "haggle") {
+    townAudio.playSfx("adblock");
+    townAudio.playVoice("adblock_panic");
+  } else {
+    townAudio.playSfx("adblock");
+  }
   return { handled: true, ok: true, msg };
 }
 const UFOTUBE_HAGGLE_LINES = [
@@ -1363,6 +1384,49 @@ function syncNightLampBanner(state = lastNightState) {
 
   // Alien guide-light trigger now lives on the giant 3D roadside ad billboard on the central south avenue!
   pill.classList.add("hidden");
+  if (inMainTown && profile) syncSceneAudio();
+}
+
+let _lastAudioSceneSig = "";
+function syncSceneAudio(force = false) {
+  if (!profile) return;
+  let bgm = "plaza_day";
+  let amb = "day_birds";
+  const gzOpen = !$("godzillaModal")?.classList.contains("hidden");
+  if (isTheaterAppOpen()) {
+    bgm = "theater";
+    amb = "";
+  } else if (gzOpen || principalExamActive || riverRescueActive) {
+    bgm = "crisis";
+    amb = "";
+  } else if (typeof isExamModeLocked === "function" && isExamModeLocked()) {
+    bgm = "focus";
+    amb = "";
+  } else {
+    const v = active3DWorldView || "plaza";
+    if (v === "science_ecosystem") {
+      bgm = "science";
+      amb = "day_birds";
+    } else if (v === "english_harbor") {
+      bgm = "english";
+      amb = "ocean_harbor";
+    } else if (v === "math_geometry") {
+      bgm = "math";
+      amb = "";
+    } else {
+      const isNight = Boolean(lastNightState?.isNight);
+      const weather = typeof getEffectiveWeather === "function" ? getEffectiveWeather() : "clear";
+      bgm = isNight ? "plaza_night" : "plaza_day";
+      if (weather === "rain") amb = "rain";
+      else if (weather === "snow") amb = "wind_snow";
+      else amb = isNight ? "night_crickets" : "day_birds";
+    }
+  }
+  const sig = `${bgm}|${amb}`;
+  if (!force && sig === _lastAudioSceneSig) return;
+  _lastAudioSceneSig = sig;
+  townAudio.playBgm(bgm);
+  townAudio.playAmbience(amb);
 }
 
 const ALIEN_HAGGLE_LINES = [
@@ -1722,6 +1786,9 @@ function startPrincipalExam() {
   principalPayBusy = false;
   principalExitPenaltySent = false;
   markPrincipalPending(profile);
+  townAudio.playSfx("alert");
+  townAudio.playVoice("principal_appear");
+  syncSceneAudio();
 
   if ($("principalExamTitle")) $("principalExamTitle").textContent = meta.title;
   if ($("principalExamBadge")) {
@@ -1797,6 +1864,9 @@ async function handlePrincipalMathSubmit(rawVal) {
     await saveProfile(profile);
     renderHud();
     plaza?.resolvePrincipalPatrol?.("pass");
+    townAudio.playSfx("win");
+    townAudio.playVoice("principal_pass");
+    syncSceneAudio();
     showToast(`🎉 答對校長的「${subjMeta.name}」抽考！採集「${harvest.materialName}」+${harvest.materialGained}、🏘️ 稅收 +${harvest.taxCoins} 🪙、+${PRINCIPAL_PASS_XP} XP！`, 4600);
     return;
   }
@@ -1809,6 +1879,8 @@ async function handlePrincipalMathSubmit(rawVal) {
 
   principalPenaltyLevel = nextCount;
   principalCopiesDone = 0;
+  townAudio.playSfx("miss");
+  townAudio.playVoice("principal_punish");
 
   const gradeKey = String(Math.max(3, Math.min(6, getEffectiveGrade(profile) || 5)));
   const pickGradedPool = (byGrade, flat, fallback) => {
@@ -2131,6 +2203,8 @@ function openAlienGuideDealDock(mode = "guide") {
   premiumHagglePhrase = pickUfoTubeHaggleLine();
   $("alienGuideDealDock")?.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
+  townAudio.playSfx("ufo");
+  if (!isAlienAdBlocked(profile)) townAudio.playVoice("ufo_deal");
   setGuideDealMode(mode === "premium" ? "premium" : "guide");
 }
 
@@ -2168,6 +2242,7 @@ async function handleGuideHaggleSubmit(rawVal) {
       $("guideDealFeedback").textContent = res.msg;
       $("guideDealFeedback").classList.toggle("is-err", !res.ok);
     }
+    townAudio.playSfx(res.ok ? "haggle_ok" : "haggle_fail");
     syncGuideDealUi();
     return;
   }
@@ -2211,6 +2286,7 @@ async function handleHireAlienGuideLight() {
     await saveProfile(profile);
     renderHud();
     plaza?.setAlienAdHidden?.(true);
+    townAudio.playSfx("win");
     closeAlienGuideDealDock();
     showToast(
       isAdmin
@@ -2572,8 +2648,10 @@ function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
       return false;
     }
     if (!silent) playWorldSwitchCurtain(stop);
+    townAudio.playSfx("transition");
     plaza?.setWorldView?.(active3DWorldView, snapshot);
     applySeasonalAtmosphere(false);
+    syncSceneAudio(true);
     renderTownSwitcherBar();
     if (isVisiting) syncVisitBannerText();
     $("buildingMarkersLayer")?.classList.toggle("hidden", isVisiting || active3DWorldView !== "plaza");
@@ -2583,6 +2661,7 @@ function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
     }
     plaza?.setAlienAdHidden?.(isAlienAdBlocked(profile));
   syncNightLampBanner(plaza?.getNightVisionState?.());
+  syncSceneAudio(true);
     updateProximity();
     return true;
   }
@@ -5306,6 +5385,8 @@ async function handleDecorTypingSubmit(rawValue) {
   await saveProfile(profile);
   renderHud();
   $("decorTypingInput").value = "";
+  townAudio.playSfx("buy");
+  townAudio.playSfx("place");
   fb.textContent = `✅ 已購買「${item.nameZh}」，擺進你的小鎮囉！`;
   fb.classList.remove("is-err");
   if (hadNoLampsBefore) {
@@ -6059,6 +6140,7 @@ function recordEduAttempt({ landmarkKey, domainKey, kind, lang, question, studen
         extraMaterialBonus,
       });
       coinGain = harvest.totalCoinsGained;
+      townAudio.playSfx((profile.combo || 0) >= 3 ? "combo" : "coin", { combo: profile.combo || 1 });
       if (lang === "en") profile.bestWpm = Math.max(profile.bestWpm || 0, speed.value);
       else profile.bestCpm = Math.max(profile.bestCpm || 0, speed.value);
 
@@ -7620,6 +7702,8 @@ const LOADING_STORY_STEP_MS = 450;
 const LOADING_STORY_MIN_TOTAL_MS = 3200;
 function startLoadingStorySequence() {
   stopLoadingStorySequence();
+  townAudio.playBgm("story");
+  townAudio.playVoice("story_intro", { queueOnUnlock: true });
   const lines = Array.from(document.querySelectorAll("#loadingStoryBox .tt-loading-story-line"));
   if (!lines.length) return;
   _loadingStoryStartMs = performance.now();
@@ -7718,6 +7802,12 @@ async function enterTownWithProfile(p) {
   syncTouchControls();
   plaza?.setAlienAdHidden?.(isAlienAdBlocked(profile));
   syncNightLampBanner(plaza?.getNightVisionState?.());
+  syncSceneAudio(true);
+  setTimeout(() => {
+    if (!principalExamActive && !riverRescueActive) {
+      townAudio.playVoice("welcome_town", { interrupt: false });
+    }
+  }, 600);
   if (refundInfo) {
     showToast(`🏠 營業建築每種限蓋 1 間，已拆除多餘的 ${refundInfo.removedCount} 棟（${refundInfo.names.join("、")}）並退還 ${refundInfo.refundCoins} 🪙！`, 5200);
   }
@@ -9408,7 +9498,60 @@ function bindEvents() {
     $("editPasswordFb").textContent = "";
     $("editPasswordFb").classList.remove("is-err");
     $("editPasswordSection")?.classList.toggle("hidden", isGuestProfile(profile) || profile.role === "admin");
+    syncAudioSettingsUi();
     $("profileEditModal")?.classList.remove("hidden");
+  });
+  function syncAudioSettingsUi() {
+    const st = townAudio.getSettings();
+    const bgmChk = $("chkBgmEnabled");
+    const sfxChk = $("chkSfxEnabled");
+    const voChk = $("chkVoiceEnabled");
+    const bgmRng = $("rngBgmVol");
+    const sfxRng = $("rngSfxVol");
+    const voRng = $("rngVoiceVol");
+    if (bgmChk) bgmChk.checked = st.bgmEnabled;
+    if (sfxChk) sfxChk.checked = st.sfxEnabled;
+    if (voChk) voChk.checked = st.voiceEnabled;
+    if (bgmRng) { bgmRng.value = String(Math.round(st.bgmVol * 100)); bgmRng.disabled = !st.bgmEnabled; }
+    if (sfxRng) { sfxRng.value = String(Math.round(st.sfxVol * 100)); sfxRng.disabled = !st.sfxEnabled; }
+    if (voRng) { voRng.value = String(Math.round(st.voiceVol * 100)); voRng.disabled = !st.voiceEnabled; }
+    if ($("lblBgmVol")) $("lblBgmVol").textContent = `${Math.round(st.bgmVol * 100)}%`;
+    if ($("lblSfxVol")) $("lblSfxVol").textContent = `${Math.round(st.sfxVol * 100)}%`;
+    if ($("lblVoiceVol")) $("lblVoiceVol").textContent = `${Math.round(st.voiceVol * 100)}%`;
+  }
+  $("chkBgmEnabled")?.addEventListener("change", (e) => {
+    townAudio.setSettings({ bgmEnabled: e.target.checked });
+    syncAudioSettingsUi();
+    if (e.target.checked) syncSceneAudio(true);
+  });
+  $("chkSfxEnabled")?.addEventListener("change", (e) => {
+    townAudio.setSettings({ sfxEnabled: e.target.checked });
+    syncAudioSettingsUi();
+    if (e.target.checked) townAudio.playSfx("click");
+  });
+  $("chkVoiceEnabled")?.addEventListener("change", (e) => {
+    townAudio.setSettings({ voiceEnabled: e.target.checked });
+    syncAudioSettingsUi();
+    if (e.target.checked) townAudio.playVoice("welcome_town");
+  });
+  $("rngBgmVol")?.addEventListener("input", (e) => {
+    const v = Number(e.target.value) / 100;
+    townAudio.setSettings({ bgmVol: v });
+    if ($("lblBgmVol")) $("lblBgmVol").textContent = `${Math.round(v * 100)}%`;
+  });
+  $("rngSfxVol")?.addEventListener("input", (e) => {
+    const v = Number(e.target.value) / 100;
+    townAudio.setSettings({ sfxVol: v });
+    if ($("lblSfxVol")) $("lblSfxVol").textContent = `${Math.round(v * 100)}%`;
+  });
+  $("rngVoiceVol")?.addEventListener("input", (e) => {
+    const v = Number(e.target.value) / 100;
+    townAudio.setSettings({ voiceVol: v });
+    if ($("lblVoiceVol")) $("lblVoiceVol").textContent = `${Math.round(v * 100)}%`;
+  });
+  $("btnTestAudioSfx")?.addEventListener("click", () => {
+    townAudio.unlock();
+    townAudio.playSfx("win");
   });
   $("btnSaveNickname")?.addEventListener("click", async () => {
     if (!profile) return;
@@ -9658,6 +9801,8 @@ function wireAppConfirmModal() {
       </div>
     `;
     document.body.appendChild(ov);
+    townAudio.playBgm("story");
+    townAudio.playVoice("story_farewell");
 
     const lines = [...ov.querySelectorAll(".tt-loading-story-line")];
     const timers = [];
@@ -9669,6 +9814,7 @@ function wireAppConfirmModal() {
     const finish = async () => {
       if (finished) return;
       finished = true;
+      townAudio.stopVoice();
       timers.forEach((t) => clearTimeout(t));
       await signOutPromise;
       location.reload();

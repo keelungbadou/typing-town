@@ -2952,6 +2952,58 @@ body.zhuyin-on .tt-mail-card-body {
 .tt-bag-tag.is-seed { background: #e8f0f9; color: #2c527a; }
 .tt-bag-tag.is-buff { background: #f3e8ff; color: #5b308e; }
 .tt-bag-tag.is-secret { background: #1e293b; color: #fde047; }
+/* Audio Settings inside Personal Settings Modal */
+.tt-audio-settings { text-align: left; }
+.tt-audio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tt-audio-title {
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: #365047;
+}
+.tt-audio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: #3f3830;
+  margin-top: 2px;
+}
+.tt-audio-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-weight: 600;
+  margin: 0 !important;
+}
+.tt-audio-toggle input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #3d7a6e;
+  cursor: pointer;
+}
+.tt-audio-pct {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #2f6157;
+  min-width: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tt-audio-slider {
+  width: 100%;
+  accent-color: #3d7a6e;
+  cursor: pointer;
+  margin: -4px 0 4px;
+  height: 6px;
+}
+.tt-audio-slider:disabled { opacity: 0.4; cursor: not-allowed; }
 .tt-bag-slot.is-empty {
   background: rgba(244, 238, 226, 0.55);
   border: 1.5px dashed rgba(124, 108, 92, 0.3);

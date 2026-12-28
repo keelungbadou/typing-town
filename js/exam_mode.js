@@ -277,6 +277,7 @@ function mountExamSession(exam, { previewMode = false, initialGrade = 3, plaza =
     }
     submitting = true;
     stopTimer();
+    window.townAudio?.playSfx?.("stamp");
     if (previewMode) {
       const resJson = gradeExamLocally(exam, answers, typingMeta, timedOut);
       renderResult(resJson);
@@ -468,8 +469,12 @@ function mountExamSession(exam, { previewMode = false, initialGrade = 3, plaza =
           cEl.textContent = `⏱ ${fmtClock(left)}`;
           cEl.classList.toggle("is-urgent", left <= 60);
         }
+        if (left > 0 && left <= 10) {
+          window.townAudio?.playSfx?.("tick");
+        }
         if (left <= 0) {
           stopTimer();
+          window.townAudio?.playSfx?.("stamp");
           submitExam({ timedOut: true });
         }
       };

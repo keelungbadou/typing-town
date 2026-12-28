@@ -757,6 +757,27 @@
         <button type="button" id="btnSaveNickname" class="tt-btn-primary tt-btn-full">儲存暱稱</button>
         <div id="editNicknameFb" class="tt-feedback"></div>
       </div>
+      <div id="audioSettingsSection" class="tt-form tt-audio-settings" style="gap:10px; margin-top:14px; padding-top:14px; border-top:1px dashed rgba(124,108,92,0.3);">
+        <div class="tt-audio-head">
+          <span class="tt-audio-title">🔊 音樂與音效設定</span>
+          <button type="button" id="btnTestAudioSfx" class="tt-btn-secondary tt-btn-sm">🎵 試聽音效</button>
+        </div>
+        <div class="tt-audio-row">
+          <label class="tt-audio-toggle"><input type="checkbox" id="chkBgmEnabled" checked /><span>背景音樂／環境音</span></label>
+          <span id="lblBgmVol" class="tt-audio-pct">42%</span>
+        </div>
+        <input type="range" id="rngBgmVol" class="tt-audio-slider" min="0" max="100" step="1" value="42" aria-label="背景音樂音量" />
+        <div class="tt-audio-row">
+          <label class="tt-audio-toggle"><input type="checkbox" id="chkSfxEnabled" checked /><span>按鍵與互動音效</span></label>
+          <span id="lblSfxVol" class="tt-audio-pct">72%</span>
+        </div>
+        <input type="range" id="rngSfxVol" class="tt-audio-slider" min="0" max="100" step="1" value="72" aria-label="互動音效音量" />
+        <div class="tt-audio-row">
+          <label class="tt-audio-toggle"><input type="checkbox" id="chkVoiceEnabled" checked /><span>角色配音與旁白</span></label>
+          <span id="lblVoiceVol" class="tt-audio-pct">88%</span>
+        </div>
+        <input type="range" id="rngVoiceVol" class="tt-audio-slider" min="0" max="100" step="1" value="88" aria-label="角色配音音量" />
+      </div>
       <div id="editPasswordSection" class="tt-form" style="gap:10px; margin-top:14px; padding-top:14px; border-top:1px dashed rgba(124,108,92,0.3);">
         <label for="editOldPassword">修改密碼</label>
         <input type="password" id="editOldPassword" autocomplete="current-password" placeholder="輸入原本的密碼…" />
