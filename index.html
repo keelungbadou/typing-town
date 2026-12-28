@@ -759,6 +759,8 @@
 
   <!-- Skip Godzilla Theater floating button (shown during theater acts 1-5) -->
   <button type="button" id="btnSkipGodzilla" class="tt-gz-skip-btn hidden" title="直接跳到打字趕走吉古拉">⏩ 直接打字趕走牠！</button>
+  <!-- Admin-only quick close button for ANY active event or random theater -->
+  <button type="button" id="btnAdminCloseTheater" class="tt-admin-close-theater hidden" title="管理員直接關閉目前事件／劇場" aria-label="關閉目前事件或劇場">✕ 關閉事件</button>
 
   <!-- Godzilla 45s Typing Defense Minigame (triggered after theater!) -->
   <div id="godzillaModal" class="tt-modal-backdrop hidden">
@@ -788,6 +790,7 @@
         <h2 id="riverRescueTitle" class="hand-title">🌊 撲通！你掉進河裡了！</h2>
         <div class="tt-gz-head-right">
           <span id="riverTimerBadge" class="tt-badge tt-gz-timer">20 秒</span>
+          <button type="button" id="btnAdminCloseRiver" class="tt-icon-btn tt-admin-close-btn hidden" title="管理員直接關閉落水事件" aria-label="直接關閉落水事件">✕</button>
         </div>
       </div>
       <p id="riverRescueDesc" class="muted" style="margin:4px 0 6px; font-size:0.86rem; text-wrap:balance;">快在時間內打出水域安全標語就能自行游上岸（獎勵 <span style="white-space:nowrap;">+15 XP</span>）！超時將需花費 <span style="white-space:nowrap;">30 🪙</span> 請外星人吊救。</p>
@@ -853,6 +856,7 @@
           <span id="principalExamBadge" class="tt-badge tt-principal-badge">+3原料 +收稅 +35XP</span>
           <button type="button" id="btnTogglePrincipalExplain" class="tt-principal-chip hidden" title="查看正解與解析">📖 解析</button>
           <button type="button" id="btnSwitchPrincipalMode" class="tt-principal-chip is-pay hidden">💰 付費／殺價</button>
+          <button type="button" id="btnAdminClosePrincipal" class="tt-icon-btn tt-admin-close-btn hidden" title="管理員直接關閉校長抽考" aria-label="直接關閉校長抽考">✕</button>
         </div>
       </div>
       <!-- Stage 1: Compact Quiz -->
@@ -894,7 +898,7 @@
     </div>
   </div>
 
-  <!-- Full-Screen Minimal Circular Loading Curtain over Admin Default Town Screenshot -->
+  <!-- Full-Screen Loading Curtain with 桃花源記-inspired Papercraft Story (silent offscreen GPU benchmark preserved!) -->
   <div id="loadingOverlay" class="tt-loading-overlay hidden" role="status" aria-live="polite" aria-label="載入中">
     <div class="tt-loading-stack">
       <div class="tt-loading-ring-wrap">
@@ -906,8 +910,16 @@
         </svg>
         <div id="loadingPctText" class="tt-loading-pct">0%</div>
       </div>
+      <div id="loadingStoryBox" class="tt-loading-story">
+        <div class="tt-loading-story-title">📜 紙雕小鎮記</div>
+        <p class="tt-loading-story-line" data-story-line="0">聽說有位迷路的小學徒，不小心踩破考卷，順著紙飛機飄進藏在山谷裡的小溪。</p>
+        <p class="tt-loading-story-line" data-story-line="1">溪盡頭竟然有座會開燈的紙雕小鎮——鐘樓噹噹響，火車繞著農田嘟嘟跑！</p>
+        <p class="tt-loading-story-line" data-story-line="2">鎮民不搶零食也不吵架，整天都在認真<strong>打字蓋房子</strong>。</p>
+        <p class="tt-loading-story-line" data-story-line="3">鎮長偷偷叮嚀：「千萬<strong>別掉進河裡、別偷吃麵包，更別被女校長抓到突擊抽考！</strong>」</p>
+        <p class="tt-loading-story-line" data-story-line="4">喔對了，天邊傳來腳步聲——貪吃恐龍<strong>吉古拉</strong>又來蹭飯啦，<strong>快敲鍵盤守護小鎮！</strong></p>
+      </div>
       <div class="tt-loading-bench-wrap" aria-hidden="true">
-        <canvas id="loadingBenchCanvas" class="tt-loading-bench-canvas" width="144" height="144"></canvas>
+        <canvas id="loadingBenchCanvas" class="tt-loading-bench-canvas" width="16" height="16"></canvas>
         <div id="loadingBenchTag" class="tt-loading-bench-tag">✨ 偵測畫質中…</div>
       </div>
     </div>

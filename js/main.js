@@ -737,6 +737,60 @@ function handleGodzillaTheaterState(state) {
   skipBtn.classList.toggle("hidden", state !== "playing");
 }
 
+function handleActiveEventState(isActive) {
+  const btn = $("btnAdminCloseTheater");
+  if (!btn) return;
+  const show = Boolean(isActive && profile?.role === "admin" && !visitingPlayer);
+  btn.classList.toggle("hidden", !show);
+}
+
+function adminForceCloseRiver() {
+  if (profile?.role !== "admin") return;
+  if (riverRescueTimer) { clearInterval(riverRescueTimer); riverRescueTimer = 0; }
+  riverRescueActive = false;
+  riverRescueStage = "";
+  riverPayBusy = false;
+  riverExitPenaltySent = false;
+  clearRiverFallPending();
+  $("riverRescueModal")?.classList.add("hidden");
+  plaza?.setPlayerMoveLock?.(false);
+  plaza?.resolveRiverFall?.("cancel");
+  showToast("🛠️ 管理員已直接關閉落水事件（無扣款）", 2200);
+}
+
+function adminForceClosePrincipal() {
+  if (profile?.role !== "admin") return;
+  principalExamActive = false;
+  principalExamStage = "";
+  principalPayBusy = false;
+  principalExitPenaltySent = false;
+  clearPrincipalPending();
+  $("principalExamDock")?.classList.add("hidden");
+  plaza?.setPlayerMoveLock?.(false);
+  plaza?.resolvePrincipalPatrol?.("cancel");
+  showToast("🛠️ 管理員已直接關閉校長抽考（無懲罰）", 2200);
+}
+
+function adminForceCloseActiveEvent() {
+  if (profile?.role !== "admin") return;
+  if (godzillaTimer) { clearInterval(godzillaTimer); godzillaTimer = 0; }
+  $("godzillaModal")?.classList.add("hidden");
+  if (riverRescueTimer) { clearInterval(riverRescueTimer); riverRescueTimer = 0; }
+  riverRescueActive = false;
+  riverRescueStage = "";
+  clearRiverFallPending();
+  $("riverRescueModal")?.classList.add("hidden");
+  principalExamActive = false;
+  principalExamStage = "";
+  clearPrincipalPending();
+  $("principalExamDock")?.classList.add("hidden");
+  plaza?.setPlayerMoveLock?.(false);
+  plaza?.cancelActiveEvent?.();
+  $("btnSkipGodzilla")?.classList.add("hidden");
+  $("btnAdminCloseTheater")?.classList.add("hidden");
+  showToast("🛠️ 管理員已直接關閉目前事件／劇場", 2200);
+}
+
 function applyGodzillaFailurePenalty(isGiveUp = false) {
   if (!profile) return;
   const verb = isGiveUp ? "你放棄趕走吉古拉，牠" : "吉古拉沒趕走，";
@@ -1063,6 +1117,7 @@ function startRiverRescue() {
   }
   $("riverTypingStage")?.classList.remove("hidden");
   $("riverUfoStage")?.classList.add("hidden");
+  $("btnAdminCloseRiver")?.classList.toggle("hidden", profile?.role !== "admin");
   modal.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
   setTimeout(() => $("riverInput")?.focus(), 40);
@@ -1572,6 +1627,7 @@ function startPrincipalExam() {
   }
   $("btnTogglePrincipalExplain")?.classList.add("hidden");
   $("btnSwitchPrincipalMode")?.classList.add("hidden");
+  $("btnAdminClosePrincipal")?.classList.toggle("hidden", profile?.role !== "admin");
   $("principalMathExplain")?.classList.add("hidden");
   if ($("principalMathQ")) $("principalMathQ").textContent = principalCurrentMath.q;
   if ($("principalMathInput")) {
@@ -2624,6 +2680,7 @@ async function mountTown(visitTown = null) {
     onOpenWardrobe: isVisiting ? null : openWardrobeModal,
     onGodzillaStart: isVisiting ? null : startGodzillaMinigame,
     onGodzillaTheaterState: isVisiting ? null : handleGodzillaTheaterState,
+    onActiveEventState: isVisiting ? null : handleActiveEventState,
     onRiverFallStart: isVisiting ? null : startRiverRescue,
     onPrincipalQuizStart: isVisiting ? null : startPrincipalExam,
     onNightStateChange: (st) => syncNightLampBanner(st),
@@ -6893,71 +6950,10 @@ async function startLoading3DBench(currentProfile) {
   try {
     const THREE = await import("three");
     if (disposed) return handle;
-    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(132, 132, false);
-    renderer.setClearColor(0x000000, 0);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 40);
-    camera.position.set(0, 2.3, 6.2);
-    camera.lookAt(0, 0.75, 0);
-
-    scene.add(new THREE.HemisphereLight(0xfff4dd, 0x7c6a56, 1.35));
-    const sun = new THREE.DirectionalLight(0xffe6b8, 1.7);
-    sun.position.set(4, 6, 5);
-    scene.add(sun);
-
-    // Cute rotating low-poly papercraft windmill cottage
-    const model = new THREE.Group();
-    scene.add(model);
-    const base = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(1.55, 1.72, 0.32, 8)),
-      trackMat(new THREE.MeshStandardMaterial({ color: 0x84a97d, roughness: 0.92, flatShading: true }))
-    );
-    base.position.y = 0.16;
-    model.add(base);
-
-    const wall = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.82, 0.92, 1.38, 6)),
-      trackMat(new THREE.MeshStandardMaterial({ color: 0xf7eedc, roughness: 0.88, flatShading: true }))
-    );
-    wall.position.y = 0.98;
-    model.add(wall);
-
-    const roof = new THREE.Mesh(
-      trackGeo(new THREE.ConeGeometry(1.22, 1.15, 6)),
-      trackMat(new THREE.MeshStandardMaterial({ color: 0xc46652, roughness: 0.82, flatShading: true }))
-    );
-    roof.position.y = 2.2;
-    model.add(roof);
-
-    const winMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffd875, emissive: 0xffb84d, emissiveIntensity: 0.85, roughness: 0.4 }));
-    const winGeo = trackGeo(new THREE.BoxGeometry(0.26, 0.32, 0.08));
-    const win = new THREE.Mesh(winGeo, winMat);
-    win.position.set(0, 1.02, 0.86);
-    model.add(win);
-
-    // Spinning windmill blades
-    const blades = new THREE.Group();
-    blades.position.set(0, 1.48, 0.95);
-    const bladeGeo = trackGeo(new THREE.BoxGeometry(0.18, 1.45, 0.05));
-    const bladeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xebd09e, roughness: 0.85, flatShading: true }));
-    const b1 = new THREE.Mesh(bladeGeo, bladeMat);
-    const b2 = new THREE.Mesh(bladeGeo, bladeMat);
-    b2.rotation.z = Math.PI / 2;
-    const hub = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.12, 0.12, 0.14, 8)),
-      trackMat(new THREE.MeshStandardMaterial({ color: 0x6e4a2e, roughness: 0.9 }))
-    );
-    hub.rotation.x = Math.PI / 2;
-    blades.add(b1, b2, hub);
-    model.add(blades);
-
-    // (Clean windmill silhouette — no outer halo ring)
+    // Silent offscreen GPU benchmark (no visible spinning windmill animation!)
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(1);
+    renderer.setSize(16, 16, false);
 
     // Realistic GPU benchmark (bypasses 60Hz VSync & Chromium GPU-IPC caching):
     // 1) Textured overdraw pass (depthWrite:false defeats Early-Z)
@@ -7130,49 +7126,36 @@ async function startLoading3DBench(currentProfile) {
       }
     };
 
-    let framesDrawn = 0;
-    let benched = false;
-    const tStart = performance.now();
-    const tick = (now) => {
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
       if (disposed || !renderer) return;
-      const t = (now - tStart) * 0.001;
-      model.rotation.y = t * 1.15;
-      model.position.y = Math.sin(t * 2.6) * 0.09;
-      blades.rotation.z = -t * 2.8;
-      renderer.render(scene, camera);
-      framesDrawn++;
-      if (!benched && framesDrawn >= 6) {
-        benched = true;
-        const res = runBenchPass();
-        if (res && !disposed) {
-          if (!adminForced && !hasAdminCfg) {
-            try {
-              localStorage.setItem("tt_auto_perf_tier_v4", JSON.stringify({
-                tier: res.tier,
-                fps: Math.round(res.effFps),
-                fromProbe: res.tier === "high",
-                benchFps: Math.round(res.rawFps),
-                benchEffFps: Math.round(res.effFps),
-                benchMs: Number(res.avgMs.toFixed(2)),
-                source: "loading_bench",
-                ts: Date.now(),
-              }));
-            } catch {}
-            if (tagEl) tagEl.textContent = `✨ 自動畫質：${tierLabel[res.tier]}（~${Math.round(res.effFps)} FPS）`;
-          } else if (tagEl) {
-            const fpsTxt = `~${Math.round(res.effFps)} FPS`;
-            tagEl.textContent = hasAdminCfg
-              ? `🎛️ 自訂效能（${fpsTxt}）`
-              : `🎨 ${tierLabel[adminForced] || adminForced}（${fpsTxt}）`;
-          }
-          resolveBench(res);
-        } else {
-          resolveBench(null);
+      const res = runBenchPass();
+      if (res && !disposed) {
+        if (!adminForced && !hasAdminCfg) {
+          try {
+            localStorage.setItem("tt_auto_perf_tier_v4", JSON.stringify({
+              tier: res.tier,
+              fps: Math.round(res.effFps),
+              fromProbe: res.tier === "high",
+              benchFps: Math.round(res.rawFps),
+              benchEffFps: Math.round(res.effFps),
+              benchMs: Number(res.avgMs.toFixed(2)),
+              source: "loading_bench",
+              ts: Date.now(),
+            }));
+          } catch {}
+          if (tagEl) tagEl.textContent = `✨ 自動畫質：${tierLabel[res.tier]}（~${Math.round(res.effFps)} FPS）`;
+        } else if (tagEl) {
+          const fpsTxt = `~${Math.round(res.effFps)} FPS`;
+          tagEl.textContent = hasAdminCfg
+            ? `🎛️ 自訂效能（${fpsTxt}）`
+            : `🎨 ${tierLabel[adminForced] || adminForced}（${fpsTxt}）`;
         }
+        resolveBench(res);
+      } else {
+        resolveBench(null);
       }
-      if (!disposed) rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
+    });
   } catch {
     resolveBench(null);
   }
@@ -7199,6 +7182,26 @@ function applySeasonalAtmosphere() {
       items.push(`<span class="tt-sfx-p" style="left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s;font-size:${size}rem;">${ch}</span>`);
     }
     fxLayer.innerHTML = items.join("");
+  }
+}
+
+let _loadingStoryTimers = [];
+function startLoadingStorySequence() {
+  stopLoadingStorySequence();
+  const lines = Array.from(document.querySelectorAll("#loadingStoryBox .tt-loading-story-line"));
+  if (!lines.length) return;
+  lines.forEach((el) => el.classList.remove("is-shown"));
+  lines.forEach((el, idx) => {
+    const tid = setTimeout(() => {
+      el.classList.add("is-shown");
+    }, idx === 0 ? 80 : idx * 850);
+    _loadingStoryTimers.push(tid);
+  });
+}
+function stopLoadingStorySequence() {
+  if (_loadingStoryTimers.length) {
+    _loadingStoryTimers.forEach((tid) => clearTimeout(tid));
+    _loadingStoryTimers = [];
   }
 }
 
@@ -7233,6 +7236,7 @@ async function enterTownWithProfile(p) {
   let benchPromise = Promise.resolve(null);
   if (loader) {
     loader.classList.remove("hidden", "is-fadeout");
+    startLoadingStorySequence();
     setLoadingProgress(8);
     startLoadingTrickle(56, 220);
     benchPromise = startLoading3DBench(profile).then((h) => h?.done || null).catch(() => null);
@@ -7297,6 +7301,7 @@ async function enterTownWithProfile(p) {
   }
   if (loader) {
     stopLoadingTrickle();
+    stopLoadingStorySequence();
     setLoadingProgress(100);
     loader.classList.add("is-fadeout");
     setTimeout(() => {
@@ -9171,8 +9176,19 @@ function wireAppConfirmModal() {
   $("btnSkipGodzilla")?.addEventListener("click", () => {
     plaza?.skipGodzillaToTyping?.();
   });
+  $("btnAdminCloseRiver")?.addEventListener("click", adminForceCloseRiver);
+  $("btnAdminClosePrincipal")?.addEventListener("click", adminForceClosePrincipal);
+  $("btnAdminCloseTheater")?.addEventListener("click", adminForceCloseActiveEvent);
   wireAppConfirmModal();
   $("btnCloseGodzilla")?.addEventListener("click", async () => {
+    if (profile?.role === "admin") {
+      if (godzillaTimer) { clearInterval(godzillaTimer); godzillaTimer = 0; }
+      $("godzillaModal")?.classList.add("hidden");
+      plaza?.setPlayerMoveLock?.(false);
+      plaza?.resolveGodzilla?.("cancel");
+      showToast("🛠️ 管理員已直接關閉吉古拉事件（無破壞）", 2200);
+      return;
+    }
     const ok = await showAppConfirm("確定要放棄嗎？放棄的話吉古拉可能會破壞東西或偷吃作物喔！", {
       title: "🦖 放棄趕走吉古拉？",
       okText: "確定放棄",

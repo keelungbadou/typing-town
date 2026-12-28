@@ -1897,7 +1897,76 @@ body.zhuyin-on .tt-pop-logout {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
+  max-width: min(580px, 92vw);
+}
+.tt-loading-story {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px 22px 15px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(214, 178, 114, 0.58);
+  background: rgba(255, 249, 236, 0.90);
+  color: #3d2c1e;
+  box-shadow: 0 12px 32px rgba(18, 12, 8, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(8px);
+  text-align: left;
+  line-height: 1.72;
+}
+.tt-loading-story-title {
+  text-align: center;
+  font-family: "Noto Serif TC", "Noto Sans TC", serif;
+  font-size: 1.12rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #6b3f16;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed rgba(154, 118, 72, 0.38);
+}
+.tt-loading-story-body,
+.tt-loading-story-line {
+  margin: 0 0 7px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #3f2e20;
+}
+.tt-loading-story-line {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+.tt-loading-story-line.is-shown {
+  opacity: 1;
+  transform: translateY(0);
+}
+.tt-loading-story-body:last-child,
+.tt-loading-story-line:last-child {
+  margin-bottom: 0;
+}
+.tt-loading-story-body strong,
+.tt-loading-story-line strong {
+  color: #1f5c45;
+  font-weight: 800;
+}
+body.zhuyin-on.tt-body .tt-loading-story,
+body.zhuyin-on.tt-body .tt-loading-story * {
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+}
+body.zhuyin-on.tt-body .tt-loading-story-title {
+  font-family: "Noto Serif TC", "Noto Sans TC", serif !important;
+}
+@media (max-width: 640px) {
+  .tt-loading-story {
+    padding: 13px 15px 12px;
+    border-radius: 14px;
+    line-height: 1.62;
+  }
+  .tt-loading-story-body,
+  .tt-loading-story-line {
+    font-size: 0.86rem;
+  }
 }
 .tt-loading-bench-wrap {
   display: flex;
@@ -1907,10 +1976,13 @@ body.zhuyin-on .tt-pop-logout {
   pointer-events: none;
 }
 .tt-loading-bench-canvas {
-  width: 132px;
-  height: 132px;
-  display: block;
-  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35));
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 .tt-loading-bench-tag {
   font-size: 12px;
@@ -2506,6 +2578,49 @@ body.zhuyin-on .tt-stat-weak-chip {
 .tt-gz-skip-btn:hover {
   background: #ffe8d6;
   transform: translateX(-50%) scale(1.04);
+}
+.tt-admin-close-btn {
+  border-color: rgba(186, 62, 50, 0.38) !important;
+  background: #fff2ef !important;
+  color: #a62b21 !important;
+  font-weight: 900 !important;
+}
+.tt-admin-close-btn:hover {
+  background: #ffe0da !important;
+}
+.tt-admin-close-theater {
+  position: fixed;
+  top: 126px;
+  right: 16px;
+  z-index: 65;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(186, 62, 50, 0.45);
+  background: rgba(255, 244, 241, 0.96);
+  color: #9e271d;
+  font-size: 0.82rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(72, 24, 18, 0.18);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+.tt-admin-close-theater:hover {
+  background: #ffe0da;
+  transform: translateY(-1px);
+}
+.tt-admin-close-theater.hidden {
+  display: none !important;
+}
+@media (max-width: 640px) {
+  .tt-admin-close-theater {
+    top: 114px;
+    right: 10px;
+    padding: 5px 10px;
+    font-size: 0.78rem;
+  }
 }
 body.zhuyin-on .tt-gz-skip-btn {
   font-family: 'Bpmf Huninn', 'Noto Sans TC', sans-serif !important;

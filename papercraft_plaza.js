@@ -9010,9 +9010,18 @@
       timePopoverEl.style.left = `${Math.round(left)}px`;
       timePopoverEl.style.top = `${Math.round(top)}px`;
     };
+    let _lastActiveEventFlag = false;
     function syncTimeCountdownTitle(forceRebuild = false) {
+      const hasEvent = Boolean(godzillaEvent || theaterEvent || principalEvent);
       if (theaterSfxBtn) {
-        theaterSfxBtn.style.display = (godzillaEvent || theaterEvent || principalEvent) ? "" : "none";
+        theaterSfxBtn.style.display = hasEvent ? "" : "none";
+      }
+      const anyActive = hasEvent || Boolean(playerRiverFall);
+      if (anyActive !== _lastActiveEventFlag) {
+        _lastActiveEventFlag = anyActive;
+        if (isGameMode && typeof opts.onActiveEventState === "function") {
+          try { opts.onActiveEventState(anyActive); } catch {}
+        }
       }
       if (!timeBtn) return;
       const base = timeBtn.dataset.baseTitle || "點擊切換日夜時段";
@@ -12463,6 +12472,33 @@
     const resolveRiverFall = (mode, paidCoins = 0) => {
       if (!playerRiverFall) return;
       const rf = playerRiverFall;
+      if (mode === "cancel") {
+        const me = (myIndex >= 0 && dolls[myIndex]) ? dolls[myIndex] : dolls[0];
+        if (me) {
+          me.root.visible = true;
+          me.root.position.set(rf.safeX, 0, rf.safeZ);
+          me.bodyPivot.position.y = 0;
+          me.bodyPivot.rotation.set(0, 0, 0);
+          me.bodyPivot.scale.set(1, 1, 1);
+          me.leftArm.rotation.set(0, 0, 0.12);
+          me.rightArm.rotation.set(0, 0, -0.12);
+          me.leftFoot.rotation.x = 0;
+          me.rightFoot.rotation.x = 0;
+          if (me.bubbleEl) {
+            me.bubbleEl.classList.add("hidden");
+            me.bubbleEl.classList.remove("is-urgent");
+            me.bubbleTimer = 0;
+          }
+        }
+        disposeRescueUfo();
+        disposeRiverRipple(rf);
+        if (!tourMode && Number.isFinite(rf.prevDist)) targetDist = rf.prevDist;
+        playerRiverFallCooldown = 12;
+        playerRiverFall = null;
+        syncTimeCountdownTitle();
+        wake();
+        return;
+      }
       if (mode === "self_rescue") {
         rf.phase = "self_jump";
         rf.t = 0;
@@ -13651,6 +13687,17 @@
 
     const resolvePrincipalPatrol = (outcome, customMsg = "") => {
       if (!principalEvent) return;
+      if (outcome === "cancel") {
+        const td = principalEvent.targetDoll;
+        if (td?.bubbleEl) {
+          td.bubbleEl.classList.remove("is-urgent");
+          td.bubbleEl.classList.add("hidden");
+          td.bubbleTimer = 0;
+        }
+        cleanupPrincipalPatrol(false);
+        wake();
+        return;
+      }
       const pv = principalEvent;
       if (outcome === "punish") {
         pv.phase = "punish";
@@ -15336,6 +15383,7 @@
                         gameMoveX = 0;
                         gameMoveZ = 0;
                         playPaperSfx("alert");
+                        syncTimeCountdownTitle();
                         opts.onRiverFallStart({ waterX, waterZ, safeX: safeSpot.x, safeZ: safeSpot.z });
                       }
                     }
@@ -17778,6 +17826,11 @@
     };
     const resolveGodzilla = (defeated) => {
       if (!godzillaEvent) return;
+      if (defeated === "cancel") {
+        cleanupGodzilla(true);
+        wake();
+        return;
+      }
       const gv = godzillaEvent;
       const ch = gv.champ;
       gv.phase = "act6_retreat";
@@ -18218,6 +18271,18 @@
       getPropCatalogList, buyAndPlacePropNearPlayer, removeRandomUserProp, setFarmPlotsVisual,
       setEditorDockVisible, setPreviewFullDefault, setTourMode, setTourCamera, resolveGodzilla, skipGodzillaToTyping, resolveRiverFall,
       triggerPrincipalPatrol, resolvePrincipalPatrol,
+      cancelActiveEvent: () => {
+        if (theaterEvent) cleanupTheater();
+        if (godzillaEvent) cleanupGodzilla(true);
+        if (principalEvent) resolvePrincipalPatrol("cancel");
+        if (playerRiverFall) resolveRiverFall("cancel");
+        setPlayerMoveLock(false);
+        if (isGameMode && typeof opts.onGodzillaTheaterState === "function") {
+          try { opts.onGodzillaTheaterState("idle"); } catch {}
+        }
+        syncTimeCountdownTitle();
+        wake();
+      },
       getNightVisionState, activateAlienGuideLight,
       captureTrainSprite, captureTownActorSprite, getActiveTrainId: () => getTrainVariant()?.id || "enoden",
       // True 3D Knowledge District World View API (no 3D signposts)
