@@ -63,9 +63,17 @@ function ensureOverlay() {
   return el;
 }
 
+function resolveStudentGrade(cls) {
+  const s = String(cls || "").trim();
+  const m = s.match(/^([3-6])\d{2}/) || s.match(/^([3-6])\s*年/);
+  return m ? Number(m[1]) : 0;
+}
+
 export async function checkAndRunExamMode({ profile, plaza, onComplete } = {}) {
   if (!profile || profile.role !== "student") return false;
   if (_isOpen) return true;
+  const studentGrade = resolveStudentGrade(profile.className);
+  const isGrade3 = studentGrade === 3;
   let data;
   try {
     const resp = await fetch("/api/exam?action=check", { credentials: "same-origin", cache: "no-store" });
@@ -177,8 +185,9 @@ export async function checkAndRunExamMode({ profile, plaza, onComplete } = {}) {
               `;
             } else if (q.type === "typing_zh" || q.type === "typing_en") {
               const isEn = q.type === "typing_en";
+              const targetCls = isEn ? "is-en-typing" : (isGrade3 ? "is-zhuyin-force" : "");
               controlHtml = `
-                <div class="tt-exam-typing-target" data-no-copy="1">${esc(q.sentence || "")}</div>
+                <div class="tt-exam-typing-target ${targetCls}" data-no-copy="1">${esc(q.sentence || "")}</div>
                 <input type="text" class="tt-exam-input tt-exam-typing-inp" data-exam-typing="${esc(q.id)}" data-exam-typing-lang="${isEn ? "en" : "zh"}" maxlength="240" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${isEn ? "請照著上方英文親手輸入（禁止貼上）…" : "請照著上方中文親手輸入（禁止貼上）…"}" value="${esc(val)}" />
                 <div class="tt-exam-typing-meta" id="examTypingMeta_${esc(q.id)}">過關標準：正確率 ${q.minAcc || 85}% 以上（不可複製貼上）</div>
               `;
@@ -197,7 +206,7 @@ export async function checkAndRunExamMode({ profile, plaza, onComplete } = {}) {
                   <span class="tt-exam-q-num">第 ${idx + 1} 題 <em class="tt-exam-type-badge">${esc(typeLbl)}</em></span>
                   <span class="tt-exam-q-dom">${esc(domLbl)}</span>
                 </div>
-                <div class="tt-exam-q-text">${esc(q.q)}</div>
+                <div class="tt-exam-q-text ${isGrade3 && q.type === "typing_zh" ? "is-zhuyin-force" : ""}">${esc(q.q)}</div>
                 ${controlHtml}
               </div>
             `;
