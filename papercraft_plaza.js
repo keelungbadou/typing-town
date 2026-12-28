@@ -970,7 +970,9 @@
 
   // === VAST JAPANESE COLORED-PENCIL VALLEY GROUND (280 x 240 units!) ===
   const _valleyGroundCanvasCache = new Map();
-  function createValleyGround(THREE, P2, P3, paper, isMobile = false, aniso = 8) {
+  function createValleyGround(THREE, P2, P3, paper, isMobile = false, aniso = 8, perfTier = "high") {
+    const grassScale = perfTier === "smooth" ? 0 : (perfTier === "standard" ? 0.5 : 1);
+    const scatterScale = perfTier === "smooth" ? 0.30 : (perfTier === "standard" ? 0.60 : 1);
     const GW = 280, GH = 240, PPU = isMobile ? 6 : 8;
     const W = Math.round(GW * PPU), H = Math.round(GH * PPU);
     const LANE_POLYS = [
@@ -1700,7 +1702,7 @@
         if (blocked(px0, pz0)) continue;
         patchCenters.push({ x: px0, z: pz0 });
       }
-      const tuftTarget = isMobile ? 420 : 760;
+      const tuftTarget = Math.round((isMobile ? 420 : 760) * grassScale);
       const positions = [];
       const flowerPositions = [];
       let tries = 0;
@@ -1816,7 +1818,7 @@
       };
 
       // 1) 🌸 Spring Sakura: 240 real pink/white fallen petals (1 draw call!)
-      const petalCnt = isMobile ? 140 : 240;
+      const petalCnt = Math.max(20, Math.round((isMobile ? 140 : 240) * scatterScale));
       const petalShape = new THREE.Shape();
       petalShape.moveTo(0, -0.18);
       petalShape.bezierCurveTo(0.20, -0.06, 0.22, 0.16, 0, 0.26);
@@ -1845,7 +1847,7 @@
       springGrp.add(petalMesh);
 
       // 2) 🍁 Autumn Maple & Pumpkins: 300 crimson/orange/gold leaves + 42 plump pumpkins (2 draw calls!)
-      const leafCnt = isMobile ? 180 : 300;
+      const leafCnt = Math.max(24, Math.round((isMobile ? 180 : 300) * scatterScale));
       const leafGeo = new THREE.ShapeGeometry(petalShape);
       leafGeo.rotateX(-Math.PI / 2);
       const leafMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
@@ -1881,7 +1883,7 @@
         arr.push(...pBL, ...pMR, ...pBR, ...pBL, ...pML, ...pMR, ...pML, ...pT, ...pMR);
       };
 
-      const pumpCnt = isMobile ? 26 : 42;
+      const pumpCnt = Math.max(8, Math.round((isMobile ? 26 : 42) * scatterScale));
       // Sculpted 8-lobed fluted pumpkin with flattened poles & crown/base dimples
       const pumpGeo = new THREE.SphereGeometry(0.76, 32, 14);
       const pPos = pumpGeo.attributes.position;
@@ -1948,7 +1950,7 @@
       autumnGrp.add(pumpMesh, stemMesh, pumpLeafMesh);
 
       // 3) 🏮 Summer Festival + Sunflowers: 96 sculpted starburst sunflowers + 44 glowing post lanterns + 42 floating river water lanterns!
-      const sfCnt = isMobile ? 56 : 96;
+      const sfCnt = Math.max(16, Math.round((isMobile ? 56 : 96) * scatterScale));
       const sfStemGeo = new THREE.CylinderGeometry(0.085, 0.115, 1.88, 6);
       // Paired stem leaves in a single geometry (1 draw call)
       const sfLeafVerts = [];
@@ -2016,7 +2018,7 @@
       summerGrp.add(sfStemMesh, sfLeafMesh, sfPetalMesh, sfCoreMesh);
 
       // Glowing festival post lanterns along lawn borders
-      const flCnt = isMobile ? 28 : 44;
+      const flCnt = Math.max(10, Math.round((isMobile ? 28 : 44) * scatterScale));
       const flPostGeo = new THREE.CylinderGeometry(0.09, 0.12, 2.55, 6);
       const flGlowGeo = new THREE.SphereGeometry(0.56, 12, 10);
       const flPostMesh = new THREE.InstancedMesh(flPostGeo, new THREE.MeshLambertMaterial({ color: "#563822" }), flCnt);
@@ -2045,7 +2047,7 @@
       summerGrp.add(flPostMesh, flGlowMesh);
 
       // Floating glowing water lanterns right along the turquoise river channel!
-      const wlCnt = isMobile ? 26 : 42;
+      const wlCnt = Math.max(10, Math.round((isMobile ? 26 : 42) * scatterScale));
       const wlBaseGeo = new THREE.BoxGeometry(0.92, 0.12, 0.92);
       const wlLanternGeo = new THREE.CylinderGeometry(0.34, 0.30, 0.72, 6);
       const wlBaseMesh = new THREE.InstancedMesh(wlBaseGeo, new THREE.MeshLambertMaterial({ color: "#8f6038" }), wlCnt);
@@ -3583,7 +3585,7 @@
 
     const world = new THREE.Group();
     scene.add(world);
-    const valleyGrp = createValleyGround(THREE, P2, P3, paper, isMobile, customAniso);
+    const valleyGrp = createValleyGround(THREE, P2, P3, paper, isMobile, customAniso, perfTier);
     world.add(valleyGrp);
 
     let district3d = null;
@@ -3931,11 +3933,13 @@
       P2.draw2.rect(gg, -2.4, 0.25, 4.9, 1.0, 0.45);
     }, { w: 6.4, h: 3.4, res: 24, name: "cloud" });
     const cloudMat = P3.makeCard(cloudPiece[0], { paint: cloudPiece[1], paper, thickness: 0.12, edgeWidth: 0.06, ink: "#9e988e", pxPerUnit: 18, seed: 940, back: "mirror", folds: [] }).material;
-    const clouds = [
+    const allClouds = [
       [-115, 22, -70, 2.1, 0.55], [-68, 25, -76, 1.9, 0.48], [-22, 21.5, -66, 2.0, 0.52],
       [24, 24.5, -74, 2.1, 0.45], [74, 22.5, -68, 1.95, 0.58], [122, 25, -78, 2.0, 0.44],
       [-88, 18.5, -48, 1.4, 0.68], [-34, 19, -46, 1.35, 0.62], [38, 18.8, -48, 1.45, 0.65], [96, 19.5, -50, 1.5, 0.58],
-    ].map(([cx, cy, cz, sc, spd], i) => {
+    ];
+    const cloudLimit = perfTier === "smooth" ? 4 : (perfTier === "standard" ? 5 : allClouds.length);
+    const clouds = allClouds.slice(0, cloudLimit).map(([cx, cy, cz, sc, spd], i) => {
       const cm = P3.makeCard(cloudPiece[0], { paper, thickness: 0.12, materials: cloudMat });
       cm.position.set(cx, cy, cz); cm.scale.setScalar(sc); cm.castShadow = false;
       world.add(cm);
@@ -3964,7 +3968,8 @@
       P2.draw2.poly(gg, [[0.72, 0.40], [1.18, 0.36], [1.44, 0.06], [1.02, 0.20]]);
     }, { w: 3.2, h: 0.72, res: 36, name: "bird_wing" });
     const birdWingMat = P3.makeCard(birdWingPiece[0], { paint: birdWingPiece[1], paper, thickness: 0.04, ink: "#594335", pxPerUnit: 30, seed: 943, back: "mirror", folds: [] }).material;
-    for (let i = 0; i < 5; i++) {
+    const birdLimit = perfTier === "smooth" ? 0 : (perfTier === "standard" ? 2 : 5);
+    for (let i = 0; i < birdLimit; i++) {
       const bg = new THREE.Group();
       const bodyM = P3.makeCard(birdBodyPiece[0], { paper, thickness: 0.05, materials: birdBodyMat });
       bodyM.rotation.y = -Math.PI / 2;
@@ -8935,7 +8940,9 @@
       gg.fillStyle = ink("#c98872"); P2.draw2.rect(gg, -0.06, 0, 0.05, 0.18, 0.01); P2.draw2.rect(gg, 0.08, 0, 0.05, 0.18, 0.01);
     }, { w: 1.15, h: 0.82, res: 42, name: "pigeon" });
     const pigeonMat = P3.makeCard(pigeonPiece[0], { paint: pigeonPiece[1], paper, thickness: 0.05, ink: "#594335", pxPerUnit: 32, seed: 880, back: "mirror" }).material;
-    const pigeons = [[5.2, 5.4], [6.6, 6.8], [-4.4, 8.2], [-26.2, 16.5], [16.8, 12.2]].map(([x, z], i) => {
+    const allPigeons = [[5.2, 5.4], [6.6, 6.8], [-4.4, 8.2], [-26.2, 16.5], [16.8, 12.2]];
+    const pigeonLimit = perfTier === "smooth" ? 0 : (perfTier === "standard" ? 2 : allPigeons.length);
+    const pigeons = allPigeons.slice(0, pigeonLimit).map(([x, z], i) => {
       const m = P3.makeCard(pigeonPiece[0], { paper, thickness: 0.05, materials: pigeonMat });
       m.scale.setScalar(1.35);
       m.position.set(x, 0, z); world.add(m);
@@ -15081,13 +15088,14 @@
       }
       trainGroup.position.x = trainX;
       trainGroup.position.y = 0.08 + (trainState === "run" ? Math.abs(Math.sin(elapsed * 18)) * 0.06 : 0);
-      const showTrainSteam = Boolean(activeTrain.hasSteam && trainState !== "wait");
+      const showTrainSteam = Boolean(activeTrain.hasSteam && trainState !== "wait" && perfTier !== "smooth");
       steamPuffs.forEach((sf) => {
+        if (!showTrainSteam) { sf.visible = false; return; }
         const p = (elapsed * 0.9 + sf.userData.phase) % 1;
         sf.position.set(activeTrain.steamX - p * 4.2, activeTrain.steamY + p * 3.4, -1.1 + Math.sin(p * 6) * 0.25);
         const s = 0.45 + p * 1.15;
         sf.scale.setScalar(s);
-        sf.visible = showTrainSteam;
+        sf.visible = true;
       });
 
       // Windmill, Boat, Clouds, Flying Birds, Pigeons

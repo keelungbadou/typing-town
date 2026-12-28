@@ -7678,11 +7678,15 @@ function startWeatherCanvas(host, mode) {
   };
   resize();
 
-  if (_weatherCvMode !== mode) {
-    _weatherCvMode = mode;
+  const pm = plaza?.getPerfMode?.() || "high";
+  const fxScale = pm === "smooth" ? 0.40 : (pm === "standard" ? 0.65 : 1);
+  const modeKey = `${mode}|${pm}`;
+  if (_weatherCvMode !== modeKey) {
+    _weatherCvMode = modeKey;
     const w = cv.width;
     const h = cv.height;
-    const count = mode === "rain" ? 44 : mode === "snow" ? 36 : mode === "sakura" ? 30 : mode === "maple" ? 28 : mode === "lantern" ? 20 : 10;
+    const baseCount = mode === "rain" ? 44 : mode === "snow" ? 36 : mode === "sakura" ? 30 : mode === "maple" ? 28 : mode === "lantern" ? 20 : 10;
+    const count = Math.max(4, Math.round(baseCount * fxScale));
     _weatherCvParticles = Array.from({ length: count }, (_, i) => ({
       x: Math.random() * w,
       y: Math.random() * h,
