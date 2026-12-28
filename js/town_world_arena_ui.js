@@ -379,18 +379,15 @@ export function renderWorldMapTab(p, te) {
   };
   const cardById = Object.fromEntries(cards.map((c) => [c.district.districtId, c]));
 
-  // Exact clear positions requested: Plaza above clock tower, Eco above glass dome, Harbor left of lighthouse, Math bottom-right corner
+  // Pure clickable anchor dots right on each landmark heart (NO text pills covering the artwork; tooltips live on the 4 stat cards!)
   const WORLD_PIN_POS = {
-    plaza: { left: 26, top: 9, icon: "🏡", label: "紙雕主小鎮" },
-    science_ecosystem_v1: { left: 85, top: 10, icon: "🌿", label: "翡翠生態鎮" },
-    english_harbor_v1: { left: 8.5, top: 61, icon: "⚓", label: "英語商業港" },
-    math_geometry_v1: { left: 88.5, top: 87, icon: "📐", label: "數學幾何城" },
+    plaza: { left: 26, top: 27, label: "紙雕主小鎮" },
+    science_ecosystem_v1: { left: 85, top: 26, label: "翡翠生態鎮" },
+    english_harbor_v1: { left: 26, top: 73, label: "英語商業港" },
+    math_geometry_v1: { left: 81, top: 62, label: "數學幾何城" },
   };
   const pinsHtml = [
-    `<button type="button" class="tt-wm-pin is-compact is-unlocked ${isPlazaActive ? "is-active" : ""}" data-wm-pin="plaza" style="left:${WORLD_PIN_POS.plaza.left}%;top:${WORLD_PIN_POS.plaza.top}%;" data-tp-walk-3d="plaza" data-tt-tip="${plazaTip}">
-      <span class="tt-wm-pin-dot" aria-hidden="true"></span>
-      <span>${WORLD_PIN_POS.plaza.icon} ${WORLD_PIN_POS.plaza.label}${isPlazaActive ? " · 目前" : ""}</span>
-    </button>`,
+    `<button type="button" class="tt-wm-pin is-dot-only is-unlocked ${isPlazaActive ? "is-active" : ""}" data-wm-pin="plaza" style="left:${WORLD_PIN_POS.plaza.left}%;top:${WORLD_PIN_POS.plaza.top}%;" data-tp-walk-3d="plaza" aria-label="前往${WORLD_PIN_POS.plaza.label}"></button>`,
     ...cards.map((item) => {
       const d = item.district;
       const pos = WORLD_PIN_POS[d.districtId];
@@ -399,10 +396,7 @@ export function renderWorldMapTab(p, te) {
       const attr = item.unlocked
         ? `data-tp-walk-3d="${esc(d.districtId)}"`
         : (item.canUnlock ? `data-tp-world-go="${esc(d.districtId)}"` : "disabled");
-      return `<button type="button" class="tt-wm-pin is-compact ${cls}" data-wm-pin="${esc(d.districtId)}" style="left:${pos.left}%;top:${pos.top}%;" ${attr} data-tt-tip="wm_dist_${esc(d.districtId)}">
-        <span class="tt-wm-pin-dot" aria-hidden="true"></span>
-        <span>${item.unlocked ? pos.icon : "🔒"} ${esc(d.districtName)}${item.active ? " · 目前" : ""}</span>
-      </button>`;
+      return `<button type="button" class="tt-wm-pin is-dot-only ${cls}" data-wm-pin="${esc(d.districtId)}" style="left:${pos.left}%;top:${pos.top}%;" ${attr} aria-label="${esc(d.districtName)}"></button>`;
     }),
   ].join("");
 
