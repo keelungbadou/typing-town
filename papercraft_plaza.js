@@ -3809,6 +3809,7 @@
     world.add(starGroup);
 
     // === Low-Profile Nighttime Alien LED Marquee Billboard on Central South Avenue ===
+    let hideAlienAdBillboard = Boolean(opts.hideAlienAdBillboard);
     const alienAdBillboard = new THREE.Group();
     alienAdBillboard.name = "alienGuideAdBillboard";
     alienAdBillboard.position.set(0, 0, 31.5);
@@ -3866,7 +3867,7 @@
       alienAdBillboard.add(adFace);
       alienAdHitMeshes.push(adFace, borderBox);
 
-      const marqueeText = "🛸 外星照路燈廣告　｜　★ 銀河照明株式會社 贊助播出　｜　夜黑怕踩空？叫 UFO 幫你打光！　｜　▶ 點擊看板啟動照路（免費／可殺價）　｜　※ 隨叫隨照 90 秒 · 絕不綁架地球小學生　｜　";
+      const marqueeText = "🛸 外星照路燈廣告　｜　★ 銀河照明株式會社 贊助播出　｜　夜黑怕踩空？叫 UFO 幫你打光！　｜　▶ 點擊看板啟動照路／訂閱 UfoTube Premium 去廣告（可殺價）　｜　※ 隨叫隨照 90 秒 · 絕不綁架地球小學生　｜　";
       let textW = 0;
       let scrollX = 0;
       let lastDrawMs = 0;
@@ -9584,7 +9585,7 @@
       P3.PAPER_LIGHT.trans.value = 0.26 * (1 - nightAmt * 0.78);
       starMat.opacity = Math.max(0, (nightAmt - 0.35) / 0.65);
       starGroup.visible = starMat.opacity > 0.01;
-      alienAdBillboard.visible = (activeWorldView === "plaza" && nightAmt >= 0.55 && !opts.readOnly);
+      alienAdBillboard.visible = (activeWorldView === "plaza" && nightAmt >= 0.55 && !opts.readOnly && !hideAlienAdBillboard);
       if (typeof notifyNightVisionState === "function") notifyNightVisionState();
 
       const windowGlow = 0.22 + nightAmt * 1.45 + sunsetAmt * 0.65;
@@ -13110,6 +13111,11 @@
         try { opts.onNightStateChange(getNightVisionState()); } catch {}
       }
     }
+    const setAlienAdHidden = (hidden) => {
+      hideAlienAdBillboard = Boolean(hidden);
+      alienAdBillboard.visible = (activeWorldView === "plaza" && currentNightAmt >= 0.55 && !opts.readOnly && !hideAlienAdBillboard);
+      wake();
+    };
     const activateAlienGuideLight = (durationSec = 90, paidCoins = null) => {
       const addSec = Math.max(20, Number(durationSec) || 90);
       const feeNote = (paidCoins !== null && paidCoins > 0) ? `成交 ${paidCoins} 🪙！` : "";
@@ -18797,7 +18803,7 @@
         syncTimeCountdownTitle();
         wake();
       },
-      getNightVisionState, activateAlienGuideLight,
+      getNightVisionState, activateAlienGuideLight, setAlienAdHidden,
       captureTrainSprite, captureTownActorSprite, getActiveTrainId: () => getTrainVariant()?.id || "enoden",
       // True 3D Knowledge District World View API (no 3D signposts)
       setWorldView, refreshDistrict3DSnapshot,

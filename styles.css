@@ -6868,6 +6868,58 @@ body.zhuyin-on .tt-ev-ladder-step {
 .tt-guide-deal-card {
   border-color: rgba(45, 148, 112, 0.5) !important;
 }
+.tt-guide-deal-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+.tt-guide-deal-tab {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(45, 148, 112, 0.28);
+  background: rgba(255, 253, 247, 0.85);
+  color: #365047;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.tt-guide-deal-tab:hover {
+  border-color: rgba(45, 148, 112, 0.6);
+  background: rgba(232, 248, 241, 0.9);
+}
+.tt-guide-deal-tab.is-active {
+  background: linear-gradient(135deg, #21735a, #1a5c49);
+  color: #fffdf7;
+  border-color: #164e3e;
+  box-shadow: 0 2px 8px rgba(26, 92, 73, 0.22);
+}
+.tt-guide-deal-sub {
+  margin: 4px 0 2px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: rgba(16, 46, 66, 0.08);
+  color: #244052;
+  font-size: 0.81rem;
+  font-weight: 600;
+  text-align: center;
+}
+.tt-premium-active-box {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(226, 247, 237, 0.95);
+  border: 1px solid rgba(45, 148, 112, 0.45);
+  color: #185742;
+  font-size: 0.88rem;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
 .tt-principal-dock {
   width: min(540px, 94vw) !important;
   bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important;

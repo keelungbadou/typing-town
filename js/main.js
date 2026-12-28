@@ -310,6 +310,7 @@ function ensureProfileDefaults(p) {
   if (p.visitTickets === undefined) p.visitTickets = 0;
   p.visitTickets = Math.max(0, Number(p.visitTickets) || 0);
   p.principalPenaltyCount = Math.max(0, Math.min(3, Math.floor(Number(p.principalPenaltyCount) || 0)));
+  p.ufoTubePremium = Boolean(p.ufoTubePremium);
   ensureTownEngineDefaults(p);
   const stuGrade = getEffectiveGrade(p);
   const lockNoZhuyin = isZhuyinLockedForProfile(p);
@@ -1217,6 +1218,51 @@ async function handleRiverPayUfo() {
 
 const ALIEN_GUIDE_LIGHT_FEE = 25;
 const ALIEN_GUIDE_LIGHT_SEC = 90;
+const UFOTUBE_PREMIUM_BASE_FEE = 120;
+const UFOTUBE_PREMIUM_MIN_FEE = 48;
+const UFOTUBE_PREMIUM_HAGGLE_MAX = 3;
+const UFOTUBE_HAGGLE_LINES = [
+  "廣告太亮會閃瞎小學生",
+  "拜託外星老闆算便宜點",
+  "我要升級去廣告會員啦",
+  "給我小學生校園優惠價",
+  "下次不擋飛碟航道算便宜",
+  "看板太大擋到我家散步路",
+  "同學都說訂閱要打個折啦",
+  "免廣告幫你按讚分享喔",
+];
+const UFOTUBE_HAGGLE_FAIL_REPLIES = [
+  "📺 哼！UfoTube 總部說廣告費超賺，這次不降價！",
+  "📺 哈哈，你還沒點跳過廣告呢！維持原價喔！",
+  "📺 銀河伺服器很貴耶，這個價錢已經很佛心啦！",
+  "📺 外星財務部長搖頭中…這次沒辦法打折！",
+];
+function pickUfoTubeHaggleLine(prev = "") {
+  const pool = UFOTUBE_HAGGLE_LINES.filter((s) => s !== prev);
+  return pool[Math.floor(Math.random() * pool.length)] || UFOTUBE_HAGGLE_LINES[0];
+}
+function rollUfoTubeHaggle(curPrice, minPrice) {
+  if (curPrice <= minPrice) {
+    return { ok: false, cut: 0, nextPrice: curPrice, msg: `📺 已經殺到底價 ${minPrice} 🪙 啦，再低外星工程師要喝西北風了！` };
+  }
+  const r = Math.random();
+  if (r < 0.45) {
+    return {
+      ok: false,
+      cut: 0,
+      nextPrice: curPrice,
+      msg: UFOTUBE_HAGGLE_FAIL_REPLIES[Math.floor(Math.random() * UFOTUBE_HAGGLE_FAIL_REPLIES.length)],
+    };
+  }
+  const isCrit = r >= 0.85;
+  const rawCut = isCrit ? (24 + Math.floor(Math.random() * 9)) : (12 + Math.floor(Math.random() * 9));
+  const nextPrice = Math.max(minPrice, curPrice - rawCut);
+  const actualCut = curPrice - nextPrice;
+  const msg = isCrit
+    ? `📺 哇！嘴太甜觸發星際早鳥優惠 -${actualCut} 🪙，現在只要 ${nextPrice} 🪙！`
+    : `📺 好啦好啦怕了你！去廣告特價 -${actualCut} 🪙，現在只要 ${nextPrice} 🪙！`;
+  return { ok: true, isCrit, cut: actualCut, nextPrice, msg };
+}
 const NIGHT_NO_LAMP_JOKES = [
   "🌙 伸手不見五指！你是南齊「江泌」轉世嗎？竟然想爬屋頂追著月亮「隨月讀書」？！快買 🏮吊燈架（中範圍）或 💡街燈（大範圍）吧！",
   "🌙 暗到快撞樹啦！北宋「陸佃」是因為家貧買不起燈油才被迫「映月讀書」，你明明能買燈就別跟他比克難了！",
@@ -1324,9 +1370,13 @@ let riverUfoCurrentFee = RIVER_UFO_RESCUE_FEE;
 let riverHaggleLeft = 2;
 let riverHagglePhrase = "";
 let guideDealOpen = false;
+let guideDealMode = "guide";
 let guideDealPrice = ALIEN_GUIDE_LIGHT_FEE;
 let guideHaggleLeft = 2;
 let guideHagglePhrase = "";
+let premiumDealPrice = UFOTUBE_PREMIUM_BASE_FEE;
+let premiumHaggleLeft = UFOTUBE_PREMIUM_HAGGLE_MAX;
+let premiumHagglePhrase = "";
 
 function syncRiverUfoDealUi() {
   const isAdmin = profile?.role === "admin";
@@ -1901,29 +1951,109 @@ function closeAlienGuideDealDock() {
 
 function syncGuideDealUi() {
   const isAdmin = profile?.role === "admin";
+  const isPremiumTab = guideDealMode === "premium";
+  const hasPremium = Boolean(profile?.ufoTubePremium);
+
+  $("tabDealGuide")?.classList.toggle("is-active", !isPremiumTab);
+  $("tabDealGuide")?.setAttribute("aria-selected", String(!isPremiumTab));
+  $("tabDealPremium")?.classList.toggle("is-active", isPremiumTab);
+  $("tabDealPremium")?.setAttribute("aria-selected", String(isPremiumTab));
+
+  const titleEl = $("guideDealTitle");
+  const subEl = $("guideDealSubtitle");
+  const activeBox = $("guidePremiumActiveBox");
+  const cancelBtn = $("btnAdminCancelPremium");
+  const haggleBox = $("guideHaggleBox");
+  const confirmBtn = $("btnConfirmGuideDeal");
+  const badgeEl = $("guideDealPriceBadge");
+  const hintEl = $("guideHaggleHint");
+
+  if (isPremiumTab) {
+    if (titleEl) titleEl.textContent = "📺 訂閱 UfoTube Premium 去廣告";
+    if (subEl) {
+      subEl.classList.remove("hidden");
+      subEl.textContent = "一次訂閱永久隱藏夜間中央大道的巨幅外星跑馬燈廣告（照路服務仍可隨時呼叫）。";
+    }
+    if (hasPremium) {
+      if (badgeEl) badgeEl.textContent = "已訂閱 ✅";
+      activeBox?.classList.remove("hidden");
+      cancelBtn?.classList.toggle("hidden", !isAdmin);
+      haggleBox?.classList.add("hidden");
+      confirmBtn?.classList.add("hidden");
+      return;
+    }
+    activeBox?.classList.add("hidden");
+    confirmBtn?.classList.remove("hidden");
+    const fee = isAdmin ? 0 : premiumDealPrice;
+    if (badgeEl) {
+      badgeEl.textContent = isAdmin
+        ? "管理員免費"
+        : (premiumDealPrice < UFOTUBE_PREMIUM_BASE_FEE
+          ? `殺價後 ${premiumDealPrice} 🪙（省 ${UFOTUBE_PREMIUM_BASE_FEE - premiumDealPrice}）`
+          : `原價 ${premiumDealPrice} 🪙`);
+    }
+    if (confirmBtn) {
+      confirmBtn.textContent = isAdmin
+        ? "📺 立即開通 UfoTube Premium（免費測試）"
+        : `📺 成交！支付 ${fee} 🪙 永久取消夜間廣告`;
+    }
+    const canHaggle = premiumHaggleLeft > 0 && premiumDealPrice > UFOTUBE_PREMIUM_MIN_FEE;
+    haggleBox?.classList.toggle("hidden", !canHaggle);
+    if (canHaggle) {
+      if (!premiumHagglePhrase) premiumHagglePhrase = pickUfoTubeHaggleLine();
+      if (hintEl) hintEl.textContent = "💬 打字跟外星業務殺價（最多 3 次，最低殺到 48 🪙）";
+      if ($("guideHaggleLeft")) $("guideHaggleLeft").textContent = `剩 ${premiumHaggleLeft} 次`;
+      if ($("guideHaggleTarget")) $("guideHaggleTarget").textContent = premiumHagglePhrase;
+    }
+    return;
+  }
+
+  // Guide spotlight mode
+  if (titleEl) titleEl.textContent = "🛸 請外星人開導引光線（90 秒）";
+  subEl?.classList.add("hidden");
+  activeBox?.classList.add("hidden");
+  confirmBtn?.classList.remove("hidden");
   const fee = isAdmin ? 0 : guideDealPrice;
-  if ($("guideDealPriceBadge")) {
-    $("guideDealPriceBadge").textContent = isAdmin
+  if (badgeEl) {
+    badgeEl.textContent = isAdmin
       ? "管理員免費"
       : (guideDealPrice < ALIEN_GUIDE_LIGHT_FEE
         ? `殺價後 ${guideDealPrice} 🪙（省 ${ALIEN_GUIDE_LIGHT_FEE - guideDealPrice}）`
         : `報價 ${guideDealPrice} 🪙`);
   }
-  if ($("btnConfirmGuideDeal")) {
-    $("btnConfirmGuideDeal").textContent = isAdmin
+  if (confirmBtn) {
+    confirmBtn.textContent = isAdmin
       ? `🛸 立即開啟外星導引光線（${ALIEN_GUIDE_LIGHT_SEC} 秒・免費）`
       : `🛸 成交！支付 ${fee} 🪙 開啟導引光線（${ALIEN_GUIDE_LIGHT_SEC} 秒）`;
   }
   const canHaggle = guideHaggleLeft > 0 && guideDealPrice > 10;
-  $("guideHaggleBox")?.classList.toggle("hidden", !canHaggle);
+  haggleBox?.classList.toggle("hidden", !canHaggle);
   if (canHaggle) {
     if (!guideHagglePhrase) guideHagglePhrase = pickAlienHaggleLine();
+    if (hintEl) hintEl.textContent = "💬 打字試著跟外星人殺價（有機率失敗喔！）";
     if ($("guideHaggleLeft")) $("guideHaggleLeft").textContent = `剩 ${guideHaggleLeft} 次`;
     if ($("guideHaggleTarget")) $("guideHaggleTarget").textContent = guideHagglePhrase;
   }
 }
 
-function openAlienGuideDealDock() {
+function setGuideDealMode(mode = "guide") {
+  guideDealMode = mode === "premium" ? "premium" : "guide";
+  if ($("guideHaggleInput")) $("guideHaggleInput").value = "";
+  if ($("guideDealFeedback")) {
+    $("guideDealFeedback").classList.remove("is-err");
+    $("guideDealFeedback").textContent = guideDealMode === "premium"
+      ? (profile?.ufoTubePremium
+        ? "你已享有零廣告的夜間大道體驗！"
+        : "💡 覺得招牌太亮？試著打字殺價，最低只要 48 🪙 永久去廣告！")
+      : "💡 不想殺價也可以直接點下方成交開燈，或先試著打字殺價省金幣！";
+  }
+  syncGuideDealUi();
+  if (!isTouchDevice && !$("guideHaggleBox")?.classList.contains("hidden")) {
+    setTimeout(() => $("guideHaggleInput")?.focus(), 40);
+  }
+}
+
+function openAlienGuideDealDock(mode = "guide") {
   if (!profile || !plaza?.activateAlienGuideLight || visitingPlayer) return;
   if (panelOpen) closeTypingPanel();
   if (isTownPlannerOpen()) closeTownPlannerModal();
@@ -1934,23 +2064,40 @@ function openAlienGuideDealDock() {
   guideDealPrice = ALIEN_GUIDE_LIGHT_FEE;
   guideHaggleLeft = 2;
   guideHagglePhrase = pickAlienHaggleLine();
-  if ($("guideHaggleInput")) $("guideHaggleInput").value = "";
-  if ($("guideDealFeedback")) {
-    $("guideDealFeedback").textContent = "💡 不想殺價也可以直接點下方成交開燈，或先試著打字殺價省金幣！";
-    $("guideDealFeedback").classList.remove("is-err");
-  }
-  syncGuideDealUi();
+  premiumDealPrice = UFOTUBE_PREMIUM_BASE_FEE;
+  premiumHaggleLeft = UFOTUBE_PREMIUM_HAGGLE_MAX;
+  premiumHagglePhrase = pickUfoTubeHaggleLine();
   $("alienGuideDealDock")?.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
-  if (!isTouchDevice && !$("guideHaggleBox")?.classList.contains("hidden")) {
-    setTimeout(() => $("guideHaggleInput")?.focus(), 40);
-  }
+  setGuideDealMode(mode === "premium" ? "premium" : "guide");
 }
 
 function handleGuideHaggleSubmit(rawVal) {
-  if (!guideDealOpen || guideHaggleLeft <= 0) return;
+  if (!guideDealOpen) return;
   const val = String(rawVal || "").trim();
   if (!val) return;
+  if (guideDealMode === "premium") {
+    if (profile?.ufoTubePremium || premiumHaggleLeft <= 0) return;
+    if (normalizeText(val, { loose: true, lang: "zh" }) !== normalizeText(premiumHagglePhrase, { loose: true, lang: "zh" })) {
+      if ($("guideDealFeedback")) {
+        $("guideDealFeedback").textContent = `殺價話術要打對喔！請打「${premiumHagglePhrase}」`;
+        $("guideDealFeedback").classList.add("is-err");
+      }
+      return;
+    }
+    premiumHaggleLeft -= 1;
+    const res = rollUfoTubeHaggle(premiumDealPrice, UFOTUBE_PREMIUM_MIN_FEE);
+    premiumDealPrice = res.nextPrice;
+    premiumHagglePhrase = pickUfoTubeHaggleLine(premiumHagglePhrase);
+    if ($("guideHaggleInput")) $("guideHaggleInput").value = "";
+    if ($("guideDealFeedback")) {
+      $("guideDealFeedback").textContent = res.msg;
+      $("guideDealFeedback").classList.toggle("is-err", !res.ok);
+    }
+    syncGuideDealUi();
+    return;
+  }
+  if (guideHaggleLeft <= 0) return;
   if (normalizeText(val, { loose: true, lang: "zh" }) !== normalizeText(guideHagglePhrase, { loose: true, lang: "zh" })) {
     if ($("guideDealFeedback")) {
       $("guideDealFeedback").textContent = `殺價話術要打對喔！請打「${guideHagglePhrase}」`;
@@ -1973,6 +2120,32 @@ function handleGuideHaggleSubmit(rawVal) {
 async function handleHireAlienGuideLight() {
   if (!profile || !plaza?.activateAlienGuideLight || visitingPlayer) return;
   const isAdmin = profile.role === "admin";
+  if (guideDealMode === "premium") {
+    if (profile.ufoTubePremium) return;
+    const finalFee = isAdmin ? 0 : premiumDealPrice;
+    if (!isAdmin && (profile.coins || 0) < finalFee) {
+      if ($("guideDealFeedback")) {
+        $("guideDealFeedback").textContent = `🪙 金幣不夠喔！需要 ${finalFee} 🪙（目前 ${profile.coins || 0}），試著再殺價或到城鎮收稅吧！`;
+        $("guideDealFeedback").classList.add("is-err");
+      } else {
+        showToast(`🪙 金幣不夠喔！需要 ${finalFee} 🪙（目前 ${profile.coins || 0}）`, 3200);
+      }
+      return;
+    }
+    if (!isAdmin) profile.coins -= finalFee;
+    profile.ufoTubePremium = true;
+    await saveProfile(profile);
+    renderHud();
+    plaza?.setAlienAdHidden?.(true);
+    closeAlienGuideDealDock();
+    showToast(
+      isAdmin
+        ? "📺 已開通 UfoTube Premium（管理員免費測試）！夜間大道外星廣告已隱藏。"
+        : `📺 恭喜！以 ${finalFee} 🪙 永久訂閱 UfoTube Premium！夜間不再看到外星跑馬燈廣告囉！`,
+      4800
+    );
+    return;
+  }
   const finalFee = isAdmin ? 0 : guideDealPrice;
   if (!isAdmin && (profile.coins || 0) < finalFee) {
     if ($("guideDealFeedback")) {
@@ -1997,6 +2170,19 @@ async function handleHireAlienGuideLight() {
       : `🛸 以 ${finalFee} 🪙 成交呼叫外星飛碟照路 ${ALIEN_GUIDE_LIGHT_SEC} 秒！不用像陸佃映月讀書啦～`,
     4200
   );
+}
+
+async function handleAdminCancelPremium() {
+  if (!profile || profile.role !== "admin") return;
+  profile.ufoTubePremium = false;
+  await saveProfile(profile);
+  plaza?.setAlienAdHidden?.(false);
+  syncGuideDealUi();
+  if ($("guideDealFeedback")) {
+    $("guideDealFeedback").textContent = "已取消 UfoTube Premium（管理員測試），夜間廣告看板已重新顯示！";
+    $("guideDealFeedback").classList.remove("is-err");
+  }
+  showToast("📺 已取消 UfoTube Premium，夜間外星廣告看板已恢復顯示！", 3500);
 }
 
 function handleDailyCheckIn() {
@@ -2318,7 +2504,8 @@ function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
       farmMarkerEl?.classList.add("hidden");
       rentMarkerEl?.classList.add("hidden");
     }
-    syncNightLampBanner(plaza?.getNightVisionState?.());
+    plaza?.setAlienAdHidden?.(Boolean(profile?.ufoTubePremium));
+  syncNightLampBanner(plaza?.getNightVisionState?.());
     updateProximity();
     return true;
   }
@@ -2495,6 +2682,7 @@ async function mountTown(visitTown = null) {
     controlsRoot: document.body,
     playerUid: isVisiting ? visitTown.uid : profile.uid,
     readOnly: isVisiting,
+    hideAlienAdBillboard: Boolean(profile?.ufoTubePremium),
     keepOnlyCoreBuildings: keepOnlyCore,
     hideRentBuildingsInEditor: false,
     onOpenTownPlanner: isVisiting ? null : (tab = "overview") => openPlannerGuarded(tab || "overview"),
@@ -2724,7 +2912,7 @@ async function mountTown(visitTown = null) {
     onRiverFallStart: isVisiting ? null : startRiverRescue,
     onPrincipalQuizStart: isVisiting ? null : startPrincipalExam,
     onNightStateChange: (st) => syncNightLampBanner(st),
-    onOpenAlienGuideDeal: isVisiting ? null : openAlienGuideDealDock,
+    onOpenAlienGuideDeal: isVisiting ? null : () => openAlienGuideDealDock("guide"),
   });
 
   if (plaza) {
@@ -7421,6 +7609,7 @@ async function enterTownWithProfile(p) {
   $("topHud").classList.remove("hidden");
   $("moveHintPill").classList.remove("hidden");
   syncTouchControls();
+  plaza?.setAlienAdHidden?.(Boolean(profile?.ufoTubePremium));
   syncNightLampBanner(plaza?.getNightVisionState?.());
   if (refundInfo) {
     showToast(`🏠 營業建築每種限蓋 1 間，已拆除多餘的 ${refundInfo.removedCount} 棟（${refundInfo.names.join("、")}）並退還 ${refundInfo.refundCoins} 🪙！`, 5200);
@@ -8149,8 +8338,11 @@ function bindEvents() {
     handleRiverHaggleSubmit(val);
   });
   $("btnNightBuyLamp")?.addEventListener("click", () => openDecorModal(""));
-  $("btnNightHireUfo")?.addEventListener("click", openAlienGuideDealDock);
-  $("btnNightUfoPill")?.addEventListener("click", openAlienGuideDealDock);
+  $("btnNightHireUfo")?.addEventListener("click", () => openAlienGuideDealDock("guide"));
+  $("btnNightUfoPill")?.addEventListener("click", () => openAlienGuideDealDock("guide"));
+  $("tabDealGuide")?.addEventListener("click", () => setGuideDealMode("guide"));
+  $("tabDealPremium")?.addEventListener("click", () => setGuideDealMode("premium"));
+  $("btnAdminCancelPremium")?.addEventListener("click", handleAdminCancelPremium);
   $("btnCloseGuideDeal")?.addEventListener("click", closeAlienGuideDealDock);
   $("btnConfirmGuideDeal")?.addEventListener("click", handleHireAlienGuideLight);
   $("btnGuideHaggle")?.addEventListener("click", () => {

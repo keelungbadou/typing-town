@@ -832,19 +832,28 @@
     </div>
   </div>
 
-  <!-- Alien Guide Spotlight Bargaining Dock (nighttime paid mobile spotlight) -->
-  <div id="alienGuideDealDock" class="tt-river-dock hidden" role="dialog" aria-modal="false" aria-label="外星導引光線談判">
+  <!-- Alien Guide Spotlight & UfoTube Premium Bargaining Dock -->
+  <div id="alienGuideDealDock" class="tt-river-dock hidden" role="dialog" aria-modal="false" aria-label="外星服務談判">
     <div class="tt-modal-card tt-river-card tt-guide-deal-card">
       <div class="tt-modal-head">
-        <h2 class="hand-title">🛸 請外星人開導引光線（90 秒）</h2>
+        <h2 id="guideDealTitle" class="hand-title">🛸 請外星人開導引光線（90 秒）</h2>
         <div class="tt-gz-head-right">
           <span id="guideDealPriceBadge" class="tt-badge">報價 25 🪙</span>
           <button type="button" id="btnCloseGuideDeal" class="tt-icon-btn" title="取消">✕</button>
         </div>
       </div>
+      <div class="tt-guide-deal-tabs" role="tablist" aria-label="外星服務項目">
+        <button type="button" id="tabDealGuide" class="tt-guide-deal-tab is-active" role="tab" aria-selected="true">🛸 飛碟照路（90秒）</button>
+        <button type="button" id="tabDealPremium" class="tt-guide-deal-tab" role="tab" aria-selected="false">📺 UfoTube Premium 去廣告</button>
+      </div>
+      <div id="guideDealSubtitle" class="tt-guide-deal-sub hidden"></div>
+      <div id="guidePremiumActiveBox" class="tt-premium-active-box hidden">
+        <span>✅ 已訂閱 <b>UfoTube Premium</b>！夜間中央大道不會再出現外星跑馬燈廣告。</span>
+        <button type="button" id="btnAdminCancelPremium" class="tt-btn-secondary tt-btn-sm hidden">取消訂閱（管理員測試）</button>
+      </div>
       <div id="guideHaggleBox" class="tt-haggle-box" style="margin-top:6px;">
         <div class="tt-haggle-head">
-          <span>💬 打字試著跟外星人殺價（有機率失敗喔！）</span>
+          <span id="guideHaggleHint">💬 打字試著跟外星人殺價（有機率失敗喔！）</span>
           <span id="guideHaggleLeft" class="tt-haggle-left">剩 2 次</span>
         </div>
         <div id="guideHaggleTarget" class="tt-haggle-target">外星大哥算便宜一點啦</div>

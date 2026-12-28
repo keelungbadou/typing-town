@@ -146,7 +146,7 @@ const ALLOWED_SELF_FIELDS = [
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",
   "typingStats",
   "weakChars", "affinity", "inventory", "farmPlots", "unlockedFarmPlots", "unlockedPlots", "visitTickets", "rentCollectedAt", "rentDaily",
-  "paperDoll", "ownedWardrobe", "sceneEdits", "pendingBuildingRefund", "principalPenaltyCount", "lastTrainType", "townEngine", "lang", "zhuyin", "aiMode", "eduStats", "answerLog", "topicStats", "domainStats", "seenGuide", "dailyFirstWin",
+  "paperDoll", "ownedWardrobe", "sceneEdits", "pendingBuildingRefund", "principalPenaltyCount", "lastTrainType", "townEngine", "lang", "zhuyin", "aiMode", "eduStats", "answerLog", "topicStats", "domainStats", "seenGuide", "dailyFirstWin", "ufoTubePremium",
 ];
 
 export default async function handler(req, res) {
@@ -1077,6 +1077,9 @@ export default async function handler(req, res) {
           zh: /^\d{4}-\d{2}-\d{2}$/.test(String(dfw.zh || "")) ? String(dfw.zh) : "",
           en: /^\d{4}-\d{2}-\d{2}$/.test(String(dfw.en || "")) ? String(dfw.en) : "",
         };
+      }
+      if (patch.ufoTubePremium !== undefined) {
+        patch.ufoTubePremium = Boolean(patch.ufoTubePremium);
       }
       await rtdbSet(`players/${sess.uid}`, patch, "PATCH");
       return res.status(200).json({ ok: true });
