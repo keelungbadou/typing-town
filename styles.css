@@ -10732,17 +10732,25 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   cursor: pointer;
   transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
 }
-/* === Interactive Illustrated World Map (above the 4-town table) === */
+/* === Interactive Illustrated World Map (Zero-scroll solo view; details live in hover/tap tooltip!) === */
 .tt-wm-map-wrap {
   position: relative;
   width: 100%;
   aspect-ratio: 21 / 9;
-  margin-bottom: 12px;
+  max-height: calc(100dvh - 128px);
+  margin: 0;
   border-radius: 16px;
   overflow: hidden;
   border: 2px solid rgba(154, 122, 78, 0.34);
   background: #d8e6e2;
   box-shadow: 0 8px 22px rgba(64, 48, 28, 0.14), inset 0 0 0 1px rgba(255, 250, 240, 0.65);
+}
+#townPlannerBody:has(.tt-wm-map-wrap.is-solo) {
+  overflow: hidden !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px !important;
 }
 .tt-wm-map-img {
   width: 100%;
@@ -10761,24 +10769,43 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   transform: translate(-50%, -50%);
   pointer-events: auto;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 5px 11px 5px 8px;
-  border-radius: 999px;
-  border: 2px solid rgba(112, 82, 42, 0.55);
+  gap: 1px;
+  padding: 6px 12px 5px;
+  border-radius: 14px;
+  border: 2px solid rgba(112, 82, 42, 0.58);
   background: rgba(255, 250, 238, 0.94);
   color: #3a2a1a;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 900;
+  line-height: 1.22;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(42, 28, 12, 0.28);
+  box-shadow: 0 5px 14px rgba(42, 28, 12, 0.28);
   transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.tt-wm-pin-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.tt-wm-pin-sub {
+  font-size: 0.69rem;
+  font-weight: 800;
+  color: #1f5c45;
+  letter-spacing: 0.01em;
+}
+.tt-wm-pin.is-active .tt-wm-pin-sub {
+  color: #7c4204;
+}
+.tt-wm-pin.is-locked .tt-wm-pin-sub {
+  color: #7a7166;
 }
 .tt-wm-pin:hover:not(:disabled) {
   transform: translate(-50%, -56%) scale(1.06);
   background: #fffdf6;
-  box-shadow: 0 7px 18px rgba(42, 28, 12, 0.34);
+  box-shadow: 0 8px 20px rgba(42, 28, 12, 0.36);
   z-index: 3;
 }
 .tt-wm-pin-dot {
@@ -10809,9 +10836,9 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   background: #e2a220;
 }
 .tt-wm-pin.is-locked {
-  opacity: 0.78;
+  opacity: 0.80;
   cursor: not-allowed;
-  background: rgba(242, 238, 230, 0.88);
+  background: rgba(242, 238, 230, 0.90);
   color: #6b6257;
   border-color: rgba(120, 110, 98, 0.45);
 }
@@ -10825,13 +10852,13 @@ body.zhuyin-on.tt-body #hudBuffRow * {
 }
 .tt-wm-map-hint {
   position: absolute;
-  left: 10px;
-  bottom: 8px;
-  padding: 3px 9px;
+  left: 12px;
+  bottom: 10px;
+  padding: 4px 11px;
   border-radius: 999px;
-  background: rgba(40, 29, 18, 0.62);
+  background: rgba(40, 29, 18, 0.64);
   color: #fff8ea;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 700;
   pointer-events: none;
   backdrop-filter: blur(4px);
@@ -10841,8 +10868,12 @@ body.zhuyin-on.tt-body #hudBuffRow * {
     aspect-ratio: 16 / 9;
   }
   .tt-wm-pin {
-    padding: 4px 8px 4px 6px;
-    font-size: 0.68rem;
+    padding: 4px 8px 3px;
+    font-size: 0.66rem;
+    border-radius: 10px;
+  }
+  .tt-wm-pin-sub {
+    font-size: 0.58rem;
   }
   .tt-wm-map-hint {
     display: none;

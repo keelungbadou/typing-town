@@ -189,14 +189,36 @@ export function renderWorldMapTab(p, te) {
     const coinsHave = gate.coinsHave;
     const coinsPct = gate.reqCoins > 0 ? Math.min(100, Math.round((coinsHave / gate.reqCoins) * 100)) : 100;
 
+    const dStatusBadge = item.active ? "📍 目前所在" : (item.unlocked ? "✅ 已開拓" : (item.canUnlock ? "✨ 可開拓" : "🔒 尚未達標"));
+    const dTipSections = [
+      { label: "📐 核心玩法", items: [ruleMeta.detail, d.districtSubtitle || ""].filter(Boolean) },
+      { label: "👑 終極奇觀", items: [wonderTxt] },
+    ];
+    if (!item.unlocked) {
+      const reqItems = [];
+      if (gate.mode === "plaza") {
+        (gate.reqs || []).forEach((r) => reqItems.push(`${r.done ? "✅" : "⏳"} ${r.label}：${r.cur}/${r.need}${r.unit === "Lv." ? "" : r.unit}`));
+      } else {
+        (gate.townChecks || []).forEach((c) => {
+          reqItems.push(`${c.doneBld ? "✅" : "⏳"} ${c.districtName}運作建築：${c.activeCount}/${c.needActive}`);
+          reqItems.push(`${c.doneProsp ? "✅" : "⏳"} ${c.districtName}繁榮度：${c.prosperity}/${c.needProsperity}`);
+        });
+      }
+      if (gate.reqCoins > 0) reqItems.push(`${coinsHave >= gate.reqCoins ? "✅" : "🪙"} 船票金幣：${coinsHave}/${gate.reqCoins}`);
+      if (reqItems.length) dTipSections.push({ label: "🔓 開拓條件", tone: item.canUnlock ? "ok" : "warn", items: reqItems });
+    }
     const dTip = setDynamicRichTip(`wm_dist_${d.districtId}`, {
-      icon: "🗺️",
+      icon: d.districtId === "science_ecosystem_v1" ? "🌿" : (d.districtId === "english_harbor_v1" ? "⚓" : "📐"),
       title: d.districtName,
-      badge: ruleMeta.badge,
-      sections: [
-        { label: "📐 核心玩法", items: [ruleMeta.detail, d.districtSubtitle || ""].filter(Boolean) },
-        { label: "👑 終極奇觀", items: [wonderTxt] },
-      ],
+      badge: dStatusBadge,
+      kv: item.unlocked ? [
+        { k: "💰 每回稅收", v: `+${item.coinsPerCycle} 🪙` },
+        { k: "✨ 繁榮度", v: `${item.prosperity}` },
+        { k: "🏘️ 運作建築", v: `${item.activeBuildings}棟${item.inactiveBuildings > 0 ? ` (${item.inactiveBuildings}⚠️)` : ""}` },
+        { k: "🗺️ 已開土地", v: `${item.unlockedLand}/${item.totalLand}` },
+      ] : undefined,
+      sections: dTipSections,
+      footer: item.unlocked ? "點擊地標直接前往此城鎮" : (item.canUnlock ? (isAdmin ? "點擊免費開拓此城鎮" : "點擊立即開拓此城鎮") : "達成上述條件後即可開拓"),
     });
 
     let actionHtml = "";
@@ -294,46 +316,38 @@ export function renderWorldMapTab(p, te) {
   }).join("");
 
   const ps = _ctxRef?.getPlazaSummary?.() || {};
+  const isPlazaActive = !cards.some((c) => c.active);
   const plazaTip = setDynamicRichTip("wm_dist_plaza", {
     icon: "🏡",
     title: "紙雕主小鎮",
-    badge: "冒險主基地",
+    badge: isPlazaActive ? "📍 目前所在 · 主基地" : "✅ 主基地",
+    kv: [
+      { k: "🏘️ 商店", v: `${(ps.buildings || []).length} 間` },
+      { k: "🌾 待收作物", v: `${ps.readyCrops || 0} 塊` },
+      { k: "💡 燈具", v: `${ps.lamps || 0} 盞` },
+      { k: "⚡ 能量", v: `${ps.energy ?? p?.energy ?? 0}` },
+    ],
     sections: [
       { label: "✨ 核心機能", items: ["市政廳、麵包店、書局、郵局、車站與農田皆在此", "打字完成商店與農田任務可採集學科原料"] },
     ],
+    footer: "點擊地標直接回到主小鎮",
   });
-  const plazaCardHtml = `
-    <div class="tt-wm-card is-unlocked is-clickable" data-tp-walk-3d="plaza" role="button" tabindex="0" data-tt-tip="${plazaTip}">
-      <div class="tt-wm-card-top">
-        <div class="tt-wm-island-wrap" style="display:flex;align-items:center;justify-content:center;font-size:2.4rem;">🏡</div>
-        <div class="tt-wm-card-head">
-          <div class="tt-wm-title-row">
-            <h4 class="tt-sec-head-left">紙雕主小鎮</h4>
-            <span class="tt-badge is-ok">✅ 主基地</span>
-          </div>
-          <div class="tt-wm-rule-pill">日常打字・農田・商店街</div>
-        </div>
-      </div>
-      <div class="tt-wm-metrics">
-        <div class="tt-wm-metric"><span>🏘️ 商店</span><b>${(ps.buildings || []).length}間</b></div>
-        <div class="tt-wm-metric"><span>🌾 待收</span><b>${ps.readyCrops || 0}塊</b></div>
-        <div class="tt-wm-metric"><span>💡 燈具</span><b>${ps.lamps || 0}盞</b></div>
-        <div class="tt-wm-metric"><span>⚡ 能量</span><b>${ps.energy ?? p?.energy ?? 0}</b></div>
-      </div>
-    </div>
-  `;
 
-  const isPlazaActive = !cards.some((c) => c.active);
+  // Pins positioned in open sky / green slope / turquoise water so NO town landmark is covered!
   const WORLD_PIN_POS = {
-    plaza: { left: 26, top: 28, icon: "🏡", label: "紙雕主小鎮" },
-    science_ecosystem_v1: { left: 83, top: 27, icon: "🌿", label: "翡翠生態鎮" },
-    english_harbor_v1: { left: 30, top: 73, icon: "⚓", label: "英語商業港" },
-    math_geometry_v1: { left: 79, top: 66, icon: "📐", label: "數學幾何城" },
+    plaza: { left: 26, top: 8.5, icon: "🏡", label: "紙雕主小鎮" },
+    science_ecosystem_v1: { left: 84, top: 44, icon: "🌿", label: "翡翠生態鎮" },
+    english_harbor_v1: { left: 42, top: 69, icon: "⚓", label: "英語商業港" },
+    math_geometry_v1: { left: 58.5, top: 68, icon: "📐", label: "數學幾何城" },
   };
+  const plazaSub = `商店${(ps.buildings || []).length}間 · 待收${ps.readyCrops || 0} · ⚡${ps.energy ?? p?.energy ?? 0}`;
   const pinsHtml = [
     `<button type="button" class="tt-wm-pin is-unlocked ${isPlazaActive ? "is-active" : ""}" style="left:${WORLD_PIN_POS.plaza.left}%;top:${WORLD_PIN_POS.plaza.top}%;" data-tp-walk-3d="plaza" data-tt-tip="${plazaTip}">
-      <span class="tt-wm-pin-dot" aria-hidden="true"></span>
-      <span class="tt-wm-pin-lbl">${WORLD_PIN_POS.plaza.icon} ${WORLD_PIN_POS.plaza.label}${isPlazaActive ? " · 目前" : ""}</span>
+      <span class="tt-wm-pin-main">
+        <span class="tt-wm-pin-dot" aria-hidden="true"></span>
+        <span>${WORLD_PIN_POS.plaza.icon} ${WORLD_PIN_POS.plaza.label}${isPlazaActive ? " · 目前" : ""}</span>
+      </span>
+      <span class="tt-wm-pin-sub">${esc(plazaSub)}</span>
     </button>`,
     ...cards.map((item) => {
       const d = item.district;
@@ -344,22 +358,25 @@ export function renderWorldMapTab(p, te) {
       const attr = item.unlocked
         ? `data-tp-walk-3d="${esc(d.districtId)}"`
         : (item.canUnlock ? `data-tp-world-go="${esc(d.districtId)}"` : "disabled");
-      const statusSuffix = item.active ? " · 目前" : (item.unlocked ? "" : (item.canUnlock ? " · 可開拓" : " · 未開拓"));
+      const statusSuffix = item.active ? " · 目前" : "";
+      const subTxt = item.unlocked
+        ? `+${item.coinsPerCycle}🪙 · ✨${item.prosperity}`
+        : (item.canUnlock ? (isAdmin ? "免費開拓" : (item.gate?.reqCoins > 0 ? `${item.gate.reqCoins}🪙 開拓` : "免費開拓")) : "尚未達標");
       return `<button type="button" class="tt-wm-pin ${cls}" style="left:${pos.left}%;top:${pos.top}%;" ${attr} data-tt-tip="${esc(tipId)}">
-        <span class="tt-wm-pin-dot" aria-hidden="true"></span>
-        <span class="tt-wm-pin-lbl">${item.unlocked ? pos.icon : "🔒"} ${esc(d.districtName)}${statusSuffix}</span>
+        <span class="tt-wm-pin-main">
+          <span class="tt-wm-pin-dot" aria-hidden="true"></span>
+          <span>${item.unlocked ? pos.icon : "🔒"} ${esc(d.districtName)}${statusSuffix}</span>
+        </span>
+        <span class="tt-wm-pin-sub">${esc(subTxt)}</span>
       </button>`;
     }),
   ].join("");
 
   return `
-    <div class="tt-wm-map-wrap" role="region" aria-label="紙雕小鎮群島互動世界地圖">
+    <div class="tt-wm-map-wrap is-solo" role="region" aria-label="紙雕小鎮群島互動世界地圖">
       <img src="assets/district_sprites/world_map_bg.webp" alt="紙雕小鎮群島手繪地圖" class="tt-wm-map-img" draggable="false" />
       <div class="tt-wm-map-pins">${pinsHtml}</div>
-      <div class="tt-wm-map-hint">🗺️ 點擊地圖上的城鎮即可出發前往</div>
-    </div>
-    <div class="tt-wm-grid">
-      ${plazaCardHtml}${cardsHtml || `<div class="tt-tp-empty">分鎮資料載入中…</div>`}
+      <div class="tt-wm-map-hint">🗺️ 滑過查看詳情 · 點擊城鎮立即前往</div>
     </div>
   `;
 }
