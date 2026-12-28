@@ -18334,26 +18334,19 @@
         if (P3?.PAPER_WEATHER) {
           P3.PAPER_WEATHER.snow.value = mode === "snow" ? 0.96 : 0;
           P3.PAPER_WEATHER.rain.value = mode === "rain" ? 1 : 0;
-          if (P3.PAPER_WEATHER.tint && P3.PAPER_WEATHER.tintAmt) {
-            if (mode === "clear" && skinId === "skin_spring_sakura") {
-              P3.PAPER_WEATHER.tint.value.set("#f7c2d2");
-              P3.PAPER_WEATHER.tintAmt.value = 0.42;
-            } else if (mode === "clear" && skinId === "skin_summer_festival") {
-              P3.PAPER_WEATHER.tint.value.set("#ffd184");
-              P3.PAPER_WEATHER.tintAmt.value = 0.30;
-            } else if (mode === "clear" && skinId === "skin_autumn_pumpkin") {
-              P3.PAPER_WEATHER.tint.value.set("#e79852");
-              P3.PAPER_WEATHER.tintAmt.value = 0.44;
-            } else {
-              P3.PAPER_WEATHER.tintAmt.value = 0;
-            }
+          if (P3.PAPER_WEATHER.skinMode) {
+            if (mode === "clear" && skinId === "skin_spring_sakura") P3.PAPER_WEATHER.skinMode.value = 1;
+            else if (mode === "clear" && skinId === "skin_summer_festival") P3.PAPER_WEATHER.skinMode.value = 2;
+            else if (mode === "clear" && skinId === "skin_autumn_pumpkin") P3.PAPER_WEATHER.skinMode.value = 3;
+            else P3.PAPER_WEATHER.skinMode.value = 0;
           }
         }
         if (P3?.PAPER_LIGHT?.leak) {
           if (mode === "snow") P3.PAPER_LIGHT.leak.value.set("#93a8c8");
           else if (mode === "rain") P3.PAPER_LIGHT.leak.value.set("#7f8fa6");
-          else if (skinId === "skin_spring_sakura") P3.PAPER_LIGHT.leak.value.set("#b68e9c");
-          else if (skinId === "skin_autumn_pumpkin") P3.PAPER_LIGHT.leak.value.set("#ad7e5c");
+          else if (skinId === "skin_spring_sakura") P3.PAPER_LIGHT.leak.value.set("#b88296");
+          else if (skinId === "skin_summer_festival") P3.PAPER_LIGHT.leak.value.set("#bc7e3c");
+          else if (skinId === "skin_autumn_pumpkin") P3.PAPER_LIGHT.leak.value.set("#a65e36");
           else P3.PAPER_LIGHT.leak.value.set("#a6867a");
         }
         wake();

@@ -7209,8 +7209,16 @@ function applySeasonalAtmosphere(force = false) {
   if (plazaEl) {
     plazaEl.classList.toggle("is-weather-rain", weather === "rain");
     plazaEl.classList.toggle("is-weather-snow", weather === "snow");
-    // Let CSS weather classes override seasonal tint cleanly during rain/snow
-    plazaEl.style.filter = (weather === "clear" && season.filterCss) ? season.filterCss : "";
+    plazaEl.classList.toggle("is-skin-sakura", weather === "clear" && activeSkin === "skin_spring_sakura");
+    plazaEl.classList.toggle("is-skin-festival", weather === "clear" && activeSkin === "skin_summer_festival");
+    plazaEl.classList.toggle("is-skin-autumn", weather === "clear" && activeSkin === "skin_autumn_pumpkin");
+    // Let CSS weather/skin classes override seasonal tint cleanly when active
+    const hasSkinClass = weather === "clear" && (
+      activeSkin === "skin_spring_sakura" ||
+      activeSkin === "skin_summer_festival" ||
+      activeSkin === "skin_autumn_pumpkin"
+    );
+    plazaEl.style.filter = (weather === "clear" && !hasSkinClass && season.filterCss) ? season.filterCss : "";
   }
   plaza?.setWeather?.(weather, activeSkin);
 
@@ -7218,6 +7226,7 @@ function applySeasonalAtmosphere(force = false) {
   if (fxLayer) {
     fxLayer.dataset.season = season.id;
     fxLayer.dataset.weather = weather;
+    fxLayer.dataset.skin = activeSkin;
     const items = [];
     if (weather === "snow") {
       for (let i = 0; i < 42; i++) {
@@ -7234,6 +7243,32 @@ function applySeasonalAtmosphere(force = false) {
         const dur = (0.58 + (i % 5) * 0.11).toFixed(2);
         const delay = (-(i * 0.09)).toFixed(2);
         items.push(`<span class="tt-weather-rain-drop" style="left:${left}%;height:${h}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
+      }
+    } else if (activeSkin === "skin_spring_sakura") {
+      for (let i = 0; i < 38; i++) {
+        const left = ((i * 6.9 + 2.4) % 98).toFixed(1);
+        const w = (7 + (i % 4) * 2.5).toFixed(1);
+        const h = (5 + (i % 3) * 2).toFixed(1);
+        const dur = (5.8 + (i % 6) * 0.85).toFixed(2);
+        const delay = (-(i * 0.41)).toFixed(2);
+        items.push(`<span class="tt-skin-petal" style="left:${left}%;width:${w}px;height:${h}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
+      }
+    } else if (activeSkin === "skin_summer_festival") {
+      for (let i = 0; i < 30; i++) {
+        const left = ((i * 7.8 + 3.1) % 96).toFixed(1);
+        const size = (6 + (i % 4) * 2.6).toFixed(1);
+        const dur = (6.8 + (i % 5) * 1.1).toFixed(2);
+        const delay = (-(i * 0.55)).toFixed(2);
+        items.push(`<span class="tt-skin-lantern" style="left:${left}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
+      }
+    } else if (activeSkin === "skin_autumn_pumpkin") {
+      for (let i = 0; i < 34; i++) {
+        const left = ((i * 7.4 + 2.0) % 98).toFixed(1);
+        const w = (8 + (i % 4) * 2.8).toFixed(1);
+        const h = (6 + (i % 3) * 2.2).toFixed(1);
+        const dur = (6.2 + (i % 5) * 0.95).toFixed(2);
+        const delay = (-(i * 0.48)).toFixed(2);
+        items.push(`<span class="tt-skin-leaf" style="left:${left}%;width:${w}px;height:${h}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
       }
     } else {
       // Never drop misleading blue ❄️ snowflakes when weather is clear (no snow on ground)!

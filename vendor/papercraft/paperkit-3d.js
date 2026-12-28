@@ -56,8 +56,9 @@ export const PAPER_LIGHT = {
 export const PAPER_WEATHER = {
   snow: { value: 0 }, // 0 = dry, 0..1 = thick silver-white snow cover on upward-facing surfaces
   rain: { value: 0 }, // 0 = dry, 0..1 = subtle damp darkening on horizontal surfaces
-  tint: { value: new THREE.Color('#ffffff') }, // seasonal skin wash (sakura pink / festival gold / maple amber)
-  tintAmt: { value: 0 }, // 0 = off, 0..0.55 subtle tint on upward roofs/ground (masked off roads/rail/river!)
+  skinMode: { value: 0 }, // 0 = none, 1 = sakura blossom carpet, 2 = festival warm lantern wash, 3 = autumn maple leaf carpet
+  tint: { value: new THREE.Color('#ffffff') },
+  tintAmt: { value: 0 },
 };
 
 const WEATHER_VERT_PARS = /* glsl */`
@@ -82,15 +83,37 @@ varying vec3 vPaperWorldPos;
 varying vec3 vPaperWorldN;
 uniform float uPaperSnow;
 uniform float uPaperRain;
+uniform float uPaperSkinMode;
 uniform vec3 uPaperTint;
 uniform float uPaperTintAmt;
 `;
 
 const WEATHER_FRAG_BODY = /* glsl */`
-if ( uPaperTintAmt > 0.001 ) {
-  float _tFlip = gl_FrontFacing ? 1.0 : -1.0;
-  float _tup = smoothstep( 0.28, 0.85, clamp( vPaperWorldN.y * _tFlip, 0.0, 1.0 ) );
-  diffuseColor.rgb = mix( diffuseColor.rgb, mix( diffuseColor.rgb, uPaperTint, 0.72 ), _tup * uPaperTintAmt );
+if ( uPaperSkinMode > 0.5 && uPaperSnow < 0.01 ) {
+  float _kn = sin( vPaperWorldPos.x * 0.48 + sin( vPaperWorldPos.z * 0.37 ) * 1.6 ) * 0.5
+            + cos( vPaperWorldPos.z * 0.42 - vPaperWorldPos.x * 0.25 ) * 0.5;
+  float _kn2 = sin( vPaperWorldPos.x * 1.55 + vPaperWorldPos.z * 1.32 ) * 0.5;
+  float _kt = clamp( _kn * 0.5 + 0.5 + _kn2 * 0.16, 0.0, 1.0 );
+  float _kFlip = gl_FrontFacing ? 1.0 : -1.0;
+  float _kup = clamp( vPaperWorldN.y * _kFlip, 0.0, 1.0 );
+  float _kEdge = 0.22 + _kn * 0.12 + _kn2 * 0.04;
+  float _kMask = smoothstep( _kEdge, _kEdge + 0.24, _kup );
+  vec3 _kCol = diffuseColor.rgb;
+  float _kCov = 0.0;
+  if ( uPaperSkinMode < 1.5 ) {
+    // 1: Sakura blossom carpet (soft pastel pink & creamy petal drifts)
+    _kCol = mix( vec3( 0.94, 0.64, 0.76 ), vec3( 1.0, 0.89, 0.93 ), _kt );
+    _kCov = _kMask * 0.86;
+  } else if ( uPaperSkinMode < 2.5 ) {
+    // 2: Summer Festival warm golden lantern glow (radiant amber-gold roofs & warm meadow)
+    _kCol = mix( vec3( 0.96, 0.64, 0.24 ), vec3( 1.0, 0.90, 0.58 ), _kt );
+    _kCov = _kMask * 0.62;
+  } else {
+    // 3: Autumn Maple & Pumpkin carpet (vivid maple crimson-orange & honey-gold leaves)
+    _kCol = mix( vec3( 0.84, 0.34, 0.15 ), vec3( 0.96, 0.72, 0.26 ), _kt );
+    _kCov = _kMask * 0.86;
+  }
+  diffuseColor.rgb = mix( diffuseColor.rgb, _kCol, clamp( _kCov, 0.0, 0.90 ) );
 }
 if ( uPaperSnow > 0.001 ) {
   float _sn = sin( vPaperWorldPos.x * 0.42 + sin( vPaperWorldPos.z * 0.31 ) * 1.4 ) * 0.5
@@ -155,21 +178,40 @@ varying vec3 vPaperWorldPos;
 varying vec3 vPaperWorldN;
 uniform float uPaperSnow;
 uniform float uPaperRain;
+uniform float uPaperSkinMode;
 uniform vec3 uPaperTint;
 uniform float uPaperTintAmt;
 uniform sampler2D uPaperSnowMask;
 `;
 
 const WEATHER_FRAG_BODY_MASK = /* glsl */`
-if ( uPaperTintAmt > 0.001 ) {
-  float _tFlip = gl_FrontFacing ? 1.0 : -1.0;
-  float _tup = smoothstep( 0.28, 0.85, clamp( vPaperWorldN.y * _tFlip, 0.0, 1.0 ) );
+if ( uPaperSkinMode > 0.5 && uPaperSnow < 0.01 ) {
+  float _kn = sin( vPaperWorldPos.x * 0.48 + sin( vPaperWorldPos.z * 0.37 ) * 1.6 ) * 0.5
+            + cos( vPaperWorldPos.z * 0.42 - vPaperWorldPos.x * 0.25 ) * 0.5;
+  float _kn2 = sin( vPaperWorldPos.x * 1.55 + vPaperWorldPos.z * 1.32 ) * 0.5;
+  float _kt = clamp( _kn * 0.5 + 0.5 + _kn2 * 0.16, 0.0, 1.0 );
+  float _kFlip = gl_FrontFacing ? 1.0 : -1.0;
+  float _kup = clamp( vPaperWorldN.y * _kFlip, 0.0, 1.0 );
+  float _kEdge = 0.22 + _kn * 0.12 + _kn2 * 0.04;
+  float _kMask = smoothstep( _kEdge, _kEdge + 0.24, _kup );
   #ifdef USE_MAP
-    float _tAllow = texture2D( uPaperSnowMask, vMapUv ).r;
+    float _kAllow = texture2D( uPaperSnowMask, vMapUv ).r;
   #else
-    float _tAllow = 1.0;
+    float _kAllow = 1.0;
   #endif
-  diffuseColor.rgb = mix( diffuseColor.rgb, mix( diffuseColor.rgb, uPaperTint, 0.70 ), _tup * _tAllow * uPaperTintAmt );
+  vec3 _kCol = diffuseColor.rgb;
+  float _kCov = 0.0;
+  if ( uPaperSkinMode < 1.5 ) {
+    _kCol = mix( vec3( 0.94, 0.64, 0.76 ), vec3( 1.0, 0.89, 0.93 ), _kt );
+    _kCov = _kMask * _kAllow * 0.86;
+  } else if ( uPaperSkinMode < 2.5 ) {
+    _kCol = mix( vec3( 0.96, 0.64, 0.24 ), vec3( 1.0, 0.90, 0.58 ), _kt );
+    _kCov = _kMask * _kAllow * 0.62;
+  } else {
+    _kCol = mix( vec3( 0.84, 0.34, 0.15 ), vec3( 0.96, 0.72, 0.26 ), _kt );
+    _kCov = _kMask * _kAllow * 0.86;
+  }
+  diffuseColor.rgb = mix( diffuseColor.rgb, _kCol, clamp( _kCov, 0.0, 0.90 ) );
 }
 if ( uPaperSnow > 0.001 ) {
   float _sn = sin( vPaperWorldPos.x * 0.42 + sin( vPaperWorldPos.z * 0.31 ) * 1.4 ) * 0.5
@@ -217,6 +259,7 @@ export function paperMaterial({ color = '#ffffff', map = null, normalMap = null,
     shader.uniforms.uPaperTransTint = PAPER_LIGHT.transTint;
     shader.uniforms.uPaperSnow = PAPER_WEATHER.snow;
     shader.uniforms.uPaperRain = PAPER_WEATHER.rain;
+    shader.uniforms.uPaperSkinMode = PAPER_WEATHER.skinMode;
     shader.uniforms.uPaperTint = PAPER_WEATHER.tint;
     shader.uniforms.uPaperTintAmt = PAPER_WEATHER.tintAmt;
     if (useMask) shader.uniforms.uPaperSnowMask = { value: snowMask };
@@ -232,7 +275,7 @@ export function paperMaterial({ color = '#ffffff', map = null, normalMap = null,
       .replace('#include <lights_fragment_begin>', paperLightsChunk());
   };
   const keyTag = noSnow ? 'nosnow' : (useMask ? 'mask' : (alphaTest > 0 ? 'cutout' : 'base'));
-  m.customProgramCacheKey = () => `papercraft-paper-${keyTag}-w1`;
+  m.customProgramCacheKey = () => `papercraft-paper-${keyTag}-w2`;
   return m;
 }
 
