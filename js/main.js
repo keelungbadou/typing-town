@@ -1645,7 +1645,7 @@ async function handlePrincipalMathSubmit(rawVal) {
   } else if (principalSubject === "math") {
     const pool = PRINCIPAL_MATH_FORMULAS.length
       ? PRINCIPAL_MATH_FORMULAS
-      : [{ name: "三角形面積", formula: "底乘以高除以二" }];
+      : [{ name: "三角形面積", formula: "（底乘以高）除以二" }];
     const item = pool[Math.floor(Math.random() * pool.length)];
     const full = `${item.name}：${item.formula}`;
     principalPunishObj = { display: full, target: full, shortName: item.name, lang: "zh", kindLabel: "數學公式" };

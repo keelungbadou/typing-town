@@ -149,12 +149,12 @@
   ],
   "mathFormulaPunishments": [
     { "name": "長方形面積", "formula": "長乘以寬" },
-    { "name": "長方形周長", "formula": "長加寬再乘以二" },
+    { "name": "長方形周長", "formula": "（長加寬）再乘以二" },
     { "name": "正方形面積", "formula": "邊長乘以邊長" },
     { "name": "正方形周長", "formula": "邊長乘以四" },
     { "name": "平行四邊形面積", "formula": "底乘以高" },
-    { "name": "三角形面積", "formula": "底乘以高除以二" },
-    { "name": "梯形面積", "formula": "上底加下底乘高除以二" },
+    { "name": "三角形面積", "formula": "（底乘以高）除以二" },
+    { "name": "梯形面積", "formula": "（上底加下底）乘高除以二" },
     { "name": "長方體體積", "formula": "長乘以寬乘以高" },
     { "name": "正方體體積", "formula": "邊長乘邊長乘邊長" },
     { "name": "正方體表面積", "formula": "邊長乘邊長乘以六" },
@@ -166,7 +166,7 @@
     { "name": "平均數公式", "formula": "總和除以個數" },
     { "name": "三角形內角和", "formula": "三個角相加等於180度" },
     { "name": "四邊形內角和", "formula": "四個角相加等於360度" },
-    { "name": "除法驗算公式", "formula": "商乘以除數加餘數" },
+    { "name": "除法驗算公式", "formula": "（商乘以除數）加餘數" },
     { "name": "植樹兩端都種", "formula": "間隔數加一等於棵數" }
   ],
   "enWordPunishments": [
