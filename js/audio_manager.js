@@ -18,7 +18,8 @@ const DEFAULT_SETTINGS = {
 
 const BGM_TRACKS = {
   plaza_day: "assets/audio/bgm/bgm_plaza_day.mp3",
-  plaza_night: "assets/audio/bgm/bgm_plaza_night.mp3",
+  // 若之後補上 bgm_plaza_night.mp3，改回 "assets/audio/bgm/bgm_plaza_night.mp3" 即可（目前避免每次進夜間發 404 請求）
+  plaza_night: "assets/audio/bgm/bgm_plaza_day.mp3",
   science: "assets/audio/bgm/bgm_science.mp3",
   english: "assets/audio/bgm/bgm_english.mp3",
   math: "assets/audio/bgm/bgm_math.mp3",

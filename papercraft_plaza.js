@@ -3854,60 +3854,70 @@
         alienAdBillboard.add(bulb);
       }
 
-      // Live scrolling single-line BIG-text LED marquee CanvasTexture
+      // GPU UV-scrolling single-line BIG-text LED marquee (rendered ONCE -> zero per-frame CPU blur/upload!)
+      const marqueeText = "🛸 外星照路燈廣告　｜　★ 銀河照明株式會社 贊助播出　｜　夜黑怕踩空？叫 UFO 幫你打光！　｜　▶ 點擊看板啟動照路／訂閱 UfoTube Premium 去廣告（可殺價）　｜　※ 隨叫隨照 90 秒 · 絕不綁架地球小學生　｜　";
       const adCv = document.createElement("canvas");
-      adCv.width = 1280;
-      adCv.height = 208;
+      const adH = 192;
+      let fontPx = 86;
+      const tmpG = adCv.getContext("2d");
+      let measuredW = 4096;
+      if (tmpG) {
+        tmpG.font = `900 ${fontPx}px 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif`;
+        measuredW = Math.ceil(tmpG.measureText(marqueeText).width);
+        // Fit safely within 4096px GPU max texture width so low-end Chromebooks/phones stay fast
+        if (measuredW > 4096) {
+          fontPx = Math.max(48, Math.floor((fontPx * 4096) / measuredW));
+          tmpG.font = `900 ${fontPx}px 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif`;
+          measuredW = Math.min(4096, Math.ceil(tmpG.measureText(marqueeText).width));
+        }
+      }
+      const adW = Math.max(1024, Math.min(4096, measuredW));
+      adCv.width = adW;
+      adCv.height = adH;
       const g = adCv.getContext("2d");
+      if (g) {
+        const bg = g.createLinearGradient(0, 0, 0, adH);
+        bg.addColorStop(0, "#091828");
+        bg.addColorStop(0.5, "#102e42");
+        bg.addColorStop(1, "#091828");
+        g.fillStyle = bg;
+        g.fillRect(0, 0, adW, adH);
+
+        // Subtle LED dot-matrix horizontal scanlines
+        g.fillStyle = "rgba(52, 211, 153, 0.08)";
+        for (let sy = 10; sy < adH; sy += 16) g.fillRect(0, sy, adW, 2);
+
+        g.font = `900 ${fontPx}px 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif`;
+        g.textBaseline = "middle";
+        g.shadowColor = "rgba(253, 224, 71, 0.55)";
+        g.shadowBlur = 10;
+        g.fillStyle = "#fde047";
+        g.fillText(marqueeText, 0, adH * 0.52);
+        g.shadowBlur = 0;
+      }
       const adTex = new THREE.CanvasTexture(adCv);
       adTex.colorSpace = THREE.SRGBColorSpace || undefined;
+      adTex.wrapS = THREE.RepeatWrapping;
+      adTex.wrapT = THREE.ClampToEdgeWrapping;
+      // Show ~1180px worth of the strip across the 12.4m billboard for big crisp text
+      const visRatio = Math.min(1, 1180 / adW);
+      adTex.repeat.set(visRatio, 1);
+      adTex.minFilter = THREE.LinearFilter;
+      adTex.magFilter = THREE.LinearFilter;
+      adTex.generateMipmaps = false;
       const adMat = new THREE.MeshBasicMaterial({ map: adTex, side: THREE.FrontSide });
       const adFace = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 2.04), adMat);
       adFace.position.set(0, 2.52, 0.19);
       alienAdBillboard.add(adFace);
       alienAdHitMeshes.push(adFace, borderBox);
 
-      const marqueeText = "🛸 外星照路燈廣告　｜　★ 銀河照明株式會社 贊助播出　｜　夜黑怕踩空？叫 UFO 幫你打光！　｜　▶ 點擊看板啟動照路／訂閱 UfoTube Premium 去廣告（可殺價）　｜　※ 隨叫隨照 90 秒 · 絕不綁架地球小學生　｜　";
-      let textW = 0;
-      let scrollX = 0;
       let lastDrawMs = 0;
-      if (g) {
-        g.font = "900 94px 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif";
-        textW = Math.ceil(g.measureText(marqueeText).width);
-      }
-      const drawFrame = (offsetPx) => {
-        if (!g) return;
-        const bg = g.createLinearGradient(0, 0, 1280, 208);
-        bg.addColorStop(0, "#091828");
-        bg.addColorStop(0.5, "#102e42");
-        bg.addColorStop(1, "#091828");
-        g.fillStyle = bg;
-        g.fillRect(0, 0, 1280, 208);
-
-        // Subtle LED dot-matrix horizontal scanlines
-        g.fillStyle = "rgba(52, 211, 153, 0.08)";
-        for (let sy = 10; sy < 208; sy += 16) g.fillRect(0, sy, 1280, 2);
-
-        g.font = "900 94px 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif";
-        g.textBaseline = "middle";
-        g.shadowColor = "rgba(253, 224, 71, 0.55)";
-        g.shadowBlur = 12;
-        g.fillStyle = "#fde047";
-        const span = Math.max(textW, 1280);
-        const startX = -(offsetPx % span);
-        g.fillText(marqueeText, startX, 108);
-        if (startX + span < 1280) g.fillText(marqueeText, startX + span, 108);
-        g.shadowBlur = 0;
-        adTex.needsUpdate = true;
-      };
-      drawFrame(0);
+      // Pure GPU UV scroll: zero canvas redraws, zero shadowBlur per frame, zero GPU uploads!
       updateAlienAdMarquee = (nowMs) => {
         if (!alienAdBillboard.visible) return;
-        if (nowMs - lastDrawMs < 33) return;
-        const step = lastDrawMs > 0 ? Math.min(80, nowMs - lastDrawMs) : 33;
+        const step = lastDrawMs > 0 ? Math.min(80, nowMs - lastDrawMs) : 16;
         lastDrawMs = nowMs;
-        scrollX += step * 0.24;
-        drawFrame(scrollX);
+        adTex.offset.x = (adTex.offset.x + (step * 0.000095)) % 1;
       };
     }
     world.add(alienAdBillboard);
