@@ -128,12 +128,95 @@ let _state = {
   staffRole: "admin",
   exams: [],
   availableClasses: [],
-  view: "list", // "list" | "create" | "results"
+  view: "list", // "list" | "ai_typing" | "create" | "results"
   parsedDraft: null,
   activeResultExam: null,
   activeResults: [],
+  normScope: "all", // "all" | "class"
   busy: false,
 };
+
+function calcPercentile(values, p) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const pos = (sorted.length - 1) * Math.max(0, Math.min(1, p));
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  if (lo === hi) return sorted[lo];
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+/**
+ * 測驗得分正規化（70～95 分，比照綜合得分之 Tukey IQR 去極端值演算法，同時裁切高低端極端值）
+ * 回傳：{ byUid: Map<uid, { norm, isLowOutlier, isHighOutlier }>, floor, cap, outlierCount }
+ */
+function normalizeExamScoresGroup(list) {
+  const byUid = new Map();
+  if (!Array.isArray(list) || !list.length) {
+    return { byUid, floor: 0, cap: 100, outlierCount: 0 };
+  }
+  const scores = list.map((s) => Math.max(0, Math.min(100, Number(s?.score) || 0)));
+  if (scores.length < 2) {
+    const only = list[0];
+    const norm = Math.max(70, Math.min(95, Math.round(70 + 25 * (scores[0] / 100))));
+    byUid.set(only.uid, { norm, isLowOutlier: false, isHighOutlier: false });
+    return { byUid, floor: scores[0], cap: scores[0], outlierCount: 0 };
+  }
+
+  const sorted = [...scores].sort((a, b) => a - b);
+  let floor = sorted[0];
+  let cap = sorted[sorted.length - 1];
+  if (sorted.length >= 4) {
+    const q1 = calcPercentile(sorted, 0.25);
+    const q3 = calcPercentile(sorted, 0.75);
+    const iqr = Math.max(q3 - q1, Math.max(6, q3 * 0.12));
+    const lowFence = q1 - 1.5 * iqr;
+    const highFence = q3 + 1.5 * iqr;
+    const trimmed = sorted.filter((v) => v >= lowFence && v <= highFence);
+    if (trimmed.length >= 2) {
+      floor = trimmed[0];
+      cap = trimmed[trimmed.length - 1];
+    } else {
+      floor = calcPercentile(sorted, 0.1);
+      cap = calcPercentile(sorted, 0.9);
+    }
+  }
+
+  let outlierCount = 0;
+  for (const s of list) {
+    const raw = Math.max(0, Math.min(100, Number(s?.score) || 0));
+    const isLowOutlier = sorted.length >= 4 && raw < floor;
+    const isHighOutlier = sorted.length >= 4 && raw > cap;
+    if (isLowOutlier || isHighOutlier) outlierCount++;
+    const normRatio = cap > floor
+      ? Math.max(0, Math.min(1, (raw - floor) / (cap - floor)))
+      : (raw / 100);
+    const norm = Math.max(70, Math.min(95, Math.round(70 + 25 * normRatio)));
+    byUid.set(s.uid, { norm, isLowOutlier, isHighOutlier });
+  }
+  return { byUid, floor: Math.round(floor * 10) / 10, cap: Math.round(cap * 10) / 10, outlierCount };
+}
+
+function computeNormalizedExamMap(subs, scope = "all") {
+  if (scope !== "class") {
+    const res = normalizeExamScoresGroup(subs);
+    return { ...res, scopeLabel: "全體合併" };
+  }
+  const byCls = new Map();
+  for (const s of subs) {
+    const cls = String(s.className || "未分班").trim();
+    if (!byCls.has(cls)) byCls.set(cls, []);
+    byCls.get(cls).push(s);
+  }
+  const merged = new Map();
+  let totalOutliers = 0;
+  for (const [, grp] of byCls.entries()) {
+    const gRes = normalizeExamScoresGroup(grp);
+    totalOutliers += gRes.outlierCount;
+    for (const [k, v] of gRes.byUid.entries()) merged.set(k, v);
+  }
+  return { byUid: merged, floor: null, cap: null, outlierCount: totalOutliers, scopeLabel: `分班計算（${byCls.size} 班）` };
+}
 
 function targetLabel(ex) {
   if (!ex) return "—";
@@ -777,33 +860,48 @@ function renderResultsView() {
   const ex = _state.activeResultExam;
   const subs = _state.activeResults || [];
   const avg = subs.length ? Math.round(subs.reduce((a, s) => a + Number(s.score || 0), 0) / subs.length) : "—";
+  const normInfo = computeNormalizedExamMap(subs, _state.normScope);
+  const normAvg = subs.length
+    ? Math.round(subs.reduce((a, s) => a + (normInfo.byUid.get(s.uid)?.norm ?? 70), 0) / subs.length)
+    : "—";
   _container.innerHTML = `
     <div class="card">
       <div class="card-header" style="flex-wrap:wrap; gap:10px;">
         <div>
           <h2 class="hand-title" style="font-size:1.12rem;">📊 測驗成績：${esc(ex?.title || "")}</h2>
-          <p class="muted" style="font-size:0.83rem; margin-top:4px;">對象：${esc(targetLabel(ex))} · ${esc(timeLabel(ex))} · 繳交 ${subs.length} 人 · 平均 ${avg}${avg === "—" ? "" : " 分"}</p>
+          <p class="muted" style="font-size:0.83rem; margin-top:4px;">對象：${esc(targetLabel(ex))} · ${esc(timeLabel(ex))} · 繳交 ${subs.length} 人 · 原始均分 ${avg}${avg === "—" ? "" : " 分"} · 正規化均分 ${normAvg}${normAvg === "—" ? "" : " 分"}</p>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select id="examNormScopeSel" class="adm-select" style="width:auto; min-width:160px; padding:5px 10px;">
+            <option value="all" ${_state.normScope === "all" ? "selected" : ""}>正規化：全體合併</option>
+            <option value="class" ${_state.normScope === "class" ? "selected" : ""}>正規化：分班各自計算</option>
+          </select>
           <button type="button" class="btn btn-outline btn-sm" id="btnExamExportCsv">⬇ 匯出成績 CSV</button>
           <button type="button" class="btn btn-outline btn-sm" id="btnExamBackList">← 返回清單</button>
         </div>
       </div>
 
       ${subs.length ? `
-        <div class="adm-table-wrap" style="margin-top:10px;">
-          <table style="min-width:620px;">
-            <thead><tr><th>班級</th><th>座號</th><th>姓名</th><th>分數</th><th>答對</th><th>用時</th><th>繳交時間</th><th>操作</th></tr></thead>
+        <div class="adm-r-card" style="margin:10px 0 6px; padding:8px 12px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:0.82rem;">
+          <span>📐 <strong>去極端值正規化（70～95 分）</strong>：${esc(normInfo.scopeLabel)}${normInfo.floor !== null ? ` · 有效基準 ${normInfo.floor}～${normInfo.cap} 分` : ""}</span>
+          <span class="muted">${normInfo.outlierCount ? `已裁切極端值 ${normInfo.outlierCount} 人（低於下界計 70／高於上界計 95）` : "無明顯極端值"}</span>
+        </div>
+        <div class="adm-table-wrap" style="margin-top:8px;">
+          <table style="min-width:700px;">
+            <thead><tr><th>班級</th><th>座號</th><th>姓名</th><th>原始分數</th><th>正規化 (70–95)</th><th>答對</th><th>用時</th><th>繳交時間</th><th>操作</th></tr></thead>
             <tbody>
               ${subs.map((s) => {
                 const sec = Number(s.elapsedSec || 0);
                 const useTxt = sec > 0 ? `${Math.floor(sec / 60)}分${sec % 60}秒${s.timedOut ? "（逾時）" : ""}` : "—";
+                const nRec = normInfo.byUid.get(s.uid) || { norm: 70, isLowOutlier: false, isHighOutlier: false };
+                const outTag = nRec.isHighOutlier ? " ↑極端高" : (nRec.isLowOutlier ? " ↓極端低" : "");
                 return `
                   <tr>
                     <td>${esc(s.className || "—")}</td>
                     <td>${esc(s.seatNo || "—")}</td>
                     <td><strong>${esc(s.displayName || "—")}</strong></td>
                     <td><span class="badge ${Number(s.score) >= 60 ? "badge-ok" : "badge-err"}">${s.score} 分</span></td>
+                    <td><span class="badge badge-blue" title="${nRec.isHighOutlier ? "高於 Tukey 上界，以 95 分計算" : (nRec.isLowOutlier ? "低於 Tukey 下界，以 70 分計算" : "Tukey 去極端值線性正規化 70～95 分")}">${nRec.norm} 分${outTag}</span></td>
                     <td>${s.correct}/${s.total}</td>
                     <td class="muted">${esc(useTxt)}</td>
                     <td class="muted">${fmtTs(s.submittedAt)}</td>
@@ -817,10 +915,18 @@ function renderResultsView() {
       ` : `<p class="muted" style="padding:18px 0;">目前尚無學生完成繳交。</p>`}
     </div>
   `;
+  _container.querySelector("#examNormScopeSel")?.addEventListener("change", (e) => {
+    _state.normScope = e.target?.value === "class" ? "class" : "all";
+    renderResultsView();
+  });
   _container.querySelector("#btnExamBackList")?.addEventListener("click", () => { _state.view = "list"; render(); });
   _container.querySelector("#btnExamExportCsv")?.addEventListener("click", () => {
-    const header = ["班級", "座號", "姓名", "分數", "答對題數", "總題數", "作答秒數", "是否逾時", "繳交時間"];
-    const rows = subs.map((s) => [s.className, s.seatNo, s.displayName, s.score, s.correct, s.total, s.elapsedSec || "", s.timedOut ? "是" : "否", fmtTs(s.submittedAt)]);
+    const header = ["班級", "座號", "姓名", "原始分數", "正規化分數(70-95)", "極端值標記", "答對題數", "總題數", "作答秒數", "是否逾時", "繳交時間"];
+    const rows = subs.map((s) => {
+      const nRec = normInfo.byUid.get(s.uid) || { norm: 70, isLowOutlier: false, isHighOutlier: false };
+      const tag = nRec.isHighOutlier ? "高極端值" : (nRec.isLowOutlier ? "低極端值" : "");
+      return [s.className, s.seatNo, s.displayName, s.score, nRec.norm, tag, s.correct, s.total, s.elapsedSec || "", s.timedOut ? "是" : "否", fmtTs(s.submittedAt)];
+    });
     const csv = "\uFEFF" + [header, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
