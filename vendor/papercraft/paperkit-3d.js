@@ -101,19 +101,21 @@ if ( uPaperSkinMode > 0.5 && uPaperSnow < 0.01 ) {
   vec3 _kCol = diffuseColor.rgb;
   float _kCov = 0.0;
   if ( uPaperSkinMode < 1.5 ) {
-    // 1: Sakura blossom carpet (soft pastel pink & creamy petal drifts)
-    _kCol = mix( vec3( 0.94, 0.64, 0.76 ), vec3( 1.0, 0.89, 0.93 ), _kt );
-    _kCov = _kMask * 0.86;
+    // 1: Soft sakura blossom dusting (lets natural green grass & warm roofs breathe underneath!)
+    float _sp = smoothstep( 0.56, 0.86, _kt );
+    _kCol = mix( vec3( 0.96, 0.72, 0.82 ), vec3( 1.0, 0.91, 0.95 ), _kt );
+    _kCov = _kMask * ( 0.16 + _sp * 0.34 );
   } else if ( uPaperSkinMode < 2.5 ) {
-    // 2: Summer Festival warm golden lantern glow (radiant amber-gold roofs & warm meadow)
-    _kCol = mix( vec3( 0.96, 0.64, 0.24 ), vec3( 1.0, 0.90, 0.58 ), _kt );
-    _kCov = _kMask * 0.62;
+    // 2: Summer Festival warm golden sunlight lift (natural vibrant meadow + gentle golden warmth)
+    _kCol = mix( vec3( 0.98, 0.78, 0.42 ), vec3( 1.0, 0.92, 0.68 ), _kt );
+    _kCov = _kMask * 0.20;
   } else {
-    // 3: Autumn Maple & Pumpkin carpet (vivid maple crimson-orange & honey-gold leaves)
-    _kCol = mix( vec3( 0.84, 0.34, 0.15 ), vec3( 0.96, 0.72, 0.26 ), _kt );
-    _kCov = _kMask * 0.86;
+    // 3: Autumn Maple mottled fallen-leaf dusting (natural grass peeks through!)
+    float _ap = smoothstep( 0.54, 0.84, _kt );
+    _kCol = mix( vec3( 0.84, 0.38, 0.16 ), vec3( 0.96, 0.74, 0.28 ), _kt );
+    _kCov = _kMask * ( 0.14 + _ap * 0.36 );
   }
-  diffuseColor.rgb = mix( diffuseColor.rgb, _kCol, clamp( _kCov, 0.0, 0.90 ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, _kCol, clamp( _kCov, 0.0, 0.58 ) );
 }
 if ( uPaperSnow > 0.001 ) {
   float _sn = sin( vPaperWorldPos.x * 0.42 + sin( vPaperWorldPos.z * 0.31 ) * 1.4 ) * 0.5
@@ -202,16 +204,18 @@ if ( uPaperSkinMode > 0.5 && uPaperSnow < 0.01 ) {
   vec3 _kCol = diffuseColor.rgb;
   float _kCov = 0.0;
   if ( uPaperSkinMode < 1.5 ) {
-    _kCol = mix( vec3( 0.94, 0.64, 0.76 ), vec3( 1.0, 0.89, 0.93 ), _kt );
-    _kCov = _kMask * _kAllow * 0.86;
+    float _sp = smoothstep( 0.56, 0.86, _kt );
+    _kCol = mix( vec3( 0.96, 0.72, 0.82 ), vec3( 1.0, 0.91, 0.95 ), _kt );
+    _kCov = _kMask * _kAllow * ( 0.16 + _sp * 0.34 );
   } else if ( uPaperSkinMode < 2.5 ) {
-    _kCol = mix( vec3( 0.96, 0.64, 0.24 ), vec3( 1.0, 0.90, 0.58 ), _kt );
-    _kCov = _kMask * _kAllow * 0.62;
+    _kCol = mix( vec3( 0.98, 0.78, 0.42 ), vec3( 1.0, 0.92, 0.68 ), _kt );
+    _kCov = _kMask * _kAllow * 0.20;
   } else {
-    _kCol = mix( vec3( 0.84, 0.34, 0.15 ), vec3( 0.96, 0.72, 0.26 ), _kt );
-    _kCov = _kMask * _kAllow * 0.86;
+    float _ap = smoothstep( 0.54, 0.84, _kt );
+    _kCol = mix( vec3( 0.84, 0.38, 0.16 ), vec3( 0.96, 0.74, 0.28 ), _kt );
+    _kCov = _kMask * _kAllow * ( 0.14 + _ap * 0.36 );
   }
-  diffuseColor.rgb = mix( diffuseColor.rgb, _kCol, clamp( _kCov, 0.0, 0.90 ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, _kCol, clamp( _kCov, 0.0, 0.58 ) );
 }
 if ( uPaperSnow > 0.001 ) {
   float _sn = sin( vPaperWorldPos.x * 0.42 + sin( vPaperWorldPos.z * 0.31 ) * 1.4 ) * 0.5
@@ -275,7 +279,7 @@ export function paperMaterial({ color = '#ffffff', map = null, normalMap = null,
       .replace('#include <lights_fragment_begin>', paperLightsChunk());
   };
   const keyTag = noSnow ? 'nosnow' : (useMask ? 'mask' : (alphaTest > 0 ? 'cutout' : 'base'));
-  m.customProgramCacheKey = () => `papercraft-paper-${keyTag}-w2`;
+  m.customProgramCacheKey = () => `papercraft-paper-${keyTag}-w3`;
   return m;
 }
 
