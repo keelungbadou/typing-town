@@ -125,78 +125,110 @@
       { "q": "請拼出「負責任的」的英文形容詞（r 開頭）：", "answer": "responsible", "knowledge": "解析：responsible = 負責任的（re-spon-si-ble）。" }
     ]
   },
-  "idiomPunishments": [
-    { "idiom": "專心致志", "meaning": "全心全意集中精神" },
-    { "idiom": "一絲不苟", "meaning": "做事非常細心毫不馬虎" },
-    { "idiom": "按部就班", "meaning": "依照順序一步步進行" },
-    { "idiom": "溫故知新", "meaning": "複習舊知識獲得新體會" },
-    { "idiom": "舉一反三", "meaning": "由一件事推知其他同類事" },
-    { "idiom": "循序漸進", "meaning": "按照順序慢慢進步" },
-    { "idiom": "精益求精", "meaning": "已經很好還要追求更好" },
-    { "idiom": "持之以恆", "meaning": "長久堅持下去絕不放棄" },
-    { "idiom": "水落石出", "meaning": "事情真相終於完全明白" },
-    { "idiom": "對症下藥", "meaning": "針對問題原因採取對策" },
-    { "idiom": "實事求是", "meaning": "根據事實認真探求真相" },
-    { "idiom": "鍥而不捨", "meaning": "不斷努力絕不半途而廢" },
-    { "idiom": "學以致用", "meaning": "把學到的知識運用在生活" },
-    { "idiom": "融會貫通", "meaning": "把不同知識結合徹底理解" },
-    { "idiom": "不恥下問", "meaning": "不覺得向他人請教很丟臉" },
-    { "idiom": "聚精會神", "meaning": "把精神完全集中在一件事" },
-    { "idiom": "腳踏實地", "meaning": "做事踏實穩健不好高騖遠" },
-    { "idiom": "事半功倍", "meaning": "花一半力氣得到雙倍效果" },
-    { "idiom": "畫龍點睛", "meaning": "加上關鍵一筆讓整體生動" },
-    { "idiom": "臨陣磨槍", "meaning": "快到關頭才急忙準備" }
-  ],
-  "mathFormulaPunishments": [
-    { "name": "長方形面積", "formula": "長乘以寬" },
-    { "name": "長方形周長", "formula": "（長加寬）再乘以二" },
-    { "name": "正方形面積", "formula": "邊長乘以邊長" },
-    { "name": "正方形周長", "formula": "邊長乘以四" },
-    { "name": "平行四邊形面積", "formula": "底乘以高" },
-    { "name": "三角形面積", "formula": "（底乘以高）除以二" },
-    { "name": "梯形面積", "formula": "（上底加下底）乘高除以二" },
-    { "name": "長方體體積", "formula": "長乘以寬乘以高" },
-    { "name": "正方體體積", "formula": "邊長乘邊長乘邊長" },
-    { "name": "正方體表面積", "formula": "邊長乘邊長乘以六" },
-    { "name": "圓周長公式", "formula": "直徑乘以3.14" },
-    { "name": "圓面積公式", "formula": "半徑乘半徑乘3.14" },
-    { "name": "速率公式", "formula": "距離除以時間" },
-    { "name": "距離公式", "formula": "速率乘以時間" },
-    { "name": "時間公式", "formula": "距離除以速率" },
-    { "name": "平均數公式", "formula": "總和除以個數" },
-    { "name": "三角形內角和", "formula": "三個角相加等於180度" },
-    { "name": "四邊形內角和", "formula": "四個角相加等於360度" },
-    { "name": "除法驗算公式", "formula": "（商乘以除數）加餘數" },
-    { "name": "植樹兩端都種", "formula": "間隔數加一等於棵數" }
-  ],
-  "enWordPunishments": [
-    { "word": "important", "zh": "重要的" },
-    { "word": "delicious", "zh": "美味的" },
-    { "word": "library", "zh": "圖書館" },
-    { "word": "homework", "zh": "功課" },
-    { "word": "remember", "zh": "記得" },
-    { "word": "practice", "zh": "練習" },
-    { "word": "together", "zh": "一起" },
-    { "word": "careful", "zh": "小心的" },
-    { "word": "Wednesday", "zh": "星期三" },
-    { "word": "breakfast", "zh": "早餐" },
-    { "word": "elephant", "zh": "大象" },
-    { "word": "vegetable", "zh": "蔬菜" },
-    { "word": "hospital", "zh": "醫院" },
-    { "word": "tomorrow", "zh": "明天" },
-    { "word": "yesterday", "zh": "昨天" },
-    { "word": "favorite", "zh": "最喜歡的" },
-    { "word": "beautiful", "zh": "美麗的" },
-    { "word": "question", "zh": "問題" },
-    { "word": "different", "zh": "不同的" },
-    { "word": "exercise", "zh": "運動／練習" },
-    { "word": "knowledge", "zh": "知識" },
-    { "word": "environment", "zh": "環境" },
-    { "word": "wonderful", "zh": "很棒的" },
-    { "word": "notebook", "zh": "筆記本" },
-    { "word": "umbrella", "zh": "雨傘" },
-    { "word": "computer", "zh": "電腦" },
-    { "word": "mountain", "zh": "山" },
-    { "word": "vacation", "zh": "假期" }
-  ]
+  "idiomPunishmentsByGrade": {
+    "3": [
+      { "idiom": "專心致志", "meaning": "全心全意集中精神" },
+      { "idiom": "按部就班", "meaning": "依照順序一步步進行" },
+      { "idiom": "持之以恆", "meaning": "長久堅持下去絕不放棄" },
+      { "idiom": "畫龍點睛", "meaning": "加上關鍵一筆讓整體生動" },
+      { "idiom": "腳踏實地", "meaning": "做事踏實穩健不好高騖遠" },
+      { "idiom": "聚精會神", "meaning": "把精神完全集中在一件事" }
+    ],
+    "4": [
+      { "idiom": "一絲不苟", "meaning": "做事非常細心毫不馬虎" },
+      { "idiom": "溫故知新", "meaning": "複習舊知識獲得新體會" },
+      { "idiom": "循序漸進", "meaning": "按照順序慢慢進步" },
+      { "idiom": "事半功倍", "meaning": "花一半力氣得到雙倍效果" },
+      { "idiom": "水落石出", "meaning": "事情真相終於完全明白" },
+      { "idiom": "臨陣磨槍", "meaning": "快到關頭才急忙準備" }
+    ],
+    "5": [
+      { "idiom": "舉一反三", "meaning": "由一件事推知其他同類事" },
+      { "idiom": "精益求精", "meaning": "已經很好還要追求更好" },
+      { "idiom": "對症下藥", "meaning": "針對問題原因採取對策" },
+      { "idiom": "學以致用", "meaning": "把學到的知識運用在生活" },
+      { "idiom": "不恥下問", "meaning": "不覺得向他人請教很丟臉" },
+      { "idiom": "守株待兔", "meaning": "死守老辦法不知變通" }
+    ],
+    "6": [
+      { "idiom": "實事求是", "meaning": "根據事實認真探求真相" },
+      { "idiom": "鍥而不捨", "meaning": "不斷努力絕不半途而廢" },
+      { "idiom": "融會貫通", "meaning": "把不同知識結合徹底理解" },
+      { "idiom": "精打細算", "meaning": "仔細規劃不浪費資源" },
+      { "idiom": "未雨綢繆", "meaning": "事情發生前先做好準備" },
+      { "idiom": "功敗垂成", "meaning": "快成功時卻不小心失敗" }
+    ]
+  },
+  "mathFormulaPunishmentsByGrade": {
+    "3": [
+      { "name": "長方形周長", "formula": "（長加寬）再乘以二" },
+      { "name": "正方形周長", "formula": "邊長乘以四" },
+      { "name": "除法驗算公式", "formula": "（商乘以除數）加餘數" },
+      { "name": "植樹兩端都種", "formula": "間隔數加一等於棵數" },
+      { "name": "一小時換分鐘", "formula": "一小時等於六十分鐘" },
+      { "name": "一公尺換公分", "formula": "一公尺等於一百公分" }
+    ],
+    "4": [
+      { "name": "長方形面積", "formula": "長乘以寬" },
+      { "name": "正方形面積", "formula": "邊長乘以邊長" },
+      { "name": "三角形內角和", "formula": "三個角相加等於180度" },
+      { "name": "四邊形內角和", "formula": "四個角相加等於360度" },
+      { "name": "角度平角觀念", "formula": "一條直線等於180度" },
+      { "name": "四則運算順序", "formula": "先乘除後加減有括號先算" }
+    ],
+    "5": [
+      { "name": "平行四邊形面積", "formula": "底乘以高" },
+      { "name": "三角形面積", "formula": "（底乘以高）除以二" },
+      { "name": "梯形面積", "formula": "（上底加下底）乘高除以二" },
+      { "name": "長方體體積", "formula": "長乘以寬乘以高" },
+      { "name": "正方體體積", "formula": "邊長乘邊長乘邊長" },
+      { "name": "正方體表面積", "formula": "邊長乘邊長乘以六" }
+    ],
+    "6": [
+      { "name": "圓周長公式", "formula": "直徑乘以3.14" },
+      { "name": "圓面積公式", "formula": "半徑乘半徑乘3.14" },
+      { "name": "速率公式", "formula": "距離除以時間" },
+      { "name": "距離公式", "formula": "速率乘以時間" },
+      { "name": "時間公式", "formula": "距離除以速率" },
+      { "name": "平均數公式", "formula": "總和除以個數" }
+    ]
+  },
+  "enWordPunishmentsByGrade": {
+    "3": [
+      { "word": "library", "zh": "圖書館" },
+      { "word": "breakfast", "zh": "早餐" },
+      { "word": "Wednesday", "zh": "星期三" },
+      { "word": "elephant", "zh": "大象" },
+      { "word": "umbrella", "zh": "雨傘" },
+      { "word": "notebook", "zh": "筆記本" },
+      { "word": "mountain", "zh": "山" }
+    ],
+    "4": [
+      { "word": "homework", "zh": "功課" },
+      { "word": "vegetable", "zh": "蔬菜" },
+      { "word": "hospital", "zh": "醫院" },
+      { "word": "tomorrow", "zh": "明天" },
+      { "word": "yesterday", "zh": "昨天" },
+      { "word": "computer", "zh": "電腦" },
+      { "word": "together", "zh": "一起" }
+    ],
+    "5": [
+      { "word": "delicious", "zh": "美味的" },
+      { "word": "important", "zh": "重要的" },
+      { "word": "practice", "zh": "練習" },
+      { "word": "favorite", "zh": "最喜歡的" },
+      { "word": "beautiful", "zh": "美麗的" },
+      { "word": "careful", "zh": "小心的" },
+      { "word": "remember", "zh": "記得" }
+    ],
+    "6": [
+      { "word": "environment", "zh": "環境" },
+      { "word": "knowledge", "zh": "知識" },
+      { "word": "different", "zh": "不同的" },
+      { "word": "exercise", "zh": "運動／練習" },
+      { "word": "question", "zh": "問題" },
+      { "word": "wonderful", "zh": "很棒的" },
+      { "word": "vacation", "zh": "假期" }
+    ]
+  }
 }

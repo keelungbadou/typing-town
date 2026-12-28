@@ -13,8 +13,11 @@ import {
   PRINCIPAL_MATH_BY_GRADE,
   PRINCIPAL_EN_BY_GRADE,
   PRINCIPAL_IDIOM_PUNISHMENTS,
+  PRINCIPAL_IDIOM_PUNISHMENTS_BY_GRADE,
   PRINCIPAL_MATH_FORMULAS,
+  PRINCIPAL_MATH_FORMULAS_BY_GRADE,
   PRINCIPAL_EN_WORDS,
+  PRINCIPAL_EN_WORDS_BY_GRADE,
   TOWN_LANDMARKS,
   ALL_SHOP_ITEMS,
   DECOR_SHOP_ITEMS,
@@ -1692,26 +1695,39 @@ async function handlePrincipalMathSubmit(rawVal) {
   principalPenaltyLevel = nextCount;
   principalCopiesDone = 0;
 
+  const gradeKey = String(Math.max(3, Math.min(6, getEffectiveGrade(profile) || 5)));
+  const pickGradedPool = (byGrade, flat, fallback) => {
+    if (byGrade?.[gradeKey]?.length) return byGrade[gradeKey];
+    if (byGrade?.["5"]?.length) return byGrade["5"];
+    return flat?.length ? flat : fallback;
+  };
+
   if (principalSubject === "zh") {
-    const pool = PRINCIPAL_IDIOM_PUNISHMENTS.length
-      ? PRINCIPAL_IDIOM_PUNISHMENTS
-      : [{ idiom: "專心致志", meaning: "全心全意集中精神" }];
+    const pool = pickGradedPool(
+      PRINCIPAL_IDIOM_PUNISHMENTS_BY_GRADE,
+      PRINCIPAL_IDIOM_PUNISHMENTS,
+      [{ idiom: "專心致志", meaning: "全心全意集中精神" }]
+    );
     const item = pool[Math.floor(Math.random() * pool.length)];
     const full = `${item.idiom}：${item.meaning}`;
     principalPunishObj = { display: full, target: full, shortName: item.idiom, lang: "zh", kindLabel: "國語成語與解釋" };
     principalCopiesTotal = nextCount; // 1 / 2 / 3 遍
   } else if (principalSubject === "math") {
-    const pool = PRINCIPAL_MATH_FORMULAS.length
-      ? PRINCIPAL_MATH_FORMULAS
-      : [{ name: "三角形面積", formula: "（底乘以高）除以二" }];
+    const pool = pickGradedPool(
+      PRINCIPAL_MATH_FORMULAS_BY_GRADE,
+      PRINCIPAL_MATH_FORMULAS,
+      [{ name: "長方形周長", formula: "（長加寬）再乘以二" }]
+    );
     const item = pool[Math.floor(Math.random() * pool.length)];
     const full = `${item.name}：${item.formula}`;
     principalPunishObj = { display: full, target: full, shortName: item.name, lang: "zh", kindLabel: "數學公式" };
     principalCopiesTotal = nextCount; // 1 / 2 / 3 遍
   } else {
-    const pool = PRINCIPAL_EN_WORDS.length
-      ? PRINCIPAL_EN_WORDS
-      : [{ word: "important", zh: "重要的" }];
+    const pool = pickGradedPool(
+      PRINCIPAL_EN_WORDS_BY_GRADE,
+      PRINCIPAL_EN_WORDS,
+      [{ word: "important", zh: "重要的" }]
+    );
     const item = pool[Math.floor(Math.random() * pool.length)];
     principalPunishObj = {
       display: `${item.word}（${item.zh}）`,

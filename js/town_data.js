@@ -846,8 +846,11 @@ export const PRINCIPAL_ZH_BY_GRADE = {};
 export const PRINCIPAL_MATH_BY_GRADE = {};
 export const PRINCIPAL_EN_BY_GRADE = {};
 export const PRINCIPAL_IDIOM_PUNISHMENTS = [];
+export const PRINCIPAL_IDIOM_PUNISHMENTS_BY_GRADE = {};
 export const PRINCIPAL_MATH_FORMULAS = [];
+export const PRINCIPAL_MATH_FORMULAS_BY_GRADE = {};
 export const PRINCIPAL_EN_WORDS = [];
+export const PRINCIPAL_EN_WORDS_BY_GRADE = {};
 export const SAA_CONCEPT_BANKS = { zh: {}, math: {}, en: {}, science: {} };
 
 function replaceObj(target, src) {
@@ -882,9 +885,27 @@ export function initQuestionBanks(initialGrade = null) {
         replaceObj(PRINCIPAL_ZH_BY_GRADE, principalExam?.zhByGrade);
         replaceObj(PRINCIPAL_MATH_BY_GRADE, principalExam?.mathByGrade);
         replaceObj(PRINCIPAL_EN_BY_GRADE, principalExam?.enByGrade);
-        replaceArr(PRINCIPAL_IDIOM_PUNISHMENTS, principalExam?.idiomPunishments);
-        replaceArr(PRINCIPAL_MATH_FORMULAS, principalExam?.mathFormulaPunishments);
-        replaceArr(PRINCIPAL_EN_WORDS, principalExam?.enWordPunishments);
+        replaceObj(PRINCIPAL_IDIOM_PUNISHMENTS_BY_GRADE, principalExam?.idiomPunishmentsByGrade);
+        replaceObj(PRINCIPAL_MATH_FORMULAS_BY_GRADE, principalExam?.mathFormulaPunishmentsByGrade);
+        replaceObj(PRINCIPAL_EN_WORDS_BY_GRADE, principalExam?.enWordPunishmentsByGrade);
+        replaceArr(
+          PRINCIPAL_IDIOM_PUNISHMENTS,
+          Array.isArray(principalExam?.idiomPunishments) && principalExam.idiomPunishments.length
+            ? principalExam.idiomPunishments
+            : Object.values(principalExam?.idiomPunishmentsByGrade || {}).flat()
+        );
+        replaceArr(
+          PRINCIPAL_MATH_FORMULAS,
+          Array.isArray(principalExam?.mathFormulaPunishments) && principalExam.mathFormulaPunishments.length
+            ? principalExam.mathFormulaPunishments
+            : Object.values(principalExam?.mathFormulaPunishmentsByGrade || {}).flat()
+        );
+        replaceArr(
+          PRINCIPAL_EN_WORDS,
+          Array.isArray(principalExam?.enWordPunishments) && principalExam.enWordPunishments.length
+            ? principalExam.enWordPunishments
+            : Object.values(principalExam?.enWordPunishmentsByGrade || {}).flat()
+        );
         replaceObj(PAIRED_EDU_ZH, paired?.zh);
         replaceObj(PAIRED_EDU_EN, paired?.en);
         replaceObj(PRAISE_REPLY_POOL, paired?.praise || { zh: [], en: [] });
