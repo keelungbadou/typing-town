@@ -243,7 +243,7 @@ function saveAiConfig(cfg) {
 }
 
 function getAdminPreviewGrade() {
-  if (profile?.role !== "admin") return 0;
+  if (!isStaffRole(profile)) return 0;
   try {
     const g = Number(localStorage.getItem("tt_admin_preview_grade") || 0);
     return [3, 4, 5, 6].includes(g) ? g : 0;
@@ -252,8 +252,12 @@ function getAdminPreviewGrade() {
   }
 }
 
+function isStaffRole(p = profile) {
+  return Boolean(p && (p.role === "admin" || p.role === "teacher"));
+}
+
 function getEffectiveGrade(targetProfile = profile) {
-  if (targetProfile?.role === "admin") {
+  if (isStaffRole(targetProfile)) {
     const pg = getAdminPreviewGrade();
     if (pg) return pg;
   }
@@ -263,7 +267,7 @@ function getEffectiveGrade(targetProfile = profile) {
 function isZhuyinLockedForProfile(targetProfile = profile) {
   if (!targetProfile) return false;
   if (targetProfile.role === "student") return resolveStudentGrade(targetProfile.className) >= 4;
-  if (targetProfile.role === "admin") return getAdminPreviewGrade() >= 4;
+  if (isStaffRole(targetProfile)) return getAdminPreviewGrade() >= 4;
   return false;
 }
 
@@ -299,7 +303,7 @@ function ensureProfileDefaults(p) {
   if (p.unlockedFarmPlots === undefined) p.unlockedFarmPlots = 0;
   p.unlockedFarmPlots = Math.max(0, Math.min(5, Number(p.unlockedFarmPlots) || 0));
   p.unlockedPlots = normalizeUnlockedPlots(p.unlockedPlots, p.unlockedFarmPlots);
-  if (p.role === "admin") {
+  if (isStaffRole(p)) {
     p.unlockedPlots = [true, true, true, true, true];
   }
   p.unlockedFarmPlots = p.unlockedPlots.filter(Boolean).length;
@@ -375,7 +379,7 @@ function normalizeUnlockedPlots(raw, fallbackCount = 0) {
 
 function getUnlockedPlots(p = profile) {
   if (!p) return [false, false, false, false, false];
-  if (p.role === "admin") return [true, true, true, true, true];
+  if (isStaffRole(p)) return [true, true, true, true, true];
   return normalizeUnlockedPlots(p.unlockedPlots, p.unlockedFarmPlots);
 }
 
@@ -601,7 +605,8 @@ function renderHud() {
   $("hudMenuBadge").innerHTML = "☰";
 
   const isAdmin = profile.role === "admin";
-  $("btnLangToggle")?.classList.toggle("hidden", !isAdmin);
+  const isStaff = isStaffRole(profile);
+  $("btnLangToggle")?.classList.toggle("hidden", !isStaff);
   const effectiveLang = townSettings?.classLangMode === "en_only" ? "en" : (profile.lang || "zh");
   $("langToggleLabel").textContent = townSettings?.classLangMode === "en_only"
     ? "🔒 語言(強制英)"
@@ -635,18 +640,18 @@ function renderHud() {
     hudTimeBtn.setAttribute("aria-label", tip);
   }
   const perfOverride = localStorage.getItem("tt_admin_perf_tier") || "auto";
-  $("adminToolsSection")?.classList.toggle("hidden", !isAdmin);
+  $("adminToolsSection")?.classList.toggle("hidden", !isStaff);
   if ($("btnAdminPerfPanel")) $("btnAdminPerfPanel").classList.toggle("hidden", !isAdmin);
   if ($("pfPresetTier") && $("pfPresetTier").value !== perfOverride) $("pfPresetTier").value = perfOverride;
-  if ($("adminGradeRow")) $("adminGradeRow").classList.toggle("hidden", !isAdmin);
-  if ($("adminTheaterRow")) $("adminTheaterRow").classList.toggle("hidden", !isAdmin || Boolean(visitingPlayer));
-  if ($("adminWeatherRow")) $("adminWeatherRow").classList.toggle("hidden", !isAdmin);
+  if ($("adminGradeRow")) $("adminGradeRow").classList.toggle("hidden", !isStaff);
+  if ($("adminTheaterRow")) $("adminTheaterRow").classList.toggle("hidden", !isStaff || Boolean(visitingPlayer));
+  if ($("adminWeatherRow")) $("adminWeatherRow").classList.toggle("hidden", !isStaff);
   if ($("selAdminGrade")) {
     const pgStr = String(getAdminPreviewGrade());
     if ($("selAdminGrade").value !== pgStr) $("selAdminGrade").value = pgStr;
   }
-  $("btnAdminPanelLink")?.classList.toggle("hidden", profile.role !== "admin");
-  $("versionBadge")?.classList.toggle("hidden", profile.role !== "admin");
+  $("btnAdminPanelLink")?.classList.toggle("hidden", !isStaff);
+  $("versionBadge")?.classList.toggle("hidden", !isAdmin);
   const logoutSpan = document.querySelector("#btnLogout span");
   if (logoutSpan) logoutSpan.textContent = isGuestProfile(profile) ? "換人玩 / 離開" : "登出帳號";
   syncAdminFpsMeter();
@@ -2177,7 +2182,7 @@ function getEnrichedDistrictSnapshot(targetProf, districtId, { readOnly = false 
   const snap = buildDistrict3DSnapshot(targetProf, districtId, { readOnly });
   if (!snap) return null;
   const te = targetProf?.townEngine || null;
-  const isAdmin = !readOnly && targetProf?.role === "admin";
+  const isAdmin = !readOnly && isStaffRole(targetProf);
   const bMap = snap.district ? getBuildingMap(snap.district) : {};
   const starMultTable = [1.0, 1.25, 1.5, 1.8, 2.1];
   const upgradeCosts = {};
@@ -2481,7 +2486,10 @@ async function mountTown(visitTown = null) {
 
   const targetRole = isVisiting ? (visitTown.role || "student") : profile.role;
   const isAdmin = !isVisiting && profile.role === "admin";
-  const keepOnlyCore = isVisiting ? (targetRole !== "admin") : (profile.role !== "admin");
+  const isStaff = !isVisiting && isStaffRole(profile);
+  const keepOnlyCore = isVisiting
+    ? (targetRole !== "admin" && targetRole !== "teacher")
+    : !isStaffRole(profile);
   const propPriceMap = Object.fromEntries(DECOR_SHOP_ITEMS.map((d) => [d.type, d.price]));
   const propRentMap = Object.fromEntries(
     Object.entries(BUILDING_RENT_MAP).map(([t, info]) => [t, { rent: info.rent, xp: info.xp, steps: info.steps || 3 }])
@@ -2766,8 +2774,8 @@ function updateVisitUi() {
   ["btnQuests", "btnBag", "btnDecor", "btnWardrobe", "btnOpenTownPlanner", "btnOpenTownPlannerMenu", "btnOpenWorldMapMenu", "btnOpenArenaMenu"].forEach((id) => {
     $(id)?.classList.toggle("hidden", isVisiting);
   });
-  $("btnAdminPanelLink")?.classList.toggle("hidden", isVisiting || profile?.role !== "admin");
-  $("adminTheaterRow")?.classList.toggle("hidden", isVisiting || profile?.role !== "admin");
+  $("btnAdminPanelLink")?.classList.toggle("hidden", isVisiting || !isStaffRole(profile));
+  $("adminTheaterRow")?.classList.toggle("hidden", isVisiting || !isStaffRole(profile));
   const layer = $("buildingMarkersLayer");
   if (layer) layer.classList.toggle("hidden", isVisiting);
 }
@@ -7198,7 +7206,7 @@ function computeAutoWeather(seasonId) {
   return "clear";
 }
 function getEffectiveWeather(seasonId, activeSkin = "") {
-  if (profile?.role === "admin") {
+  if (isStaffRole(profile)) {
     let ov = "auto";
     try { ov = localStorage.getItem("tt_admin_weather_override") || "auto"; } catch {}
     if (ov === "clear" || ov === "rain" || ov === "snow") return ov;
@@ -8910,7 +8918,7 @@ function bindEvents() {
   };
   $("btnAdminPerfPanel")?.addEventListener("click", openPerfPanel);
   $("selAdminWeather")?.addEventListener("change", (ev) => {
-    if (profile?.role !== "admin") return;
+    if (!isStaffRole(profile)) return;
     const val = ev.target?.value || "auto";
     try { localStorage.setItem("tt_admin_weather_override", val); } catch {}
     applySeasonalAtmosphere(true);
@@ -8918,7 +8926,7 @@ function bindEvents() {
     showToast(`🌤️ 已切換天氣：${labelMap[val] || val}`, 2200);
   });
   $("btnAdminPlayTheater")?.addEventListener("click", () => {
-    if (profile?.role !== "admin") return;
+    if (!isStaffRole(profile)) return;
     if (visitingPlayer) {
       showToast("👀 參訪別人小鎮時無法觸發劇場喔，請先回自己小鎮！");
       return;
@@ -9060,7 +9068,7 @@ function bindEvents() {
     }
   });
   $("selAdminGrade")?.addEventListener("change", (e) => {
-    if (!profile || profile.role !== "admin") return;
+    if (!isStaffRole(profile)) return;
     const next = Number(e.target?.value || 0);
     try {
       if (next === 0) localStorage.removeItem("tt_admin_preview_grade");
