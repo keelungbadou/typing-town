@@ -1898,7 +1898,7 @@ body.zhuyin-on .tt-pop-logout {
   flex-direction: column;
   align-items: center;
   gap: 20px;
-  max-width: min(880px, 92vw);
+  max-width: min(1080px, 94vw);
 }
 .tt-loading-story {
   position: relative;
@@ -1929,10 +1929,11 @@ body.zhuyin-on .tt-pop-logout {
 .tt-loading-story-body,
 .tt-loading-story-line {
   margin: 0 0 10px;
-  font-size: clamp(1.1rem, 2.4vw, 1.5rem);
+  font-size: clamp(1.08rem, 2.25vw, 1.44rem);
   font-weight: 700;
   letter-spacing: 0.03em;
   color: #fffaf0;
+  text-wrap: balance;
 }
 .tt-loading-story-line {
   opacity: 0;
