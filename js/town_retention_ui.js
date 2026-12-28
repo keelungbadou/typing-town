@@ -56,7 +56,7 @@ function normChallengeText(raw) {
     .toLowerCase();
 }
 
-let _codexSubTab = "concepts"; // "concepts" | "buildings" | "terrains" | "cosmetics"
+let _codexSubTab = "card"; // "card" | "titles" | "concepts" | "buildings" | "terrains_cosmetics"
 let _challengeState = null;
 let _challengeTimer = 0;
 let _isComposing = false;
@@ -629,16 +629,84 @@ export function renderCodexTab(p, te, district) {
   const loadedDistrictIds = new Set(getAllDistricts().map((d) => d.districtId));
 
   const subTabs = [
+    ["card", "🖼️ 我的名片"],
+    ["titles", "🏷️ 稱號皮膚"],
     ["concepts", `📘 學科概念 (${stats.concepts.got}/${stats.concepts.list.length})`],
     ["buildings", `🏗️ 建築藍圖 (${stats.buildings.got}/${stats.buildings.list.length})`],
-    ["terrains", `🗺️ 地形奇觀 (${stats.terrains.got}/${stats.terrains.list.length})`],
-    ["cosmetics", `🎖️ 榮譽與季節飾品 (${stats.cosmetics.got}/${stats.cosmetics.list.length})`],
+    ["terrains_cosmetics", `🗺️ 地形飾品 (${stats.terrains.got + stats.cosmetics.got}/${stats.terrains.list.length + stats.cosmetics.list.length})`],
   ];
 
   clearDynamicRichTips("cx_");
-  let listHtml = "";
-  if (_codexSubTab === "concepts") {
-    listHtml = stats.concepts.list.map((m, idx) => {
+  const { dState } = getActiveDistrictAndState(p);
+  const ownedSkinsList = getAllSeasonSkinsCatalog().filter((sk) => isAdmin || (te.ownedSkins || []).includes(sk.id));
+
+  let pageHtml = "";
+  if (_codexSubTab === "card") {
+    pageHtml = `
+      <div class="tt-card-studio is-codex-solo">
+        <canvas id="townCallingCardCanvas" width="1520" height="880" class="tt-calling-card-canvas" aria-label="我的紙雕小鎮名片預覽"></canvas>
+        <div class="tt-card-actions">
+          <button type="button" class="tt-btn-primary" data-tp-download-card>📸 匯出我的小鎮名片 PNG</button>
+          <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-redraw-card>🔄 重新繪製預覽</button>
+        </div>
+      </div>
+    `;
+  } else if (_codexSubTab === "titles") {
+    pageHtml = `
+      <div class="tt-codex-sets is-compact">
+        ${sets.map((s) => `
+          <div class="tt-codex-set-card ${s.completed ? "is-done" : ""}">
+            <div>
+              <strong>${esc(s.name)}</strong>
+              <small>${s.haveCount}/${s.totalCount} · ${esc(s.rewardFrame)}</small>
+            </div>
+            <span class="tt-badge">${s.completed ? "✨ 已點亮" : "收集中"}</span>
+          </div>
+        `).join("")}
+      </div>
+      ${ownedSkinsList.length ? `
+        <div class="tt-ev-skin-closet is-compact">
+          <span class="tt-ev-skin-closet-lbl">🎨 四季皮膚：</span>
+          <div class="tt-tp-filter-row">
+            ${ownedSkinsList.map((sk) => {
+              const active = dState?.activeSkin === sk.id;
+              return `<button type="button" class="tt-tp-type-hint ${active ? "active" : ""}" data-tp-type-hint="${esc(sk.name)}" data-tp-hint-target="tpCodexTypeInput" data-tp-hint-label="${active ? "切回預設" : "套用皮膚"}">${esc(sk.icon)} ${esc(sk.name)}${active ? " ✓" : ""}</button>`;
+            }).join("")}
+          </div>
+        </div>
+      ` : ""}
+      <div class="tt-tp-typebar is-compact" role="group" aria-label="稱號與皮膚打字裝備列">
+        <span class="tt-tp-typebar-ico">⌨️ 配戴</span>
+        <input id="tpCodexTypeInput" type="text" class="tt-tp-typebar-input" autocomplete="off" spellcheck="false"
+          placeholder="輸入已解鎖稱號名稱（目前：${esc(activeTitle.name)}）或皮膚名稱…" />
+        <button type="button" id="btnTpCodexTypeSubmit" class="tt-btn-primary tt-btn-sm">送出</button>
+      </div>
+      <div class="tt-titles-grid is-compact">
+        ${TITLES_CATALOG.map((t) => {
+          const isFutureDistrict = Boolean(t.requiresDistrictId && !loadedDistrictIds.has(t.requiresDistrictId));
+          const unlocked = !isFutureDistrict && (isAdmin || unlockedTitleSet.has(t.id));
+          const equipped = activeTitle.id === t.id;
+          const tTip = setDynamicRichTip(`cx_title_${t.id}`, {
+            icon: t.icon,
+            title: t.name,
+            badge: unlocked ? "已解鎖" : "解鎖條件",
+            sections: [{ label: "🏆 取得條件", text: `${t.desc}${isFutureDistrict ? "（未來分鎮即將開放）" : ""}` }],
+          });
+          return `
+            <div class="tt-title-card ${unlocked ? "is-unlocked" : "is-locked"} ${equipped ? "is-equipped" : ""}" data-tt-tip="${tTip}">
+              <div class="tt-title-meta">
+                <strong class="tt-sec-head-left">${esc(t.icon)} ${esc(t.name)}</strong>
+              </div>
+              <button type="button" class="tt-tp-type-hint ${equipped ? "active" : ""}" data-tp-type-hint="${esc(t.name)}" data-tp-hint-target="tpCodexTypeInput" data-tp-hint-label="配戴稱號" ${unlocked && !equipped ? "" : "disabled"}>
+                ${equipped ? "✅ 配戴中" : (unlocked ? `打「${esc(t.name)}」` : (isFutureDistrict ? "🔜 即將開放" : "🔒 未解鎖"))}
+              </button>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  } else if (_codexSubTab === "concepts") {
+    const cardsHtml = stats.concepts.list.map((m, idx) => {
       const ok = stats.concepts.unlockedIds.has(m.id);
       const lockedHint = m.tier === 2
         ? "讓對應分鎮的二階工坊運作，或完成委託／探險即可解鎖"
@@ -650,7 +718,7 @@ export function renderCodexTab(p, te, district) {
         sections: [{ label: ok ? "📘 學科知識" : "🔒 解鎖方式", text: ok ? (m.encyclopediaConcept || m.typingPrompt) : lockedHint }],
       });
       return `
-        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
+        <div class="tt-codex-card is-compact ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
           <img src="${esc(m.sprite)}" class="tt-tp-sprite ${ok ? "" : "tt-tech-silhouette"}" alt="${esc(m.name)}" />
           <div class="tt-codex-meta">
             <strong>${ok ? esc(m.name) : "🔒 未收錄"}</strong>
@@ -659,8 +727,9 @@ export function renderCodexTab(p, te, district) {
         </div>
       `;
     }).join("");
+    pageHtml = `<div class="tt-codex-grid is-cols-4">${cardsHtml}</div>`;
   } else if (_codexSubTab === "buildings") {
-    listHtml = stats.buildings.list.map((b, idx) => {
+    const cardsHtml = stats.buildings.list.map((b, idx) => {
       const ok = stats.buildings.unlockedIds.has(b.id);
       const tipId = setDynamicRichTip(`cx_b_${idx}`, {
         icon: "🏗️",
@@ -669,7 +738,7 @@ export function renderCodexTab(p, te, district) {
         sections: [{ label: ok ? "📖 建築介紹" : "🔒 解鎖方式", text: ok ? b.desc : "在城鎮格線成功建造並運作後點亮圖鑑" }],
       });
       return `
-        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
+        <div class="tt-codex-card is-mini ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
           <img src="${esc(b.sprite)}" class="tt-tp-sprite ${ok ? "" : "tt-tech-silhouette"}" alt="${esc(b.name)}" />
           <div class="tt-codex-meta">
             <strong>${ok ? esc(b.name) : "🔒 神秘建築"}</strong>
@@ -678,8 +747,9 @@ export function renderCodexTab(p, te, district) {
         </div>
       `;
     }).join("");
-  } else if (_codexSubTab === "terrains") {
-    listHtml = stats.terrains.list.map((t, idx) => {
+    pageHtml = `<div class="tt-codex-grid is-cols-5">${cardsHtml}</div>`;
+  } else {
+    const terrHtml = stats.terrains.list.map((t, idx) => {
       const ok = stats.terrains.unlockedIds.has(t.id);
       const tipId = setDynamicRichTip(`cx_t_${idx}`, {
         icon: ok ? t.icon : "🌫️",
@@ -688,7 +758,7 @@ export function renderCodexTab(p, te, district) {
         sections: [{ label: ok ? "🗺️ 地形效果" : "🔒 探索方式", text: ok ? t.desc : "開墾外圍迷霧土地即可探索稀有地形奇觀" }],
       });
       return `
-        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
+        <div class="tt-codex-card is-compact ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
           <div class="tt-codex-terr-ico tt-terr-${esc(t.id)}">${ok ? esc(t.icon) : "🌫️"}</div>
           <div class="tt-codex-meta">
             <strong>${ok ? esc(t.name) : "🔒 未知地形"}</strong>
@@ -697,8 +767,7 @@ export function renderCodexTab(p, te, district) {
         </div>
       `;
     }).join("");
-  } else {
-    listHtml = stats.cosmetics.list.map((c, idx) => {
+    const cosHtml = stats.cosmetics.list.map((c, idx) => {
       const ok = stats.cosmetics.unlockedIds.has(c.id);
       const tipId = setDynamicRichTip(`cx_m_${idx}`, {
         icon: "🎖️",
@@ -707,7 +776,7 @@ export function renderCodexTab(p, te, district) {
         sections: [{ label: "✨ 取得與說明", text: c.desc || "達成三階地標里程碑或季節限定商店兌換解鎖" }],
       });
       return `
-        <div class="tt-codex-card ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
+        <div class="tt-codex-card is-compact ${ok ? "is-unlocked" : "is-locked"}" data-tt-tip="${tipId}">
           <img src="${esc(c.sprite)}" class="tt-tp-sprite ${ok ? "" : "tt-tech-silhouette"}" alt="${esc(c.name)}" />
           <div class="tt-codex-meta">
             <strong>${ok ? esc(c.name) : "🔒 未解鎖"}</strong>
@@ -715,112 +784,35 @@ export function renderCodexTab(p, te, district) {
         </div>
       `;
     }).join("");
+    pageHtml = `
+      <div class="tt-tp-sec-head" style="margin:2px 0 4px;">🗺️ 地形奇觀 (${stats.terrains.got}/${stats.terrains.list.length})</div>
+      <div class="tt-codex-grid is-cols-5" style="margin-bottom:10px;">${terrHtml}</div>
+      <div class="tt-tp-sec-head" style="margin:2px 0 4px;">🎖️ 榮譽與季節飾品 (${stats.cosmetics.got}/${stats.cosmetics.list.length})</div>
+      <div class="tt-codex-grid is-cols-4">${cosHtml}</div>
+    `;
   }
 
-  setDynamicRichTip("cx_sets_tip", {
-    icon: "🎀",
-    title: "套裝圖鑑與流光邊框",
-    sections: [{ label: "✨ 收集獎勵", items: ["集齊指定榮譽與季節飾品，可自動點亮專屬小鎮名片流光邊框"] }],
-  });
-
-  // 跨季皮膚收藏也同步列在圖鑑名片頁下方，方便隨時換膚
-  const { dState } = getActiveDistrictAndState(p);
-  const ownedSkinsList = getAllSeasonSkinsCatalog().filter((sk) => isAdmin || (te.ownedSkins || []).includes(sk.id));
-
   return `
-    <!-- 1. 全圖鑑進度條與紙娃娃自由穿搭入口 -->
-    <div class="tt-codex-hero">
-      <img src="assets/district_sprites/icon_encyclopedia.webp" class="tt-tp-sprite-md" alt="全圖鑑" />
-      <div style="flex:1;min-width:180px;">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
-          <strong>📖 全圖鑑進度</strong>
-          <strong style="color:#1e6248;">${stats.unlocked}/${stats.total}（${stats.pct}%）</strong>
-        </div>
-        <div class="tt-codex-bar"><div class="tt-codex-fill" style="width:${stats.pct}%;"></div></div>
-      </div>
-      <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-open-wardrobe>👔 紙娃娃衣櫥</button>
-    </div>
-
-    <div class="tt-tp-filter-row" style="margin:8px 0;">
-      ${subTabs.map(([id, lbl]) => `
-        <button type="button" class="tt-tp-filter-chip ${_codexSubTab === id ? "active" : ""}" aria-pressed="${_codexSubTab === id ? "true" : "false"}" data-tp-codex-sub="${id}">${lbl}</button>
-      `).join("")}
-    </div>
-    <div class="tt-codex-grid">${listHtml}</div>
-
-    ${ownedSkinsList.length ? `
-      <div class="tt-ev-skin-closet" style="margin-bottom:10px;">
-        <span class="tt-ev-skin-closet-lbl">🎨 四季皮膚（打字切換）：</span>
-        <div class="tt-tp-filter-row">
-          ${ownedSkinsList.map((sk) => {
-            const active = dState?.activeSkin === sk.id;
-            return `<button type="button" class="tt-tp-type-hint ${active ? "active" : ""}" data-tp-type-hint="${esc(sk.name)}" data-tp-hint-target="tpCodexTypeInput" data-tp-hint-label="${active ? "切回預設" : "套用皮膚"}">${esc(sk.icon)} ${esc(sk.name)}${active ? " ✓" : ""}</button>`;
-          }).join("")}
-        </div>
-      </div>
-    ` : ""}
-
-    <!-- 2. 套裝收集里程碑 -->
-    <div class="tt-tp-sec-head tt-sec-head-left" data-tt-tip="cx_sets_tip">🎀 套裝圖鑑</div>
-    <div class="tt-codex-sets">
-      ${sets.map((s) => `
-        <div class="tt-codex-set-card ${s.completed ? "is-done" : ""}">
-          <div>
-            <strong>${esc(s.name)}</strong>
-            <small>${s.haveCount}/${s.totalCount} · ${esc(s.rewardFrame)}</small>
+    <div class="tt-codex-page">
+      <div class="tt-codex-hero is-compact">
+        <img src="assets/district_sprites/icon_encyclopedia.webp" class="tt-tp-sprite-md" alt="全圖鑑" />
+        <div style="flex:1;min-width:140px;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
+            <strong>📖 全圖鑑進度</strong>
+            <strong style="color:#1e6248;">${stats.unlocked}/${stats.total}（${stats.pct}%）</strong>
           </div>
-          <span class="tt-badge">${s.completed ? "✨ 已點亮" : "收集中"}</span>
+          <div class="tt-codex-bar"><div class="tt-codex-fill" style="width:${stats.pct}%;"></div></div>
         </div>
-      `).join("")}
-    </div>
-
-    <!-- 3. 稱號系統（打字配戴） -->
-    <div class="tt-tp-sec-head">🏷️ 稱號收藏（目前：${esc(activeTitle.icon)} ${esc(activeTitle.name)}）</div>
-    <div class="tt-tp-typebar" role="group" aria-label="稱號與皮膚打字裝備列">
-      <span class="tt-tp-typebar-ico">⌨️ 打字配戴</span>
-      <input id="tpCodexTypeInput" type="text" class="tt-tp-typebar-input" autocomplete="off" spellcheck="false"
-        placeholder="輸入已解鎖稱號名稱配戴，或輸入已收藏皮膚名稱切換…" />
-      <button type="button" id="btnTpCodexTypeSubmit" class="tt-btn-primary tt-btn-sm">送出</button>
-    </div>
-    <div class="tt-titles-grid">
-      ${TITLES_CATALOG.map((t) => {
-        const isFutureDistrict = Boolean(t.requiresDistrictId && !loadedDistrictIds.has(t.requiresDistrictId));
-        const unlocked = !isFutureDistrict && (isAdmin || unlockedTitleSet.has(t.id));
-        const equipped = activeTitle.id === t.id;
-        const tTip = setDynamicRichTip(`cx_title_${t.id}`, {
-          icon: t.icon,
-          title: t.name,
-          badge: unlocked ? "已解鎖" : "解鎖條件",
-          sections: [{ label: "🏆 取得條件", text: `${t.desc}${isFutureDistrict ? "（未來分鎮即將開放）" : ""}` }],
-        });
-        return `
-          <div class="tt-title-card ${unlocked ? "is-unlocked" : "is-locked"} ${equipped ? "is-equipped" : ""}" data-tt-tip="${tTip}">
-            <div class="tt-title-meta">
-              <strong class="tt-sec-head-left">${esc(t.icon)} ${esc(t.name)}</strong>
-            </div>
-            <button type="button" class="tt-tp-type-hint ${equipped ? "active" : ""}" data-tp-type-hint="${esc(t.name)}" data-tp-hint-target="tpCodexTypeInput" data-tp-hint-label="配戴稱號" ${unlocked && !equipped ? "" : "disabled"}>
-              ${equipped ? "✅ 配戴中" : (unlocked ? `打「${esc(t.name)}」` : (isFutureDistrict ? "🔜 即將開放" : "🔒 未解鎖"))}
-            </button>
-          </div>
-        `;
-      }).join("")}
-    </div>
-
-    <!-- 4. 匯出我的小鎮名片（2× HiDPI Canvas PNG） -->
-    <div class="tt-tp-sec-head tt-sec-head-left" data-tt-tip="${setDynamicRichTip("cx_card_tip", {
-        icon: "🖼️",
-        title: "紙雕小鎮專屬名片",
-        sections: [{ label: "✨ 名片內容", items: ["自動合成你的紙娃娃穿搭、配戴稱號、帝國繁榮度與最高階地標", "點「匯出 PNG」可下載高解析卡片收藏或分享"] }],
-      })}">
-      <img src="assets/district_sprites/icon_card_crest.webp" style="width:22px;height:22px;" alt="" />
-      <span>🖼️ 我的小鎮名片</span>
-    </div>
-    <div class="tt-card-studio">
-      <canvas id="townCallingCardCanvas" width="1520" height="880" class="tt-calling-card-canvas" aria-label="我的紙雕小鎮名片預覽"></canvas>
-      <div class="tt-card-actions">
-        <button type="button" class="tt-btn-primary" data-tp-download-card>📸 匯出我的小鎮名片 PNG</button>
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-redraw-card>🔄 重新繪製預覽</button>
+        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-open-wardrobe>👔 紙娃娃衣櫥</button>
       </div>
+
+      <div class="tt-codex-tabs" role="tablist" aria-label="圖鑑名片分頁">
+        ${subTabs.map(([id, lbl]) => `
+          <button type="button" role="tab" class="tt-codex-tab ${_codexSubTab === id ? "active" : ""}" aria-selected="${_codexSubTab === id ? "true" : "false"}" data-tp-codex-sub="${id}">${lbl}</button>
+        `).join("")}
+      </div>
+
+      <div class="tt-codex-body">${pageHtml}</div>
     </div>
   `;
 }
@@ -1380,7 +1372,7 @@ export async function handleRetentionClick(e, p) {
   // 圖鑑子分頁切換
   const codexSub = e.target.closest("[data-tp-codex-sub]");
   if (codexSub) {
-    _codexSubTab = codexSub.dataset.tpCodexSub || "concepts";
+    _codexSubTab = codexSub.dataset.tpCodexSub || "card";
     _renderCb?.();
     return true;
   }

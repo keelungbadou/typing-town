@@ -10984,6 +10984,142 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   background: #d8e6e2;
   box-shadow: 0 8px 22px rgba(64, 48, 28, 0.14), inset 0 0 0 1px rgba(255, 250, 240, 0.65);
 }
+/* === Codex & Calling Card Tabbed Zero-Y-Scroll Layout === */
+.tt-codex-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  box-sizing: border-box;
+}
+.tt-codex-hero.is-compact {
+  padding: 6px 12px !important;
+  margin: 0 !important;
+}
+.tt-codex-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1.5px solid rgba(154, 122, 78, 0.28);
+  padding-bottom: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.tt-codex-tab {
+  flex: 0 0 auto;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(154, 122, 78, 0.26);
+  background: #fbf7ee;
+  color: #4f3d28;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.tt-codex-tab:hover {
+  background: #f2ead8;
+}
+.tt-codex-tab.active {
+  background: #246a50;
+  border-color: #1c533e;
+  color: #fffdf6;
+}
+.tt-codex-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.tt-card-studio.is-codex-solo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  padding: 4px 0 !important;
+  margin: 0 !important;
+}
+.tt-card-studio.is-codex-solo .tt-calling-card-canvas {
+  width: auto !important;
+  max-width: 100% !important;
+  max-height: calc(100dvh - 280px) !important;
+  height: auto !important;
+  border-radius: 14px;
+  box-shadow: 0 10px 26px rgba(46, 32, 16, 0.18);
+}
+.tt-codex-grid.is-cols-4 {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+  margin: 0 !important;
+}
+.tt-codex-grid.is-cols-5 {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  margin: 0 !important;
+}
+.tt-codex-card.is-compact {
+  padding: 6px 8px !important;
+  gap: 7px !important;
+}
+.tt-codex-card.is-mini {
+  padding: 4px 6px !important;
+  gap: 5px !important;
+}
+.tt-codex-card.is-mini .tt-tp-sprite {
+  width: 28px !important;
+  height: 28px !important;
+}
+.tt-codex-card.is-mini .tt-codex-meta strong {
+  font-size: 0.74rem !important;
+}
+.tt-codex-sets.is-compact {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  margin: 0 !important;
+}
+.tt-codex-sets.is-compact .tt-codex-set-card {
+  padding: 6px 9px !important;
+}
+.tt-ev-skin-closet.is-compact {
+  padding: 5px 9px !important;
+  margin: 0 !important;
+}
+.tt-tp-typebar.is-compact {
+  padding: 5px 9px !important;
+  margin: 0 !important;
+}
+.tt-titles-grid.is-compact {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  margin: 0 !important;
+}
+.tt-titles-grid.is-compact .tt-title-card {
+  padding: 6px 8px !important;
+  gap: 5px !important;
+}
+@media (min-width: 720px) {
+  #townPlannerBody:has(.tt-codex-page) {
+    overflow-y: hidden !important;
+    padding: 10px 16px !important;
+  }
+}
+@media (max-width: 720px) {
+  .tt-codex-grid.is-cols-4,
+  .tt-codex-grid.is-cols-5,
+  .tt-titles-grid.is-compact,
+  .tt-codex-sets.is-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
 #townPlannerBody:has(.tt-wm-map-wrap.is-solo) {
   overflow: hidden !important;
   display: flex;
