@@ -3495,8 +3495,8 @@
     let autoPerfSamples = [];
     // Never disable FPS safety net just because a cloud preset exists (only skip when admin manually overrides locally)
     let autoPerfDone = !isGameMode || Boolean(forcedPerfTier) || Boolean(localAdminPerfCfg) || perfTier === "smooth";
-    const maxW = perfTier === "high" ? 3840 : (perfTier === "smooth" ? 1180 : 9999);
-    const maxDpr = perfTier === "high" ? 2.0 : 1.0;
+    const maxW = perfTier === "high" ? 2560 : (perfTier === "smooth" ? 1180 : 9999);
+    const maxDpr = perfTier === "high" ? 1.5 : 1.0;
     const gameDprCap = window.innerWidth > maxW ? (maxW / window.innerWidth) : maxDpr;
     const initDpr = (customPerfCfg && Number.isFinite(Number(customPerfCfg.dpr)))
       ? Math.max(0.4, Math.min(2.0, Number(customPerfCfg.dpr)))
@@ -3508,7 +3508,7 @@
     let customExposure = (customPerfCfg && Number.isFinite(Number(customPerfCfg.exposure))) ? Math.max(0.4, Math.min(1.6, Number(customPerfCfg.exposure))) : 0.7;
     let customShadowStep = customPerfCfg && Number.isFinite(Number(customPerfCfg.shadowStep))
       ? Math.max(5, Math.min(300, Number(customPerfCfg.shadowStep)))
-      : (isGameMode && perfTier !== "high" ? 240 : (perfTier === "high" ? 15 : null));
+      : (isGameMode && perfTier !== "high" ? 240 : (perfTier === "high" ? 60 : null));
     renderer.setPixelRatio(initDpr);
     renderer.shadowMap.enabled = (customPerfCfg && typeof customPerfCfg.shadows === "boolean") ? customPerfCfg.shadows : true;
     // Use clean PCFShadowMap (no per-pixel IGN 4–8 tap stipple dots!)
@@ -3855,23 +3855,23 @@
       }
 
       // GPU UV-scrolling single-line BIG-text LED marquee (rendered ONCE -> zero per-frame CPU blur/upload!)
-      const marqueeText = "🛸 外星照路燈廣告　｜　★ 銀河照明株式會社 贊助播出　｜　夜黑怕踩空？叫 UFO 幫你打光！　｜　▶ 點擊看板啟動照路／訂閱 UfoTube Premium 去廣告（可殺價）　｜　※ 隨叫隨照 90 秒 · 絕不綁架地球小學生　｜　";
+      const marqueeText = "🛸 外星照路燈　｜　夜黑怕踩空？點我叫 UFO 打光！　｜　訂閱 UfoTube Premium 去廣告（可殺價）　｜　";
       const adCv = document.createElement("canvas");
-      const adH = 192;
-      let fontPx = 86;
+      const adH = 180;
+      let fontPx = 114;
+      const maxTexW = Math.min(8192, renderer?.capabilities?.maxTextureSize || 4096);
       const tmpG = adCv.getContext("2d");
       let measuredW = 4096;
       if (tmpG) {
         tmpG.font = `900 ${fontPx}px 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif`;
         measuredW = Math.ceil(tmpG.measureText(marqueeText).width);
-        // Fit safely within 4096px GPU max texture width so low-end Chromebooks/phones stay fast
-        if (measuredW > 4096) {
-          fontPx = Math.max(48, Math.floor((fontPx * 4096) / measuredW));
+        if (measuredW > maxTexW) {
+          fontPx = Math.max(72, Math.floor((fontPx * maxTexW) / measuredW));
           tmpG.font = `900 ${fontPx}px 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif`;
-          measuredW = Math.min(4096, Math.ceil(tmpG.measureText(marqueeText).width));
+          measuredW = Math.min(maxTexW, Math.ceil(tmpG.measureText(marqueeText).width));
         }
       }
-      const adW = Math.max(1024, Math.min(4096, measuredW));
+      const adW = Math.max(1024, Math.min(maxTexW, measuredW));
       adCv.width = adW;
       adCv.height = adH;
       const g = adCv.getContext("2d");
@@ -3899,8 +3899,8 @@
       adTex.colorSpace = THREE.SRGBColorSpace || undefined;
       adTex.wrapS = THREE.RepeatWrapping;
       adTex.wrapT = THREE.ClampToEdgeWrapping;
-      // Show ~1180px worth of the strip across the 12.4m billboard for big crisp text
-      const visRatio = Math.min(1, 1180 / adW);
+      // Match billboard aspect (12.4 / 2.04 = 6.08) -> ~1094px window shows HUGE crisp letters!
+      const visRatio = Math.min(1, (adH * 6.08) / adW);
       adTex.repeat.set(visRatio, 1);
       adTex.minFilter = THREE.LinearFilter;
       adTex.magFilter = THREE.LinearFilter;
@@ -3912,12 +3912,12 @@
       alienAdHitMeshes.push(adFace, borderBox);
 
       let lastDrawMs = 0;
-      // Pure GPU UV scroll: zero canvas redraws, zero shadowBlur per frame, zero GPU uploads!
+      // Pure GPU UV scroll (slow, comfortable elementary-school reading speed!)
       updateAlienAdMarquee = (nowMs) => {
         if (!alienAdBillboard.visible) return;
         const step = lastDrawMs > 0 ? Math.min(80, nowMs - lastDrawMs) : 16;
         lastDrawMs = nowMs;
-        adTex.offset.x = (adTex.offset.x + (step * 0.000095)) % 1;
+        adTex.offset.x = (adTex.offset.x + (step * 0.000042)) % 1;
       };
     }
     world.add(alienAdBillboard);
@@ -9899,7 +9899,7 @@
     const post = (customPostEnabled === false || (autoSmoothMode && customPostEnabled !== true)) ? null : new P3.PaperPost(renderer, scene, camera, {
       samples: (customPerfCfg && Number.isFinite(Number(customPerfCfg.samples)))
         ? Math.max(0, Math.min(4, Number(customPerfCfg.samples)))
-        : (isHighTier && !isMobile ? 4 : 0),
+        : (isHighTier && !isMobile ? (initDpr >= 1.25 ? 0 : 2) : 0),
       focusBand: 0.72,
       ramp: 0.32,
       maxBlur: (customPerfCfg && Number.isFinite(Number(customPerfCfg.maxBlur)))
