@@ -1072,7 +1072,7 @@ function pickSubjectQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
         knowledge,
         focusChars: [],
       },
-      bonusTip: `${label}${subject === "math" ? "挑戰" : "填空"} · 獨立思考 +6 XP・採集原料＋收稅`,
+      bonusTip: `${label}${subject === "math" ? "挑戰" : "填空"} · +6 XP・採集收稅`,
     };
   }
   return {
@@ -1086,7 +1086,7 @@ function pickSubjectQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
       knowledge,
       focusChars: weakChars.slice(0, 2),
     },
-    bonusTip: `${meta.label} · ${label} · 採集原料＋收城鎮稅`,
+    bonusTip: `${meta.label} · 採集＋收稅`,
   };
 }
 
@@ -1131,7 +1131,7 @@ function pickConceptQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
         knowledge: item.knowledge || "",
         focusChars: [],
       },
-      bonusTip: `${labelMap[subject] || "概念題"} · 附解析 +6 XP（採集原料＋收城鎮稅${isEnSubj ? "・英文原料+1" : ""}）`,
+      bonusTip: `${labelMap[subject] || "概念題"} · +6 XP・${isEnSubj ? "英文+1" : "採集收稅"}`,
     };
   }
   return {
@@ -1145,7 +1145,7 @@ function pickConceptQuizReply({ subject, grade, isExactMatch, weakChars, meta, i
       knowledge: item.knowledge || "",
       focusChars: weakChars.slice(0, 2),
     },
-    bonusTip: `${meta.label} · ${labelMap[subject] || "概念題"} · 採集原料＋收城鎮稅${isEnSubj ? "（英文原料+1）" : ""}`,
+    bonusTip: `${labelMap[subject] || "概念題"} · ${isEnSubj ? "英文原料+1" : "採集＋收稅"}`,
   };
 }
 
@@ -1209,7 +1209,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
         npcReplyZh: leadZh ? `${leadZh}${pair.npcZh}` : pair.npcZh,
         mood: "happy",
         typingGoal: { sentence: pair.goalEn, zhSub: pair.goalZh, focusChars: weakChars.slice(0, 2) },
-        bonusTip: `${meta.label} · 英文原料+1 & 結算城鎮稅收（XP ×1.2）`,
+        bonusTip: `${meta.label} · 英文+1・XP ×1.2`,
       };
     }
     const fallbackEn = landmark?.typingGoals?.en?.[Math.min(3, lv)] || landmark?.typingGoals?.en?.[1] || [{ en: "Welcome to our town!", zh: "歡迎來到我們的小鎮！" }];
@@ -1220,7 +1220,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
       npcReplyZh: quick ? quick.zh : `歡迎來到${landmark?.nameZh || "小鎮"}！`,
       mood: "happy",
       typingGoal: { sentence: pickedEn.en || String(pickedEn), zhSub: pickedEn.zh || "", focusChars: weakChars.slice(0, 2) },
-      bonusTip: `${meta.label} · 英文原料+1 & 結算城鎮稅收（XP ×1.2）`,
+      bonusTip: `${meta.label} · 英文+1・XP ×1.2`,
     };
   }
 
@@ -1235,7 +1235,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
       npcReplyZh: "",
       mood: "happy",
       typingGoal: { sentence: pair.goal, zhSub: "", focusChars: weakChars.slice(0, 2) },
-      bonusTip: `${meta.label} · 採集一階原料＋結算城鎮稅收`,
+      bonusTip: `${meta.label} · 採原料＋收稅`,
     };
   }
   const fallbackZh = landmark?.typingGoals?.zh?.[Math.min(3, lv)] || landmark?.typingGoals?.zh?.[1] || ["歡迎來到紙雕小鎮！"];
@@ -1246,7 +1246,7 @@ export function buildLocalFallbackReply({ landmark, lang = "zh", difficulty = 1,
     npcReplyZh: "",
     mood: "happy",
     typingGoal: { sentence: String(pickedZh), zhSub: "", focusChars: weakChars.slice(0, 2) },
-    bonusTip: `${meta.label} · 採集一階原料＋結算城鎮稅收`,
+    bonusTip: `${meta.label} · 採原料＋收稅`,
   };
 }
 

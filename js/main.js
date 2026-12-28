@@ -5281,8 +5281,8 @@ function buildMaterialHarvestDialogue(landmark) {
     npcReply: `${leadIcon} 來採集「${m.name}」吧！${concept || "打出下方概念句子即可收穫原料並觸發城鎮稅收！"}`,
     npcReplyIsZh: true,
     bonusTip: isEnDistrict
-      ? "英語商業港採集：照打英文句型可享英文原料 +1（XP ×1.2）並結算城鎮稅收！"
-      : (landmark?.bonusTipZh || "打字採原料蓋城鎮，運作中建築會自動結算金幣稅收！"),
+      ? "英語採集：原料 +1 · XP ×1.2"
+      : (landmark?.bonusTipZh || "打字採原料＋自動收稅"),
     mood: "happy",
     typingGoal: {
       sentence,
