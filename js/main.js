@@ -74,7 +74,8 @@ import {
   signOutPlayer,
 } from "./firebase_client.js";
 import { containsProfanity } from "./profanity_filter.js";
-import { resolveEduDomain } from "./edu_domains.js";
+import { resolveEduDomain, appendEduAttemptToProfile } from "./edu_domains.js";
+import { checkAndRunExamMode, isExamModeLocked } from "./exam_mode.js";
 import {
   DAILY_BOOST_ROUNDS,
   loadAllDistricts,
@@ -1663,6 +1664,23 @@ async function handlePrincipalMathSubmit(rawVal) {
     && Number.isFinite(Number(principalCurrentMath.answer))
     && Number(val) === Number(principalCurrentMath.answer);
 
+  const pDomMap = { zh: "zh_lang", math: "math", en: "en_lang" };
+  if (!isGuestProfile(profile)) {
+    appendEduAttemptToProfile(profile, {
+      landmarkKey: "principal",
+      domainKey: pDomMap[principalSubject] || "math",
+      kind: "principal",
+      lang: qLang,
+      question: principalCurrentMath.q || "",
+      studentAns: containsProfanity(val) ? "[已過濾]" : val,
+      refAns: principalCurrentMath.answer || "",
+      knowledge: principalCurrentMath.knowledge || "",
+      passed: normVal === normAns || numericOk,
+      hintLevel: 0,
+      feedback: (normVal === normAns || numericOk) ? "" : (principalCurrentMath.knowledge || ""),
+    });
+  }
+
   if (normVal === normAns || numericOk) {
     principalExamActive = false;
     principalExamStage = "";
@@ -2721,6 +2739,20 @@ async function mountTown(visitTown = null) {
     startRandomPoseLoop();
     startBackgroundLoop();
     applySeasonalAtmosphere(true);
+    if (!isVisiting && profile?.role === "student") {
+      checkAndRunExamMode({
+        profile,
+        plaza,
+        onComplete: (res) => {
+          if (res && Array.isArray(res.answerLog)) profile.answerLog = res.answerLog;
+          if (res && res.topicStats) profile.topicStats = res.topicStats;
+          if (res && res.domainStats) profile.domainStats = res.domainStats;
+          if (res && Number(res.xpGain) > 0) profile.xp = (profile.xp || 0) + Number(res.xpGain);
+          renderHud();
+          showToast(`🎉 測驗完成（${res?.score ?? 0} 分）！獲得 +${res?.xpGain || 0} XP，歡迎進入小鎮！`, 3600);
+        },
+      }).catch(() => {});
+    }
   }
 }
 
@@ -5386,54 +5418,22 @@ async function handleTypingSubmit(rawValue, elapsedSec) {
   const canCallAiNow = !isGuestProfile(profile) && !isGibberish && !containsProfanity(val);
   const prevQuestionText = String($("npcReplyText")?.textContent || "").trim();
 
-function recordEduAttempt({ landmarkKey, kind, lang, question, studentAns, refAns, knowledge, passed, hintLevel, feedback }) {
+function recordEduAttempt({ landmarkKey, domainKey, kind, lang, question, studentAns, refAns, knowledge, passed, hintLevel, feedback }) {
   if (!profile || isGuestProfile(profile)) return;
-  const lm = String(landmarkKey || "townhall").trim().toLowerCase().slice(0, 24);
-  const k = kind === "cloze" || kind === "scenario" ? kind : "ai";
-  const l = lang === "en" ? "en" : "zh";
-  const dom = resolveEduDomain(lm, l);
-  const h = Math.max(0, Math.min(2, Math.floor(Number(hintLevel) || 0)));
-  const ok = passed ? 1 : 0;
   const cleanAns = containsProfanity(studentAns) ? "[已過濾]" : String(studentAns || "").trim().slice(0, 120);
-
-  if (!Array.isArray(profile.answerLog)) profile.answerLog = [];
-  profile.answerLog.push({
-    lm,
-    dom,
-    k,
-    l,
-    q: String(question || "").trim().slice(0, 120),
-    a: cleanAns,
-    r: String(refAns || "").trim().slice(0, 80),
-    tp: String(knowledge || "").trim().slice(0, 80),
-    ok,
-    h,
-    fb: String(feedback || "").trim().slice(0, 90),
-    ts: Date.now(),
+  appendEduAttemptToProfile(profile, {
+    landmarkKey,
+    domainKey,
+    kind,
+    lang,
+    question,
+    studentAns: cleanAns,
+    refAns,
+    knowledge,
+    passed,
+    hintLevel,
+    feedback,
   });
-  if (profile.answerLog.length > 60) {
-    profile.answerLog = profile.answerLog.slice(-60);
-  }
-
-  const bump = (bucket, key) => {
-    if (!bucket[key] || typeof bucket[key] !== "object") {
-      bucket[key] = { tries: 0, ok: 0, ind: 0, hint: 0, fail: 0, en: 0 };
-    }
-    const b = bucket[key];
-    b.tries = Number(b.tries || 0) + 1;
-    if (ok) {
-      b.ok = Number(b.ok || 0) + 1;
-      if (h < 2) b.ind = Number(b.ind || 0) + 1;
-      else b.hint = Number(b.hint || 0) + 1;
-    } else {
-      b.fail = Number(b.fail || 0) + 1;
-    }
-    if (l === "en") b.en = Number(b.en || 0) + 1;
-  };
-  if (!profile.topicStats || typeof profile.topicStats !== "object") profile.topicStats = {};
-  if (!profile.domainStats || typeof profile.domainStats !== "object") profile.domainStats = {};
-  bump(profile.topicStats, lm);
-  bump(profile.domainStats, dom);
 }
 
   if (isFullAiModeActive() && canCallAiNow) {

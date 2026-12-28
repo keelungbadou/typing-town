@@ -300,7 +300,14 @@ function buildStudentQaStats(p) {
     }
   }
 
-  const byKind = { cloze: { label: "克漏字", tries: 0, ok: 0, fail: 0, hint: 0 }, scenario: { label: "情境表達", tries: 0, ok: 0, fail: 0, hint: 0 }, ai: { label: "自由 AI 問答", tries: 0, ok: 0, fail: 0, hint: 0 } };
+  const byKind = {
+    cloze: { label: "克漏字", tries: 0, ok: 0, fail: 0, hint: 0 },
+    scenario: { label: "情境表達", tries: 0, ok: 0, fail: 0, hint: 0 },
+    arena: { label: "知識競技場", tries: 0, ok: 0, fail: 0, hint: 0 },
+    principal: { label: "校長巡堂抽考", tries: 0, ok: 0, fail: 0, hint: 0 },
+    exam: { label: "測驗模式", tries: 0, ok: 0, fail: 0, hint: 0 },
+    ai: { label: "自由 AI 問答", tries: 0, ok: 0, fail: 0, hint: 0 },
+  };
   const byLang = { zh: { label: "中文作答", tries: 0, ok: 0, fail: 0 }, en: { label: "英文作答", tries: 0, ok: 0, fail: 0 } };
   const toSample = (item) => {
     const dom = item.dom || resolveEduDomain(item.lm, item.l);
@@ -371,7 +378,14 @@ function buildStudentQaStats(p) {
 function buildClassQaStats(students) {
   const domainMap = {};
   const topicMap = {};
-  const byKind = { cloze: { label: "克漏字", tries: 0, ok: 0, fail: 0, hint: 0 }, scenario: { label: "情境表達", tries: 0, ok: 0, fail: 0, hint: 0 }, ai: { label: "自由 AI 問答", tries: 0, ok: 0, fail: 0, hint: 0 } };
+  const byKind = {
+    cloze: { label: "克漏字", tries: 0, ok: 0, fail: 0, hint: 0 },
+    scenario: { label: "情境表達", tries: 0, ok: 0, fail: 0, hint: 0 },
+    arena: { label: "知識競技場", tries: 0, ok: 0, fail: 0, hint: 0 },
+    principal: { label: "校長巡堂抽考", tries: 0, ok: 0, fail: 0, hint: 0 },
+    exam: { label: "測驗模式", tries: 0, ok: 0, fail: 0, hint: 0 },
+    ai: { label: "自由 AI 問答", tries: 0, ok: 0, fail: 0, hint: 0 },
+  };
   const byLang = { zh: { label: "中文作答", tries: 0, ok: 0, fail: 0 }, en: { label: "英文作答", tries: 0, ok: 0, fail: 0 } };
   const wrongSamples = [];
   const hintedSamples = [];

@@ -1024,7 +1024,7 @@ export default async function handler(req, res) {
             cleanLog.push({
               lm: String(item.lm || "townhall").slice(0, 24).replace(/[^a-z0-9_-]/gi, ""),
               dom: String(item.dom || "life").slice(0, 16).replace(/[^a-z0-9_-]/gi, ""),
-              k: item.k === "cloze" || item.k === "scenario" ? item.k : "ai",
+              k: ["cloze", "scenario", "arena", "principal", "exam", "ai"].includes(item.k) ? item.k : "ai",
               l: item.l === "en" ? "en" : "zh",
               q: String(item.q || "").slice(0, 120),
               a: String(item.a || "").slice(0, 120),

@@ -21,6 +21,7 @@ import {
 } from "./town_data.js";
 import { attachImeSafeInput } from "./typing_engine.js";
 import { clearDynamicRichTips, setDynamicRichTip } from "./rich_tooltip.js";
+import { appendEduAttemptToProfile } from "./edu_domains.js";
 
 function esc(s) {
   return String(s ?? "")
@@ -697,6 +698,24 @@ async function handleArenaSubmit() {
   _arenaSubmitting = true;
   try {
     const ok = isArenaAnswerCorrect(raw, _arenaQuestion.answer);
+    const subjKey = String(_arenaQuestion.subject || "math").toLowerCase();
+    const isEnSubj = subjKey === "en";
+    const domMap = { zh: "zh_lang", en: "en_lang", math: "math", science: "science", social: "social" };
+    if (p.role !== "guest") {
+      appendEduAttemptToProfile(p, {
+        landmarkKey: "arena",
+        domainKey: domMap[subjKey] || "life",
+        kind: "arena",
+        lang: isEnSubj ? "en" : "zh",
+        question: _arenaQuestion.question || "",
+        studentAns: raw,
+        refAns: _arenaQuestion.answer || "",
+        knowledge: _arenaQuestion.knowledge || "",
+        passed: ok,
+        hintLevel: _arenaShowHint ? 1 : 0,
+        feedback: ok ? "" : (_arenaQuestion.knowledge || ""),
+      });
+    }
     if (ok) {
       const rw = claimArenaQuizReward(p);
       let rewardMsg = `✨ 獲得 +${rw.xp} XP`;
@@ -729,6 +748,7 @@ async function handleArenaSubmit() {
         rewardMsg: "沒關係，看看下方解析再挑戰下一題！",
       };
       _setFeedbackCb?.("💪 差一點點！看解析學會後再來一題！", true);
+      if (p.role !== "guest") await _ctxRef.saveProfile(p).catch(() => {});
     }
     if (_isPlannerOpenCb()) _renderCb?.();
   } finally {

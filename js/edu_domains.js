@@ -26,12 +26,28 @@ export const LANDMARK_META = {
 export const KIND_LABELS = {
   cloze: "克漏字",
   scenario: "情境表達",
+  arena: "知識競技場",
+  principal: "校長巡堂抽考",
+  exam: "測驗模式",
   ai: "自由 AI 問答",
+};
+
+export const VALID_ATTEMPT_KINDS = new Set(["cloze", "scenario", "arena", "principal", "exam", "ai"]);
+
+const SUBJECT_DOMAIN_MAP = {
+  zh: "zh_lang",
+  en: "en_lang",
+  math: "math",
+  science: "science",
+  social: "social",
+  health: "health",
+  life: "life",
 };
 
 export function resolveEduDomain(landmarkKey, lang = "zh") {
   if (String(lang || "").toLowerCase() === "en") return "en_lang";
   const key = String(landmarkKey || "").trim().toLowerCase();
+  if (SUBJECT_DOMAIN_MAP[key]) return SUBJECT_DOMAIN_MAP[key];
   return LANDMARK_META[key]?.domain || "life";
 }
 
@@ -41,5 +57,70 @@ export function getDomainLabel(domainKey) {
 
 export function getLandmarkLabel(landmarkKey) {
   const key = String(landmarkKey || "").trim().toLowerCase();
+  if (key === "arena") return "知識競技場";
+  if (key === "principal") return "校長巡堂";
+  if (key === "exam") return "測驗模式";
+  if (SUBJECT_DOMAIN_MAP[key]) return EDU_DOMAINS[SUBJECT_DOMAIN_MAP[key]]?.label || key;
   return LANDMARK_META[key]?.label || key || "小鎮";
+}
+
+export function appendEduAttemptToProfile(profile, {
+  landmarkKey = "townhall",
+  domainKey = "",
+  kind = "ai",
+  lang = "zh",
+  question = "",
+  studentAns = "",
+  refAns = "",
+  knowledge = "",
+  passed = false,
+  hintLevel = 0,
+  feedback = "",
+} = {}) {
+  if (!profile || typeof profile !== "object") return;
+  const lm = String(landmarkKey || "townhall").trim().toLowerCase().replace(/[^a-z0-9_-]/gi, "").slice(0, 24) || "townhall";
+  const k = VALID_ATTEMPT_KINDS.has(kind) ? kind : "ai";
+  const l = lang === "en" ? "en" : "zh";
+  const dom = (domainKey && EDU_DOMAINS[domainKey]) ? domainKey : resolveEduDomain(lm, l);
+  const h = Math.max(0, Math.min(2, Math.floor(Number(hintLevel) || 0)));
+  const ok = passed ? 1 : 0;
+
+  if (!Array.isArray(profile.answerLog)) profile.answerLog = [];
+  profile.answerLog.push({
+    lm,
+    dom,
+    k,
+    l,
+    q: String(question || "").trim().slice(0, 120),
+    a: String(studentAns || "").trim().slice(0, 120),
+    r: String(refAns || "").trim().slice(0, 80),
+    tp: String(knowledge || "").trim().slice(0, 80),
+    ok,
+    h,
+    fb: String(feedback || "").trim().slice(0, 90),
+    ts: Date.now(),
+  });
+  if (profile.answerLog.length > 60) {
+    profile.answerLog = profile.answerLog.slice(-60);
+  }
+
+  const bump = (bucket, key) => {
+    if (!bucket[key] || typeof bucket[key] !== "object") {
+      bucket[key] = { tries: 0, ok: 0, ind: 0, hint: 0, fail: 0, en: 0 };
+    }
+    const b = bucket[key];
+    b.tries = Number(b.tries || 0) + 1;
+    if (ok) {
+      b.ok = Number(b.ok || 0) + 1;
+      if (h < 2) b.ind = Number(b.ind || 0) + 1;
+      else b.hint = Number(b.hint || 0) + 1;
+    } else {
+      b.fail = Number(b.fail || 0) + 1;
+    }
+    if (l === "en") b.en = Number(b.en || 0) + 1;
+  };
+  if (!profile.topicStats || typeof profile.topicStats !== "object") profile.topicStats = {};
+  if (!profile.domainStats || typeof profile.domainStats !== "object") profile.domainStats = {};
+  bump(profile.topicStats, lm);
+  bump(profile.domainStats, dom);
 }

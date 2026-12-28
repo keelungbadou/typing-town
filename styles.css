@@ -11559,3 +11559,190 @@ body.zhuyin-on.tt-body .tt-tp-dist-tri {
     padding: 10px 12px;
   }
 }
+
+/* === Student Locked Exam Mode Overlay === */
+.tt-exam-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  background: rgba(24, 20, 15, 0.82);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  box-sizing: border-box;
+}
+.tt-exam-overlay.hidden { display: none !important; }
+.tt-exam-card {
+  width: min(820px, 100%);
+  max-height: min(92dvh, 860px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: #fdf9f0;
+  border: 2.5px solid #bfa37a;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.36);
+  overflow: hidden;
+  color: #2c241b;
+}
+.tt-exam-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px 14px;
+  background: linear-gradient(135deg, #245c47 0%, #2f7559 100%);
+  color: #fffdf6;
+}
+.tt-exam-head.is-done {
+  background: linear-gradient(135deg, #1f6b4b 0%, #3d8b62 100%);
+}
+.tt-exam-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.2);
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.tt-exam-head h2 {
+  margin: 0;
+  font-size: 1.32rem;
+  line-height: 1.3;
+}
+.tt-exam-desc {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  opacity: 0.92;
+}
+.tt-exam-prog,
+.tt-exam-score-pill {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(255, 253, 246, 0.18);
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tt-exam-score-pill {
+  font-size: 1.35rem;
+  font-weight: 900;
+  background: #fff7dd;
+  color: #8f5808;
+}
+.tt-exam-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px 22px;
+  display: grid;
+  gap: 12px;
+}
+.tt-exam-q {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #fffdf8;
+  border: 1.5px solid rgba(154, 128, 96, 0.3);
+  display: grid;
+  gap: 9px;
+}
+.tt-exam-q.is-missing {
+  border-color: #d9483b;
+  background: #fff5f3;
+}
+.tt-exam-q.is-ok {
+  border-color: #2f855a;
+  background: #f1fbf5;
+}
+.tt-exam-q.is-wrong {
+  border-color: #c53030;
+  background: #fff5f5;
+}
+.tt-exam-q-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tt-exam-q-num { font-weight: 800; color: #245c47; font-size: 0.92rem; }
+.tt-exam-q-dom {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #efe6d5;
+  color: #5c4b34;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.tt-exam-q-text {
+  font-size: 1.06rem;
+  line-height: 1.65;
+  font-weight: 600;
+}
+.tt-exam-opts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tt-exam-opt {
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(154, 128, 96, 0.34);
+  background: #fbf7ee;
+  color: #352a1e;
+  font-size: 0.96rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.tt-exam-opt:hover { background: #f2ead8; border-color: #2f7559; }
+.tt-exam-opt.is-picked {
+  background: #246a50;
+  border-color: #1a4f3b;
+  color: #fffdf6;
+}
+.tt-exam-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(61, 122, 110, 0.45);
+  background: #fff;
+  font-size: 1rem;
+  color: #2c241b;
+}
+.tt-exam-ans-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 0.9rem;
+}
+.tt-exam-ref { color: #b91c1c; }
+.tt-exam-know {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(255, 251, 235, 0.95);
+  border: 1px solid rgba(217, 152, 46, 0.35);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #5c4620;
+}
+.tt-exam-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 22px;
+  background: #f3ecdd;
+  border-top: 1.5px solid rgba(154, 128, 96, 0.24);
+}
+.tt-exam-msg { font-size: 0.88rem; color: #4d4030; font-weight: 700; }
+.tt-exam-msg.is-err { color: #c53030; }
+.tt-exam-submit { padding: 10px 22px; font-size: 0.98rem; }
+@media (max-width: 640px) {
+  .tt-exam-opts { grid-template-columns: 1fr; }
+  .tt-exam-head { flex-direction: column; }
+}

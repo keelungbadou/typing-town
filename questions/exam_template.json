@@ -1,0 +1,47 @@
+{
+  "title": "四年級綜合隨堂小測驗（範例）",
+  "subject": "science",
+  "domain": "science",
+  "description": "請仔細閱讀每一題，全部作答完成並送出後即可進入紙雕小鎮自由遊玩！",
+  "targetType": "class",
+  "targetGrades": [4],
+  "targetClasses": ["401"],
+  "active": false,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "choice",
+      "domain": "science",
+      "q": "植物進行光合作用時，除了陽光和水，還需要吸收哪一種氣體？",
+      "options": ["氧氣", "二氧化碳", "氮氣", "氫氣"],
+      "answer": "二氧化碳",
+      "knowledge": "植物會吸收二氧化碳並釋放氧氣。"
+    },
+    {
+      "id": "q2",
+      "type": "choice",
+      "domain": "math",
+      "q": "一個長方形長 12 公分、寬 5 公分，請問它的周長是多少公分？",
+      "options": ["17 公分", "34 公分", "60 公分", "24 公分"],
+      "answer": "34 公分",
+      "knowledge": "長方形周長 =（長 + 寬）× 2 =（12 + 5）× 2 = 34 公分。"
+    },
+    {
+      "id": "q3",
+      "type": "short",
+      "domain": "zh_lang",
+      "q": "「小鳥在枝頭快樂地唱歌」運用了哪一種修辭法？（請填兩字）",
+      "answer": "擬人",
+      "knowledge": "把動物當作人一樣賦予人類的動作或情感，就是「擬人」修辭。"
+    },
+    {
+      "id": "q4",
+      "type": "choice",
+      "domain": "en_lang",
+      "q": "填空：\"She ____ a cute cat.\"（請選擇正確的動詞）",
+      "options": ["have", "has", "is", "are"],
+      "answer": "has",
+      "knowledge": "第三人稱單數主詞 She 搭配動詞 has。"
+    }
+  ]
+}

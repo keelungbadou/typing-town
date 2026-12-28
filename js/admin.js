@@ -158,11 +158,17 @@ function switchTab(tab, opts = {}) {
   $("adminPaneTeachers")?.classList.toggle("hidden", tab !== "teachers");
   $("adminPaneReports")?.classList.toggle("hidden", tab !== "reports");
   $("adminPaneTheater")?.classList.toggle("hidden", tab !== "theater");
+  $("adminPaneExam")?.classList.toggle("hidden", tab !== "exam");
   $("adminPaneSettings")?.classList.toggle("hidden", tab !== "settings");
   if (tab === "theater") {
     import("./admin_theater.js")
       .then((m) => { if (currentTab === "theater") m.mountAdminTheaterPane($("adminPaneTheater"), toast); })
       .catch(() => { if (currentTab === "theater") toast("⚠️ 載入劇場管理模組失敗"); });
+  }
+  if (tab === "exam") {
+    import("./admin_exam.js")
+      .then((m) => { if (currentTab === "exam") m.mountAdminExamPane($("adminPaneExam"), toast); })
+      .catch(() => { if (currentTab === "exam") toast("⚠️ 載入測驗模式模組失敗"); });
   }
   if (tab === "mail" && backendOnline && !opts.skipLoad) loadMail();
   if (tab === "teachers") renderTeachersPane();
