@@ -2951,6 +2951,7 @@ body.zhuyin-on .tt-mail-card-body {
 .tt-bag-tag.is-sell { background: #fff4d8; color: #8c5a12; }
 .tt-bag-tag.is-seed { background: #e8f0f9; color: #2c527a; }
 .tt-bag-tag.is-buff { background: #f3e8ff; color: #5b308e; }
+.tt-bag-tag.is-secret { background: #1e293b; color: #fde047; }
 .tt-bag-slot.is-empty {
   background: rgba(244, 238, 226, 0.55);
   border: 1.5px dashed rgba(124, 108, 92, 0.3);

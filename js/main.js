@@ -1221,6 +1221,53 @@ const ALIEN_GUIDE_LIGHT_SEC = 90;
 const UFOTUBE_PREMIUM_BASE_FEE = 120;
 const UFOTUBE_PREMIUM_MIN_FEE = 48;
 const UFOTUBE_PREMIUM_HAGGLE_MAX = 3;
+const ADBLOCK_ITEM_ID = "adblock_shield";
+const ADBLOCK_PRICE = 35;
+
+function isAdBlockTriggerText(rawVal) {
+  const s = String(rawVal || "").trim().toLowerCase().replace(/\s+/g, "");
+  return s === "adblock" || s === "擋廣告" || s === "廣告攔截器" || s === "去廣告外掛";
+}
+function hasAdBlockItem(p = profile) {
+  return Number(p?.inventory?.[ADBLOCK_ITEM_ID] || 0) > 0;
+}
+function isAlienAdBlocked(p = profile) {
+  return Boolean(p?.ufoTubePremium || hasAdBlockItem(p));
+}
+async function tryBuyHiddenAdBlock(source = "shop") {
+  if (!profile || visitingPlayer) return { handled: false };
+  const isAdmin = profile.role === "admin";
+  if (hasAdBlockItem(profile)) {
+    return {
+      handled: true,
+      ok: true,
+      msg: "🛡️ 你已經擁有隱藏道具「AdBlock」啦！夜間外星廣告永久封鎖中，不用重複購買。",
+    };
+  }
+  const price = isAdmin ? 0 : ADBLOCK_PRICE;
+  if (!isAdmin && (profile.coins || 0) < price) {
+    return {
+      handled: true,
+      ok: false,
+      msg: `🛡️ 發現隱藏道具「AdBlock」！但金幣不夠（需要 ${price} 🪙，目前 ${profile.coins || 0} 🪙）！`,
+    };
+  }
+  if (!profile.inventory || typeof profile.inventory !== "object") profile.inventory = {};
+  if (!isAdmin) profile.coins -= price;
+  profile.inventory[ADBLOCK_ITEM_ID] = 1;
+  await saveProfile(profile);
+  renderHud();
+  plaza?.setAlienAdHidden?.(true);
+  const msg = source === "haggle"
+    ? (isAdmin
+      ? "😱 竟然喊出禁語 AdBlock！外星廣告部直接當機，管理員免費獲得隱藏盾牌 🛡️ AdBlock，夜間廣告已永久封鎖！"
+      : `😱 竟然喊出禁語 AdBlock！外星廣告部直接當機——已用神秘價 ${price} 🪙 入手隱藏道具 🛡️ AdBlock，夜間廣告永久封鎖！`)
+    : (isAdmin
+      ? "🕵️ 發現隱藏道具！管理員免費獲得 🛡️ AdBlock，夜間外星廣告已永久封鎖（已收入背包）！"
+      : `🕵️ 發現隱藏道具！以 ${price} 🪙 購得 🛡️ AdBlock，夜間外星廣告已永久封鎖（已收入背包）！`);
+  showToast(msg, 5200);
+  return { handled: true, ok: true, msg };
+}
 const UFOTUBE_HAGGLE_LINES = [
   "廣告太亮會閃瞎小學生",
   "拜託外星老闆算便宜點",
@@ -1969,15 +2016,30 @@ function syncGuideDealUi() {
   const hintEl = $("guideHaggleHint");
 
   if (isPremiumTab) {
+    const adBlocked = isAlienAdBlocked(profile);
+    const hasShield = hasAdBlockItem(profile);
     if (titleEl) titleEl.textContent = "📺 訂閱 UfoTube Premium 去廣告";
     if (subEl) {
       subEl.classList.remove("hidden");
-      subEl.textContent = "一次訂閱永久隱藏夜間中央大道的巨幅外星跑馬燈廣告（照路服務仍可隨時呼叫）。";
+      subEl.textContent = "一次訂閱永久隱藏夜間外星跑馬燈廣告（聽說懂門道的鎮民都在找神秘小盾牌…）。";
     }
-    if (hasPremium) {
-      if (badgeEl) badgeEl.textContent = "已訂閱 ✅";
-      activeBox?.classList.remove("hidden");
-      cancelBtn?.classList.toggle("hidden", !isAdmin);
+    if (adBlocked) {
+      if (badgeEl) badgeEl.textContent = hasShield && !hasPremium ? "AdBlock 啟用中 🛡️" : "已訂閱 ✅";
+      if (activeBox) {
+        const msgSpan = activeBox.querySelector("span");
+        if (msgSpan) {
+          msgSpan.innerHTML = hasPremium && hasShield
+            ? "✅ 已同時擁有 <b>UfoTube Premium</b> 與隱藏道具 <b>🛡️ AdBlock</b>！夜間零廣告保護中。"
+            : hasShield
+              ? "🛡️ 已啟用隱藏道具 <b>AdBlock</b>！夜間中央大道不會再出現外星跑馬燈廣告。"
+              : "✅ 已訂閱 <b>UfoTube Premium</b>！夜間中央大道不會再出現外星跑馬燈廣告。";
+        }
+        activeBox.classList.remove("hidden");
+      }
+      if (cancelBtn) {
+        cancelBtn.textContent = hasShield ? "取消訂閱／移除 AdBlock（管理員測試）" : "取消訂閱（管理員測試）";
+        cancelBtn.classList.toggle("hidden", !isAdmin);
+      }
       haggleBox?.classList.add("hidden");
       confirmBtn?.classList.add("hidden");
       return;
@@ -2042,7 +2104,7 @@ function setGuideDealMode(mode = "guide") {
   if ($("guideDealFeedback")) {
     $("guideDealFeedback").classList.remove("is-err");
     $("guideDealFeedback").textContent = guideDealMode === "premium"
-      ? (profile?.ufoTubePremium
+      ? (isAlienAdBlocked(profile)
         ? "你已享有零廣告的夜間大道體驗！"
         : "💡 覺得招牌太亮？試著打字殺價，最低只要 48 🪙 永久去廣告！")
       : "💡 不想殺價也可以直接點下方成交開燈，或先試著打字殺價省金幣！";
@@ -2072,12 +2134,24 @@ function openAlienGuideDealDock(mode = "guide") {
   setGuideDealMode(mode === "premium" ? "premium" : "guide");
 }
 
-function handleGuideHaggleSubmit(rawVal) {
+async function handleGuideHaggleSubmit(rawVal) {
   if (!guideDealOpen) return;
   const val = String(rawVal || "").trim();
   if (!val) return;
+  if (isAdBlockTriggerText(val)) {
+    const abRes = await tryBuyHiddenAdBlock("haggle");
+    if (abRes.handled) {
+      if ($("guideHaggleInput")) $("guideHaggleInput").value = "";
+      if ($("guideDealFeedback")) {
+        $("guideDealFeedback").textContent = abRes.msg;
+        $("guideDealFeedback").classList.toggle("is-err", !abRes.ok);
+      }
+      syncGuideDealUi();
+      return;
+    }
+  }
   if (guideDealMode === "premium") {
-    if (profile?.ufoTubePremium || premiumHaggleLeft <= 0) return;
+    if (isAlienAdBlocked(profile) || premiumHaggleLeft <= 0) return;
     if (normalizeText(val, { loose: true, lang: "zh" }) !== normalizeText(premiumHagglePhrase, { loose: true, lang: "zh" })) {
       if ($("guideDealFeedback")) {
         $("guideDealFeedback").textContent = `殺價話術要打對喔！請打「${premiumHagglePhrase}」`;
@@ -2121,7 +2195,7 @@ async function handleHireAlienGuideLight() {
   if (!profile || !plaza?.activateAlienGuideLight || visitingPlayer) return;
   const isAdmin = profile.role === "admin";
   if (guideDealMode === "premium") {
-    if (profile.ufoTubePremium) return;
+    if (isAlienAdBlocked(profile)) return;
     const finalFee = isAdmin ? 0 : premiumDealPrice;
     if (!isAdmin && (profile.coins || 0) < finalFee) {
       if ($("guideDealFeedback")) {
@@ -2175,14 +2249,17 @@ async function handleHireAlienGuideLight() {
 async function handleAdminCancelPremium() {
   if (!profile || profile.role !== "admin") return;
   profile.ufoTubePremium = false;
+  if (profile.inventory && profile.inventory[ADBLOCK_ITEM_ID]) {
+    delete profile.inventory[ADBLOCK_ITEM_ID];
+  }
   await saveProfile(profile);
   plaza?.setAlienAdHidden?.(false);
   syncGuideDealUi();
   if ($("guideDealFeedback")) {
-    $("guideDealFeedback").textContent = "已取消 UfoTube Premium（管理員測試），夜間廣告看板已重新顯示！";
+    $("guideDealFeedback").textContent = "已取消 UfoTube Premium 並移除 AdBlock（管理員測試），夜間廣告看板已重新顯示！";
     $("guideDealFeedback").classList.remove("is-err");
   }
-  showToast("📺 已取消 UfoTube Premium，夜間外星廣告看板已恢復顯示！", 3500);
+  showToast("📺 已恢復夜間外星廣告看板（管理員測試）！", 3500);
 }
 
 function handleDailyCheckIn() {
@@ -2504,7 +2581,7 @@ function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
       farmMarkerEl?.classList.add("hidden");
       rentMarkerEl?.classList.add("hidden");
     }
-    plaza?.setAlienAdHidden?.(Boolean(profile?.ufoTubePremium));
+    plaza?.setAlienAdHidden?.(isAlienAdBlocked(profile));
   syncNightLampBanner(plaza?.getNightVisionState?.());
     updateProximity();
     return true;
@@ -2682,7 +2759,7 @@ async function mountTown(visitTown = null) {
     controlsRoot: document.body,
     playerUid: isVisiting ? visitTown.uid : profile.uid,
     readOnly: isVisiting,
-    hideAlienAdBillboard: Boolean(profile?.ufoTubePremium),
+    hideAlienAdBillboard: isAlienAdBlocked(profile),
     keepOnlyCoreBuildings: keepOnlyCore,
     hideRentBuildingsInEditor: false,
     onOpenTownPlanner: isVisiting ? null : (tab = "overview") => openPlannerGuarded(tab || "overview"),
@@ -5191,6 +5268,16 @@ async function handleDecorTypingSubmit(rawValue) {
   const val = String(rawValue || "").trim();
   if (!val) return;
   const fb = $("decorFeedback");
+  if (isAdBlockTriggerText(val)) {
+    const abRes = await tryBuyHiddenAdBlock("decor");
+    if (abRes.handled) {
+      $("decorTypingInput").value = "";
+      fb.textContent = abRes.msg;
+      fb.classList.toggle("is-err", !abRes.ok);
+      openDecorModal("");
+      return;
+    }
+  }
   const item = DECOR_SHOP_ITEMS.find((d) => d.nameZh === val);
   if (!item) {
     fb.textContent = "找不到這個物件，請打出完整名稱！";
@@ -6410,13 +6497,15 @@ function openBagModal(typed = "") {
     } else {
       const it = entry.item;
       const isMatch = norm && (it.nameZh.toLowerCase().startsWith(norm) || it.nameEn.toLowerCase().startsWith(norm));
-      const tagHtml = it.isSeed
-        ? `<span class="tt-bag-tag is-seed">農田種植</span>`
-        : it.sellPrice
-          ? `<span class="tt-bag-tag is-sell">可賣 ${it.sellPrice}🪙</span>`
-          : (it.effect?.xpBuffRounds || it.effect?.coinBuffRounds)
-            ? `<span class="tt-bag-tag is-buff">加成道具</span>`
-            : `<span class="tt-bag-tag is-food">補充能量</span>`;
+      const tagHtml = it.isHidden
+        ? `<span class="tt-bag-tag is-secret">隱藏道具</span>`
+        : it.isSeed
+          ? `<span class="tt-bag-tag is-seed">農田種植</span>`
+          : it.sellPrice
+            ? `<span class="tt-bag-tag is-sell">可賣 ${it.sellPrice}🪙</span>`
+            : (it.effect?.xpBuffRounds || it.effect?.coinBuffRounds)
+              ? `<span class="tt-bag-tag is-buff">加成道具</span>`
+              : `<span class="tt-bag-tag is-food">補充能量</span>`;
       slotsHtml.push(`
         <div class="tt-bag-slot${isMatch ? " is-match" : ""}">
           <span class="tt-bag-qty">×${entry.qty}</span>
@@ -6446,6 +6535,18 @@ async function handleBagTypingSubmit(rawValue) {
   const val = String(rawValue || "").trim();
   if (!val) return;
   const fb = $("bagFeedback");
+
+  if (isAdBlockTriggerText(val)) {
+    const abRes = await tryBuyHiddenAdBlock("bag");
+    if (abRes.handled) {
+      $("bagTypingInput").value = "";
+      fb.textContent = abRes.msg;
+      fb.classList.toggle("is-err", !abRes.ok);
+      fb.dataset.keep = "1";
+      openBagModal("");
+      return;
+    }
+  }
 
   // 打字換料模式（免金幣以物易物：交出原料 > 換取原料）
   if (bagActionMode === "swap") {
@@ -6549,7 +6650,13 @@ async function handleBagTypingSubmit(rawValue) {
     fb.dataset.keep = "1";
     return;
   }
-  // Guard 1: Cannot consume seeds from bag!
+  // Guard 1: Cannot consume seeds or passive AdBlock from bag!
+  if (item.isAdBlock) {
+    fb.textContent = "🛡️ 隱藏道具「AdBlock」已在背景自動運作中，夜間外星廣告永久封鎖！";
+    fb.classList.remove("is-err");
+    fb.dataset.keep = "1";
+    return;
+  }
   if (item.isSeed) {
     fb.textContent = `🌱 走到空農地旁按 Enter 就能直接把「${item.nameZh}」種進土裡喔！`;
     fb.classList.add("is-err");
@@ -7609,7 +7716,7 @@ async function enterTownWithProfile(p) {
   $("topHud").classList.remove("hidden");
   $("moveHintPill").classList.remove("hidden");
   syncTouchControls();
-  plaza?.setAlienAdHidden?.(Boolean(profile?.ufoTubePremium));
+  plaza?.setAlienAdHidden?.(isAlienAdBlocked(profile));
   syncNightLampBanner(plaza?.getNightVisionState?.());
   if (refundInfo) {
     showToast(`🏠 營業建築每種限蓋 1 間，已拆除多餘的 ${refundInfo.removedCount} 棟（${refundInfo.names.join("、")}）並退還 ${refundInfo.refundCoins} 🪙！`, 5200);

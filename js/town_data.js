@@ -694,9 +694,23 @@ export const GODZILLA_CHANTS_EN = [];
 export const WATER_SAFETY_CHANTS = [];
 export const WATER_SAFETY_CHANTS_EN = [];
 
+export const HIDDEN_ITEMS = [
+  {
+    id: "adblock_shield",
+    nameZh: "AdBlock",
+    nameEn: "AdBlock",
+    price: 35,
+    emoji: "🛡️",
+    isHidden: true,
+    isAdBlock: true,
+    descZh: "永久封鎖夜間外星廣告",
+  },
+];
+
 export const ALL_SHOP_ITEMS = [
   ...TOWN_LANDMARKS.flatMap((l) => l.shopItems || []),
   ...CROP_ITEMS,
+  ...HIDDEN_ITEMS,
 ];
 
 // 自己蓋的建築採「打字推進營業進度＋每日每棟遞減收益」（比照種田模式，避免躺賺與狂刷金幣）
