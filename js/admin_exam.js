@@ -198,6 +198,10 @@ function renderShell() {
 
 function render() {
   if (!_container) return;
+  if (_state.view === "ai_typing") {
+    renderAiTypingView();
+    return;
+  }
   if (_state.view === "create") {
     renderCreateView();
     return;
@@ -207,6 +211,229 @@ function render() {
     return;
   }
   renderListView();
+}
+
+function renderAiTypingView() {
+  const isAdmin = _state.staffRole === "admin";
+  const classes = _state.availableClasses || [];
+  let genQuestions = [];
+
+  _container.innerHTML = `
+    <div class="card">
+      <div class="card-header" style="flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 class="hand-title" style="font-size:1.12rem;">⌨️ AI 快速建立打字測驗（免 JSON）</h2>
+          <p class="muted" style="font-size:0.82rem; margin-top:2px;">選好語言、年段、題數與時間，後端 AI 會直接生出打字題目，確認或微調後一鍵發佈給學生！</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="btnExamBackList">← 返回清單</button>
+      </div>
+
+      <div class="adm-form" style="max-width:none; margin-top:10px; display:grid; gap:12px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+          <div>
+            <label for="aiTypLang">1. 打字語言</label>
+            <select id="aiTypLang" class="adm-select">
+              <option value="zh">🇹🇼 中文打字</option>
+              <option value="en">🇺🇸 英文打字</option>
+              <option value="both">🌐 中英混合交替</option>
+            </select>
+          </div>
+          <div>
+            <label for="aiTypGrade">2. 適性年段</label>
+            <select id="aiTypGrade" class="adm-select">
+              <option value="3" selected>3 年級</option>
+              <option value="4">4 年級</option>
+              <option value="5">5 年級</option>
+              <option value="6">6 年級</option>
+            </select>
+          </div>
+          <div>
+            <label for="aiTypCount">3. 題數</label>
+            <input type="number" id="aiTypCount" class="adm-input" min="1" max="10" value="3" />
+          </div>
+          <div>
+            <label for="aiTypLen">4. 句子長度</label>
+            <select id="aiTypLen" class="adm-select">
+              <option value="short">短句（入門）</option>
+              <option value="medium" selected>中句（標準）</option>
+              <option value="long">長句（進階）</option>
+            </select>
+          </div>
+          <div>
+            <label for="aiTypMinAcc">5. 過關正確率（%）</label>
+            <input type="number" id="aiTypMinAcc" class="adm-input" min="50" max="100" value="85" />
+          </div>
+          <div>
+            <label for="aiTypTime">6. 作答限時（分鐘，0=不限時）</label>
+            <input type="number" id="aiTypTime" class="adm-input" min="0" max="120" value="5" />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+          <div>
+            <label for="aiTypTopic">主題關鍵字（選填，留空由 AI 自由發揮）</label>
+            <input type="text" id="aiTypTopic" class="adm-input" placeholder="例：基隆海科館、交通安全、春季賞櫻…" />
+          </div>
+          <div>
+            <label for="aiTypTitle">測驗名稱</label>
+            <input type="text" id="aiTypTitle" class="adm-input" placeholder="例：304 班中文打字小測驗" />
+          </div>
+          <div>
+            <label for="aiTypTargetType">套用對象</label>
+            <select id="aiTypTargetType" class="adm-select">
+              <option value="class" selected>依指定班級</option>
+              ${isAdmin ? `<option value="grade">依年段（3–6 年級）</option><option value="all">全校所有學生</option>` : ""}
+            </select>
+          </div>
+        </div>
+
+        <div id="aiTypGradesBox" class="hidden" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <strong style="font-size:0.88rem;">勾選年段：</strong>
+          ${[3, 4, 5, 6].map((g) => `<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:#fff;"><input type="checkbox" data-ai-grade="${g}" ${g === 3 ? "checked" : ""} /> ${g} 年級</label>`).join("")}
+        </div>
+
+        <div id="aiTypClassesBox" style="display:grid; gap:6px;">
+          <strong style="font-size:0.88rem;">勾選班級（或手動輸入逗號分隔）：</strong>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            ${classes.map((c) => `<label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;padding:3px 9px;border:1px solid var(--border);border-radius:999px;background:#fff;"><input type="checkbox" data-ai-cls="${esc(c)}" /> ${esc(c)}</label>`).join("") || `<span class="muted" style="font-size:0.82rem;">尚無學生班級資料，請於下方手動輸入</span>`}
+          </div>
+          <input type="text" id="aiTypClassesExtra" class="adm-input" placeholder="也可手動輸入班級代碼，逗號分隔（例：304,305）" />
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-primary" id="btnAiTypGenerate">✨ 由後端 AI 產生題目</button>
+          <span id="aiTypGenStatus" class="muted" style="font-size:0.84rem;"></span>
+        </div>
+
+        <div id="aiTypPreviewWrap" class="hidden adm-r-card" style="display:grid; gap:8px;"></div>
+
+        <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-weight:700;">
+          <input type="checkbox" id="aiTypActiveNow" style="width:16px; height:16px;" checked />
+          <span>儲存後立即開啟測驗（符合對象的學生登入後立即開始作答）</span>
+        </label>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" id="btnAiTypCancel">取消</button>
+          <button type="button" class="btn btn-primary" id="btnAiTypSave" disabled>✅ 確認建立打字測驗</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const syncTargetVis = () => {
+    const t = _container.querySelector("#aiTypTargetType")?.value || "class";
+    _container.querySelector("#aiTypGradesBox")?.classList.toggle("hidden", t !== "grade");
+    _container.querySelector("#aiTypClassesBox")?.classList.toggle("hidden", t !== "class");
+  };
+  _container.querySelector("#aiTypTargetType")?.addEventListener("change", syncTargetVis);
+  syncTargetVis();
+
+  const renderPreview = (provider) => {
+    const wrap = _container.querySelector("#aiTypPreviewWrap");
+    if (!wrap) return;
+    wrap.classList.remove("hidden");
+    const srcLbl = provider === "local" ? "內建備援句庫" : `AI 生成（${provider}）`;
+    wrap.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <h4>👀 已產生 ${genQuestions.length} 題（來源：${esc(srcLbl)}，可直接修改句子）</h4>
+      </div>
+      <div style="display:grid; gap:8px;">
+        ${genQuestions.map((q, i) => `
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <span class="badge">${q.type === "typing_en" ? "英打" : "中打"} #${i + 1}</span>
+            <input type="text" class="adm-input" style="flex:1; min-width:220px;" data-ai-edit-idx="${i}" value="${esc(q.sentence)}" />
+          </div>
+        `).join("")}
+      </div>
+    `;
+    wrap.querySelectorAll("[data-ai-edit-idx]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const idx = Number(inp.getAttribute("data-ai-edit-idx"));
+        if (genQuestions[idx]) {
+          genQuestions[idx].sentence = inp.value;
+          genQuestions[idx].answer = inp.value;
+        }
+      });
+    });
+    const saveBtn = _container.querySelector("#btnAiTypSave");
+    if (saveBtn) saveBtn.disabled = genQuestions.length === 0;
+  };
+
+  _container.querySelector("#btnAiTypGenerate")?.addEventListener("click", async () => {
+    if (_state.busy) return;
+    const btn = _container.querySelector("#btnAiTypGenerate");
+    const st = _container.querySelector("#aiTypGenStatus");
+    const langMode = _container.querySelector("#aiTypLang")?.value || "zh";
+    const grade = Number(_container.querySelector("#aiTypGrade")?.value) || 3;
+    const count = Math.max(1, Math.min(10, Number(_container.querySelector("#aiTypCount")?.value) || 3));
+    const lengthMode = _container.querySelector("#aiTypLen")?.value || "medium";
+    const minAcc = Math.max(50, Math.min(100, Number(_container.querySelector("#aiTypMinAcc")?.value) || 85));
+    const topic = String(_container.querySelector("#aiTypTopic")?.value || "").trim();
+    _state.busy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ AI 出題中…"; }
+    if (st) st.textContent = "正在呼叫後端 AI 產生符合年段的句子…";
+    try {
+      const res = await apiPost({ action: "generate_typing", langMode, grade, count, lengthMode, minAcc, topic });
+      genQuestions = Array.isArray(res.questions) ? res.questions : [];
+      const titleInp = _container.querySelector("#aiTypTitle");
+      if (titleInp && !titleInp.value.trim()) {
+        const langZh = langMode === "en" ? "英文打字" : (langMode === "both" ? "中英文打字" : "中文打字");
+        titleInp.value = `${grade} 年級${langZh}測驗${topic ? `（${topic}）` : ""}`;
+      }
+      if (st) st.textContent = `✅ 已產生 ${genQuestions.length} 題，可直接修改句子或按「重新產生」`;
+      renderPreview(res.provider || "ai");
+    } catch (err) {
+      if (st) st.textContent = `⚠️ 生成失敗：${err.message}`;
+      _toast(`⚠️ AI 生成失敗：${err.message}`);
+    } finally {
+      _state.busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = "🔄 重新由 AI 產生題目"; }
+    }
+  });
+
+  const goBack = () => { _state.view = "list"; render(); };
+  _container.querySelector("#btnExamBackList")?.addEventListener("click", goBack);
+  _container.querySelector("#btnAiTypCancel")?.addEventListener("click", goBack);
+
+  _container.querySelector("#btnAiTypSave")?.addEventListener("click", async () => {
+    if (_state.busy || !genQuestions.length) return;
+    const targetType = _container.querySelector("#aiTypTargetType")?.value || "class";
+    const targetGrades = [..._container.querySelectorAll("[data-ai-grade]:checked")].map((c) => Number(c.getAttribute("data-ai-grade")));
+    const checkedCls = [..._container.querySelectorAll("[data-ai-cls]:checked")].map((c) => c.getAttribute("data-ai-cls"));
+    const extraCls = String(_container.querySelector("#aiTypClassesExtra")?.value || "").split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
+    const targetClasses = [...new Set([...checkedCls, ...extraCls])];
+    const langMode = _container.querySelector("#aiTypLang")?.value || "zh";
+    const grade = Number(_container.querySelector("#aiTypGrade")?.value) || 3;
+    const timeLimitMin = Math.max(0, Math.min(120, Math.round(Number(_container.querySelector("#aiTypTime")?.value) || 0)));
+    const title = String(_container.querySelector("#aiTypTitle")?.value || `${grade} 年級打字測驗`).trim();
+    const cleaned = genQuestions.filter((q) => String(q.sentence || "").trim());
+    if (!cleaned.length) { _toast("⚠️ 至少要保留 1 句非空白題目"); return; }
+    _state.busy = true;
+    try {
+      await apiPost({
+        action: "save",
+        exam: {
+          title,
+          subject: langMode === "en" ? "en" : "zh",
+          domain: langMode === "en" ? "en_lang" : "zh_lang",
+          description: "請在時間內照著題目文字親手輸入（禁止複製貼上），交卷後即可進入小鎮自由遊玩！",
+          targetType,
+          targetGrades,
+          targetClasses,
+          timeLimitMin,
+          active: Boolean(_container.querySelector("#aiTypActiveNow")?.checked),
+          questions: cleaned,
+        },
+      });
+      _toast("✅ 打字測驗已建立完成！");
+      _state.view = "list";
+      await loadExamList();
+    } catch (err) {
+      _toast(`⚠️ 建立失敗：${err.message}`);
+    } finally {
+      _state.busy = false;
+    }
+  });
 }
 
 function renderListView() {
@@ -221,9 +448,10 @@ function renderListView() {
           <p class="muted" style="font-size:0.84rem; margin-top:4px;">支援 <b>選擇、是非、填空、問答、中打測驗、英打測驗</b> 與 <b>作答限時</b>。開啟後符合年段／班級的學生登入時只會看到測驗畫面，送出才能進入小鎮。</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-outline btn-sm" id="btnExamDownloadTpl">⬇ 下載試題範本 JSON</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnExamOpenAiTyping">⌨️ AI 打字測驗（免 JSON）</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnExamDownloadTpl">⬇ 下載 JSON 範本</button>
           <button type="button" class="btn btn-outline btn-sm" id="btnExamCopyPrompt">📋 複製 AI 出題指令</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btnExamOpenCreate">＋ 匯入／新增測驗</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnExamOpenCreate">＋ 匯入 JSON 測驗</button>
         </div>
       </div>
 
@@ -273,6 +501,11 @@ function renderListView() {
 
   _container.querySelector("#btnExamDownloadTpl")?.addEventListener("click", downloadTemplateJson);
   _container.querySelector("#btnExamCopyPrompt")?.addEventListener("click", copyAiPrompt);
+  _container.querySelector("#btnExamOpenAiTyping")?.addEventListener("click", () => {
+    _state.parsedDraft = null;
+    _state.view = "ai_typing";
+    render();
+  });
   _container.querySelector("#btnExamOpenCreate")?.addEventListener("click", () => {
     _state.parsedDraft = null;
     _state.view = "create";

@@ -555,6 +555,140 @@ export default async function handler(req, res) {
       return res.status(staff?.status || 401).json({ ok: false, error: staff?.error || "需要教師或管理員權限" });
     }
 
+    if (action === "generate_typing") {
+      const langMode = ["zh", "en", "both"].includes(body.langMode) ? body.langMode : "zh";
+      const grade = [3, 4, 5, 6].includes(Number(body.grade)) ? Number(body.grade) : 3;
+      const count = Math.max(1, Math.min(10, Math.round(Number(body.count) || 3)));
+      const lengthMode = ["short", "medium", "long"].includes(body.lengthMode) ? body.lengthMode : "medium";
+      const topic = String(body.topic || "").trim().slice(0, 40);
+      const minAcc = Math.max(50, Math.min(100, Math.round(Number(body.minAcc) || 85)));
+
+      const zhLenHint = lengthMode === "short" ? "10到16字" : (lengthMode === "long" ? "26到38字" : "16到26字");
+      const enLenHint = lengthMode === "short" ? "5到8個英文單字" : (lengthMode === "long" ? "12到18個英文單字" : "8到13個英文單字");
+      const langDesc = langMode === "en"
+        ? `全部 ${count} 題皆為英文句子（type: "typing_en"，每句約 ${enLenHint}）`
+        : (langMode === "both"
+          ? `共 ${count} 題，中英文交替（中文題 type: "typing_zh" 約 ${zhLenHint}；英文題 type: "typing_en" 約 ${enLenHint}）`
+          : `全部 ${count} 題皆為繁體中文句子（type: "typing_zh"，每句約 ${zhLenHint}）`);
+
+      const systemPrompt = `你是台灣國小教師出題助手，請只輸出合法 JSON 陣列（不要任何 markdown 或多餘文字）。
+每個元素格式為：
+{"type":"typing_zh","q":"中文打字測驗：請照著下方句子正確輸入。","sentence":"句子內容","knowledge":"一句簡短打字或詞彙小提醒"}
+或
+{"type":"typing_en","q":"英文打字測驗：請照著下方英文句子正確輸入。","sentence":"English sentence.","knowledge":"一句簡短中文句意翻譯"}
+規則：
+1. 中文必須使用台灣繁體中文，語氣正向活潑、適合國小 ${grade} 年級閱讀，避免罕見生字與多餘特殊符號。
+2. 英文必須文法正確、自然常用、適合國小 ${grade} 年級程度，句尾加句點。
+3. 每句主題不重複、長度一致。`;
+      const userPrompt = `請產生 ${langDesc}。${topic ? `主題請圍繞「${topic}」。` : "主題可涵蓋校園生活、自然生態、閱讀、禮儀或旅遊。"}`;
+
+      let generated = null;
+      let provider = "local";
+      const agnesKeys = [...new Set(String(process.env.AGNES_API_KEYS || "").split(/[\s,]+/).map((s) => s.trim()).filter((s) => s.startsWith("sk-")))];
+      const geminiKeys = [...new Set(`${process.env.GEMINI_API_KEYS || ""} ${process.env.GEMINI_API_KEY || ""}`.split(/[\s,]+/).map((s) => s.trim()).filter((s) => s.startsWith("AQ.") || s.startsWith("AIza")))];
+      const pools = [];
+      if (agnesKeys.length) pools.push({ name: "agnes", endpoint: "https://apihub.agnes-ai.com/v1/chat/completions", model: "agnes-3.0-flash", keys: agnesKeys, timeoutMs: 14000 });
+      if (geminiKeys.length) pools.push({ name: "gemini", endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: process.env.GEMINI_MODEL || "gemini-flash-lite-latest", keys: geminiKeys, timeoutMs: 15000 });
+
+      for (const pool of pools) {
+        if (generated?.length) break;
+        for (let i = 0; i < Math.min(2, pool.keys.length); i++) {
+          const key = pool.keys[i];
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), pool.timeoutMs);
+          try {
+            const resp = await fetch(pool.endpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+              body: JSON.stringify({
+                model: pool.model,
+                messages: [
+                  { role: "system", content: systemPrompt },
+                  { role: "user", content: userPrompt },
+                ],
+                temperature: 0.7,
+                max_tokens: 1400,
+              }),
+              signal: ctrl.signal,
+            });
+            if (!resp.ok) continue;
+            const json = await resp.json();
+            const rawText = String(json?.choices?.[0]?.message?.content || "").trim();
+            const fenced = rawText.match(/```(?:json)?\s*([\s\S]*?)```/i);
+            const cand = (fenced ? fenced[1] : rawText).trim();
+            const sIdx = cand.indexOf("[");
+            const eIdx = cand.lastIndexOf("]");
+            if (sIdx === -1 || eIdx <= sIdx) continue;
+            const arr = JSON.parse(cand.slice(sIdx, eIdx + 1));
+            if (Array.isArray(arr) && arr.length) {
+              generated = arr.slice(0, count);
+              provider = pool.name;
+              break;
+            }
+          } catch {
+            // Try next key/pool
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+      }
+
+      if (!generated?.length) {
+        const fbZh = [
+          "早晨的陽光灑在操場上，大家開心地開始一天的學習。",
+          "保護海洋環境要從減少使用塑膠袋做起。",
+          "遇到困難時深呼吸，冷靜思考就能找到解決辦法。",
+          "圖書館裡有許多有趣的繪本和科學百科全書。",
+          "過馬路時要記得停看聽，注意左右來車最安全。",
+          "春天來了，公園裡的櫻花一朵一朵地盛開。",
+          "每天睡前整理好書包，隔天上學就不會慌張。",
+          "和同學一起合作完成任務，感覺特別有成就感。",
+          "多喝白開水少喝含糖飲料，身體才會健康有精神。",
+          "放學後記得先寫完功課，再去戶外活動放鬆一下。",
+        ];
+        const fbEn = [
+          "I like to read English storybooks in the library.",
+          "Please drink more water and get enough sleep every day.",
+          "We walk to school together on a sunny morning.",
+          "My favorite season is spring because flowers bloom.",
+          "Always look left and right before crossing the street.",
+          "Practice typing every day to make it faster and easier.",
+          "She has a cute cat and a friendly little dog.",
+          "Let us keep our classroom clean and tidy together.",
+          "The blue sky looks so bright after the rain stops.",
+          "Eating fresh fruits and vegetables is good for us.",
+        ];
+        generated = [];
+        for (let i = 0; i < count; i++) {
+          const useEn = langMode === "en" || (langMode === "both" && i % 2 === 1);
+          generated.push({
+            type: useEn ? "typing_en" : "typing_zh",
+            q: useEn ? "英文打字測驗：請照著下方英文句子正確輸入。" : "中文打字測驗：請照著下方句子正確輸入。",
+            sentence: useEn ? fbEn[i % fbEn.length] : fbZh[i % fbZh.length],
+            knowledge: useEn ? "請注意英文大小寫、空白鍵與句尾標點。" : "請注意標點符號與正確字形。",
+          });
+        }
+      }
+
+      const questions = generated.map((item, idx) => {
+        const isEn = item?.type === "typing_en" || (langMode === "en") || (langMode === "both" && idx % 2 === 1);
+        const sentence = String(item?.sentence || item?.answer || "").trim().slice(0, 240);
+        if (!sentence) return null;
+        return {
+          id: `q${idx + 1}`,
+          type: isEn ? "typing_en" : "typing_zh",
+          domain: isEn ? "en_lang" : "zh_lang",
+          q: String(item?.q || (isEn ? "英文打字測驗：請照著下方英文句子正確輸入。" : "中文打字測驗：請照著下方句子正確輸入。")).trim().slice(0, 200),
+          sentence,
+          answer: sentence,
+          minAcc,
+          knowledge: String(item?.knowledge || "").trim().slice(0, 200),
+        };
+      }).filter(Boolean);
+
+      return res.status(200).json({ ok: true, provider, questions });
+    }
+
     if (action === "save" || action === "import") {
       const existingId = body.exam?.id ? String(body.exam.id).replace(/[^a-zA-Z0-9_-]/g, "") : "";
       const existing = existingId ? await rtdbGet(`${EXAMS_PATH}/${existingId}`) : null;
