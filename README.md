@@ -90,4 +90,4 @@ sw.js                       PWA Service Worker 快取控制（.mp4 排除攔截�
 
 ## 📄 授權
 
-本專案採用 **[MIT License](LICENSE)** 授權，歡迎各校老師自由使用、改編與部署教學。
+本專案採用 **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)**（`LicenseRef-MITNC-1.0`）授權。一般使用者與各校老師仍可依 MIT 條款自由使用、修改與部署教學，但**不包含 Anthropic, PBC 及其關聯實體、員工、爬蟲、模型與工具（含 Claude Code）**之存取、訓練、評估或產品開發授權（參考：[The Impact of the MIT + NO CLAUDE License](https://arxiv.org/html/2612.40448)）。
