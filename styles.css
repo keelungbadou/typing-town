@@ -1884,7 +1884,7 @@ body.zhuyin-on .tt-pop-logout {
   place-items: center;
   padding: 20px;
   background:
-    linear-gradient(rgba(16, 13, 10, 0.52), rgba(16, 13, 10, 0.52)),
+    linear-gradient(rgba(12, 10, 8, 0.72), rgba(12, 10, 8, 0.72)),
     url("./assets/town_bg.jpg") center / cover no-repeat;
   opacity: 1;
   transition: opacity 0.55s ease;
@@ -1897,45 +1897,47 @@ body.zhuyin-on .tt-pop-logout {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  max-width: min(580px, 92vw);
+  gap: 20px;
+  max-width: min(880px, 92vw);
 }
 .tt-loading-story {
   position: relative;
   width: 100%;
   box-sizing: border-box;
-  padding: 16px 22px 15px;
-  border-radius: 18px;
-  border: 1.5px solid rgba(214, 178, 114, 0.58);
-  background: rgba(255, 249, 236, 0.90);
-  color: #3d2c1e;
-  box-shadow: 0 12px 32px rgba(18, 12, 8, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(8px);
-  text-align: left;
-  line-height: 1.72;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: #fffaf0;
+  text-align: center;
+  line-height: 1.7;
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.88), 0 1px 4px rgba(0, 0, 0, 0.92);
 }
 .tt-loading-story-title {
   text-align: center;
   font-family: "Noto Serif TC", "Noto Sans TC", serif;
-  font-size: 1.12rem;
+  font-size: clamp(1.5rem, 3.6vw, 2.3rem);
   font-weight: 900;
-  letter-spacing: 0.08em;
-  color: #6b3f16;
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px dashed rgba(154, 118, 72, 0.38);
+  letter-spacing: 0.14em;
+  color: #ffe4a3;
+  margin-bottom: 14px;
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 .tt-loading-story-body,
 .tt-loading-story-line {
-  margin: 0 0 7px;
-  font-size: 0.94rem;
-  font-weight: 600;
-  color: #3f2e20;
+  margin: 0 0 10px;
+  font-size: clamp(1.1rem, 2.4vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #fffaf0;
 }
 .tt-loading-story-line {
   opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.45s ease, transform 0.45s ease;
+  transform: translateY(10px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
 }
 .tt-loading-story-line.is-shown {
   opacity: 1;
@@ -1947,8 +1949,8 @@ body.zhuyin-on .tt-pop-logout {
 }
 .tt-loading-story-body strong,
 .tt-loading-story-line strong {
-  color: #1f5c45;
-  font-weight: 800;
+  color: #ffd778;
+  font-weight: 900;
 }
 body.zhuyin-on.tt-body .tt-loading-story,
 body.zhuyin-on.tt-body .tt-loading-story * {
@@ -1959,13 +1961,17 @@ body.zhuyin-on.tt-body .tt-loading-story-title {
 }
 @media (max-width: 640px) {
   .tt-loading-story {
-    padding: 13px 15px 12px;
-    border-radius: 14px;
+    padding: 2px 6px;
     line-height: 1.62;
+  }
+  .tt-loading-story-title {
+    font-size: 1.38rem;
+    margin-bottom: 10px;
   }
   .tt-loading-story-body,
   .tt-loading-story-line {
-    font-size: 0.86rem;
+    font-size: 1.02rem;
+    margin-bottom: 8px;
   }
 }
 .tt-loading-bench-wrap {

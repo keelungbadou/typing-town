@@ -7186,15 +7186,19 @@ function applySeasonalAtmosphere() {
 }
 
 let _loadingStoryTimers = [];
+let _loadingStoryStartMs = 0;
+const LOADING_STORY_STEP_MS = 450;
+const LOADING_STORY_MIN_TOTAL_MS = 3200;
 function startLoadingStorySequence() {
   stopLoadingStorySequence();
   const lines = Array.from(document.querySelectorAll("#loadingStoryBox .tt-loading-story-line"));
   if (!lines.length) return;
+  _loadingStoryStartMs = performance.now();
   lines.forEach((el) => el.classList.remove("is-shown"));
   lines.forEach((el, idx) => {
     const tid = setTimeout(() => {
       el.classList.add("is-shown");
-    }, idx === 0 ? 80 : idx * 850);
+    }, idx === 0 ? 40 : idx * LOADING_STORY_STEP_MS);
     _loadingStoryTimers.push(tid);
   });
 }
@@ -7210,7 +7214,7 @@ async function enterTownWithProfile(p) {
   applySeasonalAtmosphere();
   const prevAdminShowcase = Number(p?.townEngine?.adminFullShowcaseV1 || 0);
   profile = ensureProfileDefaults(p);
-  if (profile?.role === "admin" && Number(profile?.townEngine?.adminFullShowcaseV1 || 0) !== prevAdminShowcase) {
+  if ((profile?.role === "admin" || profile?.role === "teacher") && Number(profile?.townEngine?.adminFullShowcaseV1 || 0) !== prevAdminShowcase) {
     saveProfile(profile).catch(() => {});
   }
   const riverExitPenalty = applyRiverExitPenaltyIfNeeded(profile);
@@ -7301,8 +7305,25 @@ async function enterTownWithProfile(p) {
   }
   if (loader) {
     stopLoadingTrickle();
-    stopLoadingStorySequence();
     setLoadingProgress(100);
+    // Guarantee every story line finishes appearing before fading out (click/tap skips immediately)
+    const elapsed = performance.now() - (_loadingStoryStartMs || 0);
+    const remainMs = Math.max(0, LOADING_STORY_MIN_TOTAL_MS - elapsed);
+    if (remainMs > 0) {
+      await new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(waitTid);
+          loader.removeEventListener("click", finish);
+          resolve();
+        };
+        const waitTid = setTimeout(finish, remainMs);
+        loader.addEventListener("click", finish, { once: true });
+      });
+    }
+    stopLoadingStorySequence();
     loader.classList.add("is-fadeout");
     setTimeout(() => {
       loader.classList.add("hidden");

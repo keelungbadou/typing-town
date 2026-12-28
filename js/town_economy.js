@@ -267,7 +267,8 @@ export function ensureTownEngineDefaults(p) {
     te.unlockedDistricts = hasEcoBld ? ["science_ecosystem_v1"] : [];
   }
   const isAdmin = p.role === "admin";
-  if (isAdmin) {
+  const isStaff = isAdmin || p.role === "teacher";
+  if (isStaff) {
     for (const did of DISTRICT_ORDER) {
       if (!te.unlockedDistricts.includes(did)) te.unlockedDistricts.push(did);
     }
@@ -310,8 +311,8 @@ export function ensureTownEngineDefaults(p) {
       }
     }
   }
-  // 管理員全開放：全分鎮 54 格迷霧全開、全建築藍圖解鎖、全原料補足 99 份！
-    if (isAdmin && dist && te.districts[did]) {
+  // 管理員與教師預設全開放：全分鎮 54 格迷霧全開、全建築藍圖解鎖、全原料補足 99 份，並一次性套用三座滿建示範城鎮！
+    if (isStaff && dist && te.districts[did]) {
       const ds = te.districts[did];
       const dims = getGridDims(dist);
       for (let r = 0; r < dims.rows; r++) {
@@ -332,7 +333,7 @@ export function ensureTownEngineDefaults(p) {
       }
     }
   }
-  if (isAdmin && te.adminFullShowcaseV1 !== ADMIN_FULL_SHOWCASE_VERSION) {
+  if (isStaff && te.adminFullShowcaseV1 !== ADMIN_FULL_SHOWCASE_VERSION) {
     const allLoaded = DISTRICT_ORDER.every((did) => Boolean(getDistrictExact(did) && te.districts[did]));
     if (allLoaded) te.adminFullShowcaseV1 = ADMIN_FULL_SHOWCASE_VERSION;
   }
@@ -393,8 +394,8 @@ export function ensureTownEngineDefaults(p) {
     }
   }
 
-  // 管理員全開放：解鎖全稱號、全四季皮膚、全榮譽與季節飾品（含衣櫥頭飾）及全圖鑑！
-  if (isAdmin) {
+  // 管理員與教師預設全開放：解鎖全稱號、全四季皮膚、全榮譽與季節飾品（含衣櫥頭飾）及全圖鑑！
+  if (isStaff) {
     for (const t of TITLES_CATALOG) {
       if (!te.unlockedTitles.includes(t.id)) te.unlockedTitles.push(t.id);
     }
