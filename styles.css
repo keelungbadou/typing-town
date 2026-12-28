@@ -6033,15 +6033,19 @@ body.zhuyin-on .tt-ev-ladder-step {
 .tt-tp-cost-chip.is-mystery { background: #f5ecdc; color: #7a561e; }
 .tt-tp-tier-tag {
   display: inline-block;
-  padding: 0 5px;
-  border-radius: 6px;
-  font-size: 0.66rem;
+  align-self: flex-start;
+  width: fit-content;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.67rem;
   font-weight: 800;
-  color: #fff;
+  line-height: 1.25;
+  color: #fffdf8 !important;
+  white-space: nowrap;
 }
-.tt-tp-tier-tag.t1 { background: #4a8c67; }
-.tt-tp-tier-tag.t2 { background: #3b769c; }
-.tt-tp-tier-tag.t3 { background: #b87c1e; }
+.tt-tp-tier-tag.t1 { background: #2f7a53; color: #fffdf8 !important; }
+.tt-tp-tier-tag.t2 { background: #26608a; color: #fffdf8 !important; }
+.tt-tp-tier-tag.t3 { background: #9f6510; color: #fffdf8 !important; }
 /* === 合成科技樹 === */
 .tt-tech-tree {
   display: grid;
@@ -6581,8 +6585,9 @@ body.zhuyin-on .tt-ev-ladder-step {
   font-size: 1.35rem;
   flex-shrink: 0;
 }
-.tt-codex-meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; }
-.tt-codex-meta span { font-size: 0.73rem; color: #5c5042; line-height: 1.38; }
+.tt-codex-meta { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 0.8rem; }
+.tt-codex-meta span:not(.tt-tp-tier-tag) { font-size: 0.73rem; color: #5c5042; line-height: 1.38; }
+.tt-codex-meta .tt-tp-tier-tag { color: #fffdf8 !important; font-size: 0.66rem; line-height: 1.2; padding: 1px 7px; }
 .tt-codex-sets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
 .tt-codex-set-card {
   display: flex;
@@ -10990,13 +10995,17 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   flex-direction: column;
   gap: 8px;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
   box-sizing: border-box;
 }
 .tt-codex-hero.is-compact {
+  flex: 0 0 auto;
   padding: 6px 12px !important;
   margin: 0 !important;
 }
 .tt-codex-tabs {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -11004,6 +11013,11 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   padding-bottom: 6px;
   flex-wrap: nowrap;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.tt-codex-tabs::-webkit-scrollbar {
+  display: none;
 }
 .tt-codex-tab {
   flex: 0 0 auto;
@@ -11014,6 +11028,7 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   color: #4f3d28;
   font-size: 0.82rem;
   font-weight: 800;
+  line-height: 1.2;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
@@ -11027,30 +11042,41 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   color: #fffdf6;
 }
 .tt-codex-body {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   gap: 8px;
+  overflow: hidden;
 }
 .tt-card-studio.is-codex-solo {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  flex: 1 1 auto;
-  padding: 4px 0 !important;
+  gap: 8px;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 2px 0 4px !important;
   margin: 0 !important;
 }
 .tt-card-studio.is-codex-solo .tt-calling-card-canvas {
+  flex: 0 1 auto;
+  min-height: 0;
+  aspect-ratio: 1520 / 880;
   width: auto !important;
   max-width: 100% !important;
-  max-height: calc(100dvh - 280px) !important;
+  max-height: calc(100% - 50px) !important;
   height: auto !important;
+  object-fit: contain;
   border-radius: 14px;
   box-shadow: 0 10px 26px rgba(46, 32, 16, 0.18);
+}
+.tt-card-studio.is-codex-solo .tt-card-actions {
+  flex: 0 0 auto;
+  padding-top: 2px;
 }
 .tt-codex-grid.is-cols-4 {
   display: grid !important;
@@ -11069,8 +11095,8 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   gap: 7px !important;
 }
 .tt-codex-card.is-mini {
-  padding: 4px 6px !important;
-  gap: 5px !important;
+  padding: 4px 7px !important;
+  gap: 6px !important;
 }
 .tt-codex-card.is-mini .tt-tp-sprite {
   width: 28px !important;
@@ -11078,6 +11104,10 @@ body.zhuyin-on.tt-body #hudBuffRow * {
 }
 .tt-codex-card.is-mini .tt-codex-meta strong {
   font-size: 0.74rem !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 .tt-codex-sets.is-compact {
   display: grid !important;
@@ -11103,16 +11133,50 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   margin: 0 !important;
 }
 .tt-titles-grid.is-compact .tt-title-card {
-  padding: 6px 8px !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  padding: 7px 10px !important;
   gap: 5px !important;
+}
+.tt-titles-grid.is-compact .tt-title-meta {
+  width: 100%;
+}
+.tt-titles-grid.is-compact .tt-title-meta strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+.tt-titles-grid.is-compact .tt-title-card > button {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.74rem;
+  padding: 3px 9px;
 }
 @media (min-width: 720px) {
   #townPlannerBody:has(.tt-codex-page) {
     overflow-y: hidden !important;
     padding: 10px 16px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
   }
 }
 @media (max-width: 720px) {
+  .tt-codex-page {
+    height: auto;
+    overflow: visible;
+  }
+  .tt-codex-body {
+    flex: 1 1 auto;
+    overflow: visible;
+  }
   .tt-codex-grid.is-cols-4,
   .tt-codex-grid.is-cols-5,
   .tt-titles-grid.is-compact,
