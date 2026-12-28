@@ -1,6 +1,6 @@
 // 《紙雕小鎮：打字物語》學生端「測驗模式」強制鎖定視窗
-// 當教師／管理員對該學生所屬年段或班級開啟測驗時，登入後只顯示此測驗畫面；
-// 完成所有題目並送出後，伺服器批改並自動同步至適性化分析報告，才可點擊「進入小鎮」開始遊玩。
+// 支援 6 種題型：選擇(choice)、是非(tf)、填空(fill)、問答(short)、中打測驗(typing_zh)、英打測驗(typing_en)
+// 支援作答倒數計時（時間到自動交卷）與打字防複製貼上
 
 function esc(s) {
   return String(s ?? "")
@@ -20,11 +20,35 @@ const DOMAIN_ZH = {
   life: "綜合生活",
 };
 
+const TYPE_BADGE = {
+  choice: "選擇題",
+  tf: "是非題",
+  fill: "填空題",
+  short: "問答題",
+  typing_zh: "⌨️ 中打測驗",
+  typing_en: "⌨️ 英打測驗",
+};
+
 let _overlayEl = null;
 let _isOpen = false;
+let _countdownTimer = 0;
 
 export function isExamModeLocked() {
   return _isOpen;
+}
+
+function stopTimer() {
+  if (_countdownTimer) {
+    clearInterval(_countdownTimer);
+    _countdownTimer = 0;
+  }
+}
+
+function fmtClock(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const mm = String(Math.floor(s / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
 }
 
 function ensureOverlay() {
@@ -57,7 +81,61 @@ export async function checkAndRunExamMode({ profile, plaza, onComplete } = {}) {
   plaza?.setPlayerMoveLock?.(true);
   const el = ensureOverlay();
   const answers = {};
+  const typingMeta = {}; // { [qid]: { startedAt, elapsedSec } }
+  const startedAtAll = Date.now();
+  const timeLimitSec = Math.max(0, Math.round((Number(exam.timeLimitMin) || 0) * 60));
   let submitting = false;
+
+  const submitExam = async ({ timedOut = false } = {}) => {
+    if (submitting) return;
+    if (!timedOut) {
+      const missing = exam.questions.filter((q) => !String(answers[q.id] ?? "").trim());
+      if (missing.length) {
+        missing.forEach((q) => {
+          el.querySelector(`[data-exam-q-id="${CSS.escape(q.id)}"]`)?.classList.add("is-missing");
+        });
+        const firstEl = el.querySelector(`[data-exam-q-id="${CSS.escape(missing[0].id)}"]`);
+        firstEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+        const msg = el.querySelector("#examModeMsg");
+        if (msg) {
+          msg.textContent = `⚠️ 還有 ${missing.length} 題還沒作答，完成後才能交卷喔！`;
+          msg.classList.add("is-err");
+        }
+        return;
+      }
+    }
+    submitting = true;
+    stopTimer();
+    const submitBtn = el.querySelector("#btnExamSubmitAll");
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "⏳ 批改中…"; }
+    const elapsedSec = Math.max(1, Math.round((Date.now() - startedAtAll) / 1000));
+    try {
+      const resp = await fetch("/api/exam", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          action: "submit",
+          examId: exam.id,
+          answers,
+          typingMeta,
+          timedOut,
+          elapsedSec,
+        }),
+      });
+      const resJson = await resp.json().catch(() => ({}));
+      if (!resp.ok || !resJson.ok) throw new Error(resJson.error || "送出失敗");
+      renderResult(resJson);
+    } catch (err) {
+      submitting = false;
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "✅ 交卷並進入小鎮"; }
+      const msg = el.querySelector("#examModeMsg");
+      if (msg) {
+        msg.textContent = `⚠️ ${err.message || "網路忙碌，請再試一次"}`;
+        msg.classList.add("is-err");
+      }
+    }
+  };
 
   const renderExam = () => {
     const total = exam.questions.length;
@@ -70,31 +148,57 @@ export async function checkAndRunExamMode({ profile, plaza, onComplete } = {}) {
             <h2>${esc(exam.title)}</h2>
             <p class="tt-exam-desc">${esc(exam.description || "請仔細作答每一題，完成並送出後即可進入紙雕小鎮自由遊玩！")}</p>
           </div>
-          <div class="tt-exam-prog">已完成 <b>${answered}</b> / ${total} 題</div>
+          <div class="tt-exam-head-meta">
+            ${timeLimitSec > 0 ? `<div id="examCountdown" class="tt-exam-timer">⏱ ${fmtClock(timeLimitSec)}</div>` : ""}
+            <div class="tt-exam-prog">已完成 <b>${answered}</b> / ${total} 題</div>
+          </div>
         </div>
 
         <div class="tt-exam-body">
           ${exam.questions.map((q, idx) => {
             const val = String(answers[q.id] ?? "");
             const domLbl = DOMAIN_ZH[q.domain] || "綜合";
+            const typeLbl = TYPE_BADGE[q.type] || "題目";
+            let controlHtml = "";
+            if (q.type === "choice" && Array.isArray(q.options) && q.options.length) {
+              controlHtml = `
+                <div class="tt-exam-opts">
+                  ${q.options.map((opt) => `
+                    <button type="button" class="tt-exam-opt ${val === opt ? "is-picked" : ""}" data-exam-pick-q="${esc(q.id)}" data-exam-pick-val="${esc(opt)}">${esc(opt)}</button>
+                  `).join("")}
+                </div>
+              `;
+            } else if (q.type === "tf") {
+              controlHtml = `
+                <div class="tt-exam-tf-row">
+                  <button type="button" class="tt-exam-opt tt-exam-tf-btn ${val === "是" ? "is-picked" : ""}" data-exam-pick-q="${esc(q.id)}" data-exam-pick-val="是">⭕ 是（對）</button>
+                  <button type="button" class="tt-exam-opt tt-exam-tf-btn ${val === "否" ? "is-picked" : ""}" data-exam-pick-q="${esc(q.id)}" data-exam-pick-val="否">❌ 否（錯）</button>
+                </div>
+              `;
+            } else if (q.type === "typing_zh" || q.type === "typing_en") {
+              const isEn = q.type === "typing_en";
+              controlHtml = `
+                <div class="tt-exam-typing-target" data-no-copy="1">${esc(q.sentence || "")}</div>
+                <input type="text" class="tt-exam-input tt-exam-typing-inp" data-exam-typing="${esc(q.id)}" data-exam-typing-lang="${isEn ? "en" : "zh"}" maxlength="240" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${isEn ? "請照著上方英文親手輸入（禁止貼上）…" : "請照著上方中文親手輸入（禁止貼上）…"}" value="${esc(val)}" />
+                <div class="tt-exam-typing-meta" id="examTypingMeta_${esc(q.id)}">過關標準：正確率 ${q.minAcc || 85}% 以上（不可複製貼上）</div>
+              `;
+            } else if (q.type === "short") {
+              controlHtml = `
+                <textarea class="tt-exam-input tt-exam-textarea" data-exam-inp="${esc(q.id)}" maxlength="300" placeholder="請寫下你的想法或答案…">${esc(val)}</textarea>
+              `;
+            } else {
+              controlHtml = `
+                <input type="text" class="tt-exam-input" data-exam-inp="${esc(q.id)}" maxlength="120" autocomplete="off" spellcheck="false" placeholder="請填入答案…" value="${esc(val)}" />
+              `;
+            }
             return `
               <div class="tt-exam-q" data-exam-q-id="${esc(q.id)}">
                 <div class="tt-exam-q-head">
-                  <span class="tt-exam-q-num">第 ${idx + 1} 題</span>
+                  <span class="tt-exam-q-num">第 ${idx + 1} 題 <em class="tt-exam-type-badge">${esc(typeLbl)}</em></span>
                   <span class="tt-exam-q-dom">${esc(domLbl)}</span>
                 </div>
                 <div class="tt-exam-q-text">${esc(q.q)}</div>
-                ${q.type === "choice" && Array.isArray(q.options) && q.options.length ? `
-                  <div class="tt-exam-opts">
-                    ${q.options.map((opt) => `
-                      <button type="button" class="tt-exam-opt ${val === opt ? "is-picked" : ""}" data-exam-pick-q="${esc(q.id)}" data-exam-pick-val="${esc(opt)}">
-                        ${esc(opt)}
-                      </button>
-                    `).join("")}
-                  </div>
-                ` : `
-                  <input type="text" class="tt-exam-input" data-exam-inp="${esc(q.id)}" maxlength="120" autocomplete="off" spellcheck="false" placeholder="請輸入答案…" value="${esc(val)}" />
-                `}
+                ${controlHtml}
               </div>
             `;
           }).join("")}
@@ -113,6 +217,11 @@ export async function checkAndRunExamMode({ profile, plaza, onComplete } = {}) {
       const pEl = el.querySelector(".tt-exam-prog");
       if (pEl) pEl.innerHTML = `已完成 <b>${done}</b> / ${total} 題`;
     };
+
+    el.querySelectorAll("[data-no-copy]").forEach((node) => {
+      node.addEventListener("copy", (e) => e.preventDefault());
+      node.addEventListener("contextmenu", (e) => e.preventDefault());
+    });
 
     el.querySelectorAll("[data-exam-pick-q]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -136,55 +245,63 @@ export async function checkAndRunExamMode({ profile, plaza, onComplete } = {}) {
       });
     });
 
-    el.querySelector("#btnExamSubmitAll")?.addEventListener("click", async () => {
-      if (submitting) return;
-      const missing = exam.questions.filter((q) => !String(answers[q.id] ?? "").trim());
-      if (missing.length) {
-        missing.forEach((q) => {
-          el.querySelector(`[data-exam-q-id="${CSS.escape(q.id)}"]`)?.classList.add("is-missing");
-        });
-        const firstEl = el.querySelector(`[data-exam-q-id="${CSS.escape(missing[0].id)}"]`);
-        firstEl?.scrollIntoView({ behavior: "smooth", block: "center" });
-        const msg = el.querySelector("#examModeMsg");
-        if (msg) {
-          msg.textContent = `⚠️ 還有 ${missing.length} 題還沒作答，完成後才能交卷喔！`;
-          msg.classList.add("is-err");
-        }
-        return;
-      }
-      submitting = true;
-      const submitBtn = el.querySelector("#btnExamSubmitAll");
-      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "⏳ 批改中…"; }
-      try {
-        const resp = await fetch("/api/exam", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({ action: "submit", examId: exam.id, answers }),
-        });
-        const resJson = await resp.json().catch(() => ({}));
-        if (!resp.ok || !resJson.ok) throw new Error(resJson.error || "送出失敗");
-        renderResult(resJson);
-      } catch (err) {
-        submitting = false;
-        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "✅ 交卷並進入小鎮"; }
-        const msg = el.querySelector("#examModeMsg");
-        if (msg) {
-          msg.textContent = `⚠️ ${err.message || "網路忙碌，請再試一次"}`;
-          msg.classList.add("is-err");
-        }
-      }
+    el.querySelectorAll("[data-exam-typing]").forEach((inp) => {
+      const qid = inp.getAttribute("data-exam-typing");
+      const isEn = inp.getAttribute("data-exam-typing-lang") === "en";
+      const qObj = exam.questions.find((x) => x.id === qid);
+      const block = (e) => {
+        e.preventDefault();
+        const mEl = el.querySelector(`#examTypingMeta_${CSS.escape(qid)}`);
+        if (mEl) mEl.textContent = "🛡️ 打字測驗禁止複製貼上，請親手用鍵盤輸入喔！";
+      };
+      inp.addEventListener("paste", block);
+      inp.addEventListener("drop", block);
+      inp.addEventListener("input", () => {
+        if (!typingMeta[qid]) typingMeta[qid] = { startedAt: Date.now(), elapsedSec: 0 };
+        typingMeta[qid].elapsedSec = Math.max(1, Math.round((Date.now() - typingMeta[qid].startedAt) / 1000));
+        answers[qid] = inp.value;
+        el.querySelector(`[data-exam-q-id="${CSS.escape(qid)}"]`)?.classList.remove("is-missing");
+        syncProg();
+        const sec = typingMeta[qid].elapsedSec;
+        const speed = isEn
+          ? Math.round((inp.value.trim().split(/\s+/).filter(Boolean).length / sec) * 60)
+          : Math.round((inp.value.replace(/\s+/g, "").length / sec) * 60);
+        const mEl = el.querySelector(`#examTypingMeta_${CSS.escape(qid)}`);
+        if (mEl) mEl.textContent = `目前輸入：${inp.value.length} 字 · 暫計 ${speed} ${isEn ? "WPM" : "字/分"}（過關正確率 ${qObj?.minAcc || 85}%）`;
+      });
     });
+
+    el.querySelector("#btnExamSubmitAll")?.addEventListener("click", () => submitExam({ timedOut: false }));
+
+    stopTimer();
+    if (timeLimitSec > 0) {
+      const tick = () => {
+        const used = Math.floor((Date.now() - startedAtAll) / 1000);
+        const left = Math.max(0, timeLimitSec - used);
+        const cEl = el.querySelector("#examCountdown");
+        if (cEl) {
+          cEl.textContent = `⏱ ${fmtClock(left)}`;
+          cEl.classList.toggle("is-urgent", left <= 60);
+        }
+        if (left <= 0) {
+          stopTimer();
+          submitExam({ timedOut: true });
+        }
+      };
+      tick();
+      _countdownTimer = setInterval(tick, 1000);
+    }
   };
 
   const renderResult = (res) => {
+    stopTimer();
     const score = Number(res.score ?? 0);
     const items = Array.isArray(res.results) ? res.results : [];
     el.innerHTML = `
       <div class="tt-exam-card">
         <div class="tt-exam-head is-done">
           <div>
-            <span class="tt-exam-badge is-ok">🎉 測驗完成！</span>
+            <span class="tt-exam-badge is-ok">${res.timedOut ? "⏱ 時間到已自動交卷" : "🎉 測驗完成！"}</span>
             <h2>${esc(exam.title)}</h2>
             <p class="tt-exam-desc">答對 <b>${res.correct}</b> / ${res.total} 題 · 獲得 <b>+${res.xpGain || 0} XP</b></p>
           </div>
@@ -195,13 +312,14 @@ export async function checkAndRunExamMode({ profile, plaza, onComplete } = {}) {
           ${items.map((it, idx) => `
             <div class="tt-exam-q ${it.ok ? "is-ok" : "is-wrong"}">
               <div class="tt-exam-q-head">
-                <span class="tt-exam-q-num">${it.ok ? "✅" : "❌"} 第 ${idx + 1} 題</span>
+                <span class="tt-exam-q-num">${it.ok ? "✅" : "❌"} 第 ${idx + 1} 題 <em class="tt-exam-type-badge">${esc(TYPE_BADGE[it.type] || "題目")}</em></span>
                 <span class="tt-exam-q-dom">${esc(DOMAIN_ZH[it.dom] || "綜合")}</span>
               </div>
               <div class="tt-exam-q-text">${esc(it.q)}</div>
               <div class="tt-exam-ans-row">
                 <span>你的答案：<b>${esc(it.a || "（未作答）")}</b></span>
-                ${!it.ok ? `<span class="tt-exam-ref">正確答案：<b>${esc(it.r)}</b></span>` : ""}
+                ${it.accuracy !== undefined ? `<span class="badge">正確率 ${it.accuracy}% · ${it.speed || 0} ${esc(it.speedUnit || "")}</span>` : ""}
+                ${!it.ok ? `<span class="tt-exam-ref">參考答案：<b>${esc(it.r)}</b></span>` : ""}
               </div>
               ${it.knowledge ? `<div class="tt-exam-know">📘 ${esc(it.knowledge)}</div>` : ""}
             </div>

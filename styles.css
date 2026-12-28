@@ -11746,3 +11746,64 @@ body.zhuyin-on.tt-body .tt-tp-dist-tri {
   .tt-exam-opts { grid-template-columns: 1fr; }
   .tt-exam-head { flex-direction: column; }
 }
+.tt-exam-head-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.tt-exam-timer {
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: #fff7dd;
+  color: #8f5808;
+  font-size: 1.05rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.tt-exam-timer.is-urgent {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.tt-exam-type-badge {
+  font-style: normal;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e6f2ec;
+  color: #1f5c45;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.tt-exam-tf-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.tt-exam-tf-btn {
+  text-align: center;
+  font-size: 1.05rem;
+  padding: 12px;
+}
+.tt-exam-typing-target {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f5efe0;
+  border: 1.5px dashed rgba(61, 122, 110, 0.45);
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tt-exam-typing-meta {
+  font-size: 0.8rem;
+  color: #5c5042;
+  font-weight: 700;
+}
+.tt-exam-textarea {
+  min-height: 78px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.5;
+}

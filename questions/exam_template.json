@@ -1,11 +1,12 @@
 {
-  "title": "四年級綜合隨堂小測驗（範例）",
-  "subject": "science",
-  "domain": "science",
-  "description": "請仔細閱讀每一題，全部作答完成並送出後即可進入紙雕小鎮自由遊玩！",
-  "targetType": "class",
-  "targetGrades": [4],
-  "targetClasses": ["401"],
+  "title": "三年級全題型綜合小測驗（範例）",
+  "subject": "zh",
+  "domain": "zh_lang",
+  "description": "包含選擇、是非、填空、問答與中英文打字測驗，時間內完成並送出即可進入小鎮！",
+  "targetType": "grade",
+  "targetGrades": [3],
+  "targetClasses": [],
+  "timeLimitMin": 10,
   "active": false,
   "questions": [
     {
@@ -19,29 +20,48 @@
     },
     {
       "id": "q2",
-      "type": "choice",
-      "domain": "math",
-      "q": "一個長方形長 12 公分、寬 5 公分，請問它的周長是多少公分？",
-      "options": ["17 公分", "34 公分", "60 公分", "24 公分"],
-      "answer": "34 公分",
-      "knowledge": "長方形周長 =（長 + 寬）× 2 =（12 + 5）× 2 = 34 公分。"
+      "type": "tf",
+      "domain": "social",
+      "q": "在溪邊戲水時，如果遇到雷雨天應該立刻離開水域。",
+      "answer": "是",
+      "knowledge": "雷雨天容易發生落雷與溪水暴漲，必須立刻遠離水域。"
     },
     {
       "id": "q3",
-      "type": "short",
-      "domain": "zh_lang",
-      "q": "「小鳥在枝頭快樂地唱歌」運用了哪一種修辭法？（請填兩字）",
-      "answer": "擬人",
-      "knowledge": "把動物當作人一樣賦予人類的動作或情感，就是「擬人」修辭。"
+      "type": "fill",
+      "domain": "math",
+      "q": "一條長 40 公尺的步道一旁種樹，每隔 5 公尺種 1 棵，頭尾都種，一共種 ＿＿ 棵樹。",
+      "answer": "9",
+      "accept": ["9棵", "九棵", "九"],
+      "knowledge": "40 ÷ 5 = 8 個間隔，頭尾都種要加 1：8 + 1 = 9 棵。"
     },
     {
       "id": "q4",
-      "type": "choice",
+      "type": "short",
+      "domain": "zh_lang",
+      "q": "「小鳥在枝頭快樂地唱歌」運用了哪一種修辭法？為什麼？",
+      "answer": "擬人，把小鳥當成人一樣會唱歌。",
+      "keywords": ["擬人"],
+      "minKeywords": 1,
+      "knowledge": "把動物或物品賦予人的動作或情感，就是「擬人」修辭。"
+    },
+    {
+      "id": "q5",
+      "type": "typing_zh",
+      "domain": "zh_lang",
+      "q": "中文打字測驗：請照著下方句子正確輸入（不可複製貼上）。",
+      "sentence": "紙雕小鎮裡的大家最喜歡一起打字蓋房子。",
+      "minAcc": 85,
+      "knowledge": "打字測驗會紀錄中文打字速度（字/分）與正確率。"
+    },
+    {
+      "id": "q6",
+      "type": "typing_en",
       "domain": "en_lang",
-      "q": "填空：\"She ____ a cute cat.\"（請選擇正確的動詞）",
-      "options": ["have", "has", "is", "are"],
-      "answer": "has",
-      "knowledge": "第三人稱單數主詞 She 搭配動詞 has。"
+      "q": "英文打字測驗：請照著下方英文句子正確輸入（不可複製貼上）。",
+      "sentence": "We love to read and type in our town.",
+      "minAcc": 85,
+      "knowledge": "英文打字測驗會紀錄英打速度（WPM）與正確率。"
     }
   ]
 }
