@@ -7700,23 +7700,135 @@ function startWeatherCanvas(host, mode) {
     _weatherCvMode = mode;
     const w = cv.width;
     const h = cv.height;
-    const baseCount = mode === "rain" ? 44 : mode === "snow" ? 36 : mode === "sakura" ? 30 : mode === "maple" ? 28 : mode === "lantern" ? 20 : 10;
-    const count = Math.max(4, Math.round(baseCount * fxScale));
+    // Drizzle rain is gentle & airy; maple leaves & sky lanterns are intentionally 4-5 handcrafted hero pieces!
+    const baseCount = mode === "rain" ? 24 : mode === "snow" ? 28 : mode === "sakura" ? 12 : mode === "maple" ? 5 : mode === "lantern" ? 5 : 8;
+    const count = (mode === "maple" || mode === "lantern")
+      ? (pm === "smooth" ? 4 : 5)
+      : Math.max(4, Math.round(baseCount * fxScale));
     _weatherCvParticles = Array.from({ length: count }, (_, i) => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      r: mode === "snow" ? (2.2 + (i % 5) * 1.1) : mode === "lantern" ? (4 + (i % 4) * 1.5) : (4 + (i % 4) * 1.6),
-      vy: mode === "rain" ? (540 + Math.random() * 240) : mode === "lantern" ? -(28 + Math.random() * 22) : (32 + Math.random() * 34),
-      vx: mode === "rain" ? -115 : ((Math.random() - 0.5) * 26),
+      r: mode === "maple"
+        ? (13 + Math.random() * 5)
+        : mode === "lantern"
+          ? (13 + Math.random() * 6)
+          : mode === "sakura"
+            ? (6 + Math.random() * 3.5)
+            : mode === "snow"
+              ? (2.2 + (i % 5) * 1.1)
+              : (3.5 + (i % 4) * 1.3),
+      vy: mode === "rain"
+        ? (265 + Math.random() * 115)
+        : mode === "lantern"
+          ? -(18 + Math.random() * 14)
+          : (mode === "maple" || mode === "sakura")
+            ? (24 + Math.random() * 20)
+            : (28 + Math.random() * 28),
+      vx: mode === "rain" ? -42 : ((Math.random() - 0.5) * 18),
       phase: Math.random() * Math.PI * 2,
       rot: Math.random() * Math.PI * 2,
-      vr: (Math.random() - 0.5) * 1.8,
-      a: mode === "spark" ? (0.35 + Math.random() * 0.45) : (0.62 + Math.random() * 0.34),
+      vr: (mode === "maple" || mode === "sakura") ? ((Math.random() - 0.5) * 0.95) : (Math.random() - 0.5) * 0.4,
+      a: mode === "rain" ? (0.24 + Math.random() * 0.16) : mode === "spark" ? (0.35 + Math.random() * 0.4) : (0.78 + Math.random() * 0.2),
+      hue: i % 3,
     }));
   }
 
   if (_weatherCvRaf) return;
   let lastT = performance.now();
+  const drawMapleLeaf = (c, r, variant, alpha) => {
+    const palettes = [
+      ["#c93e24", "#9e2918"], // deep crimson
+      ["#e06a24", "#b54916"], // warm maple orange
+      ["#ebb032", "#c47d1a"], // golden autumn
+    ];
+    const [fillCol, veinCol] = palettes[variant % palettes.length];
+    c.globalAlpha = alpha;
+    // Delicate stem
+    c.strokeStyle = veinCol;
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(0, r * 0.25);
+    c.lineTo(0, r * 1.08);
+    c.stroke();
+    // Crisp 5-lobed maple leaf silhouette
+    c.fillStyle = fillCol;
+    c.beginPath();
+    c.moveTo(0, -r * 1.02);
+    c.lineTo(r * 0.22, -r * 0.44);
+    c.lineTo(r * 0.62, -r * 0.62);
+    c.lineTo(r * 0.48, -r * 0.16);
+    c.lineTo(r * 0.98, r * 0.02);
+    c.lineTo(r * 0.44, r * 0.22);
+    c.lineTo(r * 0.56, r * 0.54);
+    c.lineTo(r * 0.16, r * 0.36);
+    c.lineTo(0, r * 0.50);
+    c.lineTo(-r * 0.16, r * 0.36);
+    c.lineTo(-r * 0.56, r * 0.54);
+    c.lineTo(-r * 0.44, r * 0.22);
+    c.lineTo(-r * 0.98, r * 0.02);
+    c.lineTo(-r * 0.48, -r * 0.16);
+    c.lineTo(-r * 0.62, -r * 0.62);
+    c.lineTo(-r * 0.22, -r * 0.44);
+    c.closePath();
+    c.fill();
+    // Subtle central vein
+    c.strokeStyle = "rgba(255,244,210,0.45)";
+    c.lineWidth = 0.9;
+    c.beginPath();
+    c.moveTo(0, r * 0.36);
+    c.lineTo(0, -r * 0.68);
+    c.moveTo(0, 0.04 * r);
+    c.lineTo(r * 0.55, -r * 0.05);
+    c.moveTo(0, 0.04 * r);
+    c.lineTo(-r * 0.55, -r * 0.05);
+    c.stroke();
+    c.globalAlpha = 1;
+  };
+  const drawSkyLantern = (c, r, variant, alpha, pulse) => {
+    const tint = variant === 0 ? "#ff9e4a" : (variant === 1 ? "#ffbe56" : "#ff7e46");
+    // Soft outer warm glow halo (no CSS box-shadow!)
+    const grd = c.createRadialGradient(0, r * 0.1, r * 0.1, 0, r * 0.05, r * 2.15);
+    grd.addColorStop(0, `rgba(255, 224, 130, ${(0.34 * alpha * pulse).toFixed(2)})`);
+    grd.addColorStop(1, "rgba(255, 160, 60, 0)");
+    c.fillStyle = grd;
+    c.beginPath();
+    c.arc(0, r * 0.05, r * 2.15, 0, Math.PI * 2);
+    c.fill();
+    // Traditional tapered paper sky lantern body
+    c.globalAlpha = alpha;
+    const bodyGrad = c.createLinearGradient(0, -r * 0.92, 0, r * 0.85);
+    bodyGrad.addColorStop(0, tint);
+    bodyGrad.addColorStop(0.55, "#ffdf88");
+    bodyGrad.addColorStop(1, "#fff6c8");
+    c.fillStyle = bodyGrad;
+    c.beginPath();
+    c.moveTo(-r * 0.48, -r * 0.82);
+    c.quadraticCurveTo(0, -r * 1.06, r * 0.48, -r * 0.82);
+    c.lineTo(r * 0.68, r * 0.22);
+    c.quadraticCurveTo(r * 0.62, r * 0.68, r * 0.36, r * 0.78);
+    c.lineTo(-r * 0.36, r * 0.78);
+    c.quadraticCurveTo(-r * 0.62, r * 0.68, -r * 0.68, r * 0.22);
+    c.closePath();
+    c.fill();
+    // Subtle vertical paper ribs
+    c.strokeStyle = "rgba(186, 92, 34, 0.32)";
+    c.lineWidth = 0.9;
+    c.beginPath();
+    c.moveTo(-r * 0.18, -r * 0.9); c.quadraticCurveTo(-r * 0.28, r * 0.15, -r * 0.16, r * 0.78);
+    c.moveTo(r * 0.18, -r * 0.9); c.quadraticCurveTo(r * 0.28, r * 0.15, r * 0.16, r * 0.78);
+    c.stroke();
+    // Bamboo rim & glowing wick
+    c.strokeStyle = "#7c4722";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(-r * 0.34, r * 0.78); c.lineTo(r * 0.34, r * 0.78);
+    c.stroke();
+    c.fillStyle = "#fffef2";
+    c.beginPath();
+    c.arc(0, r * 0.66, r * 0.16 * pulse, 0, Math.PI * 2);
+    c.fill();
+    c.globalAlpha = 1;
+  };
   const loop = (now) => {
     _weatherCvRaf = requestAnimationFrame(loop);
     if (document.hidden) { lastT = now; return; }
@@ -7730,17 +7842,18 @@ function startWeatherCanvas(host, mode) {
     const ps = _weatherCvParticles;
     for (let i = 0; i < ps.length; i++) {
       const p = ps[i];
-      p.phase += dt * 1.5;
-      p.x += (p.vx + (m === "rain" ? 0 : Math.sin(p.phase) * 16)) * dt;
+      p.phase += dt * 1.4;
+      const sway = m === "rain" ? 0 : Math.sin(p.phase) * (m === "maple" ? 28 : m === "lantern" ? 14 : 16);
+      p.x += (p.vx + sway) * dt;
       p.y += p.vy * dt;
       p.rot += p.vr * dt;
       if (m === "lantern") {
-        if (p.y < -30) { p.y = h + 20; p.x = Math.random() * w; }
-      } else if (p.y > h + 24) {
-        p.y = -20; p.x = Math.random() * w;
+        if (p.y < -60) { p.y = h + 40; p.x = Math.random() * w; }
+      } else if (p.y > h + 36) {
+        p.y = -32; p.x = Math.random() * w;
       }
-      if (p.x < -30) p.x = w + 20;
-      if (p.x > w + 30) p.x = -20;
+      if (p.x < -50) p.x = w + 36;
+      if (p.x > w + 50) p.x = -36;
 
       if (m === "snow") {
         ctx.fillStyle = `rgba(244,250,255,${p.a.toFixed(2)})`;
@@ -7748,39 +7861,42 @@ function startWeatherCanvas(host, mode) {
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
       } else if (m === "rain") {
-        ctx.strokeStyle = `rgba(215,235,255,${(p.a * 0.72).toFixed(2)})`;
-        ctx.lineWidth = 1.6;
+        // Fine gentle misty drizzle
+        ctx.strokeStyle = `rgba(215,234,252,${p.a.toFixed(2)})`;
+        ctx.lineWidth = 1.0;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - 5, p.y + 18 + (p.r * 1.2));
+        ctx.lineTo(p.x - 2.6, p.y + 12 + (p.r * 0.9));
         ctx.stroke();
       } else if (m === "sakura") {
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
-        ctx.fillStyle = `rgba(248,176,204,${p.a.toFixed(2)})`;
+        ctx.scale(1, 0.72 + Math.sin(p.phase * 1.3) * 0.2);
+        ctx.fillStyle = `rgba(250,186,210,${p.a.toFixed(2)})`;
         ctx.beginPath();
-        ctx.ellipse(0, 0, p.r * 1.15, p.r * 0.65, 0, 0, Math.PI * 2);
+        ctx.moveTo(0, -p.r * 0.9);
+        ctx.quadraticCurveTo(p.r * 0.95, -p.r * 0.35, p.r * 0.28, p.r * 0.95);
+        ctx.lineTo(0, p.r * 0.62);
+        ctx.lineTo(-p.r * 0.28, p.r * 0.95);
+        ctx.quadraticCurveTo(-p.r * 0.95, -p.r * 0.35, 0, -p.r * 0.9);
         ctx.fill();
         ctx.restore();
       } else if (m === "maple") {
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
-        ctx.fillStyle = (i % 2 === 0 ? `rgba(224,104,36,${p.a.toFixed(2)})` : `rgba(245,190,68,${p.a.toFixed(2)})`);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, p.r * 1.25, p.r * 0.72, 0, 0, Math.PI * 2);
-        ctx.fill();
+        // Gentle 3D leaf flutter illusion via sinusoidal horizontal scale
+        ctx.scale(0.8 + Math.sin(p.phase * 1.2) * 0.22, 1);
+        drawMapleLeaf(ctx, p.r, p.hue, p.a);
         ctx.restore();
       } else if (m === "lantern") {
-        ctx.fillStyle = `rgba(255,212,96,${(p.a * 0.85).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = `rgba(255,148,48,${(p.a * 0.28).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * 2.1, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(Math.sin(p.phase * 0.85) * 0.08);
+        const pulse = 0.88 + Math.sin(p.phase * 2.4) * 0.12;
+        drawSkyLantern(ctx, p.r, p.hue, p.a, pulse);
+        ctx.restore();
       } else {
         ctx.fillStyle = `rgba(255,244,196,${(p.a * (0.65 + Math.sin(p.phase) * 0.35)).toFixed(2)})`;
         ctx.beginPath();
