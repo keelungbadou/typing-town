@@ -45,6 +45,7 @@ import {
   isArenaResultShowing,
   shouldArenaAutoFocusInput,
   renderWorldMapTab,
+  drawWorldMapLeaders,
   renderArenaTab,
   bindArenaInputGuards,
   handleWorldArenaClick,
@@ -144,6 +145,7 @@ export function initTownPlannerUI(ctx) {
   });
   window.addEventListener("resize", () => {
     if (isTownPlannerOpen() && _activeTab === "techtree") drawTechTreeEdges();
+    if (isTownPlannerOpen() && _activeTab === "worldmap") drawWorldMapLeaders();
   });
 }
 
@@ -408,7 +410,15 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
     bindTechTypeBar(p);
     requestAnimationFrame(() => drawTechTreeEdges());
   }
-  else if (_activeTab === "worldmap") bodyEl.innerHTML = renderWorldMapTab(p, te);
+  else if (_activeTab === "worldmap") {
+    bodyEl.innerHTML = renderWorldMapTab(p, te);
+    requestAnimationFrame(() => {
+      drawWorldMapLeaders();
+      const img = document.getElementById("wmAtlasImg");
+      if (img && !img.complete) img.addEventListener("load", () => drawWorldMapLeaders(), { once: true });
+    });
+    setTimeout(() => drawWorldMapLeaders(), 120);
+  }
   else if (_activeTab === "events") {
     bodyEl.innerHTML = renderEventsTab(p, te, district, dState);
     if (isChallengeRunning()) bindChallengeInputGuards();

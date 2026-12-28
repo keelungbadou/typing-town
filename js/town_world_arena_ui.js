@@ -333,52 +333,132 @@ export function renderWorldMapTab(p, te) {
     footer: "點擊地標直接回到主小鎮",
   });
 
-  // Pins positioned in open sky / green slope / turquoise water so NO town landmark is covered!
-  const WORLD_PIN_POS = {
-    plaza: { left: 26, top: 8.5, icon: "🏡", label: "紙雕主小鎮" },
-    science_ecosystem_v1: { left: 84, top: 44, icon: "🌿", label: "翡翠生態鎮" },
-    english_harbor_v1: { left: 42, top: 69, icon: "⚓", label: "英語商業港" },
-    math_geometry_v1: { left: 58.5, top: 68, icon: "📐", label: "數學幾何城" },
+  // Top row cards (plaza + eco), bottom row cards (harbor + math), joined to map pins by SVG leader lines!
+  const plazaStripHtml = `
+    <button type="button" class="tt-wm-strip is-unlocked ${isPlazaActive ? "is-active" : ""}" data-wm-card="plaza" data-tp-walk-3d="plaza" data-tt-tip="${plazaTip}">
+      <div class="tt-wm-strip-head">
+        <span class="tt-wm-strip-title">🏡 紙雕主小鎮</span>
+        <span class="tt-badge is-ok">${isPlazaActive ? "📍 目前所在" : "✅ 主基地"}</span>
+      </div>
+      <div class="tt-wm-strip-stats">
+        <span>商店 <b>${(ps.buildings || []).length}間</b></span>
+        <span>待收 <b>${ps.readyCrops || 0}塊</b></span>
+        <span>燈具 <b>${ps.lamps || 0}盞</b></span>
+        <span>能量 <b>⚡${ps.energy ?? p?.energy ?? 0}</b></span>
+      </div>
+    </button>
+  `;
+  const buildDistStrip = (item) => {
+    if (!item) return `<div></div>`;
+    const d = item.district;
+    const ico = d.districtId === "science_ecosystem_v1" ? "🌿" : (d.districtId === "english_harbor_v1" ? "⚓" : "📐");
+    const cls = item.active ? "is-active is-unlocked" : (item.unlocked ? "is-unlocked" : (item.canUnlock ? "is-can-unlock" : "is-locked"));
+    const attr = item.unlocked
+      ? `data-tp-walk-3d="${esc(d.districtId)}"`
+      : (item.canUnlock ? `data-tp-world-go="${esc(d.districtId)}"` : "disabled");
+    const badgeTxt = item.active ? "📍 目前所在" : (item.unlocked ? "✅ 已開拓" : (item.canUnlock ? "✨ 可開拓" : "🔒 未開拓"));
+    const bodyHtml = item.unlocked
+      ? `<div class="tt-wm-strip-stats">
+          <span>稅收 <b>+${item.coinsPerCycle}🪙</b></span>
+          <span>繁榮 <b>${item.prosperity}</b></span>
+          <span>建築 <b>${item.activeBuildings}棟</b></span>
+          <span>土地 <b>${item.unlockedLand}/${item.totalLand}</b></span>
+        </div>`
+      : `<div class="tt-wm-strip-stats is-lock">
+          <span>${item.canUnlock ? (isAdmin ? "點擊免費開拓" : (item.gate?.reqCoins > 0 ? `點擊開拓（${item.gate.reqCoins}🪙）` : "點擊免費開拓")) : "滑過地標查看解鎖條件"}</span>
+        </div>`;
+    return `
+      <button type="button" class="tt-wm-strip ${cls}" data-wm-card="${esc(d.districtId)}" ${attr} data-tt-tip="wm_dist_${esc(d.districtId)}">
+        <div class="tt-wm-strip-head">
+          <span class="tt-wm-strip-title">${item.unlocked ? ico : "🔒"} ${esc(d.districtName)}</span>
+          <span class="tt-badge ${item.unlocked ? "is-ok" : "is-warn"}">${badgeTxt}</span>
+        </div>
+        ${bodyHtml}
+      </button>
+    `;
   };
-  const plazaSub = `商店${(ps.buildings || []).length}間 · 待收${ps.readyCrops || 0} · ⚡${ps.energy ?? p?.energy ?? 0}`;
+  const cardById = Object.fromEntries(cards.map((c) => [c.district.districtId, c]));
+
+  // Exact clear positions requested: Plaza above clock tower, Eco above glass dome, Harbor left of lighthouse, Math bottom-right corner
+  const WORLD_PIN_POS = {
+    plaza: { left: 26, top: 9, icon: "🏡", label: "紙雕主小鎮" },
+    science_ecosystem_v1: { left: 85, top: 10, icon: "🌿", label: "翡翠生態鎮" },
+    english_harbor_v1: { left: 8.5, top: 61, icon: "⚓", label: "英語商業港" },
+    math_geometry_v1: { left: 88.5, top: 87, icon: "📐", label: "數學幾何城" },
+  };
   const pinsHtml = [
-    `<button type="button" class="tt-wm-pin is-unlocked ${isPlazaActive ? "is-active" : ""}" style="left:${WORLD_PIN_POS.plaza.left}%;top:${WORLD_PIN_POS.plaza.top}%;" data-tp-walk-3d="plaza" data-tt-tip="${plazaTip}">
-      <span class="tt-wm-pin-main">
-        <span class="tt-wm-pin-dot" aria-hidden="true"></span>
-        <span>${WORLD_PIN_POS.plaza.icon} ${WORLD_PIN_POS.plaza.label}${isPlazaActive ? " · 目前" : ""}</span>
-      </span>
-      <span class="tt-wm-pin-sub">${esc(plazaSub)}</span>
+    `<button type="button" class="tt-wm-pin is-compact is-unlocked ${isPlazaActive ? "is-active" : ""}" data-wm-pin="plaza" style="left:${WORLD_PIN_POS.plaza.left}%;top:${WORLD_PIN_POS.plaza.top}%;" data-tp-walk-3d="plaza" data-tt-tip="${plazaTip}">
+      <span class="tt-wm-pin-dot" aria-hidden="true"></span>
+      <span>${WORLD_PIN_POS.plaza.icon} ${WORLD_PIN_POS.plaza.label}${isPlazaActive ? " · 目前" : ""}</span>
     </button>`,
     ...cards.map((item) => {
       const d = item.district;
       const pos = WORLD_PIN_POS[d.districtId];
       if (!pos) return "";
-      const tipId = `wm_dist_${d.districtId}`;
       const cls = item.active ? "is-active is-unlocked" : (item.unlocked ? "is-unlocked" : (item.canUnlock ? "is-can-unlock" : "is-locked"));
       const attr = item.unlocked
         ? `data-tp-walk-3d="${esc(d.districtId)}"`
         : (item.canUnlock ? `data-tp-world-go="${esc(d.districtId)}"` : "disabled");
-      const statusSuffix = item.active ? " · 目前" : "";
-      const subTxt = item.unlocked
-        ? `+${item.coinsPerCycle}🪙 · ✨${item.prosperity}`
-        : (item.canUnlock ? (isAdmin ? "免費開拓" : (item.gate?.reqCoins > 0 ? `${item.gate.reqCoins}🪙 開拓` : "免費開拓")) : "尚未達標");
-      return `<button type="button" class="tt-wm-pin ${cls}" style="left:${pos.left}%;top:${pos.top}%;" ${attr} data-tt-tip="${esc(tipId)}">
-        <span class="tt-wm-pin-main">
-          <span class="tt-wm-pin-dot" aria-hidden="true"></span>
-          <span>${item.unlocked ? pos.icon : "🔒"} ${esc(d.districtName)}${statusSuffix}</span>
-        </span>
-        <span class="tt-wm-pin-sub">${esc(subTxt)}</span>
+      return `<button type="button" class="tt-wm-pin is-compact ${cls}" data-wm-pin="${esc(d.districtId)}" style="left:${pos.left}%;top:${pos.top}%;" ${attr} data-tt-tip="wm_dist_${esc(d.districtId)}">
+        <span class="tt-wm-pin-dot" aria-hidden="true"></span>
+        <span>${item.unlocked ? pos.icon : "🔒"} ${esc(d.districtName)}${item.active ? " · 目前" : ""}</span>
       </button>`;
     }),
   ].join("");
 
   return `
-    <div class="tt-wm-map-wrap is-solo" role="region" aria-label="紙雕小鎮群島互動世界地圖">
-      <img src="assets/district_sprites/world_map_bg.webp" alt="紙雕小鎮群島手繪地圖" class="tt-wm-map-img" draggable="false" />
-      <div class="tt-wm-map-pins">${pinsHtml}</div>
-      <div class="tt-wm-map-hint">🗺️ 滑過查看詳情 · 點擊城鎮立即前往</div>
+    <div class="tt-wm-atlas" id="wmAtlasWrap" role="region" aria-label="紙雕小鎮群島互動世界地圖">
+      <svg id="wmLeaderSvg" class="tt-wm-leader-svg" aria-hidden="true"></svg>
+      <div class="tt-wm-strip-row is-top">
+        ${plazaStripHtml}
+        ${buildDistStrip(cardById.science_ecosystem_v1)}
+      </div>
+      <div class="tt-wm-map-wrap is-atlas">
+        <img id="wmAtlasImg" src="assets/district_sprites/world_map_bg.webp" alt="紙雕小鎮群島手繪地圖" class="tt-wm-map-img" draggable="false" />
+        <div class="tt-wm-map-pins">${pinsHtml}</div>
+      </div>
+      <div class="tt-wm-strip-row is-bottom">
+        ${buildDistStrip(cardById.english_harbor_v1)}
+        ${buildDistStrip(cardById.math_geometry_v1)}
+      </div>
     </div>
   `;
+}
+
+export function drawWorldMapLeaders() {
+  const wrap = document.getElementById("wmAtlasWrap");
+  const svg = document.getElementById("wmLeaderSvg");
+  if (!wrap || !svg) return;
+  const wRect = wrap.getBoundingClientRect();
+  if (wRect.width < 10 || wRect.height < 10) return;
+  svg.setAttribute("viewBox", `0 0 ${wRect.width} ${wRect.height}`);
+  const pairs = [
+    ["plaza", "top"],
+    ["science_ecosystem_v1", "top"],
+    ["english_harbor_v1", "bottom"],
+    ["math_geometry_v1", "bottom"],
+  ];
+  const parts = [];
+  for (const [id, side] of pairs) {
+    const card = wrap.querySelector(`[data-wm-card="${id}"]`);
+    const pin = wrap.querySelector(`[data-wm-pin="${id}"]`);
+    if (!card || !pin) continue;
+    const cRect = card.getBoundingClientRect();
+    const pRect = pin.getBoundingClientRect();
+    const x1 = (cRect.left + cRect.width / 2) - wRect.left;
+    const y1 = (side === "top" ? cRect.bottom : cRect.top) - wRect.top;
+    const x2 = (pRect.left + pRect.width / 2) - wRect.left;
+    const y2 = (side === "top" ? pRect.top : pRect.bottom) - wRect.top;
+    const isAct = pin.classList.contains("is-active");
+    const col = isAct ? "#c98512" : "#7c6548";
+    const midY = (y1 + y2) / 2;
+    const dPath = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    parts.push(`<path d="${dPath}" fill="none" stroke="rgba(255,250,238,0.85)" stroke-width="${isAct ? 4.5 : 3.5}" stroke-linecap="round"/>`);
+    parts.push(`<path d="${dPath}" fill="none" stroke="${col}" stroke-width="${isAct ? 2.4 : 1.7}" stroke-dasharray="${isAct ? "none" : "5 4"}" stroke-linecap="round"/>`);
+    parts.push(`<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="3.2" fill="${col}" stroke="#fffaf0" stroke-width="1.2"/>`);
+    parts.push(`<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="3.4" fill="${col}" stroke="#fffaf0" stroke-width="1.2"/>`);
+  }
+  svg.innerHTML = parts.join("");
 }
 
 // =========================================================================

@@ -10793,6 +10793,139 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   cursor: pointer;
   transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
 }
+/* === Interactive Atlas World Map: Top/Bottom Compact Tables + SVG Leader Lines === */
+.tt-wm-atlas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 2px 4px;
+}
+.tt-wm-leader-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+.tt-wm-strip-row {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.tt-wm-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(154, 122, 78, 0.34);
+  background: rgba(255, 251, 242, 0.96);
+  color: #3a2a1a;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(64, 48, 28, 0.10);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.tt-wm-strip:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(47, 138, 102, 0.55);
+  box-shadow: 0 6px 14px rgba(42, 28, 12, 0.16);
+}
+.tt-wm-strip.is-active {
+  border-color: #c88718;
+  background: linear-gradient(180deg, #fff8de 0%, #fcebb4 100%);
+}
+.tt-wm-strip.is-locked {
+  opacity: 0.80;
+  cursor: not-allowed;
+}
+.tt-wm-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tt-wm-strip-title {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #2f2317;
+  white-space: nowrap;
+}
+.tt-wm-strip-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  font-size: 0.78rem;
+  color: #5c4b37;
+  white-space: nowrap;
+}
+.tt-wm-strip-stats b {
+  color: #1f5c45;
+  font-weight: 900;
+}
+.tt-wm-strip.is-active .tt-wm-strip-stats b {
+  color: #7c4204;
+}
+.tt-wm-strip-stats.is-lock {
+  color: #7a6c5a;
+  font-weight: 700;
+}
+.tt-wm-map-wrap.is-atlas {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  aspect-ratio: 21 / 9;
+  max-height: calc(100dvh - 280px);
+  margin: 0 auto;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid rgba(154, 122, 78, 0.36);
+  background: #d8e6e2;
+  box-shadow: 0 8px 22px rgba(64, 48, 28, 0.14);
+}
+#townPlannerBody:has(.tt-wm-atlas) {
+  overflow: hidden !important;
+  padding: 10px 14px !important;
+}
+.tt-wm-pin.is-compact {
+  flex-direction: row;
+  padding: 4px 10px 4px 7px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  gap: 5px;
+}
+@media (max-width: 720px) {
+  #townPlannerBody:has(.tt-wm-atlas) {
+    overflow-y: auto !important;
+  }
+  .tt-wm-leader-svg {
+    display: none;
+  }
+  .tt-wm-strip-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .tt-wm-atlas {
+    height: auto;
+    gap: 10px;
+  }
+  .tt-wm-map-wrap.is-atlas {
+    aspect-ratio: 16 / 9;
+    max-height: none;
+  }
+}
 /* === Interactive Illustrated World Map (Zero-scroll solo view; details live in hover/tap tooltip!) === */
 .tt-wm-map-wrap {
   position: relative;
