@@ -3808,6 +3808,136 @@
     starGroup.updateMatrix();
     world.add(starGroup);
 
+    // === Giant Nighttime Alien Guide-Light Ad Billboard on Central South Avenue ===
+    const alienAdBillboard = new THREE.Group();
+    alienAdBillboard.name = "alienGuideAdBillboard";
+    alienAdBillboard.position.set(0, 0, 21.5);
+    alienAdBillboard.visible = false;
+    const alienAdHitMeshes = [];
+    {
+      const baseMat = new THREE.MeshLambertMaterial({ color: "#525c68" });
+      const poleMat = new THREE.MeshLambertMaterial({ color: "#2c3642" });
+      const frameMat = new THREE.MeshBasicMaterial({ color: "#34d399" });
+      const backMat = new THREE.MeshLambertMaterial({ color: "#1d2630" });
+
+      for (const sx of [-3.9, 3.9]) {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 0.95), baseMat);
+        foot.position.set(sx, 0.18, 0);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 5.2, 8), poleMat);
+        pole.position.set(sx, 2.6, 0);
+        alienAdBillboard.add(foot, pole);
+      }
+      const poolGeo = new THREE.CircleGeometry(5.6, 24);
+      poolGeo.rotateX(-Math.PI / 2);
+      const poolMat = new THREE.MeshBasicMaterial({ color: "#6ee7b7", transparent: true, opacity: 0.16, depthWrite: false });
+      const poolMesh = new THREE.Mesh(poolGeo, poolMat);
+      poolMesh.position.set(0, 0.05, 0.5);
+      alienAdBillboard.add(poolMesh);
+
+      const borderBox = new THREE.Mesh(new THREE.BoxGeometry(10.1, 5.4, 0.36), frameMat);
+      borderBox.position.set(0, 5.5, 0);
+      const backBox = new THREE.Mesh(new THREE.BoxGeometry(9.7, 5.0, 0.42), backMat);
+      backBox.position.set(0, 5.5, -0.04);
+      alienAdBillboard.add(borderBox, backBox);
+
+      const bulbGeo = new THREE.SphereGeometry(0.19, 10, 8);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: "#fde047" });
+      for (let bi = 0; bi < 6; bi++) {
+        const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+        bulb.position.set(-4.2 + bi * 1.68, 8.32, 0.12);
+        alienAdBillboard.add(bulb);
+      }
+
+      const adCv = document.createElement("canvas");
+      adCv.width = 1024;
+      adCv.height = 512;
+      const g = adCv.getContext("2d");
+      if (g) {
+        const bg = g.createLinearGradient(0, 0, 1024, 512);
+        bg.addColorStop(0, "#0b1a2d");
+        bg.addColorStop(0.52, "#112f44");
+        bg.addColorStop(1, "#0d2638");
+        g.fillStyle = bg;
+        g.fillRect(0, 0, 1024, 512);
+
+        const starRng = P2.rng(4242);
+        for (let si = 0; si < 55; si++) {
+          g.fillStyle = si % 3 === 0 ? "rgba(253,224,71,0.85)" : "rgba(255,255,255,0.75)";
+          g.beginPath();
+          g.arc(starRng() * 1024, starRng() * 512, 1.5 + starRng() * 2.5, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        const ufx = 165, ufy = 175;
+        const beam = g.createLinearGradient(ufx, ufy + 16, ufx, 430);
+        beam.addColorStop(0, "rgba(253, 224, 71, 0.72)");
+        beam.addColorStop(1, "rgba(253, 224, 71, 0.04)");
+        g.fillStyle = beam;
+        g.beginPath();
+        g.moveTo(ufx - 38, ufy + 22);
+        g.lineTo(ufx + 38, ufy + 22);
+        g.lineTo(ufx + 115, 430);
+        g.lineTo(ufx - 115, 430);
+        g.closePath();
+        g.fill();
+
+        g.fillStyle = "#7dd3fc";
+        g.beginPath();
+        g.ellipse(ufx, ufy - 14, 48, 36, 0, Math.PI, 0);
+        g.fill();
+        g.fillStyle = "#94a3b8";
+        g.beginPath();
+        g.ellipse(ufx, ufy, 96, 26, 0, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = "#34d399";
+        g.lineWidth = 4;
+        g.stroke();
+        for (const lx of [-58, -28, 0, 28, 58]) {
+          g.fillStyle = "#fde047";
+          g.beginPath();
+          g.arc(ufx + lx, ufy + 3, 7, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        g.fillStyle = "#6ee7b7";
+        g.font = "800 32px 'Noto Sans TC', sans-serif";
+        g.fillText("★ 銀河照明株式會社 贊助播出", 315, 92);
+
+        g.fillStyle = "#fde047";
+        g.font = "900 84px 'Noto Sans TC', sans-serif";
+        g.fillText("外星照路燈廣告", 310, 200);
+
+        g.fillStyle = "#f8fafc";
+        g.font = "700 42px 'Noto Sans TC', sans-serif";
+        g.fillText("夜黑怕踩空？叫 UFO 幫你打光！", 312, 276);
+
+        g.fillStyle = "#10b981";
+        g.beginPath();
+        g.roundRect(312, 326, 610, 92, 46);
+        g.fill();
+        g.lineWidth = 4;
+        g.strokeStyle = "#fef08a";
+        g.stroke();
+        g.fillStyle = "#06201a";
+        g.font = "900 42px 'Noto Sans TC', sans-serif";
+        g.textAlign = "center";
+        g.fillText("▶ 點擊看板啟動照路（免費／可殺價）", 617, 388);
+        g.textAlign = "left";
+
+        g.fillStyle = "rgba(226, 232, 240, 0.78)";
+        g.font = "600 24px 'Noto Sans TC', sans-serif";
+        g.fillText("※ 隨叫隨照 90 秒 · 絕不綁架地球小學生", 322, 468);
+      }
+      const adTex = new THREE.CanvasTexture(adCv);
+      adTex.colorSpace = THREE.SRGBColorSpace || undefined;
+      const adMat = new THREE.MeshBasicMaterial({ map: adTex, side: THREE.FrontSide });
+      const adFace = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 4.75), adMat);
+      adFace.position.set(0, 5.5, 0.21);
+      alienAdBillboard.add(adFace);
+      alienAdHitMeshes.push(adFace, borderBox);
+    }
+    world.add(alienAdBillboard);
+
     // 10 Drifting Layered Cardstock Clouds across the wide panoramic sky!
     const cloudPiece = P2.drawnPiece((gg, ink) => {
       gg.fillStyle = ink("#fffdf8");
@@ -9481,6 +9611,7 @@
       P3.PAPER_LIGHT.trans.value = 0.26 * (1 - nightAmt * 0.78);
       starMat.opacity = Math.max(0, (nightAmt - 0.35) / 0.65);
       starGroup.visible = starMat.opacity > 0.01;
+      alienAdBillboard.visible = (activeWorldView === "plaza" && nightAmt >= 0.55 && !opts.readOnly);
       if (typeof notifyNightVisionState === "function") notifyNightVisionState();
 
       const windowGlow = 0.22 + nightAmt * 1.45 + sunsetAmt * 0.65;
@@ -12290,8 +12421,18 @@
         canvas.style.cursor = hTile ? "pointer" : "default";
         return;
       }
-      const hitIdx = pickAtPointer(e.clientX, e.clientY);
-      canvas.style.cursor = hitIdx >= 0 ? "grab" : "default";
+      const hitAd = (alienAdBillboard.visible && !editMode && activeWorldView === "plaza")
+        ? (() => {
+            const rect = canvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) return false;
+            pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointerNdc, camera);
+            return raycaster.intersectObjects(alienAdHitMeshes, false).length > 0;
+          })()
+        : false;
+      const hitIdx = hitAd ? -1 : pickAtPointer(e.clientX, e.clientY);
+      canvas.style.cursor = hitAd ? "pointer" : (hitIdx >= 0 ? "grab" : "default");
       if (hitIdx !== hoveredIdx) { hoveredIdx = hitIdx; if (pinnedIdx < 0) syncHighlight(hoveredIdx); }
     };
     const onMouseUp = (e) => {
@@ -12351,6 +12492,18 @@
         return;
       }
       if (prevMode === "pan" && !dragMoved && !e.target.closest("button")) {
+        if (alienAdBillboard.visible && !editMode && activeWorldView === "plaza") {
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width && rect.height) {
+            pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointerNdc, camera);
+            if (raycaster.intersectObjects(alienAdHitMeshes, false).length > 0) {
+              opts.onOpenAlienGuideDeal?.();
+              return;
+            }
+          }
+        }
         if (activeWorldView !== "plaza") {
           const gHit = raycastGround(e.clientX, e.clientY);
           const tile = district3d?.pickTileFromWorldPoint(gHit);
@@ -12572,6 +12725,19 @@
         finishDollDrag("move_doll");
       } else if (touchState.mode === "pan" && !touchState.moved && e.changedTouches.length === 1) {
         const ct = e.changedTouches[0];
+        if (alienAdBillboard.visible && !editMode && activeWorldView === "plaza" && e.changedTouches.length === 1) {
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width && rect.height) {
+            pointerNdc.x = ((ct.clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNdc.y = -((ct.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointerNdc, camera);
+            if (raycaster.intersectObjects(alienAdHitMeshes, false).length > 0) {
+              opts.onOpenAlienGuideDeal?.();
+              if (e.touches.length === 0) { touchState = null; dragMode = null; }
+              return;
+            }
+          }
+        }
         if (activeWorldView !== "plaza") {
           const gHit = raycastGround(ct.clientX, ct.clientY);
           const tile = district3d?.pickTileFromWorldPoint(gHit);

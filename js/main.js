@@ -1268,13 +1268,8 @@ function syncNightLampBanner(state = lastNightState) {
     nightJokeTimer = 0;
   }
 
-  const showUfoPill = !showFullBanner && !visitingPlayer;
-  pill.classList.toggle("hidden", !showUfoPill);
-  if (showUfoPill) {
-    pill.textContent = guideSec > 0
-      ? (isAdmin ? "🛸 續時外星照路 (免費)" : `🛸 續時外星照路 (${ALIEN_GUIDE_LIGHT_FEE}🪙)`)
-      : (isAdmin ? "🛸 外星照路 (免費)" : `🛸 外星照路 (${ALIEN_GUIDE_LIGHT_FEE}🪙)`);
-  }
+  // Alien guide-light trigger now lives on the giant 3D roadside ad billboard on the central south avenue!
+  pill.classList.add("hidden");
 }
 
 const ALIEN_HAGGLE_LINES = [
@@ -2729,6 +2724,7 @@ async function mountTown(visitTown = null) {
     onRiverFallStart: isVisiting ? null : startRiverRescue,
     onPrincipalQuizStart: isVisiting ? null : startPrincipalExam,
     onNightStateChange: (st) => syncNightLampBanner(st),
+    onOpenAlienGuideDeal: isVisiting ? null : openAlienGuideDealDock,
   });
 
   if (plaza) {
