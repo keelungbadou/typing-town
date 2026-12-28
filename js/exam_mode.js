@@ -62,7 +62,7 @@ function ensureExamStyles() {
   const st = document.createElement("style");
   st.id = "ttExamSharedStyles";
   st.textContent = `
-    .tt-exam-overlay{position:fixed;inset:0;z-index:260;background:rgba(24,20,15,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}
+    .tt-exam-overlay{position:fixed;inset:0;z-index:3000;background:rgba(24,20,15,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));box-sizing:border-box}
     .tt-exam-overlay.hidden{display:none!important}
     .tt-exam-card{width:min(820px,100%);max-height:min(92dvh,860px);display:flex;flex-direction:column;border-radius:22px;background:#fdf9f0;border:2.5px solid #bfa37a;box-shadow:0 24px 60px rgba(0,0,0,.36);overflow:hidden;color:#2c241b}
     .tt-exam-preview-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 16px;background:#fef3c7;border-bottom:1.5px solid #f59e0b;color:#78350f;font-size:.84rem;font-weight:700}
@@ -108,7 +108,9 @@ function ensureExamStyles() {
     .tt-exam-msg{font-size:.88rem;color:#4d4030;font-weight:700}
     .tt-exam-msg.is-err{color:#c53030}
     .tt-exam-submit{padding:10px 22px;font-size:.98rem;border:none;border-radius:12px;background:#246a50;color:#fffdf6;font-weight:800;cursor:pointer}
-    @media(max-width:640px){.tt-exam-opts{grid-template-columns:1fr}.tt-exam-head{flex-direction:column}}
+    @media(max-width:640px){.tt-exam-opts{grid-template-columns:1fr}.tt-exam-head{flex-direction:column}.tt-exam-head-meta{flex-direction:row;align-items:center;width:100%;justify-content:space-between}}
+    @media(max-height:500px){.tt-exam-head{padding:10px 16px}.tt-exam-head h2{font-size:1.05rem}.tt-exam-desc{display:none}.tt-exam-body{padding:10px 14px;gap:8px}.tt-exam-foot{padding:8px 14px}.tt-exam-q{padding:10px 12px}}
+    @media(pointer:coarse){.tt-exam-pv-btn{min-height:36px;padding:6px 12px}.tt-exam-opt{min-height:44px}}
   `;
   document.head.appendChild(st);
 }
@@ -332,7 +334,7 @@ function mountExamSession(exam, { previewMode = false, initialGrade = 3, plaza =
     const total = qs.length;
     const answered = qs.filter((q) => String(answers[q.id] ?? "").trim().length > 0).length;
     el.innerHTML = `
-      <div class="tt-exam-card">
+      <div class="tt-exam-card ${isGrade3 ? "" : "is-no-zhuyin"}">
         ${previewBarHtml()}
         <div class="tt-exam-head">
           <div>
@@ -372,7 +374,7 @@ function mountExamSession(exam, { previewMode = false, initialGrade = 3, plaza =
               const targetCls = isEn ? "is-en-typing" : (isGrade3 ? "is-zhuyin-force" : "");
               controlHtml = `
                 <div class="tt-exam-typing-target ${targetCls}" data-no-copy="1">${esc(q.sentence || q.answer || "")}</div>
-                <input type="text" class="tt-exam-input tt-exam-typing-inp" data-exam-typing="${esc(q.id)}" data-exam-typing-lang="${isEn ? "en" : "zh"}" maxlength="240" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${isEn ? "請照著上方英文親手輸入（禁止貼上）…" : "請照著上方中文親手輸入（禁止貼上）…"}" value="${esc(val)}" />
+                <input type="text" class="tt-exam-input tt-exam-typing-inp ${isEn ? "is-en-typing" : ""}" data-exam-typing="${esc(q.id)}" data-exam-typing-lang="${isEn ? "en" : "zh"}" maxlength="240" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${isEn ? "請照著上方英文親手輸入（禁止貼上）…" : "請照著上方中文親手輸入（禁止貼上）…"}" value="${esc(val)}" />
                 <div class="tt-exam-typing-meta" id="examTypingMeta_${esc(q.id)}">過關標準：正確率 ${q.minAcc || 85}% 以上（不可複製貼上）</div>
               `;
             } else if (q.type === "short") {
@@ -481,7 +483,7 @@ function mountExamSession(exam, { previewMode = false, initialGrade = 3, plaza =
     const score = Number(res.score ?? 0);
     const items = Array.isArray(res.results) ? res.results : [];
     el.innerHTML = `
-      <div class="tt-exam-card">
+      <div class="tt-exam-card ${isGrade3 ? "" : "is-no-zhuyin"}">
         ${previewBarHtml()}
         <div class="tt-exam-head is-done">
           <div>

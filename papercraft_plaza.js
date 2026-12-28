@@ -11076,10 +11076,10 @@
         return;
       }
       if (edTabsEl) {
-        const tabsHtml = ED_CATS.map((c) => {
+        const tabsHtml = `<div class="plaza-ed-tab-group">${ED_CATS.map((c) => {
           const cnt = Object.values(PROP_CATALOG).filter((d) => d.cat === c.key && !d.hideInPalette).length;
           return `<button type="button" class="plaza-ed-tab${activeEdCat === c.key ? " is-active" : ""}" data-ed-cat="${c.key}">${c.label} <span>${cnt}</span></button>`;
-        }).join("");
+        }).join("")}</div>`;
         const plannerHintHtml = hideRentBuildings && typeof opts.onOpenTownPlanner === "function"
           ? `<button type="button" class="plaza-ed-btn" data-open-town-planner="1" title="前往知識城鎮建造學科建築">🏗️ 前往知識城鎮</button>`
           : "";
@@ -11087,8 +11087,8 @@
         const defaultBtnHtml = isPlazaAdmin && typeof opts.onSetDefaultScene === "function"
           ? `<button type="button" class="plaza-ed-btn plaza-ed-set-default-btn" data-set-default-scene="1" title="將目前編好的場景設為全站小鎮預設佈置">📌 設為預設場景</button>`
           : "";
-        const rightGroupHtml = `<div style="margin-left:auto;display:flex;align-items:center;gap:6px;flex-shrink:0;">${resetPosBtnHtml}${defaultBtnHtml}</div>`;
-        edTabsEl.innerHTML = tabsHtml + plannerHintHtml + rightGroupHtml;
+        const rightGroupHtml = `<div class="plaza-ed-tab-actions">${plannerHintHtml}${resetPosBtnHtml}${defaultBtnHtml}</div>`;
+        edTabsEl.innerHTML = tabsHtml + rightGroupHtml;
       }
       if (edPaletteEl) {
         const priceMap = opts.propPriceMap || {};

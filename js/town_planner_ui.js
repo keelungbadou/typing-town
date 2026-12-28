@@ -147,6 +147,9 @@ export function initTownPlannerUI(ctx) {
     if (isTownPlannerOpen() && _activeTab === "techtree") drawTechTreeEdges();
     if (isTownPlannerOpen() && _activeTab === "worldmap") drawWorldMapLeaders();
   });
+  document.fonts?.ready?.then(() => {
+    if (isTownPlannerOpen() && _activeTab === "worldmap") drawWorldMapLeaders();
+  });
 }
 
 export function showTownInfoView({ viewPlaza = null } = {}) {

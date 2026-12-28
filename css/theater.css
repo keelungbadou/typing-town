@@ -36,6 +36,10 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   background: linear-gradient(90deg, #6f2222 0%, #8f2d2c 50%, #6f2222 100%);
   color: #fff6e6; border-bottom: 3px solid #d9ab56; flex-shrink: 0;
 }
+@media (max-width: 960px) {
+  .tt-th-head { flex-wrap: wrap; padding: 6px 10px; gap: 6px; }
+  .tt-th-head-studio { flex-wrap: wrap; }
+}
 .tt-th-title-wrap { display: flex; align-items: center; gap: 8px; order: 1; min-width: 0; flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; }
 .tt-th-head-studio { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .tt-th-head-studio.hidden { display: none !important; }
@@ -97,7 +101,7 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 .tt-th-title-input {
   flex: 0 1 150px; min-width: 96px; max-width: 210px; height: 30px; padding: 0 8px;
   border-radius: 8px; border: 1.5px solid rgba(154,128,96,0.42);
-  background: #fff; color: #3a261c; font-size: max(14px, 0.84rem); font-weight: 800;
+  background: #fff; color: #3a261c; font-size: max(16px, 0.84rem); font-weight: 800;
 }
 .tt-th-lang-group { display: inline-flex; gap: 3px; flex-shrink: 0; }
 .tt-th-ctrl-sep { width: 1.5px; height: 22px; background: rgba(154,128,96,0.3); flex-shrink: 0; margin: 0 1px; }
@@ -832,6 +836,11 @@ body.zhuyin-on #theaterModal textarea::placeholder {
   .tt-th-top-toolbar { padding: 4px 8px; gap: 4px; }
   .tt-th-title-input { height: 34px; }
   .tt-th-stage-box { height: 162px; }
+  .tt-th-narrate-hud { top: 14px; max-width: 92%; padding: 4px 10px 4px 6px; gap: 6px; }
+  .tt-th-narrate-tag { font-size: 0.66rem; padding: 1px 6px; }
+  .tt-th-narrate-text { font-size: 0.84rem; -webkit-line-clamp: 1; }
+  .tt-th-backstage { inset: 16px 10px 8px 10px; overflow-y: auto; }
+  .tt-th-bs-zones, .tt-th-bs-zone { overflow: visible; }
   .tt-th-bg-img { top: 14px; bottom: 20px; height: calc(100% - 34px); object-position: center 36%; }
   .tt-th-stage-prop { width: 44px; height: 44px; }
   .tt-th-stage-prop.is-scene { width: 68px; height: 68px; }
@@ -863,4 +872,31 @@ body.zhuyin-on #theaterModal textarea::placeholder {
     transition-duration: 0.01ms !important;
   }
   .tt-th-particle { display: none !important; }
+}
+
+/* === Theater Mobile, Landscape & Touch Polish (v361) === */
+.tt-th-dock-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-wrap: nowrap;
+}
+.tt-th-dock-tabs::-webkit-scrollbar { display: none; }
+.tt-th-meta-inline { flex-shrink: 0; }
+@media (pointer: coarse) {
+  .tt-th-dock-tab,
+  .tt-th-head-btn,
+  .tt-th-close {
+    min-height: 38px;
+    min-width: 38px;
+  }
+  .tt-th-bs-del,
+  .tt-th-sprop-del {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 0.8rem !important;
+  }
+  .tt-th-sprop-bar button {
+    min-width: 32px !important;
+    min-height: 32px !important;
+  }
 }
