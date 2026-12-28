@@ -635,6 +635,7 @@ function renderHud() {
   if ($("pfPresetTier") && $("pfPresetTier").value !== perfOverride) $("pfPresetTier").value = perfOverride;
   if ($("adminGradeRow")) $("adminGradeRow").classList.toggle("hidden", !isAdmin);
   if ($("adminTheaterRow")) $("adminTheaterRow").classList.toggle("hidden", !isAdmin || Boolean(visitingPlayer));
+  if ($("adminWeatherRow")) $("adminWeatherRow").classList.toggle("hidden", !isAdmin);
   if ($("selAdminGrade")) {
     const pgStr = String(getAdminPreviewGrade());
     if ($("selAdminGrade").value !== pgStr) $("selAdminGrade").value = pgStr;
@@ -2701,6 +2702,7 @@ async function mountTown(visitTown = null) {
     startMarkerProjectionLoop();
     startRandomPoseLoop();
     startBackgroundLoop();
+    applySeasonalAtmosphere(true);
   }
 }
 
@@ -7163,25 +7165,88 @@ async function startLoading3DBench(currentProfile) {
 }
 
 let _seasonalFxAppliedKey = "";
-function applySeasonalAtmosphere() {
+let _weatherPollTimer = 0;
+function computeAutoWeather(seasonId) {
+  // 15-minute slots with low rain/snow frequency so sunny weather stays the default (~70–82%)
+  const slot = Math.floor(Date.now() / (15 * 60 * 1000));
+  const roll = ((slot * 2654435761) >>> 0) % 100;
+  if (seasonId === "winter") {
+    if (roll < 15) return "snow";
+    if (roll < 30) return "rain";
+    return "clear";
+  }
+  if (roll < 6) return "snow";
+  if (roll < 18) return "rain";
+  return "clear";
+}
+function getEffectiveWeather(seasonId) {
+  if (profile?.role === "admin") {
+    let ov = "auto";
+    try { ov = localStorage.getItem("tt_admin_weather_override") || "auto"; } catch {}
+    if (ov === "clear" || ov === "rain" || ov === "snow") return ov;
+  }
+  return computeAutoWeather(seasonId);
+}
+function applySeasonalAtmosphere(force = false) {
   const season = getCurrentSeason();
-  if (!season || _seasonalFxAppliedKey === season.id) return;
-  _seasonalFxAppliedKey = season.id;
+  if (!season) return;
+  const weather = getEffectiveWeather(season.id);
+  const key = `${season.id}:${weather}`;
+  if (!force && _seasonalFxAppliedKey === key) return;
+  _seasonalFxAppliedKey = key;
+
   const plazaEl = $("plazaMount");
-  if (plazaEl && season.filterCss) plazaEl.style.filter = season.filterCss;
+  if (plazaEl) {
+    plazaEl.classList.toggle("is-weather-rain", weather === "rain");
+    plazaEl.classList.toggle("is-weather-snow", weather === "snow");
+    // Let CSS weather classes override seasonal tint cleanly during rain/snow
+    plazaEl.style.filter = (weather === "clear" && season.filterCss) ? season.filterCss : "";
+  }
+  plaza?.setWeather?.(weather);
+
   const fxLayer = $("seasonalFxLayer");
   if (fxLayer) {
     fxLayer.dataset.season = season.id;
-    const ch = season.particleChar || "✨";
+    fxLayer.dataset.weather = weather;
     const items = [];
-    for (let i = 0; i < 12; i++) {
-      const left = ((i * 8.3 + 3) % 96).toFixed(1);
-      const dur = (10 + (i % 5) * 2.4).toFixed(1);
-      const delay = (-(i * 1.35)).toFixed(1);
-      const size = (0.78 + (i % 3) * 0.2).toFixed(2);
-      items.push(`<span class="tt-sfx-p" style="left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s;font-size:${size}rem;">${ch}</span>`);
+    if (weather === "snow") {
+      for (let i = 0; i < 42; i++) {
+        const left = ((i * 7.1 + 1.8) % 98).toFixed(1);
+        const size = (4 + (i % 5) * 2.1).toFixed(1);
+        const dur = (5.2 + (i % 6) * 0.9).toFixed(2);
+        const delay = (-(i * 0.43)).toFixed(2);
+        items.push(`<span class="tt-weather-snow-flake" style="left:${left}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
+      }
+    } else if (weather === "rain") {
+      for (let i = 0; i < 48; i++) {
+        const left = ((i * 6.3 + 4.2) % 108).toFixed(1);
+        const h = (16 + (i % 4) * 7);
+        const dur = (0.58 + (i % 5) * 0.11).toFixed(2);
+        const delay = (-(i * 0.09)).toFixed(2);
+        items.push(`<span class="tt-weather-rain-drop" style="left:${left}%;height:${h}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
+      }
+    } else {
+      const ch = season.particleChar || "✨";
+      for (let i = 0; i < 12; i++) {
+        const left = ((i * 8.3 + 3) % 96).toFixed(1);
+        const dur = (10 + (i % 5) * 2.4).toFixed(1);
+        const delay = (-(i * 1.35)).toFixed(1);
+        const size = (0.78 + (i % 3) * 0.2).toFixed(2);
+        items.push(`<span class="tt-sfx-p" style="left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s;font-size:${size}rem;">${ch}</span>`);
+      }
     }
     fxLayer.innerHTML = items.join("");
+  }
+  const selW = $("selAdminWeather");
+  if (selW && profile?.role === "admin") {
+    let ov = "auto";
+    try { ov = localStorage.getItem("tt_admin_weather_override") || "auto"; } catch {}
+    selW.value = (ov === "clear" || ov === "rain" || ov === "snow") ? ov : "auto";
+  }
+  if (!_weatherPollTimer) {
+    _weatherPollTimer = setInterval(() => {
+      if (profile && !document.hidden) applySeasonalAtmosphere(false);
+    }, 60 * 1000);
   }
 }
 
@@ -8778,6 +8843,14 @@ function bindEvents() {
     plaza?.applyCustomPerfConfig?.(patch);
   };
   $("btnAdminPerfPanel")?.addEventListener("click", openPerfPanel);
+  $("selAdminWeather")?.addEventListener("change", (ev) => {
+    if (profile?.role !== "admin") return;
+    const val = ev.target?.value || "auto";
+    try { localStorage.setItem("tt_admin_weather_override", val); } catch {}
+    applySeasonalAtmosphere(true);
+    const labelMap = { auto: "自動（低比例輪換）", clear: "晴天", rain: "下雨", snow: "下雪（銀白雪景）" };
+    showToast(`🌤️ 已切換天氣：${labelMap[val] || val}`, 2200);
+  });
   $("btnAdminPlayTheater")?.addEventListener("click", () => {
     if (profile?.role !== "admin") return;
     if (visitingPlayer) {

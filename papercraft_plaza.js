@@ -18290,6 +18290,18 @@
       getActiveWorldView, getDistrictTileAtPlayer,
       showDistrictArchitectBeacon, clearDistrictArchitectBeacon,
       setDistrictSceneryEdits,
+      setWeather: (mode) => {
+        if (P3?.PAPER_WEATHER) {
+          P3.PAPER_WEATHER.snow.value = mode === "snow" ? 0.96 : 0;
+          P3.PAPER_WEATHER.rain.value = mode === "rain" ? 1 : 0;
+        }
+        if (P3?.PAPER_LIGHT?.leak) {
+          if (mode === "snow") P3.PAPER_LIGHT.leak.value.set("#93a8c8");
+          else if (mode === "rain") P3.PAPER_LIGHT.leak.value.set("#7f8fa6");
+          else P3.PAPER_LIGHT.leak.value.set("#a6867a");
+        }
+        wake();
+      },
     };
     return _activeInstance;
   }

@@ -52,6 +52,57 @@ export const PAPER_LIGHT = {
   transTint: { value: new THREE.Color('#ffb070') },       // warm by day; make it cool and weak at night
 };
 
+/** Global weather uniforms shared by every paper material (0 extra draw calls, 0 shader recompiles). */
+export const PAPER_WEATHER = {
+  snow: { value: 0 }, // 0 = dry, 0..1 = thick silver-white snow cover on upward-facing surfaces
+  rain: { value: 0 }, // 0 = dry, 0..1 = subtle damp darkening on horizontal surfaces
+};
+
+const WEATHER_VERT_PARS = /* glsl */`
+varying vec3 vPaperWorldPos;
+varying vec3 vPaperWorldN;
+`;
+
+const WEATHER_VERT_BODY = /* glsl */`
+#ifdef USE_INSTANCING
+  vec4 _pwPos = modelMatrix * instanceMatrix * vec4( transformed, 1.0 );
+  vec3 _pwN = normalize( mat3( modelMatrix ) * mat3( instanceMatrix ) * objectNormal );
+#else
+  vec4 _pwPos = modelMatrix * vec4( transformed, 1.0 );
+  vec3 _pwN = normalize( mat3( modelMatrix ) * objectNormal );
+#endif
+vPaperWorldPos = _pwPos.xyz;
+vPaperWorldN = _pwN;
+`;
+
+const WEATHER_FRAG_PARS = /* glsl */`
+varying vec3 vPaperWorldPos;
+varying vec3 vPaperWorldN;
+uniform float uPaperSnow;
+uniform float uPaperRain;
+`;
+
+const WEATHER_FRAG_BODY = /* glsl */`
+if ( uPaperSnow > 0.001 ) {
+  float _sn = sin( vPaperWorldPos.x * 0.42 + sin( vPaperWorldPos.z * 0.31 ) * 1.4 ) * 0.5
+            + cos( vPaperWorldPos.z * 0.38 - vPaperWorldPos.x * 0.19 ) * 0.5;
+  float _sn2 = sin( vPaperWorldPos.x * 1.35 + vPaperWorldPos.z * 1.15 ) * 0.5;
+  float _sFlip = gl_FrontFacing ? 1.0 : -1.0;
+  float _up = clamp( vPaperWorldN.y * _sFlip, 0.0, 1.0 );
+  float _edge = 0.28 - uPaperSnow * 0.14 + _sn * 0.12 + _sn2 * 0.04;
+  float _mask = smoothstep( _edge, _edge + 0.22, _up );
+  float _cov = clamp( _mask * uPaperSnow * 1.22, 0.0, 0.96 );
+  vec3 _snowCol = mix( vec3( 0.87, 0.915, 0.965 ), vec3( 0.975, 0.988, 1.0 ), clamp( _sn * 0.5 + 0.5, 0.0, 1.0 ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, _snowCol, _cov );
+}
+if ( uPaperRain > 0.001 ) {
+  float _rFlip = gl_FrontFacing ? 1.0 : -1.0;
+  float _rup = smoothstep( 0.35, 0.92, clamp( vPaperWorldN.y * _rFlip, 0.0, 1.0 ) );
+  float _damp = _rup * uPaperRain * 0.22;
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.78, 0.84, 0.93 ), _damp );
+}
+`;
+
 const LAMBERT_PAPER = /* glsl */`
 varying vec3 vViewPosition;
 uniform float uPaperWrap; uniform vec3 uPaperLeak; uniform float uPaperTrans; uniform vec3 uPaperTransTint;
@@ -99,11 +150,18 @@ export function paperMaterial({ color = '#ffffff', map = null, normalMap = null,
     shader.uniforms.uPaperLeak = PAPER_LIGHT.leak;
     shader.uniforms.uPaperTrans = PAPER_LIGHT.trans;
     shader.uniforms.uPaperTransTint = PAPER_LIGHT.transTint;
+    shader.uniforms.uPaperSnow = PAPER_WEATHER.snow;
+    shader.uniforms.uPaperRain = PAPER_WEATHER.rain;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${WEATHER_VERT_PARS}`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n${WEATHER_VERT_BODY}`);
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${WEATHER_FRAG_PARS}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${WEATHER_FRAG_BODY}`)
       .replace('#include <lights_lambert_pars_fragment>', LAMBERT_PAPER)
       .replace('#include <lights_fragment_begin>', paperLightsChunk());
   };
-  m.customProgramCacheKey = () => (alphaTest > 0 ? 'papercraft-paper-cutout' : 'papercraft-paper');
+  m.customProgramCacheKey = () => (alphaTest > 0 ? 'papercraft-paper-cutout-w1' : 'papercraft-paper-w1');
   return m;
 }
 

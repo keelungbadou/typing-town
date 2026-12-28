@@ -6212,6 +6212,47 @@ body.zhuyin-on .tt-ev-ladder-step {
   85% { opacity: 0.65; }
   100% { transform: translate3d(38px, 104vh, 0) rotate(220deg); opacity: 0; }
 }
+/* Weather system: crisp snow flakes & slanted rain streaks (pure CSS compositor, zero WebGL cost!) */
+.tt-weather-snow-flake {
+  position: absolute;
+  top: -18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #eaf3fc 70%, rgba(215, 232, 248, 0.2) 100%);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.78);
+  pointer-events: none;
+  animation: ttSnowDrift 6.5s linear infinite;
+}
+@keyframes ttSnowDrift {
+  0% { transform: translate3d(0, -12px, 0); opacity: 0; }
+  8% { opacity: 0.92; }
+  50% { transform: translate3d(28px, 52vh, 0); opacity: 0.88; }
+  90% { opacity: 0.82; }
+  100% { transform: translate3d(-16px, 104vh, 0); opacity: 0; }
+}
+.tt-weather-rain-drop {
+  position: absolute;
+  top: -36px;
+  width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(210, 232, 255, 0) 0%, rgba(210, 232, 255, 0.72) 72%, rgba(235, 246, 255, 0.9) 100%);
+  pointer-events: none;
+  transform: rotate(12deg);
+  animation: ttRainFall 0.85s linear infinite;
+}
+@keyframes ttRainFall {
+  0% { transform: translate3d(0, -40px, 0) rotate(12deg); opacity: 0; }
+  12% { opacity: 0.82; }
+  90% { opacity: 0.72; }
+  100% { transform: translate3d(-120px, 106vh, 0) rotate(12deg); opacity: 0; }
+}
+.tt-plaza-fullscreen.is-weather-rain {
+  filter: saturate(0.84) brightness(0.92) contrast(1.03);
+  transition: filter 0.8s ease;
+}
+.tt-plaza-fullscreen.is-weather-snow {
+  filter: brightness(1.04) saturate(0.90) hue-rotate(-3deg);
+  transition: filter 0.8s ease;
+}
 @media (prefers-reduced-motion: reduce) {
   .tt-seasonal-fx { display: none !important; }
 }
