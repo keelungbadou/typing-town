@@ -3681,7 +3681,7 @@
           propPickables.push(o);
         }
       });
-      const rec = { id, type, label, group: h.group, node, baseScale, scale: mscale, x: mx, z: mz, yaw: myaw, obsRadius, obstacle: obs, isUserAdded, isCoreHidden };
+      const rec = { id, type, label, group: h.group, node, baseScale, scale: mscale, x: mx, z: mz, yaw: myaw, defX: x, defZ: z, defYaw: yaw, defScale: Number.isFinite(initScale) ? initScale : 1, obsRadius, obstacle: obs, isUserAdded, isCoreHidden };
       editableProps.set(id, rec);
       return rec;
     };
@@ -11083,10 +11083,12 @@
         const plannerHintHtml = hideRentBuildings && typeof opts.onOpenTownPlanner === "function"
           ? `<button type="button" class="plaza-ed-btn" data-open-town-planner="1" title="前往知識城鎮建造學科建築">🏗️ 前往知識城鎮</button>`
           : "";
+        const resetPosBtnHtml = `<button type="button" class="plaza-ed-btn" data-reset-pos-default="1" title="將已選取的 NPC／預設建築還原回預設位置（未選取時則還原全部已移動建築）">↺ 回預設位置</button>`;
         const defaultBtnHtml = isPlazaAdmin && typeof opts.onSetDefaultScene === "function"
           ? `<button type="button" class="plaza-ed-btn plaza-ed-set-default-btn" data-set-default-scene="1" title="將目前編好的場景設為全站小鎮預設佈置">📌 設為預設場景</button>`
           : "";
-        edTabsEl.innerHTML = tabsHtml + plannerHintHtml + defaultBtnHtml;
+        const rightGroupHtml = `<div style="margin-left:auto;display:flex;align-items:center;gap:6px;flex-shrink:0;">${resetPosBtnHtml}${defaultBtnHtml}</div>`;
+        edTabsEl.innerHTML = tabsHtml + plannerHintHtml + rightGroupHtml;
       }
       if (edPaletteEl) {
         const priceMap = opts.propPriceMap || {};
@@ -11215,6 +11217,52 @@
         if (clBtn) {
           e.stopPropagation();
           setEditorDockVisible(false);
+          return;
+        }
+        const resetPosBtn = e.target.closest("[data-reset-pos-default]");
+        if (resetPosBtn) {
+          e.stopPropagation();
+          const restoreRec = (rec) => {
+            if (!rec || rec.isUserAdded) return false;
+            const dmv = opts.defaultSceneEdits?.moved?.[rec.id];
+            const tx = dmv && Number.isFinite(dmv.x) ? dmv.x : rec.defX;
+            const tz = dmv && Number.isFinite(dmv.z) ? dmv.z : rec.defZ;
+            const tyaw = dmv && Number.isFinite(dmv.yaw) ? dmv.yaw : rec.defYaw;
+            const tsc = dmv && Number.isFinite(dmv.scale) ? dmv.scale : (rec.defScale || 1);
+            rec.x = tx; rec.z = tz; rec.yaw = tyaw; rec.scale = tsc;
+            rec.group.position.set(tx, 0, tz);
+            rec.group.rotation.y = tyaw;
+            if (rec.node && rec.baseScale) rec.node.scale.setScalar(rec.baseScale * tsc);
+            if (rec.obstacle) {
+              rec.obstacle.x = tx;
+              rec.obstacle.z = tz;
+              if (rec.obsRadius > 0) rec.obstacle.r = rec.obsRadius * tsc;
+            }
+            if (sceneEdits.moved && rec.id in sceneEdits.moved) delete sceneEdits.moved[rec.id];
+            return true;
+          };
+          const selRec = selectedPropId ? editableProps.get(selectedPropId) : null;
+          if (selRec && !selRec.isUserAdded) {
+            restoreRec(selRec);
+            saveSceneEdits();
+            updateEditorUI();
+            if (typeof window.showToast === "function") window.showToast(`↺ 已將「${selRec.label || selRec.id}」還原回預設位置！`);
+            wake();
+            return;
+          }
+          const movedDefaultRecs = [...editableProps.values()].filter((r) => !r.isUserAdded && sceneEdits.moved && (r.id in sceneEdits.moved));
+          if (!movedDefaultRecs.length) {
+            if (window.ttAlert) await window.ttAlert("目前沒有移動過的預設建築或 NPC 喔！（點選單一建築再按此鈕也能個別還原）", { title: "回預設位置" });
+            return;
+          }
+          const ok = window.ttConfirm
+            ? await window.ttConfirm(`確定要將 ${movedDefaultRecs.length} 座已移動的 NPC／預設建築全部還原回預設位置嗎？（你自行購買的建築會保留）`, { title: "還原預設位置", okText: "確定還原", cancelText: "取消" })
+            : window.confirm(`確定要將 ${movedDefaultRecs.length} 座已移動的 NPC／預設建築全部還原回預設位置嗎？`);
+          if (!ok) return;
+          movedDefaultRecs.forEach(restoreRec);
+          saveSceneEdits();
+          updateEditorUI();
+          wake();
           return;
         }
         const defBtn = e.target.closest("[data-set-default-scene]");
