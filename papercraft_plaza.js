@@ -8570,18 +8570,19 @@
       addEditableProp(`def_deer_${i}`, "deer", "🦌 小鹿", makeAnimalCard(deerPiece, 0.06, deerMat, 1.5), x, z, yaw, 0.07, 0, 0.16);
     });
 
-    // Ambient Drifting Paper Leaves / Petals
-    const leafGeo = new THREE.PlaneGeometry(0.38, 0.24);
+    // Ambient Drifting Paper Leaves / Petals (subtle & clean, low draw calls)
+    const leafGeo = new THREE.PlaneGeometry(0.40, 0.26);
     const leafPalette = ["#e8886f", "#f2b85b", "#f4c6cf", "#a6c47c"];
     const leafMats = leafPalette.map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
-    const fallingLeaves = Array.from({ length: 24 }, (_, i) => {
+    const leafCount = perfTier === "smooth" ? 0 : (perfTier === "standard" ? 4 : 6);
+    const fallingLeaves = Array.from({ length: leafCount }, (_, i) => {
       const lm = new THREE.Mesh(leafGeo, leafMats[i % leafMats.length]);
-      const lx = -38 + ((i * 37) % 76);
-      const lz = -26 + ((i * 29) % 48);
-      const ly = 3.5 + (i % 7) * 1.4;
+      const lx = -34 + ((i * 23) % 68);
+      const lz = -22 + ((i * 19) % 44);
+      const ly = 3.5 + (i % 6) * 1.4;
       lm.position.set(lx, ly, lz);
       world.add(lm);
-      return { mesh: lm, baseX: lx, baseZ: lz, speed: 0.45 + (i % 5) * 0.12, phase: i * 1.3 };
+      return { mesh: lm, baseX: lx, baseZ: lz, speed: 0.36 + (i % 4) * 0.08, phase: i * 1.7 };
     });
 
     // Glowing 3D Papercraft Streetlamps (brighten warmly at sunset & night!)
