@@ -1844,8 +1844,8 @@
       if (petalMesh.instanceColor) petalMesh.instanceColor.needsUpdate = true;
       springGrp.add(petalMesh);
 
-      // 2) 🍁 Autumn Maple & Pumpkins: 240 crimson/orange/gold leaves + 18 cute mini pumpkins (2 draw calls!)
-      const leafCnt = isMobile ? 140 : 240;
+      // 2) 🍁 Autumn Maple & Pumpkins: 300 crimson/orange/gold leaves + 42 plump pumpkins (2 draw calls!)
+      const leafCnt = isMobile ? 180 : 300;
       const leafGeo = new THREE.ShapeGeometry(petalShape);
       leafGeo.rotateX(-Math.PI / 2);
       const leafMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
@@ -1855,7 +1855,7 @@
       for (let i = 0; i < leafCnt; i++) {
         const pt = pickGrassSpot();
         if (!pt) continue;
-        const sc = 0.85 + sRng() * 1.15;
+        const sc = 0.95 + sRng() * 1.25;
         mkScatterDummy.position.set(pt.x, 0.06 + sRng() * 0.035, pt.z);
         mkScatterDummy.rotation.set((sRng() - 0.5) * 0.34, sRng() * Math.PI * 2, (sRng() - 0.5) * 0.34);
         mkScatterDummy.scale.set(sc * 1.15, 1, sc * 0.92);
@@ -1869,24 +1869,26 @@
       if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
       autumnGrp.add(leafMesh);
 
-      const pumpCnt = isMobile ? 12 : 18;
-      const pumpGeo = new THREE.SphereGeometry(0.42, 8, 6);
-      const pumpMat = new THREE.MeshLambertMaterial({ color: "#e87826" });
-      const pumpStemGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.24, 5);
+      const pumpCnt = isMobile ? 26 : 42;
+      const pumpGeo = new THREE.SphereGeometry(0.76, 10, 7);
+      const pumpMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const pumpStemGeo = new THREE.CylinderGeometry(0.09, 0.14, 0.44, 6);
       const pumpStemMat = new THREE.MeshLambertMaterial({ color: "#5e4624" });
       const pumpMesh = new THREE.InstancedMesh(pumpGeo, pumpMat, pumpCnt);
       const stemMesh = new THREE.InstancedMesh(pumpStemGeo, pumpStemMat, pumpCnt);
+      const pumpCols = ["#f27c1c", "#e45e1a", "#ff9a24", "#e87020"];
       let placedPump = 0;
       for (let i = 0; i < pumpCnt; i++) {
         const pt = pickGrassSpot();
         if (!pt) continue;
-        const sc = 0.78 + sRng() * 0.55;
-        mkScatterDummy.position.set(pt.x, 0.28 * sc, pt.z);
+        const sc = 0.95 + sRng() * 0.72;
+        mkScatterDummy.position.set(pt.x, 0.52 * sc, pt.z);
         mkScatterDummy.rotation.set(0, sRng() * Math.PI * 2, 0);
-        mkScatterDummy.scale.set(sc * 1.15, sc * 0.78, sc * 1.15);
+        mkScatterDummy.scale.set(sc * 1.18, sc * 0.78, sc * 1.18);
         mkScatterDummy.updateMatrix();
         pumpMesh.setMatrixAt(placedPump, mkScatterDummy.matrix);
-        mkScatterDummy.position.set(pt.x, 0.58 * sc, pt.z);
+        pumpMesh.setColorAt(placedPump, mkColor.set(pumpCols[i % pumpCols.length]));
+        mkScatterDummy.position.set(pt.x, 1.06 * sc, pt.z);
         mkScatterDummy.scale.set(sc, sc, sc);
         mkScatterDummy.updateMatrix();
         stemMesh.setMatrixAt(placedPump, mkScatterDummy.matrix);
@@ -1894,84 +1896,96 @@
       }
       pumpMesh.count = placedPump; stemMesh.count = placedPump;
       pumpMesh.instanceMatrix.needsUpdate = true; stemMesh.instanceMatrix.needsUpdate = true;
+      if (pumpMesh.instanceColor) pumpMesh.instanceColor.needsUpdate = true;
       autumnGrp.add(pumpMesh, stemMesh);
 
-      // 3) 🏮 Summer Festival + Sunflowers: 48 sunny sunflowers + 20 glowing post lanterns + 24 floating river water lanterns!
-      const sfCnt = isMobile ? 30 : 48;
-      const sfStemGeo = new THREE.CylinderGeometry(0.05, 0.06, 0.85, 5);
-      const sfPetalGeo = new THREE.CylinderGeometry(0.32, 0.30, 0.07, 10);
-      const sfCoreGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.09, 8);
-      const sfStemMesh = new THREE.InstancedMesh(sfStemGeo, new THREE.MeshLambertMaterial({ color: "#4d8a3c" }), sfCnt);
-      const sfPetalMesh = new THREE.InstancedMesh(sfPetalGeo, new THREE.MeshLambertMaterial({ color: "#ffd238" }), sfCnt);
-      const sfCoreMesh = new THREE.InstancedMesh(sfCoreGeo, new THREE.MeshLambertMaterial({ color: "#5c3918" }), sfCnt);
+      // 3) 🏮 Summer Festival + Sunflowers: 96 vivid sunflowers + 44 glowing post lanterns + 42 floating river water lanterns!
+      const sfCnt = isMobile ? 56 : 96;
+      const sfStemGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.85, 6);
+      const sfPetalGeo = new THREE.CylinderGeometry(0.74, 0.70, 0.14, 12);
+      const sfCoreGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.19, 8);
+      const sfStemMesh = new THREE.InstancedMesh(sfStemGeo, new THREE.MeshLambertMaterial({ color: "#458836" }), sfCnt);
+      const sfPetalMesh = new THREE.InstancedMesh(sfPetalGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), sfCnt);
+      const sfCoreMesh = new THREE.InstancedMesh(sfCoreGeo, new THREE.MeshLambertMaterial({ color: "#4e2e10" }), sfCnt);
+      const sfCols = ["#ffd428", "#ffc41e", "#ffe04a"];
       let placedSf = 0;
       for (let i = 0; i < sfCnt; i++) {
         const pt = pickGrassSpot();
         if (!pt) continue;
-        const sc = 0.8 + sRng() * 0.45;
+        const sc = 0.92 + sRng() * 0.62;
         const ry = sRng() * Math.PI * 2;
-        mkScatterDummy.position.set(pt.x, 0.42 * sc, pt.z);
+        mkScatterDummy.position.set(pt.x, 0.92 * sc, pt.z);
         mkScatterDummy.rotation.set(0, ry, 0);
         mkScatterDummy.scale.set(sc, sc, sc);
         mkScatterDummy.updateMatrix();
         sfStemMesh.setMatrixAt(placedSf, mkScatterDummy.matrix);
-        mkScatterDummy.position.set(pt.x, 0.86 * sc, pt.z);
-        mkScatterDummy.rotation.set(0.35, ry, 0);
+        mkScatterDummy.position.set(pt.x, 1.84 * sc, pt.z);
+        mkScatterDummy.rotation.set(0.52, (sRng() - 0.5) * 0.65, 0);
         mkScatterDummy.updateMatrix();
         sfPetalMesh.setMatrixAt(placedSf, mkScatterDummy.matrix);
-        mkScatterDummy.position.set(pt.x, 0.88 * sc, pt.z);
+        sfPetalMesh.setColorAt(placedSf, mkColor.set(sfCols[i % sfCols.length]));
+        mkScatterDummy.position.set(pt.x, 1.88 * sc, pt.z + 0.04 * sc);
         mkScatterDummy.updateMatrix();
         sfCoreMesh.setMatrixAt(placedSf, mkScatterDummy.matrix);
         placedSf++;
       }
       sfStemMesh.count = sfPetalMesh.count = sfCoreMesh.count = placedSf;
       sfStemMesh.instanceMatrix.needsUpdate = sfPetalMesh.instanceMatrix.needsUpdate = sfCoreMesh.instanceMatrix.needsUpdate = true;
+      if (sfPetalMesh.instanceColor) sfPetalMesh.instanceColor.needsUpdate = true;
       summerGrp.add(sfStemMesh, sfPetalMesh, sfCoreMesh);
 
       // Glowing festival post lanterns along lawn borders
-      const flCnt = isMobile ? 14 : 20;
-      const flPostGeo = new THREE.CylinderGeometry(0.055, 0.065, 1.35, 6);
-      const flGlowGeo = new THREE.SphereGeometry(0.28, 10, 8);
-      const flPostMesh = new THREE.InstancedMesh(flPostGeo, new THREE.MeshLambertMaterial({ color: "#5a3c28" }), flCnt);
-      const flGlowMesh = new THREE.InstancedMesh(flGlowGeo, new THREE.MeshBasicMaterial({ color: "#ffbf4c" }), flCnt);
+      const flCnt = isMobile ? 28 : 44;
+      const flPostGeo = new THREE.CylinderGeometry(0.09, 0.12, 2.55, 6);
+      const flGlowGeo = new THREE.SphereGeometry(0.56, 12, 10);
+      const flPostMesh = new THREE.InstancedMesh(flPostGeo, new THREE.MeshLambertMaterial({ color: "#563822" }), flCnt);
+      const flGlowMesh = new THREE.InstancedMesh(flGlowGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), flCnt);
+      const flCols = ["#ffc046", "#ff8e48", "#ffdc6a", "#ff7a42"];
       let placedFl = 0;
       for (let i = 0; i < flCnt; i++) {
         const pt = pickGrassSpot();
         if (!pt) continue;
-        mkScatterDummy.position.set(pt.x, 0.67, pt.z);
+        const sc = 0.95 + sRng() * 0.35;
+        mkScatterDummy.position.set(pt.x, 1.27 * sc, pt.z);
         mkScatterDummy.rotation.set(0, 0, 0);
-        mkScatterDummy.scale.set(1, 1, 1);
+        mkScatterDummy.scale.set(sc, sc, sc);
         mkScatterDummy.updateMatrix();
         flPostMesh.setMatrixAt(placedFl, mkScatterDummy.matrix);
-        mkScatterDummy.position.set(pt.x, 1.48, pt.z);
-        mkScatterDummy.scale.set(0.95, 1.25, 0.95);
+        mkScatterDummy.position.set(pt.x, 2.78 * sc, pt.z);
+        mkScatterDummy.scale.set(sc * 1.0, sc * 1.38, sc * 1.0);
         mkScatterDummy.updateMatrix();
         flGlowMesh.setMatrixAt(placedFl, mkScatterDummy.matrix);
+        flGlowMesh.setColorAt(placedFl, mkColor.set(flCols[i % flCols.length]));
         placedFl++;
       }
       flPostMesh.count = flGlowMesh.count = placedFl;
       flPostMesh.instanceMatrix.needsUpdate = flGlowMesh.instanceMatrix.needsUpdate = true;
+      if (flGlowMesh.instanceColor) flGlowMesh.instanceColor.needsUpdate = true;
       summerGrp.add(flPostMesh, flGlowMesh);
 
       // Floating glowing water lanterns right along the turquoise river channel!
-      const wlCnt = isMobile ? 16 : 24;
-      const wlBaseGeo = new THREE.BoxGeometry(0.48, 0.07, 0.48);
-      const wlLanternGeo = new THREE.CylinderGeometry(0.16, 0.14, 0.34, 6);
-      const wlBaseMesh = new THREE.InstancedMesh(wlBaseGeo, new THREE.MeshLambertMaterial({ color: "#9c6d42" }), wlCnt);
-      const wlGlowMesh = new THREE.InstancedMesh(wlLanternGeo, new THREE.MeshBasicMaterial({ color: "#ffdf7e" }), wlCnt);
+      const wlCnt = isMobile ? 26 : 42;
+      const wlBaseGeo = new THREE.BoxGeometry(0.92, 0.12, 0.92);
+      const wlLanternGeo = new THREE.CylinderGeometry(0.34, 0.30, 0.72, 6);
+      const wlBaseMesh = new THREE.InstancedMesh(wlBaseGeo, new THREE.MeshLambertMaterial({ color: "#8f6038" }), wlCnt);
+      const wlGlowMesh = new THREE.InstancedMesh(wlLanternGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), wlCnt);
+      const wlCols = ["#ffe280", "#ffbe58", "#ff9e52"];
       for (let i = 0; i < wlCnt; i++) {
-        const wx = -64 + (i / Math.max(1, wlCnt - 1)) * 128 + (sRng() - 0.5) * 3.2;
-        const wz = -21 + Math.sin(wx * 0.07) * 1.4 + (sRng() - 0.5) * 4.2;
-        mkScatterDummy.position.set(wx, 0.07, wz);
+        const wx = -64 + (i / Math.max(1, wlCnt - 1)) * 128 + (sRng() - 0.5) * 3.0;
+        const wz = -21 + Math.sin(wx * 0.07) * 1.4 + (sRng() - 0.5) * 4.4;
+        const sc = 0.92 + sRng() * 0.38;
+        mkScatterDummy.position.set(wx, 0.09, wz);
         mkScatterDummy.rotation.set(0, sRng() * Math.PI, 0);
-        mkScatterDummy.scale.set(1, 1, 1);
+        mkScatterDummy.scale.set(sc, sc, sc);
         mkScatterDummy.updateMatrix();
         wlBaseMesh.setMatrixAt(i, mkScatterDummy.matrix);
-        mkScatterDummy.position.set(wx, 0.25, wz);
+        mkScatterDummy.position.set(wx, 0.45 * sc, wz);
         mkScatterDummy.updateMatrix();
         wlGlowMesh.setMatrixAt(i, mkScatterDummy.matrix);
+        wlGlowMesh.setColorAt(i, mkColor.set(wlCols[i % wlCols.length]));
       }
       wlBaseMesh.instanceMatrix.needsUpdate = wlGlowMesh.instanceMatrix.needsUpdate = true;
+      if (wlGlowMesh.instanceColor) wlGlowMesh.instanceColor.needsUpdate = true;
       summerGrp.add(wlBaseMesh, wlGlowMesh);
 
       grp.userData.seasonalScatter = {
@@ -1979,10 +1993,10 @@
         summerGrp,
         autumnGrp,
         setSkin(skinId, weatherMode = "clear") {
-          const isClear = weatherMode === "clear";
-          springGrp.visible = isClear && skinId === "skin_spring_sakura";
-          summerGrp.visible = isClear && skinId === "skin_summer_festival";
-          autumnGrp.visible = isClear && skinId === "skin_autumn_pumpkin";
+          const showSeason = weatherMode !== "snow";
+          springGrp.visible = showSeason && skinId === "skin_spring_sakura";
+          summerGrp.visible = showSeason && skinId === "skin_summer_festival";
+          autumnGrp.visible = showSeason && skinId === "skin_autumn_pumpkin";
         },
       };
     }
@@ -18526,9 +18540,10 @@
           P3.PAPER_WEATHER.snow.value = mode === "snow" ? 0.96 : 0;
           P3.PAPER_WEATHER.rain.value = mode === "rain" ? 1 : 0;
           if (P3.PAPER_WEATHER.skinMode) {
-            if (mode === "clear" && skinId === "skin_spring_sakura") P3.PAPER_WEATHER.skinMode.value = 1;
-            else if (mode === "clear" && skinId === "skin_summer_festival") P3.PAPER_WEATHER.skinMode.value = 2;
-            else if (mode === "clear" && skinId === "skin_autumn_pumpkin") P3.PAPER_WEATHER.skinMode.value = 3;
+            const showSeason = mode !== "snow";
+            if (showSeason && skinId === "skin_spring_sakura") P3.PAPER_WEATHER.skinMode.value = 1;
+            else if (showSeason && skinId === "skin_summer_festival") P3.PAPER_WEATHER.skinMode.value = 2;
+            else if (showSeason && skinId === "skin_autumn_pumpkin") P3.PAPER_WEATHER.skinMode.value = 3;
             else P3.PAPER_WEATHER.skinMode.value = 0;
           }
         }

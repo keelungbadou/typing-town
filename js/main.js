@@ -7209,11 +7209,11 @@ function applySeasonalAtmosphere(force = false) {
   if (plazaEl) {
     plazaEl.classList.toggle("is-weather-rain", weather === "rain");
     plazaEl.classList.toggle("is-weather-snow", weather === "snow");
-    plazaEl.classList.toggle("is-skin-sakura", weather === "clear" && activeSkin === "skin_spring_sakura");
-    plazaEl.classList.toggle("is-skin-festival", weather === "clear" && activeSkin === "skin_summer_festival");
-    plazaEl.classList.toggle("is-skin-autumn", weather === "clear" && activeSkin === "skin_autumn_pumpkin");
+    plazaEl.classList.toggle("is-skin-sakura", weather !== "snow" && activeSkin === "skin_spring_sakura");
+    plazaEl.classList.toggle("is-skin-festival", weather !== "snow" && activeSkin === "skin_summer_festival");
+    plazaEl.classList.toggle("is-skin-autumn", weather !== "snow" && activeSkin === "skin_autumn_pumpkin");
     // Let CSS weather/skin classes override seasonal tint cleanly when active
-    const hasSkinClass = weather === "clear" && (
+    const hasSkinClass = weather !== "snow" && (
       activeSkin === "skin_spring_sakura" ||
       activeSkin === "skin_summer_festival" ||
       activeSkin === "skin_autumn_pumpkin"
