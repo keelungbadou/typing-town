@@ -1,6 +1,8 @@
 // 《紙雕小鎮：打字物語》後台「測驗模式」管理模組
 // 支援：全校／年段／班級鎖定、限時倒數設定、6 種題型 JSON 匯入（選擇／是非／填空／問答／中打／英打）、成績檢視與 CSV 匯出
 
+import { openExamPreviewOverlay } from "./exam_mode.js";
+
 function esc(s) {
   return String(s ?? "")
     .replace(/&/g, "&amp;")
@@ -459,6 +461,7 @@ function renderAiTypingView() {
     wrap.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
         <strong style="font-size:0.88rem; color:#234a3b;">已產生 ${genQuestions.length} 題（${esc(srcLbl)}）— 可直接修改文字</strong>
+        <button type="button" class="btn btn-outline btn-sm" id="btnAiTypPreviewStudent">👁 模擬學生畫面</button>
       </div>
       <div style="display:grid; gap:7px;">
         ${genQuestions.map((q, i) => `
@@ -477,6 +480,12 @@ function renderAiTypingView() {
           genQuestions[idx].answer = inp.value;
         }
       });
+    });
+    wrap.querySelector("#btnAiTypPreviewStudent")?.addEventListener("click", () => {
+      const grade = Number(_container.querySelector("#aiTypGrade")?.value) || 3;
+      const timeLimitMin = Math.max(0, Math.round(Number(_container.querySelector("#aiTypTime")?.value) || 0));
+      const title = String(_container.querySelector("#aiTypTitle")?.value || `${grade} 年級打字測驗（預覽）`).trim();
+      openExamPreviewOverlay({ title, timeLimitMin, description: "請在時間內照著題目文字親手輸入（禁止複製貼上），交卷後即可進入小鎮自由遊玩！", questions: genQuestions }, { grade });
     });
     const saveBtn = _container.querySelector("#btnAiTypSave");
     if (saveBtn) saveBtn.disabled = genQuestions.length === 0;
@@ -607,6 +616,7 @@ function renderListView() {
                 </div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   <button type="button" class="btn ${ex.active ? "btn-outline" : "btn-primary"} btn-sm" data-exam-toggle="${esc(ex.id)}" data-exam-next="${ex.active ? "0" : "1"}">${ex.active ? "⏸ 關閉測驗" : "▶ 開啟測驗"}</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-exam-preview="${esc(ex.id)}">👁 模擬學生畫面</button>
                   <button type="button" class="btn btn-outline btn-sm" data-exam-results="${esc(ex.id)}">📊 查看成績</button>
                   <button type="button" class="btn btn-danger btn-sm" data-exam-del="${esc(ex.id)}">刪除</button>
                 </div>
@@ -649,6 +659,16 @@ function renderListView() {
       } finally {
         _state.busy = false;
       }
+    });
+  });
+  _container.querySelectorAll("[data-exam-preview]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ex = _state.exams.find((x) => x.id === btn.getAttribute("data-exam-preview"));
+      if (!ex) return;
+      const g = ex.targetType === "grade" && ex.targetGrades?.includes(3)
+        ? 3
+        : (ex.targetType === "class" && (ex.targetClasses || []).some((c) => /^3/.test(String(c))) ? 3 : 5);
+      openExamPreviewOverlay(ex, { grade: g });
     });
   });
   _container.querySelectorAll("[data-exam-results]").forEach((btn) => {
@@ -814,7 +834,10 @@ function renderCreateView() {
     if (prev) {
       prev.classList.remove("hidden");
       prev.innerHTML = `
-        <h4>👀 預覽：共 ${qs.length} 題（領域：${esc(DOMAIN_ZH[raw.domain] || raw.domain || "綜合")}）</h4>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <h4>👀 預覽：共 ${qs.length} 題（領域：${esc(DOMAIN_ZH[raw.domain] || raw.domain || "綜合")}）</h4>
+          <button type="button" class="btn btn-outline btn-sm" id="btnJsonPreviewStudent">👁 模擬學生畫面</button>
+        </div>
         <ol style="margin:6px 0 0 18px; display:grid; gap:6px; font-size:0.86rem;">
           ${qs.slice(0, 15).map((q) => {
             const lbl = detectTypeLbl(q);
@@ -831,6 +854,12 @@ function renderCreateView() {
         </ol>
       `;
     }
+    prev?.querySelector("#btnJsonPreviewStudent")?.addEventListener("click", () => {
+      const timeLimitMin = Math.max(0, Math.round(Number(_container.querySelector("#examTimeLimit")?.value) || raw.timeLimitMin || 0));
+      const title = String(_container.querySelector("#examTitleInp")?.value || raw.title || "測驗預覽").trim();
+      const g = (Array.isArray(raw.targetGrades) && raw.targetGrades.includes(3)) ? 3 : 5;
+      openExamPreviewOverlay({ ...raw, title, timeLimitMin, questions: qs }, { grade: g });
+    });
     const saveBtn = _container.querySelector("#btnExamSaveConfirm");
     if (saveBtn) saveBtn.disabled = false;
     _toast(`✅ 成功解析 ${qs.length} 題！確認對象與時間後即可儲存`);
