@@ -7623,16 +7623,16 @@ async function startLoading3DBench(currentProfile) {
 let _seasonalFxAppliedKey = "";
 let _weatherPollTimer = 0;
 function computeAutoWeather(seasonId) {
-  // 15-minute slots with low rain/snow frequency so sunny weather stays the default (~70–82%)
+  // 15-minute slots with very rare rain so sunny weather dominates (~81–91%)
   const slot = Math.floor(Date.now() / (15 * 60 * 1000));
   const roll = ((slot * 2654435761) >>> 0) % 100;
   if (seasonId === "winter") {
-    if (roll < 15) return "snow";
-    if (roll < 30) return "rain";
+    if (roll < 14) return "snow";
+    if (roll < 19) return "rain"; // 5% rain in winter
     return "clear";
   }
-  if (roll < 6) return "snow";
-  if (roll < 18) return "rain";
+  if (roll < 5) return "snow";
+  if (roll < 9) return "rain"; // 4% rain in spring/summer/autumn
   return "clear";
 }
 function getEffectiveWeather(seasonId, activeSkin = "") {
