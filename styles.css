@@ -6328,14 +6328,14 @@ body.zhuyin-on .tt-ev-ladder-step {
   85% { opacity: 0.65; }
   100% { transform: translate3d(38px, 104vh, 0) rotate(220deg); opacity: 0; }
 }
-/* Weather system: crisp snow flakes & slanted rain streaks (pure CSS compositor, zero WebGL cost!) */
+/* Weather system: crisp snow flakes & slanted rain streaks (pure GPU transform, ZERO box-shadow blur / ZERO canvas CSS filter!) */
 .tt-weather-snow-flake {
   position: absolute;
   top: -18px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #eaf3fc 70%, rgba(215, 232, 248, 0.2) 100%);
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.78);
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #eaf3fc 58%, rgba(215, 232, 248, 0) 100%);
   pointer-events: none;
+  will-change: transform, opacity;
   animation: ttSnowDrift 6.5s linear infinite;
 }
 @keyframes ttSnowDrift {
@@ -6352,6 +6352,7 @@ body.zhuyin-on .tt-ev-ladder-step {
   border-radius: 999px;
   background: linear-gradient(180deg, rgba(210, 232, 255, 0) 0%, rgba(210, 232, 255, 0.72) 72%, rgba(235, 246, 255, 0.9) 100%);
   pointer-events: none;
+  will-change: transform, opacity;
   transform: rotate(12deg);
   animation: ttRainFall 0.85s linear infinite;
 }
@@ -6361,34 +6362,28 @@ body.zhuyin-on .tt-ev-ladder-step {
   90% { opacity: 0.72; }
   100% { transform: translate3d(-120px, 106vh, 0) rotate(12deg); opacity: 0; }
 }
-.tt-plaza-fullscreen.is-weather-rain {
-  filter: saturate(0.84) brightness(0.92) contrast(1.03);
-  transition: filter 0.8s ease;
-}
-.tt-plaza-fullscreen.is-weather-snow {
-  filter: brightness(1.04) saturate(0.90) hue-rotate(-3deg);
-  transition: filter 0.8s ease;
-}
-.tt-plaza-fullscreen.is-skin-sakura {
-  filter: saturate(1.06) brightness(1.03);
-  transition: filter 0.6s ease;
-}
-.tt-plaza-fullscreen.is-skin-festival {
-  filter: sepia(0.14) saturate(1.18) brightness(0.97);
-  transition: filter 0.6s ease;
-}
+/* NEVER apply CSS filter() on the live WebGL canvas wrapper — it breaks zero-copy swap & drops RX 6600 FPS!
+   Use cheap flat alpha atmosphere wash on #seasonalFxLayer instead. */
+.tt-plaza-fullscreen.is-weather-rain,
+.tt-plaza-fullscreen.is-weather-snow,
+.tt-plaza-fullscreen.is-skin-sakura,
+.tt-plaza-fullscreen.is-skin-festival,
 .tt-plaza-fullscreen.is-skin-autumn {
-  filter: saturate(1.14) contrast(1.02) brightness(0.99);
-  transition: filter 0.6s ease;
+  filter: none;
 }
-/* Pure CSS seasonal skin particles (zero WebGL overhead!) */
+#seasonalFxLayer[data-weather="rain"] { background: rgba(34, 54, 82, 0.14); }
+#seasonalFxLayer[data-weather="snow"] { background: rgba(216, 232, 250, 0.08); }
+#seasonalFxLayer[data-weather="clear"][data-skin="skin_spring_sakura"] { background: rgba(255, 214, 230, 0.06); }
+#seasonalFxLayer[data-weather="clear"][data-skin="skin_summer_festival"] { background: rgba(235, 174, 88, 0.08); }
+#seasonalFxLayer[data-weather="clear"][data-skin="skin_autumn_pumpkin"] { background: rgba(218, 124, 58, 0.06); }
+/* Pure CSS seasonal skin particles (no box-shadow blur -> smooth compositor!) */
 .tt-skin-petal {
   position: absolute;
   top: -22px;
   border-radius: 70% 10% 70% 10%;
   background: linear-gradient(135deg, #ffeaf1 0%, #f79ebd 65%, #eb7aa3 100%);
-  box-shadow: 0 1px 4px rgba(190, 86, 124, 0.25);
   pointer-events: none;
+  will-change: transform, opacity;
   animation: ttPetalDrift 7s linear infinite;
 }
 @keyframes ttPetalDrift {
@@ -6402,9 +6397,9 @@ body.zhuyin-on .tt-ev-ladder-step {
   position: absolute;
   bottom: -24px;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #fff9d2 0%, #ffcf56 50%, rgba(255, 130, 32, 0.1) 100%);
-  box-shadow: 0 0 10px rgba(255, 194, 72, 0.85), 0 0 20px rgba(255, 132, 36, 0.45);
+  background: radial-gradient(circle at 40% 35%, #fff9d2 0%, #ffcf56 42%, rgba(255, 130, 32, 0.25) 68%, rgba(255, 130, 32, 0) 100%);
   pointer-events: none;
+  will-change: transform, opacity;
   animation: ttLanternRise 8.5s ease-in-out infinite;
 }
 @keyframes ttLanternRise {
@@ -6419,8 +6414,8 @@ body.zhuyin-on .tt-ev-ladder-step {
   top: -24px;
   border-radius: 80% 10% 80% 10%;
   background: linear-gradient(135deg, #f8c64c 0%, #e06824 65%, #b83c1c 100%);
-  box-shadow: 0 1px 4px rgba(130, 42, 16, 0.3);
   pointer-events: none;
+  will-change: transform, opacity;
   animation: ttLeafDrift 7.5s linear infinite;
 }
 @keyframes ttLeafDrift {

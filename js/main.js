@@ -7616,7 +7616,7 @@ function applySeasonalAtmosphere(force = false) {
       activeSkin === "skin_summer_festival" ||
       activeSkin === "skin_autumn_pumpkin"
     );
-    plazaEl.style.filter = (weather === "clear" && !hasSkinClass && season.filterCss) ? season.filterCss : "";
+    plazaEl.style.filter = "";
   }
   plaza?.setWeather?.(weather, activeSkin);
 
@@ -7627,10 +7627,10 @@ function applySeasonalAtmosphere(force = false) {
     fxLayer.dataset.skin = activeSkin;
     const items = [];
     if (weather === "snow") {
-      for (let i = 0; i < 42; i++) {
-        const left = ((i * 7.1 + 1.8) % 98).toFixed(1);
-        const size = (4 + (i % 5) * 2.1).toFixed(1);
-        const dur = (5.2 + (i % 6) * 0.9).toFixed(2);
+      for (let i = 0; i < 32; i++) {
+        const left = ((i * 7.4 + 1.8) % 98).toFixed(1);
+        const size = (4.5 + (i % 5) * 2.1).toFixed(1);
+        const dur = (5.4 + (i % 6) * 0.9).toFixed(2);
         const delay = (-(i * 0.43)).toFixed(2);
         items.push(`<span class="tt-weather-snow-flake" style="left:${left}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
       }
