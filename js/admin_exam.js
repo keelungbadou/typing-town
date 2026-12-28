@@ -296,108 +296,138 @@ function render() {
   renderListView();
 }
 
+function groupClassesByGrade(classes = []) {
+  const groups = new Map();
+  for (const c of classes) {
+    const m = String(c).match(/^([3-6])\d{2}/);
+    const key = m ? `${m[1]} 年級` : "其他班級";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(c);
+  }
+  return [...groups.entries()];
+}
+
 function renderAiTypingView() {
   const isAdmin = _state.staffRole === "admin";
   const classes = _state.availableClasses || [];
+  const clsGroups = groupClassesByGrade(classes);
   let genQuestions = [];
 
   _container.innerHTML = `
     <div class="card">
-      <div class="card-header" style="flex-wrap:wrap; gap:10px;">
+      <div class="card-header" style="flex-wrap:wrap; gap:10px; border-bottom:1px solid var(--border); padding-bottom:12px;">
         <div>
-          <h2 class="hand-title" style="font-size:1.12rem;">⌨️ AI 快速建立打字測驗（免 JSON）</h2>
-          <p class="muted" style="font-size:0.82rem; margin-top:2px;">選好語言、年段、題數與時間，後端 AI 會直接生出打字題目，確認或微調後一鍵發佈給學生！</p>
+          <h2 class="hand-title" style="font-size:1.15rem;">⌨️ AI 快速建立打字測驗</h2>
+          <p class="muted" style="font-size:0.83rem; margin-top:3px;">免寫 JSON：先設條件產生句子，再選擇班級或年段即可一鍵發佈。</p>
         </div>
         <button type="button" class="btn btn-outline btn-sm" id="btnExamBackList">← 返回清單</button>
       </div>
 
-      <div class="adm-form" style="max-width:none; margin-top:10px; display:grid; gap:12px;">
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
-          <div>
-            <label for="aiTypLang">1. 打字語言</label>
-            <select id="aiTypLang" class="adm-select">
-              <option value="zh">🇹🇼 中文打字</option>
-              <option value="en">🇺🇸 英文打字</option>
-              <option value="both">🌐 中英混合交替</option>
-            </select>
+      <div style="display:grid; gap:14px; margin-top:14px;">
+        <!-- 步驟 1：題目條件與 AI 產生 -->
+        <section style="padding:14px 16px; border:1px solid var(--border); border-radius:14px; background:#fbf8f2; display:grid; gap:12px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <strong style="font-size:0.95rem; color:#234a3b;">① 題目條件設定</strong>
+            <span class="muted" style="font-size:0.78rem;">3 年級中文題自動顯示注音</span>
           </div>
-          <div>
-            <label for="aiTypGrade">2. 適性年段</label>
-            <select id="aiTypGrade" class="adm-select">
-              <option value="3" selected>3 年級</option>
-              <option value="4">4 年級</option>
-              <option value="5">5 年級</option>
-              <option value="6">6 年級</option>
-            </select>
-          </div>
-          <div>
-            <label for="aiTypCount">3. 題數</label>
-            <input type="number" id="aiTypCount" class="adm-input" min="1" max="10" value="3" />
-          </div>
-          <div>
-            <label for="aiTypLen">4. 句子長度</label>
-            <select id="aiTypLen" class="adm-select">
-              <option value="short">短句（入門）</option>
-              <option value="medium" selected>中句（標準）</option>
-              <option value="long">長句（進階）</option>
-            </select>
-          </div>
-          <div>
-            <label for="aiTypMinAcc">5. 過關正確率（%）</label>
-            <input type="number" id="aiTypMinAcc" class="adm-input" min="50" max="100" value="85" />
-          </div>
-          <div>
-            <label for="aiTypTime">6. 作答限時（分鐘，0=不限時）</label>
-            <input type="number" id="aiTypTime" class="adm-input" min="0" max="120" value="5" />
-          </div>
-        </div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
-          <div>
-            <label for="aiTypTopic">主題關鍵字（選填，留空由 AI 自由發揮）</label>
-            <input type="text" id="aiTypTopic" class="adm-input" placeholder="例：基隆海科館、交通安全、春季賞櫻…" />
+          <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px 12px;">
+            <div class="adm-field">
+              <label for="aiTypLang" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:4px;">打字語言</label>
+              <select id="aiTypLang" class="adm-select" style="width:100%;">
+                <option value="zh">中文打字</option>
+                <option value="en">英文打字</option>
+                <option value="both">中英混合交替</option>
+              </select>
+            </div>
+            <div class="adm-field">
+              <label for="aiTypGrade" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:4px;">適性年段</label>
+              <select id="aiTypGrade" class="adm-select" style="width:100%;">
+                <option value="3" selected>3 年級</option>
+                <option value="4">4 年級</option>
+                <option value="5">5 年級</option>
+                <option value="6">6 年級</option>
+              </select>
+            </div>
+            <div class="adm-field">
+              <label for="aiTypLen" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:4px;">句子長度</label>
+              <select id="aiTypLen" class="adm-select" style="width:100%;">
+                <option value="short">短句（入門）</option>
+                <option value="medium" selected>中句（標準）</option>
+                <option value="long">長句（進階）</option>
+              </select>
+            </div>
+            <div class="adm-field">
+              <label for="aiTypCount" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:4px;">題數（1–10）</label>
+              <input type="number" id="aiTypCount" class="adm-input" style="width:100%;" min="1" max="10" value="3" />
+            </div>
+            <div class="adm-field">
+              <label for="aiTypMinAcc" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:4px;">過關正確率（%）</label>
+              <input type="number" id="aiTypMinAcc" class="adm-input" style="width:100%;" min="50" max="100" value="85" />
+            </div>
+            <div class="adm-field">
+              <label for="aiTypTime" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:4px;">限時（分鐘，0=不限時）</label>
+              <input type="number" id="aiTypTime" class="adm-input" style="width:100%;" min="0" max="120" value="5" />
+            </div>
           </div>
-          <div>
-            <label for="aiTypTitle">測驗名稱</label>
-            <input type="text" id="aiTypTitle" class="adm-input" placeholder="例：304 班中文打字小測驗" />
+
+          <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
+            <div style="flex:1; min-width:240px;">
+              <label for="aiTypTopic" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:4px;">主題關鍵字（選填，留空由 AI 自由發揮）</label>
+              <input type="text" id="aiTypTopic" class="adm-input" style="width:100%;" placeholder="例：基隆海科館、交通安全、春季賞櫻…" />
+            </div>
+            <button type="button" class="btn btn-primary" id="btnAiTypGenerate" style="height:38px; white-space:nowrap;">✨ 產生打字題目</button>
           </div>
-          <div>
-            <label for="aiTypTargetType">套用對象</label>
-            <select id="aiTypTargetType" class="adm-select">
-              <option value="class" selected>依指定班級</option>
-              ${isAdmin ? `<option value="grade">依年段（3–6 年級）</option><option value="all">全校所有學生</option>` : ""}
-            </select>
+          <div id="aiTypGenStatus" class="muted" style="font-size:0.82rem; display:none;"></div>
+
+          <div id="aiTypPreviewWrap" class="hidden" style="padding:12px; border-radius:12px; background:#fff; border:1.5px dashed rgba(35,74,59,0.32); display:grid; gap:8px;"></div>
+        </section>
+
+        <!-- 步驟 2：對象與發佈 -->
+        <section style="padding:14px 16px; border:1px solid var(--border); border-radius:14px; background:#fbf8f2; display:grid; gap:12px;">
+          <strong style="font-size:0.95rem; color:#234a3b;">② 套用對象與發佈設定</strong>
+
+          <div style="display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr); gap:10px 12px;">
+            <div>
+              <label for="aiTypTitle" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:4px;">測驗名稱</label>
+              <input type="text" id="aiTypTitle" class="adm-input" style="width:100%;" placeholder="例：304 班中文打字小測驗（產生後會自動填入）" />
+            </div>
+            <div>
+              <label for="aiTypTargetType" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:4px;">對象範圍</label>
+              <select id="aiTypTargetType" class="adm-select" style="width:100%;">
+                <option value="class" selected>依指定班級</option>
+                ${isAdmin ? `<option value="grade">依年段（3–6 年級）</option><option value="all">全校所有學生</option>` : ""}
+              </select>
+            </div>
           </div>
-        </div>
 
-        <div id="aiTypGradesBox" class="hidden" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-          <strong style="font-size:0.88rem;">勾選年段：</strong>
-          ${[3, 4, 5, 6].map((g) => `<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:#fff;"><input type="checkbox" data-ai-grade="${g}" ${g === 3 ? "checked" : ""} /> ${g} 年級</label>`).join("")}
-        </div>
-
-        <div id="aiTypClassesBox" style="display:grid; gap:6px;">
-          <strong style="font-size:0.88rem;">勾選班級（或手動輸入逗號分隔）：</strong>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            ${classes.map((c) => `<label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;padding:3px 9px;border:1px solid var(--border);border-radius:999px;background:#fff;"><input type="checkbox" data-ai-cls="${esc(c)}" /> ${esc(c)}</label>`).join("") || `<span class="muted" style="font-size:0.82rem;">尚無學生班級資料，請於下方手動輸入</span>`}
+          <div id="aiTypGradesBox" class="hidden" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            ${[3, 4, 5, 6].map((g) => `<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;padding:5px 12px;border:1px solid var(--border);border-radius:999px;background:#fff;font-size:0.86rem;font-weight:700;"><input type="checkbox" data-ai-grade="${g}" ${g === 3 ? "checked" : ""} /> ${g} 年級</label>`).join("")}
           </div>
-          <input type="text" id="aiTypClassesExtra" class="adm-input" placeholder="也可手動輸入班級代碼，逗號分隔（例：304,305）" />
-        </div>
 
-        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-          <button type="button" class="btn btn-primary" id="btnAiTypGenerate">✨ 由後端 AI 產生題目</button>
-          <span id="aiTypGenStatus" class="muted" style="font-size:0.84rem;"></span>
-        </div>
+          <div id="aiTypClassesBox" style="display:grid; gap:8px;">
+            ${clsGroups.length ? clsGroups.map(([gLabel, list]) => `
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 10px; border-radius:10px; background:#fff; border:1px solid rgba(154,128,96,0.22);">
+                <button type="button" class="btn btn-outline btn-sm" data-ai-toggle-grp="${esc(gLabel)}" style="padding:2px 9px; font-size:0.76rem; min-width:66px;">${esc(gLabel)}</button>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; flex:1;">
+                  ${list.map((c) => `<label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;padding:3px 9px;border:1px solid rgba(154,128,96,0.28);border-radius:999px;background:#fbf8f2;font-size:0.83rem;font-weight:600;"><input type="checkbox" data-ai-cls="${esc(c)}" data-ai-cls-grp="${esc(gLabel)}" /> ${esc(c)}</label>`).join("")}
+                </div>
+              </div>
+            `).join("") : `<span class="muted" style="font-size:0.82rem;">尚無學生班級資料，請於下方手動輸入。</span>`}
+            <input type="text" id="aiTypClassesExtra" class="adm-input" style="width:100%;" placeholder="手動補充班級代碼（選填，逗號分隔，例：304,305）" />
+          </div>
+        </section>
 
-        <div id="aiTypPreviewWrap" class="hidden adm-r-card" style="display:grid; gap:8px;"></div>
-
-        <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-weight:700;">
-          <input type="checkbox" id="aiTypActiveNow" style="width:16px; height:16px;" checked />
-          <span>儲存後立即開啟測驗（符合對象的學生登入後立即開始作答）</span>
-        </label>
-
-        <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-outline" id="btnAiTypCancel">取消</button>
-          <button type="button" class="btn btn-primary" id="btnAiTypSave" disabled>✅ 確認建立打字測驗</button>
+        <!-- 底部確認列 -->
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding-top:4px;">
+          <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:0.9rem; font-weight:700;">
+            <input type="checkbox" id="aiTypActiveNow" style="width:16px; height:16px;" checked />
+            <span>儲存後立即開啟（符合對象的學生登入即作答）</span>
+          </label>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-outline" id="btnAiTypCancel">取消</button>
+            <button type="button" class="btn btn-primary" id="btnAiTypSave" disabled>✅ 確認建立打字測驗</button>
+          </div>
         </div>
       </div>
     </div>
@@ -411,6 +441,16 @@ function renderAiTypingView() {
   _container.querySelector("#aiTypTargetType")?.addEventListener("change", syncTargetVis);
   syncTargetVis();
 
+  // Clicking a grade badge toggles all classes in that grade
+  _container.querySelectorAll("[data-ai-toggle-grp]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const grp = btn.getAttribute("data-ai-toggle-grp");
+      const chks = [..._container.querySelectorAll(`[data-ai-cls-grp="${CSS.escape(grp)}"]`)];
+      const allChecked = chks.every((c) => c.checked);
+      chks.forEach((c) => { c.checked = !allChecked; });
+    });
+  });
+
   const renderPreview = (provider) => {
     const wrap = _container.querySelector("#aiTypPreviewWrap");
     if (!wrap) return;
@@ -418,13 +458,13 @@ function renderAiTypingView() {
     const srcLbl = provider === "local" ? "內建備援句庫" : `AI 生成（${provider}）`;
     wrap.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-        <h4>👀 已產生 ${genQuestions.length} 題（來源：${esc(srcLbl)}，可直接修改句子）</h4>
+        <strong style="font-size:0.88rem; color:#234a3b;">已產生 ${genQuestions.length} 題（${esc(srcLbl)}）— 可直接修改文字</strong>
       </div>
-      <div style="display:grid; gap:8px;">
+      <div style="display:grid; gap:7px;">
         ${genQuestions.map((q, i) => `
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <span class="badge">${q.type === "typing_en" ? "英打" : "中打"} #${i + 1}</span>
-            <input type="text" class="adm-input" style="flex:1; min-width:220px;" data-ai-edit-idx="${i}" value="${esc(q.sentence)}" />
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:nowrap;">
+            <span class="badge" style="flex-shrink:0;">${q.type === "typing_en" ? "英打" : "中打"} #${i + 1}</span>
+            <input type="text" class="adm-input" style="flex:1; min-width:0;" data-ai-edit-idx="${i}" value="${esc(q.sentence)}" />
           </div>
         `).join("")}
       </div>
@@ -453,8 +493,8 @@ function renderAiTypingView() {
     const minAcc = Math.max(50, Math.min(100, Number(_container.querySelector("#aiTypMinAcc")?.value) || 85));
     const topic = String(_container.querySelector("#aiTypTopic")?.value || "").trim();
     _state.busy = true;
-    if (btn) { btn.disabled = true; btn.textContent = "⏳ AI 出題中…"; }
-    if (st) st.textContent = "正在呼叫後端 AI 產生符合年段的句子…";
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ 出題中…"; }
+    if (st) { st.style.display = "block"; st.textContent = "正在呼叫後端 AI 產生符合年段的句子…"; }
     try {
       const res = await apiPost({ action: "generate_typing", langMode, grade, count, lengthMode, minAcc, topic });
       genQuestions = Array.isArray(res.questions) ? res.questions : [];
@@ -463,14 +503,14 @@ function renderAiTypingView() {
         const langZh = langMode === "en" ? "英文打字" : (langMode === "both" ? "中英文打字" : "中文打字");
         titleInp.value = `${grade} 年級${langZh}測驗${topic ? `（${topic}）` : ""}`;
       }
-      if (st) st.textContent = `✅ 已產生 ${genQuestions.length} 題，可直接修改句子或按「重新產生」`;
+      if (st) st.style.display = "none";
       renderPreview(res.provider || "ai");
     } catch (err) {
-      if (st) st.textContent = `⚠️ 生成失敗：${err.message}`;
+      if (st) { st.style.display = "block"; st.textContent = `⚠️ 生成失敗：${err.message}`; }
       _toast(`⚠️ AI 生成失敗：${err.message}`);
     } finally {
       _state.busy = false;
-      if (btn) { btn.disabled = false; btn.textContent = "🔄 重新由 AI 產生題目"; }
+      if (btn) { btn.disabled = false; btn.textContent = "🔄 重新產生"; }
     }
   });
 
