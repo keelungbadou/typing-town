@@ -1422,15 +1422,24 @@ function buildReportInnerHtml(rep) {
             <button type="button" class="btn btn-primary btn-sm adm-no-print" data-notice-risk-uids="${esc(riskUids.join(","))}">📨 一鍵寄關懷信</button>
           </div>
           <div style="display:grid; gap:6px;">
-            ${m.atRisk.map((r) => `
+            ${m.atRisk.map((r) => {
+              const clsSeat = `${r.className || ""}${r.seatNo ? ` ${r.seatNo}號` : ""}`.trim();
+              const showMeta = clsSeat && clsSeat !== String(r.displayName || "").trim();
+              const hasAcc = r.avgAccuracy !== null && r.avgAccuracy !== undefined && Number.isFinite(Number(r.avgAccuracy));
+              const accTxt = hasAcc ? `正確率 ${r.avgAccuracy}%` : "未練習";
+              const indTxt = (r.independentRate !== null && r.independentRate !== undefined && Number.isFinite(Number(r.independentRate)))
+                ? `獨立 ${r.independentRate}%`
+                : "獨立 —%";
+              return `
               <div class="adm-risk-row">
-                <span><strong>${esc(r.displayName)}</strong> <span class="muted">${esc(r.className)}${r.seatNo ? ` ${esc(r.seatNo)}號` : ""} · ${r.avgAccuracy !== null ? `正確率 ${r.avgAccuracy}%` : "未練習"} · 獨立 ${r.independentRate ?? "—"}%</span></span>
+                <span><strong>${esc(r.displayName)}</strong> <span class="muted">${showMeta ? `${esc(clsSeat)} · ` : ""}${accTxt} · ${indTxt}</span></span>
                 <span style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                   ${r.riskFlags.map((f) => `<span class="badge badge-err">${esc(f)}</span>`).join("")}
                   <button type="button" class="btn btn-outline btn-sm adm-no-print" data-jump-stu="${esc(r.uid)}">個人報告</button>
                 </span>
               </div>
-            `).join("")}
+              `;
+            }).join("")}
           </div>
         </div>
       ` : ""}
