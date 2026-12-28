@@ -196,7 +196,8 @@ html.is-embedded .adm-shell {
 }
 @media (max-width: 1080px) {
   .tt-uc-actions { flex-wrap: wrap; justify-content: flex-start; }
-  .tt-uc-menu { left: 0; right: auto; }
+  .tt-uc-more-wrap { margin-left: auto; }
+  .tt-uc-menu { right: 0; left: auto; }
 }
 .adm-tpl-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .adm-tpl-chip {
@@ -399,7 +400,7 @@ html.is-embedded .adm-shell {
   width: 190px;
   max-width: 100%;
   padding: 6px 10px !important;
-  font-size: 0.84rem !important;
+  font-size: 0.84rem;
 }
 .adm-rep-search-wrap {
   flex: 1 1 210px;
@@ -826,8 +827,8 @@ html.is-embedded .adm-shell {
 @page { size: A4; margin: 12mm; }
 @media print {
   html, body { background: #fff !important; }
-  .adm-topbar, .adm-nav-tabs, .adm-report-toolbar, .adm-batch-prog, .adm-no-print, #admToast, #versionBadge, #admFpsBadge, #adminGate,
-  #adminPaneUsers, #adminPaneMail, #adminPaneTeachers, #adminPaneTheater, #adminPaneSettings { display: none !important; }
+  .adm-topbar, .adm-nav-tabs, .adm-report-toolbar, .adm-batch-prog, .adm-no-print, #admToast, #versionBadge, #admFpsBadge, .adm-corner-badges, #adminGate,
+  #adminPaneUsers, #adminPaneMail, #adminPaneTeachers, #adminPaneTheater, #adminPaneExam, #adminPaneSettings { display: none !important; }
   .adm-shell { padding: 0 !important; max-width: none !important; }
   .card { border: none !important; box-shadow: none !important; padding: 0 !important; }
   .adm-batch-print-item { page-break-before: always; break-before: page; border-top: none; margin-top: 0; padding-top: 0; }
@@ -837,3 +838,96 @@ html.is-embedded .adm-shell {
   }
   .adm-report-hero, .adm-r-card, .adm-kpi-box, .adm-risk-row { break-inside: avoid; page-break-inside: avoid; }
 }
+
+/* === Admin Mobile, Exam Builder & Embedded Iframe Fixes (v362) === */
+.adm-embed-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: rgba(255, 254, 250, 0.94);
+  border: 1.5px solid var(--border);
+}
+.adm-exam-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+.adm-exam-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: end;
+}
+.adm-exam-card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.adm-exam-grp-btn {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  min-width: 68px;
+}
+.adm-exam-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  padding: 5px 10px;
+  border: 1px solid rgba(154, 128, 96, 0.32);
+  border-radius: 999px;
+  background: #fbf8f2;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.adm-table-scroll-hint {
+  display: none;
+  font-size: 0.78rem;
+  color: #6f665d;
+  text-align: right;
+  margin-bottom: 4px;
+}
+@media (max-width: 720px) {
+  .adm-exam-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-table-scroll-hint { display: block; }
+}
+@media (max-width: 520px) {
+  .adm-exam-grid-3,
+  .adm-exam-grid-2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .adm-adv-filters .adm-select,
+  .adm-rep-filter-row .adm-select,
+  .adm-rep-search,
+  .adm-input,
+  .adm-select,
+  .adm-textarea,
+  .admin-search-input {
+    font-size: 16px;
+  }
+  .tt-uc-actions .btn,
+  .tt-uc-more-btn,
+  .adm-tpl-chip,
+  .adm-report-seg button,
+  .adm-quick-chip,
+  .sb-cls-chip,
+  .adm-exam-grp-btn,
+  .adm-exam-chip,
+  .btn-sm {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tt-uc-more-btn { min-width: 40px; }
+  .adm-row-chk { width: 22px !important; height: 22px !important; }
+}
+.badge-ok { background: #e6f4ea; color: #166534; }

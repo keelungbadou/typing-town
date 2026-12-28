@@ -273,12 +273,12 @@
   font-weight: 400;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
-@media (max-width: 720px) {
+@media (max-width: 900px), (pointer: coarse) {
   .admin-search-input { font-size: 16px; height: 40px; }
 }
 
 .admin-search-input::placeholder {
-  color: #9b9288;
+  color: #6f665d;
 }
 
 .admin-search-input:focus {
@@ -413,7 +413,7 @@
 
 .admin-batch-idle-hint {
   font-size: 0.79rem;
-  color: #91887e;
+  color: #6f665d;
 }
 
 .admin-batch-actions {

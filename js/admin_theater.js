@@ -193,7 +193,7 @@ function renderPreviewHtml(script) {
       ${revs.length ? `
         <div style="display:grid; gap:6px;">
           ${revs.map((r) => `
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid ${r.flagged ? "#fda4af" : "var(--border)"};background:${r.flagged ? "#fff1f2" : "#fff"};">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid ${r.flagged ? "#fda4af" : "var(--border)"};background:${r.flagged ? "#fff1f2" : "#fff"};">
               <div style="min-width:0;">
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:0.8rem;font-weight:700;">
                   <span>${esc(tagLabel(r.tag))}</span>

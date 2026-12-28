@@ -333,7 +333,7 @@ function renderAiTypingView() {
             <span class="muted" style="font-size:0.78rem;">3 年級中文題自動顯示注音</span>
           </div>
 
-          <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px 12px;">
+          <div class="adm-exam-grid-3">
             <div class="adm-field">
               <label for="aiTypLang" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:4px;">打字語言</label>
               <select id="aiTypLang" class="adm-select" style="width:100%;">
@@ -389,7 +389,7 @@ function renderAiTypingView() {
         <section style="padding:14px 16px; border:1px solid var(--border); border-radius:14px; background:#fbf8f2; display:grid; gap:12px;">
           <strong style="font-size:0.95rem; color:#234a3b;">② 套用對象與發佈設定</strong>
 
-          <div style="display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr); gap:10px 12px;">
+          <div class="adm-exam-grid-2">
             <div>
               <label for="aiTypTitle" style="display:block; font-size:0.8rem; font-weight:700; margin-bottom:4px;">測驗名稱</label>
               <input type="text" id="aiTypTitle" class="adm-input" style="width:100%;" placeholder="例：304 班中文打字小測驗（產生後會自動填入）" />
@@ -410,9 +410,9 @@ function renderAiTypingView() {
           <div id="aiTypClassesBox" style="display:grid; gap:8px;">
             ${clsGroups.length ? clsGroups.map(([gLabel, list]) => `
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 10px; border-radius:10px; background:#fff; border:1px solid rgba(154,128,96,0.22);">
-                <button type="button" class="btn btn-outline btn-sm" data-ai-toggle-grp="${esc(gLabel)}" style="padding:2px 9px; font-size:0.76rem; min-width:66px;">${esc(gLabel)}</button>
+                <button type="button" class="btn btn-outline btn-sm adm-exam-grp-btn" data-ai-toggle-grp="${esc(gLabel)}">${esc(gLabel)}</button>
                 <div style="display:flex; gap:6px; flex-wrap:wrap; flex:1;">
-                  ${list.map((c) => `<label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;padding:3px 9px;border:1px solid rgba(154,128,96,0.28);border-radius:999px;background:#fbf8f2;font-size:0.83rem;font-weight:600;"><input type="checkbox" data-ai-cls="${esc(c)}" data-ai-cls-grp="${esc(gLabel)}" /> ${esc(c)}</label>`).join("")}
+                  ${list.map((c) => `<label class="adm-exam-chip"><input type="checkbox" data-ai-cls="${esc(c)}" data-ai-cls-grp="${esc(gLabel)}" /> ${esc(c)}</label>`).join("")}
                 </div>
               </div>
             `).join("") : `<span class="muted" style="font-size:0.82rem;">尚無學生班級資料，請於下方手動輸入。</span>`}
@@ -600,7 +600,7 @@ function renderListView() {
             (ex.questions || []).forEach((q) => { typeCounts[q.type] = (typeCounts[q.type] || 0) + 1; });
             const typeSummary = Object.entries(typeCounts).map(([t, c]) => `${TYPE_ZH[t] || t} ${c}`).join("・");
             return `
-              <div class="adm-tool-card" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; ${ex.active ? "border:1.5px solid #16a34a; background:#f0fdf4;" : ""}">
+              <div class="adm-tool-card adm-exam-card-row" style="${ex.active ? "border:1.5px solid #16a34a; background:#f0fdf4;" : ""}">
                 <div style="min-width:220px; flex:1;">
                   <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                     <span class="badge ${ex.active ? "badge-ok" : ""}" style="${ex.active ? "background:#16a34a;color:#fff;" : ""}">${ex.active ? "🟢 進行中（登入鎖定）" : "⏸ 已關閉"}</span>
@@ -716,7 +716,7 @@ function renderCreateView() {
         </div>
         <div>
           <label for="examJsonPaste">試題 JSON 內容</label>
-          <textarea id="examJsonPaste" class="adm-textarea" style="min-height:150px; font-family:monospace; font-size:0.82rem;" placeholder="貼上符合範本格式的 JSON…"></textarea>
+          <textarea id="examJsonPaste" class="adm-textarea" style="min-height:150px; font-family:monospace;" placeholder="貼上符合範本格式的 JSON…"></textarea>
           <div style="margin-top:6px;">
             <button type="button" class="btn btn-outline btn-sm" id="btnExamParseJson">🔍 解析並預覽題目</button>
           </div>
@@ -955,7 +955,8 @@ function renderResultsView() {
           <span>📐 <strong>去極端值正規化（70～95 分）</strong>：${esc(normInfo.scopeLabel)}${normInfo.floor !== null ? ` · 有效基準 ${normInfo.floor}～${normInfo.cap} 分` : ""}</span>
           <span class="muted">${normInfo.outlierCount ? `已裁切極端值 ${normInfo.outlierCount} 人（低於下界計 70／高於上界計 95）` : "無明顯極端值"}</span>
         </div>
-        <div class="adm-table-wrap" style="margin-top:8px;">
+        <div class="adm-table-scroll-hint">← 左右滑動查看完整欄位 →</div>
+        <div class="adm-table-wrap" style="margin-top:4px;">
           <table style="min-width:700px;">
             <thead><tr><th>班級</th><th>座號</th><th>姓名</th><th>原始分數</th><th>正規化 (70–95)</th><th>答對</th><th>用時</th><th>繳交時間</th><th>操作</th></tr></thead>
             <tbody>

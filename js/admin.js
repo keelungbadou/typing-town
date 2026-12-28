@@ -1866,7 +1866,7 @@ function renderSettingsPanel() {
       <div class="sb-group-card">
         <div class="sb-group-head">
           <input type="text" class="adm-input" data-sb-name="${gi}" value="${esc(g.name || "")}" placeholder="群組名稱" style="max-width:200px; padding:6px 10px;" />
-          <input type="text" class="adm-input" data-sb-extra="${gi}" value="${esc(draftExtras.get(String(gi)) || "")}" placeholder="補班級（逗號分隔）" style="flex:1; min-width:160px; padding:6px 10px; font-size:0.84rem;" />
+          <input type="text" class="adm-input" data-sb-extra="${gi}" value="${esc(draftExtras.get(String(gi)) || "")}" placeholder="補班級（逗號分隔）" style="flex:1; min-width:160px; padding:6px 10px;" />
           <button type="button" class="btn btn-danger btn-sm" data-sb-del="${gi}">刪除</button>
         </div>
         <div class="sb-class-chips">${chipsHtml}</div>
@@ -2198,21 +2198,21 @@ function bindEvents() {
   if (window.self !== window.top) {
     document.documentElement.classList.add("is-embedded");
     const nav = document.querySelector(".adm-nav-tabs");
-    if (nav && !nav.querySelector(".adm-nav-right")) {
+    if (nav && !document.querySelector(".adm-embed-status-bar")) {
       const right = document.createElement("div");
-      right.className = "adm-nav-right";
+      right.className = "adm-embed-status-bar";
       const roleBadge = $("admRoleBadge");
       const refreshBtn = $("btnRefreshAdmin");
       const logoutBtn = $("btnAdminLogout");
       if (roleBadge) right.appendChild(roleBadge);
       if (refreshBtn) {
-        refreshBtn.textContent = "↻";
+        refreshBtn.textContent = "↻ 重新整理";
         refreshBtn.title = "重新整理";
         refreshBtn.setAttribute("aria-label", "重新整理");
         right.appendChild(refreshBtn);
       }
       if (logoutBtn) right.appendChild(logoutBtn);
-      nav.appendChild(right);
+      nav.parentNode?.insertBefore(right, nav);
     }
     document.querySelectorAll('a[href="index.html"]').forEach((a) => {
       a.addEventListener("click", (e) => { e.preventDefault(); window.parent.postMessage({ type: "tt_close_admin_modal" }, window.location.origin); });
