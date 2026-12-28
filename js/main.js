@@ -7625,63 +7625,18 @@ function applySeasonalAtmosphere(force = false) {
     fxLayer.dataset.season = season.id;
     fxLayer.dataset.weather = weather;
     fxLayer.dataset.skin = activeSkin;
-    const items = [];
-    if (weather === "snow") {
-      for (let i = 0; i < 32; i++) {
-        const left = ((i * 7.4 + 1.8) % 98).toFixed(1);
-        const size = (4.5 + (i % 5) * 2.1).toFixed(1);
-        const dur = (5.4 + (i % 6) * 0.9).toFixed(2);
-        const delay = (-(i * 0.43)).toFixed(2);
-        items.push(`<span class="tt-weather-snow-flake" style="left:${left}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
-      }
-    } else if (weather === "rain") {
-      for (let i = 0; i < 48; i++) {
-        const left = ((i * 6.3 + 4.2) % 108).toFixed(1);
-        const h = (16 + (i % 4) * 7);
-        const dur = (0.58 + (i % 5) * 0.11).toFixed(2);
-        const delay = (-(i * 0.09)).toFixed(2);
-        items.push(`<span class="tt-weather-rain-drop" style="left:${left}%;height:${h}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
-      }
-    } else if (activeSkin === "skin_spring_sakura") {
-      for (let i = 0; i < 38; i++) {
-        const left = ((i * 6.9 + 2.4) % 98).toFixed(1);
-        const w = (7 + (i % 4) * 2.5).toFixed(1);
-        const h = (5 + (i % 3) * 2).toFixed(1);
-        const dur = (5.8 + (i % 6) * 0.85).toFixed(2);
-        const delay = (-(i * 0.41)).toFixed(2);
-        items.push(`<span class="tt-skin-petal" style="left:${left}%;width:${w}px;height:${h}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
-      }
-    } else if (activeSkin === "skin_summer_festival") {
-      for (let i = 0; i < 30; i++) {
-        const left = ((i * 7.8 + 3.1) % 96).toFixed(1);
-        const size = (6 + (i % 4) * 2.6).toFixed(1);
-        const dur = (6.8 + (i % 5) * 1.1).toFixed(2);
-        const delay = (-(i * 0.55)).toFixed(2);
-        items.push(`<span class="tt-skin-lantern" style="left:${left}%;width:${size}px;height:${size}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
-      }
-    } else if (activeSkin === "skin_autumn_pumpkin") {
-      for (let i = 0; i < 34; i++) {
-        const left = ((i * 7.4 + 2.0) % 98).toFixed(1);
-        const w = (8 + (i % 4) * 2.8).toFixed(1);
-        const h = (6 + (i % 3) * 2.2).toFixed(1);
-        const dur = (6.2 + (i % 5) * 0.95).toFixed(2);
-        const delay = (-(i * 0.48)).toFixed(2);
-        items.push(`<span class="tt-skin-leaf" style="left:${left}%;width:${w}px;height:${h}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
-      }
-    } else {
-      // Never drop misleading blue ❄️ snowflakes when weather is clear (no snow on ground)!
-      const rawCh = SKIN_PARTICLE_MAP[activeSkin] || season.particleChar || "✨";
-      const ch = rawCh === "❄️" ? "✨" : rawCh;
-      const count = ch === "✨" ? 8 : 12;
-      for (let i = 0; i < count; i++) {
-        const left = ((i * 8.3 + 3) % 96).toFixed(1);
-        const dur = (10 + (i % 5) * 2.4).toFixed(1);
-        const delay = (-(i * 1.35)).toFixed(1);
-        const size = (0.78 + (i % 3) * 0.2).toFixed(2);
-        items.push(`<span class="tt-sfx-p" style="left:${left}%;animation-duration:${dur}s;animation-delay:${delay}s;font-size:${size}rem;">${ch}</span>`);
-      }
-    }
-    fxLayer.innerHTML = items.join("");
+    const mode = weather === "snow"
+      ? "snow"
+      : weather === "rain"
+        ? "rain"
+        : activeSkin === "skin_spring_sakura"
+          ? "sakura"
+          : activeSkin === "skin_summer_festival"
+            ? "lantern"
+            : activeSkin === "skin_autumn_pumpkin"
+              ? "maple"
+              : "spark";
+    startWeatherCanvas(fxLayer, mode);
   }
   const selW = $("selAdminWeather");
   if (selW && profile?.role === "admin") {
@@ -7697,13 +7652,141 @@ function applySeasonalAtmosphere(force = false) {
 }
 
 let _loadingStoryTimers = [];
+const STORY_INTRO_SEEN_KEY = "tt_story_intro_seen_v1";
+let _introPlayedThisVisit = false;
+let _weatherCvRaf = 0;
+let _weatherCvMode = "";
+let _weatherCvParticles = [];
+let _weatherCvEl = null;
+
+function startWeatherCanvas(host, mode) {
+  if (!host) return;
+  if (!_weatherCvEl || !_weatherCvEl.isConnected) {
+    host.innerHTML = "";
+    _weatherCvEl = document.createElement("canvas");
+    _weatherCvEl.className = "tt-weather-canvas";
+    host.appendChild(_weatherCvEl);
+  }
+  const cv = _weatherCvEl;
+  const ctx = cv.getContext("2d");
+  if (!ctx) return;
+
+  const resize = () => {
+    const w = Math.max(320, window.innerWidth || 1280);
+    const h = Math.max(240, window.innerHeight || 720);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  };
+  resize();
+
+  if (_weatherCvMode !== mode) {
+    _weatherCvMode = mode;
+    const w = cv.width;
+    const h = cv.height;
+    const count = mode === "rain" ? 44 : mode === "snow" ? 36 : mode === "sakura" ? 30 : mode === "maple" ? 28 : mode === "lantern" ? 20 : 10;
+    _weatherCvParticles = Array.from({ length: count }, (_, i) => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: mode === "snow" ? (2.2 + (i % 5) * 1.1) : mode === "lantern" ? (4 + (i % 4) * 1.5) : (4 + (i % 4) * 1.6),
+      vy: mode === "rain" ? (540 + Math.random() * 240) : mode === "lantern" ? -(28 + Math.random() * 22) : (32 + Math.random() * 34),
+      vx: mode === "rain" ? -115 : ((Math.random() - 0.5) * 26),
+      phase: Math.random() * Math.PI * 2,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 1.8,
+      a: mode === "spark" ? (0.35 + Math.random() * 0.45) : (0.62 + Math.random() * 0.34),
+    }));
+  }
+
+  if (_weatherCvRaf) return;
+  let lastT = performance.now();
+  const loop = (now) => {
+    _weatherCvRaf = requestAnimationFrame(loop);
+    if (document.hidden) { lastT = now; return; }
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
+    lastT = now;
+    resize();
+    const w = cv.width;
+    const h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    const m = _weatherCvMode;
+    const ps = _weatherCvParticles;
+    for (let i = 0; i < ps.length; i++) {
+      const p = ps[i];
+      p.phase += dt * 1.5;
+      p.x += (p.vx + (m === "rain" ? 0 : Math.sin(p.phase) * 16)) * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+      if (m === "lantern") {
+        if (p.y < -30) { p.y = h + 20; p.x = Math.random() * w; }
+      } else if (p.y > h + 24) {
+        p.y = -20; p.x = Math.random() * w;
+      }
+      if (p.x < -30) p.x = w + 20;
+      if (p.x > w + 30) p.x = -20;
+
+      if (m === "snow") {
+        ctx.fillStyle = `rgba(244,250,255,${p.a.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (m === "rain") {
+        ctx.strokeStyle = `rgba(215,235,255,${(p.a * 0.72).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - 5, p.y + 18 + (p.r * 1.2));
+        ctx.stroke();
+      } else if (m === "sakura") {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = `rgba(248,176,204,${p.a.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.r * 1.15, p.r * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (m === "maple") {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = (i % 2 === 0 ? `rgba(224,104,36,${p.a.toFixed(2)})` : `rgba(245,190,68,${p.a.toFixed(2)})`);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.r * 1.25, p.r * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (m === "lantern") {
+        ctx.fillStyle = `rgba(255,212,96,${(p.a * 0.85).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,148,48,${(p.a * 0.28).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = `rgba(255,244,196,${(p.a * (0.65 + Math.sin(p.phase) * 0.35)).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  };
+  _weatherCvRaf = requestAnimationFrame(loop);
+}
+
 let _loadingStoryStartMs = 0;
 const LOADING_STORY_STEP_MS = 450;
 const LOADING_STORY_MIN_TOTAL_MS = 3200;
 function startLoadingStorySequence() {
   stopLoadingStorySequence();
   townAudio.playBgm("story");
-  townAudio.playVoice("story_intro", { queueOnUnlock: true });
+  let seenIntro = false;
+  try { seenIntro = localStorage.getItem(STORY_INTRO_SEEN_KEY) === "1"; } catch {}
+  _introPlayedThisVisit = !seenIntro;
+  if (!seenIntro) {
+    try { localStorage.setItem(STORY_INTRO_SEEN_KEY, "1"); } catch {}
+    townAudio.playVoice("story_intro", { queueOnUnlock: true });
+    $("btnSkipStoryVoice")?.classList.remove("hidden");
+  }
   const lines = Array.from(document.querySelectorAll("#loadingStoryBox .tt-loading-story-line"));
   if (!lines.length) return;
   _loadingStoryStartMs = performance.now();
@@ -7804,7 +7887,7 @@ async function enterTownWithProfile(p) {
   syncNightLampBanner(plaza?.getNightVisionState?.());
   syncSceneAudio(true);
   setTimeout(() => {
-    if (!principalExamActive && !riverRescueActive) {
+    if (!principalExamActive && !riverRescueActive && !_introPlayedThisVisit && !townAudio.isVoicePlaying("story_intro")) {
       townAudio.playVoice("welcome_town", { interrupt: false });
     }
   }, 600);
@@ -9552,6 +9635,19 @@ function bindEvents() {
   $("btnTestAudioSfx")?.addEventListener("click", () => {
     townAudio.unlock();
     townAudio.playSfx("win");
+  });
+  $("btnReplayIntroStory")?.addEventListener("click", () => {
+    townAudio.unlock();
+    townAudio.playVoice("story_intro");
+    $("btnSkipStoryVoice")?.classList.remove("hidden");
+    showToast("📜 開始播放〈紙雕小鎮記〉說書旁白！", 2600);
+  });
+  $("btnSkipStoryVoice")?.addEventListener("click", () => {
+    townAudio.stopVoice();
+    $("btnSkipStoryVoice")?.classList.add("hidden");
+  });
+  townAudio.onVoiceStateChange((voiceKey) => {
+    $("btnSkipStoryVoice")?.classList.toggle("hidden", voiceKey !== "story_intro");
   });
   $("btnSaveNickname")?.addEventListener("click", async () => {
     if (!profile) return;

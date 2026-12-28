@@ -206,6 +206,8 @@
 
   <!-- Always-visible kid-friendly move hint bar (desktop bottom-left) -->
   <div id="moveHintPill" class="tt-move-hint-bar hidden">⌨️ 方向鍵 / WASD 走路 · 靠近按 Enter</div>
+  <!-- Floating Skip Intro Narration pill (shown only while first-time story voice plays in background) -->
+  <button type="button" id="btnSkipStoryVoice" class="tt-skip-voice-pill hidden" title="跳過開場說書旁白">⏭ 跳過旁白</button>
 
   <!-- Pitch-Black Night No-Lamp Historical Comedy Banner & Alien Guide Light Trigger -->
   <div id="nightLampBanner" class="tt-night-banner hidden" role="status" aria-live="polite">
@@ -760,7 +762,10 @@
       <div id="audioSettingsSection" class="tt-form tt-audio-settings" style="gap:10px; margin-top:14px; padding-top:14px; border-top:1px dashed rgba(124,108,92,0.3);">
         <div class="tt-audio-head">
           <span class="tt-audio-title">🔊 音樂與音效設定</span>
-          <button type="button" id="btnTestAudioSfx" class="tt-btn-secondary tt-btn-sm">🎵 試聽音效</button>
+          <div style="display:flex; gap:6px;">
+            <button type="button" id="btnReplayIntroStory" class="tt-btn-secondary tt-btn-sm">📜 小鎮記</button>
+            <button type="button" id="btnTestAudioSfx" class="tt-btn-secondary tt-btn-sm">🎵 試聽</button>
+          </div>
         </div>
         <div class="tt-audio-row">
           <label class="tt-audio-toggle"><input type="checkbox" id="chkBgmEnabled" checked /><span>背景音樂／環境音</span></label>

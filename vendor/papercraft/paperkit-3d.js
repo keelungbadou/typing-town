@@ -118,16 +118,17 @@ if ( uPaperSkinMode > 0.5 && uPaperSnow < 0.01 ) {
   diffuseColor.rgb = mix( diffuseColor.rgb, _kCol, clamp( _kCov, 0.0, 0.58 ) );
 }
 if ( uPaperSnow > 0.001 ) {
-  float _sn = sin( vPaperWorldPos.x * 0.42 + sin( vPaperWorldPos.z * 0.31 ) * 1.4 ) * 0.5
-            + cos( vPaperWorldPos.z * 0.38 - vPaperWorldPos.x * 0.19 ) * 0.5;
-  float _sn2 = sin( vPaperWorldPos.x * 1.35 + vPaperWorldPos.z * 1.15 ) * 0.5;
   float _sFlip = gl_FrontFacing ? 1.0 : -1.0;
   float _up = clamp( vPaperWorldN.y * _sFlip, 0.0, 1.0 );
-  float _edge = 0.28 - uPaperSnow * 0.14 + _sn * 0.12 + _sn2 * 0.04;
-  float _mask = smoothstep( _edge, _edge + 0.22, _up );
-  float _cov = clamp( _mask * uPaperSnow * 1.22, 0.0, 0.96 );
-  vec3 _snowCol = mix( vec3( 0.87, 0.915, 0.965 ), vec3( 0.975, 0.988, 1.0 ), clamp( _sn * 0.5 + 0.5, 0.0, 1.0 ) );
-  diffuseColor.rgb = mix( diffuseColor.rgb, _snowCol, _cov );
+  if ( _up > 0.12 ) {
+    float _sn = sin( vPaperWorldPos.x * 0.42 + vPaperWorldPos.z * 0.27 ) * 0.5
+              + cos( vPaperWorldPos.z * 0.38 - vPaperWorldPos.x * 0.19 ) * 0.5;
+    float _edge = 0.28 - uPaperSnow * 0.14 + _sn * 0.12;
+    float _mask = smoothstep( _edge, _edge + 0.22, _up );
+    float _cov = clamp( _mask * uPaperSnow * 1.22, 0.0, 0.96 );
+    vec3 _snowCol = mix( vec3( 0.87, 0.915, 0.965 ), vec3( 0.975, 0.988, 1.0 ), clamp( _sn * 0.5 + 0.5, 0.0, 1.0 ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, _snowCol, _cov );
+  }
 }
 if ( uPaperRain > 0.001 ) {
   float _rFlip = gl_FrontFacing ? 1.0 : -1.0;
@@ -218,21 +219,22 @@ if ( uPaperSkinMode > 0.5 && uPaperSnow < 0.01 ) {
   diffuseColor.rgb = mix( diffuseColor.rgb, _kCol, clamp( _kCov, 0.0, 0.58 ) );
 }
 if ( uPaperSnow > 0.001 ) {
-  float _sn = sin( vPaperWorldPos.x * 0.42 + sin( vPaperWorldPos.z * 0.31 ) * 1.4 ) * 0.5
-            + cos( vPaperWorldPos.z * 0.38 - vPaperWorldPos.x * 0.19 ) * 0.5;
-  float _sn2 = sin( vPaperWorldPos.x * 1.35 + vPaperWorldPos.z * 1.15 ) * 0.5;
   float _sFlip = gl_FrontFacing ? 1.0 : -1.0;
   float _up = clamp( vPaperWorldN.y * _sFlip, 0.0, 1.0 );
-  float _edge = 0.28 - uPaperSnow * 0.14 + _sn * 0.12 + _sn2 * 0.04;
-  float _mask = smoothstep( _edge, _edge + 0.22, _up );
-  #ifdef USE_MAP
-    float _sAllow = texture2D( uPaperSnowMask, vMapUv ).r;
-  #else
-    float _sAllow = 1.0;
-  #endif
-  float _cov = clamp( _mask * _sAllow * uPaperSnow * 1.22, 0.0, 0.96 );
-  vec3 _snowCol = mix( vec3( 0.87, 0.915, 0.965 ), vec3( 0.975, 0.988, 1.0 ), clamp( _sn * 0.5 + 0.5, 0.0, 1.0 ) );
-  diffuseColor.rgb = mix( diffuseColor.rgb, _snowCol, _cov );
+  if ( _up > 0.12 ) {
+    float _sn = sin( vPaperWorldPos.x * 0.42 + vPaperWorldPos.z * 0.27 ) * 0.5
+              + cos( vPaperWorldPos.z * 0.38 - vPaperWorldPos.x * 0.19 ) * 0.5;
+    float _edge = 0.28 - uPaperSnow * 0.14 + _sn * 0.12;
+    float _mask = smoothstep( _edge, _edge + 0.22, _up );
+    #ifdef USE_MAP
+      float _sAllow = texture2D( uPaperSnowMask, vMapUv ).r;
+    #else
+      float _sAllow = 1.0;
+    #endif
+    float _cov = clamp( _mask * _sAllow * uPaperSnow * 1.22, 0.0, 0.96 );
+    vec3 _snowCol = mix( vec3( 0.87, 0.915, 0.965 ), vec3( 0.975, 0.988, 1.0 ), clamp( _sn * 0.5 + 0.5, 0.0, 1.0 ) );
+    diffuseColor.rgb = mix( diffuseColor.rgb, _snowCol, _cov );
+  }
 }
 if ( uPaperRain > 0.001 ) {
   float _rFlip = gl_FrontFacing ? 1.0 : -1.0;

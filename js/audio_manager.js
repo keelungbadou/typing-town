@@ -181,6 +181,13 @@ let _pendingAmbKey = "";
 let _voiceAudio = null;
 let _voiceKey = "";
 let _pendingVoiceKey = "";
+const _voiceStateListeners = new Set();
+
+function emitVoiceState() {
+  for (const fn of _voiceStateListeners) {
+    try { fn(_voiceKey); } catch {}
+  }
+}
 
 function effectiveBgmVol() {
   if (!_settings.bgmEnabled) return 0;
@@ -303,6 +310,7 @@ function playAmbience(key) {
 
 function stopVoice() {
   _pendingVoiceKey = "";
+  const hadKey = Boolean(_voiceKey);
   if (_voiceAudio) {
     try { _voiceAudio.pause(); _voiceAudio.src = ""; } catch {}
     _voiceAudio = null;
@@ -312,9 +320,10 @@ function stopVoice() {
     _bgmDucked = false;
     applyVolumes();
   }
+  if (hadKey) emitVoiceState();
 }
 
-function playVoice(key, { interrupt = true, queueOnUnlock = false } = {}) {
+function playVoice(key, { interrupt = true, queueOnUnlock = false, onEnded = null } = {}) {
   const url = VOICE_CLIPS[key];
   if (!url || _missingUrls.has(url)) return;
   if (!_settings.voiceEnabled || _settings.voiceVol <= 0.001) return;
@@ -326,12 +335,15 @@ function playVoice(key, { interrupt = true, queueOnUnlock = false } = {}) {
   _voiceKey = key;
   _bgmDucked = true;
   applyVolumes();
+  emitVoiceState();
   const clearDuck = () => {
     if (_voiceAudio === el) {
       _voiceAudio = null;
       _voiceKey = "";
       _bgmDucked = false;
       applyVolumes();
+      emitVoiceState();
+      if (typeof onEnded === "function") { try { onEnded(); } catch {} }
     }
   };
   el.addEventListener("ended", clearDuck, { once: true });
@@ -553,6 +565,12 @@ export const townAudio = {
   playAmbience,
   playVoice,
   stopVoice,
+  isVoicePlaying: (key = "") => Boolean(_voiceAudio && !_voiceAudio.paused && (!key || _voiceKey === key)),
+  getCurrentVoice: () => _voiceKey,
+  onVoiceStateChange: (fn) => {
+    if (typeof fn === "function") _voiceStateListeners.add(fn);
+    return () => _voiceStateListeners.delete(fn);
+  },
   playSfx,
   getCurrentBgm: () => _bgmKey,
 };

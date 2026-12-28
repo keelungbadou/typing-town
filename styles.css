@@ -6320,8 +6320,33 @@ body.zhuyin-on .tt-ev-ladder-step {
   opacity: 0.72;
   user-select: none;
   animation: ttSeasonFall 12s linear infinite;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.16));
 }
+.tt-weather-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: block;
+}
+.tt-skip-voice-pill {
+  position: fixed;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  z-index: 48;
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(246, 214, 148, 0.75);
+  background: rgba(24, 38, 46, 0.88);
+  color: #fff6dc;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.tt-skip-voice-pill:hover { background: rgba(38, 62, 74, 0.96); transform: translateY(-1px); }
 @keyframes ttSeasonFall {
   0% { transform: translate3d(0, -10px, 0) rotate(0deg); opacity: 0; }
   10% { opacity: 0.75; }
