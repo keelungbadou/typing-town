@@ -2342,6 +2342,26 @@ body.zhuyin-on.tt-body .tt-loading-story-title {
   color: #5e3b12;
   letter-spacing: 0.05em;
 }
+.tt-field-goal.is-en-typing {
+  font-family: "Outfit", "Noto Sans TC", sans-serif !important;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #214e5d;
+  background: #eef8fc;
+  border-color: #4f94aa;
+}
+.tt-field-explain {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(235, 246, 240, 0.92);
+  border: 1px solid rgba(61, 122, 110, 0.28);
+  color: #295146;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+}
+.tt-field-explain strong { color: #1b4d3e; }
 .tt-field-status {
   display: flex;
   align-items: center;

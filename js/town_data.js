@@ -774,6 +774,8 @@ export const DECOR_SHOP_ITEMS = [
 
 // 農田照顧詞彙庫（分離至 /questions/town_prompts.json）
 export const FARM_CARE_TERMS = [];
+export const STUDY_ZH_BY_GRADE = {};
+export const STUDY_EN_BY_GRADE = {};
 
 export const TOWN_QUESTS = [
   { id: "q_talk_3", titleZh: "和 3 位店長聊聊天", titleEn: "Chat 3 times with shopkeepers", target: 3, rewardCoins: 3, rewardMat: 2, rewardXp: 18, metric: "rounds" },
@@ -893,9 +895,12 @@ export function initQuestionBanks(initialGrade = null) {
       fetchQuestionJson("./questions/shared/town_prompts.json"),
       fetchQuestionJson("./questions/shared/zh_practice.json"),
       fetchQuestionJson("./questions/shared/principal_exam.json"),
+      fetchQuestionJson("./questions/shared/study_vocab.json"),
     ])
-      .then(([paired, prompts, zhPractice, principalExam]) => {
+      .then(([paired, prompts, zhPractice, principalExam, studyVocab]) => {
         hydrateZhPractice(zhPractice);
+        replaceObj(STUDY_ZH_BY_GRADE, studyVocab?.zhByGrade);
+        replaceObj(STUDY_EN_BY_GRADE, studyVocab?.enByGrade);
         replaceObj(PRINCIPAL_ZH_BY_GRADE, principalExam?.zhByGrade);
         replaceObj(PRINCIPAL_MATH_BY_GRADE, principalExam?.mathByGrade);
         replaceObj(PRINCIPAL_EN_BY_GRADE, principalExam?.enByGrade);

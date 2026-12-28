@@ -5,6 +5,8 @@ import {
   FARM_PLOT_PRICES,
   FARM_PLOT_COORDS,
   FARM_CARE_TERMS,
+  STUDY_ZH_BY_GRADE,
+  STUDY_EN_BY_GRADE,
   GODZILLA_CHANTS,
   GODZILLA_CHANTS_EN,
   WATER_SAFETY_CHANTS,
@@ -183,10 +185,13 @@ let worldCurtainTimer = 0;
 let worldCurtainHideTimer = 0;
 let activeRentProp = null;
 let rentGoalSentence = "";
+let rentGoalExplain = "";
 let rentTickTimer = 0;
 let rentMarkerEl = null;
 let activeFieldPlotIdx = -1;
 let fieldGoalSentence = "";
+let fieldGoalLang = "zh";
+let fieldGoalExplain = "";
 let fieldTickTimer = 0;
 let farmMarkerEl = null;
 let bagActionMode = "use";
@@ -845,7 +850,7 @@ function getTodayDateKey() {
 
 function getEnRatioByGrade(grade = 3) {
   const g = [3, 4, 5, 6].includes(Number(grade)) ? Number(grade) : 3;
-  return { 3: 0.25, 4: 0.4, 5: 0.56, 6: 0.67 }[g];
+  return { 3: 0.25, 4: 0.42, 5: 0.65, 6: 0.75 }[g];
 }
 
 function resolveTurnLang(turnIdx = 0) {
@@ -853,11 +858,11 @@ function resolveTurnLang(turnIdx = 0) {
   if (mode === "en_only") return "en";
   if (profile?.lang === "en") return "en";
   const grade = getEffectiveGrade();
-  // 依年段調整中英文出題比重（5 年級 ~56%、6 年級 ~67%，皆超過 50%，且 5～6 年級第 1 題即為英文！）
+  // 依年段調整中英文出題比重（5 年級 65%、6 年級 75%，高年級英文片語／單字比例明顯提高！）
   if (grade === 3) return (turnIdx % 4 === 3) ? "en" : "zh";
   if (grade === 4) return [1, 4].includes(turnIdx % 5) ? "en" : "zh";
-  if (grade === 5) return [0, 2, 4, 6, 8].includes(turnIdx % 9) ? "en" : "zh";
-  return (turnIdx % 3 !== 2) ? "en" : "zh";
+  if (grade === 5) return [0, 2, 3, 5, 6, 8, 9].includes(turnIdx % 10) ? "en" : "zh";
+  return (turnIdx % 4 !== 3) ? "en" : "zh";
 }
 
 function rollLangByGrade() {
@@ -3777,22 +3782,66 @@ function getBuildingRentInfo(prop) {
   };
 }
 
+const _studyVocabBags = {};
+function pickStudyVocabItem(lang = "zh", prevTerm = "") {
+  const grade = Math.max(3, Math.min(6, Number(getEffectiveGrade(profile) || 3)));
+  const gKey = String(grade);
+  const useEn = lang === "en";
+  const bagKey = `${gKey}:${useEn ? "en" : "zh"}`;
+  if (!Array.isArray(_studyVocabBags[bagKey]) || _studyVocabBags[bagKey].length === 0) {
+    const map = new Map();
+    const pushItem = (term, explain) => {
+      const t = String(term || "").trim();
+      const ex = String(explain || "").trim();
+      if (!t || !ex) return;
+      const k = t.toLowerCase();
+      if (!map.has(k)) map.set(k, { term: t, explain: ex, lang: useEn ? "en" : "zh" });
+    };
+    const primary = useEn ? STUDY_EN_BY_GRADE?.[gKey] : STUDY_ZH_BY_GRADE?.[gKey];
+    if (Array.isArray(primary)) primary.forEach((it) => pushItem(it?.term, it?.explain));
+    if (useEn) {
+      const extraEn = PRINCIPAL_EN_WORDS_BY_GRADE?.[gKey];
+      if (Array.isArray(extraEn)) extraEn.forEach((it) => pushItem(it?.word, it?.zh ? `${it.zh}（課本單字）` : ""));
+    } else {
+      const extraZh = PRINCIPAL_IDIOM_PUNISHMENTS_BY_GRADE?.[gKey];
+      if (Array.isArray(extraZh)) extraZh.forEach((it) => pushItem(it?.idiom, it?.meaning));
+    }
+    const arr = Array.from(map.values());
+    if (!arr.length) {
+      return useEn
+        ? { term: "take care of", explain: "照顧、照料（高頻片語）", lang: "en" }
+        : { term: "專心致志", explain: "全心全意集中精神做好一件事。", lang: "zh" };
+    }
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    if (arr.length > 1 && prevTerm && arr[arr.length - 1].term === prevTerm) {
+      [arr[0], arr[arr.length - 1]] = [arr[arr.length - 1], arr[0]];
+    }
+    _studyVocabBags[bagKey] = arr;
+  }
+  return _studyVocabBags[bagKey].pop();
+}
+
 function ensureActiveRentPrompt(prop) {
-  if (!prop || !profile) return { lang: "zh", term: "整理店面" };
+  if (!prop || !profile) return { lang: "zh", term: "專心致志", explain: "全心全意集中精神做好一件事。" };
   const rd = ensureRentDailyState(profile);
   let prog = rd.progress[prop.id];
   if (!prog || typeof prog !== "object") {
-    prog = { done: 0, enHits: 0, term: "", lang: "zh" };
+    prog = { done: 0, enHits: 0, term: "", explain: "", lang: "zh" };
     rd.progress[prop.id] = prog;
   }
-  if (!prog.term) {
-    const mode = townSettings?.classLangMode || "free";
-    const lang = (mode === "en_only" || Math.random() < 0.35) ? "en" : "zh";
-    prog.lang = lang;
-    prog.term = pickRentTaskTerm(prop.type, lang, "");
+  if (!prog.term || !prog.explain) {
+    const lang = rollLangByGrade();
+    const item = pickStudyVocabItem(lang, prog.term || "");
+    prog.lang = item.lang;
+    prog.term = item.term;
+    prog.explain = item.explain;
   }
   rentGoalLang = prog.lang === "en" ? "en" : "zh";
   rentGoalSentence = prog.term;
+  rentGoalExplain = prog.explain || "";
   return prog;
 }
 
@@ -3850,9 +3899,8 @@ function renderRentModal() {
       <span>完成獎勵${escapeHtml(enHint)}</span>
       <span style="color:${tierColor}; font-weight:800;">🌿 +2 學科原料 · +12 XP</span>
     </div>
-    ${rentGoalLang === "en"
-      ? `<div class="tt-field-goal"><div class="tt-wa-box tt-wa-center tt-wa-inline">${buildGlossColsHtml(buildEnGlossPairs(prog.term))}</div></div>`
-      : `<div class="tt-field-goal">${escapeHtml(prog.term)}</div>`}
+    <div class="tt-field-goal${rentGoalLang === "en" ? " is-en-typing" : ""}">${escapeHtml(prog.term)}</div>
+    ${prog.explain ? `<div class="tt-field-explain">📖 <strong>解釋：</strong>${escapeHtml(prog.explain)}</div>` : ""}
     <p class="muted" style="margin:2px 0 0; font-size:0.8rem;">完成巡店可採集 2 份學科原料，再到「🏗️ 知識城鎮」建造產線自動收金幣稅收！</p>
   `;
   if (inputEl) inputEl.placeholder = `打出「${prog.term}」推進巡店…`;
@@ -3896,16 +3944,18 @@ async function handleRentTypingSubmit(rawValue) {
   const nextEnHits = info.enHits + (wasEn ? 1 : 0);
 
   if (nextDone < info.steps) {
-    const mode = townSettings?.classLangMode || "free";
-    const nextLang = (mode === "en_only" || Math.random() < 0.35) ? "en" : "zh";
+    const nextLang = rollLangByGrade();
+    const nextItem = pickStudyVocabItem(nextLang, prevTerm);
     rd.progress[activeRentProp.id] = {
       done: nextDone,
       enHits: nextEnHits,
-      lang: nextLang,
-      term: pickRentTaskTerm(activeRentProp.type, nextLang, prevTerm),
+      lang: nextItem.lang,
+      term: nextItem.term,
+      explain: nextItem.explain,
     };
     const nextPct = Math.round((nextDone / info.steps) * 100);
     await saveProfile(profile);
+    townAudio.playSfx("hit");
     if ($("rentTypingInput")) $("rentTypingInput").value = "";
     if (fb) {
       fb.textContent = `✅ 巡店進度 ${nextDone}/${info.steps}（${nextPct}%）！再打 ${info.steps - nextDone} 詞就領取原料～`;
@@ -3931,6 +3981,7 @@ async function handleRentTypingSubmit(rawValue) {
     fb.textContent = `🌿 巡店完成！獲得「${matGrant.name}」+${matGrant.amount}、+${xpGain} XP（金幣稅收請至「🏗️ 知識城鎮」建造產線自動結算！）`;
     fb.classList.remove("is-err");
   }
+  townAudio.playSfx("coin");
   showToast(`🌿 ${info.nameZh}巡店採集「${matGrant.name}」+${matGrant.amount}、+${xpGain} XP！`, 3000);
   plaza?.triggerPlayerEmote?.("cheer_jump", 1.0);
   renderRentModal();
@@ -4744,20 +4795,15 @@ function getCropGrowthInfo(slot) {
   return { seed, crop, totalMs: 0, elapsed: 0, timePct: 0, bonusPct, boostPct, pct, remPct, ready };
 }
 
-let _farmTermBag = [];
+function rollNextFarmGoal(prevTerm = "") {
+  const item = pickStudyVocabItem(rollLangByGrade(), prevTerm);
+  fieldGoalSentence = item.term;
+  fieldGoalLang = item.lang;
+  fieldGoalExplain = item.explain;
+  return item;
+}
 function pickRandomFarmSentence() {
-  const src = Array.isArray(FARM_CARE_TERMS) && FARM_CARE_TERMS.length ? FARM_CARE_TERMS : ["澆水", "灌溉", "鬆土", "除草", "施肥"];
-  if (_farmTermBag.length === 0) {
-    _farmTermBag = src.slice();
-    for (let i = _farmTermBag.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [_farmTermBag[i], _farmTermBag[j]] = [_farmTermBag[j], _farmTermBag[i]];
-    }
-    if (_farmTermBag.length > 1 && _farmTermBag[_farmTermBag.length - 1] === fieldGoalSentence) {
-      [_farmTermBag[0], _farmTermBag[_farmTermBag.length - 1]] = [_farmTermBag[_farmTermBag.length - 1], _farmTermBag[0]];
-    }
-  }
-  return _farmTermBag.pop() || "澆水";
+  return rollNextFarmGoal(fieldGoalSentence).term;
 }
 
 let fieldPlotSubmitting = false;
@@ -4852,24 +4898,28 @@ function renderFieldPlotModal() {
       }
       return;
     }
+    if (!fieldGoalSentence || !fieldGoalExplain) rollNextFarmGoal("");
     bodyEl.innerHTML = `
-      <div class="tt-field-status"><span>${info.crop?.emoji || "🌾"} ${escapeHtml(info.crop?.nameZh || "作物")} 已成熟！</span><span style="color:#246f53;">100%</span></div>
+      <div class="tt-field-status"><span>${info.crop?.emoji || "🌾"} ${escapeHtml(info.crop?.nameZh || "作物")} 已成熟！</span><span style="color:#246f53;">100%${fieldGoalLang === "en" ? " · 🇬🇧 英文" : " · 國語詞彙"}</span></div>
       <div class="tt-field-bar"><div class="tt-field-fill" style="width:100%;"></div></div>
-      <p class="muted" style="margin:0;">打出「<strong>收成</strong>」把它收進背包吧！</p>
+      <div class="tt-field-goal${fieldGoalLang === "en" ? " is-en-typing" : ""}">${escapeHtml(fieldGoalSentence)}</div>
+      <div class="tt-field-explain">📖 <strong>解釋：</strong>${escapeHtml(fieldGoalExplain)}</div>
+      <p class="muted" style="margin:0;">打出上面的${fieldGoalLang === "en" ? "英文單字／片語" : "詞語／成語"}就能把作物收進背包！</p>
       ${helperHtml}
     `;
     if (inputEl) {
       inputEl.disabled = false;
-      inputEl.placeholder = "打「收成」收穫作物…";
+      inputEl.placeholder = `打出「${fieldGoalSentence}」收成作物…`;
     }
     return;
   }
 
-  if (!fieldGoalSentence) fieldGoalSentence = pickRandomFarmSentence();
+  if (!fieldGoalSentence || !fieldGoalExplain) rollNextFarmGoal("");
   bodyEl.innerHTML = `
-    <div class="tt-field-status"><span>${info.crop?.emoji || "🌱"} ${escapeHtml(info.crop?.nameZh || "作物")} ${isVisitFarm ? "幫同學照顧中" : "成長中"}</span><span style="color:#3d7a6e;">${info.pct}%（每詞 +${info.boostPct}%）</span></div>
+    <div class="tt-field-status"><span>${info.crop?.emoji || "🌱"} ${escapeHtml(info.crop?.nameZh || "作物")} ${isVisitFarm ? "幫同學照顧中" : "成長中"}</span><span style="color:#3d7a6e;">${info.pct}%（每詞 +${info.boostPct}%）${fieldGoalLang === "en" ? " · 🇬🇧" : ""}</span></div>
     <div class="tt-field-bar"><div class="tt-field-fill" style="width:${info.pct}%;"></div></div>
-    <div class="tt-field-goal">${escapeHtml(fieldGoalSentence)}</div>
+    <div class="tt-field-goal${fieldGoalLang === "en" ? " is-en-typing" : ""}">${escapeHtml(fieldGoalSentence)}</div>
+    <div class="tt-field-explain">📖 <strong>解釋：</strong>${escapeHtml(fieldGoalExplain)}</div>
     ${helperHtml}
   `;
   if (inputEl) {
@@ -5024,11 +5074,15 @@ async function handleFieldTypingSubmit(rawValue) {
       fb.classList.add("is-err");
       return;
     }
-    if (val === "收成") {
+    if (!fieldGoalSentence || !fieldGoalExplain) rollNextFarmGoal("");
+    const harvestIntent = classifyTypingIntent(fieldGoalSentence, val, { lang: fieldGoalLang });
+    if (harvestIntent.mode === "exact") {
       profile.inventory[info.crop.id] = (profile.inventory[info.crop.id] || 0) + 1;
       profile.farmPlots[activeFieldPlotIdx] = null;
+      rollNextFarmGoal(fieldGoalSentence);
       await saveProfile(profile);
       renderHud();
+      townAudio.playSfx("harvest");
       plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
       $("fieldTypingInput").value = "";
       fb.textContent = `🎉 已收成「${info.crop.nameZh}」放進背包！`;
@@ -5037,13 +5091,13 @@ async function handleFieldTypingSubmit(rawValue) {
       renderFieldPlotModal();
       return;
     }
-    fb.textContent = "作物已經成熟囉！請打「收成」收進背包！";
+    fb.textContent = `請打出上面的「${fieldGoalSentence}」（${fieldGoalExplain}）收進背包喔！`;
     fb.classList.add("is-err");
     return;
   }
 
-  // Growing: check typing sentence!
-  const intent = classifyTypingIntent(fieldGoalSentence, val, { lang: "zh" });
+  // Growing: check typing prompt (graded Mandarin idioms/words or English words/phrases)!
+  const intent = classifyTypingIntent(fieldGoalSentence, val, { lang: fieldGoalLang });
   if (intent.mode === "exact") {
     if (isVisitFarm) {
       if (isGuestProfile(profile)) {
@@ -5106,11 +5160,12 @@ async function handleFieldTypingSubmit(rawValue) {
     fieldGoalSentence = pickRandomFarmSentence();
     await saveProfile(profile);
     renderHud();
+    townAudio.playSfx("plant");
     plaza?.setFarmPlotsVisual?.(profile.farmPlots, getUnlockedPlots());
     plaza?.triggerPlayerEmote?.("cheer_jump", 0.9);
     $("fieldTypingInput").value = "";
     fb.textContent = afterInfo.ready
-      ? `🎉 +${info.boostPct}%！作物成熟囉，快打「收成」！（🌿 ${farmMat.name}+${farmMat.amount}）`
+      ? `🎉 +${info.boostPct}%！作物成熟囉，打出新題目就能收成！（🌿 ${farmMat.name}+${farmMat.amount}）`
       : `💧 ${val}成功！成長 +${info.boostPct}%（目前 ${afterInfo.pct}%），獎勵 🌿 ${farmMat.name}+${farmMat.amount}、+1🪙、+6XP！`;
     fb.classList.remove("is-err");
     renderFieldPlotModal();
