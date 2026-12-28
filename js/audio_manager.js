@@ -17,17 +17,56 @@ const DEFAULT_SETTINGS = {
 };
 
 const BGM_TRACKS = {
+  // 主小鎮（白天輪播 / 黃昏 / 夜晚輪播）
   plaza_day: "assets/audio/bgm/bgm_plaza_day.mp3",
-  // 若之後補上 bgm_plaza_night.mp3，改回 "assets/audio/bgm/bgm_plaza_night.mp3" 即可（目前避免每次進夜間發 404 請求）
-  plaza_night: "assets/audio/bgm/bgm_plaza_day.mp3",
+  plaza_day_b: "assets/audio/bgm/bgm_plaza_day_b.mp3",
+  plaza_day_c: "assets/audio/bgm/bgm_plaza_day_c.mp3",
+  plaza_sunset: "assets/audio/bgm/bgm_plaza_sunset.mp3",
+  plaza_night_a: "assets/audio/bgm/bgm_plaza_night_a.mp3",
+  plaza_night_b: "assets/audio/bgm/bgm_plaza_night_b.mp3",
+  plaza_night: "assets/audio/bgm/bgm_plaza_night_a.mp3",
+  // 天氣與四季皮膚
+  weather_rain: "assets/audio/bgm/bgm_weather_rain.mp3",
+  weather_snow: "assets/audio/bgm/bgm_weather_snow.mp3",
+  season_sakura: "assets/audio/bgm/bgm_season_sakura.mp3",
+  season_festival: "assets/audio/bgm/bgm_season_festival.mp3",
+  season_autumn: "assets/audio/bgm/bgm_season_autumn.mp3",
+  // 三大知識分鎮（各雙曲輪播）
   science: "assets/audio/bgm/bgm_science.mp3",
+  science_b: "assets/audio/bgm/bgm_science_b.mp3",
   english: "assets/audio/bgm/bgm_english.mp3",
+  english_b: "assets/audio/bgm/bgm_english_b.mp3",
   math: "assets/audio/bgm/bgm_math.mp3",
+  math_b: "assets/audio/bgm/bgm_math_b.mp3",
+  // 商店、地標與規劃地圖
+  shop_bakery: "assets/audio/bgm/bgm_shop_bakery.mp3",
+  shop_bookshop: "assets/audio/bgm/bgm_shop_bookshop.mp3",
+  shop_farm: "assets/audio/bgm/bgm_shop_farm.mp3",
+  shop_rest: "assets/audio/bgm/bgm_shop_rest.mp3",
+  shop_station: "assets/audio/bgm/bgm_shop_station.mp3",
+  planner_map: "assets/audio/bgm/bgm_planner_map.mp3",
+  // 劇場、事件、模式與彩蛋
   theater: "assets/audio/bgm/bgm_theater.mp3",
   crisis: "assets/audio/bgm/bgm_crisis.mp3",
+  principal_exam: "assets/audio/bgm/bgm_principal_exam.mp3",
+  principal_punish: "assets/audio/bgm/bgm_principal_punish.mp3",
+  river_rescue: "assets/audio/bgm/bgm_river_rescue.mp3",
+  alien_ufo: "assets/audio/bgm/bgm_alien_ufo.mp3",
   focus: "assets/audio/bgm/bgm_focus.mp3",
+  exam_urgent: "assets/audio/bgm/bgm_exam_urgent.mp3",
+  visit_friend: "assets/audio/bgm/bgm_visit_friend.mp3",
   story: "assets/audio/bgm/bgm_story.mp3",
 };
+
+// Runtime whitelist of tracks actually present on disk (updated after batch build to eliminate 404 requests!)
+const AVAILABLE_BGM_KEYS = new Set([
+  "plaza_day", "plaza_day_c", "plaza_sunset", "plaza_night_a", "plaza_night_b", "plaza_night",
+  "weather_rain", "weather_snow", "season_sakura", "season_festival", "season_autumn",
+  "science", "science_b", "english", "english_b", "math", "math_b",
+  "shop_bakery", "shop_bookshop", "shop_farm", "shop_rest", "shop_station", "planner_map",
+  "theater", "crisis", "principal_exam", "principal_punish", "river_rescue", "alien_ufo",
+  "focus", "exam_urgent", "visit_friend", "story",
+]);
 
 const AMBIENCE_TRACKS = {
   day_birds: "assets/audio/ambience/amb_day_birds.mp3",
@@ -165,12 +204,15 @@ function noiseBurst({ dur = 0.14, gain = 0.06, delay = 0, freq = 1400, q = 1.2 }
   src.stop(now + dur + 0.025);
 }
 
-// BGM double-buffer HTMLAudio for smooth crossfading & low memory
+// BGM double-buffer HTMLAudio for smooth crossfading, playlist rotation & low memory
 let _bgmKey = "";
 let _bgmAudio = null;
 let _bgmFadeTimer = 0;
 let _bgmDucked = false;
 let _pendingBgmKey = "";
+let _playlistKeys = [];
+let _playlistSig = "";
+let _playlistFallback = "plaza_day";
 
 // Ambience single loop HTMLAudio
 let _ambKey = "";
@@ -224,26 +266,58 @@ function createAudioEl(url, loop = true) {
   el.loop = loop;
   el.addEventListener("error", () => {
     _missingUrls.add(url);
-    if (el === _bgmAudio && _bgmKey === "plaza_night" && !_missingUrls.has(BGM_TRACKS.plaza_day)) {
+    if (el === _bgmAudio && _bgmKey !== _playlistFallback) {
+      const next = pickNextPlaylistKey(_bgmKey);
       _bgmKey = "";
-      startBgmPlayback("plaza_day", { loop: true, fadeMs: 400 });
+      if (next && BGM_TRACKS[next] && !_missingUrls.has(BGM_TRACKS[next])) {
+        startBgmPlayback(next, { loop: _playlistKeys.length <= 1, fadeMs: 350 });
+      }
     }
   }, { once: true });
   return el;
 }
 
+function getValidPlaylistKeys(keys = []) {
+  return (Array.isArray(keys) ? keys : []).filter((k) => {
+    const url = BGM_TRACKS[k];
+    return Boolean(url && AVAILABLE_BGM_KEYS.has(k) && !_missingUrls.has(url));
+  });
+}
+
+function pickNextPlaylistKey(excludeKey = "") {
+  const valid = getValidPlaylistKeys(_playlistKeys);
+  if (!valid.length) {
+    return (AVAILABLE_BGM_KEYS.has(_playlistFallback) && !_missingUrls.has(BGM_TRACKS[_playlistFallback]))
+      ? _playlistFallback
+      : "plaza_day";
+  }
+  if (valid.length === 1) return valid[0];
+  const pool = valid.filter((k) => k !== excludeKey);
+  return pool[Math.floor(Math.random() * pool.length)] || valid[0];
+}
+
 function startBgmPlayback(key, { loop = true, fadeMs = 650 } = {}) {
-  const url = BGM_TRACKS[key];
+  const resolvedKey = (AVAILABLE_BGM_KEYS.has(key) && BGM_TRACKS[key] && !_missingUrls.has(BGM_TRACKS[key]))
+    ? key
+    : pickNextPlaylistKey("");
+  const url = BGM_TRACKS[resolvedKey];
   if (!url || _missingUrls.has(url)) return;
-  if (_bgmKey === key && _bgmAudio && !_bgmAudio.paused) {
+  if (_bgmKey === resolvedKey && _bgmAudio && !_bgmAudio.paused) {
     applyVolumes();
     return;
   }
   const prevAudio = _bgmAudio;
   const nextAudio = createAudioEl(url, loop);
+  if (!loop) {
+    nextAudio.addEventListener("ended", () => {
+      if (_bgmAudio !== nextAudio) return;
+      const nextKey = pickNextPlaylistKey(resolvedKey);
+      if (nextKey) startBgmPlayback(nextKey, { loop: getValidPlaylistKeys(_playlistKeys).length <= 1, fadeMs: 900 });
+    }, { once: true });
+  }
   const targetVol = effectiveBgmVol();
   nextAudio.volume = fadeMs > 0 ? 0 : targetVol;
-  _bgmKey = key;
+  _bgmKey = resolvedKey;
   _bgmAudio = nextAudio;
 
   if (!_settings.bgmEnabled) {
@@ -536,7 +610,31 @@ export const townAudio = {
     return () => _listeners.delete(fn);
   },
   unlock: unlockAudio,
-  playBgm: (key, opts) => startBgmPlayback(key, opts),
+  playBgm: (key, opts) => {
+    _playlistKeys = [key];
+    _playlistSig = key;
+    startBgmPlayback(key, opts);
+  },
+  playPlaylist: (keys = [], { fallback = "plaza_day", fadeMs = 700, force = false } = {}) => {
+    _playlistFallback = fallback || "plaza_day";
+    const valid = getValidPlaylistKeys(keys);
+    const sig = valid.length ? valid.join("|") : _playlistFallback;
+    if (!force && sig === _playlistSig && _bgmAudio && !_bgmAudio.paused) {
+      applyVolumes();
+      return;
+    }
+    _playlistKeys = valid.length ? valid : [_playlistFallback];
+    _playlistSig = sig;
+    const picked = _playlistKeys.includes(_bgmKey) && !force
+      ? _bgmKey
+      : pickNextPlaylistKey(_bgmKey);
+    startBgmPlayback(picked, { loop: _playlistKeys.length <= 1, fadeMs });
+  },
+  registerAvailableBgmKeys: (keys = []) => {
+    (Array.isArray(keys) ? keys : []).forEach((k) => {
+      if (BGM_TRACKS[k]) AVAILABLE_BGM_KEYS.add(k);
+    });
+  },
   stopBgm: (fadeMs = 400) => {
     _pendingBgmKey = "";
     const cur = _bgmAudio;

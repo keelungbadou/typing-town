@@ -3137,6 +3137,7 @@
     }
     const nightCtx = nightCanvas.getContext("2d");
     let currentNightAmt = 0;
+    let currentSunsetAmt = 0;
     let playerGuideUfo = null; // { phase: "active" | "out", secLeft, t, ufoGroup, beam, ufoWrapEl, ufoMsgEl, exitX, exitZ, dir }
     let lastDarkGagAt = 0;
     const DARK_NIGHT_QUIPS = [
@@ -9592,6 +9593,7 @@
       }
       scene.background.copy(cSky);
       currentNightAmt = nightAmt;
+      currentSunsetAmt = sunsetAmt;
       const lightNight = nightAmt;
       lights.key.color.copy(cKey);
       lights.key.intensity = 2.75 * (1 - lightNight * 0.78) + sunsetAmt * 0.25;
@@ -13117,6 +13119,8 @@
         : 0;
       return {
         nightAmt: currentNightAmt,
+        sunsetAmt: currentSunsetAmt,
+        isSunset: currentSunsetAmt >= 0.4 && currentNightAmt < 0.55,
         isNight: currentNightAmt >= 0.55,
         lampCount,
         lanternCount,

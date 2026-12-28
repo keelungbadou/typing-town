@@ -469,6 +469,9 @@ function mountExamSession(exam, { previewMode = false, initialGrade = 3, plaza =
           cEl.textContent = `⏱ ${fmtClock(left)}`;
           cEl.classList.toggle("is-urgent", left <= 60);
         }
+        if (left > 0 && left <= 15) {
+          window.townAudio?.playBgm?.("exam_urgent", { fadeMs: 400 });
+        }
         if (left > 0 && left <= 10) {
           window.townAudio?.playSfx?.("tick");
         }

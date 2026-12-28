@@ -1395,44 +1395,107 @@ function syncNightLampBanner(state = lastNightState) {
 let _lastAudioSceneSig = "";
 function syncSceneAudio(force = false) {
   if (!profile) return;
-  let bgm = "plaza_day";
+  let keys = ["plaza_day", "plaza_day_b", "plaza_day_c"];
+  let fallback = "plaza_day";
   let amb = "day_birds";
+
   const gzOpen = !$("godzillaModal")?.classList.contains("hidden");
-  if (isTheaterAppOpen()) {
-    bgm = "theater";
+  const isNight = Boolean(lastNightState?.isNight);
+  const isSunset = Boolean(lastNightState?.isSunset);
+  const season = getCurrentSeason();
+  const activeSkin = getTownActiveSkinForCurrentView();
+  const weather = getEffectiveWeather(season?.id, activeSkin);
+
+  // Strict priority stack: Crisis/Events > Exam/Theater > Sub-scenes/Shops > Town/Weather/Season/Time
+  if (gzOpen) {
+    keys = ["crisis"];
+    fallback = "crisis";
     amb = "";
-  } else if (gzOpen || principalExamActive || riverRescueActive) {
-    bgm = "crisis";
+  } else if (principalExamActive) {
+    keys = principalExamStage === "punish" ? ["principal_punish", "crisis"] : ["principal_exam", "crisis"];
+    fallback = "crisis";
+    amb = "";
+  } else if (riverRescueActive) {
+    keys = ["river_rescue", "crisis"];
+    fallback = "crisis";
+    amb = "";
+  } else if (guideDealOpen) {
+    keys = ["alien_ufo", "theater"];
+    fallback = "theater";
     amb = "";
   } else if (typeof isExamModeLocked === "function" && isExamModeLocked()) {
-    bgm = "focus";
+    keys = ["focus"];
+    fallback = "focus";
     amb = "";
+  } else if (isTheaterAppOpen()) {
+    keys = ["theater"];
+    fallback = "theater";
+    amb = "";
+  } else if (panelOpen && activeLandmark?.key) {
+    const lk = activeLandmark.key;
+    if (lk === "bakery") { keys = ["shop_bakery", "plaza_day"]; amb = ""; }
+    else if (lk === "bookshop") { keys = ["shop_bookshop", "focus"]; amb = ""; }
+    else if (lk === "farm") { keys = ["shop_farm", "plaza_day"]; amb = "day_birds"; }
+    else if (lk === "gazebo" || lk === "fountain") { keys = ["shop_rest", "plaza_day"]; amb = "day_birds"; }
+    else if (lk === "station" || lk === "market") { keys = ["shop_station", "plaza_day_c", "plaza_day"]; amb = ""; }
+    else if (lk === "theater") { keys = ["theater"]; fallback = "theater"; amb = ""; }
+    else { keys = ["plaza_day", "plaza_day_b", "plaza_day_c"]; amb = ""; }
+  } else if (activeFieldPlotIdx >= 0) {
+    keys = ["shop_farm", "plaza_day"];
+    amb = weather === "rain" ? "rain" : "day_birds";
+  } else if (isTownPlannerOpen()) {
+    keys = ["planner_map", "plaza_day"];
+    amb = "";
+  } else if (visitingPlayer) {
+    keys = ["visit_friend", "plaza_day_b", "plaza_day"];
+    amb = weather === "rain" ? "rain" : (isNight ? "night_crickets" : "day_birds");
   } else {
     const v = active3DWorldView || "plaza";
     if (v === "science_ecosystem") {
-      bgm = "science";
-      amb = "day_birds";
+      keys = ["science", "science_b"];
+      fallback = "science";
+      amb = weather === "rain" ? "rain" : "day_birds";
     } else if (v === "english_harbor") {
-      bgm = "english";
-      amb = "ocean_harbor";
+      keys = ["english", "english_b"];
+      fallback = "english";
+      amb = weather === "rain" ? "rain" : "ocean_harbor";
     } else if (v === "math_geometry") {
-      bgm = "math";
-      amb = "";
+      keys = ["math", "math_b"];
+      fallback = "math";
+      amb = weather === "rain" ? "rain" : "";
     } else {
-      const isNight = Boolean(lastNightState?.isNight);
-      const season = getCurrentSeason();
-      const activeSkin = getTownActiveSkinForCurrentView();
-      const weather = getEffectiveWeather(season?.id, activeSkin);
-      bgm = isNight ? "plaza_night" : "plaza_day";
-      if (weather === "rain") amb = "rain";
-      else if (weather === "snow") amb = "wind_snow";
-      else amb = isNight ? "night_crickets" : "day_birds";
+      // Main town: blend Weather > Season Skin > Time of Day > Daytime multi-track rotation!
+      if (weather === "snow") {
+        keys = ["weather_snow", "plaza_night_a", "plaza_day"];
+        amb = "wind_snow";
+      } else if (weather === "rain") {
+        keys = ["weather_rain", "plaza_night_b", "plaza_day"];
+        amb = "rain";
+      } else if (activeSkin === "skin_spring_sakura") {
+        keys = ["season_sakura", "plaza_day_b", "plaza_day"];
+        amb = isNight ? "night_crickets" : "day_birds";
+      } else if (activeSkin === "skin_summer_festival") {
+        keys = ["season_festival", "plaza_day_c", "plaza_day"];
+        amb = isNight ? "night_crickets" : "day_birds";
+      } else if (activeSkin === "skin_autumn_pumpkin") {
+        keys = ["season_autumn", "plaza_day_b", "plaza_day"];
+        amb = isNight ? "night_crickets" : "day_birds";
+      } else if (isNight) {
+        keys = ["plaza_night_a", "plaza_night_b", "plaza_day"];
+        amb = "night_crickets";
+      } else if (isSunset) {
+        keys = ["plaza_sunset", "plaza_day_b", "plaza_day"];
+        amb = "day_birds";
+      } else {
+        keys = ["plaza_day", "plaza_day_b", "plaza_day_c"];
+        amb = "day_birds";
+      }
     }
   }
-  const sig = `${bgm}|${amb}`;
+  const sig = `${keys.join(",")}|${amb}`;
   if (!force && sig === _lastAudioSceneSig) return;
   _lastAudioSceneSig = sig;
-  townAudio.playBgm(bgm);
+  townAudio.playPlaylist(keys, { fallback, fadeMs: 750, force });
   townAudio.playAmbience(amb);
 }
 
@@ -1888,6 +1951,7 @@ async function handlePrincipalMathSubmit(rawVal) {
   principalCopiesDone = 0;
   townAudio.playSfx("miss");
   townAudio.playVoice("principal_punish");
+  syncSceneAudio();
 
   const gradeKey = String(Math.max(3, Math.min(6, getEffectiveGrade(profile) || 5)));
   const pickGradedPool = (byGrade, flat, fallback) => {
@@ -2073,6 +2137,7 @@ function closeAlienGuideDealDock() {
   guideDealOpen = false;
   $("alienGuideDealDock")?.classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
+  syncSceneAudio();
 }
 
 function syncGuideDealUi() {
@@ -2212,6 +2277,7 @@ function openAlienGuideDealDock(mode = "guide") {
   plaza?.setPlayerMoveLock?.(true);
   townAudio.playSfx("ufo");
   if (!isAlienAdBlocked(profile)) townAudio.playVoice("ufo_deal");
+  syncSceneAudio();
   setGuideDealMode(mode === "premium" ? "premium" : "guide");
 }
 
@@ -2449,6 +2515,7 @@ function openPlannerGuarded(tab = "overview", opts = {}) {
   }
   closeAllFloatingPanels("townPlannerModal");
   openTownPlannerModal(tab, { ...opts, viewPlaza: opts.viewPlaza ?? isPlazaNow });
+  syncSceneAudio();
 }
 
 const WORLD_TRANSITION_IDS = new Set([
@@ -4815,6 +4882,7 @@ function closeFieldPlotModal() {
   if ($("fieldTypingInput")) $("fieldTypingInput").disabled = false;
   $("fieldPlotModal")?.classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
+  syncSceneAudio();
 }
 
 function renderFieldPlotModal() {
@@ -4941,6 +5009,7 @@ function openFieldPlotModal(idx) {
   renderFieldPlotModal();
   $("fieldPlotModal")?.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
+  syncSceneAudio();
   if (fieldTickTimer) clearInterval(fieldTickTimer);
   fieldTickTimer = setInterval(() => {
     if (activeFieldPlotIdx < 0) return;
@@ -5546,6 +5615,7 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   }
   closeAllFloatingPanels("typing");
   activeLandmark = landmark;
+  syncSceneAudio();
   panelOpen = true;
   shopChatTurns = 0;
   currentTurnMistakes = 0;
@@ -5695,6 +5765,7 @@ function closeTypingPanel() {
   $("typingPanel").classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
   updateProximity();
+  syncSceneAudio();
 }
 
 function pushHistory(key, role, text) {
