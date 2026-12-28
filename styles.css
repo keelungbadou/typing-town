@@ -860,7 +860,7 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   z-index: 52;
   width: min(1160px, calc(100vw - 24px));
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   gap: 14px;
   pointer-events: none;
 }
@@ -873,6 +873,7 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   max-width: 205px;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   align-items: center;
   gap: 6px;
 }
@@ -1117,6 +1118,8 @@ body.zhuyin-on .tt-item-sub {
   }
   .tt-rpg-portrait-wrap {
     flex: none;
+    width: auto;
+    max-width: none;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
@@ -1124,7 +1127,9 @@ body.zhuyin-on .tt-item-sub {
   .tt-rpg-portrait-wrap .tt-bonus-tip {
     order: 3;
     flex: 1 1 140px;
+    width: auto;
     max-width: none;
+    max-height: none;
     text-align: left;
   }
   .tt-rpg-portrait-stage {
@@ -2394,17 +2399,25 @@ body.zhuyin-on.tt-body .tt-loading-story-title {
   width: 205px;
   max-width: 205px;
   box-sizing: border-box;
+  flex: 1 1 auto;
+  max-height: 146px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-wrap: balance;
   word-break: normal;
   overflow-wrap: break-word;
-  font-size: 0.78rem;
-  line-height: 1.42;
-  padding: 5px 9px !important;
+  font-size: 1.02rem;
+  line-height: 1.48;
+  padding: 8px 12px !important;
+}
+.tt-bonus-tip.hidden {
+  display: none !important;
 }
 body.zhuyin-on .tt-rpg-portrait-wrap .tt-bonus-tip {
-  font-size: 0.76rem;
-  line-height: 1.48;
-  letter-spacing: 0.02em;
+  font-size: 0.98rem;
+  line-height: 1.56;
+  letter-spacing: 0.03em;
 }
 body.zhuyin-on .tt-field-goal,
 body.zhuyin-on .tt-field-status,
