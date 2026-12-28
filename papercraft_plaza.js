@@ -1869,70 +1869,151 @@
       if (leafMesh.instanceColor) leafMesh.instanceColor.needsUpdate = true;
       autumnGrp.add(leafMesh);
 
+      // Helper to build an arched petal/leaf blade strip in a flat array
+      const pushBlade = (arr, ang, r0, w0, y0, r1, w1, y1, r2, y2, sideBias = 0) => {
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const px = -sa, pz = ca;
+        const pBL = [ca * r0 - px * w0, y0 + sideBias, sa * r0 - pz * w0];
+        const pBR = [ca * r0 + px * w0, y0 - sideBias, sa * r0 + pz * w0];
+        const pML = [ca * r1 - px * w1, y1 + sideBias, sa * r1 - pz * w1];
+        const pMR = [ca * r1 + px * w1, y1 - sideBias, sa * r1 + pz * w1];
+        const pT = [ca * r2, y2, sa * r2];
+        arr.push(...pBL, ...pMR, ...pBR, ...pBL, ...pML, ...pMR, ...pML, ...pT, ...pMR);
+      };
+
       const pumpCnt = isMobile ? 26 : 42;
-      const pumpGeo = new THREE.SphereGeometry(0.76, 10, 7);
+      // Sculpted 8-lobed fluted pumpkin with flattened poles & crown/base dimples
+      const pumpGeo = new THREE.SphereGeometry(0.76, 32, 14);
+      const pPos = pumpGeo.attributes.position;
+      for (let vi = 0; vi < pPos.count; vi++) {
+        let vx = pPos.getX(vi), vy = pPos.getY(vi), vz = pPos.getZ(vi);
+        const theta = Math.atan2(vz, vx);
+        const yn = vy / 0.76;
+        const eqMask = Math.max(0, 1 - yn * yn * 0.85);
+        const lobe = 0.85 + 0.25 * Math.abs(Math.sin(theta * 4));
+        const sr = 1 + (lobe - 1) * eqMask;
+        vx *= sr * 1.10;
+        vz *= sr * 1.10;
+        const dimple = Math.pow(Math.max(0, Math.abs(yn) - 0.62) / 0.38, 2) * 0.17;
+        vy = vy * 0.72 - Math.sign(yn) * dimple;
+        pPos.setXYZ(vi, vx, vy, vz);
+      }
+      pumpGeo.computeVertexNormals();
       const pumpMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-      const pumpStemGeo = new THREE.CylinderGeometry(0.09, 0.14, 0.44, 6);
-      const pumpStemMat = new THREE.MeshLambertMaterial({ color: "#5e4624" });
+      // Curved organic vine stem
+      const pumpStemCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(0, -0.06, 0),
+        new THREE.Vector3(0.08, 0.26, 0.04),
+        new THREE.Vector3(0.28, 0.48, 0.10)
+      );
+      const pumpStemGeo = new THREE.TubeGeometry(pumpStemCurve, 8, 0.095, 6, false);
+      const pumpStemMat = new THREE.MeshLambertMaterial({ color: "#4e6128" });
+      // Small broad squash leaf beside the stem
+      const pumpLeafVerts = [];
+      pushBlade(pumpLeafVerts, 0.35, 0.08, 0.10, 0.04, 0.44, 0.28, 0.12, 0.86, -0.06);
+      const pumpLeafGeo = new THREE.BufferGeometry();
+      pumpLeafGeo.setAttribute("position", new THREE.Float32BufferAttribute(pumpLeafVerts, 3));
+      pumpLeafGeo.computeVertexNormals();
+      const pumpLeafMat = new THREE.MeshLambertMaterial({ color: "#447a32", side: THREE.DoubleSide });
       const pumpMesh = new THREE.InstancedMesh(pumpGeo, pumpMat, pumpCnt);
       const stemMesh = new THREE.InstancedMesh(pumpStemGeo, pumpStemMat, pumpCnt);
-      const pumpCols = ["#f27c1c", "#e45e1a", "#ff9a24", "#e87020"];
+      const pumpLeafMesh = new THREE.InstancedMesh(pumpLeafGeo, pumpLeafMat, pumpCnt);
+      const pumpCols = ["#f27c1c", "#e45e1a", "#ff9a24", "#e87020", "#d9621e"];
       let placedPump = 0;
       for (let i = 0; i < pumpCnt; i++) {
         const pt = pickGrassSpot();
         if (!pt) continue;
-        const sc = 0.95 + sRng() * 0.72;
-        mkScatterDummy.position.set(pt.x, 0.52 * sc, pt.z);
-        mkScatterDummy.rotation.set(0, sRng() * Math.PI * 2, 0);
-        mkScatterDummy.scale.set(sc * 1.18, sc * 0.78, sc * 1.18);
+        const sc = 0.92 + sRng() * 0.68;
+        const ry = sRng() * Math.PI * 2;
+        mkScatterDummy.rotation.order = "YXZ";
+        mkScatterDummy.position.set(pt.x, 0.48 * sc, pt.z);
+        mkScatterDummy.rotation.set(0, ry, 0);
+        mkScatterDummy.scale.set(sc, sc, sc);
         mkScatterDummy.updateMatrix();
         pumpMesh.setMatrixAt(placedPump, mkScatterDummy.matrix);
         pumpMesh.setColorAt(placedPump, mkColor.set(pumpCols[i % pumpCols.length]));
-        mkScatterDummy.position.set(pt.x, 1.06 * sc, pt.z);
-        mkScatterDummy.scale.set(sc, sc, sc);
+        mkScatterDummy.position.set(pt.x, 0.86 * sc, pt.z);
+        mkScatterDummy.rotation.set(0, ry + 0.4, 0);
         mkScatterDummy.updateMatrix();
         stemMesh.setMatrixAt(placedPump, mkScatterDummy.matrix);
+        mkScatterDummy.position.set(pt.x, 0.91 * sc, pt.z);
+        mkScatterDummy.rotation.set(0.18, ry + 2.1, 0);
+        mkScatterDummy.updateMatrix();
+        pumpLeafMesh.setMatrixAt(placedPump, mkScatterDummy.matrix);
         placedPump++;
       }
-      pumpMesh.count = placedPump; stemMesh.count = placedPump;
-      pumpMesh.instanceMatrix.needsUpdate = true; stemMesh.instanceMatrix.needsUpdate = true;
+      pumpMesh.count = stemMesh.count = pumpLeafMesh.count = placedPump;
+      pumpMesh.instanceMatrix.needsUpdate = stemMesh.instanceMatrix.needsUpdate = pumpLeafMesh.instanceMatrix.needsUpdate = true;
       if (pumpMesh.instanceColor) pumpMesh.instanceColor.needsUpdate = true;
-      autumnGrp.add(pumpMesh, stemMesh);
+      autumnGrp.add(pumpMesh, stemMesh, pumpLeafMesh);
 
-      // 3) 🏮 Summer Festival + Sunflowers: 96 vivid sunflowers + 44 glowing post lanterns + 42 floating river water lanterns!
+      // 3) 🏮 Summer Festival + Sunflowers: 96 sculpted starburst sunflowers + 44 glowing post lanterns + 42 floating river water lanterns!
       const sfCnt = isMobile ? 56 : 96;
-      const sfStemGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.85, 6);
-      const sfPetalGeo = new THREE.CylinderGeometry(0.74, 0.70, 0.14, 12);
-      const sfCoreGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.19, 8);
-      const sfStemMesh = new THREE.InstancedMesh(sfStemGeo, new THREE.MeshLambertMaterial({ color: "#458836" }), sfCnt);
-      const sfPetalMesh = new THREE.InstancedMesh(sfPetalGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), sfCnt);
-      const sfCoreMesh = new THREE.InstancedMesh(sfCoreGeo, new THREE.MeshLambertMaterial({ color: "#4e2e10" }), sfCnt);
-      const sfCols = ["#ffd428", "#ffc41e", "#ffe04a"];
+      const sfStemGeo = new THREE.CylinderGeometry(0.085, 0.115, 1.88, 6);
+      // Paired stem leaves in a single geometry (1 draw call)
+      const sfLeafVerts = [];
+      pushBlade(sfLeafVerts, 0.0, 0.06, 0.08, 0.0, 0.42, 0.24, 0.12, 0.78, -0.10);
+      pushBlade(sfLeafVerts, Math.PI, 0.06, 0.08, -0.18, 0.42, 0.24, -0.06, 0.78, -0.28);
+      const sfLeafGeo = new THREE.BufferGeometry();
+      sfLeafGeo.setAttribute("position", new THREE.Float32BufferAttribute(sfLeafVerts, 3));
+      sfLeafGeo.computeVertexNormals();
+      // Double-layer 28-petal starburst sunflower crown (14 outer + 14 staggered inner arched petals, 1 draw call!)
+      const sfPetalVerts = [];
+      const outerN = 14;
+      for (let pi = 0; pi < outerN; pi++) {
+        const aOuter = (pi / outerN) * Math.PI * 2;
+        const aInner = aOuter + Math.PI / outerN;
+        pushBlade(sfPetalVerts, aOuter, 0.26, 0.095, 0.0, 0.60, 0.175, 0.055, 0.98, -0.05);
+        pushBlade(sfPetalVerts, aInner, 0.24, 0.085, 0.045, 0.52, 0.15, 0.095, 0.84, 0.01);
+      }
+      const sfPetalGeo = new THREE.BufferGeometry();
+      sfPetalGeo.setAttribute("position", new THREE.Float32BufferAttribute(sfPetalVerts, 3));
+      sfPetalGeo.computeVertexNormals();
+      // Rounded domed seed center instead of a flat cylinder
+      const sfCoreGeo = new THREE.SphereGeometry(0.36, 14, 7, 0, Math.PI * 2, 0, Math.PI * 0.58);
+      sfCoreGeo.scale(1, 0.42, 1);
+      const sfStemMesh = new THREE.InstancedMesh(sfStemGeo, new THREE.MeshLambertMaterial({ color: "#3f7d32" }), sfCnt);
+      const sfLeafMesh = new THREE.InstancedMesh(sfLeafGeo, new THREE.MeshLambertMaterial({ color: "#4b9138", side: THREE.DoubleSide }), sfCnt);
+      const sfPetalMesh = new THREE.InstancedMesh(sfPetalGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), sfCnt);
+      const sfCoreMesh = new THREE.InstancedMesh(sfCoreGeo, new THREE.MeshLambertMaterial({ color: "#4b280e" }), sfCnt);
+      const sfCols = ["#ffd01c", "#ffbe18", "#ffdc3c", "#ffc824"];
       let placedSf = 0;
       for (let i = 0; i < sfCnt; i++) {
         const pt = pickGrassSpot();
         if (!pt) continue;
-        const sc = 0.92 + sRng() * 0.62;
-        const ry = sRng() * Math.PI * 2;
-        mkScatterDummy.position.set(pt.x, 0.92 * sc, pt.z);
-        mkScatterDummy.rotation.set(0, ry, 0);
+        const sc = 0.90 + sRng() * 0.60;
+        const stemYaw = sRng() * Math.PI * 2;
+        const headYaw = (sRng() - 0.5) * 0.72;
+        const headTilt = 0.54;
+        mkScatterDummy.rotation.order = "YXZ";
+        mkScatterDummy.position.set(pt.x, 0.94 * sc, pt.z);
+        mkScatterDummy.rotation.set(0, stemYaw, 0);
         mkScatterDummy.scale.set(sc, sc, sc);
         mkScatterDummy.updateMatrix();
         sfStemMesh.setMatrixAt(placedSf, mkScatterDummy.matrix);
-        mkScatterDummy.position.set(pt.x, 1.84 * sc, pt.z);
-        mkScatterDummy.rotation.set(0.52, (sRng() - 0.5) * 0.65, 0);
+        mkScatterDummy.position.set(pt.x, 0.98 * sc, pt.z);
+        mkScatterDummy.rotation.set(0, stemYaw + 0.5, 0);
+        mkScatterDummy.updateMatrix();
+        sfLeafMesh.setMatrixAt(placedSf, mkScatterDummy.matrix);
+        mkScatterDummy.position.set(pt.x, 1.88 * sc, pt.z);
+        mkScatterDummy.rotation.set(headTilt, headYaw, 0);
         mkScatterDummy.updateMatrix();
         sfPetalMesh.setMatrixAt(placedSf, mkScatterDummy.matrix);
         sfPetalMesh.setColorAt(placedSf, mkColor.set(sfCols[i % sfCols.length]));
-        mkScatterDummy.position.set(pt.x, 1.88 * sc, pt.z + 0.04 * sc);
+        const coreOff = 0.045 * sc;
+        mkScatterDummy.position.set(
+          pt.x + Math.sin(headYaw) * Math.sin(headTilt) * coreOff,
+          1.88 * sc + Math.cos(headTilt) * coreOff,
+          pt.z + Math.cos(headYaw) * Math.sin(headTilt) * coreOff
+        );
         mkScatterDummy.updateMatrix();
         sfCoreMesh.setMatrixAt(placedSf, mkScatterDummy.matrix);
         placedSf++;
       }
-      sfStemMesh.count = sfPetalMesh.count = sfCoreMesh.count = placedSf;
-      sfStemMesh.instanceMatrix.needsUpdate = sfPetalMesh.instanceMatrix.needsUpdate = sfCoreMesh.instanceMatrix.needsUpdate = true;
+      sfStemMesh.count = sfLeafMesh.count = sfPetalMesh.count = sfCoreMesh.count = placedSf;
+      sfStemMesh.instanceMatrix.needsUpdate = sfLeafMesh.instanceMatrix.needsUpdate = sfPetalMesh.instanceMatrix.needsUpdate = sfCoreMesh.instanceMatrix.needsUpdate = true;
       if (sfPetalMesh.instanceColor) sfPetalMesh.instanceColor.needsUpdate = true;
-      summerGrp.add(sfStemMesh, sfPetalMesh, sfCoreMesh);
+      summerGrp.add(sfStemMesh, sfLeafMesh, sfPetalMesh, sfCoreMesh);
 
       // Glowing festival post lanterns along lawn borders
       const flCnt = isMobile ? 28 : 44;
