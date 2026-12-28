@@ -3808,133 +3808,106 @@
     starGroup.updateMatrix();
     world.add(starGroup);
 
-    // === Giant Nighttime Alien Guide-Light Ad Billboard on Central South Avenue ===
+    // === Low-Profile Nighttime Alien LED Marquee Billboard on Central South Avenue ===
     const alienAdBillboard = new THREE.Group();
     alienAdBillboard.name = "alienGuideAdBillboard";
-    alienAdBillboard.position.set(0, 0, 21.5);
+    alienAdBillboard.position.set(0, 0, 31.5);
     alienAdBillboard.visible = false;
     const alienAdHitMeshes = [];
+    let updateAlienAdMarquee = null;
     {
       const baseMat = new THREE.MeshLambertMaterial({ color: "#525c68" });
       const poleMat = new THREE.MeshLambertMaterial({ color: "#2c3642" });
       const frameMat = new THREE.MeshBasicMaterial({ color: "#34d399" });
       const backMat = new THREE.MeshLambertMaterial({ color: "#1d2630" });
 
-      for (const sx of [-3.9, 3.9]) {
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 0.95), baseMat);
-        foot.position.set(sx, 0.18, 0);
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 5.2, 8), poleMat);
-        pole.position.set(sx, 2.6, 0);
+      // Short, low-profile footings + twin steel legs (won't block plaza or characters!)
+      for (const sx of [-5.2, 5.2]) {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.24, 0.78), baseMat);
+        foot.position.set(sx, 0.12, 0);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.5, 8), poleMat);
+        pole.position.set(sx, 0.75, 0);
         alienAdBillboard.add(foot, pole);
       }
-      const poolGeo = new THREE.CircleGeometry(5.6, 24);
+      // Subtle elongated neon pool right under the low billboard
+      const poolGeo = new THREE.PlaneGeometry(12.6, 3.8);
       poolGeo.rotateX(-Math.PI / 2);
-      const poolMat = new THREE.MeshBasicMaterial({ color: "#6ee7b7", transparent: true, opacity: 0.16, depthWrite: false });
+      const poolMat = new THREE.MeshBasicMaterial({ color: "#6ee7b7", transparent: true, opacity: 0.14, depthWrite: false });
       const poolMesh = new THREE.Mesh(poolGeo, poolMat);
-      poolMesh.position.set(0, 0.05, 0.5);
+      poolMesh.position.set(0, 0.05, 0.35);
       alienAdBillboard.add(poolMesh);
 
-      const borderBox = new THREE.Mesh(new THREE.BoxGeometry(10.1, 5.4, 0.36), frameMat);
-      borderBox.position.set(0, 5.5, 0);
-      const backBox = new THREE.Mesh(new THREE.BoxGeometry(9.7, 5.0, 0.42), backMat);
-      backBox.position.set(0, 5.5, -0.04);
+      // Sleek wide horizontal LED marquee cabinet
+      const borderBox = new THREE.Mesh(new THREE.BoxGeometry(13.0, 2.52, 0.34), frameMat);
+      borderBox.position.set(0, 2.52, 0);
+      const backBox = new THREE.Mesh(new THREE.BoxGeometry(12.6, 2.18, 0.40), backMat);
+      backBox.position.set(0, 2.52, -0.04);
       alienAdBillboard.add(borderBox, backBox);
 
-      const bulbGeo = new THREE.SphereGeometry(0.19, 10, 8);
+      const bulbGeo = new THREE.SphereGeometry(0.13, 8, 6);
       const bulbMat = new THREE.MeshBasicMaterial({ color: "#fde047" });
-      for (let bi = 0; bi < 6; bi++) {
+      for (let bi = 0; bi < 8; bi++) {
+        const bx = -5.6 + bi * 1.6;
         const bulb = new THREE.Mesh(bulbGeo, bulbMat);
-        bulb.position.set(-4.2 + bi * 1.68, 8.32, 0.12);
+        bulb.position.set(bx, 3.86, 0.10);
         alienAdBillboard.add(bulb);
       }
 
+      // Live scrolling single-line BIG-text LED marquee CanvasTexture
       const adCv = document.createElement("canvas");
-      adCv.width = 1024;
-      adCv.height = 512;
+      adCv.width = 1280;
+      adCv.height = 208;
       const g = adCv.getContext("2d");
-      if (g) {
-        const bg = g.createLinearGradient(0, 0, 1024, 512);
-        bg.addColorStop(0, "#0b1a2d");
-        bg.addColorStop(0.52, "#112f44");
-        bg.addColorStop(1, "#0d2638");
-        g.fillStyle = bg;
-        g.fillRect(0, 0, 1024, 512);
-
-        const starRng = P2.rng(4242);
-        for (let si = 0; si < 55; si++) {
-          g.fillStyle = si % 3 === 0 ? "rgba(253,224,71,0.85)" : "rgba(255,255,255,0.75)";
-          g.beginPath();
-          g.arc(starRng() * 1024, starRng() * 512, 1.5 + starRng() * 2.5, 0, Math.PI * 2);
-          g.fill();
-        }
-
-        const ufx = 165, ufy = 175;
-        const beam = g.createLinearGradient(ufx, ufy + 16, ufx, 430);
-        beam.addColorStop(0, "rgba(253, 224, 71, 0.72)");
-        beam.addColorStop(1, "rgba(253, 224, 71, 0.04)");
-        g.fillStyle = beam;
-        g.beginPath();
-        g.moveTo(ufx - 38, ufy + 22);
-        g.lineTo(ufx + 38, ufy + 22);
-        g.lineTo(ufx + 115, 430);
-        g.lineTo(ufx - 115, 430);
-        g.closePath();
-        g.fill();
-
-        g.fillStyle = "#7dd3fc";
-        g.beginPath();
-        g.ellipse(ufx, ufy - 14, 48, 36, 0, Math.PI, 0);
-        g.fill();
-        g.fillStyle = "#94a3b8";
-        g.beginPath();
-        g.ellipse(ufx, ufy, 96, 26, 0, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = "#34d399";
-        g.lineWidth = 4;
-        g.stroke();
-        for (const lx of [-58, -28, 0, 28, 58]) {
-          g.fillStyle = "#fde047";
-          g.beginPath();
-          g.arc(ufx + lx, ufy + 3, 7, 0, Math.PI * 2);
-          g.fill();
-        }
-
-        g.fillStyle = "#6ee7b7";
-        g.font = "800 32px 'Noto Sans TC', sans-serif";
-        g.fillText("★ 銀河照明株式會社 贊助播出", 315, 92);
-
-        g.fillStyle = "#fde047";
-        g.font = "900 84px 'Noto Sans TC', sans-serif";
-        g.fillText("外星照路燈廣告", 310, 200);
-
-        g.fillStyle = "#f8fafc";
-        g.font = "700 42px 'Noto Sans TC', sans-serif";
-        g.fillText("夜黑怕踩空？叫 UFO 幫你打光！", 312, 276);
-
-        g.fillStyle = "#10b981";
-        g.beginPath();
-        g.roundRect(312, 326, 610, 92, 46);
-        g.fill();
-        g.lineWidth = 4;
-        g.strokeStyle = "#fef08a";
-        g.stroke();
-        g.fillStyle = "#06201a";
-        g.font = "900 42px 'Noto Sans TC', sans-serif";
-        g.textAlign = "center";
-        g.fillText("▶ 點擊看板啟動照路（免費／可殺價）", 617, 388);
-        g.textAlign = "left";
-
-        g.fillStyle = "rgba(226, 232, 240, 0.78)";
-        g.font = "600 24px 'Noto Sans TC', sans-serif";
-        g.fillText("※ 隨叫隨照 90 秒 · 絕不綁架地球小學生", 322, 468);
-      }
       const adTex = new THREE.CanvasTexture(adCv);
       adTex.colorSpace = THREE.SRGBColorSpace || undefined;
       const adMat = new THREE.MeshBasicMaterial({ map: adTex, side: THREE.FrontSide });
-      const adFace = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 4.75), adMat);
-      adFace.position.set(0, 5.5, 0.21);
+      const adFace = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 2.04), adMat);
+      adFace.position.set(0, 2.52, 0.19);
       alienAdBillboard.add(adFace);
       alienAdHitMeshes.push(adFace, borderBox);
+
+      const marqueeText = "🛸 外星照路燈廣告　｜　★ 銀河照明株式會社 贊助播出　｜　夜黑怕踩空？叫 UFO 幫你打光！　｜　▶ 點擊看板啟動照路（免費／可殺價）　｜　※ 隨叫隨照 90 秒 · 絕不綁架地球小學生　｜　";
+      let textW = 0;
+      let scrollX = 0;
+      let lastDrawMs = 0;
+      if (g) {
+        g.font = "900 94px 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif";
+        textW = Math.ceil(g.measureText(marqueeText).width);
+      }
+      const drawFrame = (offsetPx) => {
+        if (!g) return;
+        const bg = g.createLinearGradient(0, 0, 1280, 208);
+        bg.addColorStop(0, "#091828");
+        bg.addColorStop(0.5, "#102e42");
+        bg.addColorStop(1, "#091828");
+        g.fillStyle = bg;
+        g.fillRect(0, 0, 1280, 208);
+
+        // Subtle LED dot-matrix horizontal scanlines
+        g.fillStyle = "rgba(52, 211, 153, 0.08)";
+        for (let sy = 10; sy < 208; sy += 16) g.fillRect(0, sy, 1280, 2);
+
+        g.font = "900 94px 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif";
+        g.textBaseline = "middle";
+        g.shadowColor = "rgba(253, 224, 71, 0.55)";
+        g.shadowBlur = 12;
+        g.fillStyle = "#fde047";
+        const span = Math.max(textW, 1280);
+        const startX = -(offsetPx % span);
+        g.fillText(marqueeText, startX, 108);
+        if (startX + span < 1280) g.fillText(marqueeText, startX + span, 108);
+        g.shadowBlur = 0;
+        adTex.needsUpdate = true;
+      };
+      drawFrame(0);
+      updateAlienAdMarquee = (nowMs) => {
+        if (!alienAdBillboard.visible) return;
+        if (nowMs - lastDrawMs < 33) return;
+        const step = lastDrawMs > 0 ? Math.min(80, nowMs - lastDrawMs) : 33;
+        lastDrawMs = nowMs;
+        scrollX += step * 0.24;
+        drawFrame(scrollX);
+      };
     }
     world.add(alienAdBillboard);
 
@@ -14982,6 +14955,7 @@
       const dt = Math.min(0.06, Math.max(0.001, (nowMs - prevMs) / 1000));
       prevMs = nowMs;
       const elapsed = (nowMs - startMs) / 1000;
+      if (alienAdBillboard.visible && typeof updateAlienAdMarquee === "function") updateAlienAdMarquee(nowMs);
 
       if (activeRally && nowMs >= activeRally.endTime) dismissRally(false);
       if (activeWardRally && nowMs >= activeWardRally.endTime) dismissWardRally(false);
