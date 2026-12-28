@@ -9335,10 +9335,59 @@ function wireAppConfirmModal() {
   }, true);
 }
 
-  $("btnLogout").addEventListener("click", async () => {
+  let _farewellActive = false;
+  async function playFarewellStoryAndLogout() {
+    if (_farewellActive) return;
+    _farewellActive = true;
+    closePlayerMenu();
     await exitAppFullscreen();
-    await signOutPlayer();
-    location.reload();
+    // Sign out immediately in parallel so even closing the tab leaves the account safely logged out
+    const signOutPromise = signOutPlayer().catch(() => {});
+
+    const ov = document.createElement("div");
+    ov.id = "farewellOverlay";
+    ov.className = "tt-loading-overlay tt-farewell-overlay";
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-modal", "true");
+    ov.innerHTML = `
+      <div class="tt-loading-stack">
+        <div class="tt-loading-story">
+          <div class="tt-loading-story-title">📜 離鎮記</div>
+          <p class="tt-loading-story-line">打完字、領完稅收，天邊的鐘聲慢慢輕了下來。</p>
+          <p class="tt-loading-story-line">你把考卷收好，沿著來時的小溪，一路走回<strong>現實世界</strong>。</p>
+          <p class="tt-loading-story-line">臨走前還在路口摺了隻<strong>紙飛機</strong>做記號，想說下次再帶朋友來。</p>
+          <p class="tt-loading-story-line">誰知回頭一瞧——紙雕小鎮已藏進雲霧裡，連<strong>吉古拉</strong>都揮著小手道別。</p>
+          <p class="tt-loading-story-line">別擔心，下次敲起鍵盤，小溪盡頭的<strong>燈火</strong>會再為你亮起！</p>
+        </div>
+        <button type="button" class="tt-farewell-skip" id="btnFarewellSkip">點擊畫面立即返回登入頁 ›</button>
+      </div>
+    `;
+    document.body.appendChild(ov);
+
+    const lines = [...ov.querySelectorAll(".tt-loading-story-line")];
+    const timers = [];
+    lines.forEach((ln, idx) => {
+      timers.push(setTimeout(() => ln.classList.add("is-shown"), 180 + idx * 480));
+    });
+
+    let finished = false;
+    const finish = async () => {
+      if (finished) return;
+      finished = true;
+      timers.forEach((t) => clearTimeout(t));
+      await signOutPromise;
+      location.reload();
+    };
+    timers.push(setTimeout(finish, 4200));
+    ov.addEventListener("click", finish);
+    ov.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " " || e.key === "Escape") finish();
+    });
+    ov.querySelector("#btnFarewellSkip")?.focus?.();
+  }
+
+  $("btnLogout").addEventListener("click", () => {
+    playFarewellStoryAndLogout();
   });
 
   $("btnSkipGodzilla")?.addEventListener("click", () => {

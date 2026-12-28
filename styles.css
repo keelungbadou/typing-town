@@ -11999,3 +11999,24 @@ body.zhuyin-on .tt-exam-typing-target.is-en-typing {
   padding-left: 8px;
   margin-left: 8px;
 }
+.tt-farewell-overlay {
+  z-index: 4800 !important;
+  cursor: pointer;
+}
+.tt-farewell-skip {
+  margin-top: 8px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 228, 163, 0.55);
+  background: rgba(20, 16, 12, 0.45);
+  color: #ffe8b0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.tt-farewell-skip:hover {
+  background: rgba(255, 228, 163, 0.2);
+  border-color: #ffe4a3;
+}
