@@ -1415,7 +1415,9 @@ function syncSceneAudio(force = false) {
       amb = "";
     } else {
       const isNight = Boolean(lastNightState?.isNight);
-      const weather = typeof getEffectiveWeather === "function" ? getEffectiveWeather() : "clear";
+      const season = getCurrentSeason();
+      const activeSkin = getTownActiveSkinForCurrentView();
+      const weather = getEffectiveWeather(season?.id, activeSkin);
       bgm = isNight ? "plaza_night" : "plaza_day";
       if (weather === "rain") amb = "rain";
       else if (weather === "snow") amb = "wind_snow";
@@ -7594,12 +7596,22 @@ const SKIN_PARTICLE_MAP = {
   skin_autumn_pumpkin: "🍁",
   skin_winter_snow: "❄️",
 };
+function getTownActiveSkinForCurrentView() {
+  if (!profile) return "";
+  const v = active3DWorldView || "plaza";
+  const te = profile?.townEngine;
+  if (v !== "plaza" && te?.districts?.[v]) {
+    return te.districts[v].activeSkin || "";
+  }
+  return getActiveDistrictAndState(profile)?.dState?.activeSkin || "";
+}
 function applySeasonalAtmosphere(force = false) {
   const season = getCurrentSeason();
   if (!season) return;
-  const activeSkin = profile ? (getActiveDistrictAndState(profile)?.dState?.activeSkin || "") : "";
+  const activeSkin = getTownActiveSkinForCurrentView();
   const weather = getEffectiveWeather(season.id, activeSkin);
-  const key = `${season.id}:${weather}:${activeSkin}`;
+  const viewKey = active3DWorldView || "plaza";
+  const key = `${viewKey}:${season.id}:${weather}:${activeSkin}`;
   if (!force && _seasonalFxAppliedKey === key) return;
   _seasonalFxAppliedKey = key;
 
@@ -7639,11 +7651,12 @@ function applySeasonalAtmosphere(force = false) {
     startWeatherCanvas(fxLayer, mode);
   }
   const selW = $("selAdminWeather");
-  if (selW && profile?.role === "admin") {
+  if (selW && isStaffRole(profile)) {
     let ov = "auto";
     try { ov = localStorage.getItem("tt_admin_weather_override") || "auto"; } catch {}
     selW.value = (ov === "clear" || ov === "rain" || ov === "snow") ? ov : "auto";
   }
+  if (profile) syncSceneAudio();
   if (!_weatherPollTimer) {
     _weatherPollTimer = setInterval(() => {
       if (profile && !document.hidden) applySeasonalAtmosphere(false);
@@ -7656,6 +7669,7 @@ const STORY_INTRO_SEEN_KEY = "tt_story_intro_seen_v1";
 let _introPlayedThisVisit = false;
 let _weatherCvRaf = 0;
 let _weatherCvMode = "";
+let _weatherCvKey = "";
 let _weatherCvParticles = [];
 let _weatherCvEl = null;
 
@@ -7681,8 +7695,9 @@ function startWeatherCanvas(host, mode) {
   const pm = plaza?.getPerfMode?.() || "high";
   const fxScale = pm === "smooth" ? 0.40 : (pm === "standard" ? 0.65 : 1);
   const modeKey = `${mode}|${pm}`;
-  if (_weatherCvMode !== modeKey) {
-    _weatherCvMode = modeKey;
+  if (_weatherCvKey !== modeKey) {
+    _weatherCvKey = modeKey;
+    _weatherCvMode = mode;
     const w = cv.width;
     const h = cv.height;
     const baseCount = mode === "rain" ? 44 : mode === "snow" ? 36 : mode === "sakura" ? 30 : mode === "maple" ? 28 : mode === "lantern" ? 20 : 10;
@@ -7811,9 +7826,9 @@ function stopLoadingStorySequence() {
 
 async function enterTownWithProfile(p) {
   await loadAllDistricts().catch(() => []);
-  applySeasonalAtmosphere();
   const prevAdminShowcase = Number(p?.townEngine?.adminFullShowcaseV1 || 0);
   profile = ensureProfileDefaults(p);
+  applySeasonalAtmosphere(true);
   if ((profile?.role === "admin" || profile?.role === "teacher") && Number(profile?.townEngine?.adminFullShowcaseV1 || 0) !== prevAdminShowcase) {
     saveProfile(profile).catch(() => {});
   }
