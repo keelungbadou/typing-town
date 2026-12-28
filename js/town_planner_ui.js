@@ -300,7 +300,12 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
 
   if (titleEl) {
     if (isGlobalTab) {
-      titleEl.innerHTML = `<span class="tt-tp-title-inner">${esc(GLOBAL_TAB_TITLES[_activeTab] || "小鎮系統")}</span>`;
+      let extraBadge = "";
+      if (_activeTab === "events") {
+        const slowPct = Math.round(Number(getActiveBuffs(p).slowTimer || 0) * 100);
+        if (slowPct > 0) extraBadge = `<span class="tt-tp-title-slow">🕰️ 鐘樓慢時 +${slowPct}%</span>`;
+      }
+      titleEl.innerHTML = `<span class="tt-tp-title-inner">${esc(GLOBAL_TAB_TITLES[_activeTab] || "小鎮系統")}</span>${extraBadge}`;
     } else {
       const isAdmin = p.role === "admin";
       const cycleList = [...(_activeTab !== "techtree" ? ["plaza"] : []), ...DISTRICT_ORDER.filter((id) => Boolean(getDistrictExact(id)) && (isAdmin || (te.unlockedDistricts || []).includes(id)))];

@@ -10752,6 +10752,65 @@ body.zhuyin-on.tt-body #hudBuffRow * {
   justify-content: center;
   padding: 10px 14px !important;
 }
+/* === Events Tab Compact Zero-Y-Scroll & Title Slow-Timer Pill === */
+.tt-tp-title-slow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(47, 138, 102, 0.36);
+  background: #ecf7f1;
+  color: #1c5740;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.tt-ev-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tt-ev-page .tt-tp-typebar {
+  margin: 0 !important;
+  padding: 6px 10px !important;
+}
+.tt-ev-page .tt-ev-grid-2 {
+  gap: 8px !important;
+  margin: 0 !important;
+}
+.tt-ev-page .tt-ev-card {
+  padding: 8px 11px !important;
+}
+.tt-ev-page .tt-tp-sec-head {
+  margin: 2px 0 0 !important;
+  font-size: 0.88rem !important;
+}
+.tt-ev-page .tt-ev-comm-grid {
+  gap: 7px !important;
+  margin: 0 !important;
+}
+.tt-ev-page .tt-ev-comm-card {
+  padding: 8px 10px !important;
+}
+.tt-ev-page .tt-ev-season-box {
+  padding: 8px 10px !important;
+  gap: 6px !important;
+  margin: 0 !important;
+}
+.tt-ev-page .tt-ev-season-item,
+.tt-ev-page .tt-ev-skin-row {
+  padding: 6px 10px !important;
+}
+@media (min-width: 720px) {
+  #townPlannerBody:has(.tt-ev-page) {
+    overflow-y: hidden !important;
+    padding: 10px 16px !important;
+  }
+}
 .tt-wm-map-img {
   width: 100%;
   height: 100%;

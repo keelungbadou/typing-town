@@ -252,12 +252,7 @@ export function renderEventsTab(p, te, district, dState) {
 
   const shipExample = wantMat ? wantMat.name : "探險";
   return `
-    ${slowPct > 0 ? `
-      <div class="tt-tp-mode-bar is-build">
-        <span>🕰️ <b>鐘樓慢時 +${slowPct}%</b></span>
-      </div>
-    ` : ""}
-
+    <div class="tt-ev-page">
     <div class="tt-tp-typebar" role="group" aria-label="商船活動打字指令列">
       <span class="tt-tp-typebar-ico">⌨️ 打字執行</span>
       <input id="tpEventsTypeInput" type="text" class="tt-tp-typebar-input" autocomplete="off" spellcheck="false"
@@ -363,6 +358,7 @@ export function renderEventsTab(p, te, district, dState) {
       <div class="tt-ev-season-list">${seasonCards}</div>
       ${skinClosetHtml}
     </section>
+    </div>
   `;
 }
 
