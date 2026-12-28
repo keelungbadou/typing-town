@@ -2275,6 +2275,7 @@ function sync3DSignpostsAndView({ switchTo = null, silent = false } = {}) {
     }
     if (!silent) playWorldSwitchCurtain(stop);
     plaza?.setWorldView?.(active3DWorldView, snapshot);
+    applySeasonalAtmosphere(false);
     renderTownSwitcherBar();
     if (isVisiting) syncVisitBannerText();
     $("buildingMarkersLayer")?.classList.toggle("hidden", isVisiting || active3DWorldView !== "plaza");
@@ -7179,19 +7180,28 @@ function computeAutoWeather(seasonId) {
   if (roll < 18) return "rain";
   return "clear";
 }
-function getEffectiveWeather(seasonId) {
+function getEffectiveWeather(seasonId, activeSkin = "") {
   if (profile?.role === "admin") {
     let ov = "auto";
     try { ov = localStorage.getItem("tt_admin_weather_override") || "auto"; } catch {}
     if (ov === "clear" || ov === "rain" || ov === "snow") return ov;
   }
+  // Equipping the Winter Snow seasonal skin immediately triggers thick silver-white snow!
+  if (activeSkin === "skin_winter_snow") return "snow";
   return computeAutoWeather(seasonId);
 }
+const SKIN_PARTICLE_MAP = {
+  skin_spring_sakura: "🌸",
+  skin_summer_festival: "✨",
+  skin_autumn_pumpkin: "🍁",
+  skin_winter_snow: "❄️",
+};
 function applySeasonalAtmosphere(force = false) {
   const season = getCurrentSeason();
   if (!season) return;
-  const weather = getEffectiveWeather(season.id);
-  const key = `${season.id}:${weather}`;
+  const activeSkin = profile ? (getActiveDistrictAndState(profile)?.dState?.activeSkin || "") : "";
+  const weather = getEffectiveWeather(season.id, activeSkin);
+  const key = `${season.id}:${weather}:${activeSkin}`;
   if (!force && _seasonalFxAppliedKey === key) return;
   _seasonalFxAppliedKey = key;
 
@@ -7202,7 +7212,7 @@ function applySeasonalAtmosphere(force = false) {
     // Let CSS weather classes override seasonal tint cleanly during rain/snow
     plazaEl.style.filter = (weather === "clear" && season.filterCss) ? season.filterCss : "";
   }
-  plaza?.setWeather?.(weather);
+  plaza?.setWeather?.(weather, activeSkin);
 
   const fxLayer = $("seasonalFxLayer");
   if (fxLayer) {
@@ -7226,7 +7236,7 @@ function applySeasonalAtmosphere(force = false) {
         items.push(`<span class="tt-weather-rain-drop" style="left:${left}%;height:${h}px;animation-duration:${dur}s;animation-delay:${delay}s;"></span>`);
       }
     } else {
-      const ch = season.particleChar || "✨";
+      const ch = SKIN_PARTICLE_MAP[activeSkin] || season.particleChar || "✨";
       for (let i = 0; i < 12; i++) {
         const left = ((i * 8.3 + 3) % 96).toFixed(1);
         const dur = (10 + (i % 5) * 2.4).toFixed(1);
@@ -8640,6 +8650,7 @@ function bindEvents() {
       renderHud();
       renderHudTownPill();
       sync3DSignpostsAndView({ silent: true });
+      applySeasonalAtmosphere(false);
       if (panelOpen && activeLandmark) refreshHarvestBannerForTurn(activeLandmark.key);
     },
     saveProfile,

@@ -973,6 +973,15 @@
   function createValleyGround(THREE, P2, P3, paper, isMobile = false, aniso = 8) {
     const GW = 280, GH = 240, PPU = isMobile ? 6 : 8;
     const W = Math.round(GW * PPU), H = Math.round(GH * PPU);
+    const LANE_POLYS = [
+      { pts: [[-135, 2], [-32, 1], [0, 2], [32, 1], [135, 2]], w: 7.4 },
+      { pts: [[0, -29], [0, -8], [0, 6], [0, 96]], w: 8.0 },
+      { pts: [[-26, -34], [-22, -20], [-16, -6], [0, 2], [22, 14], [58, 42]], w: 6.0 },
+      { pts: [[26, -34], [22, -20], [16, -6], [0, 2], [-22, 14], [-58, 42]], w: 6.0 },
+    ];
+    const RIVER_PTS_BASE = [
+      [-142, -20], [-104, -23], [-64, -19], [-28, -22], [0, -21], [30, -23], [68, -19], [106, -22], [142, -19],
+    ];
     let canvas = _valleyGroundCanvasCache.get(PPU);
     if (!canvas) {
       canvas = document.createElement("canvas");
@@ -982,12 +991,6 @@
       const px = (x) => (x + GW / 2) * PPU;
       const pz = (z) => (z + GH / 2) * PPU;
 
-      const LANE_POLYS = [
-        { pts: [[-135, 2], [-32, 1], [0, 2], [32, 1], [135, 2]], w: 7.4 },
-        { pts: [[0, -29], [0, -8], [0, 6], [0, 96]], w: 8.0 },
-        { pts: [[-26, -34], [-22, -20], [-16, -6], [0, 2], [22, 14], [58, 42]], w: 6.0 },
-        { pts: [[26, -34], [22, -20], [16, -6], [0, 2], [-22, 14], [-58, 42]], w: 6.0 },
-      ];
       const distToSeg = (x, z, x0, z0, x1, z1) => {
         const dx = x1 - x0, dz = z1 - z0;
         const l2 = dx * dx + dz * dz;
@@ -1329,10 +1332,47 @@
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = aniso || (isMobile ? 2 : 8);
 
+    // Snow mask (black = NO snow on roads, central cobblestone plaza, railway bed, and river!)
+    const mw = 560, mh = 480;
+    const mCv = document.createElement("canvas");
+    mCv.width = mw; mCv.height = mh;
+    const mg = mCv.getContext("2d");
+    const mpx = (x) => ((x + GW / 2) / GW) * mw;
+    const mpz = (z) => ((z + GH / 2) / GH) * mh;
+    const msu = mw / GW;
+    mg.fillStyle = "#ffffff";
+    mg.fillRect(0, 0, mw, mh);
+    mg.fillStyle = "#000000";
+    mg.strokeStyle = "#000000";
+    mg.lineCap = "round";
+    mg.lineJoin = "round";
+    // Keep all cobblestone lanes snow-free
+    LANE_POLYS.forEach((ln) => {
+      mg.lineWidth = (ln.w + 0.8) * msu;
+      mg.beginPath();
+      ln.pts.forEach(([x, z], i) => (i ? mg.lineTo(mpx(x), mpz(z)) : mg.moveTo(mpx(x), mpz(z))));
+      mg.stroke();
+    });
+    // Keep central cobblestone town square snow-free
+    mg.beginPath();
+    mg.ellipse(mpx(0), mpz(2.0), 21.8 * msu, 15.5 * msu, 0, 0, Math.PI * 2);
+    mg.fill();
+    // Keep railway ballast & twin steel tracks (z = -31) snow-free
+    mg.fillRect(0, mpz(-31 - 2.6), mw, 5.2 * msu);
+    // Keep winding river channel & wet banks snow-free
+    mg.lineWidth = 10.6 * msu;
+    mg.beginPath();
+    RIVER_PTS_BASE.forEach(([x, z], i) => (i ? mg.lineTo(mpx(x), mpz(z)) : mg.moveTo(mpx(x), mpz(z))));
+    mg.stroke();
+    const snowMaskTex = new THREE.CanvasTexture(mCv);
+    snowMaskTex.minFilter = THREE.LinearFilter;
+    snowMaskTex.magFilter = THREE.LinearFilter;
+    snowMaskTex.generateMipmaps = false;
+
     const grp = new THREE.Group();
     const groundMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(GW, GH),
-      P3.paperMaterial({ map, normalMap: paper.normalMap, normalScale: 0.34 })
+      P3.paperMaterial({ map, normalMap: paper.normalMap, normalScale: 0.34, snowMask: snowMaskTex })
     );
     groundMesh.rotation.x = -Math.PI / 2;
     groundMesh.receiveShadow = true;
@@ -1464,7 +1504,7 @@
       plazaTex.generateMipmaps = true;
       plazaTex.minFilter = THREE.LinearMipmapLinearFilter;
 
-      const plazaMat = P3.paperMaterial({ map: plazaTex });
+      const plazaMat = P3.paperMaterial({ map: plazaTex, noSnow: true });
       plazaMat.transparent = true;
       plazaMat.depthWrite = false;
       plazaMat.polygonOffset = true;
@@ -1567,7 +1607,7 @@
         const tex = roadBaseTex.clone();
         tex.needsUpdate = true;
         tex.repeat.set(Math.max(0.5, len / 7.8), 1);
-        const mat = P3.paperMaterial({ map: tex });
+        const mat = P3.paperMaterial({ map: tex, noSnow: true });
         mat.polygonOffset = true;
         mat.polygonOffsetFactor = -1;
         mat.polygonOffsetUnits = -2;
@@ -18290,14 +18330,30 @@
       getActiveWorldView, getDistrictTileAtPlayer,
       showDistrictArchitectBeacon, clearDistrictArchitectBeacon,
       setDistrictSceneryEdits,
-      setWeather: (mode) => {
+      setWeather: (mode, skinId = "") => {
         if (P3?.PAPER_WEATHER) {
           P3.PAPER_WEATHER.snow.value = mode === "snow" ? 0.96 : 0;
           P3.PAPER_WEATHER.rain.value = mode === "rain" ? 1 : 0;
+          if (P3.PAPER_WEATHER.tint && P3.PAPER_WEATHER.tintAmt) {
+            if (mode === "clear" && skinId === "skin_spring_sakura") {
+              P3.PAPER_WEATHER.tint.value.set("#f7c2d2");
+              P3.PAPER_WEATHER.tintAmt.value = 0.42;
+            } else if (mode === "clear" && skinId === "skin_summer_festival") {
+              P3.PAPER_WEATHER.tint.value.set("#ffd184");
+              P3.PAPER_WEATHER.tintAmt.value = 0.30;
+            } else if (mode === "clear" && skinId === "skin_autumn_pumpkin") {
+              P3.PAPER_WEATHER.tint.value.set("#e79852");
+              P3.PAPER_WEATHER.tintAmt.value = 0.44;
+            } else {
+              P3.PAPER_WEATHER.tintAmt.value = 0;
+            }
+          }
         }
         if (P3?.PAPER_LIGHT?.leak) {
           if (mode === "snow") P3.PAPER_LIGHT.leak.value.set("#93a8c8");
           else if (mode === "rain") P3.PAPER_LIGHT.leak.value.set("#7f8fa6");
+          else if (skinId === "skin_spring_sakura") P3.PAPER_LIGHT.leak.value.set("#b68e9c");
+          else if (skinId === "skin_autumn_pumpkin") P3.PAPER_LIGHT.leak.value.set("#ad7e5c");
           else P3.PAPER_LIGHT.leak.value.set("#a6867a");
         }
         wake();

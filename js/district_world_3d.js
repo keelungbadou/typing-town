@@ -51,10 +51,10 @@
   };
 
   const SKIN_FRAME_ACCENTS = {
-    skin_spring_sakura: { petal: "#f4b6c4", accent: "#e88da3", ring: "#fff5f7" },
-    skin_summer_ocean:  { petal: "#76c4d8", accent: "#2d7d96", ring: "#eaf8fc" },
-    skin_autumn_maple:  { petal: "#e5894b", accent: "#b84e22", ring: "#fff2e4" },
-    skin_winter_snow:   { petal: "#cfe2f5", accent: "#5a82aa", ring: "#f4f9ff" },
+    skin_spring_sakura:   { petal: "#f4b6c4", accent: "#e88da3", ring: "#fff5f7" },
+    skin_summer_festival: { petal: "#f6ca6e", accent: "#d18426", ring: "#fff7e2" },
+    skin_autumn_pumpkin:  { petal: "#e5894b", accent: "#b84e22", ring: "#fff2e4" },
+    skin_winter_snow:     { petal: "#cfe2f5", accent: "#5a82aa", ring: "#f4f9ff" },
   };
 
   function getTheme(districtId) {
@@ -1588,23 +1588,88 @@
         if (rec.roads) rec.roads.visible = (id === districtId);
       }
       if (!valleyCache.has(districtId)) {
+        const theme = getTheme(districtId);
         const cv = createDistrictValleyCanvas(districtId, plazaKit, isMobile);
         const tex = new THREE.CanvasTexture(cv);
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = safeAniso();
+        // Snow mask for each knowledge district (keeps rivers, ocean bays, piers, and outward roads snow-free!)
+        const smW = 512, smH = 392;
+        const smCv = document.createElement("canvas");
+        smCv.width = smW; smCv.height = smH;
+        const smg = smCv.getContext("2d");
+        const spx = (x) => ((x + VALLEY_W / 2) / VALLEY_W) * smW;
+        const spz = (z) => ((z + VALLEY_H / 2) / VALLEY_H) * smH;
+        const sScale = smW / VALLEY_W;
+        const drawMaskLane = (pts, w) => {
+          smg.lineWidth = (w + 1.0) * sScale;
+          smg.lineCap = "round"; smg.lineJoin = "round";
+          smg.beginPath();
+          pts.forEach(([x, z], i) => (i ? smg.lineTo(spx(x), spz(z)) : smg.moveTo(spx(x), spz(z))));
+          smg.stroke();
+        };
+        if (theme.sceneryStyle === "harbor") {
+          // Ocean stays snow-free (black); island courtyard gets thick silver-white snow (white) minus roads & piers!
+          smg.fillStyle = "#000000";
+          smg.fillRect(0, 0, smW, smH);
+          smg.fillStyle = "#ffffff";
+          drawRoundedRectPath(smg, spx(-58), spz(-36.5), 116 * sScale, 75 * sScale, 15 * sScale);
+          smg.fill();
+          smg.fillStyle = "#000000";
+          smg.strokeStyle = "#000000";
+          drawMaskLane([[-59, 0], [-44.2, 0]], 3.8);
+          drawMaskLane([[44.2, 0], [59, 0]], 3.8);
+          drawMaskLane([[0, -37.5], [0, -28.0]], 3.8);
+          drawMaskLane([[0, 28.0], [0, 42.5]], 3.8);
+          // Wooden piers
+          smg.fillRect(spx(-3.4), spz(-49.5), 6.8 * sScale, 13.5 * sScale);
+          smg.fillRect(spx(-71.0), spz(-3.2), 13.5 * sScale, 6.4 * sScale);
+          smg.fillRect(spx(57.5), spz(-3.2), 13.5 * sScale, 6.4 * sScale);
+        } else {
+          // Eco & Math towns: entire meadow/courtyard gets thick silver-white snow, minus roads & river!
+          smg.fillStyle = "#ffffff";
+          smg.fillRect(0, 0, smW, smH);
+          smg.strokeStyle = "#000000";
+          drawMaskLane([[-142, 0], [-44.2, 0]], 4.0);
+          drawMaskLane([[44.2, 0], [142, 0]], 4.0);
+          drawMaskLane([[0, -64], [0, -28.0]], 4.0);
+          drawMaskLane([[0, 28.0], [0, 108]], 4.2);
+          if (theme.sceneryStyle !== "geometry") {
+            const ecoRiverPts = [
+              [-146, -41.0], [-102, -43.5], [-60, -40.5], [-24, -42.5], [0, -42.0], [26, -43.5], [64, -40.5], [104, -43.0], [146, -40.5],
+            ];
+            smg.lineWidth = 11.4 * sScale;
+            smg.lineCap = "round"; smg.lineJoin = "round";
+            smg.beginPath();
+            ecoRiverPts.forEach(([x, z], i) => (i ? smg.lineTo(spx(x), spz(z)) : smg.moveTo(spx(x), spz(z))));
+            smg.stroke();
+          }
+        }
+        const snowMask = new THREE.CanvasTexture(smCv);
+        snowMask.minFilter = THREE.LinearFilter;
+        snowMask.magFilter = THREE.LinearFilter;
+        snowMask.generateMipmaps = false;
+
         const geo = new THREE.PlaneGeometry(VALLEY_W, VALLEY_H);
-        const mat = new THREE.MeshLambertMaterial({
-          map: tex,
-          normalMap: paper?.normalMap || null,
-          normalScale: new THREE.Vector2(0.42, 0.42),
-        });
+        const mat = plazaKit?.P3?.paperMaterial
+          ? plazaKit.P3.paperMaterial({
+              map: tex,
+              normalMap: paper?.normalMap || null,
+              normalScale: 0.42,
+              snowMask,
+            })
+          : new THREE.MeshLambertMaterial({
+              map: tex,
+              normalMap: paper?.normalMap || null,
+              normalScale: new THREE.Vector2(0.42, 0.42),
+            });
         const mesh = new THREE.Mesh(geo, mat);
         mesh.rotation.x = -Math.PI / 2;
         mesh.receiveShadow = true;
         districtStage.add(mesh);
         const roads = buildDistrictRoadRibbons(districtId);
         districtStage.add(roads);
-        valleyCache.set(districtId, { mesh, tex, mat, geo, roads });
+        valleyCache.set(districtId, { mesh, tex, mat, geo, roads, snowMask });
       }
       for (const [id, sc] of sceneryCache.entries()) {
         sc.group.visible = (id === districtId);
@@ -2574,6 +2639,7 @@
         rec.geo.dispose();
         rec.mat.dispose();
         rec.tex.dispose();
+        rec.snowMask?.dispose?.();
       }
       valleyCache.clear();
       scene.remove(districtStage);
