@@ -526,28 +526,20 @@ function renderHud() {
   if ($("hudTickets")) $("hudTickets").textContent = `🎫 ${profile.visitTickets || 0}`;
   if ($("hudCombo")) $("hudCombo").textContent = `🔥 ${profile.combo || 0}`;
 
-  // Active Buff summary button (self-healing if cached HTML omitted or nested it)
+  // Active Buff summary icon button (self-healing if cached HTML omitted it)
   let buffBtn = $("hudBuffRow");
-  const townBtn = $("btnOpenTownPlanner");
-  if (!buffBtn && townBtn?.parentElement) {
+  const topBtns = document.querySelector(".tt-player-top-btns");
+  if (!buffBtn && topBtns) {
     buffBtn = document.createElement("button");
     buffBtn.type = "button";
     buffBtn.id = "hudBuffRow";
-    buffBtn.className = "tt-buff-summary hidden";
+    buffBtn.className = "tt-hud-buff-btn hidden";
     buffBtn.setAttribute("data-tt-tip", "hud_all_buffs");
     buffBtn.setAttribute("aria-label", "查看目前所有增益效果");
-    if (townBtn.parentElement.classList.contains("tt-player-town-row")) {
-      townBtn.parentElement.appendChild(buffBtn);
-    } else {
-      const row = document.createElement("div");
-      row.className = "tt-player-town-row";
-      townBtn.parentElement.insertBefore(row, townBtn);
-      row.appendChild(townBtn);
-      row.appendChild(buffBtn);
-    }
-  } else if (buffBtn && townBtn && buffBtn.parentElement === townBtn && townBtn.parentElement) {
-    // Move out of button if loaded from stale DOM
-    townBtn.parentElement.appendChild(buffBtn);
+    buffBtn.setAttribute("title", "查看目前所有增益效果");
+    topBtns.insertBefore(buffBtn, topBtns.firstChild);
+  } else if (buffBtn && topBtns && buffBtn.parentElement !== topBtns) {
+    topBtns.insertBefore(buffBtn, topBtns.firstChild);
   }
   const teNow = ensureTownEngineDefaults(profile);
   const activeDistSnap = getActiveDistrictAndState(profile);
@@ -595,7 +587,7 @@ function renderHud() {
       badge: `${totalBuffCnt} 項生效中`,
       sections,
     });
-    buffBtn.innerHTML = `✨ 增益 <em>${totalBuffCnt}</em>`;
+    buffBtn.innerHTML = `<span class="tt-hud-buff-ico" aria-hidden="true">✨</span><em class="tt-hud-buff-cnt">${totalBuffCnt}</em>`;
     buffBtn.classList.remove("hidden");
   } else if (buffBtn) {
     buffBtn.classList.add("hidden");
@@ -607,8 +599,9 @@ function renderHud() {
   const hasClaimable = activeQuests.some((q) => !qs.claimed.includes(q.id) && getQuestProgress(profile, q) >= q.target);
   const readyCropCount = countReadyCrops();
   const redDot = `<span class="tt-notif-dot" aria-hidden="true"></span>`;
-  $("btnQuests").innerHTML = hasClaimable ? `📜 任務 ${redDot}` : "📜 任務";
-  if ($("btnOpenTownPlanner")) $("btnOpenTownPlanner").dataset.hasNotif = (hasClaimable || readyCropCount > 0) ? "1" : "0";
+  if ($("btnQuests")) $("btnQuests").innerHTML = hasClaimable ? `📜 任務 ${redDot}` : "📜 任務";
+  if ($("btnHudQuests")) $("btnHudQuests").dataset.hasNotif = hasClaimable ? "1" : "0";
+  if ($("btnOpenTownPlanner")) $("btnOpenTownPlanner").dataset.hasNotif = readyCropCount > 0 ? "1" : "0";
   $("hudMenuBadge").innerHTML = "☰";
 
   const isAdmin = profile.role === "admin";
@@ -3186,7 +3179,7 @@ function updateVisitUi() {
     syncVisitBannerText();
     if ($("visitTicketsLeft")) $("visitTicketsLeft").textContent = `🎫 剩 ${profile?.visitTickets || 0} 次`;
   }
-  ["btnQuests", "btnBag", "btnHudBag", "btnDecor", "btnWardrobe", "btnHudWardrobe", "btnOpenTownPlanner", "btnOpenTownPlannerMenu", "btnOpenWorldMapMenu", "btnOpenArenaMenu"].forEach((id) => {
+  ["btnQuests", "btnHudQuests", "btnBag", "btnHudBag", "btnDecor", "btnWardrobe", "btnHudWardrobe", "btnOpenTownPlanner", "btnOpenTownPlannerMenu", "btnOpenWorldMapMenu", "btnOpenArenaMenu"].forEach((id) => {
     $(id)?.classList.toggle("hidden", isVisiting);
   });
   $("btnAdminPanelLink")?.classList.toggle("hidden", isVisiting || !isStaffRole(profile));
@@ -9455,8 +9448,12 @@ function bindEvents() {
     clearTownEmbed();
     showTownInfoView();
   });
-  $("btnQuests").addEventListener("click", () => {
+  $("btnQuests")?.addEventListener("click", () => {
     if (isTownPlannerOpen() && openTownEmbed("quests")) return;
+    closeAllFloatingPanels("questsModal");
+    openQuestsModal("");
+  });
+  $("btnHudQuests")?.addEventListener("click", () => {
     closeAllFloatingPanels("questsModal");
     openQuestsModal("");
   });
@@ -9582,7 +9579,7 @@ function bindEvents() {
       }
     },
   });
-  $("btnBag").addEventListener("click", () => {
+  $("btnBag")?.addEventListener("click", () => {
     if (isTownPlannerOpen() && openTownEmbed("bag")) return;
     closeAllFloatingPanels("bagModal");
     bagPage = 0;
@@ -10118,7 +10115,7 @@ function bindEvents() {
     if (guideIdx >= GUIDE_STOPS.length - 1) closeGuideModal();
     else { guideIdx += 1; renderGuideSlide(); }
   });
-  $("btnWardrobe").addEventListener("click", () => {
+  $("btnWardrobe")?.addEventListener("click", () => {
     if (isTownPlannerOpen() && openTownEmbed("wardrobe")) return;
     closeAllFloatingPanels();
     openWardrobeModal();

@@ -200,13 +200,11 @@ export function renderHudTownPill() {
   const p = _ctx?.getProfile?.();
   const btn = document.getElementById("btnOpenTownPlanner");
   if (!btn || !p) return;
-  const lbl = btn.querySelector(".tt-tp-hud-lbl");
+  const lbl = btn.querySelector(".tt-seg-lbl");
   if (lbl) {
-    lbl.textContent = "📊 城鎮中心";
+    lbl.textContent = "城鎮";
   } else {
-    const existingBuff = btn.querySelector("#hudBuffRow");
-    btn.innerHTML = `<span class="tt-ptb-left tt-tp-hud-lbl">📊 城鎮中心</span>`;
-    if (existingBuff) btn.appendChild(existingBuff);
+    btn.innerHTML = `<span class="tt-seg-ico" aria-hidden="true">📊</span><span class="tt-seg-lbl">城鎮</span>`;
   }
 }
 

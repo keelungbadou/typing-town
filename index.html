@@ -125,17 +125,18 @@
             </div>
           </button>
           <div class="tt-player-top-btns">
+            <button type="button" id="hudBuffRow" class="tt-hud-buff-btn hidden" data-tt-tip="hud_all_buffs" aria-label="查看目前所有增益效果" title="查看目前所有增益效果">✨</button>
             <button type="button" id="btnHudTimeCycle" class="tt-hud-time-btn" data-tod="realtime" aria-label="切換時段：即時" title="切換時段：即時（點擊切換）">🕒</button>
             <button type="button" id="hudMenuBadge" class="tt-menu-caret" aria-label="開啟個人選單" aria-expanded="false" aria-controls="playerMenuPopover">☰</button>
           </div>
         </div>
         <div class="tt-player-town-row">
           <div class="tt-town-seg-bar" role="group" aria-label="城鎮快捷列">
-            <button type="button" id="btnOpenTownPlanner" class="tt-seg-btn is-primary" title="開啟城鎮中心（城鎮資訊、科技樹、世界地圖、商船活動、競技場、圖鑑名片、任務、背包換料、衣櫥）"><span class="tt-seg-ico" aria-hidden="true">📊</span><span class="tt-seg-lbl">城鎮</span></button>
+            <button type="button" id="btnOpenTownPlanner" class="tt-seg-btn is-primary" title="開啟城鎮中心（城鎮資訊、科技樹、世界地圖、商船活動、競技場、圖鑑名片、小鎮劇場）"><span class="tt-seg-ico" aria-hidden="true">📊</span><span class="tt-seg-lbl">城鎮</span></button>
             <button type="button" id="btnDecor" class="tt-seg-btn is-build" title="開啟 3D 建設模式（買建築／擺裝飾／搬遷／升星）"><span class="tt-seg-ico" aria-hidden="true">🏗️</span><span class="tt-seg-lbl">建設</span></button>
+            <button type="button" id="btnHudQuests" class="tt-seg-btn" title="開啟每日任務表"><span class="tt-seg-ico" aria-hidden="true">📜</span><span class="tt-seg-lbl">任務</span></button>
             <button type="button" id="btnHudBag" class="tt-seg-btn" title="開啟背包（換料／補料／道具）"><span class="tt-seg-ico" aria-hidden="true">🎒</span><span class="tt-seg-lbl">背包</span></button>
             <button type="button" id="btnHudWardrobe" class="tt-seg-btn" title="開啟衣櫥（換裝／皮膚／稱號）"><span class="tt-seg-ico" aria-hidden="true">👔</span><span class="tt-seg-lbl">衣櫥</span></button>
-            <button type="button" id="hudBuffRow" class="tt-seg-btn tt-buff-summary hidden" data-tt-tip="hud_all_buffs" aria-label="查看目前所有增益效果">✨ 增益</button>
           </div>
         </div>
       </div>
@@ -623,11 +624,6 @@
         <button type="button" class="tt-tc-quick-btn" data-tp-nav="arena">📚 競技場</button>
         <button type="button" class="tt-tc-quick-btn" data-tp-nav="codex">📖 圖鑑名片</button>
         <button type="button" id="btnTheater" class="tt-tc-quick-btn">🎭 小鎮劇場</button>
-        <span class="tt-tc-rail-sep" aria-hidden="true"></span>
-        <span class="tt-tc-rail-lbl">個人</span>
-        <button type="button" id="btnQuests" class="tt-tc-quick-btn" data-tc-embed="quests">📜 任務</button>
-        <button type="button" id="btnBag" class="tt-tc-quick-btn" data-tc-embed="bag">🎒 背包</button>
-        <button type="button" id="btnWardrobe" class="tt-tc-quick-btn" data-tc-embed="wardrobe">👔 衣櫥</button>
       </aside>
       <div class="tt-tp-right">
         <div class="tt-modal-head tt-tp-modal-head">

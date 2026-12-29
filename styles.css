@@ -11110,6 +11110,55 @@ body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-buy-btn {
     grid-template-columns: 1fr;
   }
 }
+/* === Top-right Buff Icon Button (next to Time button) === */
+.tt-hud-buff-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  margin: 0 !important;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(196, 146, 52, 0.48);
+  background: linear-gradient(180deg, #fff6d9, #fde6ab);
+  color: #6d4506;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-size: 0.98rem;
+  line-height: 1;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+.tt-hud-buff-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(125, 78, 16, 0.22);
+}
+.tt-hud-buff-btn.hidden {
+  display: none !important;
+}
+.tt-hud-buff-btn .tt-hud-buff-cnt {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #7d4e10;
+  color: #fffdf6;
+  border: 1.5px solid #fffdf8;
+  font-style: normal;
+  font-family: "Outfit", "Noto Sans TC", sans-serif !important;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
 /* === Unified Segmented Pill Bar Inside Player Card === */
 .tt-player-town-row {
   padding: 7px 10px 8px !important;
@@ -11122,90 +11171,80 @@ body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-buy-btn {
   border-radius: 999px;
   overflow: hidden;
   border: 1.5px solid rgba(114, 100, 82, 0.24);
-  background: rgba(255, 253, 248, 0.94);
+  background: rgba(255, 253, 248, 0.95);
   box-shadow: 0 3px 10px rgba(42, 34, 24, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
-.tt-seg-btn {
+.tt-town-seg-bar .tt-seg-btn,
+.tt-town-seg-bar #btnOpenTownPlanner {
   appearance: none;
-  border: none !important;
+  border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   margin: 0 !important;
-  flex: 1 1 auto;
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 6px 9px !important;
-  background: transparent;
-  color: #2f4942;
+  flex: 1 1 0% !important;
+  width: auto !important;
+  min-width: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  padding: 7px 9px !important;
+  background: transparent !important;
+  color: #2f4942 !important;
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
-  font-size: 0.79rem;
-  font-weight: 800;
-  line-height: 1.2;
-  white-space: nowrap;
+  font-size: 0.8rem !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
   cursor: pointer;
   position: relative;
   transition: background 0.14s ease, color 0.14s ease;
+  transform: none !important;
 }
-.tt-seg-btn + .tt-seg-btn {
+.tt-town-seg-bar .tt-seg-btn + .tt-seg-btn,
+.tt-town-seg-bar #btnOpenTownPlanner + .tt-seg-btn {
   border-left: 1px solid rgba(114, 100, 82, 0.2) !important;
 }
-.tt-seg-btn:hover {
-  background: rgba(61, 122, 110, 0.11);
-  color: #184b3b;
+.tt-town-seg-bar .tt-seg-btn:hover {
+  background: rgba(61, 122, 110, 0.12) !important;
+  color: #184b3b !important;
 }
-.tt-seg-btn:active {
-  background: rgba(61, 122, 110, 0.2);
+.tt-town-seg-bar .tt-seg-btn:active {
+  background: rgba(61, 122, 110, 0.2) !important;
 }
-.tt-seg-btn.is-primary {
-  background: linear-gradient(180deg, #2d6f5a, #215746);
-  color: #fffdf8;
-  flex: 1.08 1 auto;
+.tt-town-seg-bar #btnOpenTownPlanner,
+.tt-town-seg-bar .tt-seg-btn.is-primary {
+  background: linear-gradient(180deg, #2d6f5a, #215746) !important;
+  color: #fffdf8 !important;
 }
-.tt-seg-btn.is-primary:hover {
-  background: linear-gradient(180deg, #26624f, #1a4a3b);
-  color: #fffdf8;
+.tt-town-seg-bar #btnOpenTownPlanner:hover,
+.tt-town-seg-bar .tt-seg-btn.is-primary:hover {
+  background: linear-gradient(180deg, #26624f, #1a4a3b) !important;
+  color: #fffdf8 !important;
 }
-.tt-seg-btn.is-build {
-  background: rgba(255, 245, 224, 0.78);
-  color: #6b4310;
+.tt-town-seg-bar .tt-seg-btn.is-build {
+  background: rgba(255, 245, 224, 0.8) !important;
+  color: #6b4310 !important;
 }
-.tt-seg-btn.is-build:hover {
-  background: rgba(252, 232, 190, 0.96);
-  color: #4f2f08;
+.tt-town-seg-bar .tt-seg-btn.is-build:hover {
+  background: rgba(252, 232, 190, 0.96) !important;
+  color: #4f2f08 !important;
 }
-.tt-seg-btn.tt-buff-summary {
-  background: linear-gradient(180deg, #fff5d6, #fce7ae) !important;
-  color: #6d4506 !important;
-  flex: 1.06 0 auto;
-  padding: 6px 10px !important;
-}
-.tt-seg-btn.tt-buff-summary em {
-  font-style: normal;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 5px;
-  margin-left: 2px;
-  border-radius: 999px;
-  background: #7d4e10;
-  color: #fffdf6;
-  font-size: 0.7rem;
-  font-weight: 800;
-  line-height: 1;
-}
-.tt-seg-btn.tt-buff-summary:hover {
-  background: linear-gradient(180deg, #ffecb8, #f7d98e) !important;
-}
-.tt-seg-btn.tt-buff-summary.hidden {
-  display: none !important;
+.tt-town-seg-bar #btnOpenTownPlanner[data-has-notif="1"]::after,
+.tt-town-seg-bar #btnHudQuests[data-has-notif="1"]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e5484d;
+  border: 1.5px solid #fffdf7;
+  pointer-events: none;
 }
 .tt-seg-ico {
-  font-size: 0.85em;
+  font-size: 0.88em;
   line-height: 1;
   flex-shrink: 0;
 }
@@ -11213,7 +11252,9 @@ body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-buy-btn {
   line-height: 1.1;
 }
 body.zhuyin-on.tt-body .tt-town-seg-bar,
-body.zhuyin-on.tt-body .tt-town-seg-bar * {
+body.zhuyin-on.tt-body .tt-town-seg-bar *,
+body.zhuyin-on.tt-body #hudBuffRow,
+body.zhuyin-on.tt-body #hudBuffRow * {
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
   font-weight: 800 !important;
 }
@@ -11221,31 +11262,19 @@ body.zhuyin-on.tt-body .tt-town-seg-bar * {
   .tt-player-town-row {
     padding: 6px 6px 7px !important;
   }
-  .tt-seg-btn {
-    padding: 6px 5px !important;
+  .tt-town-seg-bar .tt-seg-btn,
+  .tt-town-seg-bar #btnOpenTownPlanner {
+    padding: 6px 4px !important;
     font-size: 0.72rem !important;
-    gap: 2px;
-  }
-  .tt-seg-btn.tt-buff-summary {
-    padding: 6px 7px !important;
+    gap: 2px !important;
   }
 }
 @media (max-width: 400px) {
-  .tt-seg-btn {
-    padding: 6px 4px !important;
-    font-size: 0.69rem !important;
+  .tt-town-seg-bar .tt-seg-btn,
+  .tt-town-seg-bar #btnOpenTownPlanner {
+    padding: 6px 3px !important;
+    font-size: 0.68rem !important;
   }
-}
-.tt-player-town-row > #hudBuffRow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 !important;
-  margin-left: auto !important;
-  flex: 0 0 auto !important;
-}
-.tt-player-town-row > #hudBuffRow.hidden {
-  display: none !important;
 }
 .tt-buff-pill.is-help {
   cursor: help;
