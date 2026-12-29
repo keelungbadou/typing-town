@@ -1792,39 +1792,70 @@ body.zhuyin-on .tt-decor-card {
 
 .tt-hud-left-group {
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
   pointer-events: auto;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  border-radius: 999px;
+  border: 1.5px solid rgba(114, 100, 82, 0.24);
+  background: rgba(255, 253, 248, 0.95);
+  box-shadow: 0 6px 18px rgba(42, 34, 24, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  overflow: visible;
 }
-.tt-scenic-btn {
-  font-size: 0.96rem !important;
-  padding: 5px 13px !important;
-  line-height: 1.25;
+.tt-hud-left-group .lb-drawer-anchor {
+  display: flex;
+  align-items: stretch;
+}
+.tt-hud-left-group .tt-lb-trigger,
+.tt-hud-left-group .tt-scenic-btn,
+.tt-hud-left-group .tt-summon-btn {
+  margin: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: #2f3a36;
+  font-size: 0.92rem !important;
   font-weight: 700;
+  line-height: 1.25;
+  padding: 7px 14px !important;
   white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
 }
-.tt-scenic-btn.is-active {
+.tt-hud-left-group .tt-lb-trigger {
+  border-radius: 999px 0 0 999px !important;
+  padding-left: 16px !important;
+}
+.tt-hud-left-group .tt-scenic-btn {
+  border-radius: 0 !important;
+  border-left: 1px solid rgba(114, 100, 82, 0.2) !important;
+}
+.tt-hud-left-group .tt-scenic-btn:last-child,
+.tt-hud-left-group .tt-scenic-btn:has(+ .tt-summon-btn.hidden) {
+  border-radius: 0 999px 999px 0 !important;
+  padding-right: 16px !important;
+}
+.tt-hud-left-group .tt-summon-btn {
+  border-radius: 0 999px 999px 0 !important;
+  border-left: 1px solid rgba(114, 100, 82, 0.2) !important;
+  padding-right: 16px !important;
+  background: linear-gradient(180deg, #fff5d6, #fce7ae) !important;
+  color: #6d4506 !important;
+}
+.tt-hud-left-group .tt-lb-trigger:hover,
+.tt-hud-left-group .tt-scenic-btn:hover {
+  background: rgba(61, 122, 110, 0.11) !important;
+  color: #184b3b;
+}
+.tt-hud-left-group .tt-summon-btn:hover {
+  background: linear-gradient(180deg, #ffecb8, #f7d98e) !important;
+}
+.tt-hud-left-group .tt-scenic-btn.is-active {
   background: #3d7a6e !important;
   color: #fffdf8 !important;
-  border-color: #3d7a6e !important;
 }
-.tt-summon-btn {
-  font-size: 0.96rem !important;
-  padding: 5px 13px !important;
-  line-height: 1.25;
-  font-weight: 700;
-  white-space: nowrap;
-  background: rgba(255, 244, 214, 0.96) !important;
-  border-color: rgba(210, 152, 48, 0.55) !important;
-  color: #7c4d0f !important;
-}
-.tt-summon-btn:hover {
-  background: rgba(255, 236, 186, 0.98) !important;
-}
-.tt-summon-btn.is-dismiss {
+.tt-hud-left-group .tt-summon-btn.is-dismiss {
   background: #3d7a6e !important;
-  border-color: #3d7a6e !important;
   color: #fffdf8 !important;
 }
 body.zhuyin-on .tt-scenic-btn,
