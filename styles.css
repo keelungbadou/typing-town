@@ -4267,9 +4267,10 @@ body.has-touch .tt-move-hint-bar {
   font-weight: 800;
   color: #9c6216;
 }
-/* Item 9: Wardrobe header, XP right-aligned with coins, edit button beside random, fix tab overlap */
+/* Item 9: Wardrobe header — title + coins + XP + owned all in one compact row */
 .pdw-head {
   display: block !important;
+  padding: 12px 18px !important;
 }
 .pdw-head-main {
   width: 100%;
@@ -4277,37 +4278,63 @@ body.has-touch .tt-move-hint-bar {
 .pdw-title-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   width: 100%;
 }
 .pdw-title {
   white-space: nowrap !important;
   margin: 0;
-  font-size: clamp(1rem, 4.4vw, 1.24rem) !important;
+  font-size: clamp(1rem, 4.2vw, 1.2rem) !important;
+  flex-shrink: 0;
 }
-.pdw-sub {
-  display: flex !important;
-  flex-direction: column;
-  gap: 2px;
-  margin: 4px 0 0 !important;
-  width: 100%;
-}
-.pdw-sub-row {
-  display: flex !important;
+.pdw-sub-inline {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-right: auto;
 }
-.pdw-xp-val {
-  color: #3d7a6e;
+.pdw-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid rgba(114, 100, 82, 0.2);
+  background: rgba(255, 253, 248, 0.9);
+  color: #3f3830;
 }
-.pdw-sub-owned {
-  font-size: 0.8rem;
-  opacity: 0.82;
+.pdw-stat-pill.is-coin {
+  background: linear-gradient(180deg, #fff6db, #fce8b4);
+  border-color: rgba(196, 146, 52, 0.4);
+  color: #7c4d0f;
+}
+.pdw-stat-pill.is-xp {
+  background: linear-gradient(180deg, #e8f4ef, #d5eae1);
+  border-color: rgba(61, 122, 110, 0.36);
+  color: #245a4d;
+}
+.pdw-stat-pill.is-owned {
+  background: rgba(242, 236, 224, 0.85);
+  color: #5b5147;
+}
+.pdw-close-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .pdw-head {
+    padding: 10px 12px !important;
+  }
+  .pdw-stat-pill {
+    padding: 2px 8px;
+    font-size: 0.74rem;
+  }
 }
 .pdw-foot-left {
   display: flex !important;

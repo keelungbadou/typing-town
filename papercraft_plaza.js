@@ -18955,9 +18955,13 @@
           <div class="pdw-head-main">
             <div class="pdw-title-row">
               <h3 class="pdw-title">🎨 我的衣櫥商店</h3>
+              <div class="pdw-sub-inline" data-pdw-sub="1">
+                <span class="pdw-stat-pill is-coin">🪙 ${liveCoins.toLocaleString()}</span>
+                <span class="pdw-stat-pill is-xp">⭐ ${userXp.toLocaleString()} XP</span>
+                <span class="pdw-stat-pill is-owned">已擁有 ${countOwned()}/${allItems.length}</span>
+              </div>
               <button type="button" class="pdw-close-btn" data-pdw-close="1" aria-label="關閉">✕</button>
             </div>
-            <p class="pdw-sub" data-pdw-sub="1"><span class="pdw-sub-row"><b class="pdw-coin-val">🪙 ${liveCoins.toLocaleString()} 金幣</b><b class="pdw-xp-val">⭐ ${userXp.toLocaleString()} XP</b></span><span class="pdw-sub-owned">已擁有 <b>${countOwned()}/${allItems.length}</b> 件${typingOnly ? "（打字試穿／購買）" : "（點擊試穿）"}</span></p>
           </div>
         </div>
         <div class="pdw-body">
@@ -19262,7 +19266,7 @@
     const subLineEl = overlay.querySelector("[data-pdw-sub]");
     const refreshHeaderSub = () => {
       if (!subLineEl) return;
-      subLineEl.innerHTML = `<span class="pdw-sub-row"><b class="pdw-coin-val">🪙 ${liveCoins.toLocaleString()} 金幣</b><b class="pdw-xp-val">⭐ ${userXp.toLocaleString()} XP</b></span><span class="pdw-sub-owned">已擁有 <b>${countOwned()}/${allItems.length}</b> 件${typingOnly ? "（打字試穿／購買）" : "（點擊試穿）"}</span>`;
+      subLineEl.innerHTML = `<span class="pdw-stat-pill is-coin">🪙 ${liveCoins.toLocaleString()}</span><span class="pdw-stat-pill is-xp">⭐ ${userXp.toLocaleString()} XP</span><span class="pdw-stat-pill is-owned">已擁有 ${countOwned()}/${allItems.length}</span>`;
     };
 
     let wcAtlases = null;
