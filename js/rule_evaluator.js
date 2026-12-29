@@ -1,18 +1,35 @@
-// 《紙雕小鎮：打字物語》資料驅動通用規則引擎（RuleEvaluator）
+// 《紙雕小鎮：打字物語》資料驅動通用規則引擎（RuleEvaluator · 文明帝國六角格 odd-r 版）
 // 支援三大通用規則模組：
-//   A) ADJACENCY / TERRAIN / TERRAIN_OR_ADJACENT（相鄰與地形條件）
-//   B) RECIPE / SEQUENCE（配方合成與序列排列條件）
-//   C) BALANCE（數值配平、網路總和、幾何面積與周長條件）
+//   A) ADJACENCY / TERRAIN / TERRAIN_OR_ADJACENT（六向相鄰與地形條件）
+//   B) RECIPE / SEQUENCE（配方合成與三軸連續排列條件）
+//   C) BALANCE（數值配平、網路總和、六角幾何面積與周長條件）
 // 並內建零教師介入的「白話錯誤提示」與「建築師推薦落點演算法（computeArchitectHint）」
 
-const DIRS_4 = [
-  [-1, 0], [1, 0], [0, -1], [0, 1],
-];
-const DIRS_8 = [
-  [-1, -1], [-1, 0], [-1, 1],
+// odd-r pointy-top 六角格鄰居方向表（偶數列不偏移、奇數列向右偏移半格）
+export const HEX_DIRS_EVEN = [
+  [-1, -1], [-1, 0],
   [0, -1],           [0, 1],
-  [1, -1],  [1, 0],  [1, 1],
+  [1, -1],  [1, 0],
 ];
+export const HEX_DIRS_ODD = [
+  [-1, 0],  [-1, 1],
+  [0, -1],           [0, 1],
+  [1, 0],   [1, 1],
+];
+// 三軸直線（軸座標 dq, dr）供 SEQUENCE 規則檢查英語 S-V-O 等連續街道
+const HEX_AXES_AXIAL = [
+  [0, 1],   // 橫向 E–W
+  [1, 0],   // 右下 SE–NW
+  [1, -1],  // 左下 SW–NE
+];
+
+export function offsetToAxial(r, c) {
+  return { q: c - Math.floor(r / 2), r };
+}
+
+export function axialToOffset(q, r) {
+  return { r, c: q + Math.floor(r / 2) };
+}
 
 export function getGridDims(district) {
   const fallback = Number(district?.gridSize || 7);
@@ -45,7 +62,7 @@ export function getBuildingMap(district) {
 }
 
 /**
- * 建築佔地規格：一階 1×1、二階 1×1（視覺放大 1.85× 填滿整格）、三階奇觀 2×2（吃掉內部道路形成皇家大廣場！）
+ * 建築佔地規格（六角格）：一階 1 格、二階 1 格（視覺放大填滿）、三階奇觀 3 格緊密三角形（互斥相鄰！）
  */
 export function getBuildingFootprintSize(defOrTier) {
   const tier = typeof defOrTier === "number" ? defOrTier : Number(defOrTier?.tier || 1);
@@ -55,13 +72,14 @@ export function getBuildingFootprintSize(defOrTier) {
 
 export function getFootprintCells(r, c, size = 1) {
   const s = Math.max(1, Math.floor(Number(size || 1)));
-  const out = [];
-  for (let dr = 0; dr < s; dr++) {
-    for (let dc = 0; dc < s; dc++) {
-      out.push({ r: r + dr, c: c + dc, key: cellKey(r + dr, c + dc) });
-    }
-  }
-  return out;
+  if (s <= 1) return [{ r, c, key: cellKey(r, c) }];
+  // 六角格奇觀：三格朝下互鄰正三角形 (q,r), (q+1,r), (q,r+1)
+  const southC = c + (r & 1);
+  return [
+    { r, c, key: cellKey(r, c) },
+    { r, c: c + 1, key: cellKey(r, c + 1) },
+    { r: r + 1, c: southC, key: cellKey(r + 1, southC) },
+  ];
 }
 
 export function resolveAnchorForTile(dims, r, c, size = 1) {
@@ -69,10 +87,9 @@ export function resolveAnchorForTile(dims, r, c, size = 1) {
   const cols = typeof dims === "object" ? dims.cols : Number(dims || 9);
   const s = Math.max(1, Math.floor(Number(size || 1)));
   if (s <= 1) return { r, c };
-  const off = s >= 3 ? Math.floor((s - 1) / 2) : 0;
   return {
-    r: Math.max(0, Math.min(Math.max(0, rows - s), r - off)),
-    c: Math.max(0, Math.min(Math.max(0, cols - s), c - off)),
+    r: Math.max(0, Math.min(Math.max(0, rows - 2), r)),
+    c: Math.max(0, Math.min(Math.max(0, cols - 2), c)),
   };
 }
 
@@ -97,20 +114,23 @@ export function checkFootprintFit(district, placedMap = {}, unlockedCells = null
   if (!Number.isInteger(r) || !Number.isInteger(c)) {
     return { ok: false, reason: "座標無效", code: "bounds", size: s };
   }
-  if (r < 0 || c < 0 || r + s > dims.rows || c + s > dims.cols) {
-    return { ok: false, reason: `${s}×${s} 建築超出 ${dims.cols}×${dims.rows} 格線範圍`, code: "bounds", size: s };
+  const cells = getFootprintCells(r, c, s);
+  const label = s >= 2 ? "三格奇觀" : "建築";
+  for (const fc of cells) {
+    if (fc.r < 0 || fc.c < 0 || fc.r >= dims.rows || fc.c >= dims.cols) {
+      return { ok: false, reason: `${label}超出 ${dims.cols}×${dims.rows} 六角地塊範圍`, code: "bounds", cell: fc, size: s };
+    }
   }
   const occ = buildOccupancyMap(district, placedMap, excludeAnchorKey);
-  const cells = getFootprintCells(r, c, s);
   for (const fc of cells) {
     if (unlockedCells && !unlockedCells[fc.key]) {
-      return { ok: false, reason: `${s}×${s} 範圍內還有迷霧地塊（需先全部開墾）`, code: "fog", cell: fc, size: s };
+      return { ok: false, reason: `${label}範圍內還有迷霧地塊（需先全部開墾）`, code: "fog", cell: fc, size: s };
     }
     if (getTerrainAt(district, fc.r, fc.c) === "river") {
-      return { ok: false, reason: `${s}×${s} 範圍壓到清澈溪流，無法直接建造`, code: "river", cell: fc, size: s };
+      return { ok: false, reason: `${label}範圍壓到清澈溪流，無法直接建造`, code: "river", cell: fc, size: s };
     }
     if (occ.has(fc.key)) {
-      return { ok: false, reason: `${s}×${s} 範圍與現有建築重疊`, code: "occupied", cell: fc, size: s };
+      return { ok: false, reason: `${label}範圍與現有建築重疊`, code: "occupied", cell: fc, size: s };
     }
   }
   return { ok: true, cells, size: s };
@@ -150,10 +170,10 @@ export function getCellTags(district, placedMap, r, c, bldById, opts = {}) {
   return tags;
 }
 
-function getNeighborCoords(dims, r, c, neighborhood = "8") {
-  const rows = typeof dims === "object" ? dims.rows : Number(dims || 7);
-  const cols = typeof dims === "object" ? dims.cols : Number(dims || 7);
-  const dirs = String(neighborhood) === "4" ? DIRS_4 : DIRS_8;
+export function getHexNeighbors(dims, r, c) {
+  const rows = typeof dims === "object" ? dims.rows : Number(dims || 6);
+  const cols = typeof dims === "object" ? dims.cols : Number(dims || 9);
+  const dirs = (r & 1) ? HEX_DIRS_ODD : HEX_DIRS_EVEN;
   const out = [];
   for (const [dr, dc] of dirs) {
     const nr = r + dr;
@@ -163,29 +183,22 @@ function getNeighborCoords(dims, r, c, neighborhood = "8") {
   return out;
 }
 
-function getFootprintNeighbors(dims, r, c, size = 1, neighborhood = "8") {
-  const s = Math.max(1, Math.floor(Number(size || 1)));
-  if (s <= 1) return getNeighborCoords(dims, r, c, neighborhood);
-  const rows = typeof dims === "object" ? dims.rows : Number(dims || 6);
-  const cols = typeof dims === "object" ? dims.cols : Number(dims || 9);
-  const own = new Set();
-  for (let dr = 0; dr < s; dr++) {
-    for (let dc = 0; dc < s; dc++) own.add(cellKey(r + dr, c + dc));
-  }
+function getNeighborCoords(dims, r, c, _neighborhood = "6") {
+  return getHexNeighbors(dims, r, c);
+}
+
+function getFootprintNeighbors(dims, r, c, size = 1, _neighborhood = "6") {
+  const cells = getFootprintCells(r, c, size);
+  if (cells.length <= 1) return getHexNeighbors(dims, r, c);
+  const own = new Set(cells.map((fc) => fc.key));
   const seen = new Set();
   const out = [];
-  const dirs = String(neighborhood) === "4" ? DIRS_4 : DIRS_8;
-  for (let dr = 0; dr < s; dr++) {
-    for (let dc = 0; dc < s; dc++) {
-      for (const [ddr, ddc] of dirs) {
-        const nr = r + dr + ddr;
-        const nc = c + dc + ddc;
-        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
-        const nk = cellKey(nr, nc);
-        if (own.has(nk) || seen.has(nk)) continue;
-        seen.add(nk);
-        out.push({ r: nr, c: nc });
-      }
+  for (const fc of cells) {
+    for (const nb of getHexNeighbors(dims, fc.r, fc.c)) {
+      const nk = cellKey(nb.r, nb.c);
+      if (own.has(nk) || seen.has(nk)) continue;
+      seen.add(nk);
+      out.push(nb);
     }
   }
   return out;
@@ -368,19 +381,18 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
   }
 
   if (type === "SEQUENCE") {
-    // 檢查橫向（左→右）或縱向（上→下）是否存在連續序列（例如英語 S-V-O 商店街！）
+    // 檢查六角格三條直線軸（橫向 E-W、東南 SE-NW、西南 SW-NE）是否存在連續序列（例如英語 S-V-O 商店街！）
     const order = Array.isArray(rule.order) ? rule.order : [];
     const len = order.length;
     if (len === 0) return { ok: true, bonusMatches: 0 };
 
-    const scoreRun = (sr, sc, dr, dc) => {
+    const scoreRunAxial = (sq, sr, dq, dr) => {
       let matched = 0;
       for (let i = 0; i < len; i++) {
-        const rr = sr + dr * i;
-        const cc = sc + dc * i;
-        if (rr < 0 || rr >= dims.rows || cc < 0 || cc >= dims.cols) return -1;
-        if (unlockedCells && !unlockedCells[cellKey(rr, cc)]) return -1;
-        const tags = getCellTags(district, placedMap, rr, cc, bldById, {
+        const off = axialToOffset(sq + dq * i, sr + dr * i);
+        if (off.r < 0 || off.r >= dims.rows || off.c < 0 || off.c >= dims.cols) return -1;
+        if (unlockedCells && !unlockedCells[cellKey(off.r, off.c)]) return -1;
+        const tags = getCellTags(district, placedMap, off.r, off.c, bldById, {
           activeKeys,
           unlockedCells,
           includeInactiveBuildings: false,
@@ -392,14 +404,15 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
     };
 
     let bestMatched = 0;
-    const anchors = [...ownCells, ...getFootprintNeighbors(dims, r, c, footprintSize, "8")];
+    const anchors = [...ownCells, ...getFootprintNeighbors(dims, r, c, footprintSize, "6")];
     for (const anc of anchors) {
-      for (let offset = 0; offset < len; offset++) {
-        const hScore = scoreRun(anc.r, anc.c - offset, 0, 1);
-        if (hScore > bestMatched) bestMatched = hScore;
-        if (bestMatched >= len) break;
-        const vScore = scoreRun(anc.r - offset, anc.c, 1, 0);
-        if (vScore > bestMatched) bestMatched = vScore;
+      const ax = offsetToAxial(anc.r, anc.c);
+      for (const [dr, dq] of HEX_AXES_AXIAL) {
+        for (let offset = 0; offset < len; offset++) {
+          const sc = scoreRunAxial(ax.q - dq * offset, ax.r - dr * offset, dq, dr);
+          if (sc > bestMatched) bestMatched = sc;
+          if (bestMatched >= len) break;
+        }
         if (bestMatched >= len) break;
       }
       if (bestMatched >= len) break;
@@ -548,8 +561,8 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
           if (clusterSet.has(cellKey(nb.r, nb.c))) sharedEdges += 1;
         }
       }
-      // 每條共享邊會被計算 2 次
-      const perimeterEdges = cluster.length * 4 - sharedEdges;
+      // 六角格每格 6 條邊（每條共享邊被計算 2 次）；4 格緊湊菱形 = 14 邊（單位邊長 2 → 周長 28），長條 = 18 邊（36）
+      const perimeterEdges = cluster.length * 6 - sharedEdges;
       const area = cluster.length * unitSide * unitSide;
       const perimeter = perimeterEdges * unitSide;
       const areaOk = rule.exactArea ? (area === targetArea) : (area >= targetArea);
@@ -873,7 +886,7 @@ export function computeArchitectHint(district, placedMap = {}, unlockedCells = {
             size,
             activeImmediately: true,
             score,
-            reason: `✨ 推薦第 ${r + 1} 列第 ${c + 1} 欄（${size}×${size}）！蓋在這裡立刻符合規則並啟動（每回合 +${res.tileCoins} 🪙）！`,
+            reason: `✨ 推薦第 ${r + 1} 列第 ${c + 1} 欄${size >= 2 ? "（三格奇觀）" : ""}！蓋在這裡立刻符合規則並啟動（每回合 +${res.tileCoins} 🪙）！`,
           };
         }
       } else {
@@ -891,7 +904,7 @@ export function computeArchitectHint(district, placedMap = {}, unlockedCells = {
             size,
             activeImmediately: false,
             score,
-            reason: `💡 可先蓋在第 ${r + 1} 列第 ${c + 1} 欄（${size}×${size}），接著補齊：${res.violations[0]?.message || "對應相鄰建築"}`,
+            reason: `💡 可先蓋在第 ${r + 1} 列第 ${c + 1} 欄${size >= 2 ? "（三格奇觀）" : ""}，接著補齊：${res.violations[0]?.message || "對應相鄰建築"}`,
           };
         }
       }

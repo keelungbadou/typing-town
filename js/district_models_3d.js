@@ -4036,10 +4036,13 @@
         group.add(trim);
       }
       if (level >= 5 && active) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.35, 6), sMat("#cfa354"));
-        pole.position.set(1.35, 0.68, 1.35);
-        const flag = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.36, 0.05), pMat("#e85d4a"));
-        flag.position.set(1.66, 1.16, 1.35);
+        // 精緻低彩度暖金小三角旗（不再用搶戲的亮紅大方旗蓋過主建築）
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.95, 6), sMat("#c69c52"));
+        pole.position.set(1.22, 0.48, 1.18);
+        const flagSh = new THREE.Shape();
+        flagSh.moveTo(0, 0); flagSh.lineTo(0.42, -0.11); flagSh.lineTo(0, -0.22); flagSh.closePath();
+        const flag = new THREE.Mesh(new THREE.ExtrudeGeometry(flagSh, { depth: 0.025, bevelEnabled: false }), pMat("#d99c4a", 0.08));
+        flag.position.set(1.22, 0.92, 1.18);
         group.add(pole, flag);
       }
     };

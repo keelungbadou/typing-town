@@ -9,13 +9,17 @@
 
   const GRID_COLS = 9;
   const GRID_ROWS = 6;
-  const TILE_W = 10.0; // B2 長方形小鎮（9×6 = 54 格，單格近正方形寬敞庭院）
-  const TILE_H = 9.6;
-  const BOARD_W = GRID_COLS * TILE_W; // 90.0 units
-  const BOARD_H = GRID_ROWS * TILE_H; // 57.6 units
-  const HALF_W = BOARD_W / 2; // 45.0 units
-  const HALF_H = BOARD_H / 2; // 28.8 units
-  const OVERLAY_W = 106; // 覆蓋 90×57.6 核心 ＋ 座標銘牌／語序條／外緣道路
+  // 文明帝國風格 odd-r pointy-top 六角格幾何（保留 9×6=54 格存檔鍵值）
+  const HEX_R = 5.65;
+  const HEX_W = Math.sqrt(3) * HEX_R;     // ≈ 9.786
+  const HEX_ROW_H = 1.5 * HEX_R;          // = 8.475
+  const TILE_W = HEX_W;
+  const TILE_H = HEX_ROW_H;
+  const BOARD_W = (GRID_COLS + 0.5) * HEX_W; // ≈ 93.0 units
+  const BOARD_H = (GRID_ROWS - 1) * HEX_ROW_H + HEX_R * 2; // ≈ 53.7 units
+  const HALF_W = BOARD_W / 2;
+  const HALF_H = BOARD_H / 2;
+  const OVERLAY_W = 112;
   const OVERLAY_H = 74;
   const VALLEY_W = 300;
   const VALLEY_H = 230;
@@ -62,9 +66,10 @@
   }
 
   function tileToWorld(r, c) {
+    const rowShift = (r & 1) ? 0.5 : 0;
     return {
-      x: (c - (GRID_COLS - 1) / 2) * TILE_W,
-      z: (r - (GRID_ROWS - 1) / 2) * TILE_H,
+      x: (c + rowShift - (GRID_COLS - 0.5) / 2) * HEX_W,
+      z: (r - (GRID_ROWS - 1) / 2) * HEX_ROW_H,
     };
   }
 
@@ -74,19 +79,63 @@
     return 1;
   }
 
+  function getHexFootprintCells(r, c, size = 1) {
+    if (size <= 1) return [{ r, c }];
+    const southC = c + (r & 1);
+    return [{ r, c }, { r, c: c + 1 }, { r: r + 1, c: southC }];
+  }
+
   function footprintCenterWorld(r, c, size = 1) {
-    const s = Math.max(1, Math.floor(Number(size || 1)));
-    return {
-      x: ((c + (s - 1) / 2) - (GRID_COLS - 1) / 2) * TILE_W,
-      z: ((r + (s - 1) / 2) - (GRID_ROWS - 1) / 2) * TILE_H,
-    };
+    const cells = getHexFootprintCells(r, c, size);
+    let sx = 0, sz = 0;
+    for (const fc of cells) {
+      const p = tileToWorld(fc.r, fc.c);
+      sx += p.x;
+      sz += p.z;
+    }
+    return { x: sx / cells.length, z: sz / cells.length };
   }
 
   function worldToTile(wx, wz) {
-    const c = Math.floor((wx + HALF_W) / TILE_W);
-    const r = Math.floor((wz + HALF_H) / TILE_H);
-    if (r < 0 || r >= GRID_ROWS || c < 0 || c >= GRID_COLS) return null;
-    return { r, c, key: `${r},${c}` };
+    let best = null;
+    let bestD2 = (HEX_R * 1.02) * (HEX_R * 1.02);
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        const pt = tileToWorld(r, c);
+        const dx = wx - pt.x;
+        const dz = wz - pt.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          best = { r, c, key: `${r},${c}` };
+        }
+      }
+    }
+    return best;
+  }
+
+  function drawHexPath(ctx, cx, cy, radX, radY = radX) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 180) * (60 * i - 30); // pointy-top
+      const px = cx + Math.cos(a) * radX;
+      const py = cy + Math.sin(a) * radY;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function getHexNeighborsLocal(r, c) {
+    const dirs = (r & 1)
+      ? [[-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0], [1, 1]]
+      : [[-1, -1], [-1, 0], [0, -1], [0, 1], [1, -1], [1, 0]];
+    const out = [];
+    for (const [dr, dc] of dirs) {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < GRID_ROWS && nc >= 0 && nc < GRID_COLS) out.push({ r: nr, c: nc });
+    }
+    return out;
   }
 
   function drawRoundedRectPath(ctx, x, y, w, h, rad) {
@@ -649,9 +698,41 @@
     const isUnlocked = (r, c) => Boolean(dState.unlockedCells?.[`${r},${c}`]);
     const terrAt = (r, c) => (r >= 0 && r < GRID_ROWS && c >= 0 && c < GRID_COLS && tMap[r]?.[c]) || "plain";
 
-    // 1) 外框環城大道與四向道路改由獨立高解析 3D 重複貼圖石磚帶渲染（buildDistrictRoadRibbons），拉近銳利不糊且無雙層重影！
+    // 1) 六角格紙雕地塊（文明帝國風格：取消格間死板磚路，讓相鄰同地形自然融合，邊緣呈溫潤層疊卡紙感！）
+    const HEX_TERRAIN_PALETTE = {
+      plain:    { fill: theme.sceneryStyle === "harbor" ? "rgba(222, 232, 212, 0.56)" : (theme.sceneryStyle === "geometry" ? "rgba(232, 234, 198, 0.52)" : "rgba(216, 232, 184, 0.54)"), edge: "rgba(122, 114, 88, 0.22)" },
+      meadow:   { fill: "rgba(208, 228, 174, 0.62)", edge: "rgba(104, 128, 76, 0.24)" },
+      forest:   { fill: "rgba(166, 202, 146, 0.58)", edge: "rgba(74, 108, 64, 0.26)" },
+      highland: { fill: "rgba(196, 214, 152, 0.60)", edge: "rgba(116, 126, 76, 0.26)" },
+      mineral:  { fill: "rgba(220, 214, 198, 0.64)", edge: "rgba(128, 118, 96, 0.28)" },
+      coast:    { fill: "rgba(238, 228, 198, 0.66)", edge: "rgba(156, 136, 98, 0.28)" },
+      river:    { fill: "rgba(126, 192, 210, 0.42)", edge: "rgba(74, 134, 154, 0.22)" },
+    };
+    const hexPxX = (HEX_R - 0.16) * ppuX;
+    const hexPxY = (HEX_R - 0.16) * ppuY;
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        if (!isUnlocked(r, c)) continue;
+        const pt = tileToWorld(r, c);
+        const cx = toPxX(pt.x), cy = toPxY(pt.z);
+        const t = terrAt(r, c);
+        const pal = HEX_TERRAIN_PALETTE[t] || HEX_TERRAIN_PALETTE.plain;
+        // 柔和卡紙陰影下緣（微立體浮層感，不搶建築戲！）
+        ctx.save();
+        drawHexPath(ctx, cx, cy + 0.26 * ppuY, hexPxX, hexPxY);
+        ctx.fillStyle = "rgba(68, 58, 42, 0.10)";
+        ctx.fill();
+        drawHexPath(ctx, cx, cy, hexPxX, hexPxY);
+        ctx.fillStyle = pal.fill;
+        ctx.fill();
+        ctx.strokeStyle = pal.edge;
+        ctx.lineWidth = Math.max(1.2, 0.13 * ppu);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
 
-    // 1.5) 連貫自然溪流（內部無道路切分，自然流暢！）
+    // 1.5) 連貫自然溪流（支援六角格六向鄰接！）
     const riverNodes = [];
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
@@ -673,22 +754,20 @@
           ctx.beginPath();
           ctx.arc(x0, y0, (widthU * 0.5) * ppu, 0, Math.PI * 2);
           ctx.fill();
-          if (isUnlocked(n.r, n.c + 1) && terrAt(n.r, n.c + 1) === "river") {
-            const p2 = tileToWorld(n.r, n.c + 1);
-            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(toPxX(p2.x), toPxY(p2.z)); ctx.stroke();
-          }
-          if (isUnlocked(n.r + 1, n.c) && terrAt(n.r + 1, n.c) === "river") {
-            const p2 = tileToWorld(n.r + 1, n.c);
-            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(toPxX(p2.x), toPxY(p2.z)); ctx.stroke();
+          for (const nb of getHexNeighborsLocal(n.r, n.c)) {
+            if ((nb.r > n.r || (nb.r === n.r && nb.c > n.c)) && isUnlocked(nb.r, nb.c) && terrAt(nb.r, nb.c) === "river") {
+              const p2 = tileToWorld(nb.r, nb.c);
+              ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(toPxX(p2.x), toPxY(p2.z)); ctx.stroke();
+            }
           }
         }
         ctx.restore();
       };
-      drawRiverLayer("rgba(138, 128, 96, 0.32)", 5.5);
-      drawRiverLayer("#bcae90", 4.6);
-      drawRiverLayer("#d8ccb2", 3.95);
-      drawRiverLayer("#8ac4d4", 3.35);
-      drawRiverLayer("#68aec2", 2.05);
+      drawRiverLayer("rgba(138, 128, 96, 0.28)", 5.2);
+      drawRiverLayer("#bcae90", 4.4);
+      drawRiverLayer("#d8ccb2", 3.8);
+      drawRiverLayer("#8ac4d4", 3.2);
+      drawRiverLayer("#68aec2", 1.95);
       // 水面柔和波光短線＋岸邊小碎石
       ctx.save();
       const creekRng = makeSimpleRng(4119);
@@ -698,62 +777,58 @@
       for (const n of riverNodes) {
         const cx = toPxX(n.x), cy = toPxY(n.z);
         ctx.beginPath();
-        ctx.moveTo(cx - 18, cy - 8); ctx.lineTo(cx + 8, cy - 8);
-        ctx.moveTo(cx - 4, cy + 9); ctx.lineTo(cx + 18, cy + 9);
+        ctx.moveTo(cx - 16, cy - 7); ctx.lineTo(cx + 8, cy - 7);
+        ctx.moveTo(cx - 4, cy + 8); ctx.lineTo(cx + 16, cy + 8);
         ctx.stroke();
-        for (let rIdx = 0; rIdx < 8; rIdx++) {
+        for (let rIdx = 0; rIdx < 7; rIdx++) {
           const ang = creekRng() * Math.PI * 2;
-          const dist = (1.85 + creekRng() * 0.72) * ppu;
+          const dist = (1.75 + creekRng() * 0.65) * ppu;
           const rx = cx + Math.cos(ang) * dist, ry = cy + Math.sin(ang) * dist;
           ctx.fillStyle = rIdx % 2 === 0 ? "#68645a" : "#888274";
           ctx.beginPath();
-          ctx.ellipse(rx, ry, (0.20 + creekRng() * 0.22) * ppu, (0.14 + creekRng() * 0.14) * ppu, creekRng() * Math.PI, 0, Math.PI * 2);
+          ctx.ellipse(rx, ry, (0.18 + creekRng() * 0.20) * ppu, (0.12 + creekRng() * 0.13) * ppu, creekRng() * Math.PI, 0, Math.PI * 2);
           ctx.fill();
         }
       }
       ctx.restore();
-      // 恢復清溪跨格之間的精緻紙雕木板小橋（含木板紋、欄杆與端柱！）
-      const drawPlankBridge = (cx, cy, horizontal) => {
+      // 溪流跨格精緻紙雕木板小橋（六向垂直河道角度）
+      const drawPlankBridge = (cx, cy, rotRad) => {
         ctx.save();
         ctx.translate(cx, cy);
-        if (!horizontal) ctx.rotate(Math.PI / 2);
-        const bw = 5.2 * ppu, bh = 2.65 * ppu;
-        ctx.fillStyle = "rgba(48, 64, 72, 0.26)";
-        drawRoundedRectPath(ctx, -bw / 2, -bh / 2 + 5, bw, bh, 5);
+        ctx.rotate(rotRad);
+        const bw = 4.9 * ppu, bh = 2.4 * ppu;
+        ctx.fillStyle = "rgba(48, 64, 72, 0.24)";
+        drawRoundedRectPath(ctx, -bw / 2, -bh / 2 + 4, bw, bh, 5);
         ctx.fill();
         ctx.fillStyle = "#c99f6f";
         ctx.strokeStyle = "#6e4e2e";
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2.1;
         drawRoundedRectPath(ctx, -bw / 2, -bh / 2, bw, bh, 4);
         ctx.fill();
         ctx.stroke();
-        ctx.strokeStyle = "rgba(110, 78, 46, 0.48)";
-        ctx.lineWidth = 1.3;
-        for (let px0 = -bw / 2 + 9; px0 < bw / 2 - 4; px0 += 9) {
+        ctx.strokeStyle = "rgba(110, 78, 46, 0.46)";
+        ctx.lineWidth = 1.2;
+        for (let px0 = -bw / 2 + 8; px0 < bw / 2 - 4; px0 += 9) {
           ctx.beginPath(); ctx.moveTo(px0, -bh / 2 + 3); ctx.lineTo(px0, bh / 2 - 3); ctx.stroke();
         }
-        // 上下木欄杆
         ctx.fillStyle = "#8a5f38";
-        ctx.fillRect(-bw / 2 + 2, -bh / 2 - 2.5, bw - 4, 5);
-        ctx.fillRect(-bw / 2 + 2, bh / 2 - 2.5, bw - 4, 5);
-        // 四角小木柱頭
-        ctx.fillStyle = "#6e4a28";
-        [[-bw / 2 + 3, -bh / 2], [bw / 2 - 3, -bh / 2], [-bw / 2 + 3, bh / 2], [bw / 2 - 3, bh / 2]].forEach(([px0, py0]) => {
-          ctx.beginPath(); ctx.arc(px0, py0, 4.2, 0, Math.PI * 2); ctx.fill();
-        });
+        ctx.fillRect(-bw / 2 + 2, -bh / 2 - 2.2, bw - 4, 4.5);
+        ctx.fillRect(-bw / 2 + 2, bh / 2 - 2.2, bw - 4, 4.5);
         ctx.restore();
       };
       for (const n of riverNodes) {
-        if (isUnlocked(n.r + 1, n.c) && terrAt(n.r + 1, n.c) === "river") {
-          drawPlankBridge(toPxX(n.x), toPxY(n.z + TILE_H * 0.5), true);
-        }
-        if (isUnlocked(n.r, n.c + 1) && terrAt(n.r, n.c + 1) === "river") {
-          drawPlankBridge(toPxX(n.x + TILE_W * 0.5), toPxY(n.z), false);
+        for (const nb of getHexNeighborsLocal(n.r, n.c)) {
+          if ((nb.r > n.r || (nb.r === n.r && nb.c > n.c)) && isUnlocked(nb.r, nb.c) && terrAt(nb.r, nb.c) === "river") {
+            const p2 = tileToWorld(nb.r, nb.c);
+            const mx = (n.x + p2.x) * 0.5, mz = (n.z + p2.z) * 0.5;
+            const ang = Math.atan2(p2.z - n.z, p2.x - n.x) + Math.PI / 2;
+            drawPlankBridge(toPxX(mx), toPxY(mz), ang);
+          }
         }
       }
     }
 
-    // 2) 已建建築暖石庭院基座（支援 1×1 / 2×2 / 3×3 直接吃掉內部道路，形成完整大廣場！）
+    // 2) 柔化建築接地（取消生硬小白豆腐底座！一階改柔和環境陰影、異常才顯示溫柔紅暈、三階奇觀用六角三連大廣場）
     const bldByIdOv = {};
     (dist.buildings || []).forEach((b) => { if (b?.id) bldByIdOv[b.id] = b; });
     for (let r = 0; r < GRID_ROWS; r++) {
@@ -763,39 +838,36 @@
         const placed = dState.placed?.[k];
         if (!placed?.buildingId) continue;
         const sz = footprintSizeOf(bldByIdOv[placed.buildingId]);
-        const center = footprintCenterWorld(r, c, sz);
-        const cx = toPxX(center.x);
-        const cy = toPxY(center.z);
         const tr = evalRes?.tileResults?.[k];
 
         ctx.save();
         if (sz >= 2) {
-          const pw = (sz * TILE_W - 5.4) * ppu;
-          const ph = (sz * TILE_H - 5.4) * ppu;
-          const rad = 1.1 * ppu;
-          const x0 = cx - pw / 2;
-          const y0 = cy - ph / 2;
-          ctx.beginPath();
-          ctx.roundRect(x0, y0, pw, ph, rad);
-          ctx.fillStyle = tr && !tr.active ? "rgba(222, 110, 74, 0.34)" : theme.padCol;
-          ctx.fill();
-          ctx.lineWidth = Math.max(2, 0.35 * ppu);
-          ctx.strokeStyle = tr && !tr.active ? "rgba(204, 72, 42, 0.65)" : "rgba(208, 162, 66, 0.85)";
-          ctx.stroke();
-        } else if (tr && !tr.active) {
-          const wg = ctx.createRadialGradient(cx, cy, 0.8 * ppu, cx, cy, 2.9 * ppu);
-          wg.addColorStop(0, "rgba(222, 90, 44, 0.36)");
-          wg.addColorStop(0.72, "rgba(222, 90, 44, 0.14)");
-          wg.addColorStop(1, "rgba(222, 90, 44, 0)");
-          ctx.fillStyle = wg;
-          ctx.beginPath(); ctx.arc(cx, cy, 2.9 * ppu, 0, Math.PI * 2); ctx.fill();
+          for (const fc of getHexFootprintCells(r, c, sz)) {
+            const fp = tileToWorld(fc.r, fc.c);
+            drawHexPath(ctx, toPxX(fp.x), toPxY(fp.z), (HEX_R - 0.1) * ppuX, (HEX_R - 0.1) * ppuY);
+            ctx.fillStyle = tr && !tr.active ? "rgba(222, 110, 74, 0.34)" : theme.padCol;
+            ctx.fill();
+            ctx.lineWidth = Math.max(2, 0.28 * ppu);
+            ctx.strokeStyle = tr && !tr.active ? "rgba(204, 72, 42, 0.65)" : "rgba(208, 162, 66, 0.85)";
+            ctx.stroke();
+          }
         } else {
-          const sg = ctx.createRadialGradient(cx, cy, 0.7 * ppu, cx, cy, 2.8 * ppu);
-          sg.addColorStop(0, "rgba(74, 88, 62, 0.22)");
-          sg.addColorStop(0.66, theme.padCol);
-          sg.addColorStop(1, "rgba(235, 226, 204, 0)");
-          ctx.fillStyle = sg;
-          ctx.beginPath(); ctx.ellipse(cx, cy + 2, 2.65 * ppu, 2.35 * ppu, 0, 0, Math.PI * 2); ctx.fill();
+          const pt = tileToWorld(r, c);
+          const cx = toPxX(pt.x), cy = toPxY(pt.z);
+          if (tr && !tr.active) {
+            const wg = ctx.createRadialGradient(cx, cy, 0.7 * ppu, cx, cy, 3.0 * ppu);
+            wg.addColorStop(0, "rgba(222, 90, 44, 0.34)");
+            wg.addColorStop(0.72, "rgba(222, 90, 44, 0.12)");
+            wg.addColorStop(1, "rgba(222, 90, 44, 0)");
+            ctx.fillStyle = wg;
+            ctx.beginPath(); ctx.arc(cx, cy, 3.0 * ppu, 0, Math.PI * 2); ctx.fill();
+          } else {
+            const sg = ctx.createRadialGradient(cx, cy, 0.3 * ppu, cx, cy, 2.5 * ppu);
+            sg.addColorStop(0, "rgba(56, 62, 48, 0.18)");
+            sg.addColorStop(1, "rgba(56, 62, 48, 0)");
+            ctx.fillStyle = sg;
+            ctx.beginPath(); ctx.ellipse(cx, cy + 2, 2.5 * ppu, 2.15 * ppu, 0, 0, Math.PI * 2); ctx.fill();
+          }
         }
         ctx.restore();
       }
@@ -1526,23 +1598,7 @@
         roadGrp.add(cap);
       };
 
-      // 外框 9×6 環城高解析石磚大道（分層 yOffset 完全杜絕 Z-fighting！）
-      const ringW = 3.2;
-      addStrip(-HALF_W - ringW * 0.5, -HALF_H, HALF_W + ringW * 0.5, -HALF_H, ringW, 0.019, 2);
-      addStrip(-HALF_W - ringW * 0.5,  HALF_H, HALF_W + ringW * 0.5,  HALF_H, ringW, 0.019, 2);
-      addStrip(-HALF_W, -HALF_H, -HALF_W, HALF_H, ringW, 0.017, 1);
-      addStrip( HALF_W, -HALF_H,  HALF_W, HALF_H, ringW, 0.017, 1);
-      // 4 個轉角與 4 個 T 字路口無路緣石平滑融合
-      addJunctionPatch(-HALF_W, -HALF_H, ringW * 0.94, ringW * 0.94);
-      addJunctionPatch( HALF_W, -HALF_H, ringW * 0.94, ringW * 0.94);
-      addJunctionPatch(-HALF_W,  HALF_H, ringW * 0.94, ringW * 0.94);
-      addJunctionPatch( HALF_W,  HALF_H, ringW * 0.94, ringW * 0.94);
-      addJunctionPatch(0, -HALF_H, 3.6, ringW * 0.92);
-      addJunctionPatch(0,  HALF_H, 3.8, ringW * 0.92);
-      addJunctionPatch(-HALF_W, 0, ringW * 0.92, 3.6);
-      addJunctionPatch( HALF_W, 0, ringW * 0.92, 3.6);
-
-      // 四向聯外高解析石磚大道（y=0.015 < 環城 y=0.017，自動避開翡翠生態鎮溪流！）
+      // 取消死板矩形環城大道，只保留四向聯外石磚大道平順銜接六角聚落外緣！
       const addSegWithSkip = (ax, az, bx, bz, w, skipFn) => {
         if (!skipFn) { addStrip(ax, az, bx, bz, w, 0.015, 0); return; }
         const len = Math.hypot(bx - ax, bz - az);
@@ -1562,22 +1618,24 @@
         if (start && prev) addStrip(start[0], start[1], prev[0], prev[1], w, 0.015, 0);
       };
 
+      const edgeX = HALF_W - 2.4;
+      const edgeZ = HALF_H - 1.2;
       if (theme.sceneryStyle === "harbor") {
-        addStrip(-58.5, 0, -HALF_W + 0.5, 0, 3.8, 0.015, 0);
-        addStrip(HALF_W - 0.5, 0, 58.5, 0, 3.8, 0.015, 0);
-        addStrip(0, -37.2, 0, -HALF_H + 0.5, 3.8, 0.015, 0);
-        addStrip(0, HALF_H - 0.5, 0, 42.5, 3.8, 0.015, 0);
+        addStrip(-58.5, 0, -edgeX, 0, 3.6, 0.015, 0);
+        addStrip(edgeX, 0, 58.5, 0, 3.6, 0.015, 0);
+        addStrip(0, -37.2, 0, -edgeZ, 3.6, 0.015, 0);
+        addStrip(0, edgeZ, 0, 42.5, 3.6, 0.015, 0);
       } else if (theme.sceneryStyle === "geometry") {
-        addStrip(-142, 0, -HALF_W + 0.5, 0, 3.8, 0.015, 0);
-        addStrip(HALF_W - 0.5, 0, 142, 0, 3.8, 0.015, 0);
-        addStrip(0, -64, 0, -HALF_H + 0.5, 3.8, 0.015, 0);
-        addStrip(0, HALF_H - 0.5, 0, 108, 4.0, 0.015, 0);
+        addStrip(-142, 0, -edgeX, 0, 3.6, 0.015, 0);
+        addStrip(edgeX, 0, 142, 0, 3.6, 0.015, 0);
+        addStrip(0, -64, 0, -edgeZ, 3.6, 0.015, 0);
+        addStrip(0, edgeZ, 0, 108, 3.8, 0.015, 0);
       } else {
         const isNearRiver = (cx, cz) => Math.abs(cz - (-42.0 + Math.sin(cx * 0.048) * 1.6)) < 6.2;
-        addSegWithSkip(-142, 0, -HALF_W + 0.5, 0, 3.8, isNearRiver);
-        addSegWithSkip(HALF_W - 0.5, 0, 142, 0, 3.8, isNearRiver);
-        addSegWithSkip(0, -64, 0, -HALF_H + 0.5, 3.8, isNearRiver);
-        addSegWithSkip(0, HALF_H - 0.5, 0, 108, 4.0, isNearRiver);
+        addSegWithSkip(-142, 0, -edgeX, 0, 3.6, isNearRiver);
+        addSegWithSkip(edgeX, 0, 142, 0, 3.6, isNearRiver);
+        addSegWithSkip(0, -64, 0, -edgeZ, 3.6, isNearRiver);
+        addSegWithSkip(0, edgeZ, 0, 108, 3.8, isNearRiver);
       }
       return roadGrp;
     };
@@ -1717,22 +1775,22 @@
       side: THREE.DoubleSide,
     });
 
-    // 滑鼠／觸控懸停地塊高亮（僅編輯模式或游標指向地塊時浮現！）
+    // 滑鼠／觸控懸停六角地塊高亮（僅編輯模式或游標指向地塊時浮現！）
     const hoverCanvas = document.createElement("canvas");
-    hoverCanvas.width = 128;
-    hoverCanvas.height = 128;
+    hoverCanvas.width = 160;
+    hoverCanvas.height = 160;
     {
       const hctx = hoverCanvas.getContext("2d");
-      drawRoundedRectPath(hctx, 10, 10, 108, 108, 22);
+      drawHexPath(hctx, 80, 80, 68, 68);
       hctx.lineWidth = 8;
       hctx.strokeStyle = "#f2b830";
       hctx.stroke();
-      hctx.fillStyle = "rgba(255, 245, 200, 0.22)";
+      hctx.fillStyle = "rgba(255, 245, 200, 0.24)";
       hctx.fill();
     }
     const hoverTex = new THREE.CanvasTexture(hoverCanvas);
     hoverTex.colorSpace = THREE.SRGBColorSpace;
-    const hoverFrameGeo = new THREE.PlaneGeometry(TILE_W - 0.2, TILE_H - 0.2);
+    const hoverFrameGeo = new THREE.PlaneGeometry(HEX_R * 2.15, HEX_R * 2.15);
     const hoverFrameMat = new THREE.MeshBasicMaterial({ map: hoverTex, transparent: true, depthWrite: false });
     const hoverFrameMesh = new THREE.Mesh(hoverFrameGeo, hoverFrameMat);
     hoverFrameMesh.rotation.x = -Math.PI / 2;
@@ -1740,20 +1798,25 @@
     hoverFrameMesh.visible = false;
     districtStage.add(hoverFrameMesh);
 
-    // === 編輯模式專屬：極淡 9×6 輔助網格 + 綠／橘／紅／藍／金擺放光環 ===
+    // === 編輯模式專屬：極淡 odd-r 六角輔助網格 + 綠／橘／紅／藍／金擺放光環 ===
     const placementGuidesGroup = new THREE.Group();
     placementGuidesGroup.name = "districtPlacementGuides";
     placementGuidesGroup.visible = false;
     districtStage.add(placementGuidesGroup);
 
     const gridLinePts = [];
-    for (let r = 0; r <= GRID_ROWS; r++) {
-      const z = -HALF_H + r * TILE_H;
-      gridLinePts.push(new THREE.Vector3(-HALF_W, 0.06, z), new THREE.Vector3(HALF_W, 0.06, z));
-    }
-    for (let c = 0; c <= GRID_COLS; c++) {
-      const x = -HALF_W + c * TILE_W;
-      gridLinePts.push(new THREE.Vector3(x, 0.06, -HALF_H), new THREE.Vector3(x, 0.06, HALF_H));
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        const pt = tileToWorld(r, c);
+        for (let i = 0; i < 6; i++) {
+          const a0 = (Math.PI / 180) * (60 * i - 30);
+          const a1 = (Math.PI / 180) * (60 * (i + 1) - 30);
+          gridLinePts.push(
+            new THREE.Vector3(pt.x + Math.cos(a0) * (HEX_R - 0.14), 0.065, pt.z + Math.sin(a0) * (HEX_R - 0.14)),
+            new THREE.Vector3(pt.x + Math.cos(a1) * (HEX_R - 0.14), 0.065, pt.z + Math.sin(a1) * (HEX_R - 0.14)),
+          );
+        }
+      }
     }
     const gridLinesGeo = new THREE.BufferGeometry().setFromPoints(gridLinePts);
     const gridLinesMat = new THREE.LineBasicMaterial({ color: "#8c6d42", transparent: true, opacity: 0.06, depthWrite: false });
@@ -2053,75 +2116,67 @@
       bGrp.add(content);
 
       if (t === 1) {
-        content.scale.setScalar(1.12);
+        // 一階建築直接「種」在六角草地／雪地上，取消小白豆腐底座！
+        content.scale.setScalar(1.18);
         return;
       }
 
       if (t === 2) {
-        // Tier 2（佔 1×1 格，建物維持 1.85×）：精巧內縮暖石基座（7.4×7.0）留出草地邊界！
-        const slabH = 0.14;
-        const daisH = 0.14;
-        const totalH = slabH + daisH;
-        const border = new THREE.Mesh(
-          new THREE.BoxGeometry(TILE_W - 2.3, 0.08, TILE_H - 2.3),
-          new THREE.MeshLambertMaterial({ color: active ? "#c7b188" : "#9c9487" })
-        );
-        border.position.y = 0.04;
-        const slab = new THREE.Mesh(
-          new THREE.BoxGeometry(TILE_W - 2.6, slabH, TILE_H - 2.6),
-          new THREE.MeshLambertMaterial({ color: "#e8dec8" })
-        );
-        slab.position.y = slabH * 0.5;
-        slab.receiveShadow = true;
+        // Tier 2（佔 1 六角格）：六角形矮石台融合六角地塊，質感像精緻紙雕桌遊棋子！
+        const daisH = 0.16;
         const dais = new THREE.Mesh(
-          new THREE.CylinderGeometry(3.2, 3.5, daisH, 8),
-          new THREE.MeshLambertMaterial({ color: "#f3ead6" })
+          new THREE.CylinderGeometry(3.45, 3.85, daisH, 6),
+          new THREE.MeshLambertMaterial({ color: "#ece3cf" })
         );
-        dais.position.y = slabH + daisH * 0.5;
+        dais.rotation.y = Math.PI / 6;
+        dais.position.y = daisH * 0.5;
         dais.receiveShadow = true;
         dais.castShadow = true;
         const trim = new THREE.Mesh(
-          new THREE.RingGeometry(3.05, 3.30, 8),
-          new THREE.MeshBasicMaterial({ color: active ? themeAccent : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.85 : 0.4 })
+          new THREE.RingGeometry(3.22, 3.48, 6),
+          new THREE.MeshBasicMaterial({ color: active ? themeAccent : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.8 : 0.36 })
         );
         trim.rotation.x = -Math.PI / 2;
-        trim.rotation.z = Math.PI / 8;
-        trim.position.y = totalH + 0.02;
-        bGrp.add(border, slab, dais, trim);
-        content.scale.setScalar(1.85);
-        content.position.y = totalH;
+        trim.rotation.z = Math.PI / 6;
+        trim.position.y = daisH + 0.02;
+        bGrp.add(dais, trim);
+        content.scale.setScalar(1.88);
+        content.position.y = daisH;
         return;
       }
 
-      // Tier 3 奇觀（真 2×2）：主建物維持 2.80×，底座再內縮至 14.6×13.8、更精緻矮台與小巧方尖碑！
-      const innerW = TILE_W * 2 - 5.4;
-      const innerH = TILE_H * 2 - 5.4;
+      // Tier 3 奇觀（佔三格互鄰三角形）：柔和六角雙層圓形聖壇大廣場！
       const plazaH = 0.18;
       const step1H = 0.14;
       const step2H = 0.14;
       const totalH = plazaH + step1H + step2H;
-      const outerBorder = new THREE.Mesh(
-        new THREE.BoxGeometry(innerW + 0.28, 0.08, innerH + 0.28),
-        new THREE.MeshLambertMaterial({ color: active ? "#d6a944" : "#8f877b" })
-      );
-      outerBorder.position.y = 0.04;
       const plaza = new THREE.Mesh(
-        new THREE.BoxGeometry(innerW, plazaH, innerH),
+        new THREE.CylinderGeometry(6.9, 7.35, plazaH, 6),
         new THREE.MeshLambertMaterial({ color: "#ede4cf" })
       );
+      plaza.rotation.y = Math.PI / 6;
       plaza.position.y = plazaH * 0.5;
       plaza.receiveShadow = true;
+      const outerBorder = new THREE.Mesh(
+        new THREE.RingGeometry(6.72, 7.05, 6),
+        new THREE.MeshBasicMaterial({ color: active ? "#d6a944" : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.88 : 0.42 })
+      );
+      outerBorder.rotation.x = -Math.PI / 2;
+      outerBorder.rotation.z = Math.PI / 6;
+      outerBorder.position.y = plazaH + 0.02;
       const step1 = new THREE.Mesh(
-        new THREE.CylinderGeometry(5.1, 5.55, step1H, 8),
+        new THREE.CylinderGeometry(5.1, 5.55, step1H, 6),
         new THREE.MeshLambertMaterial({ color: "#d8ccb3" })
       );
+      step1.rotation.y = Math.PI / 6;
       step1.position.y = plazaH + step1H * 0.5;
       step1.receiveShadow = true;
       step1.castShadow = true;
       const step2 = new THREE.Mesh(
-        new THREE.CylinderGeometry(4.25, 4.70, step2H, 8),
+        new THREE.CylinderGeometry(4.25, 4.70, step2H, 6),
         new THREE.MeshLambertMaterial({ color: "#f6efe0" })
       );
+      step2.rotation.y = Math.PI / 6;
       step2.position.y = plazaH + step1H + step2H * 0.5;
       step2.receiveShadow = true;
       step2.castShadow = true;
@@ -2137,7 +2192,7 @@
       halo.rotation.x = -Math.PI / 2;
       halo.position.y = plazaH + 0.025;
       const innerRim = new THREE.Mesh(
-        new THREE.RingGeometry(4.05, 4.35, 8),
+        new THREE.RingGeometry(4.05, 4.35, 6),
         new THREE.MeshBasicMaterial({
           color: active ? themeAccent : "#8c857c",
           side: THREE.DoubleSide,
@@ -2146,25 +2201,26 @@
         })
       );
       innerRim.rotation.x = -Math.PI / 2;
-      innerRim.rotation.z = Math.PI / 8;
+      innerRim.rotation.z = Math.PI / 6;
       innerRim.position.y = totalH + 0.025;
       bGrp.add(outerBorder, plaza, step1, step2, halo, innerRim);
 
       const postMat = new THREE.MeshLambertMaterial({ color: "#f5eddc" });
       const capMat = new THREE.MeshBasicMaterial({ color: active ? "#ffcf4a" : "#9c968b" });
-      const ox = innerW / 2 - 0.85;
-      const oz = innerH / 2 - 0.85;
-      [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz]].forEach(([px, pz]) => {
-        const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.76), new THREE.MeshLambertMaterial({ color: "#cfc1a5" }));
-        plinth.position.set(px, plazaH + 0.12, pz);
-        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.21, 1.15, 4), postMat);
+      for (let oi = 0; oi < 6; oi++) {
+        const ang = (Math.PI / 180) * (60 * oi + 30);
+        const px = Math.cos(ang) * 6.05;
+        const pz = Math.sin(ang) * 6.05;
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.68), new THREE.MeshLambertMaterial({ color: "#cfc1a5" }));
+        plinth.position.set(px, plazaH + 0.11, pz);
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.19, 1.02, 4), postMat);
         pillar.rotation.y = Math.PI / 4;
-        pillar.position.set(px, plazaH + 0.815, pz);
+        pillar.position.set(px, plazaH + 0.72, pz);
         pillar.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), capMat);
-        cap.position.set(px, plazaH + 1.56, pz);
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), capMat);
+        cap.position.set(px, plazaH + 1.38, pz);
         bGrp.add(plinth, pillar, cap);
-      });
+      }
       content.scale.setScalar(2.80);
       content.position.y = totalH;
     };
@@ -2275,7 +2331,7 @@
 
       const nextSigMap = new Map();
       const hasPrev = initializedDistricts.has(did);
-      // 預先標記所有被 2×2 / 3×3 建築佔據之子格（避免地形裝飾穿模）
+      // 預先標記所有被三格三角形奇觀佔據之子格（避免地形裝飾穿模）
       const coveredByMulti = new Set();
       for (const [ak, ap] of Object.entries(dState.placed || {})) {
         if (!ap?.buildingId) continue;
@@ -2283,11 +2339,9 @@
         const sz = footprintSizeOf(adef);
         if (sz <= 1) continue;
         const [ar, ac] = ak.split(",").map(Number);
-        for (let dr = 0; dr < sz; dr++) {
-          for (let dc = 0; dc < sz; dc++) {
-            if (dr === 0 && dc === 0) continue;
-            coveredByMulti.add(`${ar + dr},${ac + dc}`);
-          }
+        for (const fc of getHexFootprintCells(ar, ac, sz)) {
+          if (fc.r === ar && fc.c === ac) continue;
+          coveredByMulti.add(`${fc.r},${fc.c}`);
         }
       }
 
@@ -2330,8 +2384,15 @@
               dimBuildingForInactive(bGrp);
             }
             wrapBuildingWithTierPresence(bGrp, def.tier || 1, active, getTheme(did)?.subtitleColor || "#d4a442");
-            const storedYaw = Number.isFinite(placed.yaw) ? placed.yaw : (localYawMap.get(sigKey) || 0);
-            bGrp.position.set(bPos.x, 0, bPos.z);
+            // 未手動旋轉的一階建築加入細微自然抖動（±7° 朝向、±0.38u 偏移），消除死板複製貼上感！
+            const hSeed = ((r * 31 + c * 17) % 97) / 97;
+            const jitterYaw = ((def.tier || 1) === 1 && !Number.isFinite(placed.yaw) && !localYawMap.has(sigKey))
+              ? (hSeed - 0.5) * 0.24
+              : 0;
+            const jitterX = (def.tier || 1) === 1 ? (((r * 13 + c * 29) % 53) / 53 - 0.5) * 0.72 : 0;
+            const jitterZ = (def.tier || 1) === 1 ? (((r * 19 + c * 11) % 47) / 47 - 0.5) * 0.62 : 0;
+            const storedYaw = Number.isFinite(placed.yaw) ? placed.yaw : (localYawMap.get(sigKey) || jitterYaw);
+            bGrp.position.set(bPos.x + jitterX, 0, bPos.z + jitterZ);
             bGrp.rotation.y = storedYaw;
             bGrp.userData = {
               ...(bGrp.userData || {}),
@@ -2344,11 +2405,9 @@
               level: lv,
             };
             distGroup.add(bGrp);
-            for (let dr = 0; dr < sz; dr++) {
-              for (let dc = 0; dc < sz; dc++) {
-                dBuildingMap.set(`${r + dr},${c + dc}`, bGrp);
-                buildingGroupMap.set(`${r + dr},${c + dc}`, bGrp);
-              }
+            for (const fc of getHexFootprintCells(r, c, sz)) {
+              dBuildingMap.set(`${fc.r},${fc.c}`, bGrp);
+              buildingGroupMap.set(`${fc.r},${fc.c}`, bGrp);
             }
 
             if (Array.isArray(bGrp.userData.spinners)) {

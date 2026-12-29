@@ -402,7 +402,7 @@
         "budget": -1
       },
       "sprite": "assets/district_sprites/bld_wind_turbine.webp",
-      "desc": "【幾何拼貼】上下左右緊鄰 4 塊拼成「2×2 正方形」的單位方磚（總面積 = 16 且周長 ≤ 16，排成 1×4 長條會超標！維護預算 -1），每回合產出「精密幾何藍圖」！",
+      "desc": "【幾何拼貼】六向緊鄰 4 塊拼成「緊湊六角菱形」的單位方磚（總面積 = 16 且周長 ≤ 28，排成長條會變成 36 超標！維護預算 -1），每回合產出「精密幾何藍圖」！",
       "rules": [
         {
           "type": "BALANCE",
@@ -411,9 +411,9 @@
           "unitSide": 2,
           "targetArea": 16,
           "exactArea": true,
-          "maxPerimeter": 16,
+          "maxPerimeter": 28,
           "icon": "📐",
-          "failMessage": "上下左右相連的「單位方磚地基」必須剛好排成面積 16、周長 ≤ 16 的緊湊 2×2 正方形！"
+          "failMessage": "六向相連的「單位方磚地基」必須剛好排成面積 16、周長 ≤ 28 的緊湊六角菱形！"
         }
       ],
       "activeOutput": {
