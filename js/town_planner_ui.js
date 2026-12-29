@@ -21,6 +21,8 @@ import {
   barterSwapMaterials,
   getTotalEmpireProsperity,
   getActiveBuffs,
+  getManualTaxStatus,
+  collectManualTax,
 } from "./town_economy.js";
 import {
   clearDynamicRichTips,
@@ -368,12 +370,14 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
       });
       setDynamicRichTip("tp_sum_land", {
         icon: "✨",
-        title: "繁榮與土地",
+        title: "繁榮與多樣性",
         kv: [
+          { k: "本鎮繁榮度", v: `${evalRes.totalProsperity}` },
           { k: "帝國總繁榮", v: `${getTotalEmpireProsperity(p)}` },
+          { k: "建築多樣性", v: `${evalRes.uniqueBuildingCount || 0} 種 (×${evalRes.diversityMult || 1})` },
           { k: "本鎮已開墾", v: `${unlockedLandCount}/${totalLandCount} 格` },
         ],
-        sections: [{ label: "📌 說明", text: "繁榮度用於開拓新分鎮；開墾迷霧土地可探索水晶礦脈等稀有地形。" }],
+        sections: [{ label: "📌 說明", text: "本鎮繁榮度＝目前城鎮；帝國總繁榮＝全部已開分鎮加總。重複蓋同款建築第 3 棟起繁榮遞減，多蓋不同種類可拿多樣性加成！" }],
       });
       setDynamicRichTip("tp_sum_boost", {
         icon: "🔥",
@@ -384,7 +388,7 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
       summaryEl.innerHTML = `
         <span class="tt-tp-hpill" data-tt-tip="tp_sum_tax">💰 <b>+${evalRes.totalCoinsPerCycle}</b><small>/回${evalRes.globalYieldMult > 1 ? ` ×${evalRes.globalYieldMult}` : ""}</small></span>
         <span class="tt-tp-hpill ${evalRes.inactiveCount > 0 ? "is-warn" : ""}" data-tt-tip="tp_sum_bld">🏘️ <b>${evalRes.activeCount}棟</b>${evalRes.inactiveCount > 0 ? ` <em>${evalRes.inactiveCount}⚠️</em>` : ""}</span>
-        <span class="tt-tp-hpill" data-tt-tip="tp_sum_land">✨ <b>${getTotalEmpireProsperity(p)}</b><small> ${unlockedLandCount}/${totalLandCount}</small></span>
+        <span class="tt-tp-hpill" data-tt-tip="tp_sum_land">✨ <b>本鎮 ${evalRes.totalProsperity}</b><small> · 總 ${getTotalEmpireProsperity(p)}</small></span>
         <span class="tt-tp-hpill ${boostLeft > 0 ? "is-boost" : ""}" data-tt-tip="tp_sum_boost">🔥 <b>${boostLeft > 0 ? `${boostLeft}/${DAILY_BOOST_ROUNDS}` : "1×"}</b></span>
       `;
       }
@@ -927,12 +931,20 @@ function renderOverviewTab(p, te, district, dState, evalRes) {
     `;
   }).join("");
 
+  const taxSt = getManualTaxStatus(p);
+  const taxBtnHtml = taxSt.coins > 0
+    ? (taxSt.ready
+        ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-collect-tax="1" style="margin-left:auto;white-space:nowrap;">💰 主動收稅 +${taxSt.coins}</button>`
+        : `<button type="button" class="tt-pill tt-btn tt-btn-sm" disabled style="margin-left:auto;opacity:0.65;white-space:nowrap;">⏳ ${taxSt.leftMin} 分後可收稅</button>`)
+    : "";
+
   return `
     <div class="tt-ov-grid">
       <section class="tt-ov-card">
-        <div class="tt-ov-card-head">
+        <div class="tt-ov-card-head" style="gap:8px;flex-wrap:wrap;">
           <strong>📈 城鎮統計圖表</strong>
           <span class="tt-ov-sub">累計 ${te.stats?.taxCycles || 0} 回・${te.stats?.totalTaxCoins || 0}🪙</span>
+          ${taxBtnHtml}
         </div>
         <div class="tt-ov-donuts">
           <div class="tt-donut-item">
@@ -1171,6 +1183,21 @@ async function onModalClick(e) {
     _activeTab = nextTab;
     setPlannerFeedback("");
     renderTownPlanner();
+    return;
+  }
+
+  const collectTaxBtn = e.target.closest("[data-tp-collect-tax]");
+  if (collectTaxBtn) {
+    const res = collectManualTax(p);
+    if (res?.ok) {
+      await _ctx?.saveProfile?.(p);
+      _ctx?.onTownMutated?.();
+      const prodTxt = res.produced?.length ? ` · 產物：${res.produced.join("、")}` : "";
+      setPlannerFeedback(`💰 已主動收取稅收 +${res.coins} 🪙${prodTxt}！`, false);
+      renderTownPlanner();
+    } else if (res?.error) {
+      setPlannerFeedback(res.error, true);
+    }
     return;
   }
 

@@ -730,7 +730,9 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     toRemove.forEach((k) => activeKeys.delete(k));
   }
 
-  // Pass 2: 依最終收斂之 activeKeys 計算各格白話違規訊息、星級、協同、稅收與繁榮度
+  // Pass 2: 依最終收斂之 activeKeys 計算各格白話違規訊息、星級、協同、重複遞減與多樣性繁榮度
+  const activeTypeSeen = {};
+  const uniqueActiveTypes = new Set();
   for (const { k, cell, def, r, c, size, cells } of validEntries) {
     const rawLv = Number(cell.level);
     const maxLv = Math.max(1, Number(def.maxLevel || 5));
@@ -781,11 +783,20 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     const terrainCoinMult = terrain === "mineral" ? 1.25 : 1.0;
     const terrainProspMult = terrain === "coast" ? 1.20 : 1.0;
 
+    // 防無腦重複堆疊：同款建築第 1–2 棟 100% 繁榮、第 3 棟 80%、第 4 棟 65%、第 5+ 棟 50%
+    let dupMult = 1.0;
+    if (active) {
+      uniqueActiveTypes.add(def.id);
+      activeTypeSeen[def.id] = (activeTypeSeen[def.id] || 0) + 1;
+      const copyIdx = activeTypeSeen[def.id];
+      dupMult = copyIdx <= 2 ? 1.0 : (copyIdx === 3 ? 0.8 : (copyIdx === 4 ? 0.65 : 0.5));
+    }
+
     const baseCoins = Number(def.activeOutput?.coinsPerCycle || 0);
     const baseProsp = Number(def.activeOutput?.prosperityScore || 0);
     const tileCoins = active ? Math.round(baseCoins * starMult * spatialMult * terrainCoinMult) : 0;
     const tileProsperity = active
-      ? Math.round(baseProsp * (1 + (level - 1) * 0.45) * spatialMult * terrainProspMult)
+      ? Math.round(baseProsp * (1 + (level - 1) * 0.45) * spatialMult * terrainProspMult * dupMult)
       : Math.round(baseProsp * 0.15);
 
     if (active) {
@@ -830,6 +841,11 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     };
   }
 
+  const uniqueBuildingCount = uniqueActiveTypes.size;
+  // 建築多樣性加成：每多 1 種不同運作中建築 +4% 繁榮（最高 +40%）
+  const diversityMult = Number((1 + Math.min(0.4, uniqueBuildingCount * 0.04)).toFixed(2));
+  totalProsperity = Math.round(totalProsperity * diversityMult);
+
   const rawTotalCoins = Math.round(rawCoinsPerCycle * globalYieldMult);
   // 軟上限防通膨：單回超過 180 🪙 的部分半額計算，維持主小鎮與商店長期價值
   const totalCoinsPerCycle = rawTotalCoins <= 180 ? rawTotalCoins : Math.round(180 + (rawTotalCoins - 180) * 0.5);
@@ -839,6 +855,8 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     activeCount,
     inactiveCount,
     totalProsperity,
+    uniqueBuildingCount,
+    diversityMult,
     rawCoinsPerCycle,
     globalYieldMult,
     totalCoinsPerCycle,

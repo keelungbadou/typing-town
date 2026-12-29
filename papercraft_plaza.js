@@ -514,13 +514,13 @@
       { id: "om_14", atlas: "outfits_m", cell: 14, label: "軍綠飛行夾克", xp: 0,     price: 260 },
       { id: "om_4",  atlas: "outfits_m", cell: 4,  label: "棕革騎士皮衣", xp: 500,   price: 340 },
       { id: "om_1",  atlas: "outfits_m", cell: 1,  label: "暗黑機能衝鋒", xp: 1000,  price: 420 },
-      { id: "om_12", atlas: "outfits_m", cell: 12, label: "經典偵探風衣", xp: 1500,  price: 520 },
-      { id: "om_11", atlas: "outfits_m", cell: 11, label: "靛藍海浪羽織", xp: 2000,  price: 680 },
-      { id: "om_9",  atlas: "outfits_m", cell: 9,  label: "賽博立領戰甲", xp: 3000,  price: 880 },
-      { id: "om_7",  atlas: "outfits_m", cell: 7,  label: "深海海盜船長", xp: 4500,  price: 1120 },
-      { id: "om_8",  atlas: "outfits_m", cell: 8,  label: "星際太空戰服", xp: 6000,  price: 1450 },
-      { id: "om_10", atlas: "outfits_m", cell: 10, label: "銀藍聖騎鎧甲", xp: 8500,  price: 1850 },
-      { id: "om_15", atlas: "outfits_m", cell: 15, label: "黑金霸主大衣", xp: 12000, price: 2500 },
+      { id: "om_12", atlas: "outfits_m", cell: 12, label: "經典偵探風衣", xp: 1500,  price: 380 },
+      { id: "om_11", atlas: "outfits_m", cell: 11, label: "靛藍海浪羽織", xp: 2000,  price: 480 },
+      { id: "om_9",  atlas: "outfits_m", cell: 9,  label: "賽博立領戰甲", xp: 3000,  price: 620 },
+      { id: "om_7",  atlas: "outfits_m", cell: 7,  label: "深海海盜船長", xp: 4500,  price: 780 },
+      { id: "om_8",  atlas: "outfits_m", cell: 8,  label: "星際太空戰服", xp: 6000,  price: 980 },
+      { id: "om_10", atlas: "outfits_m", cell: 10, label: "銀藍聖騎鎧甲", xp: 8500,  price: 1250 },
+      { id: "om_15", atlas: "outfits_m", cell: 15, label: "黑金霸主大衣", xp: 12000, price: 1600 },
       // Remaining outfits
       { id: "o_8",   atlas: "outfits",   cell: 8,  label: "格紋法蘭絨", xp: 0,     price: 100 },
       { id: "o_9",   atlas: "outfits",   cell: 9,  label: "芥末麻花衫", xp: 0,     price: 140 },
@@ -528,12 +528,12 @@
       { id: "o_12",  atlas: "outfits",   cell: 12, label: "郵差工裝服", xp: 0,     price: 250 },
       { id: "o_14",  atlas: "outfits",   cell: 14, label: "條紋開襟衫", xp: 500,   price: 320 },
       { id: "o_5",   atlas: "outfits",   cell: 5,  label: "英倫針織背", xp: 1000,  price: 400 },
-      { id: "o_6",   atlas: "outfits",   cell: 6,  label: "亞麻圍裙裝", xp: 1500,  price: 480 },
-      { id: "o_13",  atlas: "outfits",   cell: 13, label: "焦糖百褶裙", xp: 2500,  price: 650 },
-      { id: "o_4",   atlas: "outfits",   cell: 4,  label: "櫻花和浴衣", xp: 3500,  price: 850 },
-      { id: "o_10",  atlas: "outfits",   cell: 10, label: "星夜觀星袍", xp: 5000,  price: 1100 },
-      { id: "o_7",   atlas: "outfits",   cell: 7,  label: "皇家緋紅服", xp: 8000,  price: 1600 },
-      { id: "o_15",  atlas: "outfits",   cell: 15, label: "王者金典袍", xp: 12000, price: 2500 },
+      { id: "o_6",   atlas: "outfits",   cell: 6,  label: "亞麻圍裙裝", xp: 1500,  price: 350 },
+      { id: "o_13",  atlas: "outfits",   cell: 13, label: "焦糖百褶裙", xp: 2500,  price: 460 },
+      { id: "o_4",   atlas: "outfits",   cell: 4,  label: "櫻花和浴衣", xp: 3500,  price: 600 },
+      { id: "o_10",  atlas: "outfits",   cell: 10, label: "星夜觀星袍", xp: 5000,  price: 760 },
+      { id: "o_7",   atlas: "outfits",   cell: 7,  label: "皇家緋紅服", xp: 8000,  price: 1100 },
+      { id: "o_15",  atlas: "outfits",   cell: 15, label: "王者金典袍", xp: 12000, price: 1600 },
     ],
     legs: [
       { id: "l_0",   atlas: "legs",   cell: 0,  label: "捲邊丹寧鞋", xp: 0,     price: 0 },
@@ -639,16 +639,16 @@
       { id: "bm_10", atlas: "props_m", cell: 10, label: "深藍戰術背包", xp: 0,     price: 180 },
       { id: "bm_12", atlas: "props_m", cell: 12, label: "背掛雙武士刀", xp: 1000,  price: 480 },
       { id: "bm_13", atlas: "props_m", cell: 13, label: "暗影連帽披風", xp: 2500,  price: 780 },
-      { id: "bm_11", atlas: "props_m", cell: 11, label: "雙噴射推進器", xp: 5000,  price: 1250 },
-      { id: "bm_15", atlas: "props_m", cell: 15, label: "黑金霸主披風", xp: 8000,  price: 1650 },
-      { id: "bm_14", atlas: "props_m", cell: 14, label: "機械銀鋼翼",   xp: 10000, price: 2100 },
+      { id: "bm_11", atlas: "props_m", cell: 11, label: "雙噴射推進器", xp: 5000,  price: 880 },
+      { id: "bm_15", atlas: "props_m", cell: 15, label: "黑金霸主披風", xp: 8000,  price: 1150 },
+      { id: "bm_14", atlas: "props_m", cell: 14, label: "機械銀鋼翼",   xp: 10000, price: 1400 },
       // Original back accessories
       { id: "b_10",  atlas: "props",   cell: 10, label: "暖紅針織巾",   xp: 0,     price: 120 },
-      { id: "b_11",  atlas: "props",   cell: 11, label: "復古帆布包",   xp: 500,   price: 240 },
-      { id: "b_15",  atlas: "props",   cell: 15, label: "巨型色鉛筆",   xp: 1500,  price: 450 },
-      { id: "b_12",  atlas: "props",   cell: 12, label: "森系旅披風",   xp: 3500,  price: 750 },
-      { id: "b_13",  atlas: "props",   cell: 13, label: "皇室金披風",   xp: 7000,  price: 1450 },
-      { id: "b_14",  atlas: "props",   cell: 14, label: "水彩摺紙翼",   xp: 10000, price: 2000 },
+      { id: "b_11",  atlas: "props",   cell: 11, label: "復古帆布包",   xp: 500,   price: 220 },
+      { id: "b_15",  atlas: "props",   cell: 15, label: "巨型色鉛筆",   xp: 1500,  price: 360 },
+      { id: "b_12",  atlas: "props",   cell: 12, label: "森系旅披風",   xp: 3500,  price: 560 },
+      { id: "b_13",  atlas: "props",   cell: 13, label: "皇室金披風",   xp: 7000,  price: 980 },
+      { id: "b_14",  atlas: "props",   cell: 14, label: "水彩摺紙翼",   xp: 10000, price: 1350 },
     ],
   };
 
@@ -11231,10 +11231,15 @@
           const price = Number(priceMap[type] || 80);
           const ri = rentMap[type];
           const isSingle = Boolean(ri || singleSet.has(type));
-          const ownedBiz = Boolean(isSingle && Array.isArray(sceneEdits.added) && sceneEdits.added.some((a) => a && a.type === type && !(a.adminOnly && keepOnlyCore)));
+          const placedCnt = Array.isArray(sceneEdits.added)
+            ? sceneEdits.added.filter((a) => a && a.type === type && !(a.adminOnly && keepOnlyCore)).length
+            : 0;
+          const ownedBiz = Boolean(isSingle && placedCnt > 0);
           const priceTag = ownedBiz
-            ? `<span class="plaza-ed-price">已蓋 1/1</span>`
-            : (isFree ? "" : `<span class="plaza-ed-price">🪙${price}</span>`);
+            ? `<span class="plaza-ed-price">✓ 已蓋 1/1</span>`
+            : (isFree
+                ? (placedCnt > 0 ? `<span class="plaza-ed-price">✓ 已蓋 ${placedCnt}</span>` : "")
+                : `<span class="plaza-ed-price">🪙${price}${placedCnt > 0 ? ` · ✓${placedCnt}` : ""}</span>`);
           const rentTag = ri && !ownedBiz
             ? `<span class="plaza-ed-rent">租+${ri.rent}/${ri.steps || 3}詞</span>`
             : "";
@@ -18910,7 +18915,10 @@
       { key: "hat",    label: "頭飾" },
       { key: "prop",   label: "手持道具" },
       { key: "back",   label: "背飾披風" },
-    ];
+    ].filter((c) => {
+      const list = PAPERCRAFT_WARDROBE[c.key] || [];
+      return list.some((it) => it && it.id !== "none" && it.id !== "auto");
+    });
     const TUNE_PART_LABELS = {
       hat: "頭飾", hair: "髮型", face: "臉型", neck: "脖子",
       outfit: "服裝", hands: "雙手", legs: "褲裙鞋", prop: "道具", back: "背飾",

@@ -352,12 +352,15 @@ export function ensureTownEngineDefaults(p) {
       completedCommissions: [],
       expeditionRuns: 0,
       arenaMatClaimed: 0,
+      arenaXpClaimed: 0,
     };
   }
   te.dailyEvents.merchantTraded = Math.max(0, Math.floor(Number(te.dailyEvents.merchantTraded || 0)));
   te.dailyEvents.merchantMaxTrades = Math.max(1, Math.floor(Number(te.dailyEvents.merchantMaxTrades || 3)));
   te.dailyEvents.expeditionRuns = Math.max(0, Math.floor(Number(te.dailyEvents.expeditionRuns || 0)));
   te.dailyEvents.arenaMatClaimed = Math.max(0, Math.floor(Number(te.dailyEvents.arenaMatClaimed || 0)));
+  te.dailyEvents.arenaXpClaimed = Math.max(0, Math.floor(Number(te.dailyEvents.arenaXpClaimed || 0)));
+  te.lastManualTaxAt = Math.max(0, Math.floor(Number(te.lastManualTaxAt || 0)));
   if (!Array.isArray(te.dailyEvents.completedCommissions)) te.dailyEvents.completedCommissions = [];
 
   // 圖書館免費提示充能
@@ -1573,22 +1576,89 @@ export function unlockOrSwitchDistrict(p, targetDistrictId) {
 }
 
 /**
+ * 主動收稅機制（讓金幣收入可預期，不用苦等隨機事件！）：
+ * 每 20 分鐘可主動收取 1 回合當前分鎮稅收＋二階產物（管理員無冷卻）。
+ */
+export const MANUAL_TAX_COOLDOWN_MS = 20 * 60 * 1000;
+
+export function getManualTaxStatus(p, now = Date.now()) {
+  const te = ensureTownEngineDefaults(p);
+  if (!te) return { ready: false, coins: 0, leftMs: MANUAL_TAX_COOLDOWN_MS, leftMin: 20 };
+  const { evalRes } = getActiveDistrictAndState(p);
+  const coins = Math.max(0, Number(evalRes?.totalCoinsPerCycle || 0));
+  const isAdmin = p?.role === "admin";
+  const last = Math.max(0, Number(te.lastManualTaxAt || 0));
+  const leftMs = isAdmin ? 0 : Math.max(0, MANUAL_TAX_COOLDOWN_MS - (now - last));
+  return {
+    ready: coins > 0 && leftMs <= 0,
+    coins,
+    leftMs,
+    leftMin: Math.max(0, Math.ceil(leftMs / 60000)),
+    isAdmin,
+  };
+}
+
+export function collectManualTax(p, now = Date.now()) {
+  const te = ensureTownEngineDefaults(p);
+  if (!te) return { ok: false, error: "玩家資料尚未載入" };
+  const st = getManualTaxStatus(p, now);
+  if (st.coins <= 0) return { ok: false, error: "目前分鎮尚未有運作中的稅收建築喔！" };
+  if (!st.ready) return { ok: false, error: `距離下次主動收稅還需約 ${st.leftMin} 分鐘！` };
+  const { evalRes } = getActiveDistrictAndState(p);
+  p.coins = Math.max(0, Math.floor(Number(p.coins || 0)) + st.coins);
+  te.lastManualTaxAt = now;
+  te.stats.taxCycles = (te.stats.taxCycles || 0) + 1;
+  te.stats.totalTaxCoins = (te.stats.totalTaxCoins || 0) + st.coins;
+  const produced = [];
+  for (const [pmId, amt] of Object.entries(evalRes?.producedMaterials || {})) {
+    if (amt <= 0) continue;
+    te.materials[pmId] = (te.materials[pmId] || 0) + amt;
+    if (!te.encyclopedia.concepts.includes(pmId)) te.encyclopedia.concepts.push(pmId);
+    const pmDef = getMaterialDef(pmId);
+    produced.push(`${pmDef?.name || pmId}+${amt}`);
+  }
+  const newTitles = syncUnlockedTitles(p);
+  return { ok: true, coins: st.coins, produced, newTitles };
+}
+
+/**
  * 知識競技場（舊跨年段題庫獨立懸賞入口）結算：
- * 嚴守經濟紅線（絕不直接撒金幣！），答對穩定給予 +12 XP 與每日上限 15 份之當前分鎮一階原料！
+ * 嚴守經濟紅線，並加入 XP 遞減（防無限刷 XP）：
+ *   - 每日第 1–15 題：+12 XP ＋ 1 份最少庫存一階原料（防卡料）
+ *   - 每日第 16–30 題：+4 XP（無原料）
+ *   - 每日第 31+ 題：+1 XP（純練習模式）
  */
 export const ARENA_DAILY_MAT_CAP = 15;
+export const ARENA_DAILY_HALF_XP_CAP = 30;
 
 export function claimArenaQuizReward(p) {
   const te = ensureTownEngineDefaults(p);
   if (!te) return { ok: false, error: "玩家資料尚未載入" };
   const { district } = getActiveDistrictAndState(p);
   te.stats.arenaCorrect = (te.stats.arenaCorrect || 0) + 1;
-  let matGranted = null;
   const isAdmin = p.role === "admin";
+  const prevXpCnt = Math.max(0, Math.floor(Number(te.dailyEvents.arenaXpClaimed || 0)));
+  let xp = 12;
+  let tierLabel = "滿額獎勵";
+  if (!isAdmin) {
+    te.dailyEvents.arenaXpClaimed = prevXpCnt + 1;
+    if (prevXpCnt >= ARENA_DAILY_HALF_XP_CAP) {
+      xp = 1;
+      tierLabel = "純練習模式";
+    } else if (prevXpCnt >= ARENA_DAILY_MAT_CAP) {
+      xp = 4;
+      tierLabel = "XP 遞減期";
+    }
+  }
+  let matGranted = null;
   if (isAdmin || te.dailyEvents.arenaMatClaimed < ARENA_DAILY_MAT_CAP) {
     const t1 = (district?.materials || []).filter((m) => Number(m.tier) === 1);
     if (t1.length) {
-      const m = t1[Math.floor(Math.random() * t1.length)];
+      // 智慧防卡料：優先補背包庫存最少的一階原料
+      let minAmt = Infinity;
+      t1.forEach((m) => { minAmt = Math.min(minAmt, Math.max(0, Number(te.materials[m.id] || 0))); });
+      const lowPool = t1.filter((m) => Math.max(0, Number(te.materials[m.id] || 0)) === minAmt);
+      const m = lowPool[Math.floor(Math.random() * lowPool.length)];
       te.materials[m.id] = (te.materials[m.id] || 0) + 1;
       if (!isAdmin) te.dailyEvents.arenaMatClaimed += 1;
       matGranted = { id: m.id, name: m.name, sprite: m.sprite, amount: 1 };
@@ -1597,7 +1667,8 @@ export function claimArenaQuizReward(p) {
   const newTitles = syncUnlockedTitles(p);
   return {
     ok: true,
-    xp: 12,
+    xp,
+    tierLabel,
     matGranted,
     dailyLeft: Math.max(0, ARENA_DAILY_MAT_CAP - (te.dailyEvents.arenaMatClaimed || 0)),
     totalArenaCorrect: te.stats.arenaCorrect,

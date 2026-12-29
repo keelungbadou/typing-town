@@ -2464,10 +2464,11 @@ function startBackgroundLoop() {
       renderHud();
     }
     lastReadyCropToastCnt = readyNow;
-    // 2) Natural energy regen (+2 every 60s) so players can never permanently deadlock
+    // 2) Natural energy regen (+2 every 60s online) so players can never permanently deadlock
     const now = Date.now();
     if (now - lastRegenAt >= 60_000) {
       lastRegenAt = now;
+      profile.lastEnergyAt = now;
       if ((profile.energy || 0) < (profile.maxEnergy || 100)) {
         profile.energy = Math.min(profile.maxEnergy || 100, (profile.energy || 0) + 2);
         saveProfile(profile);
@@ -3033,6 +3034,8 @@ async function mountTown(visitTown = null) {
         const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
         if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
         showToast(res.message || "🧱 已拆除並退還 50% 原料！", 2600);
+      } else if (res?.error) {
+        showToast(res.error, 3400);
       }
       return res;
     },
@@ -5901,7 +5904,13 @@ function grantTier1RawMaterial(p, amount = 1) {
   const { district } = getActiveDistrictAndState(p);
   const tier1 = (district?.materials || []).filter((m) => m.tier === 1);
   if (!te || !tier1.length) return { id: "mat_grass", name: "草原牧草", amount: 0 };
-  const picked = tier1[Math.floor(Math.random() * tier1.length)];
+  // 智慧防卡料：優先補背包庫存最少的一階原料，避免卡在同一種字卡／原料！
+  let minAmt = Infinity;
+  tier1.forEach((m) => {
+    minAmt = Math.min(minAmt, Math.max(0, Number(te.materials[m.id] || 0)));
+  });
+  const lowPool = tier1.filter((m) => Math.max(0, Number(te.materials[m.id] || 0)) === minAmt);
+  const picked = lowPool[Math.floor(Math.random() * lowPool.length)];
   const n = Math.max(1, Math.floor(Number(amount) || 1));
   te.materials[picked.id] = (te.materials[picked.id] || 0) + n;
   return { id: picked.id, name: picked.name, amount: n };
@@ -8181,6 +8190,28 @@ async function enterTownWithProfile(p) {
   await loadAllDistricts().catch(() => []);
   const prevAdminShowcase = Number(p?.townEngine?.adminFullShowcaseV1 || 0);
   profile = ensureProfileDefaults(p);
+  // 離線體力自動回復（每離線 5 分鐘回 1 點，睡一覺回來直接滿血！）
+  {
+    const nowMs = Date.now();
+    const maxE = Math.max(50, Number(profile.maxEnergy || 100));
+    const lastMs = Math.max(0, Number(profile.lastEnergyAt || 0));
+    let recovered = 0;
+    if (lastMs > 0 && nowMs > lastMs && (profile.energy || 0) < maxE) {
+      const gained = Math.floor((nowMs - lastMs) / (5 * 60 * 1000));
+      if (gained > 0) {
+        const nextE = Math.min(maxE, (profile.energy || 0) + gained);
+        recovered = nextE - (profile.energy || 0);
+        profile.energy = nextE;
+      }
+    }
+    profile.lastEnergyAt = nowMs;
+    if (recovered > 0) {
+      saveProfile(profile).catch(() => {});
+      if (recovered >= 3) {
+        setTimeout(() => showToast(`⚡ 歡迎回來！離線期間自動恢復了 +${recovered} 體力！`, 3600), 1800);
+      }
+    }
+  }
   applySeasonalAtmosphere(true);
   if ((profile?.role === "admin" || profile?.role === "teacher") && Number(profile?.townEngine?.adminFullShowcaseV1 || 0) !== prevAdminShowcase) {
     saveProfile(profile).catch(() => {});

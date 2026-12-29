@@ -140,7 +140,7 @@ function enforceSingleBusinessBuildingServer(target) {
 }
 
 const ALLOWED_SELF_FIELDS = [
-  "displayName", "nickname", "xp", "coins", "energy", "maxEnergy",
+  "displayName", "nickname", "xp", "coins", "energy", "maxEnergy", "lastEnergyAt",
   "xpBuffRounds", "xpBuffMult", "coinBuffRounds", "coinBuffMult", "energySaveRounds", "bonusCoinRounds", "bonusCoinAmt",
   "questStats", "claimedQuests", "questState", "streakDays", "lastCheckInDate", "bestCpm", "bestWpm",
   "avgAccuracy", "totalTypedChars", "totalRounds", "combo", "maxCombo",

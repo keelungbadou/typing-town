@@ -582,7 +582,11 @@ export function renderArenaTab(p, te, district) {
     title: "知識競技場規則",
     badge: "3–6 年級五科",
     sections: [
-      { label: "🎁 答對獎勵", items: ["每題獲得 +12 XP 與 +1 份當前分鎮一階原料", isAdmin ? "管理員每日原料不設上限" : `每日原料懸賞上限 ${ARENA_DAILY_MAT_CAP} 份，滿額後仍可無限練習拿 XP`] },
+      { label: "🎁 答對獎勵（防刷遞減）", items: [
+        isAdmin ? "管理員每題 +12 XP 與原料不設上限" : `前 ${ARENA_DAILY_MAT_CAP} 題：+12 XP ＋ 最少庫存一階原料`,
+        "第 16–30 題：+4 XP（無原料）",
+        "第 31 題起：+1 XP 純練習模式",
+      ] },
       { label: "🛡️ 獨立設計", items: ["完整收納國、英、數、社、自舊題庫，不干擾主線商店打字"] },
     ],
   });
@@ -723,7 +727,7 @@ async function handleArenaSubmit() {
         const capNote = p.role === "admin" ? "管理員無限領" : `今日剩 ${rw.dailyLeft}/${ARENA_DAILY_MAT_CAP}`;
         rewardMsg += ` ＋ 「${rw.matGranted.name}」×${rw.matGranted.amount}（${capNote}）`;
       } else {
-        rewardMsg += "（今日原料懸賞已領滿，仍可無限練習拿 XP！）";
+        rewardMsg += `（${rw.tierLabel || "今日懸賞遞減期"}，歡迎繼續練習！）`;
       }
       if (rw.newTitles?.length) {
         rewardMsg += ` · 🏷️ 新稱號：${rw.newTitles.map((t) => t.name).join("、")}`;
