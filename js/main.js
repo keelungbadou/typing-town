@@ -103,6 +103,8 @@ import {
   unlockFogCell,
   relocateDistrictBuilding,
   demolishDistrictBuilding,
+  setTargetDistrictBuilding,
+  pickSmartTier1Material,
   toggleCustomDistrictRoad,
   CUSTOM_ROAD_COST,
   CUSTOM_ROAD_REFUND,
@@ -116,7 +118,7 @@ import {
   DEMOLISH_FEE_COINS,
   ARCHITECT_HINT_COINS,
 } from "./town_economy.js";
-import { getBuildingMap, getTerrainAt, previewPlacementRuleCheck } from "./rule_evaluator.js";
+import { buildOccupancyMap, getBuildingMap, getTerrainAt, previewPlacementRuleCheck } from "./rule_evaluator.js";
 import {
   initTownPlannerUI,
   openTownPlannerModal,
@@ -2628,6 +2630,7 @@ function getEnrichedDistrictSnapshot(targetProf, districtId, { readOnly = false 
       road: isAdmin ? 0 : CUSTOM_ROAD_COST,
       roadRefund: isAdmin ? 0 : CUSTOM_ROAD_REFUND,
     },
+    targetBuildingId: te?.targetBuildings?.[snap.district.districtId] || "",
     upgradeCosts,
   };
 }
@@ -2968,7 +2971,21 @@ async function mountTown(visitTown = null) {
     onDistrictCheckPlacement: (did, r, c, bldId, excludeKey = "") => {
       const snap = getEnrichedDistrictSnapshot(profile, did, { readOnly: isVisiting });
       if (!snap) return { ok: false, level: "bad" };
-      return previewPlacementRuleCheck(snap.district, snap.dState.placed, r, c, bldId, snap.dState.unlockedCells, excludeKey);
+      const res = previewPlacementRuleCheck(snap.district, snap.dState.placed, r, c, bldId, snap.dState.unlockedCells, excludeKey);
+      return {
+        ...res,
+        level: res.ok ? "ok" : (res.fitOk === false ? "bad" : "warn"),
+      };
+    },
+    onDistrictSetTargetBuilding: (did, bldId) => {
+      if (isVisiting || !profile || !did) return { ok: false, targetBuildingId: "" };
+      const nextId = setTargetDistrictBuilding(profile, did, bldId);
+      saveProfile(profile).catch(() => {});
+      const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+      if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
+      const bName = nextSnap?.district?.buildings?.find((b) => b.id === nextId)?.name || "";
+      showToast(nextId ? `🎯 已將「${bName}」設為智慧補料目標！巡店／答題會優先補這棟缺的一階原料。` : "已取消指定補料目標（改回自動補最少原料）", 2800);
+      return { ok: true, targetBuildingId: nextId };
     },
     onDistrictBuild: (did, r, c, bldId) => {
       if (isVisiting) return { ok: false, error: "參觀模式無法建造" };
@@ -3034,29 +3051,40 @@ async function mountTown(visitTown = null) {
     },
     onDistrictDemolish: async (did, r, c) => {
       if (isVisiting) return { ok: false, error: "參觀模式無法拆除" };
-      const te = ensureTownEngineDefaults(profile);
-      if (te) te.activeDistrictId = did;
-      const snap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
-      const bId = snap?.dState?.placed?.[`${r},${c}`]?.buildingId;
-      const bName = snap?.district?.buildings?.find((b) => b.id === bId)?.name || "建築";
-      const fee = profile.role === "admin" ? 0 : DEMOLISH_FEE_COINS;
-      const ok = await showAppConfirm(
-        `確定要拆除「${bName}」嗎？\n將退還 50% 原料${fee > 0 ? `，並酌收拆除費 🪙${fee}` : "（管理員免費）"}。`,
-        { title: "拆除建築", okText: "確定拆除", cancelText: "取消", danger: true }
-      );
-      if (!ok) return { ok: false };
-      const res = demolishDistrictBuilding(profile, r, c);
-      if (res?.ok) {
-        saveProfile(profile).catch(() => {});
-        renderHud();
-        renderHudTownPill();
-        const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
-        if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
-        showToast(res.message || "🧱 已拆除並退還 50% 原料！", 2600);
-      } else if (res?.error) {
-        showToast(res.error, 3400);
+      try {
+        const te = ensureTownEngineDefaults(profile);
+        if (te) te.activeDistrictId = did;
+        const snap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+        const occ = snap?.district && snap?.dState?.placed
+          ? buildOccupancyMap(snap.district, snap.dState.placed)
+          : null;
+        const rawKey = `${r},${c}`;
+        const anchorKey = occ?.get(rawKey)?.anchorKey || rawKey;
+        const bId = snap?.dState?.placed?.[anchorKey]?.buildingId;
+        const bName = snap?.district?.buildings?.find((b) => b.id === bId)?.name || "建築";
+        const fee = profile.role === "admin" ? 0 : DEMOLISH_FEE_COINS;
+        const ok = await showAppConfirm(
+          `確定要拆除「${bName}」嗎？\n將退還 50% 原料${fee > 0 ? `，並酌收拆除費 🪙${fee}` : "（管理員免費）"}。`,
+          { title: "拆除建築", okText: "確定拆除", cancelText: "取消", danger: true }
+        );
+        if (!ok) return { ok: false, cancelled: true };
+        const res = demolishDistrictBuilding(profile, r, c);
+        if (res?.ok) {
+          saveProfile(profile).catch(() => {});
+          renderHud();
+          renderHudTownPill();
+          const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+          if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
+          showToast(res.message || "🧱 已拆除並退還 50% 原料！", 2600);
+        } else if (res?.error) {
+          showToast(res.error, 3400);
+        }
+        return res;
+      } catch (err) {
+        const msg = err?.message || "拆除時發生未預期錯誤";
+        showToast(`⚠️ ${msg}`, 3400);
+        return { ok: false, error: msg };
       }
-      return res;
     },
     onDistrictUnlockFog: (did, r, c) => {
       if (isVisiting) return { ok: false, error: "參觀模式無法開墾" };
@@ -5921,18 +5949,12 @@ function isSpamOrGibberish(raw) {
 function grantTier1RawMaterial(p, amount = 1) {
   const te = ensureTownEngineDefaults(p);
   const { district } = getActiveDistrictAndState(p);
-  const tier1 = (district?.materials || []).filter((m) => m.tier === 1);
-  if (!te || !tier1.length) return { id: "mat_grass", name: "草原牧草", amount: 0 };
-  // 智慧防卡料：優先補背包庫存最少的一階原料，避免卡在同一種字卡／原料！
-  let minAmt = Infinity;
-  tier1.forEach((m) => {
-    minAmt = Math.min(minAmt, Math.max(0, Number(te.materials[m.id] || 0)));
-  });
-  const lowPool = tier1.filter((m) => Math.max(0, Number(te.materials[m.id] || 0)) === minAmt);
-  const picked = lowPool[Math.floor(Math.random() * lowPool.length)];
+  if (!te || !district) return { id: "mat_grass", name: "草原牧草", amount: 0, targetName: "" };
+  const { mat: picked, targetName } = pickSmartTier1Material(p, district);
+  if (!picked) return { id: "mat_grass", name: "草原牧草", amount: 0, targetName: "" };
   const n = Math.max(1, Math.floor(Number(amount) || 1));
   te.materials[picked.id] = (te.materials[picked.id] || 0) + n;
-  return { id: picked.id, name: picked.name, amount: n };
+  return { id: picked.id, name: picked.name, amount: n, targetName };
 }
 
 let shopHarvestTurnCount = 0;
@@ -6452,12 +6474,13 @@ function recordEduAttempt({ landmarkKey, domainKey, kind, lang, question, studen
       }
     }
   } else {
+    const waitSec = Math.max(0.1, (1500 - (now - lastRewardAt)) / 1000).toFixed(1);
     const why = isGibberish
       ? "請好好打有意義的字喔（不能亂敲或重複同一個字），這次不計採集～"
       : isDuplicate
         ? "跟上一句一樣喔，換一句試試看才會有原料與稅收！"
-        : "打字送出太快囉，稍微停一下再送出～";
-    showToast(`🛡️ ${why}`, 2800);
+        : `打字送出太快囉！防連點需間隔 1.5 秒，請再等 ${waitSec} 秒再送出即可領獎勵～`;
+    showToast(`🛡️ ${why}`, 3200);
     $("coinRewardBar")?.classList.add("hidden");
   }
 
@@ -7073,11 +7096,18 @@ function openWardrobeModal({ hostEl = null, onClose = null } = {}) {
     hostEl,
     onClose,
     onPurchase: (toBuy, totalCost) => {
-      if (!isAdmin && (profile.coins || 0) < totalCost) return { ok: false };
-      if (!isAdmin) profile.coins -= totalCost;
-      const set = new Set(profile.ownedWardrobe || []);
-      toBuy.forEach((it) => set.add(it.id));
-      profile.ownedWardrobe = [...set];
+      const ownedSet = new Set(profile.ownedWardrobe || []);
+      const seen = new Set();
+      const freshItems = (Array.isArray(toBuy) ? toBuy : []).filter((it) => {
+        if (!it?.id || ownedSet.has(it.id) || seen.has(it.id)) return false;
+        seen.add(it.id);
+        return true;
+      });
+      const actualCost = freshItems.reduce((s, it) => s + Math.max(0, Number(it.price) || 0), 0);
+      if (!isAdmin && actualCost > 0 && (profile.coins || 0) < actualCost) return { ok: false };
+      if (!isAdmin && actualCost > 0) profile.coins -= actualCost;
+      freshItems.forEach((it) => ownedSet.add(it.id));
+      profile.ownedWardrobe = [...ownedSet];
       saveProfile(profile);
       renderHud();
       if (activeTownEmbedKey === "wardrobe") syncEmbedHeader("wardrobe");
@@ -10926,11 +10956,17 @@ async function init() {
   }
   const qBankPromise = initQuestionBanks().catch(() => false);
   const distPromise = loadAllDistricts().catch(() => []);
+  const APP_VERSION = "v415";
+  const settingsVerEl = $("settingsAppVersion");
+  if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")
     .then((r) => r.json())
     .then((j) => {
       const el = $("versionBadge");
-      if (el && j?.sha) el.textContent = `v ${j.sha}`;
+      const sha = j?.sha ? String(j.sha).trim() : "";
+      if (el && sha) el.textContent = `${APP_VERSION} · ${sha}`;
+      else if (el) el.textContent = APP_VERSION;
+      if (settingsVerEl && sha) settingsVerEl.textContent = `版本：${APP_VERSION}（${sha}）`;
     })
     .catch(() => {});
   const [existing] = await Promise.all([getCurrentSessionProfile(), qBankPromise, distPromise]);

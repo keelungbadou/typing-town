@@ -11241,7 +11241,11 @@
         const costRowHtml = isLocked
           ? `<span class="plaza-ed-rent">🔒 未解鎖</span>`
           : renderDistMatChips(b.costMaterials || b.buildCost, matDefs, inv, snap.isAdmin, true, true);
-        return `<div role="group" class="plaza-ed-add-btn plaza-ed-dist-card${isArmed ? " is-armed" : ""}${isLocked ? " is-locked" : ""}${capped ? " is-owned-cap" : ""}" data-dist-bld="${escHtml(b.id)}" data-tt-tip="${escHtml(bpTipId)}"${(isLocked || capped) ? ` aria-disabled="true"` : ""}><div class="plaza-ed-dist-left">${img}<button type="button" class="plaza-ed-buy-btn${canBuyNow ? " is-ready" : " is-disabled"}" data-dist-buy="${escHtml(b.id)}" aria-disabled="${canBuyNow ? "false" : "true"}" title="${canBuyNow ? `在已選空地建造「${escHtml(b.name)}」` : (isLocked ? "尚未解鎖藍圖" : (capped ? "已達上限" : "請先點選 3D 場景中的空地"))}">${buyLabel}</button></div><div class="plaza-ed-dist-body"><span class="plaza-ed-name">${isLocked ? "🔒 " : ""}${escHtml(b.name)}</span><span class="plaza-ed-dist-stat">${escHtml(statTxt)}</span><span class="plaza-ed-cost-row">${costRowHtml}</span></div></div>`;
+        const isTargetBld = snap.targetBuildingId === b.id;
+        const targetBtnHtml = !isLocked
+          ? `<button type="button" class="plaza-ed-target-btn${isTargetBld ? " is-active" : ""}" data-dist-target-bld="${escHtml(b.id)}" title="${isTargetBld ? "取消補料目標" : "設為智慧補料目標（巡店／答題優先補這棟缺的一階原料）"}">🎯</button>`
+          : "";
+        return `<div role="group" class="plaza-ed-add-btn plaza-ed-dist-card${isArmed ? " is-armed" : ""}${isLocked ? " is-locked" : ""}${capped ? " is-owned-cap" : ""}" data-dist-bld="${escHtml(b.id)}" data-tt-tip="${escHtml(bpTipId)}"${(isLocked || capped) ? ` aria-disabled="true"` : ""}><div class="plaza-ed-dist-left">${img}<button type="button" class="plaza-ed-buy-btn${canBuyNow ? " is-ready" : " is-disabled"}" data-dist-buy="${escHtml(b.id)}" aria-disabled="${canBuyNow ? "false" : "true"}" title="${canBuyNow ? `在已選空地建造「${escHtml(b.name)}」` : (isLocked ? "尚未解鎖藍圖" : (capped ? "已達上限" : "請先點選 3D 場景中的空地"))}">${buyLabel}</button></div><div class="plaza-ed-dist-body"><span class="plaza-ed-name">${isLocked ? "🔒 " : ""}${escHtml(b.name)}${targetBtnHtml}</span><span class="plaza-ed-dist-stat">${escHtml(statTxt)}</span><span class="plaza-ed-cost-row">${costRowHtml}</span></div></div>`;
       }).join("");
       syncDistrictGuides();
     };
@@ -11580,9 +11584,13 @@
           if (!fitOk) {
             msg = `🚫 ${chk?.violations?.[0]?.message || `無法於此放置 ${sz}×${sz} 建築`}`;
           } else {
+            const rpTxt = Array.isArray(chk?.ruleProgress) && chk.ruleProgress.length
+              ? `｜${chk.ruleProgress.map((rp) => `${rp.icon || ""}${rp.progress}`).join(" · ")}`
+              : "";
+            const failNote = !chk?.ok && chk?.violations?.[0]?.message ? ` — ${chk.violations[0].message}` : "";
             msg = chk?.ok
-              ? `📍 放開建造「${distBpDrag.bDef.name} (${sz}×${sz})」於 (${anc.r + 1},${anc.c + 1}) · ✅ 立即運作`
-              : `📍 放開建造「${distBpDrag.bDef.name} (${sz}×${sz})」於 (${anc.r + 1},${anc.c + 1}) · ⚠️ 條件未滿（可先建造）`;
+              ? `📍 放開建造「${distBpDrag.bDef.name} (${sz}×${sz})」於 ${fmtDistCoord(snap.district, anc.r, anc.c)} · ✅ 立即運作${rpTxt}`
+              : `📍 放開建造「${distBpDrag.bDef.name} (${sz}×${sz})」於 ${fmtDistCoord(snap.district, anc.r, anc.c)} · ⚠️ 條件未滿${rpTxt}${failNote}`;
           }
         } else {
           msg = `📍 放開建造「${distBpDrag.bDef.name} (${sz}×${sz})」於 (${anc.r + 1},${anc.c + 1})`;
@@ -11718,6 +11726,16 @@
           updateDistrictEditorBar();
           setEdFb("↺ 已還原原始週遭景物。");
           wake();
+          return;
+        }
+        const targetBtn = e.target.closest("[data-dist-target-bld]");
+        if (targetBtn) {
+          e.stopPropagation();
+          e.preventDefault();
+          const bId = targetBtn.dataset.distTargetBld;
+          opts.onDistrictSetTargetBuilding?.(activeWorldView, bId);
+          renderEditorPalette();
+          updateDistrictEditorBar();
           return;
         }
         const distBuyBtn = e.target.closest("[data-dist-buy]");
@@ -11981,20 +11999,37 @@
       distRelocateFromKey = distRelocateFromKey === distSelectedKey ? "" : distSelectedKey;
       updateDistrictEditorBar();
     });
+    let isDemolishingDist = false;
     if (edDistDemolishBtn) edDistDemolishBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
-      if (activeWorldView === "plaza" || !distSelectedKey) return;
-      const [r, c] = distSelectedKey.split(",").map(Number);
-      const res = await opts.onDistrictDemolish?.(activeWorldView, r, c);
-      if (res?.ok) {
-        distSelectedKey = "";
-        distRelocateFromKey = "";
-        setEdFeedback(res.message || "🧱 已拆除並退還 50% 原料！");
-      } else if (res?.error) {
-        setEdFeedback(res.error, true);
+      if (isDemolishingDist || activeWorldView === "plaza" || !distSelectedKey) return;
+      const targetKey = district3d?.getAnchorKeyByTile?.(distSelectedKey) || distSelectedKey;
+      const [r, c] = targetKey.split(",").map(Number);
+      if (!Number.isInteger(r) || !Number.isInteger(c)) {
+        setEdFeedback("請先點選要拆除的建築", true);
+        return;
       }
-      renderEditorPalette();
-      updateDistrictEditorBar();
+      isDemolishingDist = true;
+      edDistDemolishBtn.disabled = true;
+      try {
+        const res = await opts.onDistrictDemolish?.(activeWorldView, r, c);
+        if (res?.ok) {
+          distSelectedKey = "";
+          distRelocateFromKey = "";
+          setEdFeedback(res.message || "🧱 已拆除並退還 50% 原料！");
+        } else if (res?.error) {
+          setEdFeedback(res.error, true);
+        } else if (!res?.cancelled) {
+          setEdFeedback("尚未拆除（請確認是否按下「確定拆除」）");
+        }
+      } catch (err) {
+        setEdFeedback(err?.message || "拆除失敗，請稍後再試", true);
+      } finally {
+        isDemolishingDist = false;
+        edDistDemolishBtn.disabled = false;
+        renderEditorPalette();
+        updateDistrictEditorBar();
+      }
     });
     if (edRotateBtn) edRotateBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -12499,6 +12534,21 @@
           const armedId = distRelocateFromKey ? (snap?.dState?.placed?.[distRelocateFromKey]?.buildingId || "") : distArmedBldId;
           if (hTile && armedId && snap?.dState?.unlockedCells?.[hTile.key]) {
             district3d?.showCausalLinksFor?.(hTile.r, hTile.c, armedId);
+            if (opts.onDistrictCheckPlacement && edTypeFbEl) {
+              const chk = opts.onDistrictCheckPlacement(activeWorldView, hTile.r, hTile.c, armedId, distRelocateFromKey || "");
+              const bDef = getDistrictBldById(snap, armedId);
+              const coord = fmtDistCoord(snap.district, hTile.r, hTile.c);
+              const rpTxt = Array.isArray(chk?.ruleProgress) && chk.ruleProgress.length
+                ? `｜${chk.ruleProgress.map((rp) => `${rp.icon || ""}${rp.progress}`).join(" · ")}`
+                : "";
+              if (chk?.fitOk === false) {
+                refreshDistrictStatusBar(`🚫 ${coord} 無法放置「${bDef?.name || ""}」：${chk?.violations?.[0]?.message || ""}`, true);
+              } else if (chk?.ok) {
+                refreshDistrictStatusBar(`✅ ${coord} 可立即啟動「${bDef?.name || ""}」${rpTxt}`, false);
+              } else {
+                refreshDistrictStatusBar(`⚠️ ${coord} 放這裡會停擺${rpTxt}${chk?.violations?.[0]?.message ? `（${chk.violations[0].message}）` : ""}`, true);
+              }
+            }
           } else if (distSelectedKey) {
             const [srs, scs] = distSelectedKey.split(",");
             district3d?.showCausalLinksFor?.(parseInt(srs, 10), parseInt(scs, 10));
@@ -13055,9 +13105,16 @@
     const onEditorKeyDown = (e) => {
       if (!editMode) return;
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-      if ((e.key === "Delete" || e.key === "Backspace") && selectedPropId) {
-        e.preventDefault();
-        deleteSelectedProp();
+      if ((e.key === "Delete" || e.key === "Backspace")) {
+        if (activeWorldView !== "plaza" && distSelectedKey && edDistDemolishBtn && edDistDemolishBtn.style.display !== "none") {
+          e.preventDefault();
+          edDistDemolishBtn.click();
+          return;
+        }
+        if (selectedPropId) {
+          e.preventDefault();
+          deleteSelectedProp();
+        }
       } else if (e.key === "Escape") {
         editMode = false;
         selectedPropId = "";
@@ -20187,7 +20244,9 @@
     overlay.querySelectorAll("[data-pdw-close]").forEach((b) => b.addEventListener("click", closeModal));
     overlay.addEventListener("click", (e) => { if (e.target === overlay) closeModal(); });
 
+    let isSavingWardrobe = false;
     const executeWardrobeSave = () => {
+      if (isSavingWardrobe) return false;
       if (editMode) setEditMode(false);
       const { xpLocked, toBuy, totalCost } = getDraftPurchaseSummary();
       if (xpLocked.length > 0) {
@@ -20199,9 +20258,15 @@
           setPdwFb(`金幣不夠喔！還差 ${totalCost - liveCoins} 🪙`, true);
           return false;
         }
+        isSavingWardrobe = true;
+        if (saveBtn) saveBtn.disabled = true;
         if (typeof onPurchase === "function") {
           const res = onPurchase(toBuy, totalCost);
-          if (!res || !res.ok) return false;
+          if (!res || !res.ok) {
+            isSavingWardrobe = false;
+            if (saveBtn) saveBtn.disabled = false;
+            return false;
+          }
           liveCoins = Math.max(0, Math.floor(Number(res.coins) || 0));
           (res.ownedIds || []).forEach((id) => ownedSet.add(id));
         } else {
@@ -20210,6 +20275,9 @@
         }
         refreshHeaderSub();
         renderGrid();
+      } else {
+        isSavingWardrobe = true;
+        if (saveBtn) saveBtn.disabled = true;
       }
       if (typeof onSave === "function") onSave(buildCleanConfig());
       closeModal();

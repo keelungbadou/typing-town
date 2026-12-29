@@ -502,12 +502,12 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
           message: `${failMessage}（目前連線總和：${rounded}${fracHint}，目標：${targetSum}；${dirTip}）`,
         };
       }
-      return { ok: true, bonusMatches: Math.min(3, Math.max(1, connectedNodes)) };
+      return { ok: true, progress: `${rounded}${fracHint} / ${targetSum}`, bonusMatches: Math.min(3, Math.max(1, connectedNodes)) };
     }
 
     if (mode === "CLUSTER_GEOMETRY") {
-      // BFS 計算與本建築相連（四向）且帶目標標籤的「已開墾、運作中」連通區塊「總面積」與「周長」
-      // 例：4 格邊長 2 的方磚排成 2×2 正方形 → 面積 16、周長 16（合格）；排成 1×4 長條 → 面積 16、周長 20（超標！）
+      // BFS 計算與本建築相連（六向）且帶目標標籤的「已開墾、運作中」連通區塊「總面積」與「周長」
+      // 例：4 格邊長 2 的方磚排成緊湊六角菱形 → 面積 16、周長 28（合格）；排成 1×4 長條 → 面積 16、周長 36（超標！）
       const targetTag = rule.targetTag || "geo_tile";
       const rawSide = Number(rule.unitSide || 2);
       const unitSide = Math.max(1, Number.isFinite(rawSide) ? rawSide : 2);
@@ -573,19 +573,20 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
           : 0;
         const partialScore = Math.max(0, Math.min(0.92, areaRatio * (perimOk ? 0.9 : 0.65)));
         let geoTip = "";
-        if (area < targetArea) geoTip = `還差 ${targetArea - area} 平方單位面積`;
-        else if (rule.exactArea && area > targetArea) geoTip = `面積多了 ${area - targetArea} 平方單位，請精簡地基方磚`;
-        else if (!perimOk) geoTip = `排得太長太分散，周長 ${perimeter} 超過 ${maxPerimeter}！試試排成緊湊的正方形！`;
+        const targetCells = Math.max(1, Math.round(targetArea / (unitSide * unitSide)));
+        if (area < targetArea) geoTip = `還差 ${targetArea - area} 平方單位面積（約少 ${targetCells - cluster.length} 塊）`;
+        else if (rule.exactArea && area > targetArea) geoTip = `連成一片的方磚共 ${cluster.length} 塊（多了 ${cluster.length - targetCells} 塊），請把多餘的移開 1 格（不直接相連）或拆除！`;
+        else if (!perimOk) geoTip = `排得太長太分散，周長 ${perimeter} 超過 ${maxPerimeter}！試試排成緊湊的六角菱形！`;
         return {
           ok: false,
           ruleType: type,
           icon,
           progress: `面積 ${area}/${targetArea} · 周長 ${perimeter}≤${maxPerimeter}`,
           partialScore,
-          message: `${failMessage}（目前面積 ${area}、周長 ${perimeter}；${geoTip}）`,
+          message: `${failMessage}（目前連通 ${cluster.length} 塊・面積 ${area}・周長 ${perimeter}；${geoTip}）`,
         };
       }
-      return { ok: true, bonusMatches: 2 };
+      return { ok: true, progress: `面積 ${area}/${targetArea} · 周長 ${perimeter}≤${maxPerimeter}`, bonusMatches: 2 };
     }
 
     if (mode === "DISTRICT_SUM_MIN") {
@@ -956,11 +957,28 @@ export function previewPlacementRuleCheck(district, placedMap = {}, r, c, buildi
   simPlaced[k] = { buildingId: def.id, level: 1 };
   const simEval = evaluateDistrictGrid(district, simPlaced, unlockedCells);
   const tileRes = simEval.tileResults[k];
+  const simOcc = buildOccupancyMap(district, simPlaced);
+  const ruleProgress = (Array.isArray(def.rules) ? def.rules : []).map((rl) => {
+    const rRes = evaluateSingleRule(rl, {
+      district,
+      placedMap: simPlaced,
+      bldById,
+      r,
+      c,
+      def,
+      activeKeys: simEval.activeKeys,
+      unlockedCells,
+      occMap: simOcc,
+      footprintSize: size,
+    });
+    return rRes?.progress ? { ok: Boolean(rRes.ok), icon: rl.icon || "📐", progress: rRes.progress } : null;
+  }).filter(Boolean);
   return {
     ok: Boolean(tileRes?.active),
     fitOk: true,
     size,
     violations: tileRes?.violations || [],
+    ruleProgress,
     tileRes,
   };
 }

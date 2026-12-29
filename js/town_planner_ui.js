@@ -172,6 +172,39 @@ export function isTownPlannerOpen() {
   return Boolean(m && !m.classList.contains("hidden"));
 }
 
+let _taxRefreshTimer = 0;
+
+function buildManualTaxBtnHtml(p) {
+  const taxSt = getManualTaxStatus(p);
+  if (!(taxSt.coins > 0)) return "";
+  return taxSt.ready
+    ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-collect-tax="1" style="white-space:nowrap;">💰 主動收稅 +${taxSt.coins}</button>`
+    : `<button type="button" class="tt-pill tt-btn tt-btn-sm" disabled style="opacity:0.65;white-space:nowrap;">⏳ ${taxSt.leftMin} 分後可收稅</button>`;
+}
+
+function stopTaxRefreshTimer() {
+  if (_taxRefreshTimer) {
+    clearInterval(_taxRefreshTimer);
+    _taxRefreshTimer = 0;
+  }
+}
+
+function startTaxRefreshTimer() {
+  stopTaxRefreshTimer();
+  _taxRefreshTimer = setInterval(() => {
+    const modal = document.getElementById("townPlannerModal");
+    if (!modal || modal.classList.contains("hidden")) {
+      stopTaxRefreshTimer();
+      return;
+    }
+    const slot = modal.querySelector("[data-tp-tax-slot]");
+    const p = _ctx?.getProfile?.();
+    if (!slot || !p) return;
+    const html = buildManualTaxBtnHtml(p);
+    if (slot.innerHTML !== html) slot.innerHTML = html;
+  }, 10000);
+}
+
 export function openTownPlannerModal(tab = "", { selectCellKey = "", viewPlaza = false } = {}) {
   const p = _ctx?.getProfile?.();
   if (!p) return;
@@ -185,6 +218,7 @@ export function openTownPlannerModal(tab = "", { selectCellKey = "", viewPlaza =
   modal.classList.remove("hidden");
   _ctx?.onOpen?.();
   renderTownPlanner({ forceCellKey: selectCellKey });
+  startTaxRefreshTimer();
 }
 
 export function closeTownPlannerModal() {
@@ -193,6 +227,7 @@ export function closeTownPlannerModal() {
   hideRichTooltip();
   stopRetentionTimers();
   stopArenaTransientState();
+  stopTaxRefreshTimer();
   _ctx?.onBeforeClose?.();
   modal.classList.add("hidden");
   _ctx?.onClose?.();
@@ -931,12 +966,7 @@ function renderOverviewTab(p, te, district, dState, evalRes) {
     `;
   }).join("");
 
-  const taxSt = getManualTaxStatus(p);
-  const taxBtnHtml = taxSt.coins > 0
-    ? (taxSt.ready
-        ? `<button type="button" class="tt-btn-primary tt-btn-sm" data-tp-collect-tax="1" style="margin-left:auto;white-space:nowrap;">💰 主動收稅 +${taxSt.coins}</button>`
-        : `<button type="button" class="tt-pill tt-btn tt-btn-sm" disabled style="margin-left:auto;opacity:0.65;white-space:nowrap;">⏳ ${taxSt.leftMin} 分後可收稅</button>`)
-    : "";
+  const taxBtnHtml = `<span data-tp-tax-slot="1" style="margin-left:auto;">${buildManualTaxBtnHtml(p)}</span>`;
 
   return `
     <div class="tt-ov-grid">

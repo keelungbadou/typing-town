@@ -12560,3 +12560,31 @@ body.zhuyin-on .tt-exam-typing-target.is-en-typing {
   background: rgba(255, 228, 163, 0.2);
   border-color: #ffe4a3;
 }
+.plaza-ed-target-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 5px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid rgba(146, 122, 86, 0.35);
+  border-radius: 50%;
+  background: rgba(255, 252, 245, 0.9);
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.55;
+  vertical-align: middle;
+  transition: opacity 0.14s ease, transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+.plaza-ed-target-btn:hover {
+  opacity: 0.95;
+  transform: scale(1.08);
+}
+.plaza-ed-target-btn.is-active {
+  opacity: 1;
+  background: #fff2c2;
+  border-color: #d9822b;
+  box-shadow: 0 0 0 2px rgba(217, 130, 43, 0.22);
+}

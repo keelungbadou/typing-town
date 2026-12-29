@@ -990,7 +990,53 @@ export function demolishDistrictBuilding(p, r, c) {
   const evalRes = evaluateDistrictGrid(district, dState.placed, dState.unlockedCells);
   const rewards = syncActiveBuildingMilestones(p, te, district, dState, evalRes);
   const newTitles = syncUnlockedTitles(p);
-  return { ok: true, def, refunded, evalRes, rewards, newTitles };
+  const refundMsg = refunded.length ? `，退還 ${refunded.join("、")}` : "";
+  const feeNote = !isAdmin && DEMOLISH_FEE_COINS > 0 ? `（拆除費 🪙${DEMOLISH_FEE_COINS}）` : "";
+  return {
+    ok: true,
+    def,
+    refunded,
+    evalRes,
+    rewards,
+    newTitles,
+    message: `🧱 已拆除「${def?.name || "建築"}」${refundMsg}${feeNote}！`,
+  };
+}
+
+export function setTargetDistrictBuilding(p, districtId, buildingId = "") {
+  const te = ensureTownEngineDefaults(p);
+  if (!te || !districtId) return "";
+  if (!te.targetBuildings || typeof te.targetBuildings !== "object") te.targetBuildings = {};
+  const next = String(buildingId || "").trim();
+  if (!next || te.targetBuildings[districtId] === next) {
+    delete te.targetBuildings[districtId];
+    return "";
+  }
+  te.targetBuildings[districtId] = next;
+  return next;
+}
+
+export function pickSmartTier1Material(p, district) {
+  const te = ensureTownEngineDefaults(p);
+  const t1 = (district?.materials || []).filter((m) => Number(m.tier) === 1);
+  if (!te || !t1.length) return { mat: null, targetName: "" };
+  const targetId = te.targetBuildings?.[district?.districtId] || "";
+  if (targetId) {
+    const bDef = (district?.buildings || []).find((b) => b.id === targetId);
+    const costs = bDef?.costMaterials || bDef?.buildCost || {};
+    const missing = t1.filter((m) => {
+      const need = Number(costs[m.id] || 0);
+      return need > 0 && Math.max(0, Number(te.materials?.[m.id] || 0)) < need;
+    });
+    if (missing.length) {
+      missing.sort((a, b) => (Number(costs[b.id] || 0) - Number(te.materials?.[b.id] || 0)) - (Number(costs[a.id] || 0) - Number(te.materials?.[a.id] || 0)));
+      return { mat: missing[0], targetName: bDef?.name || "" };
+    }
+  }
+  let minAmt = Infinity;
+  t1.forEach((m) => { minAmt = Math.min(minAmt, Math.max(0, Number(te.materials?.[m.id] || 0))); });
+  const lowPool = t1.filter((m) => Math.max(0, Number(te.materials?.[m.id] || 0)) === minAmt);
+  return { mat: lowPool[Math.floor(Math.random() * lowPool.length)], targetName: "" };
 }
 
 export const CUSTOM_ROAD_COST = 10;
@@ -1707,16 +1753,11 @@ export function claimArenaQuizReward(p) {
   }
   let matGranted = null;
   if (isAdmin || te.dailyEvents.arenaMatClaimed < ARENA_DAILY_MAT_CAP) {
-    const t1 = (district?.materials || []).filter((m) => Number(m.tier) === 1);
-    if (t1.length) {
-      // 智慧防卡料：優先補背包庫存最少的一階原料
-      let minAmt = Infinity;
-      t1.forEach((m) => { minAmt = Math.min(minAmt, Math.max(0, Number(te.materials[m.id] || 0))); });
-      const lowPool = t1.filter((m) => Math.max(0, Number(te.materials[m.id] || 0)) === minAmt);
-      const m = lowPool[Math.floor(Math.random() * lowPool.length)];
+    const { mat: m, targetName } = pickSmartTier1Material(p, district);
+    if (m) {
       te.materials[m.id] = (te.materials[m.id] || 0) + 1;
       if (!isAdmin) te.dailyEvents.arenaMatClaimed += 1;
-      matGranted = { id: m.id, name: m.name, sprite: m.sprite, amount: 1 };
+      matGranted = { id: m.id, name: m.name, sprite: m.sprite, amount: 1, targetName };
     }
   }
   const newTitles = syncUnlockedTitles(p);
