@@ -12239,11 +12239,26 @@
     distHoverTip.setAttribute("role", "tooltip");
     if (stageEl) stageEl.appendChild(distHoverTip);
     let lastDistTipKey = "";
+    let distTipTimer = null;
+    let distTipPendingKey = "";
     const hideDistrictHoverTip = () => {
+      if (distTipTimer) { clearTimeout(distTipTimer); distTipTimer = null; }
+      distTipPendingKey = "";
       if (!distHoverTip.classList.contains("hidden")) {
         distHoverTip.classList.add("hidden");
       }
       lastDistTipKey = "";
+    };
+    const positionDistrictHoverTip = (clientX, clientY) => {
+      const sRect = stageEl.getBoundingClientRect();
+      const tW = distHoverTip.offsetWidth || 210;
+      const tH = distHoverTip.offsetHeight || 86;
+      let lx = clientX - sRect.left + 16;
+      let ly = clientY - sRect.top + 14;
+      if (lx + tW + 12 > sRect.width) lx = Math.max(8, clientX - sRect.left - tW - 14);
+      if (ly + tH + 12 > sRect.height) ly = Math.max(8, clientY - sRect.top - tH - 12);
+      distHoverTip.style.left = `${Math.round(lx)}px`;
+      distHoverTip.style.top = `${Math.round(ly)}px`;
     };
     const updateDistrictHoverTip = (tile, clientX, clientY) => {
       if (!tile || activeWorldView === "plaza" || opts.isPaused?.() || dragMode) {
@@ -12261,53 +12276,59 @@
       const placed = dState.placed?.[tile.key] || null;
       const tr = snap.evalRes?.tileResults?.[tile.key] || null;
       const contentKey = `${dist.districtId}:${tile.key}:${isUnl ? 1 : 0}:${placed?.buildingId || ""}:${tr?.active ? 1 : 0}:${tr?.level || 0}`;
-      if (contentKey !== lastDistTipKey) {
-        lastDistTipKey = contentKey;
-        const coordTxt = fmtDistCoord(dist, tile.r, tile.c);
-        if (!isUnl) {
-          distHoverTip.className = "plaza-dist-hover-tip is-fog";
-          distHoverTip.innerHTML = `<div class="pdht-head"><span>🌫️ <b>神祕迷霧地塊</b></span><span class="pdht-coord">${escHtml(coordTxt)}</span></div>
-            <div class="pdht-badge">尚未開墾</div>
-            <div class="pdht-desc">點「🏗️ 建設 → 開墾迷霧」即可揭曉地形並擴建城鎮！</div>`;
-        } else {
-          const tKey = dist.terrainMap?.[tile.r]?.[tile.c] || "plain";
-          const tMeta = dist.terrainMeta?.[tKey] || { name: "肥沃平地", icon: "🌿", desc: "可建造地塊" };
-          const bonusMap = {
-            mineral: { txt: "💎 稅收 +25%", cls: "is-mineral" },
-            coast: { txt: "🏖️ 繁榮度 +20%", cls: "is-coast" },
-            highland: { txt: dist.subject === "science" ? "⛰️ 風電最佳選址" : "⛰️ 稀有高地加成", cls: "is-highland" },
-            river: { txt: "🌊 提供水源／水力（不可蓋樓）", cls: "is-river" },
-            plain: { txt: "✨ 一般可建空地", cls: "is-plain" },
-          };
-          const bonus = bonusMap[tKey] || bonusMap.plain;
-          let bldHtml = "";
-          if (placed?.buildingId) {
-            const bDef = getDistrictBldById(snap, placed.buildingId);
-            if (bDef) {
-              const lv = Math.max(1, Number(tr?.level || placed.level || 1));
-              const stHtml = tr?.active
-                ? `<em class="is-ok">🟢 +${tr.tileCoins}🪙/回</em>`
-                : `<em class="is-warn">⚠️ 停擺中</em>`;
-              bldHtml = `<div class="pdht-bld"><span><b>${escHtml(bDef.name)}</b> ★Lv.${lv}</span>${stHtml}</div>`;
-            }
-          }
-          distHoverTip.className = `plaza-dist-hover-tip is-terr-${escHtml(tKey)}`;
-          distHoverTip.innerHTML = `<div class="pdht-head"><span>${escHtml(tMeta.icon || "🌿")} <b>${escHtml(tMeta.name)}</b></span><span class="pdht-coord">${escHtml(coordTxt)}</span></div>
-            <div class="pdht-badge ${bonus.cls}">${bonus.txt}</div>
-            ${tMeta.desc ? `<div class="pdht-desc">${escHtml(tMeta.desc)}</div>` : ""}
-            ${bldHtml}`;
-        }
+
+      // 已經顯示同格內容時只平滑更新位置
+      if (contentKey === lastDistTipKey && !distHoverTip.classList.contains("hidden")) {
+        positionDistrictHoverTip(clientX, clientY);
+        return;
       }
-      distHoverTip.classList.remove("hidden");
-      const sRect = stageEl.getBoundingClientRect();
-      const tW = distHoverTip.offsetWidth || 210;
-      const tH = distHoverTip.offsetHeight || 86;
-      let lx = clientX - sRect.left + 16;
-      let ly = clientY - sRect.top + 14;
-      if (lx + tW + 12 > sRect.width) lx = Math.max(8, clientX - sRect.left - tW - 14);
-      if (ly + tH + 12 > sRect.height) ly = Math.max(8, clientY - sRect.top - tH - 12);
-      distHoverTip.style.left = `${Math.round(lx)}px`;
-      distHoverTip.style.top = `${Math.round(ly)}px`;
+      // 滑到新格子時啟動 420ms 懸停延遲，快速掃過不干擾！
+      if (contentKey !== distTipPendingKey) {
+        if (distTipTimer) { clearTimeout(distTipTimer); distTipTimer = null; }
+        distHoverTip.classList.add("hidden");
+        distTipPendingKey = contentKey;
+        distTipTimer = setTimeout(() => {
+          distTipTimer = null;
+          if (distTipPendingKey !== contentKey) return;
+          lastDistTipKey = contentKey;
+          const coordTxt = fmtDistCoord(dist, tile.r, tile.c);
+          if (!isUnl) {
+            distHoverTip.className = "plaza-dist-hover-tip is-fog";
+            distHoverTip.innerHTML = `<div class="pdht-head"><span>🌫️ <b>神祕迷霧地塊</b></span><span class="pdht-coord">${escHtml(coordTxt)}</span></div>
+              <div class="pdht-badge">尚未開墾</div>
+              <div class="pdht-desc">點「🏗️ 建設 → 開墾迷霧」即可揭曉地形並擴建城鎮！</div>`;
+          } else {
+            const tKey = dist.terrainMap?.[tile.r]?.[tile.c] || "plain";
+            const tMeta = dist.terrainMeta?.[tKey] || { name: "肥沃平地", icon: "🌿", desc: "可建造地塊" };
+            const bonusMap = {
+              mineral: { txt: "💎 稅收 +25%", cls: "is-mineral" },
+              coast: { txt: "🏖️ 繁榮度 +20%", cls: "is-coast" },
+              highland: { txt: dist.subject === "science" ? "⛰️ 風電最佳選址" : "⛰️ 稀有高地加成", cls: "is-highland" },
+              river: { txt: "🌊 提供水源／水力（不可蓋樓）", cls: "is-river" },
+              plain: { txt: "✨ 一般可建空地", cls: "is-plain" },
+            };
+            const bonus = bonusMap[tKey] || bonusMap.plain;
+            let bldHtml = "";
+            if (placed?.buildingId) {
+              const bDef = getDistrictBldById(snap, placed.buildingId);
+              if (bDef) {
+                const lv = Math.max(1, Number(tr?.level || placed.level || 1));
+                const stHtml = tr?.active
+                  ? `<em class="is-ok">🟢 +${tr.tileCoins}🪙/回</em>`
+                  : `<em class="is-warn">⚠️ 停擺中</em>`;
+                bldHtml = `<div class="pdht-bld"><span><b>${escHtml(bDef.name)}</b> ★Lv.${lv}</span>${stHtml}</div>`;
+              }
+            }
+            distHoverTip.className = `plaza-dist-hover-tip is-terr-${escHtml(tKey)}`;
+            distHoverTip.innerHTML = `<div class="pdht-head"><span>${escHtml(tMeta.icon || "🌿")} <b>${escHtml(tMeta.name)}</b></span><span class="pdht-coord">${escHtml(coordTxt)}</span></div>
+              <div class="pdht-badge ${bonus.cls}">${bonus.txt}</div>
+              ${tMeta.desc ? `<div class="pdht-desc">${escHtml(tMeta.desc)}</div>` : ""}
+              ${bldHtml}`;
+          }
+          distHoverTip.classList.remove("hidden");
+          positionDistrictHoverTip(clientX, clientY);
+        }, 420);
+      }
     };
     const onStageMouseLeave = () => {
       district3d?.setHoverWorldPoint?.(null);

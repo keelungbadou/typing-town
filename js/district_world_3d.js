@@ -1722,7 +1722,67 @@
         addSegWithSkip(0, -64, 0, -edgeZ, 3.6, isNearRiver);
         addSegWithSkip(0, edgeZ, 0, 108, 3.8, isNearRiver);
       }
-      // 保留四條聯外進出大道（左右進出＋北邊橋／南邊入口），城內道路交由學生在「🛤️ 鋪路」模式自由繪製！
+      // 保留四條聯外進出大道（左右進出＋北邊橋／南邊入口）；城內分區與外圍環城道路預設對管理員／教師完整呈現，學生則在「🛤️ 鋪路」模式自由繪製！
+      const adminRoadGrp = new THREE.Group();
+      adminRoadGrp.name = `districtAdminRoads_${districtId}`;
+      const addRoundCap = (cx, cz, rad, yOff = 0.022, rOrd = 4) => {
+        const tex = hubTex.clone();
+        tex.needsUpdate = true;
+        tex.repeat.set(Math.max(0.4, (rad * 2) / 5.2), Math.max(0.4, (rad * 2) / 4.2));
+        const mat = new THREE.MeshLambertMaterial({
+          map: tex,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        });
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(rad, 16), mat);
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.set(cx, yOff, cz);
+        disc.receiveShadow = true;
+        disc.renderOrder = rOrd;
+        adminRoadGrp.add(disc);
+      };
+      const addAdminStrip = (ax, az, bx, bz, w, yOff = 0.020, rOrd = 2) => {
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 0.8) return;
+        const tex = baseTex.clone();
+        tex.needsUpdate = true;
+        tex.repeat.set(Math.max(0.5, len / Math.max(4.5, w * 1.45)), 1);
+        const mat = new THREE.MeshLambertMaterial({
+          map: tex,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, w), mat);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.rotation.z = -Math.atan2(bz - az, bx - ax);
+        mesh.position.set((ax + bx) * 0.5, yOff, (az + bz) * 0.5);
+        mesh.receiveShadow = true;
+        mesh.renderOrder = rOrd;
+        adminRoadGrp.add(mesh);
+      };
+      const divW = 2.85;
+      getHexDividerPolylines().forEach((pts) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, az] = pts[i];
+          const [bx, bz] = pts[i + 1];
+          addAdminStrip(ax, az, bx, bz, divW, 0.020, 2);
+          addRoundCap(ax, az, divW * 0.50, 0.022, 4);
+        }
+        const [lx, lz] = pts[pts.length - 1];
+        addRoundCap(lx, lz, divW * 0.50, 0.022, 4);
+      });
+      const outerW = 2.65;
+      const outerRing = getHexOuterRingPolyline();
+      for (let i = 0; i < outerRing.length - 1; i++) {
+        const [ax, az] = outerRing[i];
+        const [bx, bz] = outerRing[i + 1];
+        addAdminStrip(ax, az, bx, bz, outerW, 0.018, 1);
+        addRoundCap(ax, az, outerW * 0.50, 0.021, 3);
+      }
+      adminRoadGrp.userData.isAdminShowcaseRoads = true;
+      roadGrp.add(adminRoadGrp);
       return roadGrp;
     };
 
@@ -2381,8 +2441,13 @@
       const bldById = {};
       (dist.buildings || []).forEach((b) => { if (b?.id) bldById[b.id] = b; });
 
-      // 1) 確保本分鎮主谷底盤與 3D 環景已掛載顯示
+      // 1) 確保本分鎮主谷底盤與 3D 環景已掛載顯示，並依身分切換是否呈現管理員示範道路網
       ensureDistrictBackdrop(did);
+      const vRec = valleyCache.get(did);
+      if (vRec?.roads) {
+        const adminRd = vRec.roads.children.find((ch) => ch?.userData?.isAdminShowcaseRoads);
+        if (adminRd) adminRd.visible = Boolean(snapshot.isAdmin);
+      }
 
       // 2) 快取命中判定：其他分鎮切換回來時只要快照未變動，0ms 直接切換可見性，免重建數十棟 3D 紙雕！
       const sig = computeSnapshotSig(snapshot);
@@ -2560,25 +2625,25 @@
               level: lv,
             };
             distGroup.add(bGrp);
-            // 三階奇觀三個六角格多出的三個外角空位：各放一組截然不同的手繪紙雕微景（蜂箱花圃／小鹿蘑菇／長凳吊燈／花車路標／水池咖啡桌／小貓小兔…，不再清一色放樹！）
+            // 三階奇觀三個六角格多出的三個外角空位：留白構圖（每角精選 3 件、寬鬆三角間距不擁擠！）
             if ((def.tier || 1) >= 3 && sz >= 2 && plazaKit?.makeTree && plazaKit?.makeProp) {
               const sStyle = getTheme(did)?.sceneryStyle || "forest";
               const POCKET_RECIPES = sStyle === "geometry"
                 ? [
-                    { props: [["miniPond", 0, 0, 0.54], ["rock", -1.15, 0.52, 0.72], ["flowerA", 1.05, 0.42, 0.85], ["lamp", 0.92, -0.78, 0.76]] },
-                    { props: [["table", 0, 0.1, 0.82], ["bench", -0.82, -0.58, 0.62], ["planter", 0.98, 0.35, 0.76], ["sunflower", -0.95, 0.58, 0.84]] },
-                    { tree: ["ginkgo", 0.52], props: [["signpost", -0.98, 0.36, 0.78], ["bushB", 0.88, 0.46, 0.72], ["rabbit", 0.45, -0.78, 0.85], ["hangLantern", -0.68, -0.72, 0.74]] },
+                    { props: [["miniPond", 0.0, 0.0, 0.52], ["rock", -1.75, 0.55, 0.68], ["lamp", 1.65, -0.75, 0.72]] },
+                    { props: [["table", 0.1, 0.0, 0.80], ["planter", -1.55, 0.45, 0.74], ["sunflower", 1.45, -0.45, 0.78]] },
+                    { tree: ["ginkgo", 0.52, -0.75, -0.45], props: [["signpost", 1.42, -0.35, 0.72], ["rabbit", 0.65, 1.05, 0.78]] },
                   ]
                 : (sStyle === "harbor"
                   ? [
-                      { props: [["table", 0, 0, 0.84], ["planter", -1.05, 0.42, 0.78], ["lamp", 0.92, -0.52, 0.78], ["cat", 0.58, 0.68, 0.86]] },
-                      { props: [["cart", 0, 0, 0.62], ["crate", -0.98, 0.44, 0.74], ["flowerB", 0.96, 0.42, 0.82], ["signpost", -0.78, -0.64, 0.76]] },
-                      { tree: ["sakura", 0.52], props: [["bench", -0.96, 0.48, 0.62], ["flowerA", 0.92, 0.42, 0.84], ["dog", 0.58, -0.68, 0.82]] },
+                      { props: [["table", 0.0, 0.0, 0.82], ["lamp", -1.55, -0.55, 0.72], ["cat", 1.45, 0.65, 0.80]] },
+                      { props: [["cart", 0.15, 0.0, 0.58], ["crate", -1.55, 0.55, 0.70], ["signpost", 1.48, -0.55, 0.72]] },
+                      { tree: ["sakura", 0.52, -0.85, -0.45], props: [["bench", 1.15, 0.45, 0.58], ["flowerA", -0.15, 1.25, 0.78]] },
                     ]
                   : [
-                      { props: [["beehive", -0.25, -0.1, 0.82], ["sunflower", 0.78, 0.32, 0.92], ["fence", -0.88, 0.55, 0.64], ["flowerA", 0.12, 0.82, 0.88]] },
-                      { tree: ["pine", 0.50], props: [["deer", 0.85, 0.35, 0.82], ["mushroom", -0.86, 0.48, 0.88], ["berry", -0.55, -0.72, 0.76], ["rock", 0.52, -0.68, 0.74]] },
-                      { props: [["bench", 0, 0.08, 0.66], ["hangLantern", -0.95, -0.35, 0.76], ["planter", 0.92, 0.42, 0.76], ["flowerB", -0.65, 0.68, 0.84], ["rabbit", 0.55, -0.66, 0.86]] },
+                      { props: [["sunflower", -1.15, -0.15, 0.84], ["beehive", 1.25, -0.35, 0.76], ["fence", 0.15, 1.15, 0.60]] },
+                      { tree: ["pine", 0.50, -0.85, -0.45], props: [["deer", 1.35, 0.35, 0.76], ["rock", 0.15, 1.25, 0.68]] },
+                      { props: [["bench", 0.05, 0.10, 0.62], ["hangLantern", -1.55, -0.35, 0.72], ["rabbit", 1.35, 0.75, 0.80]] },
                     ]);
               const cells3 = getHexFootprintCells(r, c, sz);
               cells3.forEach((fc, ci) => {
@@ -2587,13 +2652,14 @@
                 const dz = fp.z - bPos.z;
                 const rec = POCKET_RECIPES[ci % POCKET_RECIPES.length];
                 const gPocket = new THREE.Group();
-                gPocket.position.set(bPos.x + dx * 1.44, 0, bPos.z + dz * 1.44);
+                gPocket.position.set(bPos.x + dx * 1.42, 0, bPos.z + dz * 1.42);
                 const seedBase = 1700 + r * 37 + c * 19 + ci * 11;
                 if (rec.tree) {
                   const treeObj = plazaKit.makeTree(rec.tree[0], seedBase);
                   if (treeObj) {
+                    treeObj.position.set(rec.tree[2] || 0, 0, rec.tree[3] || 0);
                     treeObj.scale.setScalar(rec.tree[1]);
-                    treeObj.rotation.y = (ci % 2 ? -0.22 : 0.22);
+                    treeObj.rotation.y = (ci % 2 ? -0.18 : 0.18);
                     gPocket.add(treeObj);
                   }
                 }
@@ -2602,10 +2668,9 @@
                   if (!pObj) return;
                   pObj.position.set(px0, 0, pz0);
                   pObj.scale.setScalar(ps);
-                  pObj.rotation.y = (pi % 2 ? -0.18 : 0.22);
+                  pObj.rotation.y = (pi % 2 ? -0.12 : 0.12);
                   gPocket.add(pObj);
                 });
-                gPocket.rotation.y = ci * 0.55 - 0.25;
                 distGroup.add(gPocket);
               });
             }
