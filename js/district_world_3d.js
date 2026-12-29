@@ -2244,6 +2244,7 @@
         bGrp.add(plinth, pillar, cap);
       }
       content.scale.setScalar(2.02);
+      content.rotation.y = Math.PI / 4;
       content.position.y = totalH;
     };
 
