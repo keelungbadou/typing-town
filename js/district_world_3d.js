@@ -1215,6 +1215,60 @@
         cNear, -60, false, 1733
       );
       group.add(m1, m2, m3);
+
+      // 補齊天空氛圍：溫暖紙雕太陽＋漂浮白雲＋展翅紙雕小鳥（直接沿用主小鎮共享 GPU 材質，零額外貼圖！）
+      const skySunGrp = new THREE.Group();
+      const sunDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(4.6, 24),
+        new THREE.MeshBasicMaterial({ color: theme.sceneryStyle === "harbor" ? "#ffe99e" : "#ffe17d" })
+      );
+      const sunHalo = new THREE.Mesh(
+        new THREE.RingGeometry(5.1, 7.2, 24),
+        new THREE.MeshBasicMaterial({ color: "#fff3c4", transparent: true, opacity: 0.52, side: THREE.DoubleSide })
+      );
+      skySunGrp.add(sunDisc, sunHalo);
+      skySunGrp.position.set(theme.sceneryStyle === "geometry" ? -56 : 58, 34, -108);
+      group.add(skySunGrp);
+      animated.push({ obj: sunHalo, kind: "sunHalo", baseY: 34, baseX: 0, phase: 0 });
+
+      if (plazaKit?.makeCloud) {
+        const cloudDefs = [
+          [-92, 30, -82, 2.0, 0.72],
+          [-38, 34, -86, 1.8, 0.58],
+          [16, 31, -80, 2.1, 0.66],
+          [68, 35, -88, 1.9, 0.54],
+          [108, 29, -84, 1.75, 0.62],
+        ];
+        cloudDefs.forEach(([cx, cy, cz, sc, spd], ci) => {
+          const cm = plazaKit.makeCloud();
+          if (!cm) return;
+          cm.position.set(cx, cy, cz);
+          cm.scale.setScalar(sc);
+          cm.castShadow = false;
+          group.add(cm);
+          animated.push({ obj: cm, kind: "cloud", baseX: cx, baseY: cy, baseZ: cz, spd, phase: ci * 1.45 });
+        });
+      }
+
+      if (plazaKit?.makeBird) {
+        for (let bi = 0; bi < 4; bi++) {
+          const bg = plazaKit.makeBird();
+          if (!bg) continue;
+          bg.scale.setScalar(1.15 + (bi % 2) * 0.22);
+          group.add(bg);
+          animated.push({
+            obj: bg,
+            kind: "bird",
+            wL: bg.userData?.wL || null,
+            wR: bg.userData?.wR || null,
+            radX: 38 + bi * 11,
+            radZ: 18 + bi * 5,
+            baseY: 20 + (bi % 3) * 3.5,
+            spd: 0.22 + bi * 0.04,
+            phase: bi * 1.6,
+          });
+        }
+      }
     }
 
     if (plazaKit?.makeTree && plazaKit?.makeProp) {
@@ -1575,6 +1629,25 @@
         } else if (a.kind === "duck") {
           a.obj.position.x = a.baseX + Math.sin(elapsed * 0.6 + a.phase) * 1.4;
           a.obj.position.y = a.baseY + Math.sin(elapsed * 2.4 + a.phase) * 0.05;
+        } else if (a.kind === "cloud") {
+          const span = 260;
+          const nx = ((a.baseX + elapsed * a.spd + span / 2) % span) - span / 2;
+          a.obj.position.x = nx;
+          a.obj.position.y = a.baseY + Math.sin(elapsed * 0.55 + a.phase) * 0.7;
+        } else if (a.kind === "sunHalo") {
+          const hs = 1 + Math.sin(elapsed * 1.1) * 0.05;
+          a.obj.scale.set(hs, hs, 1);
+        } else if (a.kind === "bird") {
+          const ang = elapsed * a.spd + a.phase;
+          const bx = Math.cos(ang) * a.radX;
+          const bz = Math.sin(ang) * a.radZ - 26;
+          const dx = -Math.sin(ang) * a.radX;
+          const dz = Math.cos(ang) * a.radZ;
+          a.obj.position.set(bx, a.baseY + Math.sin(elapsed * 1.8 + a.phase) * 0.85, bz);
+          a.obj.rotation.y = Math.atan2(dx, dz);
+          const flap = Math.sin(elapsed * 7.2 + a.phase) * 0.42;
+          if (a.wL) a.wL.rotation.z = flap;
+          if (a.wR) a.wR.rotation.z = -flap;
         }
       }
     };

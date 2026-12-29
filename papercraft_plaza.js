@@ -8859,6 +8859,26 @@
       unregisterSubtree,
       makeMountain: buildDistrictMountain,
       makeBridge: buildDistrictBridge,
+      makeCloud: () => P3.makeCard(cloudPiece[0], { paper, thickness: 0.12, materials: cloudMat }),
+      makeBird: () => {
+        const bg = new THREE.Group();
+        const bodyM = P3.makeCard(birdBodyPiece[0], { paper, thickness: 0.05, materials: birdBodyMat });
+        bodyM.rotation.y = -Math.PI / 2;
+        bodyM.castShadow = false;
+        const wL = P3.makeCard(birdWingPiece[0], { paper, thickness: 0.04, materials: birdWingMat });
+        wL.rotation.x = Math.PI / 2;
+        wL.scale.set(-1, 1, 1);
+        wL.position.set(0, 0.16, 0.06);
+        wL.castShadow = false;
+        const wR = P3.makeCard(birdWingPiece[0], { paper, thickness: 0.04, materials: birdWingMat });
+        wR.rotation.x = Math.PI / 2;
+        wR.position.set(0, 0.16, 0.06);
+        wR.castShadow = false;
+        bg.add(bodyM, wL, wR);
+        bg.userData.wL = wL;
+        bg.userData.wR = wR;
+        return bg;
+      },
       makeTree: (kind, seed = 750) => {
         if (kind === "pine") return registerSharedCard(P3.crossCard(pinePts, { paper, materials: matPine, seed }));
         if (kind === "sakura") return registerSharedCard(P3.crossCard(broadPts, { paper, materials: matSakura, seed }));
@@ -12164,22 +12184,30 @@
       if (performance.now() - lastTouchInteractionMs < 500) return;
       if (e.button === 1) { e.preventDefault(); dragMode = "pan"; dragMoved = false; lastPx = e.clientX; lastPy = e.clientY; stageEl.classList.add("is-panning"); return; }
       if (e.target.closest(".plaza-top-actions, .plaza-hud-bar, .plaza-editor-dock")) return;
-      if (editMode && activeWorldView !== "plaza" && distEdTab === "scenery" && e.button === 0) {
+      if (editMode && activeWorldView !== "plaza" && distEdTab !== "road" && e.button === 0) {
         const rect = canvas.getBoundingClientRect();
         pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointerNdc, camera);
-        const sid = district3d?.pickSceneryAtRay?.(raycaster, { onlyPersonal: !isPlazaAdmin }) || "";
-        if (sid) {
-          distSelectedScId = sid;
-          distDraggingScId = sid;
-          district3d?.selectSceneryById?.(sid);
-          updateDistrictEditorBar();
-          dragMode = "move_dist_sc";
-          dragMoved = false;
-          lastPx = e.clientX; lastPy = e.clientY;
-          stageEl.classList.add("is-dragging");
-          return;
+        const gHitForSc = raycastGround(e.clientX, e.clientY);
+        const onHexTile = Boolean(distEdTab !== "scenery" && district3d?.pickTileFromWorldPoint?.(gHitForSc));
+        if (!onHexTile) {
+          const sid = district3d?.pickSceneryAtRay?.(raycaster, { onlyPersonal: !isPlazaAdmin }) || "";
+          if (sid) {
+            if (distEdTab !== "scenery") {
+              distEdTab = "scenery";
+              renderEditorPalette();
+            }
+            distSelectedScId = sid;
+            distDraggingScId = sid;
+            district3d?.selectSceneryById?.(sid);
+            updateDistrictEditorBar();
+            dragMode = "move_dist_sc";
+            dragMoved = false;
+            lastPx = e.clientX; lastPy = e.clientY;
+            stageEl.classList.add("is-dragging");
+            return;
+          }
         }
       }
       if (editMode && activeWorldView !== "plaza" && e.button === 0 && distSelectedKey) {
@@ -12586,21 +12614,29 @@
     const onTouchStart = (e) => {
       lastTouchInteractionMs = performance.now();
       if (e.target.closest(".plaza-top-actions, .plaza-hud-bar, .plaza-editor-dock")) return;
-      if (e.touches.length === 1 && editMode && activeWorldView !== "plaza" && distEdTab === "scenery") {
+      if (e.touches.length === 1 && editMode && activeWorldView !== "plaza" && distEdTab !== "road") {
         const t = e.touches[0];
         const rect = canvas.getBoundingClientRect();
         pointerNdc.x = ((t.clientX - rect.left) / rect.width) * 2 - 1;
         pointerNdc.y = -((t.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointerNdc, camera);
-        const sid = district3d?.pickSceneryAtRay?.(raycaster, { onlyPersonal: !isPlazaAdmin }) || "";
-        if (sid) {
-          distSelectedScId = sid;
-          distDraggingScId = sid;
-          district3d?.selectSceneryById?.(sid);
-          updateDistrictEditorBar();
-          touchState = { mode: "move_dist_sc", moved: false, lx: t.clientX, ly: t.clientY };
-          dragMode = "move_dist_sc"; dragMoved = false;
-          return;
+        const gHitForSc = raycastGround(t.clientX, t.clientY);
+        const onHexTile = Boolean(distEdTab !== "scenery" && district3d?.pickTileFromWorldPoint?.(gHitForSc));
+        if (!onHexTile) {
+          const sid = district3d?.pickSceneryAtRay?.(raycaster, { onlyPersonal: !isPlazaAdmin }) || "";
+          if (sid) {
+            if (distEdTab !== "scenery") {
+              distEdTab = "scenery";
+              renderEditorPalette();
+            }
+            distSelectedScId = sid;
+            distDraggingScId = sid;
+            district3d?.selectSceneryById?.(sid);
+            updateDistrictEditorBar();
+            touchState = { mode: "move_dist_sc", moved: false, lx: t.clientX, ly: t.clientY };
+            dragMode = "move_dist_sc"; dragMoved = false;
+            return;
+          }
         }
       }
       if (e.touches.length === 1 && editMode && activeWorldView !== "plaza" && distSelectedKey) {
