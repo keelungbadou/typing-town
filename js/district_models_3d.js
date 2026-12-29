@@ -472,6 +472,11 @@
       },
       baseSlab(w, d, h = 0.28, opts = {}) {
         const g = new THREE.Group();
+        if (!opts.keepSlab) {
+          // 移除大多數非必要的方形底座，讓建築直接自然落在六角草地／雪地／港島上！
+          g.userData.topY = 0.01;
+          return g;
+        }
         const sideGeo = new THREE.BoxGeometry(w, h, d);
         const sideM = opts.sideMat || sb.soilMat();
         const body = new THREE.Mesh(sideGeo, sideM);
@@ -2095,7 +2100,7 @@
         // --- ⚓ 英語商業港 T1/T2（11 棟，全數對照 Sheet #4 ＋ bld_svo_cafe.webp 精修）---
         case "bld_word_subject": {
           // 主詞字卡攤（對照 Sheet#4 R1C1）：木板地台＋藍白條紋斜棚＋厚實拱形木招牌＋傾斜字卡展示架＋小凳與三角彩旗
-          const base = sb.baseSlab(3.35, 3.15, 0.24, { sideMat: sb.soilMat("hb_deck_s", "#9c744c", "#b58c62", "#785432", 301), topMat: sb.plankMat("hb_deck_t", "#cca06e", "#dfb686", "#a87e4e", false, 303) });
+          const base = sb.baseSlab(3.35, 3.15, 0.24, { keepSlab: true, sideMat: sb.soilMat("hb_deck_s", "#9c744c", "#b58c62", "#785432", 301), topMat: sb.plankMat("hb_deck_t", "#cca06e", "#dfb686", "#a87e4e", false, 303) });
           const y0 = base.userData.topY;
           grp.add(base);
           const woodM = sMat("#9c6e42", 0.20), woodDark = sMat("#6e4c2c", 0.22);
