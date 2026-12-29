@@ -8820,6 +8820,64 @@ async function openStatsModal() {
   renderPanel(zhRes, enRes, false);
 }
 
+let _appConfirmResolver = null;
+function closeAppConfirm(result = false) {
+  const modal = $("appConfirmModal");
+  if (modal) modal.classList.add("hidden");
+  if (_appConfirmResolver) {
+    const fn = _appConfirmResolver;
+    _appConfirmResolver = null;
+    fn(Boolean(result));
+  }
+}
+function showAppConfirm(message, { title = "確認操作", okText = "確定", cancelText = "取消", danger = false, isAlert = false } = {}) {
+  const modal = $("appConfirmModal");
+  const titleEl = $("appConfirmTitle");
+  const msgEl = $("appConfirmMessage");
+  const okBtn = $("btnAppConfirmOk");
+  const cancelBtn = $("btnAppConfirmCancel");
+  if (!modal || !msgEl || !okBtn || !cancelBtn) {
+    return Promise.resolve(isAlert ? (window.alert(message), true) : window.confirm(message));
+  }
+  if (_appConfirmResolver) closeAppConfirm(false);
+  if (titleEl) titleEl.textContent = title;
+  msgEl.textContent = String(message || "");
+  okBtn.textContent = okText;
+  okBtn.classList.toggle("tt-btn-danger", Boolean(danger));
+  cancelBtn.textContent = cancelText;
+  cancelBtn.classList.toggle("hidden", Boolean(isAlert));
+  modal.classList.remove("hidden");
+  setTimeout(() => (isAlert ? okBtn : cancelBtn)?.focus?.(), 20);
+  return new Promise((resolve) => {
+    _appConfirmResolver = resolve;
+  });
+}
+window.ttConfirm = showAppConfirm;
+window.ttAlert = (message, opts = {}) => showAppConfirm(message, { title: "提示", ...opts, isAlert: true });
+
+function wireAppConfirmModal() {
+  const modal = $("appConfirmModal");
+  if (!modal || modal._wired) return;
+  modal._wired = true;
+  $("btnAppConfirmOk")?.addEventListener("click", () => closeAppConfirm(true));
+  $("btnAppConfirmCancel")?.addEventListener("click", () => closeAppConfirm(false));
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeAppConfirm(false);
+  });
+  window.addEventListener("keydown", (e) => {
+    if (modal.classList.contains("hidden")) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeAppConfirm(false);
+    } else if (e.key === "Enter" && document.activeElement !== $("btnAppConfirmCancel")) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeAppConfirm(true);
+    }
+  }, true);
+}
+
 function bindEvents() {
   if (isTouchDevice) document.body.classList.add("has-touch");
   // Hybrid laptops/tablets: show touch controls only when actually touched, hide again on keyboard movement
@@ -10355,64 +10413,6 @@ function bindEvents() {
     cycleTimeOfDay();
   });
 
-let _appConfirmResolver = null;
-function closeAppConfirm(result = false) {
-  const modal = $("appConfirmModal");
-  if (modal) modal.classList.add("hidden");
-  if (_appConfirmResolver) {
-    const fn = _appConfirmResolver;
-    _appConfirmResolver = null;
-    fn(Boolean(result));
-  }
-}
-function showAppConfirm(message, { title = "確認操作", okText = "確定", cancelText = "取消", danger = false, isAlert = false } = {}) {
-  const modal = $("appConfirmModal");
-  const titleEl = $("appConfirmTitle");
-  const msgEl = $("appConfirmMessage");
-  const okBtn = $("btnAppConfirmOk");
-  const cancelBtn = $("btnAppConfirmCancel");
-  if (!modal || !msgEl || !okBtn || !cancelBtn) {
-    return Promise.resolve(isAlert ? (window.alert(message), true) : window.confirm(message));
-  }
-  if (_appConfirmResolver) closeAppConfirm(false);
-  if (titleEl) titleEl.textContent = title;
-  msgEl.textContent = String(message || "");
-  okBtn.textContent = okText;
-  okBtn.classList.toggle("tt-btn-danger", Boolean(danger));
-  cancelBtn.textContent = cancelText;
-  cancelBtn.classList.toggle("hidden", Boolean(isAlert));
-  modal.classList.remove("hidden");
-  setTimeout(() => (isAlert ? okBtn : cancelBtn)?.focus?.(), 20);
-  return new Promise((resolve) => {
-    _appConfirmResolver = resolve;
-  });
-}
-window.ttConfirm = showAppConfirm;
-window.ttAlert = (message, opts = {}) => showAppConfirm(message, { title: "提示", ...opts, isAlert: true });
-
-function wireAppConfirmModal() {
-  const modal = $("appConfirmModal");
-  if (!modal || modal._wired) return;
-  modal._wired = true;
-  $("btnAppConfirmOk")?.addEventListener("click", () => closeAppConfirm(true));
-  $("btnAppConfirmCancel")?.addEventListener("click", () => closeAppConfirm(false));
-  modal.addEventListener("click", (e) => {
-    if (e.target === modal) closeAppConfirm(false);
-  });
-  window.addEventListener("keydown", (e) => {
-    if (modal.classList.contains("hidden")) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      closeAppConfirm(false);
-    } else if (e.key === "Enter" && document.activeElement !== $("btnAppConfirmCancel")) {
-      e.preventDefault();
-      e.stopPropagation();
-      closeAppConfirm(true);
-    }
-  }, true);
-}
-
   let _farewellActive = false;
   async function playFarewellStoryAndLogout() {
     if (_farewellActive) return;
@@ -10956,7 +10956,7 @@ async function init() {
   }
   const qBankPromise = initQuestionBanks().catch(() => false);
   const distPromise = loadAllDistricts().catch(() => []);
-  const APP_VERSION = "v415";
+  const APP_VERSION = "v416";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")
