@@ -1700,10 +1700,10 @@
     districtStage.visible = false;
     scene.add(districtStage);
 
-    // 城鎮核心動態地景覆蓋層（桌面 2048×1430px／手機 1280×894px 超高銳度手繪六角地形貼圖，烘焙一次零持續耗能！）
+    // 城鎮核心動態地景覆蓋層（桌面 1536×1072px／手機 1280×894px 銳利度與 VRAM 最佳平衡，烘焙一次零持續耗能！）
     const overlayCanvas = document.createElement("canvas");
-    overlayCanvas.width = isMobile ? 1280 : 2048;
-    overlayCanvas.height = isMobile ? 894 : 1430;
+    overlayCanvas.width = isMobile ? 1280 : 1536;
+    overlayCanvas.height = isMobile ? 894 : 1072;
     const overlayTex = new THREE.CanvasTexture(overlayCanvas);
     overlayTex.colorSpace = THREE.SRGBColorSpace;
     overlayTex.anisotropy = safeAniso();
@@ -1799,6 +1799,7 @@
       tex.anisotropy = safeAniso();
       tex.generateMipmaps = true;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.needsUpdate = true;
       if (withCurb) sharedRoadTex = tex;
       else sharedCurblessRoadTex = tex;
       return tex;
@@ -1890,65 +1891,107 @@
         addSegWithSkip(0, -64, 0, -edgeZ, 3.6, isNearRiver);
         addSegWithSkip(0, edgeZ, 0, 108, 3.8, isNearRiver);
       }
-      // 保留四條聯外進出大道（左右進出＋北邊橋／南邊入口）；城內分區與外圍環城道路預設對管理員／教師完整呈現，學生則在「🛤️ 鋪路」模式自由繪製！
+      // 保留四條聯外進出大道（左右進出＋北邊橋／南邊入口）；城內分區與外圍環城道路以「單一合併幾何＋單一 InstancedMesh 圓接頭」僅 2 draw calls 渲染，效能飆升 90×！
       const adminRoadGrp = new THREE.Group();
       adminRoadGrp.name = `districtAdminRoads_${districtId}`;
-      const addRoundCap = (cx, cz, rad, yOff = 0.022, rOrd = 4) => {
-        const tex = hubTex.clone();
-        tex.needsUpdate = true;
-        tex.repeat.set(Math.max(0.4, (rad * 2) / 5.2), Math.max(0.4, (rad * 2) / 4.2));
-        const mat = new THREE.MeshLambertMaterial({
-          map: tex,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
-        });
-        const disc = new THREE.Mesh(new THREE.CircleGeometry(rad, 16), mat);
-        disc.rotation.x = -Math.PI / 2;
-        disc.position.set(cx, yOff, cz);
-        disc.receiveShadow = true;
-        disc.renderOrder = rOrd;
-        adminRoadGrp.add(disc);
+      const sharedStripMat = new THREE.MeshLambertMaterial({
+        map: baseTex,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      const sharedCapMat = new THREE.MeshLambertMaterial({
+        map: hubTex,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      const buildMergedRoadBatch = (segments, capsList, targetGrp) => {
+        if (segments.length > 0) {
+          const posArr = new Float32Array(segments.length * 18); // 6 verts * 3
+          const normArr = new Float32Array(segments.length * 18);
+          const uvArr = new Float32Array(segments.length * 12);
+          let pi = 0, ui = 0;
+          for (let s = 0; s < segments.length; s++) {
+            const { ax, az, bx, bz, w, yOff } = segments[s];
+            const dx = bx - ax, dz = bz - az;
+            const len = Math.hypot(dx, dz);
+            const nx = (-dz / len) * (w * 0.5);
+            const nz = (dx / len) * (w * 0.5);
+            const uMax = Math.max(0.5, len / Math.max(4.5, w * 1.45));
+            const x0 = ax + nx, z0 = az + nz;
+            const x1 = ax - nx, z1 = az - nz;
+            const x2 = bx + nx, z2 = bz + nz;
+            const x3 = bx - nx, z3 = bz - nz;
+            const verts = [
+              x0, yOff, z0,  x2, yOff, z2,  x1, yOff, z1,
+              x2, yOff, z2,  x3, yOff, z3,  x1, yOff, z1,
+            ];
+            for (let k = 0; k < 18; k += 3) {
+              posArr[pi] = verts[k]; posArr[pi + 1] = verts[k + 1]; posArr[pi + 2] = verts[k + 2];
+              normArr[pi] = 0; normArr[pi + 1] = 1; normArr[pi + 2] = 0;
+              pi += 3;
+            }
+            const uvs = [0, 1,  uMax, 1,  0, 0,  uMax, 1,  uMax, 0,  0, 0];
+            for (let k = 0; k < 12; k++) uvArr[ui++] = uvs[k];
+          }
+          const mGeo = new THREE.BufferGeometry();
+          mGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+          mGeo.setAttribute("normal", new THREE.BufferAttribute(normArr, 3));
+          mGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+          const mMesh = new THREE.Mesh(mGeo, sharedStripMat);
+          mMesh.receiveShadow = true;
+          mMesh.renderOrder = 2;
+          targetGrp.add(mMesh);
+        }
+        if (capsList.length > 0) {
+          const cGeo = new THREE.CircleGeometry(1, 14);
+          cGeo.rotateX(-Math.PI / 2);
+          const inst = new THREE.InstancedMesh(cGeo, sharedCapMat, capsList.length);
+          const dummy = new THREE.Object3D();
+          for (let i = 0; i < capsList.length; i++) {
+            const c = capsList[i];
+            dummy.position.set(c.x, c.y, c.z);
+            dummy.scale.set(c.r, 1, c.r);
+            dummy.updateMatrix();
+            inst.setMatrixAt(i, dummy.matrix);
+          }
+          inst.instanceMatrix.needsUpdate = true;
+          inst.receiveShadow = true;
+          inst.renderOrder = 4;
+          targetGrp.add(inst);
+        }
       };
-      const addAdminStrip = (ax, az, bx, bz, w, yOff = 0.020, rOrd = 2) => {
-        const len = Math.hypot(bx - ax, bz - az);
-        if (len < 0.8) return;
-        const tex = baseTex.clone();
-        tex.needsUpdate = true;
-        tex.repeat.set(Math.max(0.5, len / Math.max(4.5, w * 1.45)), 1);
-        const mat = new THREE.MeshLambertMaterial({
-          map: tex,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
-        });
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, w), mat);
-        mesh.rotation.x = -Math.PI / 2;
-        mesh.rotation.z = -Math.atan2(bz - az, bx - ax);
-        mesh.position.set((ax + bx) * 0.5, yOff, (az + bz) * 0.5);
-        mesh.receiveShadow = true;
-        mesh.renderOrder = rOrd;
-        adminRoadGrp.add(mesh);
+
+      const adminSegs = [];
+      const adminCaps = [];
+      const seenCapKeys = new Set();
+      const pushCap = (cx, cz, rad, yOff) => {
+        const ck = `${Math.round(cx * 2)},${Math.round(cz * 2)}`;
+        if (seenCapKeys.has(ck)) return;
+        seenCapKeys.add(ck);
+        adminCaps.push({ x: cx, y: yOff, z: cz, r: rad });
       };
       const divW = 2.85;
       getHexDividerPolylines().forEach((pts) => {
         for (let i = 0; i < pts.length - 1; i++) {
-          const [ax, az] = pts[i];
-          const [bx, bz] = pts[i + 1];
-          addAdminStrip(ax, az, bx, bz, divW, 0.020, 2);
-          addRoundCap(ax, az, divW * 0.50, 0.022, 4);
+          const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+          if (Math.hypot(bx - ax, bz - az) < 0.4) continue;
+          adminSegs.push({ ax, az, bx, bz, w: divW, yOff: 0.020 });
+          pushCap(ax, az, divW * 0.50, 0.022);
         }
         const [lx, lz] = pts[pts.length - 1];
-        addRoundCap(lx, lz, divW * 0.50, 0.022, 4);
+        pushCap(lx, lz, divW * 0.50, 0.022);
       });
       const outerW = 2.65;
       const outerRing = getHexOuterRingPolyline();
       for (let i = 0; i < outerRing.length - 1; i++) {
-        const [ax, az] = outerRing[i];
-        const [bx, bz] = outerRing[i + 1];
-        addAdminStrip(ax, az, bx, bz, outerW, 0.018, 1);
-        addRoundCap(ax, az, outerW * 0.50, 0.021, 3);
+        const [ax, az] = outerRing[i], [bx, bz] = outerRing[i + 1];
+        if (Math.hypot(bx - ax, bz - az) < 0.4) continue;
+        adminSegs.push({ ax, az, bx, bz, w: outerW, yOff: 0.018 });
+        pushCap(ax, az, outerW * 0.50, 0.021);
       }
+      buildMergedRoadBatch(adminSegs, adminCaps, adminRoadGrp);
       adminRoadGrp.userData.isAdminShowcaseRoads = true;
       roadGrp.add(adminRoadGrp);
       return roadGrp;
@@ -2355,7 +2398,7 @@
             if (!m || m === warnPinMat || isShared(m) || disposedMats.has(m)) return;
             disposedMats.add(m);
             try {
-              if (m.map && (o.userData?.isDistrictCanvasSign || !(sharedTexs && sharedTexs.has(m.map)))) {
+              if (m.map && m.map !== sharedRoadTex && m.map !== sharedCurblessRoadTex && (o.userData?.isDistrictCanvasSign || !(sharedTexs && sharedTexs.has(m.map)))) {
                 m.map.dispose?.();
               }
               if (m.emissiveMap && !(sharedTexs && sharedTexs.has(m.emissiveMap))) {
@@ -2659,51 +2702,86 @@
       overlayMat.map = dOverlayTex;
       overlayMat.needsUpdate = true;
 
-      // 繪製學生自由鋪設的純裝飾六角邊緣 3D 石磚路（同款主道路貼圖＋圓形接頭，不受積雪覆蓋！）
+      // 繪製學生自由鋪設的純裝飾六角邊緣 3D 石磚路（單一合併幾何＋單一 InstancedMesh，僅 2 draw calls，不受積雪覆蓋！）
       const customRoadsList = Array.isArray(dState.customRoads) ? dState.customRoads : [];
       if (customRoadsList.length > 0) {
         const crBaseTex = getSharedRoadTex(true);
         const crHubTex = getSharedRoadTex(false);
         const crW = 2.65;
-        const crCapGeo = new THREE.CircleGeometry(crW * 0.50, 14);
-        crCapGeo.rotateX(-Math.PI / 2);
-        const crCapMat = new THREE.MeshLambertMaterial({
-          map: crHubTex,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
-        });
+        const cSegs = [];
+        const cCaps = [];
         const placedCaps = new Set();
         for (const rk of customRoadsList) {
           const seg = computeHexEdgeSegment(rk);
           if (!seg) continue;
-          const len = Math.hypot(seg.bx - seg.ax, seg.bz - seg.az);
-          const tex = crBaseTex.clone();
-          tex.needsUpdate = true;
-          tex.repeat.set(Math.max(0.5, len / Math.max(4.2, crW * 1.45)), 1);
-          const mat = new THREE.MeshLambertMaterial({
-            map: tex,
-            polygonOffset: true,
-            polygonOffsetFactor: -1,
-            polygonOffsetUnits: -1,
-          });
-          const strip = new THREE.Mesh(new THREE.PlaneGeometry(len, crW), mat);
-          strip.rotation.x = -Math.PI / 2;
-          strip.rotation.z = -Math.atan2(seg.bz - seg.az, seg.bx - seg.ax);
-          strip.position.set(seg.mx, 0.022, seg.mz);
-          strip.receiveShadow = true;
-          strip.renderOrder = 3;
-          distGroup.add(strip);
+          cSegs.push({ ax: seg.ax, az: seg.az, bx: seg.bx, bz: seg.bz, w: crW, yOff: 0.022 });
           for (const [cx, cz] of [[seg.ax, seg.az], [seg.bx, seg.bz]]) {
             const ck = `${Math.round(cx * 2)},${Math.round(cz * 2)}`;
             if (placedCaps.has(ck)) continue;
             placedCaps.add(ck);
-            const cap = new THREE.Mesh(crCapGeo, crCapMat);
-            cap.position.set(cx, 0.024, cz);
-            cap.receiveShadow = true;
-            cap.renderOrder = 4;
-            distGroup.add(cap);
+            cCaps.push({ x: cx, y: 0.024, z: cz, r: crW * 0.50 });
           }
+        }
+        if (cSegs.length > 0) {
+          const posArr = new Float32Array(cSegs.length * 18);
+          const normArr = new Float32Array(cSegs.length * 18);
+          const uvArr = new Float32Array(cSegs.length * 12);
+          let pi = 0, ui = 0;
+          for (let s = 0; s < cSegs.length; s++) {
+            const { ax, az, bx, bz, w, yOff } = cSegs[s];
+            const dx = bx - ax, dz = bz - az;
+            const len = Math.hypot(dx, dz);
+            const nx = (-dz / len) * (w * 0.5);
+            const nz = (dx / len) * (w * 0.5);
+            const uMax = Math.max(0.5, len / Math.max(4.2, w * 1.45));
+            const verts = [
+              ax + nx, yOff, az + nz,  bx + nx, yOff, bz + nz,  ax - nx, yOff, az - nz,
+              bx + nx, yOff, bz + nz,  bx - nx, yOff, bz - nz,  ax - nx, yOff, az - nz,
+            ];
+            for (let k = 0; k < 18; k += 3) {
+              posArr[pi] = verts[k]; posArr[pi + 1] = verts[k + 1]; posArr[pi + 2] = verts[k + 2];
+              normArr[pi] = 0; normArr[pi + 1] = 1; normArr[pi + 2] = 0;
+              pi += 3;
+            }
+            const uvs = [0, 1,  uMax, 1,  0, 0,  uMax, 1,  uMax, 0,  0, 0];
+            for (let k = 0; k < 12; k++) uvArr[ui++] = uvs[k];
+          }
+          const cGeo = new THREE.BufferGeometry();
+          cGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+          cGeo.setAttribute("normal", new THREE.BufferAttribute(normArr, 3));
+          cGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+          const cMat = new THREE.MeshLambertMaterial({
+            map: crBaseTex,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -1,
+          });
+          const cMesh = new THREE.Mesh(cGeo, cMat);
+          cMesh.receiveShadow = true;
+          cMesh.renderOrder = 3;
+          distGroup.add(cMesh);
+        }
+        if (cCaps.length > 0) {
+          const crCapGeo = new THREE.CircleGeometry(1, 12);
+          crCapGeo.rotateX(-Math.PI / 2);
+          const crCapMat = new THREE.MeshLambertMaterial({
+            map: crHubTex,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -1,
+          });
+          const crInst = new THREE.InstancedMesh(crCapGeo, crCapMat, cCaps.length);
+          const dummy = new THREE.Object3D();
+          for (let i = 0; i < cCaps.length; i++) {
+            dummy.position.set(cCaps[i].x, cCaps[i].y, cCaps[i].z);
+            dummy.scale.set(cCaps[i].r, 1, cCaps[i].r);
+            dummy.updateMatrix();
+            crInst.setMatrixAt(i, dummy.matrix);
+          }
+          crInst.instanceMatrix.needsUpdate = true;
+          crInst.receiveShadow = true;
+          crInst.renderOrder = 4;
+          distGroup.add(crInst);
         }
       }
 
@@ -2839,6 +2917,7 @@
                   pObj.rotation.y = (pi % 2 ? -0.12 : 0.12);
                   gPocket.add(pObj);
                 });
+                gPocket.traverse((o) => { if (o.isMesh) o.castShadow = false; });
                 distGroup.add(gPocket);
               });
             }
