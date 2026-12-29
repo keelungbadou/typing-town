@@ -10741,38 +10741,48 @@ body.zhuyin-on.tt-body .tt-wm-metric b {
   margin: 0 !important;
   padding: 0;
   border-radius: 50%;
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
+  border: 1.5px solid rgba(114, 100, 82, 0.28);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 0.12s ease, background 0.15s ease;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .tt-hud-time-btn {
-  font-size: 1.22rem;
+  font-size: 1rem;
   line-height: 1;
+  background: linear-gradient(180deg, #e8f2f6, #d4e7ee);
+  border-color: rgba(76, 130, 152, 0.42);
 }
 .tt-player-card .tt-menu-caret {
-  font-size: 1.2rem;
+  font-size: 0.96rem;
   line-height: 1;
-  color: #4a4035;
+  background: linear-gradient(180deg, #e5f2ec, #d2e7dc);
+  border-color: rgba(61, 122, 110, 0.42);
+  color: #235648;
 }
 .tt-hud-time-btn:hover,
 .tt-player-card .tt-menu-caret:hover {
   transform: translateY(-1px);
-  background: rgba(61, 122, 110, 0.1) !important;
-  box-shadow: none !important;
+  box-shadow: 0 3px 8px rgba(58, 42, 24, 0.14);
 }
-.tt-hud-time-btn[data-tod="morning"],
-.tt-hud-time-btn[data-tod="day"],
-.tt-hud-time-btn[data-tod="sunset"],
+.tt-hud-time-btn[data-tod="morning"] {
+  background: linear-gradient(180deg, #fff4e8, #fde3c9);
+  border-color: rgba(234, 150, 82, 0.45);
+}
+.tt-hud-time-btn[data-tod="day"] {
+  background: linear-gradient(180deg, #eaf4fa, #d4e8f5);
+  border-color: rgba(86, 146, 186, 0.45);
+}
+.tt-hud-time-btn[data-tod="sunset"] {
+  background: linear-gradient(180deg, #ffece0, #fdd3ba);
+  border-color: rgba(217, 102, 48, 0.45);
+}
 .tt-hud-time-btn[data-tod="night"] {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
+  background: linear-gradient(180deg, #354064, #262e4b);
+  border-color: rgba(130, 148, 214, 0.55);
+  box-shadow: 0 2px 8px rgba(30, 38, 68, 0.28);
 }
 #btnOpenTownPlanner {
   display: inline-flex !important;
