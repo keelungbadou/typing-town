@@ -427,10 +427,10 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
         missingTag: seqLabel,
         progress: `${bestMatched}/${len}`,
         partialScore: bestMatched / len,
-        message: `${failMessage}（目標排列：${seqLabel}，目前最高符合 ${bestMatched}/${len}）`,
+        message: `${failMessage}（須緊鄰此建築，方向：橫向 左→右／東南 ↘／西南 ↙；目標：${seqLabel}，鄰近最高符合 ${bestMatched}/${len}）`,
       };
     }
-    return { ok: true, bonusMatches: len };
+    return { ok: true, progress: `${len}/${len}`, bonusMatches: len };
   }
 
   // === 規則模組 C：數值流向與配平條件（BALANCE & FLOW） ===

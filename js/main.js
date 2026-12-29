@@ -10972,7 +10972,7 @@ async function init() {
   }
   const qBankPromise = initQuestionBanks().catch(() => false);
   const distPromise = loadAllDistricts().catch(() => []);
-  const APP_VERSION = "v417";
+  const APP_VERSION = "v418";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")
