@@ -6568,6 +6568,27 @@ body.zhuyin-on .tt-ev-ladder-step {
   will-change: transform, opacity;
   animation: ttSnowDrift 6.5s linear infinite;
 }
+.tt-hero-snow-flake {
+  position: absolute;
+  top: -56px;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+  animation: ttHeroSnowFall var(--sf-dur, 14s) linear var(--sf-delay, 0s) infinite;
+}
+.tt-hero-snow-flake svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@keyframes ttHeroSnowFall {
+  0% { transform: translate3d(0, -64px, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: var(--sf-op, 0.9); }
+  35% { transform: translate3d(var(--sf-sway, 34px), 34vh, 0) rotate(125deg); opacity: var(--sf-op, 0.9); }
+  68% { transform: translate3d(calc(var(--sf-sway, 34px) * -0.7), 70vh, 0) rotate(245deg); opacity: calc(var(--sf-op, 0.9) * 0.92); }
+  92% { opacity: calc(var(--sf-op, 0.9) * 0.8); }
+  100% { transform: translate3d(calc(var(--sf-sway, 34px) * 0.45), calc(100vh + 72px), 0) rotate(360deg); opacity: 0; }
+}
 @keyframes ttSnowDrift {
   0% { transform: translate3d(0, -12px, 0); opacity: 0; }
   8% { opacity: 0.92; }

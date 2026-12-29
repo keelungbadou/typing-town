@@ -1244,7 +1244,7 @@
           if (!cm) return;
           cm.position.set(cx, cy, cz);
           cm.scale.setScalar(sc);
-          cm.castShadow = false;
+          cm.traverse((o) => { if (o.isMesh) o.castShadow = false; });
           group.add(cm);
           animated.push({ obj: cm, kind: "cloud", baseX: cx, baseY: cy, baseZ: cz, spd, phase: ci * 1.45 });
         });
@@ -2378,17 +2378,219 @@
     let selectedTileKey = "";
     let lastAppliedYaw = 0;
 
+    const districtSharedMats = new Set();
+    const dimmedMatCache = new Map();
+    const tierPresenceCache = {
+      geos: null,
+      mats: new Map(),
+      getGeos() {
+        if (this.geos) return this.geos;
+        this.geos = {
+          t2Dais: new THREE.CylinderGeometry(2.58, 2.88, 0.14, 6),
+          t2Trim: new THREE.RingGeometry(2.42, 2.64, 6),
+          t3Plaza: new THREE.CylinderGeometry(5.55, 5.95, 0.16, 6),
+          t3OuterBorder: new THREE.RingGeometry(5.38, 5.66, 6),
+          t3Step1: new THREE.CylinderGeometry(3.85, 4.2, 0.12, 6),
+          t3Step2: new THREE.CylinderGeometry(3.2, 3.55, 0.12, 6),
+          t3Halo: new THREE.RingGeometry(4.28, 4.58, 32),
+          t3InnerRim: new THREE.RingGeometry(3.05, 3.28, 6),
+          t3Plinth: new THREE.BoxGeometry(0.54, 0.18, 0.54),
+          t3Pillar: new THREE.CylinderGeometry(0.10, 0.16, 0.86, 4),
+          t3Cap: new THREE.OctahedronGeometry(0.16, 0),
+        };
+        return this.geos;
+      },
+      mat(key, factory) {
+        let m = this.mats.get(key);
+        if (!m) {
+          m = factory();
+          this.mats.set(key, m);
+          districtSharedMats.add(m);
+        }
+        return m;
+      },
+    };
+    const SQUARE_ROT45_IDS = new Set([
+      // 🌿 翡翠生態鎮（方形／矩形建物；排除圓形水井 bld_spring_well 與圓塔風車 bld_wind_turbine）
+      "bld_meadow", "bld_solar_patch", "bld_pasture", "bld_wetland_park",
+      "bld_hydro_mill", "bld_clocktower", "bld_blacksmith", "bld_library", "bld_bank",
+      // ⚓ 英語商業港（方形／矩形建物；排除圓塔燈塔 bld_lighthouse_post）
+      "bld_word_subject", "bld_word_verb", "bld_word_object", "bld_svo_cafe",
+      "bld_phrase_plaza", "bld_trade_pier", "bld_harbor_clock", "bld_harbor_forge",
+      "bld_harbor_lib", "bld_harbor_bank",
+      // 📐 數學幾何城（方形／矩形建物；排除水平水管與八角水塔 bld_aqueduct_hub）
+      "bld_unit_block", "bld_budget_mint", "bld_square_plaza", "bld_budget_hall",
+      "bld_math_clock", "bld_math_forge", "bld_math_lib", "bld_math_bank",
+    ]);
+
+    const batchStaticBuildingMeshes = (content, skipSet) => {
+      if (!content) return;
+      content.updateMatrixWorld(true);
+      const invContent = new THREE.Matrix4().copy(content.matrixWorld).invert();
+      const relMat = new THREE.Matrix4();
+      const nMat = new THREE.Matrix3();
+      const vTmp = new THREE.Vector3();
+      const meshBuckets = new Map();
+      const lineBuckets = new Map();
+      const skipNode = (node) => {
+        let p = node;
+        while (p && p !== content) {
+          if (skipSet && skipSet.has(p)) return true;
+          p = p.parent;
+        }
+        return false;
+      };
+      content.traverse((o) => {
+        if (o === content || skipNode(o)) return;
+        if (o.userData?.isDistrictCanvasSign || o.userData?.isSharedSign || o.userData?.isMergedBatch) return;
+        if (o.isInstancedMesh) return;
+        if (o.isMesh && o.geometry && o.material && !Array.isArray(o.material)) {
+          const geo = o.geometry;
+          const pos = geo.attributes?.position;
+          const norm = geo.attributes?.normal;
+          if (!pos || !norm || pos.itemSize !== 3 || norm.itemSize !== 3) return;
+          relMat.multiplyMatrices(invContent, o.matrixWorld);
+          if (relMat.determinant() < 0) return;
+          const hasUv = Boolean(geo.attributes?.uv && geo.attributes.uv.itemSize === 2);
+          const hasCol = Boolean(geo.attributes?.color && geo.attributes.color.itemSize === 3);
+          const bk = `${o.material.uuid}|${o.castShadow ? 1 : 0}|${o.receiveShadow ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
+          let arr = meshBuckets.get(bk);
+          if (!arr) {
+            arr = { mat: o.material, castShadow: Boolean(o.castShadow), receiveShadow: Boolean(o.receiveShadow), hasUv, hasCol, items: [] };
+            meshBuckets.set(bk, arr);
+          }
+          arr.items.push(o);
+        } else if (o.isLineSegments && o.geometry && o.material && !Array.isArray(o.material)) {
+          const pos = o.geometry.attributes?.position;
+          if (!pos || pos.itemSize !== 3) return;
+          const lk = o.material.uuid;
+          let arr = lineBuckets.get(lk);
+          if (!arr) {
+            arr = { mat: o.material, items: [] };
+            lineBuckets.set(lk, arr);
+          }
+          arr.items.push(o);
+        }
+      });
+
+      const toRemove = [];
+      for (const bucket of meshBuckets.values()) {
+        if (bucket.items.length < 2) continue;
+        let totalVerts = 0;
+        const prepared = [];
+        for (const m of bucket.items) {
+          const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+          const cnt = g.attributes.position.count;
+          if (cnt <= 0) { if (g !== m.geometry) g.dispose(); continue; }
+          prepared.push({ mesh: m, geo: g, own: g !== m.geometry, count: cnt });
+          totalVerts += cnt;
+        }
+        if (prepared.length < 2 || totalVerts <= 0) {
+          prepared.forEach((p) => { if (p.own) p.geo.dispose(); });
+          continue;
+        }
+        const posArr = new Float32Array(totalVerts * 3);
+        const normArr = new Float32Array(totalVerts * 3);
+        const uvArr = bucket.hasUv ? new Float32Array(totalVerts * 2) : null;
+        const colArr = bucket.hasCol ? new Float32Array(totalVerts * 3) : null;
+        let vi = 0;
+        for (const p of prepared) {
+          relMat.multiplyMatrices(invContent, p.mesh.matrixWorld);
+          nMat.getNormalMatrix(relMat);
+          const pAttr = p.geo.attributes.position;
+          const nAttr = p.geo.attributes.normal;
+          const uAttr = uvArr ? p.geo.attributes.uv : null;
+          const cAttr = colArr ? p.geo.attributes.color : null;
+          for (let i = 0; i < p.count; i++) {
+            const o3 = (vi + i) * 3;
+            vTmp.fromBufferAttribute(pAttr, i).applyMatrix4(relMat);
+            posArr[o3] = vTmp.x; posArr[o3 + 1] = vTmp.y; posArr[o3 + 2] = vTmp.z;
+            vTmp.fromBufferAttribute(nAttr, i).applyMatrix3(nMat).normalize();
+            normArr[o3] = vTmp.x; normArr[o3 + 1] = vTmp.y; normArr[o3 + 2] = vTmp.z;
+            if (uAttr) {
+              const o2 = (vi + i) * 2;
+              uvArr[o2] = uAttr.getX(i); uvArr[o2 + 1] = uAttr.getY(i);
+            }
+            if (cAttr) {
+              colArr[o3] = cAttr.getX(i); colArr[o3 + 1] = cAttr.getY(i); colArr[o3 + 2] = cAttr.getZ(i);
+            }
+          }
+          vi += p.count;
+          if (p.own) p.geo.dispose();
+          toRemove.push(p.mesh);
+        }
+        const mGeo = new THREE.BufferGeometry();
+        mGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+        mGeo.setAttribute("normal", new THREE.BufferAttribute(normArr, 3));
+        if (uvArr) mGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+        if (colArr) mGeo.setAttribute("color", new THREE.BufferAttribute(colArr, 3));
+        const merged = new THREE.Mesh(mGeo, bucket.mat);
+        merged.castShadow = bucket.castShadow;
+        merged.receiveShadow = bucket.receiveShadow;
+        merged.userData.isMergedBatch = true;
+        content.add(merged);
+      }
+
+      for (const bucket of lineBuckets.values()) {
+        if (bucket.items.length < 2) continue;
+        let totalVerts = 0;
+        const prepared = [];
+        for (const ls of bucket.items) {
+          const g = ls.geometry.index ? ls.geometry.toNonIndexed() : ls.geometry;
+          const cnt = g.attributes.position.count;
+          if (cnt <= 0) { if (g !== ls.geometry) g.dispose(); continue; }
+          prepared.push({ line: ls, geo: g, own: g !== ls.geometry, count: cnt });
+          totalVerts += cnt;
+        }
+        if (prepared.length < 2 || totalVerts <= 0) {
+          prepared.forEach((p) => { if (p.own) p.geo.dispose(); });
+          continue;
+        }
+        const posArr = new Float32Array(totalVerts * 3);
+        let vi = 0;
+        for (const p of prepared) {
+          relMat.multiplyMatrices(invContent, p.line.matrixWorld);
+          const pAttr = p.geo.attributes.position;
+          for (let i = 0; i < p.count; i++) {
+            const o3 = (vi + i) * 3;
+            vTmp.fromBufferAttribute(pAttr, i).applyMatrix4(relMat);
+            posArr[o3] = vTmp.x; posArr[o3 + 1] = vTmp.y; posArr[o3 + 2] = vTmp.z;
+          }
+          vi += p.count;
+          if (p.own) p.geo.dispose();
+          toRemove.push(p.line);
+        }
+        const lGeo = new THREE.BufferGeometry();
+        lGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+        const mLine = new THREE.LineSegments(lGeo, bucket.mat);
+        mLine.userData.isMergedBatch = true;
+        content.add(mLine);
+      }
+
+      for (const obj of toRemove) {
+        if (obj.parent) obj.parent.remove(obj);
+      }
+    };
+
     const disposeObjectTree = (rootObj) => {
       if (!rootObj) return;
       plazaKit?.unregisterSubtree?.(rootObj);
       const shared = plazaKit?.sharedMats;
       const sharedTexs = plazaKit?.sharedTexs;
-      const isShared = (m) => Boolean(m && ((shared && shared.has(m)) || plazaKit?.isSharedMat?.(m)));
+      const tierGeos = tierPresenceCache.geos ? new Set(Object.values(tierPresenceCache.geos)) : null;
+      const isShared = (m) => Boolean(
+        m && (
+          districtSharedMats.has(m) ||
+          (shared && shared.has(m)) ||
+          plazaKit?.isSharedMat?.(m) ||
+          modelFactory?.isSharedMat?.(m)
+        )
+      );
       const disposedGeos = new Set();
       const disposedMats = new Set();
       rootObj.traverse((o) => {
         if (o.userData?.isSharedSign) return;
-        if (o.geometry && o.geometry.dispose && !disposedGeos.has(o.geometry) && o.geometry !== warnPinGeo) {
+        if (o.geometry && o.geometry.dispose && !disposedGeos.has(o.geometry) && o.geometry !== warnPinGeo && !(tierGeos && tierGeos.has(o.geometry))) {
           disposedGeos.add(o.geometry);
           try { o.geometry.dispose(); } catch {}
         }
@@ -2398,7 +2600,13 @@
             if (!m || m === warnPinMat || isShared(m) || disposedMats.has(m)) return;
             disposedMats.add(m);
             try {
-              if (m.map && m.map !== sharedRoadTex && m.map !== sharedCurblessRoadTex && (o.userData?.isDistrictCanvasSign || !(sharedTexs && sharedTexs.has(m.map)))) {
+              if (
+                m.map &&
+                m.map !== sharedRoadTex &&
+                m.map !== sharedCurblessRoadTex &&
+                !modelFactory?.isSharedTex?.(m.map) &&
+                (o.userData?.isDistrictCanvasSign || !(sharedTexs && sharedTexs.has(m.map)))
+              ) {
                 m.map.dispose?.();
               }
               if (m.emissiveMap && !(sharedTexs && sharedTexs.has(m.emissiveMap))) {
@@ -2473,18 +2681,27 @@
       selBoxHelper.visible = false;
     };
 
-    const wrapBuildingWithTierPresence = (bGrp, tier = 1, active = true, themeAccent = "#d4a442") => {
+    const wrapBuildingWithTierPresence = (bGrp, tier = 1, active = true, themeAccent = "#d4a442", buildingId = "") => {
       const t = Math.max(1, Math.min(3, Number(tier || 1)));
+      const skipSpin = new Set();
+      if (Array.isArray(bGrp.userData?.spinners)) {
+        bGrp.userData.spinners.forEach((sp) => {
+          const node = sp?.obj || (sp?.isObject3D ? sp : null);
+          if (node) skipSpin.add(node);
+        });
+      }
       const content = new THREE.Group();
       while (bGrp.children.length > 0) {
         content.add(bGrp.children[0]);
       }
       bGrp.add(content);
+      batchStaticBuildingMeshes(content, skipSpin);
 
       // 量測建物原始高度與寬度，讓低矮／平面型建築（太陽能板、牧草、濕地、水管、方磚、攤位）自動加倍飽滿顯眼！
       const rawBox = new THREE.Box3().setFromObject(content);
       const rawH = Math.max(0.2, rawBox.max.y - rawBox.min.y);
       const rawSpan = Math.max(0.5, rawBox.max.x - rawBox.min.x, rawBox.max.z - rawBox.min.z);
+      const rot45 = SQUARE_ROT45_IDS.has(buildingId);
 
       if (t === 1) {
         // 一階建築（高塔 ~1.22×，低矮建物依高度自動放大至最多 1.88×，寬度限制在六角格內不溢界！）
@@ -2492,23 +2709,26 @@
         const maxByHex = 7.8 / rawSpan;
         const targetS = Math.min(1.88, Math.max(1.16, Math.min(maxByHex, 1.22 * lowBoost)));
         content.scale.setScalar(targetS);
+        if (rot45) content.rotation.y = Math.PI / 4;
         return;
       }
 
+      const tg = tierPresenceCache.getGeos();
       if (t === 2) {
         // Tier 2 適中比例（明顯小於三階奇觀、略大於一階，層次分明！）
         const daisH = 0.14;
         const dais = new THREE.Mesh(
-          new THREE.CylinderGeometry(2.58, 2.88, daisH, 6),
-          new THREE.MeshLambertMaterial({ color: "#ece3cf" })
+          tg.t2Dais,
+          tierPresenceCache.mat("dais_ece3cf", () => new THREE.MeshLambertMaterial({ color: "#ece3cf" }))
         );
         dais.rotation.y = Math.PI / 6;
         dais.position.y = daisH * 0.5;
         dais.receiveShadow = true;
         dais.castShadow = true;
+        const trimCol = active ? themeAccent : "#8f877b";
         const trim = new THREE.Mesh(
-          new THREE.RingGeometry(2.42, 2.64, 6),
-          new THREE.MeshBasicMaterial({ color: active ? themeAccent : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.8 : 0.36 })
+          tg.t2Trim,
+          tierPresenceCache.mat(`t2trim_${trimCol}_${active ? 1 : 0}`, () => new THREE.MeshBasicMaterial({ color: trimCol, side: THREE.DoubleSide, transparent: true, opacity: active ? 0.8 : 0.36 }))
         );
         trim.rotation.x = -Math.PI / 2;
         trim.rotation.z = Math.PI / 6;
@@ -2518,6 +2738,7 @@
         const maxByHex = 7.2 / rawSpan;
         const targetS = Math.min(1.62, Math.max(1.26, Math.min(maxByHex, 1.34 * lowBoost)));
         content.scale.setScalar(targetS);
+        if (rot45) content.rotation.y = Math.PI / 4;
         content.position.y = daisH;
         return;
       }
@@ -2528,73 +2749,75 @@
       const step2H = 0.12;
       const totalH = plazaH + step1H + step2H;
       const plaza = new THREE.Mesh(
-        new THREE.CylinderGeometry(5.55, 5.95, plazaH, 6),
-        new THREE.MeshLambertMaterial({ color: "#ede4cf" })
+        tg.t3Plaza,
+        tierPresenceCache.mat("plaza_ede4cf", () => new THREE.MeshLambertMaterial({ color: "#ede4cf" }))
       );
       plaza.rotation.y = Math.PI / 6;
       plaza.position.y = plazaH * 0.5;
       plaza.receiveShadow = true;
       const outerBorder = new THREE.Mesh(
-        new THREE.RingGeometry(5.38, 5.66, 6),
-        new THREE.MeshBasicMaterial({ color: active ? "#d6a944" : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.88 : 0.42 })
+        tg.t3OuterBorder,
+        tierPresenceCache.mat(`t3ob_${active ? 1 : 0}`, () => new THREE.MeshBasicMaterial({ color: active ? "#d6a944" : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.88 : 0.42 }))
       );
       outerBorder.rotation.x = -Math.PI / 2;
       outerBorder.rotation.z = Math.PI / 6;
       outerBorder.position.y = plazaH + 0.02;
       const step1 = new THREE.Mesh(
-        new THREE.CylinderGeometry(3.85, 4.2, step1H, 6),
-        new THREE.MeshLambertMaterial({ color: "#d8ccb3" })
+        tg.t3Step1,
+        tierPresenceCache.mat("step1_d8ccb3", () => new THREE.MeshLambertMaterial({ color: "#d8ccb3" }))
       );
       step1.rotation.y = Math.PI / 6;
       step1.position.y = plazaH + step1H * 0.5;
       step1.receiveShadow = true;
       step1.castShadow = true;
       const step2 = new THREE.Mesh(
-        new THREE.CylinderGeometry(3.2, 3.55, step2H, 6),
-        new THREE.MeshLambertMaterial({ color: "#f6efe0" })
+        tg.t3Step2,
+        tierPresenceCache.mat("step2_f6efe0", () => new THREE.MeshLambertMaterial({ color: "#f6efe0" }))
       );
       step2.rotation.y = Math.PI / 6;
       step2.position.y = plazaH + step1H + step2H * 0.5;
       step2.receiveShadow = true;
       step2.castShadow = true;
       const halo = new THREE.Mesh(
-        new THREE.RingGeometry(4.28, 4.58, 32),
-        new THREE.MeshBasicMaterial({
+        tg.t3Halo,
+        tierPresenceCache.mat(`t3halo_${active ? 1 : 0}`, () => new THREE.MeshBasicMaterial({
           color: active ? "#f5c242" : "#9b9387",
           side: THREE.DoubleSide,
           transparent: true,
           opacity: active ? 0.78 : 0.32,
-        })
+        }))
       );
       halo.rotation.x = -Math.PI / 2;
       halo.position.y = plazaH + 0.025;
+      const rimCol = active ? themeAccent : "#8c857c";
       const innerRim = new THREE.Mesh(
-        new THREE.RingGeometry(3.05, 3.28, 6),
-        new THREE.MeshBasicMaterial({
-          color: active ? themeAccent : "#8c857c",
+        tg.t3InnerRim,
+        tierPresenceCache.mat(`t3ir_${rimCol}_${active ? 1 : 0}`, () => new THREE.MeshBasicMaterial({
+          color: rimCol,
           side: THREE.DoubleSide,
           transparent: true,
           opacity: active ? 0.90 : 0.38,
-        })
+        }))
       );
       innerRim.rotation.x = -Math.PI / 2;
       innerRim.rotation.z = Math.PI / 6;
       innerRim.position.y = totalH + 0.025;
       bGrp.add(outerBorder, plaza, step1, step2, halo, innerRim);
 
-      const postMat = new THREE.MeshLambertMaterial({ color: "#f5eddc" });
-      const capMat = new THREE.MeshBasicMaterial({ color: active ? "#ffcf4a" : "#9c968b" });
+      const plinthMat = tierPresenceCache.mat("plinth_cfc1a5", () => new THREE.MeshLambertMaterial({ color: "#cfc1a5" }));
+      const postMat = tierPresenceCache.mat("post_f5eddc", () => new THREE.MeshLambertMaterial({ color: "#f5eddc" }));
+      const capMat = tierPresenceCache.mat(`cap_${active ? 1 : 0}`, () => new THREE.MeshBasicMaterial({ color: active ? "#ffcf4a" : "#9c968b" }));
       for (let oi = 0; oi < 6; oi++) {
         const ang = (Math.PI / 180) * (60 * oi + 30);
         const px = Math.cos(ang) * 4.72;
         const pz = Math.sin(ang) * 4.72;
-        const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.54), new THREE.MeshLambertMaterial({ color: "#cfc1a5" }));
+        const plinth = new THREE.Mesh(tg.t3Plinth, plinthMat);
         plinth.position.set(px, plazaH + 0.09, pz);
-        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, 0.86, 4), postMat);
+        const pillar = new THREE.Mesh(tg.t3Pillar, postMat);
         pillar.rotation.y = Math.PI / 4;
         pillar.position.set(px, plazaH + 0.61, pz);
         pillar.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), capMat);
+        const cap = new THREE.Mesh(tg.t3Cap, capMat);
         cap.position.set(px, plazaH + 1.15, pz);
         bGrp.add(plinth, pillar, cap);
       }
@@ -2623,18 +2846,18 @@
     };
 
     const dimBuildingForInactive = (rootObj) => {
-      const dimmedMats = new Map();
       rootObj.traverse((o) => {
         if (!o.isMesh || !o.material || o.userData?.isDistrictCanvasSign) return;
         const m = o.material;
         if (Array.isArray(m)) return;
         if (!m.color) return;
-        let cloned = dimmedMats.get(m);
+        let cloned = dimmedMatCache.get(m);
         if (!cloned) {
           cloned = m.clone();
           cloned.color.multiplyScalar(0.68);
           cloned.color.lerp(new THREE.Color("#7f756a"), 0.25);
-          dimmedMats.set(m, cloned);
+          dimmedMatCache.set(m, cloned);
+          districtSharedMats.add(cloned);
         }
         o.material = cloned;
       });
@@ -2849,10 +3072,10 @@
             if (!active) {
               dimBuildingForInactive(bGrp);
             }
-            wrapBuildingWithTierPresence(bGrp, def.tier || 1, active, getTheme(did)?.subtitleColor || "#d4a442");
-            // 未手動旋轉的一階建築加入細微自然抖動（±7° 朝向、±0.38u 偏移），消除死板複製貼上感！
+            wrapBuildingWithTierPresence(bGrp, def.tier || 1, active, getTheme(did)?.subtitleColor || "#d4a442", def.id);
+            // 未手動旋轉的非方形一階建築加入細微自然抖動（±7° 朝向）；所有方形建築統一俐落 45° 對齊六角格！
             const hSeed = ((r * 31 + c * 17) % 97) / 97;
-            const jitterYaw = ((def.tier || 1) === 1 && !Number.isFinite(placed.yaw) && !localYawMap.has(sigKey))
+            const jitterYaw = ((def.tier || 1) === 1 && !SQUARE_ROT45_IDS.has(def.id) && !Number.isFinite(placed.yaw) && !localYawMap.has(sigKey))
               ? (hSeed - 0.5) * 0.24
               : 0;
             const jitterX = (def.tier || 1) === 1 ? (((r * 13 + c * 29) % 53) / 53 - 0.5) * 0.72 : 0;

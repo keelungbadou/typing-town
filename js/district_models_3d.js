@@ -220,6 +220,10 @@
     const SB_INK = "#52351b";
     const _sbTexCache = new Map();
     const _sbMatCache = new Map();
+    const _sbPaperMatCache = new Map();
+    const _sbEdgeMatCache = new Map();
+    const _sbSharedMatSet = new Set();
+    const _sbSharedTexSet = new Set();
     const sb = {
       _paperNormalTex: null,
       paperNormal() {
@@ -271,31 +275,46 @@
       paperMat(opts = {}) {
         const nm = opts.normalMap === null ? null : (opts.normalMap || sb.paperNormal());
         const ns = opts.normalScale ?? 0.56;
+        const side = opts.side ?? THREE.FrontSide;
+        const canCache = !opts.map && !opts.transparent && (opts.normalMap === undefined || opts.normalMap === null);
+        const ck = canCache ? `${String(opts.color ?? "#ffffff").toLowerCase()}|${ns}|${side}|${nm ? 1 : 0}` : "";
+        if (canCache && _sbPaperMatCache.has(ck)) return _sbPaperMatCache.get(ck);
+        let m;
         if (typeof P3?.paperMaterial === "function" && !opts.transparent) {
-          return P3.paperMaterial({
+          m = P3.paperMaterial({
             color: opts.color ?? "#ffffff",
             map: opts.map || null,
             normalMap: nm,
             normalScale: ns,
-            side: opts.side ?? THREE.FrontSide,
+            side,
           });
+        } else {
+          m = new THREE.MeshLambertMaterial({
+            color: opts.color ?? "#ffffff",
+            map: opts.map || null,
+            normalMap: nm,
+            side,
+            transparent: Boolean(opts.transparent),
+            opacity: opts.opacity ?? 1,
+          });
+          if (nm && m.normalScale) m.normalScale.set(ns, ns);
         }
-        const m = new THREE.MeshLambertMaterial({
-          color: opts.color ?? "#ffffff",
-          map: opts.map || null,
-          normalMap: nm,
-          side: opts.side ?? THREE.FrontSide,
-          transparent: Boolean(opts.transparent),
-          opacity: opts.opacity ?? 1,
-        });
-        if (nm && m.normalScale) m.normalScale.set(ns, ns);
+        if (canCache) {
+          _sbPaperMatCache.set(ck, m);
+          _sbSharedMatSet.add(m);
+        }
         return m;
       },
       edge(geo, threshold = 25, opacity = 0.50) {
-        return new THREE.LineSegments(
-          new THREE.EdgesGeometry(geo, threshold),
-          new THREE.LineBasicMaterial({ color: SB_INK, transparent: true, opacity: Math.min(0.72, opacity * 1.18) })
-        );
+        const op = Math.min(0.72, opacity * 1.18);
+        const ok = Math.round(op * 100);
+        let em = _sbEdgeMatCache.get(ok);
+        if (!em) {
+          em = new THREE.LineBasicMaterial({ color: SB_INK, transparent: true, opacity: op });
+          _sbEdgeMatCache.set(ok, em);
+          _sbSharedMatSet.add(em);
+        }
+        return new THREE.LineSegments(new THREE.EdgesGeometry(geo, threshold), em);
       },
       tex(key, base, hi, lo, seed = 17, drawFn = null, opts = {}) {
         if (_sbTexCache.has(key)) return _sbTexCache.get(key);
@@ -341,12 +360,14 @@
         t.wrapT = opts.wrapT || THREE.RepeatWrapping;
         if (opts.repeatX || opts.repeatY) t.repeat.set(opts.repeatX || 1, opts.repeatY || 1);
         _sbTexCache.set(key, t);
+        _sbSharedTexSet.add(t);
         return t;
       },
       _mat(key, factory) {
         if (_sbMatCache.has(key)) return _sbMatCache.get(key);
         const m = factory();
         _sbMatCache.set(key, m);
+        _sbSharedMatSet.add(m);
         return m;
       },
       soilMat(key = "sb_soil", base = "#b28e64", hi = "#c8a67c", lo = "#8e6c44", seed = 31) {
@@ -4288,11 +4309,16 @@
       return g;
     };
 
+    const isSharedMat = (m) => Boolean(m && _sbSharedMatSet.has(m));
+    const isSharedTex = (t) => Boolean(t && (_sbSharedTexSet.has(t) || t === sb._paperNormalTex));
+
     return {
       buildDistrictBuilding3D,
       attachStarDecor,
       buildTerrainFeature3D,
       buildFogCloudCluster,
+      isSharedMat,
+      isSharedTex,
     };
   }
 

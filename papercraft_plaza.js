@@ -5114,7 +5114,16 @@
     world.add(boatMesh);
 
     // === 3. SPACIOUS SCATTERED VILLAGE DISTRICTS (THEMED 3D ARCHITECTURAL LANDMARKS!) ===
-    const bMat = (c, ns = 0.22) => P3.paperMaterial({ color: c, normalMap: paper.normalMap, normalScale: ns });
+    const _bMatCache = new Map();
+    const bMat = (c, ns = 0.22) => {
+      const k = `${String(c).toLowerCase()}|${ns}`;
+      let m = _bMatCache.get(k);
+      if (!m) {
+        m = P3.paperMaterial({ color: c, normalMap: paper.normalMap, normalScale: ns });
+        _bMatCache.set(k, m);
+      }
+      return m;
+    };
     const addSignPedestal = (grp, y, w = 2.6, d = 1.1) => {
       const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, d), bMat("#7a5438"));
       base.position.set(0, y, 0); base.castShadow = true;
@@ -8846,6 +8855,9 @@
       if (sharedPlazaMats.has(m)) return true;
       for (const sm of _smMatCache.values()) {
         if (sm === m) return true;
+      }
+      for (const bm of _bMatCache.values()) {
+        if (bm === m) return true;
       }
       return false;
     };

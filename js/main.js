@@ -7938,8 +7938,88 @@ let _weatherCvKey = "";
 let _weatherCvParticles = [];
 let _weatherCvEl = null;
 
+function buildHeroSnowflakeSvg(variant = 0) {
+  const arm = (inner) => [0, 60, 120, 180, 240, 300]
+    .map((deg) => `<g transform="rotate(${deg} 32 32)">${inner}</g>`)
+    .join("");
+  if (variant === 1) {
+    // Royal hex star crystal
+    return `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">`
+      + `<circle cx="32" cy="32" r="24" fill="rgba(232,244,255,0.16)"/>`
+      + `<polygon points="32,20 42.4,26 42.4,38 32,44 21.6,38 21.6,26" fill="rgba(255,255,255,0.48)" stroke="#d9ecff" stroke-width="1.4" stroke-linejoin="round"/>`
+      + arm(
+        `<path d="M32 32 L32 6" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round"/>`
+        + `<path d="M32 14 L26 19 M32 14 L38 19" stroke="#eef7ff" stroke-width="1.7" stroke-linecap="round"/>`
+        + `<path d="M32 22 L27.5 25 M32 22 L36.5 25" stroke="#ffffff" stroke-width="1.35" stroke-linecap="round"/>`
+        + `<polygon points="32,4 35,9 32,12 29,9" fill="#ffffff" stroke="#c8e1f8" stroke-width="0.9"/>`
+      )
+      + `<circle cx="32" cy="32" r="3.6" fill="#ffffff" stroke="#c7e1f7" stroke-width="1.1"/></svg>`;
+  }
+  if (variant === 2) {
+    // Origami layered double-hex snowflake
+    return `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">`
+      + `<circle cx="32" cy="32" r="22" fill="rgba(225,240,255,0.14)"/>`
+      + arm(
+        `<polygon points="32,6 36.2,17 32,24 27.8,17" fill="#ffffff" stroke="#b9d8f4" stroke-width="1.1" stroke-linejoin="round"/>`
+        + `<polygon points="32,14 34.5,21 32,26 29.5,21" fill="#eaf5ff"/>`
+        + `<path d="M32 24 L32 32" stroke="#ffffff" stroke-width="2.0" stroke-linecap="round"/>`
+        + `<path d="M32 19 L24.5 14.5 M32 19 L39.5 14.5" stroke="#f7fbff" stroke-width="1.5" stroke-linecap="round"/>`
+        + `<circle cx="24" cy="14" r="1.6" fill="#ffffff"/><circle cx="40" cy="14" r="1.6" fill="#ffffff"/>`
+      )
+      + `<polygon points="32,24 38.9,28 38.9,36 32,40 25.1,36 25.1,28" fill="rgba(255,255,255,0.88)" stroke="#c3def6" stroke-width="1.1"/></svg>`;
+  }
+  // Fern crystal snowflake (classic intricate 6-arm papercraft)
+  return `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">`
+    + `<circle cx="32" cy="32" r="25" fill="rgba(232,244,255,0.16)"/>`
+    + arm(
+      `<path d="M32 32 L32 5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>`
+      + `<path d="M32 12 L26.5 17.5 M32 12 L37.5 17.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>`
+      + `<path d="M32 19.5 L24 26 M32 19.5 L40 26" stroke="#eff7ff" stroke-width="1.6" stroke-linecap="round"/>`
+      + `<path d="M32 26 L28.5 29 M32 26 L35.5 29" stroke="#d8ecff" stroke-width="1.25" stroke-linecap="round"/>`
+      + `<circle cx="32" cy="5.5" r="1.9" fill="#ffffff" stroke="#c3def6" stroke-width="0.9"/>`
+    )
+    + `<circle cx="32" cy="32" r="4.2" fill="#ffffff" stroke="#c5dff6" stroke-width="1.2"/>`
+    + `<circle cx="32" cy="32" r="1.8" fill="#d9eeff"/></svg>`;
+}
+
 function startWeatherCanvas(host, mode) {
   if (!host) return;
+  const pm = plaza?.getPerfMode?.() || "high";
+  // Snow mode: pure GPU SVG hero snowflakes (4-5 handcrafted crystals, ZERO full-screen 2D canvas clearRect overhead!)
+  if (mode === "snow") {
+    if (_weatherCvRaf) {
+      cancelAnimationFrame(_weatherCvRaf);
+      _weatherCvRaf = 0;
+    }
+    const modeKey = `snow|${pm}`;
+    if (_weatherCvKey === modeKey && host.querySelector(".tt-hero-snow-flake")) return;
+    _weatherCvKey = modeKey;
+    _weatherCvMode = "snow";
+    _weatherCvEl = null;
+    host.innerHTML = "";
+    const count = pm === "smooth" ? 4 : 5;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement("div");
+      el.className = "tt-hero-snow-flake";
+      const size = Math.round(24 + Math.random() * 16);
+      const leftPct = (i * (88 / count)) + 4 + Math.random() * Math.max(4, (80 / count) - 6);
+      const dur = (11.5 + Math.random() * 6.5).toFixed(2);
+      const delay = (-Math.random() * Number(dur)).toFixed(2);
+      const sway = Math.round((i % 2 === 0 ? 1 : -1) * (24 + Math.random() * 26));
+      const op = (0.78 + Math.random() * 0.2).toFixed(2);
+      el.style.left = `${Math.max(2, Math.min(94, leftPct)).toFixed(1)}%`;
+      el.style.width = `${size}px`;
+      el.style.height = `${size}px`;
+      el.style.setProperty("--sf-dur", `${dur}s`);
+      el.style.setProperty("--sf-delay", `${delay}s`);
+      el.style.setProperty("--sf-sway", `${sway}px`);
+      el.style.setProperty("--sf-op", op);
+      el.innerHTML = buildHeroSnowflakeSvg((i + Math.floor(Math.random() * 3)) % 3);
+      host.appendChild(el);
+    }
+    return;
+  }
+
   if (!_weatherCvEl || !_weatherCvEl.isConnected) {
     host.innerHTML = "";
     _weatherCvEl = document.createElement("canvas");
@@ -7957,7 +8037,6 @@ function startWeatherCanvas(host, mode) {
   };
   resize();
 
-  const pm = plaza?.getPerfMode?.() || "high";
   const fxScale = pm === "smooth" ? 0.40 : (pm === "standard" ? 0.65 : 1);
   const modeKey = `${mode}|${pm}`;
   if (_weatherCvKey !== modeKey) {
