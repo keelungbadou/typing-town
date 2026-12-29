@@ -2813,6 +2813,9 @@ async function mountTown(visitTown = null) {
   hideRichTooltip();
   $("buildingMarkersLayer")?.classList.toggle("hidden", Boolean(visitTown));
   if (typeof window.mountPapercraftMiiPlaza !== "function") {
+    await ensureGameScriptsLoaded().catch(() => false);
+  }
+  if (typeof window.mountPapercraftMiiPlaza !== "function") {
     showToast("找不到 papercraft_plaza.js");
     return;
   }
@@ -8330,8 +8333,58 @@ function stopLoadingStorySequence() {
   }
 }
 
+let _gameScriptsPromise = null;
+async function ensureGameScriptsLoaded() {
+  if (
+    typeof window.mountPapercraftMiiPlaza === "function" &&
+    typeof window.createDistrictWorld3D === "function" &&
+    typeof window.createDistrictModelFactory === "function"
+  ) {
+    return true;
+  }
+  if (_gameScriptsPromise) return _gameScriptsPromise;
+  const loadScript = (src) =>
+    new Promise((resolve, reject) => {
+      if (document.querySelector(`script[data-lazy-src="${src}"]`)) {
+        resolve(true);
+        return;
+      }
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.dataset.lazySrc = src;
+      s.onload = () => resolve(true);
+      s.onerror = () => {
+        s.remove();
+        reject(new Error(`載入失敗：${src}`));
+      };
+      document.body.appendChild(s);
+    });
+  _gameScriptsPromise = Promise.all([
+    loadScript("js/district_models_3d.js"),
+    loadScript("js/district_world_3d.js"),
+    loadScript("papercraft_plaza.js"),
+  ]).then(() => true).catch((err) => {
+    _gameScriptsPromise = null;
+    throw err;
+  });
+  return _gameScriptsPromise;
+}
+
 async function enterTownWithProfile(p) {
-  await loadAllDistricts().catch(() => []);
+  const loaderEarly = $("loadingOverlay");
+  const earlyShown = Boolean(loaderEarly);
+  if (loaderEarly) {
+    loaderEarly.classList.remove("hidden", "is-fadeout");
+    startLoadingStorySequence();
+    setLoadingProgress(4);
+    startLoadingTrickle(32, 240);
+  }
+  await Promise.all([
+    ensureGameScriptsLoaded().catch(() => false),
+    initQuestionBanks().catch(() => false),
+    loadAllDistricts().catch(() => []),
+  ]);
   const prevAdminShowcase = Number(p?.townEngine?.adminFullShowcaseV1 || 0);
   profile = ensureProfileDefaults(p);
   // 離線體力自動回復（每離線 5 分鐘回 1 點，睡一覺回來直接滿血！）
@@ -8382,8 +8435,10 @@ async function enterTownWithProfile(p) {
   const loader = $("loadingOverlay");
   let benchPromise = Promise.resolve(null);
   if (loader) {
-    loader.classList.remove("hidden", "is-fadeout");
-    startLoadingStorySequence();
+    if (!earlyShown) {
+      loader.classList.remove("hidden", "is-fadeout");
+      startLoadingStorySequence();
+    }
     setLoadingProgress(8);
     startLoadingTrickle(56, 220);
     benchPromise = startLoading3DBench(profile).then((h) => h?.done || null).catch(() => null);
@@ -10970,9 +11025,7 @@ async function init() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  const qBankPromise = initQuestionBanks().catch(() => false);
-  const distPromise = loadAllDistricts().catch(() => []);
-  const APP_VERSION = "v418";
+  const APP_VERSION = "v419";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")
@@ -10985,7 +11038,7 @@ async function init() {
       if (settingsVerEl && sha) settingsVerEl.textContent = `版本：${APP_VERSION}（${sha}）`;
     })
     .catch(() => {});
-  const [existing] = await Promise.all([getCurrentSessionProfile(), qBankPromise, distPromise]);
+  const existing = await getCurrentSessionProfile();
   if (existing) await enterTownWithProfile(existing);
   document.addEventListener("visibilitychange", async () => {
     if (document.visibilityState !== "visible" || !profile || isGuestProfile(profile)) return;

@@ -165,7 +165,7 @@ export async function loadAllDistricts(ids = DISTRICT_ORDER) {
     ids.map(async (id) => {
       if (_districtsById[id]) return;
       if (!_districtLoading[id]) {
-        _districtLoading[id] = fetch(`./js/districts/${id}.json`, { cache: "no-cache" })
+        _districtLoading[id] = fetch(`./js/districts/${id}.json`)
           .then((res) => (res.ok ? res.json() : null))
           .then((json) => {
             if (json) registerDistrict(json);
