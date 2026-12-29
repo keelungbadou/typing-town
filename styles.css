@@ -1,5 +1,36 @@
 /* 《紙雕小鎮：打字物語》溫潤日式水彩紙雕 UI */
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(61, 122, 110, 0.36) transparent;
+}
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 8px 0;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(61, 122, 110, 0.34);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(61, 122, 110, 0.58);
+  border: 1.5px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
 
 html, body.tt-body {
   margin: 0;
@@ -471,12 +502,12 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   margin: 0;
   padding: 6px 12px;
   border-radius: 14px;
-  background: rgba(255, 250, 232, 0.96);
-  border: 2px solid rgba(217, 164, 65, 0.55);
-  box-shadow: 0 6px 16px rgba(46, 52, 64, 0.16);
+  background: rgba(18, 20, 24, 0.92);
+  border: 1.5px solid rgba(255, 242, 208, 0.34);
+  box-shadow: 0 8px 20px rgba(10, 10, 14, 0.36);
   font-size: 0.92rem;
   line-height: 1.5;
-  color: #2c6257;
+  color: #fffdf6;
   font-weight: 700;
   text-align: center;
   max-width: 100%;
@@ -2506,16 +2537,16 @@ body.zhuyin-on.tt-body .tt-loading-story-title {
   align-items: center;
   justify-content: center;
   border-radius: 18px !important;
-  background: #fffdf6 !important;
-  border: 2px solid rgba(196, 152, 74, 0.72) !important;
-  box-shadow: 0 8px 20px rgba(24, 18, 12, 0.28) !important;
+  background: rgba(18, 20, 24, 0.92) !important;
+  border: 1.5px solid rgba(255, 242, 208, 0.36) !important;
+  box-shadow: 0 10px 24px rgba(8, 10, 14, 0.42) !important;
   text-wrap: balance;
   word-break: normal;
   overflow-wrap: break-word;
   font-size: 0.96rem;
   line-height: 1.44;
   padding: 9px 13px !important;
-  color: #26594e;
+  color: #fffdf6 !important;
 }
 .tt-bonus-tip::before,
 .tt-bonus-tip::after {
@@ -2531,12 +2562,12 @@ body.zhuyin-on.tt-body .tt-loading-story-title {
 .tt-bonus-tip::before {
   bottom: -11px;
   border-width: 11px 10px 0 10px;
-  border-color: rgba(196, 152, 74, 0.72) transparent transparent transparent;
+  border-color: rgba(255, 242, 208, 0.36) transparent transparent transparent;
 }
 .tt-bonus-tip::after {
   bottom: -8px;
   border-width: 9px 8px 0 8px;
-  border-color: #fffdf6 transparent transparent transparent;
+  border-color: rgba(18, 20, 24, 0.92) transparent transparent transparent;
 }
 @media (max-width: 900px) {
   .tt-bonus-tip { margin-bottom: 0 !important; }
@@ -4120,12 +4151,19 @@ body.has-touch .tt-move-hint-bar {
 #btnLangToggle {
   white-space: nowrap !important;
 }
-/* Item 5: compact 2-row quest layout (claim on title row, progress bar on reward row, no Y scroll!) */
+/* Item 5: compact 2-row quest layout (max 6 quests, no Y scroll on desktop!) */
+#questsModal .tt-modal-card {
+  padding: 16px 20px;
+  max-height: 92dvh;
+}
+#questsModal .tt-modal-head {
+  margin-bottom: 10px;
+}
 #questsList {
-  gap: 8px !important;
+  gap: 7px !important;
 }
 .tt-quest-row {
-  padding: 9px 12px !important;
+  padding: 8px 12px !important;
   gap: 10px !important;
   align-items: center !important;
 }

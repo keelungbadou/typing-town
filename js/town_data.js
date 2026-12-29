@@ -821,11 +821,13 @@ export function buildDailyQuests(tier = 1, opts = {}) {
   const bldT = Math.min(4, 1 + Math.floor((t - 1) / 2));
   const barterT = Math.min(3, 1 + Math.floor((t - 1) / 3));
   const expT = Math.min(3, 1 + Math.floor((t - 1) / 2));
+  const rotatingQuest = t % 2 === 1
+    ? { id: `q_t${t}_district_expand`, titleZh: `升星建築或開墾迷霧地塊 ${expT} 次`, titleEn: `Upgrade or clear fog ${expT} times`, target: expT, rewardCoins: 3, rewardMat: 3 + matBonus, rewardXp: Math.round(26 * xpMult), metric: "district_expand" }
+    : { id: `q_t${t}_bag_barter`, titleZh: `在背包打字換料或補料 ${barterT} 次`, titleEn: `Barter or restock ${barterT} times in Bag`, target: barterT, rewardCoins: 2, rewardMat: 2 + matBonus, rewardXp: Math.round(18 * xpMult), metric: "bag_barter" };
   return [
     ...core,
-    { id: `q_t${t}_district_build`,  titleZh: `在知識城鎮建設或搬遷 ${bldT} 棟建築`, titleEn: `Build or move ${bldT} district buildings`, target: bldT,    rewardCoins: 3, rewardMat: 2 + matBonus, rewardXp: Math.round(22 * xpMult), metric: "district_builds" },
-    { id: `q_t${t}_bag_barter`,      titleZh: `在背包打字換料或補料 ${barterT} 次`,   titleEn: `Barter or restock ${barterT} times in Bag`, target: barterT, rewardCoins: 2, rewardMat: 2 + matBonus, rewardXp: Math.round(18 * xpMult), metric: "bag_barter" },
-    { id: `q_t${t}_district_expand`, titleZh: `升星建築或開墾迷霧地塊 ${expT} 次`,   titleEn: `Upgrade or clear fog ${expT} times`,        target: expT,    rewardCoins: 3, rewardMat: 3 + matBonus, rewardXp: Math.round(26 * xpMult), metric: "district_expand" },
+    { id: `q_t${t}_district_build`, titleZh: `在知識城鎮建設或搬遷 ${bldT} 棟建築`, titleEn: `Build or move ${bldT} district buildings`, target: bldT, rewardCoins: 3, rewardMat: 2 + matBonus, rewardXp: Math.round(22 * xpMult), metric: "district_builds" },
+    rotatingQuest,
   ];
 }
 
