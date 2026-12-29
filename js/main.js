@@ -1390,6 +1390,7 @@ function syncNightLampBanner(state = lastNightState) {
   // Alien guide-light trigger now lives on the giant 3D roadside ad billboard on the central south avenue!
   pill.classList.add("hidden");
   if (inMainTown && profile) syncSceneAudio();
+  refreshOpenSceneBackdrops();
 }
 
 let _lastAudioSceneSig = "";
@@ -3933,10 +3934,92 @@ function resolveRentPropByPos(px, pz) {
   return best ? best.prop : null;
 }
 
+const SHOP_BACKDROP_MAP = {
+  townhall: "assets/shop_backdrops/townhall.webp",
+  bakery: "assets/shop_backdrops/bakery.webp",
+  bookshop: "assets/shop_backdrops/bookshop.webp",
+  market: "assets/shop_backdrops/market.webp",
+  postoffice: "assets/shop_backdrops/postoffice.webp",
+  gazebo: "assets/shop_backdrops/gazebo.webp",
+  fountain: "assets/shop_backdrops/fountain.webp",
+  farm: "assets/shop_backdrops/farm.webp",
+  station: "assets/shop_backdrops/station.webp",
+  theater: "assets/shop_backdrops/theater.webp",
+  field_farm: "assets/shop_backdrops/field_farm.webp",
+  house: "assets/shop_backdrops/house.webp",
+  cafe: "assets/shop_backdrops/cafe.webp",
+  teahouse: "assets/shop_backdrops/teahouse.webp",
+  observatory: "assets/shop_backdrops/observatory.webp",
+  church: "assets/shop_backdrops/church.webp",
+  cart: "assets/shop_backdrops/market.webp",
+};
+const OUTDOOR_BACKDROP_KEYS = new Set(["market", "gazebo", "fountain", "field_farm"]);
+const INDOOR_NIGHT_KEYS = new Set([
+  "townhall", "bakery", "bookshop", "postoffice", "farm", "station",
+  "theater", "house", "cafe", "teahouse", "observatory", "church",
+]);
+const SHOP_BACKDROP_AVAILABLE_VARIANTS = new Set([
+  "townhall_night", "bakery_night", "bookshop_night", "postoffice_night",
+  "farm_night", "station_night", "theater_night", "house_night",
+  "cafe_night", "teahouse_night", "observatory_night", "church_night",
+  "market_night", "market_rain", "market_snow",
+  "gazebo_night", "gazebo_rain", "gazebo_snow",
+  "fountain_night", "fountain_rain", "fountain_snow",
+  "field_farm_night", "field_farm_rain", "field_farm_snow",
+]);
+function resolveShopBackdropUrl(key = "") {
+  const baseKey = key === "cart" ? "market" : key;
+  const baseUrl = SHOP_BACKDROP_MAP[baseKey] || "";
+  if (!baseUrl) return "";
+  const isNight = Boolean(lastNightState?.isNight);
+  const season = getCurrentSeason();
+  const activeSkin = getTownActiveSkinForCurrentView();
+  const weather = getEffectiveWeather(season?.id, activeSkin);
+  let variantKey = "";
+  if (OUTDOOR_BACKDROP_KEYS.has(baseKey)) {
+    if (weather === "snow") variantKey = `${baseKey}_snow`;
+    else if (weather === "rain") variantKey = `${baseKey}_rain`;
+    else if (isNight) variantKey = `${baseKey}_night`;
+  } else if (INDOOR_NIGHT_KEYS.has(baseKey) && isNight) {
+    variantKey = `${baseKey}_night`;
+  }
+  if (variantKey && SHOP_BACKDROP_AVAILABLE_VARIANTS.has(variantKey)) {
+    return `assets/shop_backdrops/${variantKey}.webp`;
+  }
+  return baseUrl;
+}
+function applySceneBackdrop(el, key = "") {
+  if (!el) return;
+  const url = resolveShopBackdropUrl(key);
+  if (url) {
+    el.style.backgroundImage = `url("${url}")`;
+    el.classList.add("has-scene-bg");
+  } else {
+    el.style.backgroundImage = "";
+    el.classList.remove("has-scene-bg");
+  }
+  if (el === $("rpgDimBackdrop") && !el.classList.contains("hidden")) {
+    // Live-synced by refreshOpenSceneBackdrops
+  }
+}
+function refreshOpenSceneBackdrops() {
+  if (panelOpen && activeLandmark?.key && !$("rpgDimBackdrop")?.classList.contains("hidden")) {
+    applySceneBackdrop($("rpgDimBackdrop"), activeLandmark.key);
+  }
+  if (activeFieldPlotIdx >= 0 && !$("fieldPlotModal")?.classList.contains("hidden")) {
+    applySceneBackdrop($("fieldPlotModal"), "field_farm");
+  }
+  if (activeRentProp?.type && !$("rentModal")?.classList.contains("hidden")) {
+    applySceneBackdrop($("rentModal"), activeRentProp.type);
+  }
+}
+
 function closeRentModal() {
   activeRentProp = null;
   if (rentTickTimer) { clearInterval(rentTickTimer); rentTickTimer = 0; }
-  $("rentModal")?.classList.add("hidden");
+  const m = $("rentModal");
+  applySceneBackdrop(m, "");
+  m?.classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
 }
 
@@ -3983,6 +4066,7 @@ function openRentModal(prop) {
   if (fb) { fb.textContent = ""; fb.classList.remove("is-err"); }
   if ($("rentTypingInput")) $("rentTypingInput").value = "";
   renderRentModal();
+  applySceneBackdrop($("rentModal"), prop?.type || "house");
   $("rentModal")?.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
   if (rentTickTimer) { clearInterval(rentTickTimer); rentTickTimer = 0; }
@@ -4880,7 +4964,9 @@ function closeFieldPlotModal() {
   activeFieldPlotIdx = -1;
   fieldPlotSubmitting = false;
   if ($("fieldTypingInput")) $("fieldTypingInput").disabled = false;
-  $("fieldPlotModal")?.classList.add("hidden");
+  const m = $("fieldPlotModal");
+  applySceneBackdrop(m, "");
+  m?.classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
   syncSceneAudio();
 }
@@ -5007,6 +5093,7 @@ function openFieldPlotModal(idx) {
   if (fb) { fb.textContent = ""; fb.classList.remove("is-err"); }
   if ($("fieldTypingInput")) $("fieldTypingInput").value = "";
   renderFieldPlotModal();
+  applySceneBackdrop($("fieldPlotModal"), "field_farm");
   $("fieldPlotModal")?.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
   syncSceneAudio();
@@ -5630,6 +5717,7 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   keysDown.clear();
   plaza?.setPlayerMoveLock?.(true);
   $("coinRewardBar").classList.add("hidden");
+  applySceneBackdrop($("rpgDimBackdrop"), landmark?.key || "");
   $("rpgDimBackdrop").classList.remove("hidden");
   $("typingPanel").classList.remove("hidden");
 
@@ -5761,6 +5849,7 @@ function closeTypingPanel() {
   shopHarvestTurnCount = 0;
   if ($("typingInput")) $("typingInput").disabled = false;
   if ($("btnSubmitTyping")) $("btnSubmitTyping").disabled = false;
+  applySceneBackdrop($("rpgDimBackdrop"), "");
   $("rpgDimBackdrop").classList.add("hidden");
   $("typingPanel").classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
@@ -7783,6 +7872,7 @@ function applySeasonalAtmosphere(force = false) {
     selW.value = (ov === "clear" || ov === "rain" || ov === "snow") ? ov : "auto";
   }
   if (profile) syncSceneAudio();
+  refreshOpenSceneBackdrops();
   if (!_weatherPollTimer) {
     _weatherPollTimer = setInterval(() => {
       if (profile && !document.hidden) applySeasonalAtmosphere(false);

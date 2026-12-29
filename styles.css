@@ -1231,13 +1231,52 @@ body.zhuyin-on .tt-bldg-label {
   50% { transform: translateY(-4px); }
 }
 
-/* === Dark Semi-Transparent Backdrop when Inside a Shop === */
+/* === Dark Semi-Transparent / RPG Interior Backdrop when Inside a Shop === */
 .tt-rpg-dim {
   position: fixed;
   inset: 0;
   z-index: 45;
   background: rgba(18, 16, 14, 0.58);
   pointer-events: auto;
+  transition: opacity 0.28s ease;
+}
+.tt-rpg-dim.has-scene-bg {
+  background-color: #1c1814;
+  background-size: cover;
+  background-position: center 38%;
+  background-repeat: no-repeat;
+}
+.tt-rpg-dim.has-scene-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(18, 14, 10, 0.08) 0%,
+    rgba(18, 14, 10, 0.16) 52%,
+    rgba(18, 14, 10, 0.54) 100%
+  );
+  pointer-events: none;
+}
+#fieldPlotModal.has-scene-bg,
+#rentModal.has-scene-bg {
+  background-color: rgba(18, 14, 10, 0.72);
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+}
+#fieldPlotModal.has-scene-bg::before,
+#rentModal.has-scene-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(18, 14, 10, 0.14) 0%, rgba(18, 14, 10, 0.42) 100%);
+  pointer-events: none;
+}
+#fieldPlotModal.has-scene-bg > .tt-modal-card,
+#rentModal.has-scene-bg > .tt-modal-card {
+  position: relative;
+  z-index: 1;
 }
 .tt-rpg-overlay { z-index: 55; }
 .tt-bldg-marker.is-active-shop {
