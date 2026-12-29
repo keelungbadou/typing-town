@@ -109,6 +109,46 @@
     return lines;
   }
 
+  function getHexOuterRingPolyline() {
+    const pts = [];
+    const padX = HEX_W * 0.5 + 1.15;
+    const padZPeak = HEX_R + 1.35;
+    const padZShoulder = HEX_R * 0.5 + 1.15;
+
+    // 1) 上緣（r=0, c=0→8 沿六角鋸齒邊）
+    for (let c = 0; c < GRID_COLS; c++) {
+      const p = tileToWorld(0, c);
+      if (c === 0 || c === 3 || c === 6) {
+        pts.push([p.x - padX, p.z - padZShoulder]);
+      }
+      pts.push([p.x, p.z - padZPeak]);
+      pts.push([p.x + padX, p.z - padZShoulder]);
+    }
+    // 2) 右緣（c=8, r=0→5 沿奇偶列鋸齒右邊）
+    for (let r = 0; r < GRID_ROWS; r++) {
+      const p = tileToWorld(r, GRID_COLS - 1);
+      pts.push([p.x + padX, p.z - HEX_R * 0.45]);
+      pts.push([p.x + padX, p.z + HEX_R * 0.45]);
+    }
+    // 3) 下緣（r=5, c=8→0 沿六角鋸齒底邊）
+    for (let c = GRID_COLS - 1; c >= 0; c--) {
+      const p = tileToWorld(GRID_ROWS - 1, c);
+      if (c === GRID_COLS - 1 || c === 5 || c === 2) {
+        pts.push([p.x + padX, p.z + padZShoulder]);
+      }
+      pts.push([p.x, p.z + padZPeak]);
+      pts.push([p.x - padX, p.z + padZShoulder]);
+    }
+    // 4) 左緣（c=0, r=5→0 沿奇偶列鋸齒左邊，最後閉合回起點）
+    for (let r = GRID_ROWS - 1; r >= 0; r--) {
+      const p = tileToWorld(r, 0);
+      pts.push([p.x - padX, p.z + HEX_R * 0.45]);
+      pts.push([p.x - padX, p.z - HEX_R * 0.45]);
+    }
+    pts.push(pts[0]);
+    return pts;
+  }
+
   function paintHexIslandUnion(ctx, padU, fillStyle, pxFn, pzFn, scaleX, scaleY) {
     ctx.save();
     ctx.fillStyle = fillStyle;
@@ -1658,6 +1698,16 @@
         const [lx, lz] = pts[pts.length - 1];
         addRoundCap(lx, lz, divW * 0.50, 0.022, 4);
       });
+
+      // 外圍六角鋸齒環城石磚大道（串連所有分區巷道與四向聯外大道，告別斷頭路！）
+      const outerW = 2.65;
+      const outerRing = getHexOuterRingPolyline();
+      for (let i = 0; i < outerRing.length - 1; i++) {
+        const [ax, az] = outerRing[i];
+        const [bx, bz] = outerRing[i + 1];
+        addStrip(ax, az, bx, bz, outerW, 0.018, 1);
+        addRoundCap(ax, az, outerW * 0.50, 0.021, 3);
+      }
       return roadGrp;
     };
 
@@ -1722,9 +1772,10 @@
             smg.stroke();
           }
         }
-        // 分區六角石磚大道不積雪（與主道路一致保持清晰石磚路感！）
+        // 分區與外圍六角石磚大道不積雪（與主道路一致保持清晰石磚路感！）
         smg.strokeStyle = "#000000";
         getHexDividerPolylines().forEach((pts) => drawMaskLane(pts, 2.85));
+        drawMaskLane(getHexOuterRingPolyline(), 2.65);
         const snowMask = new THREE.CanvasTexture(smCv);
         snowMask.minFilter = THREE.LinearFilter;
         snowMask.magFilter = THREE.LinearFilter;
@@ -2137,17 +2188,25 @@
       }
       bGrp.add(content);
 
+      // 量測建物原始高度與寬度，讓低矮／平面型建築（太陽能板、牧草、濕地、水管、方磚、攤位）自動加倍飽滿顯眼！
+      const rawBox = new THREE.Box3().setFromObject(content);
+      const rawH = Math.max(0.2, rawBox.max.y - rawBox.min.y);
+      const rawSpan = Math.max(0.5, rawBox.max.x - rawBox.min.x, rawBox.max.z - rawBox.min.z);
+
       if (t === 1) {
-        // 一階建築縮至黃金比例（約佔六角格 62%），保留舒服草地庭園呼吸感！
-        content.scale.setScalar(0.84);
+        // 一階建築加大（高塔 ~1.28×，低矮建物依高度自動放大至最多 1.95×，寬度限制在六角格內不溢界！）
+        const lowBoost = rawH < 1.0 ? 1.55 : (rawH < 2.0 ? 1.32 : (rawH < 2.8 ? 1.15 : 1.0));
+        const maxByHex = 7.9 / rawSpan;
+        const targetS = Math.min(1.98, Math.max(1.22, Math.min(maxByHex, 1.28 * lowBoost)));
+        content.scale.setScalar(targetS);
         return;
       }
 
       if (t === 2) {
-        // Tier 2：精巧六角形矮石台＋黃金比例建築！
+        // Tier 2 加大（搭配飽滿六角形矮石台，低矮建物同樣補放大！）
         const daisH = 0.14;
         const dais = new THREE.Mesh(
-          new THREE.CylinderGeometry(2.38, 2.68, daisH, 6),
+          new THREE.CylinderGeometry(3.08, 3.42, daisH, 6),
           new THREE.MeshLambertMaterial({ color: "#ece3cf" })
         );
         dais.rotation.y = Math.PI / 6;
@@ -2155,14 +2214,17 @@
         dais.receiveShadow = true;
         dais.castShadow = true;
         const trim = new THREE.Mesh(
-          new THREE.RingGeometry(2.22, 2.40, 6),
+          new THREE.RingGeometry(2.88, 3.12, 6),
           new THREE.MeshBasicMaterial({ color: active ? themeAccent : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.8 : 0.36 })
         );
         trim.rotation.x = -Math.PI / 2;
         trim.rotation.z = Math.PI / 6;
         trim.position.y = daisH + 0.02;
         bGrp.add(dais, trim);
-        content.scale.setScalar(1.26);
+        const lowBoost = rawH < 1.6 ? 1.28 : (rawH < 2.6 ? 1.12 : 1.0);
+        const maxByHex = 8.4 / rawSpan;
+        const targetS = Math.min(2.25, Math.max(1.62, Math.min(maxByHex, 1.78 * lowBoost)));
+        content.scale.setScalar(targetS);
         content.position.y = daisH;
         return;
       }
