@@ -3988,6 +3988,23 @@ function resolveShopBackdropUrl(key = "") {
   }
   return baseUrl;
 }
+const _preloadedBackdropUrls = new Set();
+function preloadShopBackdropsForCurrentMood() {
+  const keys = ["townhall", "bakery", "bookshop", "market", "postoffice", "gazebo", "fountain", "farm", "station", "theater", "field_farm"];
+  keys.forEach((k) => {
+    const url = resolveShopBackdropUrl(k);
+    if (!url || _preloadedBackdropUrls.has(url)) return;
+    _preloadedBackdropUrls.add(url);
+    const img = new Image();
+    img.decoding = "async";
+    img.src = url;
+  });
+}
+function setShopBodyClass(active, key = "") {
+  const isOutdoor = active && OUTDOOR_BACKDROP_KEYS.has(key === "cart" ? "market" : key);
+  document.body.classList.toggle("is-in-shop", Boolean(active));
+  document.body.classList.toggle("is-in-outdoor-shop", Boolean(isOutdoor));
+}
 function applySceneBackdrop(el, key = "") {
   if (!el) return;
   const url = resolveShopBackdropUrl(key);
@@ -4019,6 +4036,7 @@ function closeRentModal() {
   if (rentTickTimer) { clearInterval(rentTickTimer); rentTickTimer = 0; }
   const m = $("rentModal");
   applySceneBackdrop(m, "");
+  setShopBodyClass(false);
   m?.classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
 }
@@ -4067,6 +4085,7 @@ function openRentModal(prop) {
   if ($("rentTypingInput")) $("rentTypingInput").value = "";
   renderRentModal();
   applySceneBackdrop($("rentModal"), prop?.type || "house");
+  setShopBodyClass(true, prop?.type || "house");
   $("rentModal")?.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
   if (rentTickTimer) { clearInterval(rentTickTimer); rentTickTimer = 0; }
@@ -4966,6 +4985,7 @@ function closeFieldPlotModal() {
   if ($("fieldTypingInput")) $("fieldTypingInput").disabled = false;
   const m = $("fieldPlotModal");
   applySceneBackdrop(m, "");
+  setShopBodyClass(false);
   m?.classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
   syncSceneAudio();
@@ -5094,6 +5114,7 @@ function openFieldPlotModal(idx) {
   if ($("fieldTypingInput")) $("fieldTypingInput").value = "";
   renderFieldPlotModal();
   applySceneBackdrop($("fieldPlotModal"), "field_farm");
+  setShopBodyClass(true, "field_farm");
   $("fieldPlotModal")?.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
   syncSceneAudio();
@@ -5718,6 +5739,7 @@ async function openLandmarkInteraction(landmark, initialTab = "chat") {
   plaza?.setPlayerMoveLock?.(true);
   $("coinRewardBar").classList.add("hidden");
   applySceneBackdrop($("rpgDimBackdrop"), landmark?.key || "");
+  setShopBodyClass(true, landmark?.key || "");
   $("rpgDimBackdrop").classList.remove("hidden");
   $("typingPanel").classList.remove("hidden");
 
@@ -5850,6 +5872,7 @@ function closeTypingPanel() {
   if ($("typingInput")) $("typingInput").disabled = false;
   if ($("btnSubmitTyping")) $("btnSubmitTyping").disabled = false;
   applySceneBackdrop($("rpgDimBackdrop"), "");
+  setShopBodyClass(false);
   $("rpgDimBackdrop").classList.add("hidden");
   $("typingPanel").classList.add("hidden");
   plaza?.setPlayerMoveLock?.(false);
@@ -7873,6 +7896,11 @@ function applySeasonalAtmosphere(force = false) {
   }
   if (profile) syncSceneAudio();
   refreshOpenSceneBackdrops();
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(() => preloadShopBackdropsForCurrentMood(), { timeout: 2500 });
+  } else {
+    setTimeout(() => preloadShopBackdropsForCurrentMood(), 1200);
+  }
   if (!_weatherPollTimer) {
     _weatherPollTimer = setInterval(() => {
       if (profile && !document.hidden) applySeasonalAtmosphere(false);

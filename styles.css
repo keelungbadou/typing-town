@@ -900,13 +900,14 @@ body.zhuyin-on .tt-prox-text span { font-size: 1.06rem; }
   gap: 6px;
 }
 .tt-rpg-portrait-stage {
-  width: 205px;
-  height: 205px;
-  border-radius: 26px;
-  overflow: hidden;
-  border: 3px solid rgba(255, 253, 248, 0.95);
-  background: radial-gradient(circle at 50% 35%, #fffef9 0%, #f5ebd8 75%, #eadbc0 100%);
-  box-shadow: 0 14px 34px rgba(48, 36, 22, 0.28);
+  width: 224px;
+  height: 224px;
+  border-radius: 0;
+  overflow: visible;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 10px 18px rgba(18, 14, 10, 0.5));
   position: relative;
 }
 .tt-rpg-portrait-name {
@@ -1231,6 +1232,22 @@ body.zhuyin-on .tt-bldg-label {
   50% { transform: translateY(-4px); }
 }
 
+/* Hide all external HUD overlays when inside a shop / farm / rent RPG scene */
+body.is-in-shop #topHud,
+body.is-in-shop .tt-edge-nav,
+body.is-in-shop #moveHintPill,
+body.is-in-shop #buildingMarkersLayer,
+body.is-in-shop #touchControls,
+body.is-in-shop #nightLampBanner,
+body.is-in-shop #btnSkipStoryVoice {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+body.is-in-shop:not(.is-in-outdoor-shop) #seasonalFxLayer {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
 /* === Dark Semi-Transparent / RPG Interior Backdrop when Inside a Shop === */
 .tt-rpg-dim {
   position: fixed;
@@ -2478,20 +2495,53 @@ body.zhuyin-on.tt-body .tt-loading-story-title {
   line-height: 1.65;
 }
 .tt-bonus-tip {
+  position: relative;
   width: 205px;
   max-width: 205px;
+  margin-bottom: 10px !important;
   box-sizing: border-box;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   max-height: 146px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 18px !important;
+  background: #fffdf6 !important;
+  border: 2px solid rgba(196, 152, 74, 0.72) !important;
+  box-shadow: 0 8px 20px rgba(24, 18, 12, 0.28) !important;
   text-wrap: balance;
   word-break: normal;
   overflow-wrap: break-word;
-  font-size: 1.02rem;
-  line-height: 1.48;
-  padding: 8px 12px !important;
+  font-size: 0.96rem;
+  line-height: 1.44;
+  padding: 9px 13px !important;
+  color: #26594e;
+}
+.tt-bonus-tip::before,
+.tt-bonus-tip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-style: solid;
+  pointer-events: none;
+}
+.tt-bonus-tip::before {
+  bottom: -11px;
+  border-width: 11px 10px 0 10px;
+  border-color: rgba(196, 152, 74, 0.72) transparent transparent transparent;
+}
+.tt-bonus-tip::after {
+  bottom: -8px;
+  border-width: 9px 8px 0 8px;
+  border-color: #fffdf6 transparent transparent transparent;
+}
+@media (max-width: 900px) {
+  .tt-bonus-tip { margin-bottom: 0 !important; }
+  .tt-bonus-tip::before,
+  .tt-bonus-tip::after { display: none; }
 }
 .tt-bonus-tip.hidden {
   display: none !important;
