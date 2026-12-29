@@ -9,18 +9,20 @@
 
   const GRID_COLS = 9;
   const GRID_ROWS = 6;
-  // 文明帝國風格 odd-r pointy-top 六角格幾何（保留 9×6=54 格存檔鍵值）
+  // 文明帝國風格 odd-r pointy-top 六角格幾何（分區微留街距：西 c=0..2｜中 c=3..5｜東 c=6..8；南北 r=0..2｜r=3..5）
   const HEX_R = 5.65;
   const HEX_W = Math.sqrt(3) * HEX_R;     // ≈ 9.786
   const HEX_ROW_H = 1.5 * HEX_R;          // = 8.475
+  const CLUSTER_GAP_X = 2.05;             // 西／中／東三區之間的自然巷道寬度
+  const CLUSTER_GAP_Z = 1.75;             // 北／南兩區之間的橫向巷道寬度
   const TILE_W = HEX_W;
   const TILE_H = HEX_ROW_H;
-  const BOARD_W = (GRID_COLS + 0.5) * HEX_W; // ≈ 93.0 units
-  const BOARD_H = (GRID_ROWS - 1) * HEX_ROW_H + HEX_R * 2; // ≈ 53.7 units
+  const BOARD_W = (GRID_COLS + 0.5) * HEX_W + CLUSTER_GAP_X * 2; // ≈ 97.1 units
+  const BOARD_H = (GRID_ROWS - 1) * HEX_ROW_H + HEX_R * 2 + CLUSTER_GAP_Z; // ≈ 55.5 units
   const HALF_W = BOARD_W / 2;
   const HALF_H = BOARD_H / 2;
-  const OVERLAY_W = 112;
-  const OVERLAY_H = 74;
+  const OVERLAY_W = 120;
+  const OVERLAY_H = 78;
   const VALLEY_W = 300;
   const VALLEY_H = 230;
 
@@ -67,10 +69,27 @@
 
   function tileToWorld(r, c) {
     const rowShift = (r & 1) ? 0.5 : 0;
+    const gx = c >= 6 ? CLUSTER_GAP_X : (c >= 3 ? 0 : -CLUSTER_GAP_X);
+    const gz = r >= 3 ? CLUSTER_GAP_Z * 0.5 : -CLUSTER_GAP_Z * 0.5;
     return {
-      x: (c + rowShift - (GRID_COLS - 0.5) / 2) * HEX_W,
-      z: (r - (GRID_ROWS - 1) / 2) * HEX_ROW_H,
+      x: (c + rowShift - (GRID_COLS - 0.5) / 2) * HEX_W + gx,
+      z: (r - (GRID_ROWS - 1) / 2) * HEX_ROW_H + gz,
     };
+  }
+
+  function paintHexIslandUnion(ctx, padU, fillStyle, pxFn, pzFn, scaleX, scaleY) {
+    ctx.save();
+    ctx.fillStyle = fillStyle;
+    const radX = (HEX_R + padU) * scaleX;
+    const radY = (HEX_R + padU) * scaleY;
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        const pt = tileToWorld(r, c);
+        drawHexPath(ctx, pxFn(pt.x), pzFn(pt.z), radX, radY);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   function footprintSizeOf(defOrTier) {
@@ -464,56 +483,14 @@
       }
       g.restore();
 
-      // 港島半島底盤（擴大容納 90×57.6 寬敞 9×6 長方形街區！）
-      const drawIslandPath = (pad) => {
-        drawRoundedRectPath(
-          g,
-          px(-58 - pad),
-          pz(-36.5 - pad),
-          (116 + pad * 2) * PPU,
-          (75 + pad * 2) * PPU,
-          (15 + pad) * PPU
-        );
-      };
-      // 淺海沙岸泡浪
-      g.fillStyle = "rgba(244, 236, 214, 0.55)";
-      drawIslandPath(4.5);
-      g.fill();
-      g.fillStyle = "#d9c7a4";
-      drawIslandPath(2.2);
-      g.fill();
-      g.fillStyle = "#b8ab9a";
-      drawIslandPath(0.8);
-      g.fill();
-      g.fillStyle = "#ebe3d2";
-      drawIslandPath(0);
-      g.fill();
+      // 港島半島底盤：取消方形磚島！改用貼合六角聚落群的有機海島輪廓＋細緻柔沙海岸！
+      paintHexIslandUnion(g, 8.6, "rgba(244, 236, 214, 0.50)", px, pz, PPU, PPU); // 淺海泡沫
+      paintHexIslandUnion(g, 6.2, "#d9c7a4", px, pz, PPU, PPU);                   // 暖沙海岸
+      paintHexIslandUnion(g, 4.4, "#c2b69e", px, pz, PPU, PPU);                   // 石岸外緣
+      paintHexIslandUnion(g, 3.3, "#ebe3d2", px, pz, PPU, PPU);                   // 溫潤海島基底（無方形磚紋！）
+      paintHexIslandUnion(g, 2.2, "#e4dcc9", px, pz, PPU, PPU);                   // 柔和內層石坪
 
-      // 港島鋪滿溫潤暖灰石板磚（比照主廣場圓磚手感！）
-      g.save();
-      drawIslandPath(-0.4);
-      g.clip();
-      const STONE_COLS = ["#e2d9c8", "#d7cdbb", "#ece4d4", "#cfc4b2"];
-      const stepU = 2.6;
-      for (let gz = -36; gz <= 38; gz += stepU) {
-        const rowOff = (Math.round(gz) % 2) * 1.2;
-        for (let gx = -58; gx <= 58; gx += stepU) {
-          const sx = px(gx + rowOff), sy = pz(gz);
-          g.fillStyle = STONE_COLS[Math.abs(Math.round(gx * 3 + gz * 5)) % STONE_COLS.length];
-          g.strokeStyle = "rgba(128, 110, 88, 0.18)";
-          g.lineWidth = 0.85;
-          drawRoundedRectPath(g, sx - 6.5, sy - 5.5, 13, 11, 2.5);
-          g.fill();
-          g.stroke();
-        }
-      }
-      // 東西兩側港邊草坪花帶
-      g.fillStyle = "rgba(186, 210, 146, 0.65)";
-      g.beginPath(); g.ellipse(px(-53.5), pz(-18), 6.5 * PPU, 11 * PPU, 0.2, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.ellipse(px(53.5), pz(-18), 6.5 * PPU, 11 * PPU, -0.2, 0, Math.PI * 2); g.fill();
-      g.restore();
-
-      // 木頭碼頭棧橋（北、西、東三座伸入海灣！）
+      // 木頭碼頭棧橋（北、西、東三座銜接有機六角海島邊緣！）
       const drawWoodenPier = (x, z, pw, ph, horiz) => {
         g.save();
         g.fillStyle = "rgba(52, 86, 102, 0.28)";
@@ -536,17 +513,17 @@
         }
         g.restore();
       };
-      drawWoodenPier(-3.4, -49.5, 6.8, 13.5, false); // 北方海港棧橋
-      drawWoodenPier(-71.0, -3.2, 13.5, 6.4, true);  // 西方貿易碼頭
-      drawWoodenPier(57.5, -3.2, 13.5, 6.4, true);   // 東方商船碼頭
+      drawWoodenPier(-3.4, -49.5, 6.8, 16.5, false); // 北方海港棧橋
+      drawWoodenPier(-71.0, -3.2, 17.5, 6.4, true);  // 西方貿易碼頭
+      drawWoodenPier(53.5, -3.2, 17.5, 6.4, true);   // 東方商船碼頭
 
-      // 四向直通石板港街（無縫銜接 90×57.6 外框環城路，不再繞出雙層邊框！）
-      drawPebbleLane([[-59, 0], [-44.2, 0]], 3.8);
-      drawPebbleLane([[44.2, 0], [59, 0]], 3.8);
-      drawPebbleLane([[0, -37.5], [0, -28.0]], 3.8);
-      drawPebbleLane([[0, 28.0], [0, 42.5]], 3.8);
+      // 四向直通石板港街（柔和匯入六角港島外緣，無方框！）
+      drawPebbleLane([[-56, 0], [-HALF_W + 4.5, 0]], 3.6);
+      drawPebbleLane([[HALF_W - 4.5, 0], [56, 0]], 3.6);
+      drawPebbleLane([[0, -36.5], [0, -HALF_H + 3.0]], 3.6);
+      drawPebbleLane([[0, HALF_H - 3.0], [0, 42.5]], 3.6);
     } else if (theme.sceneryStyle === "geometry") {
-      // === 📐 數學幾何城：比照主鎮彩度之明亮紙雕 fBM 暖橄欖草坡 ＋ 暖石天文大廣場 ===
+      // === 📐 數學幾何城：比照主鎮彩度之明亮紙雕 fBM 暖橄欖草坡 ＋ 有機六角群暖石台地（取消大方框！） ===
       paintAoE4Meadow(
         "#d0daa6",
         ["#b8ca8e", "#c4d498", "#d6e2ae", "#e0e8ba", "#adc084"],
@@ -554,42 +531,26 @@
         ["#fff8e6", "#f2cf64", "#e8d6b2"]
       );
 
-      // 地表不再貼畫 2D 花草（改以真實 3D InstancedMesh 立體草叢與野花點綴）
+      // 四向直通林蔭大道（銜接有機六角外緣）
+      drawPebbleLane([[-142, 0], [-HALF_W + 4.5, 0]], 3.6);
+      drawPebbleLane([[HALF_W - 4.5, 0], [142, 0]], 3.6);
+      drawPebbleLane([[0, -64], [0, -HALF_H + 3.0]], 3.6);
+      drawPebbleLane([[0, HALF_H - 3.0], [0, 108]], 3.8);
 
-      // 四向直通林蔭大道（無縫匯入 90×57.6 外框道路中心線，消除雙層轉角！）
-      drawPebbleLane([[-142, 0], [-44.2, 0]], 3.8);
-      drawPebbleLane([[44.2, 0], [142, 0]], 3.8);
-      drawPebbleLane([[0, -64], [0, -28.0]], 3.8);
-      drawPebbleLane([[0, 28.0], [0, 108]], 4.0);
+      // 有機六角聚落暖石台地（完全配合六角邊界起伏，告別外圍大方框！）
+      paintHexIslandUnion(g, 5.2, "rgba(182, 162, 128, 0.30)", px, pz, PPU, PPU);
+      paintHexIslandUnion(g, 3.8, "#c9ba9c", px, pz, PPU, PPU);
+      paintHexIslandUnion(g, 2.7, "#f2e9d6", px, pz, PPU, PPU);
+      paintHexIslandUnion(g, 1.7, "#eae0c9", px, pz, PPU, PPU);
 
-      // 中央歐式學院暖石大廣場（圓角大石坪＋淡黃銅星盤紋，絕非格子！）
+      // 精緻淡黃銅天文星盤細線（優雅浮水印裝飾）
       g.save();
-      drawRoundedRectPath(g, px(-52.5), pz(-35.5), 105.0 * PPU, 72.5 * PPU, 10.5 * PPU);
-      g.fillStyle = "#c9ba9c";
-      g.fill();
-      drawRoundedRectPath(g, px(-51.3), pz(-34.3), 102.6 * PPU, 70.1 * PPU, 9.6 * PPU);
-      g.fillStyle = "#f4ecda";
-      g.fill();
-      drawRoundedRectPath(g, px(-50.2), pz(-33.2), 100.4 * PPU, 67.9 * PPU, 9.0 * PPU);
-      g.fillStyle = "#eae0c9";
-      g.fill();
-
-      // 精緻同心暖金星盤鑲嵌線（僅做優雅地面裝飾）
-      g.strokeStyle = "rgba(182, 138, 64, 0.28)";
+      g.strokeStyle = "rgba(182, 138, 64, 0.24)";
       g.lineWidth = 2.0;
-      g.beginPath(); g.arc(px(0), pz(0), 23.5 * PPU, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(px(0), pz(0), 22.0 * PPU, 0, Math.PI * 2); g.stroke();
       g.setLineDash([10, 7]);
-      g.beginPath(); g.arc(px(0), pz(0), 16.0 * PPU, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(px(0), pz(0), 14.5 * PPU, 0, Math.PI * 2); g.stroke();
       g.setLineDash([]);
-      g.strokeStyle = "rgba(182, 138, 64, 0.16)";
-      g.lineWidth = 1.4;
-      for (let a = 0; a < 8; a++) {
-        const rad = (a / 8) * Math.PI * 2;
-        g.beginPath();
-        g.moveTo(px(Math.cos(rad) * 5.2), pz(Math.sin(rad) * 5.2));
-        g.lineTo(px(Math.cos(rad) * 23.5), pz(Math.sin(rad) * 23.5));
-        g.stroke();
-      }
       g.restore();
     } else {
       // === 🌿 翡翠生態鎮：比照主鎮彩度之明亮紙雕 fBM 草坡 × 柔和泥斑 × 清透水彩礫石河岸 ===
@@ -698,18 +659,59 @@
     const isUnlocked = (r, c) => Boolean(dState.unlockedCells?.[`${r},${c}`]);
     const terrAt = (r, c) => (r >= 0 && r < GRID_ROWS && c >= 0 && c < GRID_COLS && tMap[r]?.[c]) || "plain";
 
-    // 1) 六角格紙雕地塊（文明帝國風格：取消格間死板磚路，讓相鄰同地形自然融合，邊緣呈溫潤層疊卡紙感！）
+    // 1) 六角格分區道路（西區 c=0..2｜中區 c=3..5｜東區 c=6..8；南北 r=0..2｜r=3..5 之間繪製柔和暖石巷道！）
+    const drawZoneLane = (pts) => {
+      if (pts.length < 2) return;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(148, 128, 98, 0.24)";
+      ctx.lineWidth = 2.6 * ppu;
+      ctx.beginPath();
+      pts.forEach(([x, z], i) => (i ? ctx.lineTo(toPxX(x), toPxY(z)) : ctx.moveTo(toPxX(x), toPxY(z))));
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(232, 222, 200, 0.86)";
+      ctx.lineWidth = 1.85 * ppu;
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(196, 180, 150, 0.55)";
+      ctx.lineWidth = 0.22 * ppu;
+      ctx.setLineDash([0.85 * ppu, 0.65 * ppu]);
+      ctx.stroke();
+      ctx.restore();
+    };
+    // 兩條南北鋸齒巷道（沿六角分區縫隙 c=2|3 與 c=5|6 自然蜿蜒！）
+    for (const splitCol of [2, 5]) {
+      const pts = [];
+      for (let r = 0; r < GRID_ROWS; r++) {
+        const a = tileToWorld(r, splitCol);
+        const b = tileToWorld(r, splitCol + 1);
+        pts.push([(a.x + b.x) * 0.5, (a.z + b.z) * 0.5]);
+      }
+      drawZoneLane(pts);
+    }
+    // 一條東西橫向巷道（沿南北分區縫隙 r=2|3）
+    {
+      const pts = [];
+      for (let c = 0; c < GRID_COLS; c++) {
+        const a = tileToWorld(2, c);
+        const b = tileToWorld(3, c);
+        pts.push([(a.x + b.x) * 0.5, (a.z + b.z) * 0.5]);
+      }
+      drawZoneLane(pts);
+    }
+
+    // 1.1) 六角格紙雕地塊（內縮 0.42u 留出呼吸綠意與分區層次！）
     const HEX_TERRAIN_PALETTE = {
-      plain:    { fill: theme.sceneryStyle === "harbor" ? "rgba(222, 232, 212, 0.56)" : (theme.sceneryStyle === "geometry" ? "rgba(232, 234, 198, 0.52)" : "rgba(216, 232, 184, 0.54)"), edge: "rgba(122, 114, 88, 0.22)" },
-      meadow:   { fill: "rgba(208, 228, 174, 0.62)", edge: "rgba(104, 128, 76, 0.24)" },
-      forest:   { fill: "rgba(166, 202, 146, 0.58)", edge: "rgba(74, 108, 64, 0.26)" },
-      highland: { fill: "rgba(196, 214, 152, 0.60)", edge: "rgba(116, 126, 76, 0.26)" },
-      mineral:  { fill: "rgba(220, 214, 198, 0.64)", edge: "rgba(128, 118, 96, 0.28)" },
-      coast:    { fill: "rgba(238, 228, 198, 0.66)", edge: "rgba(156, 136, 98, 0.28)" },
+      plain:    { fill: theme.sceneryStyle === "harbor" ? "rgba(218, 228, 206, 0.56)" : (theme.sceneryStyle === "geometry" ? "rgba(226, 232, 192, 0.52)" : "rgba(212, 230, 178, 0.54)"), edge: "rgba(122, 114, 88, 0.20)" },
+      meadow:   { fill: "rgba(202, 226, 168, 0.62)", edge: "rgba(104, 128, 76, 0.22)" },
+      forest:   { fill: "rgba(162, 200, 142, 0.58)", edge: "rgba(74, 108, 64, 0.24)" },
+      highland: { fill: "rgba(192, 212, 148, 0.60)", edge: "rgba(116, 126, 76, 0.24)" },
+      mineral:  { fill: "rgba(216, 210, 194, 0.64)", edge: "rgba(128, 118, 96, 0.26)" },
+      coast:    { fill: "rgba(234, 224, 194, 0.66)", edge: "rgba(156, 136, 98, 0.26)" },
       river:    { fill: "rgba(126, 192, 210, 0.42)", edge: "rgba(74, 134, 154, 0.22)" },
     };
-    const hexPxX = (HEX_R - 0.16) * ppuX;
-    const hexPxY = (HEX_R - 0.16) * ppuY;
+    const hexPxX = (HEX_R - 0.36) * ppuX;
+    const hexPxY = (HEX_R - 0.36) * ppuY;
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         if (!isUnlocked(r, c)) continue;
@@ -906,26 +908,25 @@
         ctx.fillStyle = "#4d2f0c";
         ctx.fillText(txt, x, y + 1);
       };
-      const southY = toPxY(HALF_H + 3.0);
-      const westX = toPxX(-HALF_W - 3.2);
+      const southY = toPxY(tileToWorld(GRID_ROWS - 1, 0).z + HEX_R + 1.8);
       for (let i = 0; i < GRID_COLS; i++) {
-        const pt = tileToWorld(0, i);
+        const pt = tileToWorld(GRID_ROWS - 1, i);
         drawPlaque(cols[i] || String(i + 1), toPxX(pt.x), southY);
       }
       for (let i = 0; i < GRID_ROWS; i++) {
         const pr = tileToWorld(i, 0);
-        drawPlaque(String(i + 1), westX, toPxY(pr.z));
+        drawPlaque(String(i + 1), toPxX(pr.x - HEX_R - 1.65), toPxY(pr.z));
       }
       ctx.restore();
     }
 
-    // 5) 英語商業港：於石板港島南緣鑲嵌優雅黃銅語序引導（S 主詞 → V 動詞 → O 受詞）
+    // 5) 英語商業港：對齊西／中／東三大六角聚落的黃銅語序引導（S 主詞 → V 動詞 → O 受詞）
     if (theme.sceneryStyle === "harbor") {
       ctx.save();
-      const ribbonY = toPxY(HALF_H + 2.9);
-      const xS = toPxX(-20.0);
-      const xV = toPxX(0);
-      const xO = toPxX(20.0);
+      const ribbonY = toPxY(tileToWorld(GRID_ROWS - 1, 4).z + HEX_R + 2.0);
+      const xS = toPxX(tileToWorld(GRID_ROWS - 1, 1).x);
+      const xV = toPxX(tileToWorld(GRID_ROWS - 1, 4).x);
+      const xO = toPxX(tileToWorld(GRID_ROWS - 1, 7).x);
 
       ctx.strokeStyle = "rgba(44, 96, 130, 0.42)";
       ctx.lineWidth = 4;
@@ -1667,22 +1668,20 @@
           smg.stroke();
         };
         if (theme.sceneryStyle === "harbor") {
-          // Ocean stays snow-free (black); island courtyard gets thick silver-white snow (white) minus roads & piers!
+          // Ocean stays snow-free (black); organic hex island gets thick silver-white snow (white) minus roads & piers!
           smg.fillStyle = "#000000";
           smg.fillRect(0, 0, smW, smH);
-          smg.fillStyle = "#ffffff";
-          drawRoundedRectPath(smg, spx(-58), spz(-36.5), 116 * sScale, 75 * sScale, 15 * sScale);
-          smg.fill();
+          paintHexIslandUnion(smg, 3.6, "#ffffff", spx, spz, sScale, sScale);
           smg.fillStyle = "#000000";
           smg.strokeStyle = "#000000";
-          drawMaskLane([[-59, 0], [-44.2, 0]], 3.8);
-          drawMaskLane([[44.2, 0], [59, 0]], 3.8);
-          drawMaskLane([[0, -37.5], [0, -28.0]], 3.8);
-          drawMaskLane([[0, 28.0], [0, 42.5]], 3.8);
+          drawMaskLane([[-56, 0], [-HALF_W + 4.5, 0]], 3.6);
+          drawMaskLane([[HALF_W - 4.5, 0], [56, 0]], 3.6);
+          drawMaskLane([[0, -36.5], [0, -HALF_H + 3.0]], 3.6);
+          drawMaskLane([[0, HALF_H - 3.0], [0, 42.5]], 3.6);
           // Wooden piers
-          smg.fillRect(spx(-3.4), spz(-49.5), 6.8 * sScale, 13.5 * sScale);
-          smg.fillRect(spx(-71.0), spz(-3.2), 13.5 * sScale, 6.4 * sScale);
-          smg.fillRect(spx(57.5), spz(-3.2), 13.5 * sScale, 6.4 * sScale);
+          smg.fillRect(spx(-3.4), spz(-49.5), 6.8 * sScale, 16.5 * sScale);
+          smg.fillRect(spx(-71.0), spz(-3.2), 17.5 * sScale, 6.4 * sScale);
+          smg.fillRect(spx(53.5), spz(-3.2), 17.5 * sScale, 6.4 * sScale);
         } else {
           // Eco & Math towns: entire meadow/courtyard gets thick silver-white snow, minus roads & river!
           smg.fillStyle = "#ffffff";
@@ -2116,16 +2115,16 @@
       bGrp.add(content);
 
       if (t === 1) {
-        // 一階建築直接「種」在六角草地／雪地上，取消小白豆腐底座！
-        content.scale.setScalar(1.18);
+        // 一階建築縮至黃金比例（約佔六角格 62%），保留舒服草地庭園呼吸感！
+        content.scale.setScalar(0.84);
         return;
       }
 
       if (t === 2) {
-        // Tier 2（佔 1 六角格）：六角形矮石台融合六角地塊，質感像精緻紙雕桌遊棋子！
-        const daisH = 0.16;
+        // Tier 2：精巧六角形矮石台＋黃金比例建築！
+        const daisH = 0.14;
         const dais = new THREE.Mesh(
-          new THREE.CylinderGeometry(3.45, 3.85, daisH, 6),
+          new THREE.CylinderGeometry(2.38, 2.68, daisH, 6),
           new THREE.MeshLambertMaterial({ color: "#ece3cf" })
         );
         dais.rotation.y = Math.PI / 6;
@@ -2133,39 +2132,39 @@
         dais.receiveShadow = true;
         dais.castShadow = true;
         const trim = new THREE.Mesh(
-          new THREE.RingGeometry(3.22, 3.48, 6),
+          new THREE.RingGeometry(2.22, 2.40, 6),
           new THREE.MeshBasicMaterial({ color: active ? themeAccent : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.8 : 0.36 })
         );
         trim.rotation.x = -Math.PI / 2;
         trim.rotation.z = Math.PI / 6;
         trim.position.y = daisH + 0.02;
         bGrp.add(dais, trim);
-        content.scale.setScalar(1.88);
+        content.scale.setScalar(1.26);
         content.position.y = daisH;
         return;
       }
 
-      // Tier 3 奇觀（佔三格互鄰三角形）：柔和六角雙層圓形聖壇大廣場！
-      const plazaH = 0.18;
-      const step1H = 0.14;
-      const step2H = 0.14;
+      // Tier 3 奇觀（佔三格互鄰三角形）：黃金比例雙層六角聖壇！
+      const plazaH = 0.16;
+      const step1H = 0.12;
+      const step2H = 0.12;
       const totalH = plazaH + step1H + step2H;
       const plaza = new THREE.Mesh(
-        new THREE.CylinderGeometry(6.9, 7.35, plazaH, 6),
+        new THREE.CylinderGeometry(5.2, 5.6, plazaH, 6),
         new THREE.MeshLambertMaterial({ color: "#ede4cf" })
       );
       plaza.rotation.y = Math.PI / 6;
       plaza.position.y = plazaH * 0.5;
       plaza.receiveShadow = true;
       const outerBorder = new THREE.Mesh(
-        new THREE.RingGeometry(6.72, 7.05, 6),
+        new THREE.RingGeometry(5.05, 5.32, 6),
         new THREE.MeshBasicMaterial({ color: active ? "#d6a944" : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.88 : 0.42 })
       );
       outerBorder.rotation.x = -Math.PI / 2;
       outerBorder.rotation.z = Math.PI / 6;
       outerBorder.position.y = plazaH + 0.02;
       const step1 = new THREE.Mesh(
-        new THREE.CylinderGeometry(5.1, 5.55, step1H, 6),
+        new THREE.CylinderGeometry(3.85, 4.2, step1H, 6),
         new THREE.MeshLambertMaterial({ color: "#d8ccb3" })
       );
       step1.rotation.y = Math.PI / 6;
@@ -2173,7 +2172,7 @@
       step1.receiveShadow = true;
       step1.castShadow = true;
       const step2 = new THREE.Mesh(
-        new THREE.CylinderGeometry(4.25, 4.70, step2H, 6),
+        new THREE.CylinderGeometry(3.2, 3.55, step2H, 6),
         new THREE.MeshLambertMaterial({ color: "#f6efe0" })
       );
       step2.rotation.y = Math.PI / 6;
@@ -2181,7 +2180,7 @@
       step2.receiveShadow = true;
       step2.castShadow = true;
       const halo = new THREE.Mesh(
-        new THREE.RingGeometry(5.65, 6.05, 32),
+        new THREE.RingGeometry(4.28, 4.58, 32),
         new THREE.MeshBasicMaterial({
           color: active ? "#f5c242" : "#9b9387",
           side: THREE.DoubleSide,
@@ -2192,7 +2191,7 @@
       halo.rotation.x = -Math.PI / 2;
       halo.position.y = plazaH + 0.025;
       const innerRim = new THREE.Mesh(
-        new THREE.RingGeometry(4.05, 4.35, 6),
+        new THREE.RingGeometry(3.05, 3.28, 6),
         new THREE.MeshBasicMaterial({
           color: active ? themeAccent : "#8c857c",
           side: THREE.DoubleSide,
@@ -2209,19 +2208,19 @@
       const capMat = new THREE.MeshBasicMaterial({ color: active ? "#ffcf4a" : "#9c968b" });
       for (let oi = 0; oi < 6; oi++) {
         const ang = (Math.PI / 180) * (60 * oi + 30);
-        const px = Math.cos(ang) * 6.05;
-        const pz = Math.sin(ang) * 6.05;
-        const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.68), new THREE.MeshLambertMaterial({ color: "#cfc1a5" }));
-        plinth.position.set(px, plazaH + 0.11, pz);
-        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.19, 1.02, 4), postMat);
+        const px = Math.cos(ang) * 4.72;
+        const pz = Math.sin(ang) * 4.72;
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.54), new THREE.MeshLambertMaterial({ color: "#cfc1a5" }));
+        plinth.position.set(px, plazaH + 0.09, pz);
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, 0.86, 4), postMat);
         pillar.rotation.y = Math.PI / 4;
-        pillar.position.set(px, plazaH + 0.72, pz);
+        pillar.position.set(px, plazaH + 0.61, pz);
         pillar.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), capMat);
-        cap.position.set(px, plazaH + 1.38, pz);
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), capMat);
+        cap.position.set(px, plazaH + 1.15, pz);
         bGrp.add(plinth, pillar, cap);
       }
-      content.scale.setScalar(2.80);
+      content.scale.setScalar(2.02);
       content.position.y = totalH;
     };
 
