@@ -130,9 +130,13 @@
           </div>
         </div>
         <div class="tt-player-town-row">
-          <button type="button" id="btnOpenTownPlanner" class="tt-tp-hud-btn tt-player-town-btn" title="開啟城鎮中心（城鎮資訊、科技樹、世界地圖、商船活動、競技場、圖鑑名片、任務、背包換料、衣櫥）"><span class="tt-tp-hud-lbl">📊 城鎮中心</span></button>
-          <button type="button" id="btnDecor" class="tt-tp-hud-btn tt-player-town-btn tt-player-decor-btn" title="開啟 3D 建設模式（買建築／擺裝飾／搬遷／升星）"><span class="tt-tp-hud-lbl">🏗️ 建設</span></button>
-          <button type="button" id="hudBuffRow" class="tt-buff-summary hidden" data-tt-tip="hud_all_buffs" aria-label="查看目前所有增益效果">✨ 增益</button>
+          <div class="tt-town-seg-bar" role="group" aria-label="城鎮快捷列">
+            <button type="button" id="btnOpenTownPlanner" class="tt-seg-btn is-primary" title="開啟城鎮中心（城鎮資訊、科技樹、世界地圖、商船活動、競技場、圖鑑名片、任務、背包換料、衣櫥）"><span class="tt-seg-ico" aria-hidden="true">📊</span><span class="tt-seg-lbl">城鎮</span></button>
+            <button type="button" id="btnDecor" class="tt-seg-btn is-build" title="開啟 3D 建設模式（買建築／擺裝飾／搬遷／升星）"><span class="tt-seg-ico" aria-hidden="true">🏗️</span><span class="tt-seg-lbl">建設</span></button>
+            <button type="button" id="btnHudBag" class="tt-seg-btn" title="開啟背包（換料／補料／道具）"><span class="tt-seg-ico" aria-hidden="true">🎒</span><span class="tt-seg-lbl">背包</span></button>
+            <button type="button" id="btnHudWardrobe" class="tt-seg-btn" title="開啟衣櫥（換裝／皮膚／稱號）"><span class="tt-seg-ico" aria-hidden="true">👔</span><span class="tt-seg-lbl">衣櫥</span></button>
+            <button type="button" id="hudBuffRow" class="tt-seg-btn tt-buff-summary hidden" data-tt-tip="hud_all_buffs" aria-label="查看目前所有增益效果">✨ 增益</button>
+          </div>
         </div>
       </div>
 

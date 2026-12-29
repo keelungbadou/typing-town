@@ -3186,7 +3186,7 @@ function updateVisitUi() {
     syncVisitBannerText();
     if ($("visitTicketsLeft")) $("visitTicketsLeft").textContent = `🎫 剩 ${profile?.visitTickets || 0} 次`;
   }
-  ["btnQuests", "btnBag", "btnDecor", "btnWardrobe", "btnOpenTownPlanner", "btnOpenTownPlannerMenu", "btnOpenWorldMapMenu", "btnOpenArenaMenu"].forEach((id) => {
+  ["btnQuests", "btnBag", "btnHudBag", "btnDecor", "btnWardrobe", "btnHudWardrobe", "btnOpenTownPlanner", "btnOpenTownPlannerMenu", "btnOpenWorldMapMenu", "btnOpenArenaMenu"].forEach((id) => {
     $(id)?.classList.toggle("hidden", isVisiting);
   });
   $("btnAdminPanelLink")?.classList.toggle("hidden", isVisiting || !isStaffRole(profile));
@@ -9588,6 +9588,11 @@ function bindEvents() {
     bagPage = 0;
     openBagModal("");
   });
+  $("btnHudBag")?.addEventListener("click", () => {
+    closeAllFloatingPanels("bagModal");
+    bagPage = 0;
+    openBagModal("");
+  });
   $("btnPreviewFullTown")?.addEventListener("click", () => {
     if (!previewFullTownOn && active3DWorldView !== "plaza") {
       sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
@@ -10115,6 +10120,10 @@ function bindEvents() {
   });
   $("btnWardrobe").addEventListener("click", () => {
     if (isTownPlannerOpen() && openTownEmbed("wardrobe")) return;
+    closeAllFloatingPanels();
+    openWardrobeModal();
+  });
+  $("btnHudWardrobe")?.addEventListener("click", () => {
     closeAllFloatingPanels();
     openWardrobeModal();
   });

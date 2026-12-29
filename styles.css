@@ -11110,19 +11110,131 @@ body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-buy-btn {
     grid-template-columns: 1fr;
   }
 }
-.tt-player-town-row > #btnOpenTownPlanner,
-.tt-player-town-row > #btnDecor {
-  flex: 0 1 auto !important;
+/* === Unified Segmented Pill Bar Inside Player Card === */
+.tt-player-town-row {
+  padding: 7px 10px 8px !important;
+  justify-content: center !important;
+}
+.tt-town-seg-bar {
+  display: inline-flex;
+  align-items: stretch;
+  width: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1.5px solid rgba(114, 100, 82, 0.24);
+  background: rgba(255, 253, 248, 0.94);
+  box-shadow: 0 3px 10px rgba(42, 34, 24, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.tt-seg-btn {
+  appearance: none;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  flex: 1 1 auto;
   min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 9px !important;
+  background: transparent;
+  color: #2f4942;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+  font-size: 0.79rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.14s ease, color 0.14s ease;
 }
-.tt-player-decor-btn {
-  background: linear-gradient(180deg, #fff6e4, #f5e6c8) !important;
-  border-color: rgba(182, 128, 48, 0.34) !important;
-  color: #6b4310 !important;
+.tt-seg-btn + .tt-seg-btn {
+  border-left: 1px solid rgba(114, 100, 82, 0.2) !important;
 }
-.tt-player-decor-btn:hover {
-  background: linear-gradient(180deg, #ffefd0, #edd7ad) !important;
-  border-color: rgba(182, 128, 48, 0.6) !important;
+.tt-seg-btn:hover {
+  background: rgba(61, 122, 110, 0.11);
+  color: #184b3b;
+}
+.tt-seg-btn:active {
+  background: rgba(61, 122, 110, 0.2);
+}
+.tt-seg-btn.is-primary {
+  background: linear-gradient(180deg, #2d6f5a, #215746);
+  color: #fffdf8;
+  flex: 1.08 1 auto;
+}
+.tt-seg-btn.is-primary:hover {
+  background: linear-gradient(180deg, #26624f, #1a4a3b);
+  color: #fffdf8;
+}
+.tt-seg-btn.is-build {
+  background: rgba(255, 245, 224, 0.78);
+  color: #6b4310;
+}
+.tt-seg-btn.is-build:hover {
+  background: rgba(252, 232, 190, 0.96);
+  color: #4f2f08;
+}
+.tt-seg-btn.tt-buff-summary {
+  background: linear-gradient(180deg, #fff5d6, #fce7ae) !important;
+  color: #6d4506 !important;
+  flex: 1.06 0 auto;
+  padding: 6px 10px !important;
+}
+.tt-seg-btn.tt-buff-summary em {
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: #7d4e10;
+  color: #fffdf6;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.tt-seg-btn.tt-buff-summary:hover {
+  background: linear-gradient(180deg, #ffecb8, #f7d98e) !important;
+}
+.tt-seg-btn.tt-buff-summary.hidden {
+  display: none !important;
+}
+.tt-seg-ico {
+  font-size: 0.85em;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.tt-seg-lbl {
+  line-height: 1.1;
+}
+body.zhuyin-on.tt-body .tt-town-seg-bar,
+body.zhuyin-on.tt-body .tt-town-seg-bar * {
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif !important;
+  font-weight: 800 !important;
+}
+@media (max-width: 640px) {
+  .tt-player-town-row {
+    padding: 6px 6px 7px !important;
+  }
+  .tt-seg-btn {
+    padding: 6px 5px !important;
+    font-size: 0.72rem !important;
+    gap: 2px;
+  }
+  .tt-seg-btn.tt-buff-summary {
+    padding: 6px 7px !important;
+  }
+}
+@media (max-width: 400px) {
+  .tt-seg-btn {
+    padding: 6px 4px !important;
+    font-size: 0.69rem !important;
+  }
 }
 .tt-player-town-row > #hudBuffRow {
   display: inline-flex;

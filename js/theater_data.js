@@ -38,16 +38,16 @@ export const THEATER_ACTORS = [
   { id: "player", name: "我自己", group: "player", emoji: "🧑‍🎨", render: "player", aliases: ["主角", "玩家", "小鎮長"] },
 
   // ── 主鎮 10 大 NPC ──
-  { id: "npc_bear", name: "熊博士", group: "npc", emoji: "🐻", render: "sheet2x2", sheet: "assets/pets/npc_townhall_bear.webp", aliases: ["市政廳長", "廳長熊", "Dr. Bear"] },
-  { id: "npc_bunny", name: "奶霜兔", group: "npc", emoji: "🐰", render: "sheet2x2", sheet: "assets/pets/npc_bakery_bunny.webp", aliases: ["麵包師", "奶霜", "麵包兔", "Cream Bunny"] },
-  { id: "npc_owl", name: "咕咕博士", group: "npc", emoji: "🦉", render: "sheet2x2", sheet: "assets/pets/pet_english_1.webp", aliases: ["咕咕", "貓頭鷹", "書局老闆", "Prof. Owl"] },
-  { id: "npc_turtle", name: "小龜吉", group: "npc", emoji: "🐢", render: "sheet2x2", sheet: "assets/pets/pet_social_1.webp", aliases: ["龜吉", "小烏龜", "市集老闆"] },
-  { id: "npc_fox", name: "赤尾郵差", group: "npc", emoji: "🦊", render: "sheet2x2", sheet: "assets/pets/npc_post_fox.webp", aliases: ["赤尾", "狐狸郵差", "郵差先生"] },
-  { id: "npc_panda", name: "花茶團子", group: "npc", emoji: "🐼", render: "sheet2x2", sheet: "assets/pets/npc_gazebo_panda.webp", aliases: ["團子", "熊貓", "花茶熊貓"] },
-  { id: "npc_raccoon", name: "墨寶狸", group: "npc", emoji: "🦝", render: "sheet2x2", sheet: "assets/pets/pet_chinese_1.webp", aliases: ["墨寶", "狸貓"] },
-  { id: "npc_shiba", name: "柴柴農夫", group: "npc", emoji: "🐕", render: "sheet2x2", sheet: "assets/pets/pet_math_1.webp", aliases: ["柴柴", "柴犬農夫"] },
-  { id: "npc_cat", name: "喵喵站長", group: "npc", emoji: "🐱", render: "sheet2x2", sheet: "assets/pets/pet_science_1.webp", aliases: ["喵喵", "橘貓站長", "火車站長"] },
-  { id: "npc_penguin", name: "波波館長", group: "npc", emoji: "🐧", render: "sheet2x2", sheet: "assets/pets/npc_theater_penguin.webp", aliases: ["波波", "企鵝館長", "小鎮導演", "劇場館長", "館長", "Director Bobo", "Bobo"] },
+  { id: "npc_bear", name: "熊博士", group: "npc", emoji: "🐻", render: "sheet2x2", sheet: "assets/pets/npc_townhall_bear.webp?v=388", aliases: ["市政廳長", "廳長熊", "Dr. Bear"] },
+  { id: "npc_bunny", name: "奶霜兔", group: "npc", emoji: "🐰", render: "sheet2x2", sheet: "assets/pets/npc_bakery_bunny.webp?v=388", aliases: ["麵包師", "奶霜", "麵包兔", "Cream Bunny"] },
+  { id: "npc_owl", name: "咕咕博士", group: "npc", emoji: "🦉", render: "sheet2x2", sheet: "assets/pets/pet_english_1.webp?v=388", aliases: ["咕咕", "貓頭鷹", "書局老闆", "Prof. Owl"] },
+  { id: "npc_turtle", name: "小龜吉", group: "npc", emoji: "🐢", render: "sheet2x2", sheet: "assets/pets/pet_social_1.webp?v=388", aliases: ["龜吉", "小烏龜", "市集老闆"] },
+  { id: "npc_fox", name: "赤尾郵差", group: "npc", emoji: "🦊", render: "sheet2x2", sheet: "assets/pets/npc_post_fox.webp?v=388", aliases: ["赤尾", "狐狸郵差", "郵差先生"] },
+  { id: "npc_panda", name: "花茶團子", group: "npc", emoji: "🐼", render: "sheet2x2", sheet: "assets/pets/npc_gazebo_panda.webp?v=388", aliases: ["團子", "熊貓", "花茶熊貓"] },
+  { id: "npc_raccoon", name: "墨寶狸", group: "npc", emoji: "🦝", render: "sheet2x2", sheet: "assets/pets/pet_chinese_1.webp?v=388", aliases: ["墨寶", "狸貓"] },
+  { id: "npc_shiba", name: "柴柴農夫", group: "npc", emoji: "🐕", render: "sheet2x2", sheet: "assets/pets/pet_math_1.webp?v=388", aliases: ["柴柴", "柴犬農夫"] },
+  { id: "npc_cat", name: "喵喵站長", group: "npc", emoji: "🐱", render: "sheet2x2", sheet: "assets/pets/pet_science_1.webp?v=388", aliases: ["喵喵", "橘貓站長", "火車站長"] },
+  { id: "npc_penguin", name: "波波館長", group: "npc", emoji: "🐧", render: "sheet2x2", sheet: "assets/pets/npc_theater_penguin.webp?v=388", aliases: ["波波", "企鵝館長", "小鎮導演", "劇場館長", "館長", "Director Bobo", "Bobo"] },
 
   // ── 主鎮特別來賓／事件角色（SVG 紙雕偶） ──
   { id: "jigura", name: "吉古拉", group: "special", emoji: "🦖", render: "svg_puppet", palette: { body: "#4f8368", belly: "#d9e3b8", accent: "#e8a84b" }, aliases: ["哥吉拉", "小怪獸吉古拉", "怪獸吉古拉", "吉古拉弟弟", "Jigura"] },
