@@ -2194,19 +2194,19 @@
       const rawSpan = Math.max(0.5, rawBox.max.x - rawBox.min.x, rawBox.max.z - rawBox.min.z);
 
       if (t === 1) {
-        // 一階建築加大（高塔 ~1.28×，低矮建物依高度自動放大至最多 1.95×，寬度限制在六角格內不溢界！）
-        const lowBoost = rawH < 1.0 ? 1.55 : (rawH < 2.0 ? 1.32 : (rawH < 2.8 ? 1.15 : 1.0));
-        const maxByHex = 7.9 / rawSpan;
-        const targetS = Math.min(1.98, Math.max(1.22, Math.min(maxByHex, 1.28 * lowBoost)));
+        // 一階建築（高塔 ~1.22×，低矮建物依高度自動放大至最多 1.88×，寬度限制在六角格內不溢界！）
+        const lowBoost = rawH < 1.0 ? 1.52 : (rawH < 2.0 ? 1.28 : (rawH < 2.8 ? 1.12 : 1.0));
+        const maxByHex = 7.8 / rawSpan;
+        const targetS = Math.min(1.88, Math.max(1.16, Math.min(maxByHex, 1.22 * lowBoost)));
         content.scale.setScalar(targetS);
         return;
       }
 
       if (t === 2) {
-        // Tier 2 加大（搭配飽滿六角形矮石台，低矮建物同樣補放大！）
+        // Tier 2 適中比例（明顯小於三階奇觀、略大於一階，層次分明！）
         const daisH = 0.14;
         const dais = new THREE.Mesh(
-          new THREE.CylinderGeometry(3.08, 3.42, daisH, 6),
+          new THREE.CylinderGeometry(2.58, 2.88, daisH, 6),
           new THREE.MeshLambertMaterial({ color: "#ece3cf" })
         );
         dais.rotation.y = Math.PI / 6;
@@ -2214,35 +2214,35 @@
         dais.receiveShadow = true;
         dais.castShadow = true;
         const trim = new THREE.Mesh(
-          new THREE.RingGeometry(2.88, 3.12, 6),
+          new THREE.RingGeometry(2.42, 2.64, 6),
           new THREE.MeshBasicMaterial({ color: active ? themeAccent : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.8 : 0.36 })
         );
         trim.rotation.x = -Math.PI / 2;
         trim.rotation.z = Math.PI / 6;
         trim.position.y = daisH + 0.02;
         bGrp.add(dais, trim);
-        const lowBoost = rawH < 1.6 ? 1.28 : (rawH < 2.6 ? 1.12 : 1.0);
-        const maxByHex = 8.4 / rawSpan;
-        const targetS = Math.min(2.25, Math.max(1.62, Math.min(maxByHex, 1.78 * lowBoost)));
+        const lowBoost = rawH < 1.6 ? 1.20 : (rawH < 2.6 ? 1.08 : 1.0);
+        const maxByHex = 7.2 / rawSpan;
+        const targetS = Math.min(1.62, Math.max(1.26, Math.min(maxByHex, 1.34 * lowBoost)));
         content.scale.setScalar(targetS);
         content.position.y = daisH;
         return;
       }
 
-      // Tier 3 奇觀（佔三格互鄰三角形）：黃金比例雙層六角聖壇！
+      // Tier 3 奇觀（佔三格互鄰三角形）：明確壓軸的宏偉比例（2.55×）＋雙層六角聖壇！
       const plazaH = 0.16;
       const step1H = 0.12;
       const step2H = 0.12;
       const totalH = plazaH + step1H + step2H;
       const plaza = new THREE.Mesh(
-        new THREE.CylinderGeometry(5.2, 5.6, plazaH, 6),
+        new THREE.CylinderGeometry(5.55, 5.95, plazaH, 6),
         new THREE.MeshLambertMaterial({ color: "#ede4cf" })
       );
       plaza.rotation.y = Math.PI / 6;
       plaza.position.y = plazaH * 0.5;
       plaza.receiveShadow = true;
       const outerBorder = new THREE.Mesh(
-        new THREE.RingGeometry(5.05, 5.32, 6),
+        new THREE.RingGeometry(5.38, 5.66, 6),
         new THREE.MeshBasicMaterial({ color: active ? "#d6a944" : "#8f877b", side: THREE.DoubleSide, transparent: true, opacity: active ? 0.88 : 0.42 })
       );
       outerBorder.rotation.x = -Math.PI / 2;
@@ -2305,7 +2305,7 @@
         cap.position.set(px, plazaH + 1.15, pz);
         bGrp.add(plinth, pillar, cap);
       }
-      content.scale.setScalar(2.02);
+      content.scale.setScalar(2.55);
       content.rotation.y = Math.PI / 4;
       content.position.y = totalH;
     };
@@ -2490,6 +2490,65 @@
               level: lv,
             };
             distGroup.add(bGrp);
+            // 三階奇觀三個六角格多出的三個外角空位：補上精緻紙雕花園植栽（樹木＋灌木＋小花）！
+            if ((def.tier || 1) >= 3 && sz >= 2) {
+              const sStyle = getTheme(did)?.sceneryStyle || "forest";
+              const treeCols = sStyle === "geometry"
+                ? ["#c8b35e", "#9fb36a"]
+                : (sStyle === "harbor" ? ["#5f917c", "#7eb09a"] : ["#5e9658", "#83b868"]);
+              const blossomCols = sStyle === "geometry"
+                ? ["#f6d468", "#fff6dc"]
+                : (sStyle === "harbor" ? ["#f2a6b0", "#fff8ea"] : ["#f6c25b", "#f49ea8"]);
+              const trunkMat = new THREE.MeshLambertMaterial({ color: "#7b5a3c" });
+              const cMat1 = new THREE.MeshLambertMaterial({ color: treeCols[0] });
+              const cMat2 = new THREE.MeshLambertMaterial({ color: treeCols[1] });
+              const bMat1 = new THREE.MeshLambertMaterial({ color: blossomCols[0] });
+              const bMat2 = new THREE.MeshLambertMaterial({ color: blossomCols[1] });
+              const cells3 = getHexFootprintCells(r, c, sz);
+              cells3.forEach((fc, ci) => {
+                const fp = tileToWorld(fc.r, fc.c);
+                const dx = fp.x - bPos.x;
+                const dz = fp.z - bPos.z;
+                const gPocket = new THREE.Group();
+                gPocket.position.set(bPos.x + dx * 1.18, 0, bPos.z + dz * 1.18);
+                // 小樹（雙層紙雕樹冠）
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.3, 6), trunkMat);
+                trunk.position.y = 0.65;
+                trunk.castShadow = true;
+                const crown1 = new THREE.Mesh(
+                  new THREE.DodecahedronGeometry(1.12, 0),
+                  ci % 2 === 0 ? cMat1 : cMat2
+                );
+                crown1.position.set(0, 1.75, 0);
+                crown1.scale.set(1.0, 0.88, 1.0);
+                crown1.castShadow = true;
+                const crown2 = new THREE.Mesh(
+                  new THREE.DodecahedronGeometry(0.76, 0),
+                  ci % 2 === 0 ? cMat2 : cMat1
+                );
+                crown2.position.set(0.18, 2.55, -0.1);
+                crown2.castShadow = true;
+                gPocket.add(trunk, crown1, crown2);
+                // 2 叢矮灌木＋小花點綴
+                [[-1.08, 0.48, 0.62], [0.96, 0.42, 0.56]].forEach(([sx, sz0, sr], si) => {
+                  const shrub = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(sr, 0),
+                    si === 0 ? cMat2 : cMat1
+                  );
+                  shrub.position.set(sx, sr * 0.62, sz0);
+                  shrub.scale.set(1.12, 0.72, 1.0);
+                  shrub.castShadow = true;
+                  const flw = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.16, 6, 5),
+                    si === 0 ? bMat1 : bMat2
+                  );
+                  flw.position.set(sx + 0.14, sr * 1.02, sz0 + 0.2);
+                  gPocket.add(shrub, flw);
+                });
+                gPocket.rotation.y = ci * 2.1 + 0.35;
+                distGroup.add(gPocket);
+              });
+            }
             for (const fc of getHexFootprintCells(r, c, sz)) {
               dBuildingMap.set(`${fc.r},${fc.c}`, bGrp);
               buildingGroupMap.set(`${fc.r},${fc.c}`, bGrp);
