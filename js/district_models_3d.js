@@ -3780,16 +3780,8 @@
           const glassWinMat = new THREE.MeshLambertMaterial({ map: leadGlassTex });
           const nightWinMat = new THREE.MeshBasicMaterial({ color: "#ffe392", transparent: true, opacity: 0.0, depthWrite: false });
 
-          // 1) 方形暖象牙石造露台基座（擴大前庭以獨立矗立渾天儀！）
-          const PLINTH_H = 0.34;
-          const platGeo = new THREE.BoxGeometry(4.12, PLINTH_H, 4.38);
-          const plat = new THREE.Mesh(platGeo, ivoryCapMat);
-          plat.position.set(0, PLINTH_H * 0.5, 0.22); plat.castShadow = true; plat.receiveShadow = true;
-          const platEdge = mkEdge(platGeo, 25, 0.42); platEdge.position.copy(plat.position);
-          const topTileGeo = new THREE.BoxGeometry(4.06, 0.05, 4.32);
-          const topTile = new THREE.Mesh(topTileGeo, plazaMat);
-          topTile.position.set(0, PLINTH_H + 0.02, 0.22); topTile.receiveShadow = true;
-          grp.add(plat, platEdge, topTile);
+          // 1) 移除多餘方形露台底座，讓黃金幾何聖殿直接矗立於六角聖壇上！
+          const PLINTH_H = 0;
 
           // Helper：象牙白石雕尖拱鉛條玻璃窗（金邊細收！）
           const mkArchWindow = (w = 0.44, h = 0.72, depth = 0.08) => {
@@ -3828,7 +3820,7 @@
           };
 
           // 2) 下層八角主殿（象牙白石雕壁柱＋細金簷口線！）
-          const Y0 = PLINTH_H + 0.045;
+          const Y0 = 0;
           const R_LOW = 1.48, H_LOW = 1.18, ROT_OCT = Math.PI / 8;
           const lowGeo = new THREE.CylinderGeometry(R_LOW, R_LOW, H_LOW, 8);
           const lowBody = new THREE.Mesh(lowGeo, creamMat);
