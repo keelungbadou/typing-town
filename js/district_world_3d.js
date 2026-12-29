@@ -13,8 +13,8 @@
   const HEX_R = 5.65;
   const HEX_W = Math.sqrt(3) * HEX_R;     // ≈ 9.786
   const HEX_ROW_H = 1.5 * HEX_R;          // = 8.475
-  const CLUSTER_GAP_X = 2.05;             // 西／中／東三區之間的自然巷道寬度
-  const CLUSTER_GAP_Z = 1.75;             // 北／南兩區之間的橫向巷道寬度
+  const CLUSTER_GAP_X = 3.1;              // 西／中／東三區之間的石磚大道寬度
+  const CLUSTER_GAP_Z = 2.9;              // 北／南兩區之間的橫向石磚大道寬度
   const TILE_W = HEX_W;
   const TILE_H = HEX_ROW_H;
   const BOARD_W = (GRID_COLS + 0.5) * HEX_W + CLUSTER_GAP_X * 2; // ≈ 97.1 units
@@ -75,6 +75,38 @@
       x: (c + rowShift - (GRID_COLS - 0.5) / 2) * HEX_W + gx,
       z: (r - (GRID_ROWS - 1) / 2) * HEX_ROW_H + gz,
     };
+  }
+
+  function getHexDividerPolylines() {
+    const lines = [];
+    // 兩條南北鋸齒石磚大道（精準沿六角格共享邊緣 c=2|3、c=5|6 折線！）
+    for (const splitCol of [2, 5]) {
+      const pts = [];
+      for (let r = 0; r < GRID_ROWS; r++) {
+        const a = tileToWorld(r, splitCol);
+        const b = tileToWorld(r, splitCol + 1);
+        const xm = (a.x + b.x) * 0.5;
+        const zm = (a.z + b.z) * 0.5;
+        pts.push([xm, zm - HEX_R * 0.48]);
+        pts.push([xm, zm + HEX_R * 0.48]);
+      }
+      lines.push(pts);
+    }
+    // 一條東西鋸齒石磚大道（精準沿南北分區 r=2|3 六角邊緣鋸齒！）
+    {
+      const pts = [];
+      const zMid = (tileToWorld(2, 0).z + tileToWorld(3, 0).z) * 0.5;
+      for (let c = 0; c < GRID_COLS; c++) {
+        const pTop = tileToWorld(2, c);
+        if (c === 0 || c === 3 || c === 6) {
+          pts.push([pTop.x - HEX_W * 0.5, zMid - HEX_R * 0.24]);
+        }
+        pts.push([pTop.x, zMid + HEX_R * 0.24]);
+        pts.push([pTop.x + HEX_W * 0.5, zMid - HEX_R * 0.24]);
+      }
+      lines.push(pts);
+    }
+    return lines;
   }
 
   function paintHexIslandUnion(ctx, padU, fillStyle, pxFn, pzFn, scaleX, scaleY) {
@@ -659,48 +691,8 @@
     const isUnlocked = (r, c) => Boolean(dState.unlockedCells?.[`${r},${c}`]);
     const terrAt = (r, c) => (r >= 0 && r < GRID_ROWS && c >= 0 && c < GRID_COLS && tMap[r]?.[c]) || "plain";
 
-    // 1) 六角格分區道路（西區 c=0..2｜中區 c=3..5｜東區 c=6..8；南北 r=0..2｜r=3..5 之間繪製柔和暖石巷道！）
-    const drawZoneLane = (pts) => {
-      if (pts.length < 2) return;
-      ctx.save();
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "rgba(148, 128, 98, 0.24)";
-      ctx.lineWidth = 2.6 * ppu;
-      ctx.beginPath();
-      pts.forEach(([x, z], i) => (i ? ctx.lineTo(toPxX(x), toPxY(z)) : ctx.moveTo(toPxX(x), toPxY(z))));
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(232, 222, 200, 0.86)";
-      ctx.lineWidth = 1.85 * ppu;
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(196, 180, 150, 0.55)";
-      ctx.lineWidth = 0.22 * ppu;
-      ctx.setLineDash([0.85 * ppu, 0.65 * ppu]);
-      ctx.stroke();
-      ctx.restore();
-    };
-    // 兩條南北鋸齒巷道（沿六角分區縫隙 c=2|3 與 c=5|6 自然蜿蜒！）
-    for (const splitCol of [2, 5]) {
-      const pts = [];
-      for (let r = 0; r < GRID_ROWS; r++) {
-        const a = tileToWorld(r, splitCol);
-        const b = tileToWorld(r, splitCol + 1);
-        pts.push([(a.x + b.x) * 0.5, (a.z + b.z) * 0.5]);
-      }
-      drawZoneLane(pts);
-    }
-    // 一條東西橫向巷道（沿南北分區縫隙 r=2|3）
-    {
-      const pts = [];
-      for (let c = 0; c < GRID_COLS; c++) {
-        const a = tileToWorld(2, c);
-        const b = tileToWorld(3, c);
-        pts.push([(a.x + b.x) * 0.5, (a.z + b.z) * 0.5]);
-      }
-      drawZoneLane(pts);
-    }
-
-    // 1.1) 六角格紙雕地塊（內縮 0.42u 留出呼吸綠意與分區層次！）
+    // 1) 分區鋸齒石磚大道改由 buildDistrictRoadRibbons 以高解析 3D 主道路貼圖沿六角邊緣繪製（清晰無糊且抗積雪！）
+    // 1.1) 六角格紙雕地塊（內縮 0.36u 留出呼吸綠意與分區層次！）
     const HEX_TERRAIN_PALETTE = {
       plain:    { fill: theme.sceneryStyle === "harbor" ? "rgba(218, 228, 206, 0.56)" : (theme.sceneryStyle === "geometry" ? "rgba(226, 232, 192, 0.52)" : "rgba(212, 230, 178, 0.54)"), edge: "rgba(122, 114, 88, 0.20)" },
       meadow:   { fill: "rgba(202, 226, 168, 0.62)", edge: "rgba(104, 128, 76, 0.22)" },
@@ -710,8 +702,8 @@
       coast:    { fill: "rgba(234, 224, 194, 0.66)", edge: "rgba(156, 136, 98, 0.26)" },
       river:    { fill: "rgba(126, 192, 210, 0.42)", edge: "rgba(74, 134, 154, 0.22)" },
     };
-    const hexPxX = (HEX_R - 0.36) * ppuX;
-    const hexPxY = (HEX_R - 0.36) * ppuY;
+    const hexPxX = (HEX_R + 0.03) * ppuX;
+    const hexPxY = (HEX_R + 0.03) * ppuY;
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         if (!isUnlocked(r, c)) continue;
@@ -719,16 +711,13 @@
         const cx = toPxX(pt.x), cy = toPxY(pt.z);
         const t = terrAt(r, c);
         const pal = HEX_TERRAIN_PALETTE[t] || HEX_TERRAIN_PALETTE.plain;
-        // 柔和卡紙陰影下緣（微立體浮層感，不搶建築戲！）
+        // 緊密無空隙六角地塊＋極淡格線（同區自然連成一片蜂巢草地！）
         ctx.save();
-        drawHexPath(ctx, cx, cy + 0.26 * ppuY, hexPxX, hexPxY);
-        ctx.fillStyle = "rgba(68, 58, 42, 0.10)";
-        ctx.fill();
         drawHexPath(ctx, cx, cy, hexPxX, hexPxY);
         ctx.fillStyle = pal.fill;
         ctx.fill();
-        ctx.strokeStyle = pal.edge;
-        ctx.lineWidth = Math.max(1.2, 0.13 * ppu);
+        ctx.strokeStyle = "rgba(104, 96, 74, 0.16)";
+        ctx.lineWidth = Math.max(1.0, 0.08 * ppu);
         ctx.stroke();
         ctx.restore();
       }
@@ -1638,6 +1627,37 @@
         addSegWithSkip(0, -64, 0, -edgeZ, 3.6, isNearRiver);
         addSegWithSkip(0, edgeZ, 0, 108, 3.8, isNearRiver);
       }
+
+      // 分區主道路：比照聯外主道路同款高解析石磚貼圖，加寬 2.8u 並精準沿著六角邊緣折線繪製！
+      const addRoundCap = (cx, cz, rad, yOff = 0.022, rOrd = 4) => {
+        const tex = hubTex.clone();
+        tex.needsUpdate = true;
+        tex.repeat.set(Math.max(0.4, (rad * 2) / 5.2), Math.max(0.4, (rad * 2) / 4.2));
+        const mat = new THREE.MeshLambertMaterial({
+          map: tex,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        });
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(rad, 16), mat);
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.set(cx, yOff, cz);
+        disc.receiveShadow = true;
+        disc.renderOrder = rOrd;
+        roadGrp.add(disc);
+      };
+      const divW = 2.85;
+      const divLines = getHexDividerPolylines();
+      divLines.forEach((pts) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, az] = pts[i];
+          const [bx, bz] = pts[i + 1];
+          addStrip(ax, az, bx, bz, divW, 0.020, 2);
+          addRoundCap(ax, az, divW * 0.50, 0.022, 4);
+        }
+        const [lx, lz] = pts[pts.length - 1];
+        addRoundCap(lx, lz, divW * 0.50, 0.022, 4);
+      });
       return roadGrp;
     };
 
@@ -1702,6 +1722,9 @@
             smg.stroke();
           }
         }
+        // 分區六角石磚大道不積雪（與主道路一致保持清晰石磚路感！）
+        smg.strokeStyle = "#000000";
+        getHexDividerPolylines().forEach((pts) => drawMaskLane(pts, 2.85));
         const snowMask = new THREE.CanvasTexture(smCv);
         snowMask.minFilter = THREE.LinearFilter;
         snowMask.magFilter = THREE.LinearFilter;
