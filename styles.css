@@ -10983,9 +10983,19 @@ body.zhuyin-on.tt-body #plazaEditorDock .plaza-ed-buy-btn {
     grid-template-columns: 1fr;
   }
 }
-.tt-player-town-row > #btnOpenTownPlanner {
+.tt-player-town-row > #btnOpenTownPlanner,
+.tt-player-town-row > #btnDecor {
   flex: 0 1 auto !important;
   min-width: 0;
+}
+.tt-player-decor-btn {
+  background: linear-gradient(180deg, #fff6e4, #f5e6c8) !important;
+  border-color: rgba(182, 128, 48, 0.34) !important;
+  color: #6b4310 !important;
+}
+.tt-player-decor-btn:hover {
+  background: linear-gradient(180deg, #ffefd0, #edd7ad) !important;
+  border-color: rgba(182, 128, 48, 0.6) !important;
 }
 .tt-player-town-row > #hudBuffRow {
   display: inline-flex;
