@@ -787,19 +787,19 @@
     const terrAt = (r, c) => (r >= 0 && r < GRID_ROWS && c >= 0 && c < GRID_COLS && tMap[r]?.[c]) || "plain";
 
     // 1) 分區鋸齒石磚大道改由 buildDistrictRoadRibbons 以高解析 3D 主道路貼圖沿六角邊緣繪製（清晰無糊且抗積雪！）
-    // 1.1) 世紀帝國風格六角地塊：每種地形給予鮮明手繪水彩底色＋柔和漸層＋微地貌紋理（無空隙＋淡格線）
+    // 1.1) 繪本級細緻六角地形插畫（高解析烘焙零額外效能：柔光漸層＋紙雕內邊＋草葉野花／等高線梯田／結晶礦脈／浪花沙灘／溪底卵石！）
     const HEX_TERRAIN_PALETTE = {
       plain: theme.sceneryStyle === "harbor"
-        ? { c0: "#d4dfb4", c1: "#b9c996", dot: "rgba(92,112,68,0.12)" }
+        ? { c0: "#d6e2b6", c1: "#b8c994", dot: "rgba(92,112,68,0.12)", rim: "rgba(255,252,238,0.34)" }
         : (theme.sceneryStyle === "geometry"
-          ? { c0: "#dce0a8", c1: "#c2c988", dot: "rgba(116,114,68,0.12)" }
-          : { c0: "#bdd88a", c1: "#9cbd6a", dot: "rgba(74,104,48,0.14)" }),
-      meadow:   { c0: "#9cd072", c1: "#78ad52", dot: "rgba(56,92,38,0.16)" },
-      forest:   { c0: "#7aae6c", c1: "#55864c", dot: "rgba(38,68,36,0.18)" },
-      highland: { c0: "#dfd088", c1: "#bca85a", dot: "rgba(118,98,42,0.16)" },
-      mineral:  { c0: "#c2cdd8", c1: "#91a1b2", dot: "rgba(68,84,104,0.16)" },
-      coast:    { c0: "#eedaa8", c1: "#d4bc84", dot: "rgba(148,118,68,0.16)" },
-      river:    { c0: "#72bfd6", c1: "#4996b2", dot: "rgba(255,255,255,0.22)" },
+          ? { c0: "#dfe4ae", c1: "#c0c886", dot: "rgba(116,114,68,0.12)", rim: "rgba(255,252,232,0.36)" }
+          : { c0: "#c0dc8e", c1: "#98bc66", dot: "rgba(74,104,48,0.14)", rim: "rgba(248,255,226,0.34)" }),
+      meadow:   { c0: "#9ed474", c1: "#74aa4e", dot: "rgba(54,90,34,0.16)", rim: "rgba(232,255,204,0.32)" },
+      forest:   { c0: "#7bb06e", c1: "#508046", dot: "rgba(34,62,32,0.18)", rim: "rgba(202,236,188,0.26)" },
+      highland: { c0: "#e2d48c", c1: "#b8a254", dot: "rgba(112,92,38,0.15)", rim: "rgba(255,248,208,0.36)" },
+      mineral:  { c0: "#c6d2dc", c1: "#8a9cae", dot: "rgba(58,76,96,0.16)", rim: "rgba(236,248,255,0.40)" },
+      coast:    { c0: "#f0deb0", c1: "#d2b87e", dot: "rgba(146,112,62,0.14)", rim: "rgba(255,248,224,0.42)" },
+      river:    { c0: "#7ac6dc", c1: "#428ea8", dot: "rgba(255,255,255,0.22)", rim: "rgba(218,248,255,0.38)" },
     };
     const hexPxX = (HEX_R + 0.03) * ppuX;
     const hexPxY = (HEX_R + 0.03) * ppuY;
@@ -814,67 +814,193 @@
         ctx.save();
         drawHexPath(ctx, cx, cy, hexPxX, hexPxY);
         ctx.clip();
-        // 世紀帝國手繪水彩左上向右下柔光漸層
+
+        // 1) 左上向右下手繪水彩柔光漸層
         const grad = ctx.createRadialGradient(
-          cx - hexPxX * 0.25, cy - hexPxY * 0.28, hexPxX * 0.08,
-          cx, cy, hexPxX * 1.15
+          cx - hexPxX * 0.28, cy - hexPxY * 0.30, hexPxX * 0.08,
+          cx + hexPxX * 0.12, cy + hexPxY * 0.14, hexPxX * 1.18
         );
         grad.addColorStop(0, pal.c0);
         grad.addColorStop(1, pal.c1);
         ctx.fillStyle = grad;
         ctx.fillRect(cx - hexPxX - 2, cy - hexPxY - 2, hexPxX * 2 + 4, hexPxY * 2 + 4);
-        // 有機苔蘚／砂礫／草斑雜點
+
+        // 2) 有機水彩暈染斑塊（低對比層次感）
         ctx.fillStyle = pal.dot;
-        for (let di = 0; di < 14; di++) {
-          const rx = cx + (tRng() - 0.5) * hexPxX * 1.5;
-          const ry = cy + (tRng() - 0.5) * hexPxY * 1.5;
+        for (let di = 0; di < 18; di++) {
+          const rx = cx + (tRng() - 0.5) * hexPxX * 1.55;
+          const ry = cy + (tRng() - 0.5) * hexPxY * 1.55;
           ctx.beginPath();
-          ctx.ellipse(rx, ry, (0.35 + tRng() * 0.65) * ppu, (0.24 + tRng() * 0.42) * ppu, tRng() * Math.PI, 0, Math.PI * 2);
+          ctx.ellipse(rx, ry, (0.36 + tRng() * 0.72) * ppu, (0.24 + tRng() * 0.45) * ppu, tRng() * Math.PI, 0, Math.PI * 2);
           ctx.fill();
         }
-        // 特殊地形識別暗紋（高地等高線／礦脈微晶芒／海岸淺浪弧）
-        if (t === "highland") {
-          ctx.strokeStyle = "rgba(130, 108, 48, 0.28)";
-          ctx.lineWidth = Math.max(1.2, 0.14 * ppu);
+
+        // 3) 細緻手繪水彩纖維短紋（紙張手作質感）
+        ctx.strokeStyle = "rgba(255, 250, 236, 0.14)";
+        ctx.lineWidth = Math.max(0.8, 0.06 * ppu);
+        for (let fi = 0; fi < 10; fi++) {
+          const fx = cx + (tRng() - 0.5) * hexPxX * 1.4;
+          const fy = cy + (tRng() - 0.5) * hexPxY * 1.4;
           ctx.beginPath();
-          ctx.ellipse(cx, cy, hexPxX * 0.56, hexPxY * 0.48, 0, 0, Math.PI * 2);
+          ctx.moveTo(fx, fy);
+          ctx.lineTo(fx + (0.35 + tRng() * 0.55) * ppu, fy + (tRng() - 0.5) * 0.18 * ppu);
           ctx.stroke();
-        } else if (t === "mineral") {
-          ctx.fillStyle = "rgba(228, 245, 255, 0.62)";
-          for (let ki = 0; ki < 5; ki++) {
-            const kx = cx + (tRng() - 0.5) * hexPxX * 1.1;
-            const ky = cy + (tRng() - 0.5) * hexPxY * 1.1;
-            const ks = (0.20 + tRng() * 0.22) * ppu;
+        }
+
+        // 4) 依地形專屬手繪微插畫
+        if (t === "plain" || t === "meadow") {
+          // 細膩搖曳草叢（雙葉弧線）
+          const tuftCnt = t === "meadow" ? 9 : 6;
+          ctx.lineCap = "round";
+          for (let ti = 0; ti < tuftCnt; ti++) {
+            const tx = cx + (tRng() - 0.5) * hexPxX * 1.25;
+            const ty = cy + (tRng() - 0.5) * hexPxY * 1.2;
+            const th = (0.42 + tRng() * 0.32) * ppu;
+            ctx.strokeStyle = ti % 2 === 0 ? "rgba(68, 108, 44, 0.34)" : "rgba(96, 138, 56, 0.28)";
+            ctx.lineWidth = Math.max(1.0, 0.09 * ppu);
             ctx.beginPath();
-            ctx.moveTo(kx, ky - ks); ctx.lineTo(kx + ks * 0.7, ky);
-            ctx.lineTo(kx, ky + ks); ctx.lineTo(kx - ks * 0.7, ky);
+            ctx.moveTo(tx, ty); ctx.quadraticCurveTo(tx - th * 0.25, ty - th * 0.6, tx - th * 0.42, ty - th);
+            ctx.moveTo(tx, ty); ctx.quadraticCurveTo(tx + th * 0.22, ty - th * 0.55, tx + th * 0.36, ty - th * 0.85);
+            ctx.stroke();
+          }
+          // 零星手繪小野花
+          const flwCnt = t === "meadow" ? 4 : 2;
+          const fCols = ["#fffaf0", "#f7d468", "#f4b4bc"];
+          for (let fi = 0; fi < flwCnt; fi++) {
+            const fx = cx + (tRng() - 0.5) * hexPxX * 1.15;
+            const fy = cy + (tRng() - 0.5) * hexPxY * 1.1;
+            const fr = (0.14 + tRng() * 0.07) * ppu;
+            ctx.fillStyle = fCols[(r + c + fi) % fCols.length];
+            ctx.beginPath(); ctx.arc(fx, fy, fr, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "rgba(218, 162, 54, 0.72)";
+            ctx.beginPath(); ctx.arc(fx, fy, fr * 0.42, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (t === "forest") {
+          // 深淺樹影斑＋蕨類／小鬆葉暗紋
+          for (let si = 0; si < 5; si++) {
+            const sx = cx + (tRng() - 0.5) * hexPxX * 1.25;
+            const sy = cy + (tRng() - 0.5) * hexPxY * 1.15;
+            const sr = (0.55 + tRng() * 0.55) * ppu;
+            ctx.fillStyle = "rgba(38, 72, 34, 0.20)";
+            ctx.beginPath(); ctx.ellipse(sx, sy, sr, sr * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "rgba(52, 92, 42, 0.38)";
+            ctx.lineWidth = Math.max(0.9, 0.08 * ppu);
+            ctx.beginPath();
+            ctx.moveTo(sx - sr * 0.35, sy); ctx.lineTo(sx, sy - sr * 0.42); ctx.lineTo(sx + sr * 0.35, sy);
+            ctx.stroke();
+          }
+        } else if (t === "highland") {
+          // 雙層階梯式等高線＋向陽岩脊排線（立體山坡感！）
+          ctx.strokeStyle = "rgba(128, 102, 42, 0.32)";
+          ctx.lineWidth = Math.max(1.2, 0.13 * ppu);
+          ctx.beginPath(); ctx.ellipse(cx, cy, hexPxX * 0.68, hexPxY * 0.58, -0.1, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = "rgba(255, 248, 212, 0.45)";
+          ctx.lineWidth = Math.max(1.0, 0.10 * ppu);
+          ctx.beginPath(); ctx.ellipse(cx - 0.15 * ppu, cy - 0.15 * ppu, hexPxX * 0.65, hexPxY * 0.55, -0.1, Math.PI * 0.9, Math.PI * 1.9); ctx.stroke();
+          ctx.strokeStyle = "rgba(128, 102, 42, 0.26)";
+          ctx.lineWidth = Math.max(1.1, 0.11 * ppu);
+          ctx.beginPath(); ctx.ellipse(cx - 0.1 * ppu, cy - 0.15 * ppu, hexPxX * 0.40, hexPxY * 0.33, 0.1, 0, Math.PI * 2); ctx.stroke();
+          // 坡邊短斜排線
+          ctx.strokeStyle = "rgba(110, 88, 36, 0.22)";
+          for (let hi = 0; hi < 8; hi++) {
+            const ang = (hi / 8) * Math.PI * 2 + 0.25;
+            const hx0 = cx + Math.cos(ang) * hexPxX * 0.68;
+            const hy0 = cy + Math.sin(ang) * hexPxY * 0.58;
+            ctx.beginPath();
+            ctx.moveTo(hx0, hy0);
+            ctx.lineTo(hx0 + Math.cos(ang) * 0.55 * ppu, hy0 + Math.sin(ang) * 0.48 * ppu);
+            ctx.stroke();
+          }
+        } else if (t === "mineral") {
+          // 頁岩層紋理＋閃耀四芒水晶簇
+          ctx.strokeStyle = "rgba(72, 92, 112, 0.24)";
+          ctx.lineWidth = Math.max(1.0, 0.10 * ppu);
+          for (let li = 0; li < 4; li++) {
+            const ly = cy + (li - 1.5) * hexPxY * 0.34;
+            ctx.beginPath();
+            ctx.moveTo(cx - hexPxX * 0.65, ly + (tRng() - 0.5) * 0.3 * ppu);
+            ctx.lineTo(cx, ly - (tRng() - 0.5) * 0.3 * ppu);
+            ctx.lineTo(cx + hexPxX * 0.65, ly + (tRng() - 0.5) * 0.3 * ppu);
+            ctx.stroke();
+          }
+          for (let ki = 0; ki < 6; ki++) {
+            const kx = cx + (tRng() - 0.5) * hexPxX * 1.15;
+            const ky = cy + (tRng() - 0.5) * hexPxY * 1.1;
+            const ks = (0.24 + tRng() * 0.28) * ppu;
+            ctx.fillStyle = ki % 2 === 0 ? "rgba(232, 248, 255, 0.80)" : "rgba(156, 214, 244, 0.68)";
+            ctx.beginPath();
+            ctx.moveTo(kx, ky - ks); ctx.lineTo(kx + ks * 0.62, ky);
+            ctx.lineTo(kx, ky + ks); ctx.lineTo(kx - ks * 0.62, ky);
             ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = "rgba(92, 134, 168, 0.36)";
+            ctx.lineWidth = Math.max(0.8, 0.06 * ppu);
+            ctx.stroke();
           }
         } else if (t === "coast") {
-          ctx.strokeStyle = "rgba(92, 184, 206, 0.36)";
-          ctx.lineWidth = Math.max(2.0, 0.35 * ppu);
+          // 柔和乾沙波紋＋雙層碧藍淺浪弧線＋細小白沫
+          ctx.strokeStyle = "rgba(156, 122, 68, 0.20)";
+          ctx.lineWidth = Math.max(1.0, 0.10 * ppu);
+          for (let si = 0; si < 3; si++) {
+            const sy = cy - hexPxY * 0.38 + si * 0.42 * ppu;
+            ctx.beginPath();
+            ctx.moveTo(cx - hexPxX * 0.55, sy);
+            ctx.quadraticCurveTo(cx, sy - 0.32 * ppu, cx + hexPxX * 0.55, sy);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = "rgba(88, 182, 206, 0.42)";
+          ctx.lineWidth = Math.max(2.0, 0.34 * ppu);
           ctx.beginPath();
-          ctx.ellipse(cx, cy + hexPxY * 0.55, hexPxX * 0.9, hexPxY * 0.45, 0, Math.PI, Math.PI * 2);
+          ctx.ellipse(cx, cy + hexPxY * 0.62, hexPxX * 0.96, hexPxY * 0.48, 0, Math.PI, Math.PI * 2);
           ctx.stroke();
+          ctx.strokeStyle = "rgba(255, 253, 248, 0.65)";
+          ctx.lineWidth = Math.max(1.2, 0.14 * ppu);
+          ctx.setLineDash([0.55 * ppu, 0.45 * ppu]);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + hexPxY * 0.56, hexPxX * 0.92, hexPxY * 0.42, 0, Math.PI * 1.05, Math.PI * 1.95);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          // 偶爾點綴一枚暖橘小海星／貝殼
+          if ((r + c) % 2 === 0) {
+            const sx = cx + (tRng() - 0.5) * hexPxX * 0.7;
+            const sy = cy - hexPxY * 0.15 + (tRng() - 0.5) * 0.4 * ppu;
+            ctx.fillStyle = "rgba(232, 138, 96, 0.72)";
+            ctx.beginPath(); ctx.arc(sx, sy, 0.18 * ppu, 0, Math.PI * 2); ctx.fill();
+          }
         } else if (t === "river") {
-          ctx.strokeStyle = "rgba(232, 248, 255, 0.48)";
-          ctx.lineWidth = Math.max(1.4, 0.16 * ppu);
+          // 溪底鵝卵石陰影＋多層流暢水彩波紋
+          for (let pi = 0; pi < 6; pi++) {
+            const rx = cx + (tRng() - 0.5) * hexPxX * 1.15;
+            const ry = cy + (tRng() - 0.5) * hexPxY * 1.1;
+            ctx.fillStyle = "rgba(38, 96, 118, 0.24)";
+            ctx.beginPath();
+            ctx.ellipse(rx, ry, (0.28 + tRng() * 0.34) * ppu, (0.18 + tRng() * 0.22) * ppu, tRng() * Math.PI, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.strokeStyle = "rgba(232, 248, 255, 0.54)";
+          ctx.lineWidth = Math.max(1.4, 0.15 * ppu);
           ctx.lineCap = "round";
-          for (let wi = 0; wi < 3; wi++) {
-            const wx = cx + (tRng() - 0.5) * hexPxX * 0.8;
-            const wy = cy + (wi - 1) * hexPxY * 0.36 + (tRng() - 0.5) * 0.4 * ppu;
-            const wl = (0.9 + tRng() * 0.9) * ppu;
+          for (let wi = 0; wi < 4; wi++) {
+            const wx = cx + (tRng() - 0.5) * hexPxX * 0.85;
+            const wy = cy + (wi - 1.5) * hexPxY * 0.30 + (tRng() - 0.5) * 0.25 * ppu;
+            const wl = (0.75 + tRng() * 0.95) * ppu;
             ctx.beginPath();
             ctx.moveTo(wx - wl, wy);
-            ctx.quadraticCurveTo(wx, wy - 0.25 * ppu, wx + wl, wy);
+            ctx.quadraticCurveTo(wx, wy - 0.26 * ppu, wx + wl, wy);
             ctx.stroke();
           }
         }
+
+        // 5) 柔和內層卡紙亮邊（微立體浮彫感）
+        drawHexPath(ctx, cx, cy, hexPxX - 0.22 * ppuX, hexPxY - 0.22 * ppuY);
+        ctx.strokeStyle = pal.rim;
+        ctx.lineWidth = Math.max(1.2, 0.14 * ppu);
+        ctx.stroke();
         ctx.restore();
-        // 極淡六角格線（無空隙緊密蜂巢）
+
+        // 極淡六角外格線（無空隙緊密蜂巢）
         ctx.save();
         drawHexPath(ctx, cx, cy, hexPxX, hexPxY);
-        ctx.strokeStyle = "rgba(72, 62, 44, 0.20)";
+        ctx.strokeStyle = "rgba(72, 62, 44, 0.22)";
         ctx.lineWidth = Math.max(1.0, 0.08 * ppu);
         ctx.stroke();
         ctx.restore();
@@ -1501,10 +1627,10 @@
     districtStage.visible = false;
     scene.add(districtStage);
 
-    // 城鎮核心動態地景覆蓋層（1280×894px 超高銳度鵝卵石路網貼圖，覆蓋 106×74 單位！）
+    // 城鎮核心動態地景覆蓋層（桌面 2048×1430px／手機 1280×894px 超高銳度手繪六角地形貼圖，烘焙一次零持續耗能！）
     const overlayCanvas = document.createElement("canvas");
-    overlayCanvas.width = 1280;
-    overlayCanvas.height = 894;
+    overlayCanvas.width = isMobile ? 1280 : 2048;
+    overlayCanvas.height = isMobile ? 894 : 1430;
     const overlayTex = new THREE.CanvasTexture(overlayCanvas);
     overlayTex.colorSpace = THREE.SRGBColorSpace;
     overlayTex.anisotropy = safeAniso();
