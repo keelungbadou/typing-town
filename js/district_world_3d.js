@@ -2517,19 +2517,20 @@
                 const dz = fp.z - bPos.z;
                 const rec = POCKET_RECIPES[ci % POCKET_RECIPES.length];
                 const gPocket = new THREE.Group();
-                gPocket.position.set(bPos.x + dx * 1.18, 0, bPos.z + dz * 1.18);
+                // 往六角外角再推開一點並縮小至庭院比例，絕不穿模或擋到三階奇觀本體！
+                gPocket.position.set(bPos.x + dx * 1.46, 0, bPos.z + dz * 1.46);
                 const seedBase = 1700 + r * 37 + c * 19 + ci * 11;
                 const treeObj = plazaKit.makeTree(rec.tree[0], seedBase);
                 if (treeObj) {
-                  treeObj.scale.setScalar(rec.tree[1]);
+                  treeObj.scale.setScalar(rec.tree[1] * 0.62);
                   treeObj.rotation.y = (ci % 2 ? -0.22 : 0.22);
                   gPocket.add(treeObj);
                 }
                 rec.props.forEach(([pk, px0, pz0, ps], pi) => {
                   const pObj = plazaKit.makeProp(pk, seedBase + pi * 5 + 3);
                   if (!pObj) return;
-                  pObj.position.set(px0, 0, pz0);
-                  pObj.scale.setScalar(ps);
+                  pObj.position.set(px0 * 0.78, 0, pz0 * 0.78);
+                  pObj.scale.setScalar(ps * 0.72);
                   pObj.rotation.y = (pi % 2 ? -0.18 : 0.22);
                   gPocket.add(pObj);
                 });
