@@ -290,6 +290,7 @@ export function ensureTownEngineDefaults(p) {
         if (dist) ds.unlockedCells = buildInitialUnlockedCells(dist);
       }
       if (!ds.placed || typeof ds.placed !== "object") ds.placed = {};
+      if (!Array.isArray(ds.customRoads)) ds.customRoads = [];
       if (!Array.isArray(ds.unlockedBuildings)) {
         ds.unlockedBuildings = [...new Set(Object.values(ds.placed).map((x) => x.buildingId))];
       }
@@ -990,6 +991,60 @@ export function demolishDistrictBuilding(p, r, c) {
   const rewards = syncActiveBuildingMilestones(p, te, district, dState, evalRes);
   const newTitles = syncUnlockedTitles(p);
   return { ok: true, def, refunded, evalRes, rewards, newTitles };
+}
+
+export const CUSTOM_ROAD_COST = 10;
+export const CUSTOM_ROAD_REFUND = 5;
+
+function canonicalizeHexEdgeKey(raw) {
+  const parts = String(raw || "").split("|").map((s) => s.trim());
+  if (parts.length !== 2 || !parts[0] || !parts[1] || parts[0] === parts[1]) return "";
+  return parts[0] < parts[1] ? `${parts[0]}|${parts[1]}` : `${parts[1]}|${parts[0]}`;
+}
+
+/**
+ * 學生自由鋪設／拆除純裝飾六角邊緣石磚路（完全不影響任何相鄰、配方、序列或奇觀規則！）
+ * - 鋪設：10 🪙 / 段（管理員免費）
+ * - 拆除：退還 5 🪙 / 段（管理員免費無退款）
+ */
+export function toggleCustomDistrictRoad(p, districtId, rawEdgeKey) {
+  const te = ensureTownEngineDefaults(p);
+  if (!te) return { ok: false, error: "玩家資料尚未載入" };
+  const did = districtId || te.activeDistrictId;
+  const dist = getDistrictExact(did);
+  const ds = te.districts?.[did];
+  if (!dist || !ds) return { ok: false, error: "分鎮尚未載入" };
+  const key = canonicalizeHexEdgeKey(rawEdgeKey);
+  if (!key) return { ok: false, error: "道路邊緣座標無效" };
+  if (!Array.isArray(ds.customRoads)) ds.customRoads = [];
+  const isAdmin = p.role === "admin";
+  const curCoins = Math.max(0, Math.floor(Number(p.coins || 0)));
+  const idx = ds.customRoads.indexOf(key);
+  if (idx >= 0) {
+    ds.customRoads.splice(idx, 1);
+    const refund = isAdmin ? 0 : CUSTOM_ROAD_REFUND;
+    if (refund > 0) p.coins = curCoins + refund;
+    return {
+      ok: true,
+      action: "remove",
+      edgeKey: key,
+      refund,
+      message: refund > 0 ? `🧹 已拆除 1 段石磚路（退還 +${refund} 🪙）` : "🧹 已拆除 1 段石磚路",
+    };
+  }
+  const cost = isAdmin ? 0 : CUSTOM_ROAD_COST;
+  if (cost > 0 && curCoins < cost) {
+    return { ok: false, error: `鋪路需要 ${cost} 🪙（目前僅 ${curCoins} 🪙）` };
+  }
+  if (cost > 0) p.coins = curCoins - cost;
+  ds.customRoads.push(key);
+  return {
+    ok: true,
+    action: "add",
+    edgeKey: key,
+    cost,
+    message: cost > 0 ? `🛤️ 已鋪設 1 段石磚路（-${cost} 🪙）` : "🛤️ 已鋪設 1 段石磚路（管理員免費）",
+  };
 }
 
 /**

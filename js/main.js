@@ -103,6 +103,9 @@ import {
   unlockFogCell,
   relocateDistrictBuilding,
   demolishDistrictBuilding,
+  toggleCustomDistrictRoad,
+  CUSTOM_ROAD_COST,
+  CUSTOM_ROAD_REFUND,
   requestArchitectHint,
   isMaterialUnlockedForBarter,
   getBarterBuyPrice,
@@ -2622,6 +2625,8 @@ function getEnrichedDistrictSnapshot(targetProf, districtId, { readOnly = false 
       relocate: isAdmin ? 0 : RELOCATE_FEE_COINS,
       demolish: isAdmin ? 0 : DEMOLISH_FEE_COINS,
       hint: isAdmin ? 0 : ARCHITECT_HINT_COINS,
+      road: isAdmin ? 0 : CUSTOM_ROAD_COST,
+      roadRefund: isAdmin ? 0 : CUSTOM_ROAD_REFUND,
     },
     upgradeCosts,
   };
@@ -3010,6 +3015,20 @@ async function mountTown(visitTown = null) {
         const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
         if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
         showToast(res.message || `🚜 已搬遷（費用 🪙${profile.role === "admin" ? 0 : RELOCATE_FEE_COINS}）`, 2400);
+      }
+      return res;
+    },
+    onDistrictToggleRoad: (did, edgeKey) => {
+      if (isVisiting) return { ok: false, error: "參觀模式無法鋪路" };
+      const res = toggleCustomDistrictRoad(profile, did, edgeKey);
+      if (res?.ok) {
+        saveProfile(profile).catch(() => {});
+        renderHud();
+        const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
+        if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
+        showToast(res.message || "🛤️ 已更新道路！", 1800);
+      } else if (res?.error) {
+        showToast(res.error, 2600);
       }
       return res;
     },

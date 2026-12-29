@@ -10435,6 +10435,15 @@
         edTypeFbEl.textContent = `🏗️ 已選「${ad?.name || distArmedBldId}」：點選綠點空地即可建造，或直接拖拉藍圖到 3D 格線`;
         return;
       }
+      if (distEdTab === "road") {
+        const roadCost = snap.isAdmin ? 0 : Number(snap.fees?.road ?? 10);
+        const roadRefund = snap.isAdmin ? 0 : Number(snap.fees?.roadRefund ?? 5);
+        const builtCnt = Array.isArray(dState.customRoads) ? dState.customRoads.length : 0;
+        const priceTxt = snap.isAdmin ? "管理員免費" : `鋪設 🪙${roadCost}／段 · 再點拆除退 🪙${roadRefund}`;
+        edPaletteEl.innerHTML = `<div class="plaza-ed-dist-note"><span>🛤️ 點擊任兩格六角之間的邊緣即可鋪設或拆除石磚路（純裝飾，不影響建築規則！已鋪 ${builtCnt} 段）</span><strong>${priceTxt}</strong></div>`;
+        syncDistrictGuides();
+        return;
+      }
       if (distEdTab === "fog") {
         edTypeFbEl.textContent = "🌫️ 點選場景中亮藍色的迷霧雲團即可開墾擴地";
         return;
@@ -11056,6 +11065,7 @@
         { key: "t2", label: "二階", cnt: allBlds.filter((b) => Number(b.tier || 1) === 2).length },
         { key: "t3", label: "三階奇觀", cnt: allBlds.filter((b) => Number(b.tier || 1) === 3).length },
         { key: "fog", label: "🌫️ 開墾迷霧", cnt: Object.keys(dState.unlockedCells || {}).length },
+        { key: "road", label: "🛤️ 鋪路", cnt: Array.isArray(dState.customRoads) ? dState.customRoads.length : 0 },
         { key: "hint", label: "🧭 建築師", cnt: snap.freeHints || 0 },
       ];
       tabs.push({ key: "scenery", label: isPlazaAdmin ? "🌲 週遭景物" : "🌲 景物裝飾", cnt: 0 });
@@ -11108,6 +11118,15 @@
       }
       const matDefs = {};
       (dist.materials || []).forEach((m) => { if (m?.id) matDefs[m.id] = m; });
+      if (distEdTab === "road") {
+        const roadCost = snap.isAdmin ? 0 : Number(snap.fees?.road ?? 10);
+        const roadRefund = snap.isAdmin ? 0 : Number(snap.fees?.roadRefund ?? 5);
+        const builtCnt = Array.isArray(dState.customRoads) ? dState.customRoads.length : 0;
+        const priceTxt = snap.isAdmin ? "管理員免費" : `鋪設 🪙${roadCost}／段 · 再點拆除退 🪙${roadRefund}`;
+        edPaletteEl.innerHTML = `<div class="plaza-ed-dist-note"><span>🛤️ 點擊任兩格六角之間的邊緣即可鋪設或拆除石磚路（純裝飾，不影響建築規則！已鋪 ${builtCnt} 段）</span><strong>${priceTxt}</strong></div>`;
+        syncDistrictGuides();
+        return;
+      }
       if (distEdTab === "fog") {
         const fc = snap.fogCost;
         const fogCoins = typeof fc === "object" && fc !== null ? Number(fc.coins || 0) : Number(fc || 0);
@@ -12394,6 +12413,7 @@
       }
       if (e.target.closest("button") || e.target.closest(".plaza-editor-dock") || !stageEl.contains(e.target) || opts.isPaused?.()) {
         district3d?.setHoverWorldPoint(null);
+      district3d?.setRoadHoverEdge?.(null);
         district3d?.clearCausalLinks?.();
         hideDistrictHoverTip();
         return;
@@ -12403,6 +12423,14 @@
       lastHoverPickMs = nowPick;
       if (activeWorldView !== "plaza") {
         const gHit = raycastGround(e.clientX, e.clientY);
+        if (editMode && distEdTab === "road") {
+          district3d?.setHoverWorldPoint?.(null);
+          district3d?.setRoadHoverEdge?.(gHit);
+          hideDistrictHoverTip();
+          district3d?.clearCausalLinks?.();
+          return;
+        }
+        district3d?.setRoadHoverEdge?.(null);
         const hTile = district3d?.setHoverWorldPoint(gHit);
         updateDistrictHoverTip(hTile, e.clientX, e.clientY);
         if (editMode) {
@@ -12505,6 +12533,17 @@
         }
         if (activeWorldView !== "plaza") {
           const gHit = raycastGround(e.clientX, e.clientY);
+          if (editMode && distEdTab === "road") {
+            const edge = district3d?.pickHexEdgeFromWorldPoint?.(gHit);
+            if (edge) {
+              const res = opts.onDistrictToggleRoad?.(activeWorldView, edge.edgeKey);
+              if (res?.ok) setEdFeedback(res.message || "🛤️ 已更新石磚道路");
+              else if (res?.error) setEdFeedback(res.error, true);
+              renderEditorPalette();
+              updateDistrictEditorBar();
+            }
+            return;
+          }
           const tile = district3d?.pickTileFromWorldPoint(gHit);
           if (tile) {
             if (editMode) handleDistrictEditTileClick(tile);
@@ -12739,6 +12778,18 @@
         }
         if (activeWorldView !== "plaza") {
           const gHit = raycastGround(ct.clientX, ct.clientY);
+          if (editMode && distEdTab === "road") {
+            const edge = district3d?.pickHexEdgeFromWorldPoint?.(gHit);
+            if (edge) {
+              const res = opts.onDistrictToggleRoad?.(activeWorldView, edge.edgeKey);
+              if (res?.ok) setEdFeedback(res.message || "🛤️ 已更新石磚道路");
+              else if (res?.error) setEdFeedback(res.error, true);
+              renderEditorPalette();
+              updateDistrictEditorBar();
+            }
+            if (e.touches.length === 0) { touchState = null; dragMode = null; }
+            return;
+          }
           const tile = district3d?.pickTileFromWorldPoint(gHit);
           if (tile) {
             if (editMode) handleDistrictEditTileClick(tile);
@@ -12758,6 +12809,7 @@
     };
     const onStageLeave = () => {
       district3d?.setHoverWorldPoint(null);
+      district3d?.setRoadHoverEdge?.(null);
       if (pinnedIdx < 0 && hoveredIdx >= 0) { hoveredIdx = -1; syncHighlight(-1); }
     };
 

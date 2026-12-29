@@ -149,6 +149,61 @@
     return pts;
   }
 
+  function computeHexEdgeSegment(edgeKey) {
+    const parts = String(edgeKey || "").split("|");
+    if (parts.length !== 2) return null;
+    const [r1, c1] = parts[0].split(",").map(Number);
+    const [r2, c2] = parts[1].split(",").map(Number);
+    if (!Number.isInteger(r1) || !Number.isInteger(c1) || !Number.isInteger(r2) || !Number.isInteger(c2)) return null;
+    if (r1 < 0 || r1 >= GRID_ROWS || c1 < 0 || c1 >= GRID_COLS || r2 < 0 || r2 >= GRID_ROWS || c2 < 0 || c2 >= GRID_COLS) return null;
+    const p1 = tileToWorld(r1, c1);
+    const p2 = tileToWorld(r2, c2);
+    const mx = (p1.x + p2.x) * 0.5;
+    const mz = (p1.z + p2.z) * 0.5;
+    const dx = p2.x - p1.x;
+    const dz = p2.z - p1.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.01) return null;
+    // 共享六角邊方向＝垂直於兩相鄰中心連線，長度＝HEX_R * 1.06（與圓形接頭無縫融合！）
+    const nx = -dz / len;
+    const nz = dx / len;
+    const half = HEX_R * 0.53;
+    return {
+      edgeKey: parts[0] < parts[1] ? `${parts[0]}|${parts[1]}` : `${parts[1]}|${parts[0]}`,
+      ax: mx - nx * half,
+      az: mz - nz * half,
+      bx: mx + nx * half,
+      bz: mz + nz * half,
+      mx,
+      mz,
+      ang: Math.atan2(nz, nx),
+    };
+  }
+
+  function worldToNearestHexEdge(wx, wz) {
+    let best = null;
+    let bestD2 = (HEX_R * 0.72) * (HEX_R * 0.72);
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        for (const nb of getHexNeighborsLocal(r, c)) {
+          if (nb.r < r || (nb.r === r && nb.c <= c)) continue;
+          const kA = `${r},${c}`;
+          const kB = `${nb.r},${nb.c}`;
+          const seg = computeHexEdgeSegment(`${kA}|${kB}`);
+          if (!seg) continue;
+          const ddx = wx - seg.mx;
+          const ddz = wz - seg.mz;
+          const d2 = ddx * ddx + ddz * ddz;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            best = seg;
+          }
+        }
+      }
+    }
+    return best;
+  }
+
   function paintHexIslandUnion(ctx, padU, fillStyle, pxFn, pzFn, scaleX, scaleY) {
     ctx.save();
     ctx.fillStyle = fillStyle;
@@ -1667,47 +1722,7 @@
         addSegWithSkip(0, -64, 0, -edgeZ, 3.6, isNearRiver);
         addSegWithSkip(0, edgeZ, 0, 108, 3.8, isNearRiver);
       }
-
-      // 分區主道路：比照聯外主道路同款高解析石磚貼圖，加寬 2.8u 並精準沿著六角邊緣折線繪製！
-      const addRoundCap = (cx, cz, rad, yOff = 0.022, rOrd = 4) => {
-        const tex = hubTex.clone();
-        tex.needsUpdate = true;
-        tex.repeat.set(Math.max(0.4, (rad * 2) / 5.2), Math.max(0.4, (rad * 2) / 4.2));
-        const mat = new THREE.MeshLambertMaterial({
-          map: tex,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
-        });
-        const disc = new THREE.Mesh(new THREE.CircleGeometry(rad, 16), mat);
-        disc.rotation.x = -Math.PI / 2;
-        disc.position.set(cx, yOff, cz);
-        disc.receiveShadow = true;
-        disc.renderOrder = rOrd;
-        roadGrp.add(disc);
-      };
-      const divW = 2.85;
-      const divLines = getHexDividerPolylines();
-      divLines.forEach((pts) => {
-        for (let i = 0; i < pts.length - 1; i++) {
-          const [ax, az] = pts[i];
-          const [bx, bz] = pts[i + 1];
-          addStrip(ax, az, bx, bz, divW, 0.020, 2);
-          addRoundCap(ax, az, divW * 0.50, 0.022, 4);
-        }
-        const [lx, lz] = pts[pts.length - 1];
-        addRoundCap(lx, lz, divW * 0.50, 0.022, 4);
-      });
-
-      // 外圍六角鋸齒環城石磚大道（串連所有分區巷道與四向聯外大道，告別斷頭路！）
-      const outerW = 2.65;
-      const outerRing = getHexOuterRingPolyline();
-      for (let i = 0; i < outerRing.length - 1; i++) {
-        const [ax, az] = outerRing[i];
-        const [bx, bz] = outerRing[i + 1];
-        addStrip(ax, az, bx, bz, outerW, 0.018, 1);
-        addRoundCap(ax, az, outerW * 0.50, 0.021, 3);
-      }
+      // 保留四條聯外進出大道（左右進出＋北邊橋／南邊入口），城內道路交由學生在「🛤️ 鋪路」模式自由繪製！
       return roadGrp;
     };
 
@@ -1772,10 +1787,7 @@
             smg.stroke();
           }
         }
-        // 分區與外圍六角石磚大道不積雪（與主道路一致保持清晰石磚路感！）
-        smg.strokeStyle = "#000000";
-        getHexDividerPolylines().forEach((pts) => drawMaskLane(pts, 2.85));
-        drawMaskLane(getHexOuterRingPolyline(), 2.65);
+        // 四向聯外道路保持不積雪；學生自繪道路採獨立 3D 網格不受 snowMask 覆蓋！
         const snowMask = new THREE.CanvasTexture(smCv);
         snowMask.minFilter = THREE.LinearFilter;
         snowMask.magFilter = THREE.LinearFilter;
@@ -1870,6 +1882,15 @@
     hoverFrameMesh.position.y = 0.085;
     hoverFrameMesh.visible = false;
     districtStage.add(hoverFrameMesh);
+
+    // 鋪路模式專屬：懸停六角邊緣的半透明金色石磚預覽條
+    const roadHoverGeo = new THREE.PlaneGeometry(HEX_R * 1.06, 2.75);
+    roadHoverGeo.rotateX(-Math.PI / 2);
+    const roadHoverMat = new THREE.MeshBasicMaterial({ color: "#f5b82e", transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide });
+    const roadHoverMesh = new THREE.Mesh(roadHoverGeo, roadHoverMat);
+    roadHoverMesh.position.y = 0.12;
+    roadHoverMesh.visible = false;
+    districtStage.add(roadHoverMesh);
 
     // === 編輯模式專屬：極淡 odd-r 六角輔助網格 + 綠／橘／紅／藍／金擺放光環 ===
     const placementGuidesGroup = new THREE.Group();
@@ -2132,7 +2153,8 @@
         const yaw = Number.isFinite(p.yaw) ? p.yaw.toFixed(2) : (localYawMap.get(`${dist.districtId}:${k}`) || 0).toFixed(2);
         return `${k}:${p.buildingId}:${tr?.level || p.level || 1}:${tr?.active ? 1 : 0}:${yaw}`;
       }).filter(Boolean).join(";");
-      return `${dist.districtId}|${ds.activeSkin || ""}|${unlockedKeys}|${placedKeys}`;
+      const roadKeys = Array.isArray(ds.customRoads) ? [...ds.customRoads].sort().join(";") : "";
+      return `${dist.districtId}|${ds.activeSkin || ""}|${unlockedKeys}|${placedKeys}|R:${roadKeys}`;
     };
 
     const clearEntities = () => {
@@ -2404,6 +2426,54 @@
       overlayMat.map = dOverlayTex;
       overlayMat.needsUpdate = true;
 
+      // 繪製學生自由鋪設的純裝飾六角邊緣 3D 石磚路（同款主道路貼圖＋圓形接頭，不受積雪覆蓋！）
+      const customRoadsList = Array.isArray(dState.customRoads) ? dState.customRoads : [];
+      if (customRoadsList.length > 0) {
+        const crBaseTex = getSharedRoadTex(true);
+        const crHubTex = getSharedRoadTex(false);
+        const crW = 2.65;
+        const crCapGeo = new THREE.CircleGeometry(crW * 0.50, 14);
+        crCapGeo.rotateX(-Math.PI / 2);
+        const crCapMat = new THREE.MeshLambertMaterial({
+          map: crHubTex,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        });
+        const placedCaps = new Set();
+        for (const rk of customRoadsList) {
+          const seg = computeHexEdgeSegment(rk);
+          if (!seg) continue;
+          const len = Math.hypot(seg.bx - seg.ax, seg.bz - seg.az);
+          const tex = crBaseTex.clone();
+          tex.needsUpdate = true;
+          tex.repeat.set(Math.max(0.5, len / Math.max(4.2, crW * 1.45)), 1);
+          const mat = new THREE.MeshLambertMaterial({
+            map: tex,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -1,
+          });
+          const strip = new THREE.Mesh(new THREE.PlaneGeometry(len, crW), mat);
+          strip.rotation.x = -Math.PI / 2;
+          strip.rotation.z = -Math.atan2(seg.bz - seg.az, seg.bx - seg.ax);
+          strip.position.set(seg.mx, 0.022, seg.mz);
+          strip.receiveShadow = true;
+          strip.renderOrder = 3;
+          distGroup.add(strip);
+          for (const [cx, cz] of [[seg.ax, seg.az], [seg.bx, seg.bz]]) {
+            const ck = `${Math.round(cx * 2)},${Math.round(cz * 2)}`;
+            if (placedCaps.has(ck)) continue;
+            placedCaps.add(ck);
+            const cap = new THREE.Mesh(crCapGeo, crCapMat);
+            cap.position.set(cx, 0.024, cz);
+            cap.receiveShadow = true;
+            cap.renderOrder = 4;
+            distGroup.add(cap);
+          }
+        }
+      }
+
       const dBuildingMap = new Map();
       const dSpinners = [];
       const dFogClusters = [];
@@ -2490,25 +2560,25 @@
               level: lv,
             };
             distGroup.add(bGrp);
-            // 三階奇觀三個六角格多出的三個外角空位：直接沿用主小鎮同款手繪水彩紙雕植栽（樹／向日葵／花叢／灌木／花盆／小動物／路燈）！
+            // 三階奇觀三個六角格多出的三個外角空位：各放一組截然不同的手繪紙雕微景（蜂箱花圃／小鹿蘑菇／長凳吊燈／花車路標／水池咖啡桌／小貓小兔…，不再清一色放樹！）
             if ((def.tier || 1) >= 3 && sz >= 2 && plazaKit?.makeTree && plazaKit?.makeProp) {
               const sStyle = getTheme(did)?.sceneryStyle || "forest";
               const POCKET_RECIPES = sStyle === "geometry"
                 ? [
-                    { tree: ["ginkgo", 0.96], props: [["planter", -1.15, 0.55, 0.92], ["flowerA", 1.05, 0.52, 0.98], ["bushA", 0.85, -0.95, 0.88]] },
-                    { tree: ["matcha", 0.92], props: [["sunflower", -1.02, 0.42, 0.96], ["flowerB", 1.12, 0.48, 0.95], ["lamp", -0.82, -0.88, 0.85]] },
-                    { tree: ["sakura", 0.94], props: [["bushB", -1.08, 0.46, 0.92], ["flowerA", 0.95, 0.58, 0.96], ["rabbit", 0.72, -0.78, 0.95]] },
+                    { props: [["miniPond", 0, 0, 0.54], ["rock", -1.15, 0.52, 0.72], ["flowerA", 1.05, 0.42, 0.85], ["lamp", 0.92, -0.78, 0.76]] },
+                    { props: [["table", 0, 0.1, 0.82], ["bench", -0.82, -0.58, 0.62], ["planter", 0.98, 0.35, 0.76], ["sunflower", -0.95, 0.58, 0.84]] },
+                    { tree: ["ginkgo", 0.52], props: [["signpost", -0.98, 0.36, 0.78], ["bushB", 0.88, 0.46, 0.72], ["rabbit", 0.45, -0.78, 0.85], ["hangLantern", -0.68, -0.72, 0.74]] },
                   ]
                 : (sStyle === "harbor"
                   ? [
-                      { tree: ["sakura", 0.94], props: [["planter", -1.12, 0.48, 0.92], ["flowerB", 1.08, 0.44, 0.96], ["bushA", 0.82, -0.92, 0.86]] },
-                      { tree: ["ginkgo", 0.90], props: [["flowerA", -1.05, 0.45, 0.95], ["lamp", 0.95, -0.72, 0.86], ["berry", 1.02, 0.58, 0.88]] },
-                      { tree: ["matcha", 0.92], props: [["sunflower", -0.98, 0.46, 0.92], ["bushB", 1.06, 0.42, 0.90], ["cat", 0.65, -0.76, 0.92]] },
+                      { props: [["table", 0, 0, 0.84], ["planter", -1.05, 0.42, 0.78], ["lamp", 0.92, -0.52, 0.78], ["cat", 0.58, 0.68, 0.86]] },
+                      { props: [["cart", 0, 0, 0.62], ["crate", -0.98, 0.44, 0.74], ["flowerB", 0.96, 0.42, 0.82], ["signpost", -0.78, -0.64, 0.76]] },
+                      { tree: ["sakura", 0.52], props: [["bench", -0.96, 0.48, 0.62], ["flowerA", 0.92, 0.42, 0.84], ["dog", 0.58, -0.68, 0.82]] },
                     ]
                   : [
-                      { tree: ["matcha", 0.98], props: [["sunflower", -1.15, 0.52, 1.02], ["flowerA", 1.08, 0.46, 1.00], ["bushB", 0.88, -0.94, 0.92]] },
-                      { tree: ["sakura", 0.94], props: [["berry", -1.06, 0.44, 0.96], ["flowerB", 1.12, 0.52, 0.98], ["sunflower", 0.78, -0.98, 0.95]] },
-                      { tree: ["pine", 0.96], props: [["bushA", -1.08, 0.48, 0.94], ["flowerA", 0.96, 0.58, 0.98], ["rabbit", 0.76, -0.74, 0.96]] },
+                      { props: [["beehive", -0.25, -0.1, 0.82], ["sunflower", 0.78, 0.32, 0.92], ["fence", -0.88, 0.55, 0.64], ["flowerA", 0.12, 0.82, 0.88]] },
+                      { tree: ["pine", 0.50], props: [["deer", 0.85, 0.35, 0.82], ["mushroom", -0.86, 0.48, 0.88], ["berry", -0.55, -0.72, 0.76], ["rock", 0.52, -0.68, 0.74]] },
+                      { props: [["bench", 0, 0.08, 0.66], ["hangLantern", -0.95, -0.35, 0.76], ["planter", 0.92, 0.42, 0.76], ["flowerB", -0.65, 0.68, 0.84], ["rabbit", 0.55, -0.66, 0.86]] },
                     ]);
               const cells3 = getHexFootprintCells(r, c, sz);
               cells3.forEach((fc, ci) => {
@@ -2517,24 +2587,25 @@
                 const dz = fp.z - bPos.z;
                 const rec = POCKET_RECIPES[ci % POCKET_RECIPES.length];
                 const gPocket = new THREE.Group();
-                // 往六角外角再推開一點並縮小至庭院比例，絕不穿模或擋到三階奇觀本體！
-                gPocket.position.set(bPos.x + dx * 1.46, 0, bPos.z + dz * 1.46);
+                gPocket.position.set(bPos.x + dx * 1.44, 0, bPos.z + dz * 1.44);
                 const seedBase = 1700 + r * 37 + c * 19 + ci * 11;
-                const treeObj = plazaKit.makeTree(rec.tree[0], seedBase);
-                if (treeObj) {
-                  treeObj.scale.setScalar(rec.tree[1] * 0.62);
-                  treeObj.rotation.y = (ci % 2 ? -0.22 : 0.22);
-                  gPocket.add(treeObj);
+                if (rec.tree) {
+                  const treeObj = plazaKit.makeTree(rec.tree[0], seedBase);
+                  if (treeObj) {
+                    treeObj.scale.setScalar(rec.tree[1]);
+                    treeObj.rotation.y = (ci % 2 ? -0.22 : 0.22);
+                    gPocket.add(treeObj);
+                  }
                 }
                 rec.props.forEach(([pk, px0, pz0, ps], pi) => {
                   const pObj = plazaKit.makeProp(pk, seedBase + pi * 5 + 3);
                   if (!pObj) return;
-                  pObj.position.set(px0 * 0.78, 0, pz0 * 0.78);
-                  pObj.scale.setScalar(ps * 0.72);
+                  pObj.position.set(px0, 0, pz0);
+                  pObj.scale.setScalar(ps);
                   pObj.rotation.y = (pi % 2 ? -0.18 : 0.22);
                   gPocket.add(pObj);
                 });
-                gPocket.rotation.y = ci * 0.65 - 0.3;
+                gPocket.rotation.y = ci * 0.55 - 0.25;
                 distGroup.add(gPocket);
               });
             }
@@ -2816,6 +2887,27 @@
     const pickTileFromWorldPoint = (hitPoint) => {
       if (activeViewId === "plaza" || !hitPoint) return null;
       return worldToTile(hitPoint.x, hitPoint.z);
+    };
+
+    const pickHexEdgeFromWorldPoint = (hitPoint) => {
+      if (activeViewId === "plaza" || !hitPoint) return null;
+      return worldToNearestHexEdge(hitPoint.x, hitPoint.z);
+    };
+
+    const setRoadHoverEdge = (hitPoint) => {
+      if (activeViewId === "plaza" || !hitPoint) {
+        roadHoverMesh.visible = false;
+        return null;
+      }
+      const seg = worldToNearestHexEdge(hitPoint.x, hitPoint.z);
+      if (!seg) {
+        roadHoverMesh.visible = false;
+        return null;
+      }
+      roadHoverMesh.position.set(seg.mx, 0.12, seg.mz);
+      roadHoverMesh.rotation.y = -seg.ang;
+      roadHoverMesh.visible = true;
+      return seg;
     };
 
     const dispose = () => {
@@ -3161,6 +3253,8 @@
       clearDragPreview,
       setHoverWorldPoint,
       pickTileFromWorldPoint,
+      pickHexEdgeFromWorldPoint,
+      setRoadHoverEdge,
       tileToWorld,
       footprintCenterWorld,
       getAnchorKeyByTile,
