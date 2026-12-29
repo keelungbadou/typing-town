@@ -2983,8 +2983,24 @@ async function mountTown(visitTown = null) {
       saveProfile(profile).catch(() => {});
       const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
       if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
-      const bName = nextSnap?.district?.buildings?.find((b) => b.id === nextId)?.name || "";
-      showToast(nextId ? `🎯 已將「${bName}」設為智慧補料目標！巡店／答題會優先補這棟缺的一階原料。` : "已取消指定補料目標（改回自動補最少原料）", 2800);
+      const bDef = nextSnap?.district?.buildings?.find((b) => b.id === nextId) || null;
+      const bName = bDef?.name || "";
+      const costs = bDef?.costMaterials || bDef?.buildCost || {};
+      const inv = nextSnap?.inventory || {};
+      const missingParts = bDef
+        ? Object.entries(costs)
+            .filter(([mid, qty]) => Number(qty || 0) > 0 && Number(inv[mid] || 0) < Number(qty || 0))
+            .map(([mid, qty]) => {
+              const md = nextSnap?.district?.materials?.find((m) => m.id === mid);
+              return `${md?.name || mid} 缺 ${Number(qty) - Number(inv[mid] || 0)}`;
+            })
+        : [];
+      const toastMsg = !nextId
+        ? "已取消指定補料目標（改回自動補最少原料）"
+        : (missingParts.length
+            ? `🎯 已追蹤「${bName}」（${missingParts.join("、")}），巡店／答題會優先補這幾樣！`
+            : `✅ 「${bName}」所需原料都夠了，可以直接建造！（不用再額外補料）`);
+      showToast(toastMsg, 3200);
       return { ok: true, targetBuildingId: nextId };
     },
     onDistrictBuild: (did, r, c, bldId) => {
@@ -10956,7 +10972,7 @@ async function init() {
   }
   const qBankPromise = initQuestionBanks().catch(() => false);
   const distPromise = loadAllDistricts().catch(() => []);
-  const APP_VERSION = "v416";
+  const APP_VERSION = "v417";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")

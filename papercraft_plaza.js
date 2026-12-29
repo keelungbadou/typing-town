@@ -10595,6 +10595,15 @@
       if (!opts.richTip?.set) return "";
       return `<button type="button" class="tt-info-btn is-compact ${extraCls}" data-tt-tip="${escHtml(tipId)}" aria-label="${escHtml(label)}" aria-expanded="false" aria-controls="richTooltipPopover" title="${escHtml(label)}">?</button>`;
     };
+    const getDistMatShortTag = (md, matDefs) => {
+      if (!md) return "";
+      const sprite = md.sprite || "";
+      const sameSpriteCount = sprite
+        ? Object.values(matDefs || {}).filter((x) => x?.sprite === sprite).length
+        : 0;
+      if (sameSpriteCount <= 1) return "";
+      return String(md.name || "").trim().slice(0, 1);
+    };
     const renderDistMatChips = (costObj, matDefs, inv, isAdmin, showHave = true, iconOnly = false) => {
       const entries = Object.entries(costObj || {});
       if (!entries.length) return `<span class="plaza-ed-cost-chip is-ok">無需原料</span>`;
@@ -10603,11 +10612,14 @@
         const ico = md?.sprite ? `<img src="${escHtml(md.sprite)}" alt="" class="plaza-ed-chip-ico" />` : (md?.icon || "📦");
         const have = Number(inv[mid] || 0);
         const short = !isAdmin && have < qty;
+        const shortTag = iconOnly ? getDistMatShortTag(md, matDefs) : "";
+        const tagPrefix = shortTag ? `${shortTag} ` : "";
         const txt = iconOnly
-          ? (showHave ? `${have}/${qty}` : `${qty}`)
-          : (showHave ? `${md?.name || mid} ${have}/${qty}` : `${md?.name || mid} ${qty}`);
+          ? (showHave ? `${tagPrefix}${have}/需${qty}` : `${tagPrefix}需${qty}`)
+          : (showHave ? `${md?.name || mid} ${have}/需${qty}` : `${md?.name || mid} 需${qty}`);
         const adminNote = isAdmin ? "・管理員免扣" : "";
-        return `<span class="plaza-ed-cost-chip${short ? " is-short" : " is-ok"}" title="${escHtml(md?.name || mid)}（庫存 ${have} / 需 ${qty}${adminNote}）">${ico}${escHtml(txt)}</span>`;
+        const stateNote = short ? `還差 ${qty - have}` : "已足夠";
+        return `<span class="plaza-ed-cost-chip${short ? " is-short" : " is-ok"}" title="${escHtml(md?.name || mid)}（庫存 ${have}／建造需 ${qty}・${stateNote}${adminNote}）">${ico}${escHtml(txt)}</span>`;
       }).join("");
     };
 
@@ -11242,8 +11254,13 @@
           ? `<span class="plaza-ed-rent">🔒 未解鎖</span>`
           : renderDistMatChips(b.costMaterials || b.buildCost, matDefs, inv, snap.isAdmin, true, true);
         const isTargetBld = snap.targetBuildingId === b.id;
+        const targetCostEntries = Object.entries(b.costMaterials || b.buildCost || {});
+        const targetAllMet = targetCostEntries.every(([mid, qty]) => snap.isAdmin || Number(inv[mid] || 0) >= Number(qty || 0));
+        const targetBtnTitle = isTargetBld
+          ? (targetAllMet ? "原料已集齊（可直接建造！），點擊取消追蹤" : "取消補料目標")
+          : (targetAllMet ? "原料已集齊（可直接建造！）" : "設為智慧補料目標（巡店／答題優先補這棟缺的一階原料）");
         const targetBtnHtml = !isLocked
-          ? `<button type="button" class="plaza-ed-target-btn${isTargetBld ? " is-active" : ""}" data-dist-target-bld="${escHtml(b.id)}" title="${isTargetBld ? "取消補料目標" : "設為智慧補料目標（巡店／答題優先補這棟缺的一階原料）"}">🎯</button>`
+          ? `<button type="button" class="plaza-ed-target-btn${isTargetBld ? (targetAllMet ? " is-active is-met" : " is-active") : ""}" data-dist-target-bld="${escHtml(b.id)}" title="${escHtml(targetBtnTitle)}">${isTargetBld && targetAllMet ? "✓" : "🎯"}</button>`
           : "";
         return `<div role="group" class="plaza-ed-add-btn plaza-ed-dist-card${isArmed ? " is-armed" : ""}${isLocked ? " is-locked" : ""}${capped ? " is-owned-cap" : ""}" data-dist-bld="${escHtml(b.id)}" data-tt-tip="${escHtml(bpTipId)}"${(isLocked || capped) ? ` aria-disabled="true"` : ""}><div class="plaza-ed-dist-left">${img}<button type="button" class="plaza-ed-buy-btn${canBuyNow ? " is-ready" : " is-disabled"}" data-dist-buy="${escHtml(b.id)}" aria-disabled="${canBuyNow ? "false" : "true"}" title="${canBuyNow ? `在已選空地建造「${escHtml(b.name)}」` : (isLocked ? "尚未解鎖藍圖" : (capped ? "已達上限" : "請先點選 3D 場景中的空地"))}">${buyLabel}</button></div><div class="plaza-ed-dist-body"><span class="plaza-ed-name">${isLocked ? "🔒 " : ""}${escHtml(b.name)}${targetBtnHtml}</span><span class="plaza-ed-dist-stat">${escHtml(statTxt)}</span><span class="plaza-ed-cost-row">${costRowHtml}</span></div></div>`;
       }).join("");

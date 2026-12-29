@@ -12588,3 +12588,10 @@ body.zhuyin-on .tt-exam-typing-target.is-en-typing {
   border-color: #d9822b;
   box-shadow: 0 0 0 2px rgba(217, 130, 43, 0.22);
 }
+.plaza-ed-target-btn.is-active.is-met {
+  background: #e2f5ea;
+  border-color: #2f8a66;
+  color: #1f6b4d;
+  font-weight: 900;
+  box-shadow: 0 0 0 2px rgba(47, 138, 102, 0.2);
+}
