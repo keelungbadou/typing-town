@@ -856,6 +856,19 @@
           ctx.beginPath();
           ctx.ellipse(cx, cy + hexPxY * 0.55, hexPxX * 0.9, hexPxY * 0.45, 0, Math.PI, Math.PI * 2);
           ctx.stroke();
+        } else if (t === "river") {
+          ctx.strokeStyle = "rgba(232, 248, 255, 0.48)";
+          ctx.lineWidth = Math.max(1.4, 0.16 * ppu);
+          ctx.lineCap = "round";
+          for (let wi = 0; wi < 3; wi++) {
+            const wx = cx + (tRng() - 0.5) * hexPxX * 0.8;
+            const wy = cy + (wi - 1) * hexPxY * 0.36 + (tRng() - 0.5) * 0.4 * ppu;
+            const wl = (0.9 + tRng() * 0.9) * ppu;
+            ctx.beginPath();
+            ctx.moveTo(wx - wl, wy);
+            ctx.quadraticCurveTo(wx, wy - 0.25 * ppu, wx + wl, wy);
+            ctx.stroke();
+          }
         }
         ctx.restore();
         // 極淡六角格線（無空隙緊密蜂巢）
@@ -868,101 +881,7 @@
       }
     }
 
-    // 1.5) 連貫自然溪流（支援六角格六向鄰接！）
-    const riverNodes = [];
-    for (let r = 0; r < GRID_ROWS; r++) {
-      for (let c = 0; c < GRID_COLS; c++) {
-        if (isUnlocked(r, c) && terrAt(r, c) === "river") {
-          riverNodes.push({ r, c, ...tileToWorld(r, c) });
-        }
-      }
-    }
-    if (riverNodes.length > 0) {
-      const drawRiverLayer = (col, widthU) => {
-        ctx.save();
-        ctx.strokeStyle = col;
-        ctx.fillStyle = col;
-        ctx.lineWidth = widthU * ppu;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        for (const n of riverNodes) {
-          const x0 = toPxX(n.x), y0 = toPxY(n.z);
-          ctx.beginPath();
-          ctx.arc(x0, y0, (widthU * 0.5) * ppu, 0, Math.PI * 2);
-          ctx.fill();
-          for (const nb of getHexNeighborsLocal(n.r, n.c)) {
-            if ((nb.r > n.r || (nb.r === n.r && nb.c > n.c)) && isUnlocked(nb.r, nb.c) && terrAt(nb.r, nb.c) === "river") {
-              const p2 = tileToWorld(nb.r, nb.c);
-              ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(toPxX(p2.x), toPxY(p2.z)); ctx.stroke();
-            }
-          }
-        }
-        ctx.restore();
-      };
-      drawRiverLayer("rgba(138, 128, 96, 0.28)", 5.2);
-      drawRiverLayer("#bcae90", 4.4);
-      drawRiverLayer("#d8ccb2", 3.8);
-      drawRiverLayer("#8ac4d4", 3.2);
-      drawRiverLayer("#68aec2", 1.95);
-      // 水面柔和波光短線＋岸邊小碎石
-      ctx.save();
-      const creekRng = makeSimpleRng(4119);
-      ctx.strokeStyle = "rgba(218, 240, 248, 0.55)";
-      ctx.lineWidth = 2.0;
-      ctx.lineCap = "round";
-      for (const n of riverNodes) {
-        const cx = toPxX(n.x), cy = toPxY(n.z);
-        ctx.beginPath();
-        ctx.moveTo(cx - 16, cy - 7); ctx.lineTo(cx + 8, cy - 7);
-        ctx.moveTo(cx - 4, cy + 8); ctx.lineTo(cx + 16, cy + 8);
-        ctx.stroke();
-        for (let rIdx = 0; rIdx < 7; rIdx++) {
-          const ang = creekRng() * Math.PI * 2;
-          const dist = (1.75 + creekRng() * 0.65) * ppu;
-          const rx = cx + Math.cos(ang) * dist, ry = cy + Math.sin(ang) * dist;
-          ctx.fillStyle = rIdx % 2 === 0 ? "#68645a" : "#888274";
-          ctx.beginPath();
-          ctx.ellipse(rx, ry, (0.18 + creekRng() * 0.20) * ppu, (0.12 + creekRng() * 0.13) * ppu, creekRng() * Math.PI, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.restore();
-      // 溪流跨格精緻紙雕木板小橋（六向垂直河道角度）
-      const drawPlankBridge = (cx, cy, rotRad) => {
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(rotRad);
-        const bw = 4.9 * ppu, bh = 2.4 * ppu;
-        ctx.fillStyle = "rgba(48, 64, 72, 0.24)";
-        drawRoundedRectPath(ctx, -bw / 2, -bh / 2 + 4, bw, bh, 5);
-        ctx.fill();
-        ctx.fillStyle = "#c99f6f";
-        ctx.strokeStyle = "#6e4e2e";
-        ctx.lineWidth = 2.1;
-        drawRoundedRectPath(ctx, -bw / 2, -bh / 2, bw, bh, 4);
-        ctx.fill();
-        ctx.stroke();
-        ctx.strokeStyle = "rgba(110, 78, 46, 0.46)";
-        ctx.lineWidth = 1.2;
-        for (let px0 = -bw / 2 + 8; px0 < bw / 2 - 4; px0 += 9) {
-          ctx.beginPath(); ctx.moveTo(px0, -bh / 2 + 3); ctx.lineTo(px0, bh / 2 - 3); ctx.stroke();
-        }
-        ctx.fillStyle = "#8a5f38";
-        ctx.fillRect(-bw / 2 + 2, -bh / 2 - 2.2, bw - 4, 4.5);
-        ctx.fillRect(-bw / 2 + 2, bh / 2 - 2.2, bw - 4, 4.5);
-        ctx.restore();
-      };
-      for (const n of riverNodes) {
-        for (const nb of getHexNeighborsLocal(n.r, n.c)) {
-          if ((nb.r > n.r || (nb.r === n.r && nb.c > n.c)) && isUnlocked(nb.r, nb.c) && terrAt(nb.r, nb.c) === "river") {
-            const p2 = tileToWorld(nb.r, nb.c);
-            const mx = (n.x + p2.x) * 0.5, mz = (n.z + p2.z) * 0.5;
-            const ang = Math.atan2(p2.z - n.z, p2.x - n.x) + Math.PI / 2;
-            drawPlankBridge(toPxX(mx), toPxY(mz), ang);
-          }
-        }
-      }
-    }
+    // 1.5) 城內溪流已改由六角河水地形格直接呈現水彩波光（移除重複繪製之舊式河岸與木橋！）
 
     // 2) 柔化建築接地（取消生硬小白豆腐底座！一階改柔和環境陰影、異常才顯示溫柔紅暈、三階奇觀用六角三連大廣場）
     const bldByIdOv = {};
