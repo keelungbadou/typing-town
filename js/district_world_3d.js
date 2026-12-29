@@ -2490,62 +2490,50 @@
               level: lv,
             };
             distGroup.add(bGrp);
-            // 三階奇觀三個六角格多出的三個外角空位：補上精緻紙雕花園植栽（樹木＋灌木＋小花）！
-            if ((def.tier || 1) >= 3 && sz >= 2) {
+            // 三階奇觀三個六角格多出的三個外角空位：直接沿用主小鎮同款手繪水彩紙雕植栽（樹／向日葵／花叢／灌木／花盆／小動物／路燈）！
+            if ((def.tier || 1) >= 3 && sz >= 2 && plazaKit?.makeTree && plazaKit?.makeProp) {
               const sStyle = getTheme(did)?.sceneryStyle || "forest";
-              const treeCols = sStyle === "geometry"
-                ? ["#c8b35e", "#9fb36a"]
-                : (sStyle === "harbor" ? ["#5f917c", "#7eb09a"] : ["#5e9658", "#83b868"]);
-              const blossomCols = sStyle === "geometry"
-                ? ["#f6d468", "#fff6dc"]
-                : (sStyle === "harbor" ? ["#f2a6b0", "#fff8ea"] : ["#f6c25b", "#f49ea8"]);
-              const trunkMat = new THREE.MeshLambertMaterial({ color: "#7b5a3c" });
-              const cMat1 = new THREE.MeshLambertMaterial({ color: treeCols[0] });
-              const cMat2 = new THREE.MeshLambertMaterial({ color: treeCols[1] });
-              const bMat1 = new THREE.MeshLambertMaterial({ color: blossomCols[0] });
-              const bMat2 = new THREE.MeshLambertMaterial({ color: blossomCols[1] });
+              const POCKET_RECIPES = sStyle === "geometry"
+                ? [
+                    { tree: ["ginkgo", 0.96], props: [["planter", -1.15, 0.55, 0.92], ["flowerA", 1.05, 0.52, 0.98], ["bushA", 0.85, -0.95, 0.88]] },
+                    { tree: ["matcha", 0.92], props: [["sunflower", -1.02, 0.42, 0.96], ["flowerB", 1.12, 0.48, 0.95], ["lamp", -0.82, -0.88, 0.85]] },
+                    { tree: ["sakura", 0.94], props: [["bushB", -1.08, 0.46, 0.92], ["flowerA", 0.95, 0.58, 0.96], ["rabbit", 0.72, -0.78, 0.95]] },
+                  ]
+                : (sStyle === "harbor"
+                  ? [
+                      { tree: ["sakura", 0.94], props: [["planter", -1.12, 0.48, 0.92], ["flowerB", 1.08, 0.44, 0.96], ["bushA", 0.82, -0.92, 0.86]] },
+                      { tree: ["ginkgo", 0.90], props: [["flowerA", -1.05, 0.45, 0.95], ["lamp", 0.95, -0.72, 0.86], ["berry", 1.02, 0.58, 0.88]] },
+                      { tree: ["matcha", 0.92], props: [["sunflower", -0.98, 0.46, 0.92], ["bushB", 1.06, 0.42, 0.90], ["cat", 0.65, -0.76, 0.92]] },
+                    ]
+                  : [
+                      { tree: ["matcha", 0.98], props: [["sunflower", -1.15, 0.52, 1.02], ["flowerA", 1.08, 0.46, 1.00], ["bushB", 0.88, -0.94, 0.92]] },
+                      { tree: ["sakura", 0.94], props: [["berry", -1.06, 0.44, 0.96], ["flowerB", 1.12, 0.52, 0.98], ["sunflower", 0.78, -0.98, 0.95]] },
+                      { tree: ["pine", 0.96], props: [["bushA", -1.08, 0.48, 0.94], ["flowerA", 0.96, 0.58, 0.98], ["rabbit", 0.76, -0.74, 0.96]] },
+                    ]);
               const cells3 = getHexFootprintCells(r, c, sz);
               cells3.forEach((fc, ci) => {
                 const fp = tileToWorld(fc.r, fc.c);
                 const dx = fp.x - bPos.x;
                 const dz = fp.z - bPos.z;
+                const rec = POCKET_RECIPES[ci % POCKET_RECIPES.length];
                 const gPocket = new THREE.Group();
                 gPocket.position.set(bPos.x + dx * 1.18, 0, bPos.z + dz * 1.18);
-                // 小樹（雙層紙雕樹冠）
-                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.3, 6), trunkMat);
-                trunk.position.y = 0.65;
-                trunk.castShadow = true;
-                const crown1 = new THREE.Mesh(
-                  new THREE.DodecahedronGeometry(1.12, 0),
-                  ci % 2 === 0 ? cMat1 : cMat2
-                );
-                crown1.position.set(0, 1.75, 0);
-                crown1.scale.set(1.0, 0.88, 1.0);
-                crown1.castShadow = true;
-                const crown2 = new THREE.Mesh(
-                  new THREE.DodecahedronGeometry(0.76, 0),
-                  ci % 2 === 0 ? cMat2 : cMat1
-                );
-                crown2.position.set(0.18, 2.55, -0.1);
-                crown2.castShadow = true;
-                gPocket.add(trunk, crown1, crown2);
-                // 2 叢矮灌木＋小花點綴
-                [[-1.08, 0.48, 0.62], [0.96, 0.42, 0.56]].forEach(([sx, sz0, sr], si) => {
-                  const shrub = new THREE.Mesh(
-                    new THREE.DodecahedronGeometry(sr, 0),
-                    si === 0 ? cMat2 : cMat1
-                  );
-                  shrub.position.set(sx, sr * 0.62, sz0);
-                  shrub.scale.set(1.12, 0.72, 1.0);
-                  shrub.castShadow = true;
-                  const flw = new THREE.Mesh(
-                    new THREE.SphereGeometry(0.16, 6, 5),
-                    si === 0 ? bMat1 : bMat2
-                  );
-                  flw.position.set(sx + 0.14, sr * 1.02, sz0 + 0.2);
-                  gPocket.add(shrub, flw);
+                const seedBase = 1700 + r * 37 + c * 19 + ci * 11;
+                const treeObj = plazaKit.makeTree(rec.tree[0], seedBase);
+                if (treeObj) {
+                  treeObj.scale.setScalar(rec.tree[1]);
+                  treeObj.rotation.y = (ci % 2 ? -0.22 : 0.22);
+                  gPocket.add(treeObj);
+                }
+                rec.props.forEach(([pk, px0, pz0, ps], pi) => {
+                  const pObj = plazaKit.makeProp(pk, seedBase + pi * 5 + 3);
+                  if (!pObj) return;
+                  pObj.position.set(px0, 0, pz0);
+                  pObj.scale.setScalar(ps);
+                  pObj.rotation.y = (pi % 2 ? -0.18 : 0.22);
+                  gPocket.add(pObj);
                 });
-                gPocket.rotation.y = ci * 2.1 + 0.35;
+                gPocket.rotation.y = ci * 0.65 - 0.3;
                 distGroup.add(gPocket);
               });
             }
