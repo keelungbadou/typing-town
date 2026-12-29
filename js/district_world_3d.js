@@ -787,15 +787,19 @@
     const terrAt = (r, c) => (r >= 0 && r < GRID_ROWS && c >= 0 && c < GRID_COLS && tMap[r]?.[c]) || "plain";
 
     // 1) 分區鋸齒石磚大道改由 buildDistrictRoadRibbons 以高解析 3D 主道路貼圖沿六角邊緣繪製（清晰無糊且抗積雪！）
-    // 1.1) 六角格紙雕地塊（內縮 0.36u 留出呼吸綠意與分區層次！）
+    // 1.1) 世紀帝國風格六角地塊：每種地形給予鮮明手繪水彩底色＋柔和漸層＋微地貌紋理（無空隙＋淡格線）
     const HEX_TERRAIN_PALETTE = {
-      plain:    { fill: theme.sceneryStyle === "harbor" ? "rgba(218, 228, 206, 0.56)" : (theme.sceneryStyle === "geometry" ? "rgba(226, 232, 192, 0.52)" : "rgba(212, 230, 178, 0.54)"), edge: "rgba(122, 114, 88, 0.20)" },
-      meadow:   { fill: "rgba(202, 226, 168, 0.62)", edge: "rgba(104, 128, 76, 0.22)" },
-      forest:   { fill: "rgba(162, 200, 142, 0.58)", edge: "rgba(74, 108, 64, 0.24)" },
-      highland: { fill: "rgba(192, 212, 148, 0.60)", edge: "rgba(116, 126, 76, 0.24)" },
-      mineral:  { fill: "rgba(216, 210, 194, 0.64)", edge: "rgba(128, 118, 96, 0.26)" },
-      coast:    { fill: "rgba(234, 224, 194, 0.66)", edge: "rgba(156, 136, 98, 0.26)" },
-      river:    { fill: "rgba(126, 192, 210, 0.42)", edge: "rgba(74, 134, 154, 0.22)" },
+      plain: theme.sceneryStyle === "harbor"
+        ? { c0: "#d4dfb4", c1: "#b9c996", dot: "rgba(92,112,68,0.12)" }
+        : (theme.sceneryStyle === "geometry"
+          ? { c0: "#dce0a8", c1: "#c2c988", dot: "rgba(116,114,68,0.12)" }
+          : { c0: "#bdd88a", c1: "#9cbd6a", dot: "rgba(74,104,48,0.14)" }),
+      meadow:   { c0: "#9cd072", c1: "#78ad52", dot: "rgba(56,92,38,0.16)" },
+      forest:   { c0: "#7aae6c", c1: "#55864c", dot: "rgba(38,68,36,0.18)" },
+      highland: { c0: "#dfd088", c1: "#bca85a", dot: "rgba(118,98,42,0.16)" },
+      mineral:  { c0: "#c2cdd8", c1: "#91a1b2", dot: "rgba(68,84,104,0.16)" },
+      coast:    { c0: "#eedaa8", c1: "#d4bc84", dot: "rgba(148,118,68,0.16)" },
+      river:    { c0: "#72bfd6", c1: "#4996b2", dot: "rgba(255,255,255,0.22)" },
     };
     const hexPxX = (HEX_R + 0.03) * ppuX;
     const hexPxY = (HEX_R + 0.03) * ppuY;
@@ -806,12 +810,58 @@
         const cx = toPxX(pt.x), cy = toPxY(pt.z);
         const t = terrAt(r, c);
         const pal = HEX_TERRAIN_PALETTE[t] || HEX_TERRAIN_PALETTE.plain;
-        // 緊密無空隙六角地塊＋極淡格線（同區自然連成一片蜂巢草地！）
+        const tRng = makeSimpleRng(9101 + r * 97 + c * 31);
         ctx.save();
         drawHexPath(ctx, cx, cy, hexPxX, hexPxY);
-        ctx.fillStyle = pal.fill;
-        ctx.fill();
-        ctx.strokeStyle = "rgba(104, 96, 74, 0.16)";
+        ctx.clip();
+        // 世紀帝國手繪水彩左上向右下柔光漸層
+        const grad = ctx.createRadialGradient(
+          cx - hexPxX * 0.25, cy - hexPxY * 0.28, hexPxX * 0.08,
+          cx, cy, hexPxX * 1.15
+        );
+        grad.addColorStop(0, pal.c0);
+        grad.addColorStop(1, pal.c1);
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - hexPxX - 2, cy - hexPxY - 2, hexPxX * 2 + 4, hexPxY * 2 + 4);
+        // 有機苔蘚／砂礫／草斑雜點
+        ctx.fillStyle = pal.dot;
+        for (let di = 0; di < 14; di++) {
+          const rx = cx + (tRng() - 0.5) * hexPxX * 1.5;
+          const ry = cy + (tRng() - 0.5) * hexPxY * 1.5;
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, (0.35 + tRng() * 0.65) * ppu, (0.24 + tRng() * 0.42) * ppu, tRng() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // 特殊地形識別暗紋（高地等高線／礦脈微晶芒／海岸淺浪弧）
+        if (t === "highland") {
+          ctx.strokeStyle = "rgba(130, 108, 48, 0.28)";
+          ctx.lineWidth = Math.max(1.2, 0.14 * ppu);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, hexPxX * 0.56, hexPxY * 0.48, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (t === "mineral") {
+          ctx.fillStyle = "rgba(228, 245, 255, 0.62)";
+          for (let ki = 0; ki < 5; ki++) {
+            const kx = cx + (tRng() - 0.5) * hexPxX * 1.1;
+            const ky = cy + (tRng() - 0.5) * hexPxY * 1.1;
+            const ks = (0.20 + tRng() * 0.22) * ppu;
+            ctx.beginPath();
+            ctx.moveTo(kx, ky - ks); ctx.lineTo(kx + ks * 0.7, ky);
+            ctx.lineTo(kx, ky + ks); ctx.lineTo(kx - ks * 0.7, ky);
+            ctx.closePath(); ctx.fill();
+          }
+        } else if (t === "coast") {
+          ctx.strokeStyle = "rgba(92, 184, 206, 0.36)";
+          ctx.lineWidth = Math.max(2.0, 0.35 * ppu);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + hexPxY * 0.55, hexPxX * 0.9, hexPxY * 0.45, 0, Math.PI, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+        // 極淡六角格線（無空隙緊密蜂巢）
+        ctx.save();
+        drawHexPath(ctx, cx, cy, hexPxX, hexPxY);
+        ctx.strokeStyle = "rgba(72, 62, 44, 0.20)";
         ctx.lineWidth = Math.max(1.0, 0.08 * ppu);
         ctx.stroke();
         ctx.restore();
