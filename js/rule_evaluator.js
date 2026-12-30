@@ -439,7 +439,7 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
     const mode = String(rule.mode || "NETWORK_SUM").toUpperCase();
 
     if (mode === "NETWORK_SUM") {
-      // BFS 計算與本建築相連（四向）且帶指定標籤的「已開墾、運作中」建築數值總和（如分數供水網路 1/2 + 1/4 + 1/4 = 1.0）
+      // BFS 計算與本建築相連（六向）且帶指定標籤的「已開墾、運作中」建築數值總和（如分數供水網路 1/2 + 1/4 + 1/4 = 1.0）
       const metricKey = rule.metricKey || "flowValue";
       const rawTarget = Number(rule.targetSum ?? 1.0);
       const targetSum = Number.isFinite(rawTarget) ? rawTarget : 1.0;
