@@ -241,8 +241,10 @@ export function attachImeSafeInput(inputEl, { onProgress, onSubmit, onCancel, is
   const checkAntiCheat = (val = inputEl?.value || "") => {
     if (isBypassed() || !strictAntiVoice) return { ok: true, reason: "" };
     const len = countCleanChars(val);
-    if (len < 4) return { ok: true, reason: "" };
-    const minEvents = Math.max(2, Math.floor(len * 0.45));
+    if (len < 6) return { ok: true, reason: "" };
+    // 若已有任何 IME 組字／候選詞選取或按鍵紀錄，避免誤殺觸控大屏／手機／新注音整詞輸出
+    if (compCount > 0 && (keyCount + compCount) >= 1) return { ok: true, reason: "" };
+    const minEvents = Math.max(2, Math.floor(len * 0.35));
     if ((keyCount + compCount) < minEvents) {
       return { ok: false, reason: "voice" };
     }
@@ -261,6 +263,7 @@ export function attachImeSafeInput(inputEl, { onProgress, onSubmit, onCancel, is
   };
   const handleCompStart = () => {
     composing = true;
+    compCount += 1;
     lastCompAt = Date.now();
   };
   const handleCompUpdate = () => {
@@ -290,9 +293,13 @@ export function attachImeSafeInput(inputEl, { onProgress, onSubmit, onCancel, is
         onBlocked?.("voice");
         return;
       }
+      if (inputType === "insertCompositionText" || inputType === "insertReplacementText" || inputType === "insertFromComposition") {
+        compCount += 1;
+        lastCompAt = Date.now();
+      }
       const deltaLen = countCleanChars(curVal) - countCleanChars(prevVal);
-      const fromRecentComp = (Date.now() - lastCompAt) <= 500;
-      if (!composing && !fromRecentComp && deltaLen >= 4 && keysSinceInput <= 1) {
+      const fromRecentComp = (Date.now() - lastCompAt) <= 2500;
+      if (!composing && !fromRecentComp && deltaLen >= 6 && keysSinceInput <= 1) {
         inputEl.value = prevVal;
         keysSinceInput = 0;
         onBlocked?.("voice");
