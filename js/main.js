@@ -1163,7 +1163,6 @@ function startRiverRescue() {
   modal.classList.remove("hidden");
   plaza?.setPlayerMoveLock?.(true);
   townAudio.playSfx("alert");
-  townAudio.playVoice("godzilla_appear");
   syncSceneAudio();
   setTimeout(() => $("riverInput")?.focus(), 40);
 
@@ -1184,6 +1183,7 @@ function startRiverRescue() {
       $("riverUfoStage")?.classList.remove("hidden");
       if ($("riverRescueTitle")) $("riverRescueTitle").textContent = "🛸 時間到！外星救援隊來了！";
       if ($("riverTimerBadge")) $("riverTimerBadge").textContent = "已超時";
+      townAudio.playSfx("ufo");
       syncRiverUfoDealUi();
       if ($("riverFeedback")) {
         $("riverFeedback").textContent = "💡 可先打字跟外星人殺價（不一定成功）；直接關閉／重整將照原價 30 🪙 扣款！";
@@ -1837,6 +1837,7 @@ const PRINCIPAL_SUBJECT_META = {
 
 function startPrincipalExam() {
   if (!profile || visitingPlayer || previewFullTownOn || principalExamActive) return;
+  if (riverRescueActive || !($("godzillaModal")?.classList.contains("hidden") ?? true)) return;
   const dock = $("principalExamDock");
   if (!dock) return;
   if (panelOpen) closeTypingPanel();
@@ -11040,7 +11041,7 @@ async function init() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  const APP_VERSION = "v422";
+  const APP_VERSION = "v423";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")
