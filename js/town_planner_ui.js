@@ -1226,6 +1226,9 @@ async function onModalClick(e) {
       const xpTxt = res.xp > 0 ? ` · +${res.xp} XP` : "";
       setPlannerFeedback(`💰 已主動收取稅收 +${res.coins} 🪙${xpTxt}${prodTxt}！`, false);
       renderTownPlanner();
+      if (res.triggerMonsterPity) {
+        setTimeout(() => _ctx?.onTaxCyclePity?.(), 700);
+      }
     } else if (res?.error) {
       setPlannerFeedback(res.error, true);
     }

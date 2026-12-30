@@ -583,9 +583,9 @@ export function renderArenaTab(p, te, district) {
     badge: "3–6 年級五科",
     sections: [
       { label: "🎁 答對獎勵（防刷遞減）", items: [
-        isAdmin ? "管理員每題 +12 XP 與原料不設上限" : `前 ${ARENA_DAILY_MAT_CAP} 題：+12 XP ＋ 最少庫存一階原料`,
-        "第 16–30 題：+4 XP（無原料）",
-        "第 31 題起：+1 XP 純練習模式",
+        isAdmin ? "管理員每題 +16 XP 與原料不設上限" : `前 ${ARENA_DAILY_MAT_CAP} 題：+16 XP ＋ 最少庫存一階原料`,
+        "第 16–30 題：+8 XP（無原料）",
+        "第 31 題起：+4 XP 保底練習獎勵",
       ] },
       { label: "🛡️ 獨立設計", items: ["完整收納國、英、數、社、自舊題庫，不干擾主線商店打字"] },
     ],

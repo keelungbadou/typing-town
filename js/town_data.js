@@ -719,7 +719,7 @@ export const RENT_MAX_PER_TYPE = 1;
 export const RENT_DIMINISH_TIERS = [
   { tier: "full", rentMult: 1.0, xpMult: 1.0, minCoins: 0, minXp: 0, label: "滿額 100%" },
   { tier: "half", rentMult: 0.5, xpMult: 1.0, minCoins: 0, minXp: 0, label: "半額 50%" },
-  { tier: "low", rentMult: 0.15, xpMult: 0.5, minCoins: 4, minXp: 5, label: "鼓勵獎" },
+  { tier: "low", rentMult: 0.25, xpMult: 0.75, minCoins: 6, minXp: 8, label: "鼓勵獎" },
 ];
 export const BUILDING_RENT_MAP = {
   cart: { nameZh: "花車", emoji: "🛒", rent: 16, xp: 6, steps: 2 },

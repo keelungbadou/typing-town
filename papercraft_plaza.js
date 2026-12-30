@@ -652,6 +652,16 @@
     ],
   };
 
+  // Smooth late-game wardrobe pricing curve (items above 400 coins taper cleanly to keep end-game achievable)
+  Object.values(PAPERCRAFT_WARDROBE).forEach((list) => {
+    list.forEach((it) => {
+      const p = Number(it.price) || 0;
+      if (p > 400) {
+        it.price = Math.round((400 + (p - 400) * 0.45) / 10) * 10;
+      }
+    });
+  });
+
   // Sort every wardrobe category by acquisition difficulty: special ("none"/"auto") -> free -> XP asc -> Coin price asc
   Object.values(PAPERCRAFT_WARDROBE).forEach((list) => {
     list.sort((a, b) => {
@@ -9473,7 +9483,7 @@
     let theaterEvent = null;
     let principalEvent = null;
     let nextTheaterIdx = Math.floor(Math.random() * THEATER_CATALOG.length);
-    let nextGodzillaAt = performance.now() * 0.001 + 480 + Math.random() * 240;
+    let nextGodzillaAt = performance.now() * 0.001 + 210 + Math.random() * 90;
     let lastCountdownSec = -1;
     const isPlazaAdmin = Boolean(opts.isAdmin || opts.isPlazaAdmin || opts.currentRole === "admin");
     const timePopoverEl = timeBtn ? document.createElement("div") : null;
@@ -10689,6 +10699,14 @@
         const ad = getDistrictBldById(snap, distArmedBldId);
         if (ad) {
           const validCnt = countValidSpots(ad.id, "");
+          let selPreviewProg = [];
+          if (distSelectedKey && opts.onDistrictCheckPlacement) {
+            const [sr, sc] = distSelectedKey.split(",").map(Number);
+            if (Number.isInteger(sr) && Number.isInteger(sc) && dState.unlockedCells?.[distSelectedKey] && !dState.placed?.[distSelectedKey]?.buildingId) {
+              const pChk = opts.onDistrictCheckPlacement(activeWorldView, sr, sc, ad.id, "");
+              if (Array.isArray(pChk?.ruleProgress)) selPreviewProg = pChk.ruleProgress;
+            }
+          }
           const tipId = setDistTip("d3d_armed_rule", {
             icon: "📐",
             title: `${ad.name}・建造規則`,
@@ -10698,7 +10716,8 @@
               { k: "繁榮度", v: `+${ad.activeOutput?.prosperityScore || 0}` },
             ],
             sections: [
-              { label: "📌 運作條件", items: ad.rules?.length ? ad.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無特殊空間限制，蓋在非溪流空地即運作"] },
+              ...(selPreviewProg.length ? [{ label: "📊 所選格目前進度", tone: selPreviewProg.every((rp) => rp.ok) ? "ok" : "warn", items: selPreviewProg.map((rp) => `${rp.ok ? "✅" : "⏳"} ${rp.icon || "📐"} ${rp.progress}`) }] : []),
+              { label: "📌 運作條件", items: ad.rules?.length ? ad.rules.map((rl) => `${rl.icon || "•"} 【${ad.name}】${rl.failMessage}`) : ["無特殊空間限制，蓋在非溪流空地即運作"] },
               { label: "✨ 綠點與橘圈", items: ["綠點：蓋下立刻運作收稅", "橘圈：可先建造，之後再補齊相鄰建築"] },
             ],
           });
@@ -10798,16 +10817,23 @@
           const prodDef = def.activeOutput?.producesMaterial?.id ? matDefs[def.activeOutput.producesMaterial.id] : null;
           const upInfo = snap.upgradeCosts?.[distSelectedKey] || null;
           const bldSections = [];
+          if (Array.isArray(tr.ruleProgress) && tr.ruleProgress.length) {
+            bldSections.push({
+              label: "📊 目前條件進度",
+              tone: tr.active ? "ok" : "warn",
+              items: tr.ruleProgress.map((rp) => `${rp.ok ? "✅" : "⏳"} ${rp.icon || "📐"} ${rp.progress}`),
+            });
+          }
           if (!tr.active && tr.violations?.length) {
             bldSections.push({
               label: "⚠️ 停擺原因",
               tone: "warn",
-              items: tr.violations.map((v) => `${v.icon || "•"} ${v.message}`),
+              items: tr.violations.map((v) => `${v.icon || "•"} 【${def.name}】${v.message}`),
             });
           }
           bldSections.push({
             label: "📌 運作規則",
-            items: def.rules?.length ? def.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無空間限制・非溪流空地即運作"],
+            items: def.rules?.length ? def.rules.map((rl) => `${rl.icon || "•"} 【${def.name}】${rl.failMessage}`) : ["無空間限制・非溪流空地即運作"],
           });
           const bonusLines = [];
           if (prodDef) bonusLines.push(`每回產出「${prodDef.name}」×${Math.max(1, Math.round(Number(def.activeOutput.producesMaterial.amount || 1) * (lv >= 4 ? 2 : 1)))}（Lv.4 起產量翻倍）`);
@@ -10847,7 +10873,7 @@
                 <div class="plaza-ed-insp-line">
                   ${tr.active
                     ? `<em class="is-ok">✅ +${tr.tileCoins}🪙/回 · ✨+${tr.tileProsperity}</em>${prodDef ? ` · <span class="plaza-ed-insp-tag">產${escHtml(prodDef.name)}</span>` : ""}`
-                    : `<em class="is-warn">⚠️ ${escHtml(tr.violations?.[0]?.message || "停擺中")}${tr.violations?.length > 1 ? `（共 ${tr.violations.length} 項未滿足）` : ""}</em>`}
+                    : `<em class="is-warn">⚠️ 【${escHtml(def.name)}】${escHtml(tr.violations?.[0]?.message || "停擺中")}${Array.isArray(tr.ruleProgress) && tr.ruleProgress.length ? `（${escHtml(tr.ruleProgress.map((rp) => `${rp.icon || ""}${rp.progress}`).join(" · "))}）` : ""}${tr.violations?.length > 1 ? `（共 ${tr.violations.length} 項未滿足）` : ""}</em>`}
                   ${upHtml}
                 </div>
               </div>
@@ -12416,9 +12442,12 @@
               const bDef = getDistrictBldById(snap, placed.buildingId);
               if (bDef) {
                 const lv = Math.max(1, Number(tr?.level || placed.level || 1));
+                const rpStr = Array.isArray(tr?.ruleProgress) && tr.ruleProgress.length
+                  ? ` <span class="pdht-prog">(${escHtml(tr.ruleProgress.map((rp) => `${rp.icon || ""}${rp.progress}`).join(" · "))})</span>`
+                  : "";
                 const stHtml = tr?.active
-                  ? `<em class="is-ok">🟢 +${tr.tileCoins}🪙/回</em>`
-                  : `<em class="is-warn">⚠️ 停擺中</em>`;
+                  ? `<em class="is-ok">🟢 +${tr.tileCoins}🪙/回</em>${rpStr}`
+                  : `<em class="is-warn">⚠️ 停擺中</em>${rpStr}`;
                 bldHtml = `<div class="pdht-bld"><span><b>${escHtml(bDef.name)}</b> ★Lv.${lv}</span>${stHtml}</div>`;
               }
             }
@@ -12570,11 +12599,11 @@
                 ? `｜${chk.ruleProgress.map((rp) => `${rp.icon || ""}${rp.progress}`).join(" · ")}`
                 : "";
               if (chk?.fitOk === false) {
-                refreshDistrictStatusBar(`🚫 ${coord} 無法放置「${bDef?.name || ""}」：${chk?.violations?.[0]?.message || ""}`, true);
+                refreshDistrictStatusBar(`🚫 ${coord} 無法放置【${bDef?.name || ""}】：${chk?.violations?.[0]?.message || ""}`, true);
               } else if (chk?.ok) {
-                refreshDistrictStatusBar(`✅ ${coord} 可立即啟動「${bDef?.name || ""}」${rpTxt}`, false);
+                refreshDistrictStatusBar(`✅ ${coord} 可立即啟動【${bDef?.name || ""}】${rpTxt}`, false);
               } else {
-                refreshDistrictStatusBar(`⚠️ ${coord} 放這裡會停擺${rpTxt}${chk?.violations?.[0]?.message ? `（${chk.violations[0].message}）` : ""}`, true);
+                refreshDistrictStatusBar(`⚠️ ${coord} 放【${bDef?.name || ""}】會停擺${rpTxt}${chk?.violations?.[0]?.message ? `（${chk.violations[0].message}）` : ""}`, true);
               }
             }
           } else if (distSelectedKey) {
@@ -14171,7 +14200,7 @@
       nextTheaterIdx = curIdx >= 0
         ? (curIdx + 1) % THEATER_CATALOG.length
         : Math.floor(Math.random() * THEATER_CATALOG.length);
-      nextGodzillaAt = performance.now() * 0.001 + 600 + Math.random() * 300;
+      nextGodzillaAt = performance.now() * 0.001 + 300 + Math.random() * 180;
       syncTimeCountdownTitle();
     };
 
@@ -14359,7 +14388,7 @@
       if (!silent && !tourMode && Number.isFinite(pv.prevDist)) targetDist = pv.prevDist;
       principalEvent = null;
       nextTheaterIdx = (THEATER_CATALOG.findIndex((c) => c.id === "principal") + 1) % THEATER_CATALOG.length;
-      nextGodzillaAt = performance.now() * 0.001 + 540 + Math.random() * 240;
+      nextGodzillaAt = performance.now() * 0.001 + 300 + Math.random() * 180;
       syncTimeCountdownTitle(true);
     };
 
@@ -15034,7 +15063,7 @@
       });
       godzillaEvent = null;
       nextTheaterIdx = (1 + Math.floor(Math.random() * (THEATER_CATALOG.length - 1))) % THEATER_CATALOG.length;
-      nextGodzillaAt = performance.now() * 0.001 + 600 + Math.random() * 300;
+      nextGodzillaAt = performance.now() * 0.001 + 300 + Math.random() * 180;
       if (isGameMode && typeof opts.onGodzillaTheaterState === "function") {
         try { opts.onGodzillaTheaterState("idle"); } catch {}
       }
@@ -15198,13 +15227,16 @@
 
       if (activeRally && nowMs >= activeRally.endTime) dismissRally(false);
       if (activeWardRally && nowMs >= activeWardRally.endTime) dismissWardRally(false);
-      if (activeWorldView === "plaza" && !principalEvent && !godzillaEvent && !theaterEvent && !alienVisit && !playerRiverFall && !playerTrainLaunch && !editMode && !hideDolls && !tourMode && nowMs * 0.001 >= nextGodzillaAt && elapsed > 45) {
+      if (!principalEvent && !godzillaEvent && !theaterEvent && !alienVisit && !playerRiverFall && !playerTrainLaunch && !editMode && !hideDolls && !tourMode && nowMs * 0.001 >= nextGodzillaAt && elapsed > 45) {
         if (isGameMode && typeof opts.isPaused === "function" && opts.isPaused()) {
           nextGodzillaAt = nowMs * 0.001 + 12;
-        } else if (isGameMode) {
-          nextGodzillaAt = nowMs * 0.001 + 540 + Math.random() * 240;
+        } else if (activeWorldView !== "plaza" && isGameMode && typeof opts.onGodzillaStart === "function") {
+          nextGodzillaAt = nowMs * 0.001 + 300 + Math.random() * 180;
+          try { opts.onGodzillaStart(); } catch {}
+        } else if (activeWorldView === "plaza" && isGameMode) {
+          nextGodzillaAt = nowMs * 0.001 + 300 + Math.random() * 180;
           triggerTheater();
-        } else {
+        } else if (activeWorldView === "plaza") {
           triggerTheater();
         }
       }
@@ -20281,41 +20313,59 @@
         setPdwFb("有尚未解鎖的等級造型，請先換掉喔！", true);
         return false;
       }
-      if (toBuy.length > 0) {
-        if (liveCoins < totalCost) {
-          setPdwFb(`金幣不夠喔！還差 ${totalCost - liveCoins} 🪙`, true);
-          return false;
-        }
-        isSavingWardrobe = true;
-        if (saveBtn) saveBtn.disabled = true;
-        if (typeof onPurchase === "function") {
-          const res = onPurchase(toBuy, totalCost);
-          if (!res || !res.ok) {
-            isSavingWardrobe = false;
-            if (saveBtn) saveBtn.disabled = false;
-            return false;
+      if (toBuy.length > 0 && liveCoins < totalCost) {
+        setPdwFb(`金幣不夠喔！還差 ${totalCost - liveCoins} 🪙`, true);
+        return false;
+      }
+      isSavingWardrobe = true;
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        if (toBuy.length > 0) {
+          if (typeof onPurchase === "function") {
+            const res = onPurchase(toBuy, totalCost);
+            if (!res || !res.ok) {
+              if (res?.coins != null) liveCoins = Math.max(0, Math.floor(Number(res.coins) || 0));
+              if (Array.isArray(res?.ownedIds)) res.ownedIds.forEach((id) => ownedSet.add(id));
+              refreshHeaderSub();
+              renderGrid();
+              drawPreview();
+              const errMsg = res?.error || "購買失敗，請再試一次！";
+              setPdwFb(errMsg, true);
+              if (lockNoticeEl) {
+                lockNoticeEl.className = "pdw-lock-notice";
+                lockNoticeEl.textContent = `⚠️ ${errMsg}`;
+              }
+              return false;
+            }
+            liveCoins = Math.max(0, Math.floor(Number(res.coins ?? (liveCoins - totalCost)) || 0));
+            const nextOwned = Array.isArray(res.ownedIds) && res.ownedIds.length ? res.ownedIds : toBuy.map((it) => it.id);
+            nextOwned.forEach((id) => ownedSet.add(id));
+          } else {
+            liveCoins = Math.max(0, liveCoins - totalCost);
+            toBuy.forEach((it) => ownedSet.add(it.id));
           }
-          liveCoins = Math.max(0, Math.floor(Number(res.coins) || 0));
-          (res.ownedIds || []).forEach((id) => ownedSet.add(id));
-        } else {
-          liveCoins = Math.max(0, liveCoins - totalCost);
-          toBuy.forEach((it) => ownedSet.add(it.id));
+          refreshHeaderSub();
+          renderGrid();
+          drawPreview();
         }
+        if (typeof onSave === "function") onSave(buildCleanConfig());
+        closeModal();
+        return true;
+      } catch (err) {
+        console.error("executeWardrobeSave failed:", err);
         refreshHeaderSub();
         renderGrid();
         drawPreview();
-      } else {
-        isSavingWardrobe = true;
-        if (saveBtn) saveBtn.disabled = true;
-      }
-      try {
-        if (typeof onSave === "function") onSave(buildCleanConfig());
-        closeModal();
+        setPdwFb("儲存時發生錯誤，請再試一次！", true);
+        if (lockNoticeEl) {
+          lockNoticeEl.className = "pdw-lock-notice";
+          lockNoticeEl.textContent = "⚠️ 儲存發生異常，狀態已重新整理";
+        }
+        return false;
       } finally {
         isSavingWardrobe = false;
         if (overlay.isConnected && saveBtn) saveBtn.disabled = false;
       }
-      return true;
     };
 
     saveBtn?.addEventListener("click", () => {

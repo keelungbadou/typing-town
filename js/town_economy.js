@@ -1712,7 +1712,7 @@ export function collectManualTax(p, now = Date.now()) {
   const { evalRes } = getActiveDistrictAndState(p);
   p.coins = Math.max(0, Math.floor(Number(p.coins || 0)) + st.coins);
   const empirePros = getTotalEmpireProsperity(p);
-  const xpBonus = Math.min(40, 8 + Math.floor(empirePros / 120));
+  const xpBonus = Math.min(120, 12 + Math.floor(empirePros / 80));
   p.xp = Math.max(0, Number(p.xp || 0)) + xpBonus;
   te.lastManualTaxAt = now;
   te.stats.taxCycles = (te.stats.taxCycles || 0) + 1;
@@ -1726,15 +1726,16 @@ export function collectManualTax(p, now = Date.now()) {
     produced.push(`${pmDef?.name || pmId}+${amt}`);
   }
   const newTitles = syncUnlockedTitles(p);
-  return { ok: true, coins: st.coins, xp: xpBonus, produced, newTitles };
+  const triggerMonsterPity = te.stats.taxCycles % 2 === 0;
+  return { ok: true, coins: st.coins, xp: xpBonus, produced, newTitles, triggerMonsterPity };
 }
 
 /**
  * 知識競技場（舊跨年段題庫獨立懸賞入口）結算：
- * 嚴守經濟紅線，並加入 XP 遞減（防無限刷 XP）：
- *   - 每日第 1–15 題：+12 XP ＋ 1 份最少庫存一階原料（防卡料）
- *   - 每日第 16–30 題：+4 XP（無原料）
- *   - 每日第 31+ 題：+1 XP（純練習模式）
+ * 維持防刷梯度並確保收稅冷卻期間仍有實質成長感：
+ *   - 每日第 1–15 題：+16 XP ＋ 1 份最少庫存一階原料（防卡料）
+ *   - 每日第 16–30 題：+8 XP（無原料）
+ *   - 每日第 31+ 題：+4 XP（保底練習獎勵）
  */
 export const ARENA_DAILY_MAT_CAP = 15;
 export const ARENA_DAILY_HALF_XP_CAP = 30;
@@ -1746,15 +1747,15 @@ export function claimArenaQuizReward(p) {
   te.stats.arenaCorrect = (te.stats.arenaCorrect || 0) + 1;
   const isAdmin = p.role === "admin";
   const prevXpCnt = Math.max(0, Math.floor(Number(te.dailyEvents.arenaXpClaimed || 0)));
-  let xp = 12;
+  let xp = 16;
   let tierLabel = "滿額獎勵";
   if (!isAdmin) {
     te.dailyEvents.arenaXpClaimed = prevXpCnt + 1;
     if (prevXpCnt >= ARENA_DAILY_HALF_XP_CAP) {
-      xp = 1;
-      tierLabel = "純練習模式";
-    } else if (prevXpCnt >= ARENA_DAILY_MAT_CAP) {
       xp = 4;
+      tierLabel = "保底獎勵期";
+    } else if (prevXpCnt >= ARENA_DAILY_MAT_CAP) {
+      xp = 8;
       tierLabel = "XP 遞減期";
     }
   }

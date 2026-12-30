@@ -741,6 +741,7 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
     const level = Math.max(1, Math.min(maxLv, Number.isFinite(rawLv) ? Math.floor(rawLv) : 1));
     const rules = Array.isArray(def.rules) ? def.rules : [];
     const violations = [];
+    const ruleProgress = [];
     let ruleSynergy = 0;
     let partialScore = 0;
 
@@ -757,6 +758,9 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
         occMap,
         footprintSize: size,
       });
+      if (res?.progress) {
+        ruleProgress.push({ ok: Boolean(res.ok), icon: rule.icon || "📐", progress: res.progress });
+      }
       if (!res.ok) {
         violations.push(res);
         partialScore += Number(res.partialScore || 0);
@@ -834,6 +838,7 @@ export function evaluateDistrictGrid(district, placedMap = {}, unlockedCells = n
       level,
       active,
       violations,
+      ruleProgress,
       partialScore,
       tileCoins,
       tileProsperity,

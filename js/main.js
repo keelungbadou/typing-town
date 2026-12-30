@@ -9864,6 +9864,19 @@ function bindEvents() {
       applySeasonalAtmosphere(false);
       if (panelOpen && activeLandmark) refreshHarvestBannerForTurn(activeLandmark.key);
     },
+    onTaxCyclePity: () => {
+      if (!profile || visitingPlayer || previewFullTownOn || panelOpen) return;
+      if (!$("godzillaModal")?.classList.contains("hidden") || !($("riverRescueModal")?.classList.contains("hidden") ?? true)) return;
+      if (active3DWorldView === "plaza") {
+        if (isTownPlannerOpen()) closeTownPlannerModal();
+        if (plaza?.triggerGodzilla?.()) {
+          showToast("🦖 吉古拉聞到稅收金幣的香味闖進小鎮啦！準備打字守護！", 3600);
+        }
+      } else {
+        showToast("🦖 吉古拉突襲本分鎮！快用本鎮學科咒語趕跑牠！", 3600);
+        startGodzillaMinigame();
+      }
+    },
     saveProfile,
     renderHud,
     showToast,
@@ -11041,7 +11054,7 @@ async function init() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  const APP_VERSION = "v423";
+  const APP_VERSION = "v424";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")
