@@ -10734,37 +10734,45 @@
       const tMeta = dist.terrainMeta?.[tKey] || { name: "肥沃平地", icon: "🌿", desc: "" };
       const coordTxt = fmtDistCoord(dist, r, c);
 
-      // 3A: Locked fog tile
+      // 3A: Locked fog tile (always preview real terrain type; river tiles cost 50% coins & 0 mats!)
       if (!isUnl) {
         const canU = opts.onDistrictCanUnlockFog ? opts.onDistrictCanUnlockFog(activeWorldView, r, c) : false;
+        const isRiverFog = tKey === "river";
         const fc = snap.fogCost || { coins: 0, mats: {} };
-        const fogCoins = typeof fc === "object" && fc !== null ? Number(fc.coins || 0) : Number(fc || 0);
-        const fogMats = typeof fc === "object" && fc !== null && fc.mats ? fc.mats : {};
+        const baseFogCoins = typeof fc === "object" && fc !== null ? Number(fc.coins || 0) : Number(fc || 0);
+        const fogCoins = isRiverFog && !snap.isAdmin ? Math.max(10, Math.round(baseFogCoins * 0.5)) : baseFogCoins;
+        const fogMats = isRiverFog ? {} : (typeof fc === "object" && fc !== null && fc.mats ? fc.mats : {});
         const hasCoins = snap.isAdmin || Number(snap.playerCoins || 0) >= fogCoins;
         const hasMats = snap.isAdmin || Object.entries(fogMats).every(([mid, qty]) => Number(inv[mid] || 0) >= qty);
         const canBuy = canU && hasCoins && hasMats;
+        const terrBadge = isRiverFog ? "🌊 水域・半價免原料" : (tMeta.rare ? `稀有・${tMeta.name}` : `地形預覽・${tMeta.name}`);
         const fogTipId = setDistTip("d3d_insp_fog", {
-          icon: "🌫️",
-          title: `迷霧地塊 ${coordTxt}`,
-          badge: tMeta.rare ? `稀有・${tMeta.name}` : "可開墾擴張",
+          icon: tMeta.icon || "🌫️",
+          title: `迷霧地塊 ${coordTxt}：${tMeta.name}`,
+          badge: terrBadge,
           sections: [
             {
-              label: "🗺️ 探索說明",
+              label: "🗺️ 地形預覽與探索說明",
               items: [
-                tMeta.rare ? `${tMeta.icon} ${tMeta.name}：${tMeta.desc}` : "開墾外圍迷霧有機會發現海岸（繁榮+20%）、高地、礦脈（稅收+25%）",
-                "須從已開發土地的上下左右相鄰格逐步向外擴張",
+                isRiverFog
+                  ? "🌊 這格是水域（不可直接蓋樓），但能啟動相鄰的水力磨坊／濕地／碼頭！開墾享 5 折金幣且免二階原料。"
+                  : (tMeta.rare ? `${tMeta.icon} ${tMeta.name}：${tMeta.desc}` : `${tMeta.icon || "🌿"} ${tMeta.name}：可建造一般建築`),
+                "須從已開發土地的相鄰格向外擴張",
               ],
             },
           ],
         });
+        const previewLbl = isRiverFog
+          ? `🌊 水域（不可蓋樓・半價免原料）`
+          : `${tMeta.icon || "🌿"} ${tMeta.name}${tMeta.rare ? " ✨" : ""}`;
         edDistInspEl.className = "plaza-ed-dist-insp is-fog";
         edDistInspEl.style.display = "flex";
         edDistInspEl.innerHTML = `
           <div class="plaza-ed-insp-main">
             <img src="assets/district_sprites/icon_fog.webp" alt="" class="plaza-ed-insp-ico" />
-            <span data-tt-tip="${escHtml(fogTipId)}" class="plaza-ed-hover-lbl"><b>🌫️ 迷霧 ${escHtml(coordTxt)}</b> · ${tMeta.rare ? `✨ 稀有「${escHtml(tMeta.icon)}${escHtml(tMeta.name)}」` : (canU ? "相鄰可開墾" : "🔒 需先開相鄰格")}</span>
+            <span data-tt-tip="${escHtml(fogTipId)}" class="plaza-ed-hover-lbl"><b>🌫️ 迷霧 ${escHtml(coordTxt)}</b> · ${escHtml(previewLbl)} · ${canU ? "可開墾" : "🔒 需先開相鄰格"}</span>
             <div class="plaza-ed-insp-costs">
-              <span class="plaza-ed-cost-chip${hasCoins ? " is-ok" : " is-short"}">🪙 ${fogCoins}${snap.isAdmin ? " (免)" : ""}</span>
+              <span class="plaza-ed-cost-chip${hasCoins ? " is-ok" : " is-short"}">🪙 ${fogCoins}${snap.isAdmin ? " (免)" : (isRiverFog ? " (5折)" : "")}</span>
               ${Object.keys(fogMats).length ? renderDistMatChips(fogMats, matDefs, inv, snap.isAdmin, true) : ""}
             </div>
           </div>
@@ -12385,10 +12393,13 @@
           lastDistTipKey = contentKey;
           const coordTxt = fmtDistCoord(dist, tile.r, tile.c);
           if (!isUnl) {
+            const ftKey = dist.terrainMap?.[tile.r]?.[tile.c] || "plain";
+            const ftMeta = dist.terrainMeta?.[ftKey] || { name: "肥沃平地", icon: "🌿" };
+            const isRiverFog = ftKey === "river";
             distHoverTip.className = "plaza-dist-hover-tip is-fog";
-            distHoverTip.innerHTML = `<div class="pdht-head"><span>🌫️ <b>神祕迷霧地塊</b></span><span class="pdht-coord">${escHtml(coordTxt)}</span></div>
-              <div class="pdht-badge">尚未開墾</div>
-              <div class="pdht-desc">點「🏗️ 建設 → 開墾迷霧」即可揭曉地形並擴建城鎮！</div>`;
+            distHoverTip.innerHTML = `<div class="pdht-head"><span>🌫️ <b>迷霧・${escHtml(ftMeta.icon || "🌿")}${escHtml(ftMeta.name)}</b></span><span class="pdht-coord">${escHtml(coordTxt)}</span></div>
+              <div class="pdht-badge">${isRiverFog ? "🌊 水域格（半價免原料・可啟動相鄰水力／濕地／碼頭）" : (ftMeta.rare ? "✨ 稀有地形・可開墾" : "尚未開墾・可蓋一般建築")}</div>
+              <div class="pdht-desc">${isRiverFog ? "此格不能直接蓋樓，但開墾只需 5 折金幣且免二階原料！" : "點「🏗️ 建設 → 開墾迷霧」即可揭曉並擴建城鎮！"}</div>`;
           } else {
             const tKey = dist.terrainMap?.[tile.r]?.[tile.c] || "plain";
             const tMeta = dist.terrainMeta?.[tKey] || { name: "肥沃平地", icon: "🌿", desc: "可建造地塊" };
@@ -20292,12 +20303,18 @@
         }
         refreshHeaderSub();
         renderGrid();
+        drawPreview();
       } else {
         isSavingWardrobe = true;
         if (saveBtn) saveBtn.disabled = true;
       }
-      if (typeof onSave === "function") onSave(buildCleanConfig());
-      closeModal();
+      try {
+        if (typeof onSave === "function") onSave(buildCleanConfig());
+        closeModal();
+      } finally {
+        isSavingWardrobe = false;
+        if (overlay.isConnected && saveBtn) saveBtn.disabled = false;
+      }
       return true;
     };
 

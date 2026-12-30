@@ -1223,7 +1223,8 @@ async function onModalClick(e) {
       await _ctx?.saveProfile?.(p);
       _ctx?.onTownMutated?.();
       const prodTxt = res.produced?.length ? ` · 產物：${res.produced.join("、")}` : "";
-      setPlannerFeedback(`💰 已主動收取稅收 +${res.coins} 🪙${prodTxt}！`, false);
+      const xpTxt = res.xp > 0 ? ` · +${res.xp} XP` : "";
+      setPlannerFeedback(`💰 已主動收取稅收 +${res.coins} 🪙${xpTxt}${prodTxt}！`, false);
       renderTownPlanner();
     } else if (res?.error) {
       setPlannerFeedback(res.error, true);

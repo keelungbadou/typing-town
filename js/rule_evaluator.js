@@ -308,8 +308,9 @@ function evaluateSingleRule(rule, { district, placedMap, bldById, r, c, def, act
       ruleType: type,
       icon,
       missingTag: targetTag || allowed[0],
+      progress: `${matches}/${need}`,
       partialScore: matches / need,
-      message: `${failMessage}${inactiveNote}`,
+      message: `${failMessage}（周圍 6 格目前 ${matches}/${need}）${inactiveNote}`,
     };
   }
 

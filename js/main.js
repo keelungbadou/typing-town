@@ -931,8 +931,23 @@ function startGodzillaMinigame() {
   const mode = townSettings?.classLangMode || "free";
   const enRatio = getEnRatioByGrade(getEffectiveGrade());
   godzillaChantLang = (mode === "en_only" || Math.random() < enRatio) ? "en" : "zh";
-  const pool = godzillaChantLang === "en" ? GODZILLA_CHANTS_EN : GODZILLA_CHANTS;
-  godzillaChant = pool[Math.floor(Math.random() * pool.length)] || (godzillaChantLang === "en" ? "Go home monster" : "吉古拉快回家");
+  let pool = godzillaChantLang === "en" ? GODZILLA_CHANTS_EN : GODZILLA_CHANTS;
+  if (active3DWorldView === "math_geometry_v1") {
+    pool = godzillaChantLang === "en"
+      ? ["Math helps us build", "Count the square units", "One half plus one half", "Balance the town budget", "Check the perimeter"]
+      : ["三角形內角一百八", "長方形面積長乘寬", "二分之一加二分之一等於一", "周長愈小形狀愈緊湊", "預算收支平衡不赤字", "分數水塔流量等於一"];
+  } else if (active3DWorldView === "english_harbor_v1") {
+    pool = godzillaChantLang === "en"
+      ? ["Subject verb object", "Keep the harbor clean", "Ships bring new ideas", "Read every sign aloud", "We welcome the trade ship"]
+      : ["主詞動詞再接受詞", "句型排列整整齊齊", "港口商船平平安安", "燈塔照亮雙語航道"];
+  } else if (active3DWorldView === "science_ecosystem_v1") {
+    pool = godzillaChantLang === "en"
+      ? ["Save clean energy", "Protect our planet", "Water is very precious", "Plants need sunlight"]
+      : ["風力發電愛地球", "珍惜水資源不浪費", "生態循環要平衡", "陽光空氣和水不可少", "濕地是最棒的過濾站"];
+  }
+  const prevChant = godzillaChant;
+  const freshPool = pool.length > 1 ? pool.filter((s) => s !== prevChant) : pool;
+  godzillaChant = freshPool[Math.floor(Math.random() * freshPool.length)] || (godzillaChantLang === "en" ? "Go home monster" : "吉古拉快回家");
   godzillaMistakes = 0;
   const slowFactor = 1 + Math.max(0, Number(getActiveBuffs(profile).slowTimer || 0));
   godzillaSecLeft = Math.round(45 * slowFactor);
@@ -11025,7 +11040,7 @@ async function init() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  const APP_VERSION = "v419";
+  const APP_VERSION = "v420";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")

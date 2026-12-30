@@ -847,7 +847,7 @@ export function upgradeBuildingStar(p, r, c) {
 /**
  * 迷霧土地漸進解鎖（水平擴張，必須緊鄰已解鎖土地，解鎖稀有地形！）
  */
-export function getFogUnlockCost(district, dState) {
+export function getFogUnlockCost(district, dState, targetR = null, targetC = null) {
   const dims = getGridDims(district);
   const unlockedCnt = Object.keys(dState?.unlockedCells || {}).filter((k) => {
     const [rr, cc] = String(k).split(",").map(Number);
@@ -856,12 +856,16 @@ export function getFogUnlockCost(district, dState) {
   const extraCount = Math.max(0, unlockedCnt - 16);
   const cfg = district?.fogUnlockCost || { baseCoins: 35, stepCoins: 6, maxCoins: 150, tier2MaterialId: "", tier2ThresholdUnlocked: 20 };
   const rawCoins = Number(cfg.baseCoins ?? 35) + extraCount * Number(cfg.stepCoins ?? 6);
-  const coins = Number.isFinite(cfg.maxCoins) ? Math.min(cfg.maxCoins, rawCoins) : rawCoins;
+  let coins = Number.isFinite(cfg.maxCoins) ? Math.min(cfg.maxCoins, rawCoins) : rawCoins;
   const mats = {};
-  if (cfg.tier2MaterialId && unlockedCnt >= (cfg.tier2ThresholdUnlocked || 20)) {
+  const isRiverTarget = Number.isInteger(targetR) && Number.isInteger(targetC) && getTerrainAt(district, targetR, targetC) === "river";
+  if (isRiverTarget) {
+    // 水域格無法蓋樓（僅供水力／濕地／碼頭相鄰啟動），開墾享半價且免二階原料！
+    coins = Math.max(10, Math.round(coins * 0.5));
+  } else if (cfg.tier2MaterialId && unlockedCnt >= (cfg.tier2ThresholdUnlocked || 20)) {
     mats[cfg.tier2MaterialId] = unlockedCnt >= 28 ? 2 : 1;
   }
-  return { coins, mats };
+  return { coins, mats, isRiver: isRiverTarget };
 }
 
 export function canUnlockFogCell(district, dState, r, c, isAdmin = false) {
@@ -883,7 +887,7 @@ export function unlockFogCell(p, r, c) {
   if (!canUnlockFogCell(district, dState, r, c, isAdmin)) {
     return { ok: false, error: "請選擇緊鄰已開發土地的迷霧地塊開墾喔！" };
   }
-  const cost = getFogUnlockCost(district, dState);
+  const cost = getFogUnlockCost(district, dState, r, c);
   if (!isAdmin) {
     if ((p.coins || 0) < cost.coins) return { ok: false, error: `開墾金幣不足（需要 ${cost.coins} 🪙）` };
     for (const [mid, need] of Object.entries(cost.mats)) {
@@ -1707,6 +1711,9 @@ export function collectManualTax(p, now = Date.now()) {
   if (!st.ready) return { ok: false, error: `距離下次主動收稅還需約 ${st.leftMin} 分鐘！` };
   const { evalRes } = getActiveDistrictAndState(p);
   p.coins = Math.max(0, Math.floor(Number(p.coins || 0)) + st.coins);
+  const empirePros = getTotalEmpireProsperity(p);
+  const xpBonus = Math.min(40, 8 + Math.floor(empirePros / 120));
+  p.xp = Math.max(0, Number(p.xp || 0)) + xpBonus;
   te.lastManualTaxAt = now;
   te.stats.taxCycles = (te.stats.taxCycles || 0) + 1;
   te.stats.totalTaxCoins = (te.stats.totalTaxCoins || 0) + st.coins;
@@ -1719,7 +1726,7 @@ export function collectManualTax(p, now = Date.now()) {
     produced.push(`${pmDef?.name || pmId}+${amt}`);
   }
   const newTitles = syncUnlockedTitles(p);
-  return { ok: true, coins: st.coins, produced, newTitles };
+  return { ok: true, coins: st.coins, xp: xpBonus, produced, newTitles };
 }
 
 /**

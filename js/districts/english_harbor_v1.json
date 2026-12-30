@@ -427,7 +427,7 @@
           },
           "neighborhood": "8",
           "icon": "📖",
-          "failMessage": "雙語詞彙工坊周圍需要同時集齊主詞、動詞、受詞三種攤位！"
+          "failMessage": "雙語詞彙工坊周圍 6 格內需要同時集齊主詞、動詞、受詞三種攤位（六角格任一相鄰邊皆算）！"
         }
       ],
       "activeOutput": {
@@ -468,7 +468,7 @@
           "targetTag": "river",
           "neighborhood": "8",
           "icon": "⚓",
-          "failMessage": "海風貿易碼頭需建在「蔚藍港灣（海岸）」上，或緊鄰「海港水道」才能讓船隻靠岸！"
+          "failMessage": "海風貿易碼頭需建在「蔚藍港灣（海岸）」上，或周圍 6 格內緊鄰「海港水道」才能讓船隻靠岸！"
         }
       ],
       "activeOutput": {
@@ -508,7 +508,7 @@
           "count": 2,
           "neighborhood": "8",
           "icon": "🗼",
-          "failMessage": "燈塔翻譯郵局周圍需要至少 2 座英文句型元件攤位協助雙語通訊！"
+          "failMessage": "燈塔翻譯郵局周圍 6 格內需要至少 2 座英文句型元件攤位（主／動／受任選）協助雙語通訊！"
         }
       ],
       "activeOutput": {

@@ -382,7 +382,7 @@
           "count": 2,
           "neighborhood": "8",
           "icon": "🌱",
-          "failMessage": "周圍需要至少 2 格「青青草地／日光花圃（生產者）」，羊群才吃得飽喔！"
+          "failMessage": "周圍 6 格內需要至少 2 格「青青草地／日光花圃（生產者）」，羊群才吃得飽喔！"
         }
       ],
       "activeOutput": {
@@ -423,7 +423,7 @@
           "count": 1,
           "neighborhood": "8",
           "icon": "💧",
-          "failMessage": "濕地必須緊鄰「清澈溪流」或「淨水泉眼（水源）」才能維持濕潤生態喔！"
+          "failMessage": "濕地周圍 6 格內必須緊鄰「清澈溪流」或「淨水泉眼（水源）」才能維持濕潤生態喔！"
         }
       ],
       "activeOutput": {
@@ -465,7 +465,7 @@
           "targetTag": "river",
           "neighborhood": "8",
           "icon": "🌬️",
-          "failMessage": "風力發電機需建在「清風高地／海岸」上，或緊鄰「清澈溪流」河谷風口！"
+          "failMessage": "風力發電機需建在「清風高地／海岸」上，或周圍 6 格內緊鄰「清澈溪流」河谷風口！"
         }
       ],
       "activeOutput": {
@@ -505,7 +505,7 @@
           "count": 1,
           "neighborhood": "4",
           "icon": "🌊",
-          "failMessage": "水力磨坊上下左右必須直接緊鄰「清澈溪流」，水流才能推動水車！"
+          "failMessage": "水力磨坊周圍 6 格內必須直接緊鄰「清澈溪流」，水流才能推動水車！"
         }
       ],
       "activeOutput": {
