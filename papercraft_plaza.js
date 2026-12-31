@@ -9542,9 +9542,12 @@
         `;
       } else if (theaterEvent) {
         const meta = THEATER_CATALOG.find((c) => c.id === theaterEvent.id);
+        const liveLabel = theaterEvent.id === "grand_finale"
+          ? "🎉 全鎮大滿貫・群星破關慶典！"
+          : (meta ? `${meta.label}・熱映中！` : "小鎮劇場・熱映中！");
         timePopoverEl.innerHTML = `
           <div class="ptp-head">🎭 小鎮隨機劇場</div>
-          <div class="ptp-show is-live">${meta ? escHtml(meta.label) : "小鎮劇場"}・熱映中！</div>
+          <div class="ptp-show is-live">${escHtml(liveLabel)}</div>
           <div class="ptp-sub">${escHtml(base)}</div>
         `;
       } else {
@@ -10480,10 +10483,9 @@
       if (distEdTab === "road") {
         const roadCost = snap.isAdmin ? 0 : Number(snap.fees?.road ?? 10);
         const roadRefund = snap.isAdmin ? 0 : Number(snap.fees?.roadRefund ?? 5);
-        const builtCnt = Array.isArray(dState.customRoads) ? dState.customRoads.length : 0;
-        const priceTxt = snap.isAdmin ? "管理員免費" : `鋪設 🪙${roadCost}／段 · 再點拆除退 🪙${roadRefund}`;
-        edPaletteEl.innerHTML = `<div class="plaza-ed-dist-note"><span>🛤️ 點擊任兩格六角之間的邊緣即可鋪設或拆除石磚路（純裝飾，不影響建築規則！已鋪 ${builtCnt} 段）</span><strong>${priceTxt}</strong></div>`;
-        syncDistrictGuides();
+        const builtCnt = Array.isArray(snap.dState?.customRoads) ? snap.dState.customRoads.length : 0;
+        const priceTxt = snap.isAdmin ? "管理員免費" : `鋪設 🪙${roadCost}／段 · 拆退 🪙${roadRefund}`;
+        edTypeFbEl.textContent = `🛤️ 點擊兩格六角邊緣鋪設／拆除石磚路（已鋪 ${builtCnt} 段 · ${priceTxt}）`;
         return;
       }
       if (distEdTab === "fog") {
@@ -10510,7 +10512,17 @@
             return;
           }
           if (placed?.buildingId) {
-            edTypeFbEl.textContent = "🏠 已選取建築：可直接拖曳搬遷，或按上方升星／旋轉／拆除";
+            const bDef = getDistrictBldById(snap, placed.buildingId);
+            const tr = snap.evalRes?.tileResults?.[distSelectedKey];
+            const rpStr = Array.isArray(tr?.ruleProgress) && tr.ruleProgress.length
+              ? `｜${tr.ruleProgress.map((rp) => `${rp.icon || ""}${rp.progress}`).join(" · ")}`
+              : "";
+            if (bDef && tr && !tr.active) {
+              edTypeFbEl.textContent = `⚠️ 【${bDef.name}】${tr.violations?.[0]?.message || "停擺中"}${rpStr}`;
+              edTypeFbEl.classList.add("is-err");
+            } else {
+              edTypeFbEl.textContent = `🏠 【${bDef?.name || "建築"}】運作中${rpStr}（可拖曳搬遷，或按上方升星／旋轉／拆除）`;
+            }
             return;
           }
           const tKey = snap.district.terrainMap?.[sr]?.[sc] || "plain";
@@ -11199,10 +11211,9 @@
       if (distEdTab === "road") {
         const roadCost = snap.isAdmin ? 0 : Number(snap.fees?.road ?? 10);
         const roadRefund = snap.isAdmin ? 0 : Number(snap.fees?.roadRefund ?? 5);
-        const builtCnt = Array.isArray(dState.customRoads) ? dState.customRoads.length : 0;
-        const priceTxt = snap.isAdmin ? "管理員免費" : `鋪設 🪙${roadCost}／段 · 再點拆除退 🪙${roadRefund}`;
-        edPaletteEl.innerHTML = `<div class="plaza-ed-dist-note"><span>🛤️ 點擊任兩格六角之間的邊緣即可鋪設或拆除石磚路（純裝飾，不影響建築規則！已鋪 ${builtCnt} 段）</span><strong>${priceTxt}</strong></div>`;
-        syncDistrictGuides();
+        const builtCnt = Array.isArray(snap.dState?.customRoads) ? snap.dState.customRoads.length : 0;
+        const priceTxt = snap.isAdmin ? "管理員免費" : `鋪設 🪙${roadCost}／段 · 拆退 🪙${roadRefund}`;
+        edTypeFbEl.textContent = `🛤️ 點擊兩格六角邊緣鋪設／拆除石磚路（已鋪 ${builtCnt} 段 · ${priceTxt}）`;
         return;
       }
       if (distEdTab === "fog") {
@@ -11257,6 +11268,11 @@
           const ok = snap.isAdmin || have >= qty;
           return `${ok ? "✅" : "⚠️"} ${md?.name || mid}：庫存 ${have} / 需求 ${qty}${snap.isAdmin ? "（管理員免扣）" : ""}`;
         });
+        let bpPreviewProg = [];
+        if (selEmpty && !isLocked && !capped && opts.onDistrictCheckPlacement) {
+          const pChk = opts.onDistrictCheckPlacement(activeWorldView, selEmpty.r, selEmpty.c, b.id, "");
+          if (Array.isArray(pChk?.ruleProgress)) bpPreviewProg = pChk.ruleProgress;
+        }
         const bpTipId = setDistTip(`d3d_bp_${b.id}`, {
           icon: b.tier === 3 ? "👑" : "📐",
           title: b.name,
@@ -11267,7 +11283,8 @@
           ],
           sections: [
             ...(costItems.length ? [{ label: "🧱 建造原料（庫存／需求）", items: costItems }] : []),
-            { label: "📌 運作規則", items: b.rules?.length ? b.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["無特殊空間限制・非溪流空地即運作"] },
+            ...(bpPreviewProg.length ? [{ label: "📊 所選格目前進度", tone: bpPreviewProg.every((rp) => rp.ok) ? "ok" : "warn", items: bpPreviewProg.map((rp) => `${rp.ok ? "✅" : "⏳"} ${rp.icon || "📐"} ${rp.progress}`) }] : []),
+            { label: "📌 運作規則", items: b.rules?.length ? b.rules.map((rl) => `${rl.icon || "•"} 【${b.name}】${rl.failMessage}`) : ["無特殊空間限制・非溪流空地即運作"] },
             ...(isLocked && Array.isArray(ulk?.missing) && ulk.missing.length ? [{ label: "🔒 解鎖前置", tone: "warn", items: ulk.missing.map((m) => `需先運作：${m}`) }] : []),
             ...((prodName || b.buff || b.desc) ? [{
               label: "✨ 效果與介紹",
@@ -12445,10 +12462,13 @@
                 const rpStr = Array.isArray(tr?.ruleProgress) && tr.ruleProgress.length
                   ? ` <span class="pdht-prog">(${escHtml(tr.ruleProgress.map((rp) => `${rp.icon || ""}${rp.progress}`).join(" · "))})</span>`
                   : "";
+                const stallMsg = (!tr?.active && tr?.violations?.[0]?.message)
+                  ? `<div class="pdht-desc">⚠️ 【${escHtml(bDef.name)}】${escHtml(tr.violations[0].message)}</div>`
+                  : "";
                 const stHtml = tr?.active
                   ? `<em class="is-ok">🟢 +${tr.tileCoins}🪙/回</em>${rpStr}`
                   : `<em class="is-warn">⚠️ 停擺中</em>${rpStr}`;
-                bldHtml = `<div class="pdht-bld"><span><b>${escHtml(bDef.name)}</b> ★Lv.${lv}</span>${stHtml}</div>`;
+                bldHtml = `<div class="pdht-bld"><span><b>${escHtml(bDef.name)}</b> ★Lv.${lv}</span>${stHtml}</div>${stallMsg}`;
               }
             }
             distHoverTip.className = `plaza-dist-hover-tip is-terr-${escHtml(tKey)}`;
@@ -14195,7 +14215,18 @@
         mountainMeshes.forEach(({ mesh, zPos }) => { mesh.position.set(0, 0, zPos); mesh.rotation.z = 0; });
         if (trainState === "quake_stop") trainState = "run";
       }
+      const wasGrandFinale = tv.id === "grand_finale";
       theaterEvent = null;
+      if (wasGrandFinale) {
+        setTheaterCam(0, 2.4, 2.0, DEFAULT_DIST);
+        setPlayerMoveLock(false);
+        if (typeof opts.onGrandFinaleComplete === "function") {
+          try { opts.onGrandFinaleComplete(); } catch {}
+        }
+        nextGodzillaAt = performance.now() * 0.001 + 300 + Math.random() * 180;
+        syncTimeCountdownTitle();
+        return;
+      }
       const curIdx = THEATER_CATALOG.findIndex((c) => c.id === tv.id);
       nextTheaterIdx = curIdx >= 0
         ? (curIdx + 1) % THEATER_CATALOG.length
@@ -14581,7 +14612,237 @@
       wake();
     };
 
+    const triggerGrandFinale = (finaleOpts = {}) => {
+      if (activeWorldView !== "plaza") setWorldView("plaza");
+      if (editMode) { editMode = false; selectedPropId = ""; updateEditorUI(); }
+      if (godzillaEvent) cleanupGodzilla(true);
+      if (principalEvent) resolvePrincipalPatrol("cancel");
+      if (theaterEvent) cleanupTheater();
+      if (playerRiverFall) resolveRiverFall("cancel");
+      dismissRally(false);
+      dismissWardRally(false);
+      if (dolls.length === 0) return false;
+
+      const heroIdx = myIndex >= 0 ? myIndex : Math.max(0, dolls.findIndex((d) => d.item?.isChampion));
+      const hero = dolls[heroIdx];
+      const others = dolls.filter((_, i) => i !== heroIdx);
+      const dollSnapshots = new Map();
+      dolls.forEach((d) => {
+        d.bubbleTimer = 0;
+        if (d.bubbleEl) d.bubbleEl.classList.add("hidden");
+        dollSnapshots.set(d, { pos: d.root.position.clone(), scale: d.dollScale, rotY: d.root.rotation.y });
+      });
+
+      const cx = 0, cz = 3.2;
+      const meshes = [];
+      const propTags = [];
+      const addFinaleTag = (getPos, isVisible, text, tone = "") => {
+        const el = document.createElement("div");
+        el.className = `plaza-prop-tag${tone ? " " + tone : ""}`;
+        el.textContent = text;
+        el.style.display = "none";
+        labelsLayer.appendChild(el);
+        const pt = { getPos, isVisible, el };
+        propTags.push(pt);
+        return pt;
+      };
+
+      const wrapEl = document.createElement("div");
+      wrapEl.className = "plaza-ufo-wrap";
+      wrapEl.innerHTML = `<div class="plaza-ufo-bubble"><span class="plaza-ufo-badge">🎉 全鎮大滿貫慶典</span><span class="plaza-ufo-msg">群星正在前往廣場中央集合…</span></div>`;
+      labelsLayer.appendChild(wrapEl);
+      const badgeEl = wrapEl.querySelector(".plaza-ufo-badge");
+      const msgEl = wrapEl.querySelector(".plaza-ufo-msg");
+
+      // 1) Golden starlight celebration podium under hero
+      const podium = new THREE.Group();
+      const podiumDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(3.2, 32),
+        new THREE.MeshBasicMaterial({ color: "#fde68a", transparent: true, opacity: 0.65, depthWrite: false, side: THREE.DoubleSide })
+      );
+      podiumDisc.rotation.x = -Math.PI / 2;
+      podiumDisc.position.y = 0.09;
+      const podiumRing = new THREE.Mesh(
+        new THREE.RingGeometry(3.2, 3.85, 36),
+        new THREE.MeshBasicMaterial({ color: "#f59e0b", transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })
+      );
+      podiumRing.rotation.x = -Math.PI / 2;
+      podiumRing.position.y = 0.1;
+      podium.add(podiumDisc, podiumRing);
+      podium.position.set(cx, 0, cz);
+      podium.scale.setScalar(0.01);
+      world.add(podium);
+      meshes.push(podium);
+
+      // 2) Jigura (West), Principal (East), and Alien UFO (overhead)
+      const gzMesh = createGodzillaMesh();
+      gzMesh.position.set(-28, 0, cz - 1.2);
+      gzMesh.scale.setScalar(1.35);
+      world.add(gzMesh);
+      meshes.push(gzMesh);
+
+      const principalPack = createFemalePrincipalMesh();
+      const principalMesh = principalPack?.root || principalPack;
+      principalMesh.position.set(28, 0, cz - 1.0);
+      principalMesh.scale.setScalar(1.18);
+      world.add(principalMesh);
+      meshes.push(principalMesh);
+
+      const alienPack = buildAlienUfoAndCage(false);
+      const ufoGroup = alienPack?.ufoGroup || null;
+      const ufoBeam = alienPack?.beam || null;
+      if (ufoGroup) {
+        ufoGroup.position.set(cx, 24, cz - 1.0);
+        if (ufoBeam) {
+          ufoBeam.visible = true;
+          ufoBeam.material = ufoBeam.material.clone();
+          ufoBeam.material.color?.set?.("#fef08a");
+          ufoBeam.material.opacity = 0.34;
+        }
+        world.add(ufoGroup);
+        meshes.push(ufoGroup);
+      }
+
+      // 3) All 6 mountain goofs peeking happily in the rear celebration arc (cloned safely!)
+      const goofAll = [...mLeftPool, ...mRightPool];
+      const goofClones = goofAll.map((src, i) => {
+        const g = src.clone(true);
+        const spread = goofAll.length > 1 ? (i / (goofAll.length - 1)) * 2 - 1 : 0;
+        const tx = cx + spread * 12.2;
+        const tz = cz - 5.4 - Math.abs(spread) * 1.4;
+        g.visible = true;
+        g.position.set(tx, -4.5, tz);
+        g.scale.setScalar(0.86);
+        g.rotation.set(0, -spread * 0.22, 0);
+        world.add(g);
+        meshes.push(g);
+        return { mesh: g, tx, tz, phase: i * 0.85 };
+      });
+
+      // 4) Shop NPC standee cards arranged in a clean semicircular arc
+      const npcList = Array.isArray(finaleOpts.npcs) ? finaleOpts.npcs : [];
+      const npcCards = npcList.map((npc, i) => {
+        const g = new THREE.Group();
+        const cardW = 2.55, cardH = 3.05;
+        const backPlate = new THREE.Mesh(
+          new THREE.PlaneGeometry(cardW + 0.26, cardH + 0.26),
+          new THREE.MeshBasicMaterial({ color: "#fffaf0", side: THREE.DoubleSide })
+        );
+        backPlate.position.set(0, cardH * 0.5 + 0.1, -0.02);
+        const faceMat = new THREE.MeshBasicMaterial({ color: "#fde68a", transparent: true, side: THREE.DoubleSide });
+        const facePlate = new THREE.Mesh(new THREE.PlaneGeometry(cardW, cardH), faceMat);
+        facePlate.position.set(0, cardH * 0.5 + 0.1, 0.02);
+        g.add(backPlate, facePlate);
+        if (npc.sheet) {
+          const loader = new THREE.TextureLoader();
+          loader.load(npc.sheet, (tex) => {
+            tex.repeat.set(0.5, 0.5);
+            tex.offset.set(0, 0.5);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            faceMat.color.set("#ffffff");
+            faceMat.map = tex;
+            faceMat.needsUpdate = true;
+            wake();
+          });
+        }
+        const n = Math.max(1, npcList.length);
+        const ang = Math.PI * 1.12 + (i / Math.max(1, n - 1)) * (Math.PI * 0.76);
+        const tx = cx + Math.cos(ang) * 9.8;
+        const tz = cz - 0.6 + Math.sin(ang) * 4.4;
+        g.position.set(tx, -3.6, tz);
+        g.scale.setScalar(0.01);
+        world.add(g);
+        meshes.push(g);
+        return { group: g, tx, tz, name: npc.name || "NPC", phase: i * 0.55 };
+      });
+
+      // 5) 56 festive 3D paper confetti cards fluttering down over the plaza
+      const confColors = ["#f59e0b", "#fb7185", "#34d399", "#60a5fa", "#a78bfa", "#fde047"];
+      const confGeo = new THREE.PlaneGeometry(0.46, 0.28);
+      const confMats = confColors.map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+      const confetti = [];
+      for (let i = 0; i < 56; i++) {
+        const cm = new THREE.Mesh(confGeo, confMats[i % confMats.length]);
+        const sx = cx + (Math.random() - 0.5) * 26;
+        const sz = cz + (Math.random() - 0.5) * 14;
+        const sy = 9 + Math.random() * 14;
+        cm.position.set(sx, sy, sz);
+        cm.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+        world.add(cm);
+        meshes.push(cm);
+        confetti.push({
+          mesh: cm,
+          baseX: sx,
+          y: sy,
+          baseZ: sz,
+          speed: 2.2 + Math.random() * 2.4,
+          sway: 0.7 + Math.random() * 1.4,
+          phase: Math.random() * Math.PI * 2,
+          spinX: (Math.random() - 0.5) * 5.2,
+          spinZ: (Math.random() - 0.5) * 4.8,
+        });
+      }
+
+      // 6) Resident semicircle target coordinates
+      const residentTargets = new Map();
+      others.forEach((d, i) => {
+        const frac = others.length > 1 ? i / (others.length - 1) : 0.5;
+        const ang = Math.PI * 0.14 + frac * Math.PI * 0.72;
+        const rad = i % 2 === 0 ? 6.4 : 8.0;
+        residentTargets.set(d, new THREE.Vector3(cx + Math.cos(ang) * rad, 0, cz + Math.sin(ang) * (rad * 0.68)));
+      });
+
+      const bannerTag = addFinaleTag(
+        () => new THREE.Vector3(cx, 8.6, cz),
+        () => true,
+        finaleOpts.subtitle || "👑 破關大滿貫！三鎮全運作・衣櫥全收集・主鎮全齊！",
+        "tone-gold is-aura"
+      );
+      const heroTag = addFinaleTag(
+        () => new THREE.Vector3(hero.root.position.x, 5.4, hero.root.position.z),
+        () => Boolean(theaterEvent && theaterEvent.phase !== "act1"),
+        `👑 ${finaleOpts.playerTitle || "全制霸傳奇總領主"}`,
+        "tone-purple is-aura"
+      );
+
+      setPlayerMoveLock(true);
+      setTheaterCam(cx, 4.4, cz, 56);
+      playPaperSfx("win");
+      trainDir = 1; trainX = -46; trainGroup.rotation.y = 0; trainGroup.position.z = -29.85; trainState = "run";
+
+      theaterEvent = {
+        id: "grand_finale",
+        phase: "act1",
+        t: 0,
+        step: 0,
+        meshes,
+        propTags,
+        wrapEl,
+        badgeEl,
+        msgEl,
+        champ: hero,
+        champIdx: heroIdx,
+        hero,
+        heroIdx,
+        leadRes: others[0] || hero,
+        secondRes: others[1] || hero,
+        thirdRes: others[2] || hero,
+        dollSnapshots,
+        propSnapshots: new Map(),
+        extras: {
+          cx, cz, podium, gzMesh, principalMesh, ufoGroup, ufoBeam,
+          goofClones, npcCards, confetti, residentTargets, bannerTag, heroTag,
+          flags: { finale: true },
+        },
+        anchorPos: new THREE.Vector3(cx, 6.2, cz),
+      };
+      syncTimeCountdownTitle(true);
+      wake();
+      return true;
+    };
+
     const triggerTheater = (id, forceAllow = false) => {
+      if (id === "grand_finale") return Boolean(triggerGrandFinale());
       if (activeWorldView !== "plaza") return false;
       if (!id) id = THEATER_CATALOG[nextTheaterIdx]?.id || (isGameMode ? "principal" : "godzilla");
       if (id === "principal") return Boolean(triggerPrincipalPatrol());
@@ -16715,7 +16976,125 @@
         const tr = tv.thirdRes || sr;
         const ex = tv.extras;
 
-        if (tv.phase === "act1") {
+        if (tv.id === "grand_finale") {
+          const { cx, cz, podium, gzMesh, principalMesh, ufoGroup, ufoBeam, goofClones, npcCards, confetti, residentTargets } = ex;
+          // Continuous festive confetti rain
+          for (let i = 0; i < confetti.length; i++) {
+            const cf = confetti[i];
+            cf.y -= cf.speed * dt;
+            if (cf.y < 0.2) cf.y = 16 + Math.random() * 6;
+            cf.mesh.position.set(
+              cf.baseX + Math.sin(elapsed * cf.sway + cf.phase) * 1.15,
+              cf.y,
+              cf.baseZ + Math.cos(elapsed * cf.sway * 0.8 + cf.phase) * 0.65
+            );
+            cf.mesh.rotation.x += cf.spinX * dt;
+            cf.mesh.rotation.z += cf.spinZ * dt;
+          }
+          if (ufoBeam) {
+            ufoBeam.material.opacity = 0.24 + Math.sin(elapsed * 4.2) * 0.10;
+          }
+          // Hero stands proudly at center podium
+          const heroBaseScale = tv.dollSnapshots.get(ch)?.scale || ch.dollScale;
+          ch.root.position.lerp(new THREE.Vector3(cx, 0, cz), Math.min(1, dt * 2.8));
+          ch.root.rotation.y = 0;
+          ch.root.scale.setScalar(heroBaseScale * (tv.phase === "act4" ? 1.12 : 1.38));
+
+          // Residents gather into semicircle
+          residentTargets.forEach((tgt, d) => {
+            d.root.position.lerp(tgt, Math.min(1, dt * 2.2));
+            if (d.root.position.distanceTo(tgt) > 0.35) {
+              d.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 11 + d.idx)) * 0.22;
+            } else {
+              d.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 5.8 + d.idx * 0.7)) * 0.24;
+            }
+          });
+
+          // Shop NPC standees pop up cleanly
+          npcCards.forEach((nc, i) => {
+            const appear = Math.min(1, Math.max(0, (tv.t + (tv.phase === "act1" ? 0 : 10) - i * 0.18) / 0.6));
+            const ease = 1 - Math.pow(1 - appear, 3);
+            nc.group.position.set(nc.tx, -3.2 + ease * 3.2 + (tv.phase === "act3" ? Math.abs(Math.sin(elapsed * 5.5 + nc.phase)) * 0.28 : 0), nc.tz);
+            nc.group.scale.setScalar(Math.max(0.01, ease));
+          });
+
+          if (tv.phase === "act1") {
+            const p = Math.min(1, tv.t / 5.0);
+            const ease = 1 - Math.pow(1 - p, 3);
+            podium.scale.setScalar(Math.max(0.01, ease));
+            ch.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 6.5)) * 0.28;
+            if (tv.t > 0.8 && tv.step === 0) {
+              tv.step = 1;
+              tv.msgEl.textContent = "🎊 恭喜達成全鎮大滿貫！所有居民與商店老闆集合慶祝囉！";
+              showSpeechBubble(ch, "哇～大家怎麼都聚集到廣場來了？！✨", 3.6, true);
+            }
+            setTheaterCam(cx, 4.2, cz, 56 - ease * 10);
+            if (p >= 1) {
+              tv.phase = "act2"; tv.t = 0; tv.step = 0;
+              tv.msgEl.textContent = "🦖 連吉古拉、女校長、後山怪獸軍團和外星飛碟都來祝賀啦！";
+              playPaperSfx("coin");
+            }
+          } else if (tv.phase === "act2") {
+            const p = Math.min(1, tv.t / 5.5);
+            const ease = 1 - Math.pow(1 - p, 3);
+            gzMesh.position.set(-28 + ease * 18.8, Math.abs(Math.sin(elapsed * 5.0)) * 0.45, cz - 1.2);
+            principalMesh.position.set(28 - ease * 18.8, Math.abs(Math.sin(elapsed * 5.4)) * 0.25, cz - 1.0);
+            if (ufoGroup) {
+              ufoGroup.position.set(cx + Math.sin(elapsed * 1.4) * 1.6, 24 - ease * 12.6, cz - 1.0);
+            }
+            goofClones.forEach((gc) => {
+              gc.mesh.position.y = -4.5 + ease * 4.5 + Math.abs(Math.sin(elapsed * 4.8 + gc.phase)) * 0.42;
+            });
+            ch.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 6.0)) * 0.25;
+            if (tv.t > 2.2 && tv.step === 0) {
+              tv.step = 1;
+              tv.msgEl.textContent = "🦖 吉古拉：「恭喜全制霸！以後我只來討蛋糕，不踩農田啦！」";
+            } else if (tv.t > 4.0 && tv.step === 1) {
+              tv.step = 2;
+              tv.msgEl.textContent = "👩‍🏫 女校長：「三大分鎮與衣櫥全部滿貫！全鎮准許放假一天！」";
+            }
+            setTheaterCam(cx + Math.sin(elapsed * 0.6) * 2.5, 4.6, cz - 0.8, 46);
+            if (p >= 1) {
+              tv.phase = "act3"; tv.t = 0; tv.step = 0;
+              tv.msgEl.textContent = "🛸 外星飛碟：「收到宇宙最強打字波！全體歡呼跳起來！」";
+              playPaperSfx("win");
+            }
+          } else if (tv.phase === "act3") {
+            const p = Math.min(1, tv.t / 7.0);
+            gzMesh.position.set(-9.2, Math.abs(Math.sin(elapsed * 6.2)) * 0.65, cz - 1.2);
+            principalMesh.position.set(9.2, Math.abs(Math.sin(elapsed * 6.2 + 0.5)) * 0.45, cz - 1.0);
+            if (ufoGroup) ufoGroup.position.set(cx + Math.sin(elapsed * 2.0) * 2.4, 11.4 + Math.sin(elapsed * 3.0) * 0.45, cz - 1.0);
+            goofClones.forEach((gc) => {
+              gc.mesh.position.y = Math.abs(Math.sin(elapsed * 6.8 + gc.phase)) * 0.6;
+            });
+            ch.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 7.8)) * 0.45;
+            ch.leftArm.rotation.x = -2.3 + Math.sin(elapsed * 9) * 0.25;
+            ch.rightArm.rotation.x = -2.3 - Math.sin(elapsed * 9) * 0.25;
+            if (tv.t > 3.2 && tv.step === 0) {
+              tv.step = 1;
+              showSpeechBubble(ch, "謝謝大家！我們一起完成了最棒的紙雕小鎮！🎉", 3.6, true);
+            }
+            setTheaterCam(cx + Math.sin(p * Math.PI * 2) * 5.2, 4.4, cz - 0.5, 42);
+            if (p >= 1) {
+              tv.phase = "act4"; tv.t = 0; tv.step = 0;
+              tv.msgEl.textContent = "💖 感謝遊玩《紙雕小鎮：打字物語》！隨時可在圖鑑重看這場慶典～";
+              playPaperSfx("coin");
+            }
+          } else if (tv.phase === "act4") {
+            const p = Math.min(1, tv.t / 5.0);
+            const ease = p * p;
+            gzMesh.position.x = -9.2 - ease * 18;
+            principalMesh.position.x = 9.2 + ease * 18;
+            if (ufoGroup) ufoGroup.position.y = 11.4 + ease * 16;
+            goofClones.forEach((gc) => { gc.mesh.position.y = -ease * 4.5; });
+            ch.leftArm.rotation.x = 0; ch.rightArm.rotation.x = 0;
+            ch.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 4.2)) * 0.14;
+            setTheaterCam(cx, 2.8, cz - 1.2, 42 + ease * 26);
+            if (p >= 1) cleanupTheater();
+          }
+        }
+
+        if (tv.id !== "grand_finale" && tv.phase === "act1") {
           dolls.forEach((d, idx) => {
             const snap = tv.dollSnapshots.get(d);
             if (snap?.scatterPos) {
@@ -19047,7 +19426,7 @@
     };
     _activeInstance = {
       dispose, wake, triggerSummonRally, dismissRally, triggerWardCuddle, dismissWardRally,
-      focusOnDoll, focusDollByUid, summonAlienVisitor, triggerGodzilla, triggerTheater, applyTimeOfDay,
+      focusOnDoll, focusDollByUid, summonAlienVisitor, triggerGodzilla, triggerTheater, triggerGrandFinale, applyTimeOfDay,
       updateDollAppearance, getDollLiveStatus, myIndex, getPerfMode, getRenderFps, getRenderStats,
       getCurrentPerfConfig, applyCustomPerfConfig,
       // Typing Town Game Mode API

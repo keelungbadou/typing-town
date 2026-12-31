@@ -403,16 +403,26 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
         ],
         sections: [{ label: "📌 說明", text: "停擺建築不計入稅收，請點「📊 城鎮資訊」或「🏗️ 建設」檢查相鄰規則。" }],
       });
+      const allDistBlds = Array.isArray(district?.buildings) ? district.buildings : [];
+      const activeTypeIds = new Set(
+        Object.values(evalRes?.tileResults || {})
+          .filter((tr) => tr?.active && tr.buildingId)
+          .map((tr) => tr.buildingId)
+      );
+      const missingTypeNames = allDistBlds.filter((b) => !activeTypeIds.has(b.id)).map((b) => b.name);
       setDynamicRichTip("tp_sum_land", {
         icon: "✨",
         title: "繁榮與多樣性",
         kv: [
           { k: "本鎮繁榮度", v: `${evalRes.totalProsperity}` },
           { k: "帝國總繁榮", v: `${getTotalEmpireProsperity(p)}` },
-          { k: "建築多樣性", v: `${evalRes.uniqueBuildingCount || 0} 種 (×${evalRes.diversityMult || 1})` },
+          { k: "建築多樣性", v: `${evalRes.uniqueBuildingCount || 0}/${allDistBlds.length} 種 (×${evalRes.diversityMult || 1})` },
           { k: "本鎮已開墾", v: `${unlockedLandCount}/${totalLandCount} 格` },
         ],
-        sections: [{ label: "📌 說明", text: "本鎮繁榮度＝目前城鎮；帝國總繁榮＝全部已開分鎮加總。重複蓋同款建築第 3 棟起繁榮遞減，多蓋不同種類可拿多樣性加成！" }],
+        sections: [
+          { label: "📌 說明", text: "本鎮繁榮度＝目前城鎮；帝國總繁榮＝全部已開分鎮加總。重複蓋同款建築第 3 棟起繁榮遞減，多蓋不同種類可拿多樣性加成！" },
+          ...(missingTypeNames.length ? [{ label: "⏳ 尚未運作的類型", tone: "warn", items: missingTypeNames }] : []),
+        ],
       });
       setDynamicRichTip("tp_sum_boost", {
         icon: "🔥",
@@ -540,7 +550,7 @@ function renderTechTreeTab(p, te, district, dState) {
       ],
       sections: [
         ...(costItems.length ? [{ label: "🧱 建造原料", items: costItems }] : []),
-        { label: "📌 運作規則", items: b.rules?.length ? b.rules.map((rl) => `${rl.icon || "•"} ${rl.failMessage}`) : ["非溪流空地即穩定運作"] },
+        { label: "📌 運作規則", items: b.rules?.length ? b.rules.map((rl) => `${rl.icon || "•"} 【${b.name}】${rl.failMessage}`) : ["非溪流空地即穩定運作"] },
         ...(reqIds.length ? [{ label: "🔑 前置建築", items: reqIds.map((id) => `${ownedActive.has(id) ? "✅" : "⬜"} ${bldById[id]?.name || id}`) }] : []),
         ...((prodDef || b.buff || cosDef || titleDef || b.desc) ? [{
           label: "✨ 特殊效果",
@@ -889,9 +899,12 @@ function renderOverviewTab(p, te, district, dState, evalRes) {
             { k: "每回稅收", v: x.res.active ? `+${x.res.tileCoins} 🪙` : "0 🪙" },
             { k: "繁榮貢獻", v: `+${x.res.tileProsperity || 0}` },
           ],
-          sections: x.res.active
-            ? (x.def.desc ? [{ label: "✨ 建築特色", text: x.def.desc }] : [])
-            : [{ label: "⚠️ 停擺原因", tone: "warn", items: (x.res.violations || []).map((v) => v.message) }],
+          sections: [
+            ...(Array.isArray(x.res.ruleProgress) && x.res.ruleProgress.length ? [{ label: "📊 目前條件進度", tone: x.res.active ? "ok" : "warn", items: x.res.ruleProgress.map((rp) => `${rp.ok ? "✅" : "⏳"} ${rp.icon || "📐"} ${rp.progress}`) }] : []),
+            ...(x.res.active
+              ? (x.def.desc ? [{ label: "✨ 建築特色", text: x.def.desc }] : [])
+              : [{ label: "⚠️ 停擺原因", tone: "warn", items: (x.res.violations || []).map((v) => `【${x.def.name}】${v.message}`) }]),
+          ],
         });
         return `
           <div class="tt-ov-bar-row" data-tt-tip="${tipId}" data-tp-jump-cell="${esc(x.k)}" role="button" tabindex="0">
@@ -954,7 +967,10 @@ function renderOverviewTab(p, te, district, dState, evalRes) {
       title: `${x.def.name} ★Lv.${x.res.level}`,
       badge: x.res.active ? "運作中" : "停擺中",
       kv: [{ k: "座標", v: fmtCoord(district, x.res.r, x.res.c) }, { k: "稅收／繁榮", v: `+${x.res.tileCoins}🪙 / +${x.res.tileProsperity}` }],
-      sections: x.res.active ? [] : [{ label: "⚠️ 停擺原因", tone: "warn", items: (x.res.violations || []).map((v) => v.message) }],
+      sections: [
+        ...(Array.isArray(x.res.ruleProgress) && x.res.ruleProgress.length ? [{ label: "📊 目前條件進度", tone: x.res.active ? "ok" : "warn", items: x.res.ruleProgress.map((rp) => `${rp.ok ? "✅" : "⏳"} ${rp.icon || "📐"} ${rp.progress}`) }] : []),
+        ...(x.res.active ? [] : [{ label: "⚠️ 停擺原因", tone: "warn", items: (x.res.violations || []).map((v) => `【${x.def.name}】${v.message}`) }]),
+      ],
     });
     return `
       <div class="tt-ov-prod-row ${x.res.active ? "is-active" : "is-inactive"}" data-tt-tip="${rTip}">

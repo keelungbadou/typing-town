@@ -132,6 +132,7 @@ export const TITLES_CATALOG = [
   { id: "title_perfect_20", name: "王牌委託挑戰王", icon: "🎯", desc: "高風險委託或探險第 4–5 層零失誤通關累計達 10 次", check: (p) => Number(p?.townEngine?.stats?.highRiskWins || 0) >= 10 },
   { id: "title_perfect_50", name: "零失誤神射手", icon: "🏹", desc: "累計完成 50 回合零失誤打字結算", check: (p) => Number(p?.townEngine?.stats?.perfectRounds || 0) >= 50 },
   { id: "title_empire", requiresDistrictId: "math_geometry_v1", name: "跨界城鎮總督", icon: "👑", desc: "同時解鎖全部 3 座主題分鎮", check: (p) => (p?.townEngine?.unlockedDistricts?.length || 1) >= 3 },
+  { id: "title_grand_master", name: "全制霸傳奇總領主", icon: "🎉", desc: "達成主小鎮全齊、三鎮建築類型全運作、衣櫥全收集破關慶典", check: (p) => Boolean(p?.townEngine?.grandFinaleUnlockedAt || p?.townEngine?.unlockedTitles?.includes("title_grand_master")) },
 ];
 
 export const COSMETIC_SETS = [
@@ -1528,6 +1529,37 @@ export function syncUnlockedTitles(p) {
     }
   }
   return newly;
+}
+
+/**
+ * 計算三大知識分鎮的「全類型運作」與「奇觀全亮」進度（供破關慶典觸發判定）
+ */
+export function computeDistrictFinaleProgress(p) {
+  const te = ensureTownEngineDefaults(p);
+  const dists = getAllDistricts();
+  const list = dists.map((d) => {
+    const dState = te?.districts?.[d.districtId] || { placed: {}, unlockedCells: {} };
+    const evalRes = evaluateDistrictGrid(d, dState.placed || {}, dState.unlockedCells || null);
+    const totalTypes = Array.isArray(d.buildings) ? d.buildings.length : 0;
+    const gotTypes = Number(evalRes?.uniqueBuildingCount || 0);
+    const wonders = (d.buildings || []).filter((b) => Number(b.tier) === 3);
+    const activeWonders = wonders.filter((w) =>
+      Object.values(evalRes?.tileResults || {}).some((tr) => tr?.active && tr.buildingId === w.id)
+    ).length;
+    return {
+      districtId: d.districtId,
+      districtName: d.districtName,
+      gotTypes,
+      totalTypes,
+      activeWonders,
+      totalWonders: wonders.length,
+      done: totalTypes > 0 && gotTypes >= totalTypes && activeWonders >= wonders.length,
+    };
+  });
+  return {
+    allDone: list.length >= DISTRICT_ORDER.length && list.every((x) => x.done),
+    list,
+  };
 }
 
 export function getActiveTitleObj(p) {

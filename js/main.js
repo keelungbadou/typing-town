@@ -91,6 +91,7 @@ import {
   getCurrentSeason,
   getActiveTitleObj,
   syncUnlockedTitles,
+  computeDistrictFinaleProgress,
   pickHarvestMaterialPrompt,
   settleTypingHarvestAndTaxCycle,
   checkBuildingUnlocked,
@@ -812,6 +813,7 @@ function adminForceCloseActiveEvent() {
 function applyGodzillaFailurePenalty(isGiveUp = false) {
   if (!profile) return;
   const verb = isGiveUp ? "你放棄趕走吉古拉，牠" : "吉古拉沒趕走，";
+  const isAdmin = profile.role === "admin";
   const targets = [];
   if (Array.isArray(profile.sceneEdits?.added) && profile.sceneEdits.added.some((a) => a && !a.adminOnly)) {
     targets.push("prop");
@@ -821,7 +823,17 @@ function applyGodzillaFailurePenalty(isGiveUp = false) {
     targets.push("crop");
   }
   if (targets.length === 0) {
-    showToast(isGiveUp ? "🦖 你放棄趕走吉古拉，牠吼了一聲跑掉了！下次快打字趕跑牠採原料＋收稅！" : "🦖 吉古拉吼了一聲跑掉了！下次快打字趕跑牠採原料＋結算城鎮稅收！", 4500);
+    const toll = (!isAdmin && Number(profile.coins || 0) >= 20)
+      ? Math.min(80, Math.max(5, Math.floor(Number(profile.coins || 0) * 0.08)))
+      : 0;
+    if (toll > 0) {
+      profile.coins = Math.max(0, Math.floor(Number(profile.coins || 0)) - toll);
+      saveProfile(profile);
+      renderHud();
+      showToast(`🦖 ${verb}順手搶走了 ${toll} 🪙！下次記得快打字守護小鎮！`, 5000);
+    } else {
+      showToast(isGiveUp ? "🦖 你放棄趕走吉古拉，牠吼了一聲跑掉了！下次快打字趕跑牠採原料＋收稅！" : "🦖 吉古拉吼了一聲跑掉了！下次快打字趕跑牠採原料＋結算城鎮稅收！", 4500);
+    }
     return;
   }
   const pick = targets[Math.floor(Math.random() * targets.length)];
@@ -950,7 +962,7 @@ function startGodzillaMinigame() {
   godzillaChant = freshPool[Math.floor(Math.random() * freshPool.length)] || (godzillaChantLang === "en" ? "Go home monster" : "吉古拉快回家");
   godzillaMistakes = 0;
   const slowFactor = 1 + Math.max(0, Number(getActiveBuffs(profile).slowTimer || 0));
-  godzillaSecLeft = Math.round(45 * slowFactor);
+  godzillaSecLeft = Math.round(60 * slowFactor);
   const gzTarget = $("godzillaTarget");
   const gzGloss = $("godzillaGlossBox");
   if (godzillaChantLang === "en") {
@@ -3035,6 +3047,7 @@ async function mountTown(visitTown = null) {
         const nextSnap = getEnrichedDistrictSnapshot(profile, did, { readOnly: false });
         if (nextSnap) plaza?.refreshDistrict3DSnapshot?.(nextSnap);
         showToast(res.message || "✅ 建造完成！", 2600);
+        setTimeout(() => { maybeTriggerGrandFinale({ force: false }); }, 900);
       }
       return res;
     },
@@ -7113,6 +7126,150 @@ async function handleBagTypingSubmit(rawValue) {
   openBagModal("");
 }
 
+// 城鎮中心嵌入式分頁狀態（提升至模組層級，供 openWardrobeModal 與 bindEvents 共用，避免 ReferenceError）
+let activeTownEmbedKey = "";
+let townEmbedOriginalParent = null;
+let townEmbedOriginalCard = null;
+
+function syncSidebarActive(key) {
+  const active = key || "info";
+  document.querySelectorAll("#townCenterQuickBar [data-tc-embed]").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.tcEmbed === active);
+  });
+}
+
+function clearTownEmbed() {
+  if (townEmbedOriginalCard && townEmbedOriginalParent) {
+    townEmbedOriginalCard.classList.remove("tt-tp-embed-card");
+    townEmbedOriginalParent.appendChild(townEmbedOriginalCard);
+    townEmbedOriginalParent.classList.add("hidden");
+  }
+  townEmbedOriginalCard = null;
+  townEmbedOriginalParent = null;
+  if (activeTownEmbedKey === "wardrobe") {
+    const ov = document.getElementById("paperDollWardrobeOverlay");
+    if (ov) {
+      activeTownEmbedKey = "";
+      ov._closeWardrobe?.();
+    }
+  }
+  const wasEmbed = Boolean(activeTownEmbedKey);
+  activeTownEmbedKey = "";
+  const host = $("townCenterEmbedHost");
+  const tabPane = $("townCenterTabPane");
+  if (host) {
+    host.innerHTML = "";
+    host.classList.remove("is-wardrobe");
+    host.classList.add("hidden");
+  }
+  const sumEl = $("townPlannerSummary");
+  sumEl?.classList.remove("hidden");
+  tabPane?.classList.remove("hidden");
+  syncSidebarActive("");
+  if (wasEmbed && isTownPlannerOpen()) showTownInfoView();
+}
+
+function syncEmbedHeader(key) {
+  const titleEl = $("townPlannerTitle");
+  const sumEl = $("townPlannerSummary");
+  const titles = {
+    quests: "📜 小鎮任務",
+    bag: "🎒 我的背包",
+    wardrobe: "🎨 我的衣櫥",
+  };
+  if (titleEl && titles[key]) {
+    titleEl.innerHTML = `<span class="tt-tp-title-inner">${titles[key]}</span>`;
+  }
+  if (!sumEl) return;
+  if (key === "wardrobe" && profile) {
+    const owned = Array.isArray(profile.ownedWardrobe) ? profile.ownedWardrobe.length : 0;
+    sumEl.classList.remove("hidden");
+    sumEl.innerHTML = `
+      <span class="tt-tp-hpill">🪙 <b>${Math.floor(Number(profile.coins || 0)).toLocaleString()}</b></span>
+      <span class="tt-tp-hpill">⭐ <b>${Math.floor(Number(profile.xp || 0)).toLocaleString()} XP</b></span>
+      <span class="tt-tp-hpill">👗 <b>${owned} 件</b></span>
+    `;
+  } else {
+    sumEl.innerHTML = "";
+    sumEl.classList.add("hidden");
+  }
+}
+
+function getGrandFinaleSummary(p) {
+  const te = ensureTownEngineDefaults(p);
+  const bizTypes = Object.keys(BUILDING_RENT_MAP || {});
+  const ownedBiz = new Set(
+    (Array.isArray(p?.sceneEdits?.added) ? p.sceneEdits.added : [])
+      .map((a) => a?.type)
+      .filter((t) => t && BUILDING_RENT_MAP[t])
+  );
+  const mainDone = bizTypes.length > 0 && bizTypes.every((t) => ownedBiz.has(t));
+  const distProg = computeDistrictFinaleProgress(p);
+  const wbCats = window.PAPERCRAFT_WARDROBE ? Object.values(window.PAPERCRAFT_WARDROBE) : [];
+  const wbAllIds = new Set();
+  let wbOwned = 0;
+  const ownedSet = new Set(Array.isArray(p?.ownedWardrobe) ? p.ownedWardrobe : []);
+  wbCats.forEach((list) => {
+    (Array.isArray(list) ? list : []).forEach((it) => {
+      if (!it?.id || wbAllIds.has(it.id)) return;
+      wbAllIds.add(it.id);
+      if ((Number(it.price) || 0) <= 0 || ownedSet.has(it.id)) wbOwned += 1;
+    });
+  });
+  const wbTotal = wbAllIds.size;
+  const wbDone = wbTotal > 0 && wbOwned >= wbTotal;
+  const isComplete = mainDone && distProg.allDone && wbDone;
+  return {
+    isComplete,
+    played: Boolean(te?.grandFinalePlayedAt),
+    unlocked: Boolean(te?.grandFinaleUnlockedAt || isComplete),
+    mainHave: ownedBiz.size,
+    mainTotal: bizTypes.length,
+    mainDone,
+    wardrobeHave: wbOwned,
+    wardrobeTotal: wbTotal,
+    wardrobeDone: wbDone,
+    districtsDone: distProg.allDone,
+    districts: distProg.list,
+  };
+}
+
+function maybeTriggerGrandFinale({ force = false } = {}) {
+  if (!profile || !plaza || visitingPlayer || previewFullTownOn) return false;
+  const te = ensureTownEngineDefaults(profile);
+  if (!te) return false;
+  const sum = getGrandFinaleSummary(profile);
+  if (!force && !sum.isComplete) return false;
+  if (!force && te.grandFinalePlayedAt) return false;
+  if (sum.isComplete && !te.grandFinaleUnlockedAt) {
+    te.grandFinaleUnlockedAt = Date.now();
+    syncUnlockedTitles(profile);
+  }
+  if (!force) te.grandFinalePlayedAt = Date.now();
+  saveProfile(profile).catch(() => {});
+  if (panelOpen) closeTypingPanel();
+  if (isTownPlannerOpen()) closeTownPlannerModal();
+  if (active3DWorldView !== "plaza") {
+    sync3DSignpostsAndView({ switchTo: "plaza", silent: true });
+  }
+  const npcs = TOWN_LANDMARKS.map((lm) => ({
+    key: lm.key,
+    name: lm.npcNameZh || lm.nameZh,
+    sheet: lm.portrait?.sheet || "",
+  }));
+  const started = plaza.triggerGrandFinale?.({
+    npcs,
+    playerTitle: `${profile.displayName || "小鎮勇者"}・全制霸傳奇總領主`,
+    subtitle: sum.isComplete
+      ? `🎉 恭喜全制霸！主鎮 ${sum.mainHave}/${sum.mainTotal}・三鎮滿貫・衣櫥 ${sum.wardrobeHave}/${sum.wardrobeTotal}！`
+      : "🎉 破關慶典特別演出！全鎮居民、NPC 與怪獸齊聚廣場慶祝！",
+  });
+  if (started) {
+    showToast("🎊 觸發「全鎮大滿貫・群星破關慶典」！所有角色與怪獸集合啦！", 4800);
+  }
+  return Boolean(started);
+}
+
 function openWardrobeModal({ hostEl = null, onClose = null } = {}) {
   if (typeof window.openPaperDollWardrobe !== "function") {
     showToast("衣櫥系統尚未載入");
@@ -7151,8 +7308,9 @@ function openWardrobeModal({ hostEl = null, onClose = null } = {}) {
     onSave: (cfg) => {
       profile.paperDoll = cfg;
       saveProfile(profile);
-      if (plaza && plaza.myIndex >= 0) plaza.updateDollAppearance?.(plaza.myIndex, cfg);
+      if (plaza && plaza.myIndex >= 0) plaza.updateDollAppearance?.(plaza.myIndex, cfg, profile.ownedWardrobe);
       showToast("👔 紙娃娃穿搭已儲存！");
+      setTimeout(() => { maybeTriggerGrandFinale({ force: false }); }, 650);
     },
   });
 }
@@ -8493,6 +8651,7 @@ async function enterTownWithProfile(p) {
     await Promise.race([benchPromise, new Promise((r) => setTimeout(r, 900))]);
   }
   await Promise.all([mountTown(null), gradeBanksPromise]);
+  setTimeout(() => { maybeTriggerGrandFinale({ force: false }); }, 2200);
 
   stopLoadingTrickle();
   setLoadingProgress(96);
@@ -9634,74 +9793,6 @@ function bindEvents() {
     $("btnPlayerMenu")?.click();
   });
 
-  let activeTownEmbedKey = "";
-  let townEmbedOriginalParent = null;
-  let townEmbedOriginalCard = null;
-
-  const syncSidebarActive = (key) => {
-    const active = key || "info";
-    document.querySelectorAll("#townCenterQuickBar [data-tc-embed]").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.tcEmbed === active);
-    });
-  };
-
-  const clearTownEmbed = () => {
-    if (townEmbedOriginalCard && townEmbedOriginalParent) {
-      townEmbedOriginalCard.classList.remove("tt-tp-embed-card");
-      townEmbedOriginalParent.appendChild(townEmbedOriginalCard);
-      townEmbedOriginalParent.classList.add("hidden");
-    }
-    townEmbedOriginalCard = null;
-    townEmbedOriginalParent = null;
-    if (activeTownEmbedKey === "wardrobe") {
-      const ov = document.getElementById("paperDollWardrobeOverlay");
-      if (ov) {
-        activeTownEmbedKey = "";
-        ov._closeWardrobe?.();
-      }
-    }
-    const wasEmbed = Boolean(activeTownEmbedKey);
-    activeTownEmbedKey = "";
-    const host = $("townCenterEmbedHost");
-    const tabPane = $("townCenterTabPane");
-    if (host) {
-      host.innerHTML = "";
-      host.classList.remove("is-wardrobe");
-      host.classList.add("hidden");
-    }
-    const sumEl = $("townPlannerSummary");
-    sumEl?.classList.remove("hidden");
-    tabPane?.classList.remove("hidden");
-    syncSidebarActive("");
-    if (wasEmbed && isTownPlannerOpen()) showTownInfoView();
-  };
-
-  const syncEmbedHeader = (key) => {
-    const titleEl = $("townPlannerTitle");
-    const sumEl = $("townPlannerSummary");
-    const titles = {
-      quests: "📜 小鎮任務",
-      bag: "🎒 我的背包",
-      wardrobe: "🎨 我的衣櫥",
-    };
-    if (titleEl && titles[key]) {
-      titleEl.innerHTML = `<span class="tt-tp-title-inner">${titles[key]}</span>`;
-    }
-    if (!sumEl) return;
-    if (key === "wardrobe" && profile) {
-      const owned = Array.isArray(profile.ownedWardrobe) ? profile.ownedWardrobe.length : 0;
-      sumEl.classList.remove("hidden");
-      sumEl.innerHTML = `
-        <span class="tt-tp-hpill">🪙 <b>${Math.floor(Number(profile.coins || 0)).toLocaleString()}</b></span>
-        <span class="tt-tp-hpill">⭐ <b>${Math.floor(Number(profile.xp || 0)).toLocaleString()} XP</b></span>
-        <span class="tt-tp-hpill">👗 <b>${owned} 件</b></span>
-      `;
-    } else {
-      sumEl.innerHTML = "";
-      sumEl.classList.add("hidden");
-    }
-  };
-
   const openTownEmbed = (key) => {
     const host = $("townCenterEmbedHost");
     const tabPane = $("townCenterTabPane");
@@ -9864,6 +9955,8 @@ function bindEvents() {
       applySeasonalAtmosphere(false);
       if (panelOpen && activeLandmark) refreshHarvestBannerForTurn(activeLandmark.key);
     },
+    getGrandFinaleSummary: () => getGrandFinaleSummary(profile),
+    replayGrandFinale: () => maybeTriggerGrandFinale({ force: true }),
     onTaxCyclePity: () => {
       if (!profile || visitingPlayer || previewFullTownOn || panelOpen) return;
       if (!$("godzillaModal")?.classList.contains("hidden") || !($("riverRescueModal")?.classList.contains("hidden") ?? true)) return;
@@ -11054,7 +11147,7 @@ async function init() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  const APP_VERSION = "v424";
+  const APP_VERSION = "v426";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")

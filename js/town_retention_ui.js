@@ -792,6 +792,11 @@ export function renderCodexTab(p, te, district) {
     `;
   }
 
+  const finale = _ctxRef?.getGrandFinaleSummary?.() || null;
+  const canReplayFinale = Boolean(finale?.unlocked || p?.role === "admin");
+  const finaleBtnHtml = canReplayFinale
+    ? `<button type="button" class="tt-pill tt-btn tt-btn-sm tt-btn-primary" data-tp-replay-finale title="在廣場播放全角色與怪獸齊聚的破關慶典！">🎉 破關慶典</button>`
+    : "";
   return `
     <div class="tt-codex-page">
       <div class="tt-codex-hero is-compact">
@@ -803,6 +808,7 @@ export function renderCodexTab(p, te, district) {
           </div>
           <div class="tt-codex-bar"><div class="tt-codex-fill" style="width:${stats.pct}%;"></div></div>
         </div>
+        ${finaleBtnHtml}
         <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-open-wardrobe>👔 紙娃娃衣櫥</button>
       </div>
 
@@ -1380,6 +1386,12 @@ export async function handleRetentionClick(e, p) {
   // 紙娃娃自由衣櫥直達（純表達零測驗）
   if (e.target.closest("[data-tp-open-wardrobe]")) {
     _ctxRef?.openWardrobe?.();
+    return true;
+  }
+
+  // 重播破關大滿貫慶典劇場
+  if (e.target.closest("[data-tp-replay-finale]")) {
+    _ctxRef?.replayGrandFinale?.();
     return true;
   }
 

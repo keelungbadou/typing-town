@@ -1,6 +1,6 @@
 // 管理員三大知識分鎮「全格滿建且 100% 符合規則」示範配置（已通過 rule_evaluator.js 實測驗證）
 // 僅在管理員尚未套用 adminFullShowcaseV1 時一次性寫入，不覆蓋後續手動編輯。
-export const ADMIN_FULL_SHOWCASE_VERSION = 1;
+export const ADMIN_FULL_SHOWCASE_VERSION = 2;
 
 export const ADMIN_FULL_DISTRICT_PLACED = {
   "science_ecosystem_v1": {
@@ -105,7 +105,15 @@ export const ADMIN_FULL_DISTRICT_PLACED = {
       "level": 5
     },
     "3,2": {
-      "buildingId": "bld_wetland_park",
+      "buildingId": "bld_meadow",
+      "level": 5
+    },
+    "2,2": {
+      "buildingId": "bld_pasture",
+      "level": 5
+    },
+    "4,5": {
+      "buildingId": "bld_spring_well",
       "level": 5
     },
     "4,2": {
@@ -343,7 +351,7 @@ export const ADMIN_FULL_DISTRICT_PLACED = {
       "level": 5
     },
     "5,3": {
-      "buildingId": "bld_lighthouse_post",
+      "buildingId": "bld_word_subject",
       "level": 5
     },
     "5,4": {
@@ -513,7 +521,7 @@ export const ADMIN_FULL_DISTRICT_PLACED = {
       "level": 5
     },
     "3,1": {
-      "buildingId": "bld_pipe_quarter",
+      "buildingId": "bld_budget_mint",
       "level": 5
     },
     "2,1": {
