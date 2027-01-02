@@ -34,6 +34,10 @@ export default async function handler(req, res) {
 
   const sess = getSession(req);
   if (!sess) {
+    if (req.method === "GET") {
+      res.setHeader("Cache-Control", "private, no-store");
+      return res.status(200).json({ ok: true, inbox: [], unreadCount: 0, authenticated: false });
+    }
     return res.status(401).json({ ok: false, error: "尚未登入" });
   }
 

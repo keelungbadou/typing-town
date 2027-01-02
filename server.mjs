@@ -82,6 +82,7 @@ function makeResShim(res) {
   return {
     status(code) { res.statusCode = code; return this; },
     json(obj) { res.setHeader("Content-Type", "application/json; charset=utf-8"); res.end(JSON.stringify(obj)); },
+    getHeader(k) { return res.getHeader(k); },
     setHeader(k, v) { res.setHeader(k, v); },
     end(x) { res.end(x); },
   };

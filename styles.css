@@ -13998,3 +13998,1363 @@ body.is-kbd-open .tt-typing-panel-scroll {
     padding: 6px 8px !important;
   }
 }
+
+/* =========================================================================
+   Mobile Landscape-Only Complete Layout Overhaul (v435)
+   Strictly scoped to (orientation: landscape) and (max-height: 540px) and (max-width: 980px)
+   Desktop (>=720px H or >980px W) & Mobile Portrait (orientation: portrait) are 100% untouched!
+   ========================================================================= */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 980px) {
+  /* --- Global Compact Corner Close & Modal Framing --- */
+  .tt-corner-close {
+    top: -9px !important;
+    right: -9px !important;
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+    font-size: 0.88rem !important;
+    border-width: 2px !important;
+  }
+  .tt-corner-close.is-sm {
+    top: -8px !important;
+    right: -8px !important;
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    min-height: 26px !important;
+    font-size: 0.78rem !important;
+  }
+  .tt-modal-backdrop {
+    padding: max(11px, calc(env(safe-area-inset-top, 0px) + 8px))
+      max(12px, calc(env(safe-area-inset-right, 0px) + 9px))
+      max(8px, calc(env(safe-area-inset-bottom, 0px) + 6px))
+      max(10px, calc(env(safe-area-inset-left, 0px) + 8px)) !important;
+  }
+
+  /* --- P0-2: Slim Top HUD + Flush Top Alignment + Zero Collisions --- */
+  .tt-hud {
+    top: max(6px, env(safe-area-inset-top, 0px)) !important;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
+    right: max(8px, env(safe-area-inset-right, 0px)) !important;
+    align-items: flex-start !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+  }
+  .tt-hud-left-group {
+    margin-top: 0 !important;
+    flex-wrap: nowrap !important;
+    gap: 0 !important;
+  }
+  .tt-hud-left-group .tt-lb-trigger,
+  .tt-hud-left-group .tt-tp-hud-btn,
+  .tt-hud-left-group .tt-scenic-btn,
+  .tt-hud-left-group .tt-summon-btn {
+    padding: 5px 8px !important;
+    font-size: 0.74rem !important;
+    min-height: 30px !important;
+    line-height: 1.15 !important;
+  }
+  .tt-hud-left-group .tt-lb-trigger { padding-left: 11px !important; }
+  .tt-hud-left-group .tt-scenic-btn:last-child,
+  .tt-hud-left-group .tt-scenic-btn:has(+ .tt-summon-btn.hidden),
+  .tt-hud-left-group .tt-summon-btn { padding-right: 11px !important; }
+  body.zhuyin-on .tt-hud-left-group .tt-lb-trigger,
+  body.zhuyin-on .tt-hud-left-group .tt-tp-hud-btn,
+  body.zhuyin-on .tt-hud-left-group .tt-scenic-btn,
+  body.zhuyin-on .tt-hud-left-group .tt-summon-btn {
+    padding: 4px 7px !important;
+    font-size: 0.72rem !important;
+  }
+  .tt-player-card {
+    min-width: 0 !important;
+    width: auto !important;
+    max-width: min(344px, 48vw) !important;
+    border-radius: 14px !important;
+  }
+  .tt-player-top-row {
+    padding-right: 6px !important;
+    gap: 4px !important;
+  }
+  .tt-player-card .tt-player-pill {
+    padding: 4px 4px 3px 6px !important;
+    gap: 6px !important;
+  }
+  .tt-player-card .tt-rank-ico {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 0.95rem !important;
+  }
+  .tt-player-card .tt-player-meta {
+    gap: 1px !important;
+  }
+  .tt-player-card #hudName {
+    font-size: 0.78rem !important;
+    max-width: 116px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tt-player-card #hudLevel {
+    font-size: 0.64rem !important;
+    padding: 1px 5px !important;
+  }
+  #hudLevel .tt-hud-level-title {
+    display: none !important;
+  }
+  .tt-player-card .tt-player-sub {
+    font-size: 0.68rem !important;
+    gap: 4px !important;
+    line-height: 1.15 !important;
+  }
+  .tt-player-top-btns {
+    gap: 4px !important;
+  }
+  .tt-hud-buff-btn,
+  .tt-hud-time-btn,
+  .tt-player-card .tt-menu-caret {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 0.82rem !important;
+  }
+  .tt-player-town-row {
+    padding: 3px 6px 4px !important;
+    margin-top: 0 !important;
+    border-top-width: 1px !important;
+    border-radius: 0 0 14px 14px !important;
+  }
+  .tt-town-seg-bar .tt-seg-btn,
+  .tt-town-seg-bar #btnOpenTownPlanner {
+    padding: 4px 6px !important;
+    font-size: 0.71rem !important;
+    gap: 2px !important;
+    min-height: 24px !important;
+  }
+
+  /* Night Lamp Banner & Toast — Zero Collision */
+  .tt-night-banner {
+    top: max(96px, calc(env(safe-area-inset-top, 0px) + 92px)) !important;
+    width: min(560px, calc(100vw - 144px)) !important;
+    padding: 6px 24px 6px 10px !important;
+    gap: 4px 8px !important;
+    border-radius: 12px !important;
+  }
+  .tt-night-banner-text {
+    font-size: 0.75rem !important;
+    line-height: 1.32 !important;
+    flex: 1 1 200px !important;
+  }
+  .tt-night-btn {
+    padding: 3px 8px !important;
+    font-size: 0.72rem !important;
+    min-height: 26px !important;
+  }
+  .tt-night-ufo-pill {
+    top: max(78px, calc(env(safe-area-inset-top, 0px) + 74px)) !important;
+    padding: 4px 10px !important;
+    font-size: 0.74rem !important;
+  }
+  .tt-toast {
+    top: auto !important;
+    bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) + 8px)) !important;
+    max-width: min(460px, calc(100vw - 220px)) !important;
+    padding: 6px 14px !important;
+    font-size: 0.80rem !important;
+    border-radius: 12px !important;
+  }
+  body.is-kbd-open .tt-toast,
+  body:has(.plaza-stage.is-editing) .tt-toast {
+    top: max(8px, env(safe-area-inset-top, 0px)) !important;
+    bottom: auto !important;
+  }
+
+  /* --- P2: Compact Edge Switchers, Joystick & Action Button --- */
+  .tt-town-edge-btn {
+    top: 52% !important;
+    padding: 6px 7px !important;
+    gap: 3px !important;
+  }
+  .tt-town-edge-btn.is-left {
+    padding-right: 9px !important;
+    border-radius: 0 13px 13px 0 !important;
+  }
+  .tt-town-edge-btn.is-right {
+    padding-left: 9px !important;
+    border-radius: 13px 0 0 13px !important;
+  }
+  .tt-edge-arrow { font-size: 1.1rem !important; }
+  .tt-edge-ico { font-size: 0.96rem !important; }
+  .tt-edge-lbl { font-size: 0.74rem !important; }
+  .tt-joystick {
+    width: 86px !important;
+    height: 86px !important;
+    left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)) !important;
+    bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) + 6px)) !important;
+  }
+  .tt-joystick-ring { inset: 15px !important; }
+  .tt-joystick-thumb { width: 36px !important; height: 36px !important; }
+  .tt-touch-action-btn {
+    min-width: 68px !important;
+    height: 68px !important;
+    right: max(14px, calc(env(safe-area-inset-right, 0px) + 8px)) !important;
+    bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px)) !important;
+  }
+
+  /* --- P1-8: Leaderboard Drawer & Player Menu Popover Clamping --- */
+  body:has(#leaderboardListDrawer:not(.hidden)) #touchControls,
+  body:has(#leaderboardListDrawer:not(.hidden)) #nightLampBanner,
+  body:has(#leaderboardListDrawer:not(.hidden)) #btnNightUfoPill,
+  body:has(#leaderboardListDrawer:not(.hidden)) .tt-town-edge-btn,
+  body:has(.tt-player-popover:not(.hidden)) #nightLampBanner,
+  body:has(.tt-player-popover:not(.hidden)) #btnNightUfoPill {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
+  }
+  .tt-hud .tt-lb-top-left .lb-list-drawer,
+  .tt-hud .tt-lb-top-left .lb-list-drawer.tt-has-corner-close {
+    position: fixed !important;
+    top: max(44px, calc(env(safe-area-inset-top, 0px) + 40px)) !important;
+    left: max(10px, env(safe-area-inset-left, 0px)) !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: min(420px, calc(100vw - 28px)) !important;
+    max-height: calc(100dvh - 54px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 120 !important;
+  }
+  .lb-drawer-head {
+    padding: 7px 26px 7px 12px !important;
+    font-size: 0.80rem !important;
+  }
+  .lb-drawer-row {
+    padding: 6px 9px !important;
+    font-size: 0.80rem !important;
+  }
+  #playerMenuAnchor > .tt-player-popover,
+  body.zhuyin-on #playerMenuAnchor > .tt-player-popover {
+    position: absolute !important;
+    top: calc(100% + 6px) !important;
+    right: 0 !important;
+    left: auto !important;
+    width: min(356px, calc(100vw - 20px)) !important;
+    max-height: calc(100dvh - 82px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
+    padding: 8px 10px !important;
+    z-index: 130 !important;
+  }
+  .tt-player-popover .tt-pop-section .tt-pop-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+  .tt-player-popover .tt-pop-item {
+    padding: 6px 5px !important;
+    font-size: 0.76rem !important;
+    min-height: 32px !important;
+  }
+  .tt-player-popover .tt-pop-foot {
+    margin-top: 6px !important;
+    padding-top: 6px !important;
+  }
+
+  /* --- P0-8: 3D Editor / Build Dock (Hide HUD & Touch Controls at ALL Landscape Widths) --- */
+  body:has(.plaza-stage.is-editing) #topHud,
+  body:has(.plaza-stage.is-editing) #touchControls,
+  body:has(.plaza-stage.is-editing) #nightLampBanner,
+  body:has(.plaza-stage.is-editing) #btnNightUfoPill,
+  body:has(.plaza-stage.is-editing) .tt-town-edge-btn {
+    display: none !important;
+  }
+  .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.tt-has-corner-close {
+    top: auto !important;
+    bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
+    width: min(780px, calc(100vw - 26px)) !important;
+    max-height: 44dvh !important;
+    border-radius: 14px !important;
+    padding: 0 !important;
+  }
+  .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-inner {
+    padding: 6px 10px !important;
+    gap: 5px !important;
+    max-height: 44dvh !important;
+    overflow-y: auto !important;
+  }
+  .tt-plaza-fullscreen .plaza-editor-sel {
+    padding-right: 24px !important;
+    gap: 6px !important;
+  }
+  .tt-plaza-fullscreen #plazaEditorSelText {
+    font-size: 0.78rem !important;
+    line-height: 1.25 !important;
+  }
+  #plazaEditorDock .plaza-ed-btn,
+  #plazaEditorDock .plaza-ed-mini-link {
+    padding: 4px 8px !important;
+    font-size: 0.74rem !important;
+    min-height: 28px !important;
+  }
+  #plazaEditorDock .plaza-ed-tab {
+    padding: 4px 9px !important;
+    font-size: 0.74rem !important;
+    min-height: 26px !important;
+  }
+  #plazaEditorDock .plaza-ed-add-btn,
+  #plazaEditorDock .plaza-ed-add-btn.plaza-ed-uni-card {
+    flex: 0 0 82px !important;
+    width: 82px !important;
+    min-width: 82px !important;
+    min-height: 60px !important;
+    padding: 5px 4px !important;
+    gap: 2px !important;
+  }
+  #plazaEditorDock .plaza-ed-ico { font-size: 1.22rem !important; }
+  #plazaEditorDock .plaza-ed-sprite { width: 26px !important; height: 26px !important; }
+  #plazaEditorDock .plaza-ed-name { font-size: 0.72rem !important; }
+  #plazaEditorDock .plaza-ed-price { font-size: 0.68rem !important; }
+
+  /* --- P1-1: Auth Screen 2-Column Landscape Split Hero (Zero Y-Scroll All 3 Tabs) --- */
+  .tt-auth-card.tt-auth-hero {
+    display: grid !important;
+    grid-template-columns: 204px minmax(0, 1fr) !important;
+    width: min(620px, calc(100vw - 24px)) !important;
+    max-height: calc(100dvh - 16px) !important;
+    border-radius: 20px !important;
+    overflow: hidden !important;
+  }
+  .tt-auth-banner {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 14px 12px !important;
+    border-bottom: 0 !important;
+    border-right: 3px solid #d4a654 !important;
+  }
+  .tt-auth-emblem {
+    width: 56px !important;
+    height: 56px !important;
+    font-size: 2rem !important;
+    margin-bottom: 8px !important;
+    border-radius: 16px !important;
+  }
+  .tt-auth-title {
+    font-size: 1.16rem !important;
+    line-height: 1.3 !important;
+    text-wrap: balance;
+  }
+  .tt-auth-body {
+    padding: 12px 16px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    overflow-y: auto !important;
+  }
+  .tt-auth-hero .tt-auth-tabs { margin-bottom: 8px !important; }
+  .tt-form { gap: 7px !important; }
+  .tt-form input,
+  .tt-guest-box input {
+    padding: 7px 11px !important;
+    font-size: 0.90rem !important;
+  }
+  .tt-auth-hero .tt-btn-primary.tt-btn-full {
+    padding: 9px 14px !important;
+    font-size: 0.90rem !important;
+  }
+
+  /* --- P1-2: What's New Modal 2-Column Compact Sheet --- */
+  .tt-wn-card {
+    width: min(680px, calc(100vw - 28px)) !important;
+    max-height: calc(100dvh - 20px) !important;
+  }
+  .tt-wn-card > .tt-modal-scroll {
+    padding: 10px 14px !important;
+  }
+  .tt-wn-card .tt-modal-head h2 { font-size: 1.02rem !important; }
+  .tt-wn-lead { margin: 0 0 6px !important; font-size: 0.78rem !important; }
+  .tt-wn-list {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px 14px !important;
+    margin: 0 0 8px !important;
+    padding-left: 16px !important;
+    font-size: 0.74rem !important;
+    line-height: 1.36 !important;
+  }
+  .tt-wn-list > li:first-child { grid-column: 1 / -1; }
+  .tt-wn-foot { padding-top: 7px !important; gap: 6px !important; }
+  .tt-wn-btns button { padding: 5px 12px !important; font-size: 0.78rem !important; }
+
+  /* --- P0-3: Town Center Shell, Zero-Overflow Left Rail & Hairline Summary Bar --- */
+  #townPlannerModal {
+    padding: max(10px, calc(env(safe-area-inset-top, 0px) + 8px))
+      max(12px, calc(env(safe-area-inset-right, 0px) + 9px))
+      max(8px, calc(env(safe-area-inset-bottom, 0px) + 6px))
+      max(10px, calc(env(safe-area-inset-left, 0px) + 8px)) !important;
+  }
+  #townPlannerModal .tt-tp-modal-card.tt-has-corner-close {
+    flex-direction: row !important;
+    height: calc(100dvh - 18px) !important;
+    max-height: calc(100dvh - 18px) !important;
+    border-radius: 16px !important;
+  }
+  #townPlannerModal .tt-tp-modal-card.tt-has-corner-close #townCenterQuickBar.tt-tc-quick-bar {
+    flex: 0 0 106px !important;
+    flex-direction: column !important;
+    width: 106px !important;
+    padding: 6px 6px !important;
+    gap: 3px !important;
+    border-right: 1.5px solid rgba(154, 128, 96, 0.24) !important;
+    border-bottom: 0 !important;
+    border-radius: 16px 0 0 16px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+  #townPlannerModal .tt-tc-rail-lbl { display: none !important; }
+  #townPlannerModal .tt-tc-rail-sep { display: block !important; margin: 2px 2px !important; }
+  #townPlannerModal .tt-tp-modal-card.tt-has-corner-close #townCenterQuickBar .tt-tc-quick-btn {
+    width: 100% !important;
+    justify-content: flex-start !important;
+    padding: 5px 7px !important;
+    font-size: 0.76rem !important;
+    min-height: 30px !important;
+    border-radius: 9px !important;
+    gap: 4px !important;
+  }
+  #townPlannerModal .tt-tp-modal-card.tt-has-corner-close .tt-tp-right {
+    padding: 6px 10px 6px !important;
+    border-radius: 0 16px 16px 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
+    overflow: hidden !important;
+  }
+  #townPlannerModal .tt-tp-modal-card.tt-has-corner-close .tt-tp-modal-head {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 0 24px 5px 0 !important;
+    margin-bottom: 5px !important;
+    border-bottom-width: 1px !important;
+  }
+  #townPlannerTitle {
+    order: 0 !important;
+    flex: 0 0 auto !important;
+    font-size: 1.00rem !important;
+  }
+  #townPlannerTitle .tt-tp-title-ico {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  .tt-tp-head-actions { order: 0 !important; }
+  #townPlannerFeedback:empty {
+    display: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  #townPlannerBody {
+    padding: 2px 3px 2px 0 !important;
+  }
+  #townPlannerSummary.tt-tp-summary {
+    order: 0 !important;
+    display: inline-flex !important;
+    flex: 0 1 auto !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    margin: 0 auto 0 0 !important;
+    border-radius: 9px !important;
+    border: 1px solid rgba(154, 128, 96, 0.28) !important;
+    background: rgba(246, 241, 230, 0.92) !important;
+    overflow: hidden !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+  #townPlannerSummary.tt-tp-summary .tt-tp-hpill {
+    flex: 0 0 auto !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    display: inline-flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 2px !important;
+    padding: 3px 7px !important;
+    font-size: 0.72rem !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+  }
+  #townPlannerSummary.tt-tp-summary .tt-tp-hpill small {
+    display: inline !important;
+    width: auto !important;
+    font-size: 0.65rem !important;
+    white-space: nowrap !important;
+  }
+  #townPlannerSummary.tt-tp-summary .tt-tp-hpill + .tt-tp-hpill {
+    border-left: 1px solid rgba(154, 128, 96, 0.26) !important;
+  }
+  #townPlannerSummary.tt-tp-summary .tt-tp-hpill.is-boost {
+    background: rgba(253, 238, 214, 0.72) !important;
+  }
+  #townPlannerSummary.tt-tp-summary .tt-tp-hpill.is-warn {
+    background: rgba(255, 236, 231, 0.78) !important;
+  }
+
+  /* --- P0-4: Plaza Overview — Integrated Hairline Sheet (Zero Y-Scroll) --- */
+  .tt-plaza-overview {
+    display: flex !important;
+    flex-direction: column !important;
+    border-radius: 11px;
+    background: rgba(255, 253, 248, 0.96);
+    border: 1px solid rgba(154, 128, 96, 0.26);
+    overflow: hidden;
+  }
+  .tt-plaza-overview .tt-ov-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    margin: 0 !important;
+  }
+  .tt-plaza-overview .tt-ov-card {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 7px 10px !important;
+    box-shadow: none !important;
+    border-bottom: 1px solid rgba(154, 128, 96, 0.22) !important;
+  }
+  .tt-plaza-overview .tt-ov-card-head {
+    margin-bottom: 5px !important;
+    align-items: center !important;
+  }
+  .tt-plaza-overview .tt-ov-card-head strong { font-size: 0.82rem !important; }
+  .tt-plaza-overview .tt-ov-card-head .tt-btn-sm {
+    padding: 2px 10px !important;
+    font-size: 0.74rem !important;
+    min-height: 26px !important;
+  }
+  .tt-plaza-overview .tt-ov-prod-list {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+  .tt-plaza-overview .tt-ov-empty {
+    grid-column: 1 / -1;
+    padding: 7px 8px !important;
+    font-size: 0.76rem !important;
+  }
+  .tt-plaza-overview .tt-ov-prod-row {
+    padding: 5px 7px !important;
+    gap: 4px !important;
+    border-radius: 8px !important;
+    flex-wrap: nowrap !important;
+  }
+  .tt-plaza-overview .tt-plaza-plots-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+  .tt-plaza-overview .tt-plaza-plot-card {
+    padding: 6px 4px !important;
+    gap: 2px !important;
+    border-radius: 9px !important;
+  }
+  .tt-plaza-overview .tt-pp-ico { font-size: 1.05rem !important; line-height: 1.05 !important; }
+  .tt-plaza-overview .tt-plaza-plot-card strong { font-size: 0.70rem !important; }
+  .tt-plaza-overview .tt-plaza-plot-card small { font-size: 0.62rem !important; }
+  .tt-plaza-overview .tt-pp-bar { height: 3px !important; }
+  .tt-plaza-overview .tt-plaza-stats-strip {
+    border-bottom: 0 !important;
+    padding: 6px 10px !important;
+    background: rgba(246, 241, 230, 0.55) !important;
+    font-size: 0.74rem !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-around !important;
+    gap: 4px 12px !important;
+  }
+
+  /* --- P1-3: Tech Tree — Unified Top Panel + Zero Horizontal Scroll --- */
+  .tt-tgraph-top-panel {
+    display: flex !important;
+    flex-direction: column !important;
+    margin: 0 0 6px !important;
+    border-radius: 10px;
+    background: rgba(255, 253, 248, 0.96);
+    border: 1.2px solid rgba(47, 107, 83, 0.30);
+    overflow: hidden;
+  }
+  .tt-tgraph-top-panel .tt-tgraph-legend {
+    margin: 0 !important;
+    padding: 4px 8px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: rgba(246, 241, 230, 0.62) !important;
+    border-bottom: 1px solid rgba(154, 128, 96, 0.22) !important;
+    font-size: 0.70rem !important;
+    gap: 4px 10px !important;
+  }
+  .tt-tgraph-top-panel .tt-tp-typebar {
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  #townPlannerBody .tt-tp-typebar {
+    margin: 0 !important;
+    padding: 4px 8px !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    border-radius: 9px;
+  }
+  #townPlannerBody .tt-tp-typebar-ico {
+    font-size: 0.74rem !important;
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+  }
+  #townPlannerBody .tt-tp-typebar-input {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    width: auto !important;
+    height: 28px !important;
+    padding: 0 8px !important;
+    font-size: 0.78rem !important;
+  }
+  #townPlannerBody .tt-tp-typebar > button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: 28px !important;
+    padding: 0 10px !important;
+    font-size: 0.76rem !important;
+    white-space: nowrap !important;
+  }
+  .tt-tgraph-wrap {
+    padding: 4px 6px 4px 2px !important;
+    overflow-x: hidden !important;
+  }
+  .tt-tgraph-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr) !important;
+    gap: 16px !important;
+    min-width: 0 !important;
+  }
+  .tt-tgraph-col { gap: 5px !important; }
+  .tt-tgraph-col-head { padding: 3px 6px !important; font-size: 0.72rem !important; }
+  .tt-tgraph-node { padding: 4px 6px 4px 5px !important; gap: 5px !important; border-radius: 9px !important; }
+  .tt-tgraph-ico { width: 24px !important; height: 24px !important; flex-basis: 24px !important; }
+  .tt-tgraph-node.is-tier3 .tt-tgraph-ico { width: 28px !important; height: 28px !important; flex-basis: 28px !important; }
+  .tt-tgraph-name { font-size: 0.74rem !important; }
+  .tt-tgraph-q { width: 20px !important; height: 20px !important; font-size: 0.68rem !important; }
+
+  /* --- P0-7: World Map — 2-Col Strips + Full Illustrated Map Visible --- */
+  #townPlannerBody:has(.tt-wm-atlas) {
+    padding: 2px 4px !important;
+    overflow-y: auto !important;
+  }
+  .tt-wm-atlas {
+    height: 100% !important;
+    gap: 5px !important;
+    padding: 0 !important;
+    justify-content: flex-start !important;
+  }
+  .tt-wm-strip-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .tt-wm-strip {
+    padding: 4px 8px !important;
+    border-radius: 9px !important;
+    gap: 2px !important;
+  }
+  .tt-wm-strip-title { font-size: 0.76rem !important; }
+  .tt-wm-strip-stats { font-size: 0.66rem !important; flex-wrap: nowrap !important; }
+  .tt-wm-strip-stats > span { padding: 0 6px !important; }
+  .tt-wm-map-wrap.is-atlas {
+    flex: 1 1 auto !important;
+    min-height: 162px !important;
+    max-height: 206px !important;
+    aspect-ratio: auto !important;
+    border-radius: 11px !important;
+  }
+  .tt-wm-map-hint { display: none !important; }
+
+  /* --- P1-4: Events & Trade — Unified 2-Column Hairline Split --- */
+  #townPlannerBody:has(.tt-ev-page) {
+    padding: 2px 3px 2px 0 !important;
+  }
+  .tt-ev-page { gap: 6px !important; }
+  .tt-ev-page .tt-ev-grid-2 {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    border-radius: 11px;
+    border: 1px solid rgba(154, 128, 96, 0.28);
+    background: rgba(255, 253, 248, 0.96);
+    overflow: hidden;
+  }
+  .tt-ev-page .tt-ev-card {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 7px 9px !important;
+    gap: 5px !important;
+    background: transparent !important;
+  }
+  .tt-ev-page .tt-ev-card.is-merchant {
+    background: rgba(240, 249, 251, 0.55) !important;
+  }
+  .tt-ev-page .tt-ev-card.is-expedition {
+    border-left: 1px solid rgba(154, 128, 96, 0.24) !important;
+    border-top: 0 !important;
+    background: rgba(255, 248, 236, 0.55) !important;
+  }
+  .tt-ev-page .tt-ev-head {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+  .tt-ev-page .tt-ev-head .tt-tp-sprite-md {
+    width: 28px !important;
+    height: 28px !important;
+    flex-shrink: 0 !important;
+  }
+  .tt-ev-page .tt-ev-head > div {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+  }
+  .tt-ev-page .tt-ev-head h3 {
+    font-size: 0.80rem !important;
+    white-space: nowrap !important;
+  }
+  .tt-ev-page .tt-ev-head small {
+    display: block;
+    font-size: 0.68rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tt-ev-page .tt-ev-mult-pill,
+  .tt-ev-page .tt-ev-head > .tt-badge {
+    padding: 2px 6px !important;
+    font-size: 0.68rem !important;
+    flex-shrink: 0 !important;
+  }
+  .tt-ev-page .tt-ev-deal-box {
+    flex-wrap: nowrap !important;
+    padding: 5px 7px !important;
+    gap: 6px !important;
+    border-radius: 8px !important;
+  }
+  .tt-ev-page .tt-ev-deal-box .tt-tp-sprite { width: 26px !important; height: 26px !important; }
+  .tt-ev-page .tt-ev-deal-info { font-size: 0.74rem !important; }
+  .tt-ev-page .tt-ev-exp-ladder {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 3px !important;
+  }
+  .tt-ev-page .tt-ev-ladder-step {
+    flex: 1 1 calc(33.33% - 3px) !important;
+    padding: 2px 4px !important;
+    font-size: 0.64rem !important;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tt-ev-page .tt-ev-ladder-step:nth-child(4),
+  .tt-ev-page .tt-ev-ladder-step:nth-child(5) {
+    flex: 1 1 calc(50% - 3px) !important;
+  }
+  .tt-ev-page .tt-tp-type-hint {
+    padding: 4px 8px !important;
+    font-size: 0.72rem !important;
+  }
+  .tt-ev-page .tt-ev-comm-grid,
+  .tt-ev-page .tt-ev-season-list {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  /* --- P0-5: Knowledge Arena — Zero Y-Scroll Single-Row Subject+Grade Bar --- */
+  #townPlannerBody .tt-arena-hero {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 7px !important;
+    padding: 4px 8px !important;
+    margin: 0 !important;
+    border-radius: 10px 10px 0 0 !important;
+    border-bottom: 0 !important;
+  }
+  #townPlannerBody .tt-arena-crest {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  #townPlannerBody .tt-arena-hero-info h4,
+  #townPlannerBody .tt-arena-hero-info p {
+    display: none !important;
+  }
+  #townPlannerBody .tt-arena-hero-info .tt-ev-head {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+  }
+  #townPlannerBody .tt-arena-hero-info .tt-badge {
+    font-size: 0.70rem !important;
+    padding: 1px 7px !important;
+  }
+  #townPlannerBody .tt-arena-filters {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0 !important;
+    margin-bottom: 6px !important;
+    border-radius: 0 0 10px 10px !important;
+    background: rgba(255, 253, 248, 0.96);
+    border: 1px solid rgba(154, 128, 96, 0.28);
+    border-top: 1px solid rgba(154, 128, 96, 0.22);
+    overflow: hidden;
+  }
+  #townPlannerBody .tt-arena-filter-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 3px !important;
+    padding: 4px 5px !important;
+    flex: 1 1 auto !important;
+  }
+  #townPlannerBody .tt-arena-grade-row {
+    flex: 0 0 auto !important;
+    border-top: 0 !important;
+    border-left: 1px solid rgba(154, 128, 96, 0.26) !important;
+    background: rgba(246, 241, 230, 0.62);
+  }
+  #townPlannerBody .tt-arena-pill,
+  #townPlannerBody .tt-arena-grade-pill {
+    min-height: 28px !important;
+    padding: 2px 7px !important;
+    font-size: 0.72rem !important;
+    border-radius: 7px !important;
+    border-width: 1px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  #townPlannerBody .tt-arena-pill small { display: none !important; }
+  #townPlannerBody .tt-arena-qcard {
+    padding: 8px 10px !important;
+    border-radius: 11px !important;
+  }
+  #townPlannerBody .tt-arena-qhead {
+    margin-bottom: 5px !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+  }
+  #townPlannerBody .tt-arena-qtools .tt-tp-mini-btn {
+    min-height: 26px !important;
+    padding: 2px 8px !important;
+    font-size: 0.72rem !important;
+    white-space: nowrap !important;
+  }
+  #townPlannerBody .tt-arena-prompt {
+    padding: 7px 10px !important;
+    font-size: 0.88rem !important;
+    line-height: 1.42 !important;
+    margin-bottom: 6px !important;
+    border-radius: 9px !important;
+  }
+  #townPlannerBody .tt-arena-hint {
+    padding: 5px 8px !important;
+    font-size: 0.74rem !important;
+    margin-bottom: 6px !important;
+  }
+  #townPlannerBody .tt-arena-input-bar {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+  #townPlannerBody .tt-arena-input-bar .tt-typing-input {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    padding: 0 10px !important;
+    font-size: 0.88rem !important;
+    border-radius: 9px !important;
+  }
+  #townPlannerBody .tt-arena-input-bar .tt-btn-primary {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: 34px !important;
+    padding: 0 14px !important;
+    font-size: 0.80rem !important;
+    white-space: nowrap !important;
+    border-radius: 9px !important;
+  }
+
+  /* --- P0-6 & P1-5: Codex Calling Card Side-by-Side (Zero Y-Scroll) + Sticky Sub-Tabs --- */
+  #townPlannerBody:has(.tt-codex-page) {
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    padding: 2px 2px 2px 0 !important;
+  }
+  .tt-codex-page {
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    gap: 5px !important;
+  }
+  .tt-codex-hero.is-compact {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    padding: 4px 8px !important;
+    gap: 8px !important;
+    border-radius: 9px !important;
+  }
+  .tt-codex-hero-main {
+    display: flex !important;
+    align-items: center !important;
+    gap: 7px !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+  }
+  .tt-codex-hero.is-compact .tt-tp-sprite-md {
+    width: 22px !important;
+    height: 22px !important;
+    flex-shrink: 0 !important;
+  }
+  .tt-codex-hero-prog { flex: 1 1 0 !important; min-width: 0 !important; }
+  .tt-codex-hero-row,
+  .tt-codex-hero-pct { font-size: 0.74rem !important; white-space: nowrap; }
+  .tt-codex-bar { height: 5px !important; margin-top: 3px !important; }
+  .tt-codex-hero-actions {
+    display: inline-flex !important;
+    gap: 5px !important;
+    flex-shrink: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    width: auto !important;
+  }
+  .tt-codex-hero-actions > button {
+    flex: 0 0 auto !important;
+    min-height: 24px !important;
+    padding: 2px 8px !important;
+    font-size: 0.70rem !important;
+    border-radius: 8px !important;
+  }
+  .tt-codex-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 3px !important;
+    padding: 3px !important;
+    border: 1px solid rgba(154, 122, 78, 0.26) !important;
+    border-radius: 9px !important;
+    background: rgba(242, 234, 218, 0.86) !important;
+    overflow: visible !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+  .tt-codex-tab {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 3px !important;
+    padding: 4px 4px !important;
+    border-radius: 7px !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    font-size: 0.72rem !important;
+  }
+  .tt-codex-tab.active {
+    background: #246a50 !important;
+    border-color: #1c533e !important;
+    color: #fffdf6 !important;
+  }
+  .tt-codex-tab-full { display: none !important; }
+  .tt-codex-tab-short,
+  .tt-codex-tab-cnt {
+    display: inline !important;
+    font-size: 0.70rem !important;
+    line-height: 1.15;
+  }
+  .tt-codex-body {
+    flex: 1 1 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    gap: 6px !important;
+  }
+  .tt-codex-body > :not(.tt-card-studio) {
+    flex-shrink: 0 !important;
+  }
+  .tt-card-studio.is-codex-solo {
+    flex: 1 1 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 12px !important;
+    padding: 6px 10px !important;
+    border-radius: 11px !important;
+  }
+  .tt-card-studio.is-codex-solo .tt-calling-card-canvas {
+    flex: 0 1 auto !important;
+    height: 100% !important;
+    max-height: min(195px, calc(100dvh - 150px)) !important;
+    width: auto !important;
+    max-width: calc(100% - 148px) !important;
+    aspect-ratio: 1520 / 880 !important;
+    object-fit: contain !important;
+    border-radius: 10px !important;
+  }
+  .tt-card-studio.is-codex-solo .tt-card-actions {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    width: 132px !important;
+    flex: 0 0 132px !important;
+    padding: 0 !important;
+  }
+  .tt-card-studio.is-codex-solo .tt-card-actions > button {
+    min-height: 32px !important;
+    padding: 5px 10px !important;
+    font-size: 0.74rem !important;
+    white-space: nowrap !important;
+  }
+  .tt-codex-sets.is-compact {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    border-radius: 10px;
+    border: 1px solid rgba(154, 128, 96, 0.26);
+    background: rgba(255, 253, 248, 0.95);
+    overflow: hidden;
+  }
+  .tt-codex-sets.is-compact .tt-codex-set-card {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 5px 7px !important;
+    gap: 4px !important;
+    background: transparent !important;
+  }
+  .tt-codex-sets.is-compact .tt-codex-set-card + .tt-codex-set-card {
+    border-left: 1px solid rgba(154, 128, 96, 0.22) !important;
+    border-top: 0 !important;
+  }
+  .tt-codex-sets.is-compact .tt-codex-set-card strong {
+    font-size: 0.73rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tt-codex-sets.is-compact .tt-codex-set-card small {
+    font-size: 0.64rem !important;
+    line-height: 1.25 !important;
+  }
+  .tt-codex-sets.is-compact .tt-badge {
+    font-size: 0.64rem !important;
+    padding: 1px 5px !important;
+  }
+  .tt-titles-grid.is-compact {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+  .tt-titles-grid.is-compact .tt-title-card {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 5px 8px !important;
+    gap: 5px !important;
+    border-radius: 9px !important;
+  }
+  .tt-titles-grid.is-compact .tt-title-meta strong { font-size: 0.74rem !important; }
+  .tt-titles-grid.is-compact .tt-title-card > button {
+    width: auto !important;
+    font-size: 0.68rem !important;
+    padding: 2px 7px !important;
+  }
+  .tt-codex-grid.is-cols-4,
+  .tt-codex-grid.is-cols-5 {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+
+  /* --- P1-6: Quests Modal — 2-Column 6-Quest Grid + Pinned Bottom Typing Bar --- */
+  #questsModal .tt-modal-card.tt-has-corner-close {
+    width: min(740px, calc(100vw - 26px)) !important;
+    max-height: calc(100dvh - 18px) !important;
+  }
+  #questsModal .tt-modal-card.tt-has-corner-close > .tt-modal-scroll {
+    padding: 9px 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  #questsModal .tt-modal-head { margin-bottom: 6px !important; }
+  #questsModal .tt-modal-head h2 { font-size: 0.98rem !important; }
+  #questsList {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+  }
+  .tt-quest-row {
+    padding: 6px 9px !important;
+    gap: 7px !important;
+    border-radius: 10px !important;
+  }
+  .tt-quest-row .tt-item-title { font-size: 0.82rem !important; line-height: 1.25 !important; }
+  .tt-quest-row .tt-item-sub { font-size: 0.70rem !important; line-height: 1.25 !important; }
+  .tt-quest-cnt { font-size: 0.74rem !important; }
+  .tt-quest-meta-row { gap: 6px !important; }
+  #questsModal .tt-input-bar {
+    margin-top: 6px !important;
+    flex-shrink: 0 !important;
+    gap: 6px !important;
+  }
+  #questsModal .tt-typing-input,
+  #questsModal .tt-btn-primary {
+    height: 34px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    font-size: 0.84rem !important;
+  }
+
+  /* --- P1-7: Bag Modal — Compact 3x3 Grid + Pinned Mode Tabs & Typing Bar --- */
+  #bagModal .tt-modal-card.tt-has-corner-close {
+    width: min(740px, calc(100vw - 26px)) !important;
+    max-height: calc(100dvh - 18px) !important;
+  }
+  #bagModal .tt-modal-card.tt-has-corner-close > .tt-modal-scroll {
+    padding: 8px 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  #bagModal .tt-modal-head { margin-bottom: 4px !important; }
+  #bagModal .tt-modal-head h2 { font-size: 0.96rem !important; }
+  #bagEnergyBanner.tt-bag-energy {
+    padding: 3px 9px !important;
+    margin-bottom: 5px !important;
+    font-size: 0.76rem !important;
+  }
+  .tt-bag-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+  }
+  .tt-bag-slot {
+    min-height: 56px !important;
+    padding: 5px 6px 4px !important;
+    gap: 1px !important;
+    border-radius: 10px !important;
+  }
+  .tt-bag-emoji { font-size: 1.12rem !important; }
+  .tt-bag-name { font-size: 0.76rem !important; }
+  .tt-bag-desc { font-size: 0.65rem !important; line-height: 1.2 !important; }
+  .tt-bag-mode-tabs {
+    margin-top: 5px !important;
+    padding: 2px !important;
+    gap: 3px !important;
+    flex-shrink: 0 !important;
+  }
+  .tt-bag-mode-tabs .tt-rpg-tab {
+    padding: 3px 10px !important;
+    font-size: 0.76rem !important;
+    min-height: 26px !important;
+  }
+  #bagTypingWrap.tt-input-bar {
+    margin-top: 5px !important;
+    flex-shrink: 0 !important;
+    gap: 6px !important;
+  }
+  #bagTypingWrap .tt-typing-input,
+  #bagTypingWrap .tt-btn-primary {
+    height: 32px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    font-size: 0.84rem !important;
+  }
+
+  /* --- P0-1: Wardrobe Standalone & Embedded — Unsquash Avatar Canvas + 1-Col Vertical Tab Rail --- */
+  .pdw-overlay:not(.is-embedded) {
+    padding: max(10px, env(safe-area-inset-top, 0px))
+      max(12px, env(safe-area-inset-right, 0px))
+      max(8px, env(safe-area-inset-bottom, 0px))
+      max(10px, env(safe-area-inset-left, 0px)) !important;
+  }
+  .pdw-overlay:not(.is-embedded) .pdw-modal {
+    height: calc(100dvh - 18px) !important;
+    max-height: calc(100dvh - 18px) !important;
+    border-radius: 16px !important;
+  }
+  .pdw-head {
+    padding: 6px 28px 6px 12px !important;
+  }
+  .pdw-title { font-size: 0.96rem !important; }
+  .pdw-stat-pill { padding: 2px 7px !important; font-size: 0.72rem !important; }
+  .pdw-foot { padding: 6px 12px !important; gap: 6px !important; }
+  .pdw-btn-ghost,
+  .pdw-btn-primary {
+    padding: 5px 11px !important;
+    font-size: 0.78rem !important;
+    min-height: 30px !important;
+  }
+  .tt-tp-embed-host.is-wardrobe {
+    overflow: hidden !important;
+  }
+  .pdw-overlay.is-embedded,
+  .pdw-overlay.is-embedded .pdw-modal {
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  .pdw-body,
+  .pdw-overlay.is-embedded .pdw-body {
+    display: grid !important;
+    grid-template-columns: minmax(252px, 39%) minmax(0, 1fr) !important;
+    gap: 10px !important;
+    padding: 8px 10px !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  .pdw-preview-col,
+  .pdw-overlay.is-embedded .pdw-preview-col {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    gap: 7px !important;
+    overflow: hidden !important;
+  }
+  .pdw-stage-card,
+  .pdw-overlay.is-embedded .pdw-stage-card {
+    flex: 1 1 0 !important;
+    min-width: 148px !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    border-radius: 12px !important;
+  }
+  .pdw-canvas-wrap,
+  .pdw-overlay.is-embedded .pdw-canvas-wrap {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .pdw-canvas {
+    width: auto !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain !important;
+  }
+  .pdw-nameplate {
+    padding: 2px 8px !important;
+    margin-bottom: 4px !important;
+    font-size: 0.70rem !important;
+    max-width: calc(100% - 8px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pdw-tabs {
+    flex: 0 0 82px !important;
+    width: 82px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 3px !important;
+    margin: 0 !important;
+    overflow-y: auto !important;
+  }
+  .pdw-tab {
+    flex: 1 1 0 !important;
+    min-height: 24px !important;
+    padding: 2px 4px !important;
+    font-size: 0.72rem !important;
+    border-radius: 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .pdw-picker-col,
+  .pdw-overlay.is-embedded .pdw-picker-col {
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .pdw-grid,
+  .pdw-overlay.is-embedded .pdw-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)) !important;
+    gap: 6px !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+  .pdw-item {
+    padding: 16px 5px 6px !important;
+    gap: 2px !important;
+    border-radius: 11px !important;
+  }
+  .pdw-item-vis { height: 42px !important; }
+  .pdw-thumb { width: 42px !important; height: 42px !important; }
+  .pdw-item-label { font-size: 0.74rem !important; line-height: 1.2 !important; }
+  .pdw-item-req { font-size: 0.68rem !important; line-height: 1.2 !important; }
+
+  /* --- Compact RPG Shop Dialogue Panel in Short Landscape --- */
+  .tt-typing-panel-scroll {
+    padding: 8px 12px !important;
+  }
+}
+
+/* Extra-Narrow Mobile Landscape Safety (<= 780px width, e.g. 740x360 / 667x375) */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 780px) {
+  .tt-hud-left-group .tt-lb-trigger,
+  .tt-hud-left-group .tt-tp-hud-btn,
+  .tt-hud-left-group .tt-scenic-btn,
+  .tt-hud-left-group .tt-summon-btn {
+    padding: 4px 6px !important;
+    font-size: 0.70rem !important;
+  }
+  .tt-player-card {
+    max-width: min(318px, 47vw) !important;
+  }
+  #townPlannerSummary.tt-tp-summary .tt-tp-hpill {
+    padding: 3px 5px !important;
+    font-size: 0.68rem !important;
+  }
+  #townPlannerBody .tt-arena-pill,
+  #townPlannerBody .tt-arena-grade-pill {
+    padding: 2px 5px !important;
+    font-size: 0.68rem !important;
+  }
+}
