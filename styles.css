@@ -3985,9 +3985,14 @@ body.has-touch .tt-move-hint-bar {
 
 @media (max-width: 640px) {
   .tt-hud .tt-lb-top-left .lb-list-drawer {
-    bottom: max(10px, env(safe-area-inset-bottom, 0px)) !important;
-    left: max(10px, env(safe-area-inset-left, 0px)) !important;
-    right: max(10px, env(safe-area-inset-right, 0px)) !important;
+    position: fixed !important;
+    top: var(--lb-mobile-top, max(156px, calc(env(safe-area-inset-top, 0px) + 152px))) !important;
+    bottom: auto !important;
+    left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    right: max(16px, calc(env(safe-area-inset-right, 0px) + 12px)) !important;
+    width: auto !important;
+    max-height: calc(100dvh - var(--lb-mobile-top, 156px) - 20px - env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 120 !important;
   }
   .lb-drawer-row {
     grid-template-columns: 28px minmax(0, 1fr) minmax(82px, auto) !important;
@@ -4358,8 +4363,13 @@ body.has-touch .tt-move-hint-bar {
 @media (max-width: 640px) {
   /* Item 2: sleek compact single-bar top player HUD, non-wrapping hamburger */
   .tt-player-menu-anchor {
-    position: static !important;
+    order: 1 !important;
+    position: relative !important;
     width: 100%;
+    z-index: 65;
+  }
+  .tt-player-popover {
+    z-index: 130 !important;
   }
   .tt-player-pill {
     width: 100% !important;
@@ -4428,36 +4438,39 @@ body.has-touch .tt-move-hint-bar {
     line-height: 1 !important;
   }
 
-  /* Item 3: move leaderboard + scenic preview buttons into one centered unified pill bar at bottom */
+  /* Place leaderboard + scenic preview + summon bar cleanly directly under the top player HUD card (never clipped by backdrop-filter/overflow or clashing with bottom controls!) */
   .tt-hud-left-group {
-    position: fixed !important;
-    left: 0 !important;
-    right: 0 !important;
+    order: 2 !important;
+    position: relative !important;
+    left: auto !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: auto !important;
     margin: 0 auto !important;
     width: fit-content !important;
-    top: auto !important;
-    bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
+    max-width: 100% !important;
     transform: none !important;
-    z-index: 44 !important;
+    z-index: 49 !important;
     display: inline-flex !important;
     flex-wrap: nowrap !important;
     align-items: stretch !important;
     gap: 0 !important;
     padding: 0 !important;
-    max-width: calc(100vw - 16px);
-    overflow-x: auto;
-    scrollbar-width: none;
+    overflow: visible !important;
     background: rgba(255, 253, 248, 0.96) !important;
     border: 1.5px solid rgba(124, 108, 92, 0.26) !important;
     border-radius: 999px !important;
-    box-shadow: 0 6px 20px rgba(32, 26, 20, 0.22) !important;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 5px 16px rgba(32, 26, 20, 0.18) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
   .tt-hud-left-group:has(#leaderboardListDrawer:not(.hidden)) {
     overflow: visible !important;
+    z-index: 120 !important;
   }
-  .tt-hud-left-group::-webkit-scrollbar { display: none; }
+  #topHud:has(#leaderboardListDrawer:not(.hidden)) {
+    z-index: 120 !important;
+  }
   .tt-hud-left-group .lb-drawer-anchor {
     display: flex !important;
   }
@@ -4465,14 +4478,26 @@ body.has-touch .tt-move-hint-bar {
   .tt-hud-left-group .tt-tp-hud-btn,
   .tt-hud-left-group .tt-scenic-btn,
   .tt-hud-left-group .tt-summon-btn {
-    padding: 5px 10px !important;
-    font-size: 0.8rem !important;
+    padding: 5px 9px !important;
+    font-size: 0.78rem !important;
     white-space: nowrap !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     margin: 0 !important;
   }
+  body.zhuyin-on .tt-hud-left-group .tt-lb-trigger,
+  body.zhuyin-on .tt-hud-left-group .tt-tp-hud-btn,
+  body.zhuyin-on .tt-hud-left-group .tt-scenic-btn,
+  body.zhuyin-on .tt-hud-left-group .tt-summon-btn {
+    padding: 5px 6px !important;
+    font-size: 0.71rem !important;
+    letter-spacing: -0.02em;
+  }
+  body.zhuyin-on .tt-hud-left-group .tt-lb-trigger { padding-left: 9px !important; }
+  body.zhuyin-on .tt-hud-left-group .tt-scenic-btn:last-child,
+  body.zhuyin-on .tt-hud-left-group .tt-scenic-btn:has(+ .tt-summon-btn.hidden),
+  body.zhuyin-on .tt-hud-left-group .tt-summon-btn { padding-right: 9px !important; }
   .tt-hud-left-group .tt-tp-hud-btn {
     border-radius: 0 !important;
     border-left: 1.5px solid rgba(124, 108, 92, 0.2) !important;
@@ -4480,7 +4505,7 @@ body.has-touch .tt-move-hint-bar {
   }
   .tt-hud-left-group .tt-lb-trigger {
     border-radius: 999px 0 0 999px !important;
-    padding-left: 13px !important;
+    padding-left: 12px !important;
   }
   .tt-hud-left-group .tt-scenic-btn {
     border-radius: 0 !important;
@@ -4489,12 +4514,12 @@ body.has-touch .tt-move-hint-bar {
   .tt-hud-left-group .tt-scenic-btn:last-child,
   .tt-hud-left-group .tt-scenic-btn:has(+ .tt-summon-btn.hidden) {
     border-radius: 0 999px 999px 0 !important;
-    padding-right: 13px !important;
+    padding-right: 12px !important;
   }
   .tt-hud-left-group .tt-summon-btn {
     border-radius: 0 999px 999px 0 !important;
     border-left: 1.5px solid rgba(124, 108, 92, 0.2) !important;
-    padding-right: 13px !important;
+    padding-right: 12px !important;
     color: #7c4d0f !important;
   }
   .tt-hud-left-group .tt-summon-btn.is-dismiss {
@@ -4510,18 +4535,35 @@ body.has-touch .tt-move-hint-bar {
   .tt-hud-left-group .tt-summon-btn:active {
     background: rgba(124, 108, 92, 0.12) !important;
   }
-  /* Lift virtual joystick & action button above the bottom leaderboard/scenic bar */
+  /* Bottom is now completely free — keep virtual joystick & action button in ergonomic thumb zone */
   .tt-joystick {
-    bottom: max(62px, env(safe-area-inset-bottom, 0px) + 54px) !important;
+    bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) + 16px)) !important;
   }
   .tt-touch-action-btn {
-    bottom: max(68px, env(safe-area-inset-bottom, 0px) + 58px) !important;
+    bottom: max(28px, calc(env(safe-area-inset-bottom, 0px) + 22px)) !important;
   }
-  /* Open leaderboard drawer neatly above bottom buttons (and clear of top player pill) */
+  /* Keep night banner, UFO button, and toasts cleanly BELOW the top HUD + leaderboard bar */
+  .tt-night-banner,
+  .tt-night-ufo-pill {
+    top: max(158px, calc(env(safe-area-inset-top, 0px) + 152px)) !important;
+  }
+  .tt-toast {
+    top: max(160px, calc(env(safe-area-inset-top, 0px) + 154px)) !important;
+  }
+  /* Hide top leaderboard bar when mobile soft keyboard is open so typing stays spacious */
+  body.is-kbd-open .tt-hud-left-group {
+    display: none !important;
+  }
+  /* Open leaderboard drawer cleanly below the top leaderboard bar across full mobile width */
   .tt-hud .tt-lb-top-left .lb-list-drawer {
-    bottom: max(66px, env(safe-area-inset-bottom, 0px) + 58px) !important;
-    max-height: min(62dvh, calc(100dvh - 132px)) !important;
-    z-index: 70 !important;
+    position: fixed !important;
+    top: var(--lb-mobile-top, max(156px, calc(env(safe-area-inset-top, 0px) + 152px))) !important;
+    bottom: auto !important;
+    left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    right: max(16px, calc(env(safe-area-inset-right, 0px) + 12px)) !important;
+    width: auto !important;
+    max-height: calc(100dvh - var(--lb-mobile-top, 156px) - 20px - env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 120 !important;
   }
 
   /* Item 6: Bag 6-slot compact layout without vertical scrollbar */
@@ -12476,7 +12518,7 @@ body.zhuyin-on .tt-exam-typing-target.is-en-typing {
     overflow-wrap: anywhere;
   }
   .tt-toast {
-    top: max(124px, calc(env(safe-area-inset-top, 0px) + 116px)) !important;
+    top: max(160px, calc(env(safe-area-inset-top, 0px) + 154px)) !important;
     bottom: auto !important;
     height: auto !important;
     width: max-content !important;
@@ -12485,7 +12527,27 @@ body.zhuyin-on .tt-exam-typing-target.is-en-typing {
     font-size: 0.88rem;
   }
 }
-@media (min-width: 481px) {
+@media (max-width: 380px) {
+  .tt-hud-left-group .tt-lb-trigger,
+  .tt-hud-left-group .tt-tp-hud-btn,
+  .tt-hud-left-group .tt-scenic-btn,
+  .tt-hud-left-group .tt-summon-btn {
+    padding: 4px 7px !important;
+    font-size: 0.74rem !important;
+  }
+  .tt-hud-left-group .tt-lb-trigger { padding-left: 10px !important; }
+  .tt-hud-left-group .tt-scenic-btn:last-child,
+  .tt-hud-left-group .tt-scenic-btn:has(+ .tt-summon-btn.hidden),
+  .tt-hud-left-group .tt-summon-btn { padding-right: 10px !important; }
+}
+@media (min-width: 481px) and (max-width: 640px) {
+  .tt-toast {
+    top: max(160px, calc(env(safe-area-inset-top, 0px) + 154px)) !important;
+    bottom: auto !important;
+    height: auto !important;
+  }
+}
+@media (min-width: 641px) {
   .tt-toast {
     top: max(124px, calc(env(safe-area-inset-top, 0px) + 116px));
     bottom: auto !important;
@@ -12651,6 +12713,16 @@ body:has(#theaterModal:not(.hidden)) #btnNightUfoPill {
   opacity: 0 !important;
   pointer-events: none !important;
   visibility: hidden !important;
+}
+/* While leaderboard drawer is open on mobile, keep banners & touch controls out of its way */
+@media (max-width: 680px) {
+  body:has(#leaderboardListDrawer:not(.hidden)) #touchControls,
+  body:has(#leaderboardListDrawer:not(.hidden)) #nightLampBanner,
+  body:has(#leaderboardListDrawer:not(.hidden)) #btnNightUfoPill {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
+  }
 }
 @media (max-width: 780px) {
   body:has(.plaza-stage.is-editing) #topHud,
@@ -13038,15 +13110,16 @@ body.is-kbd-open .tt-typing-panel-scroll {
     min-height: 32px !important;
     white-space: nowrap !important;
   }
+  .tt-hud .tt-lb-top-left .lb-list-drawer,
   .tt-hud .tt-lb-top-left .lb-list-drawer.tt-has-corner-close {
     position: fixed !important;
-    top: auto !important;
-    bottom: max(66px, calc(env(safe-area-inset-bottom, 0px) + 58px)) !important;
+    top: var(--lb-mobile-top, max(156px, calc(env(safe-area-inset-top, 0px) + 152px))) !important;
+    bottom: auto !important;
     right: max(16px, calc(env(safe-area-inset-right, 0px) + 12px)) !important;
     left: max(12px, env(safe-area-inset-left, 0px)) !important;
     width: auto !important;
-    max-height: min(62dvh, calc(100dvh - 138px)) !important;
-    z-index: 95 !important;
+    max-height: calc(100dvh - var(--lb-mobile-top, 156px) - 20px - env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 120 !important;
   }
 }
 /* Keep desktop editor dock top row clear of protruding corner X so action buttons never wrap */

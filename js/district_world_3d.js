@@ -41,14 +41,27 @@
     !(mat.alphaTest > 0)
   );
 
-  const isVcSolidBasic = (mat) => Boolean(
+  const isVcSolidBasic = (mat, mesh = null) => Boolean(
     mat &&
     mat.isMeshBasicMaterial &&
     !mat.map &&
     !mat.alphaMap &&
-    !mat.transparent &&
-    (mat.opacity === undefined || mat.opacity >= 0.999) &&
+    !(mesh && mesh.userData?.isDistrictWindowGlow && mat.transparent && (mat.opacity ?? 1) <= 0.01) &&
+    (!mat.transparent || (mat.opacity !== undefined && mat.opacity > 0.01)) &&
     !(mat.alphaTest > 0)
+  );
+
+  const isVcGlowTexturedLambert = (mat) => Boolean(
+    mat &&
+    mat.isMeshLambertMaterial &&
+    mat.map &&
+    mat.map.image &&
+    mat.emissiveMap &&
+    mat.emissiveMap.image &&
+    !mat.alphaMap &&
+    !mat.userData?._hasSnowMask &&
+    !mat.transparent &&
+    (mat.opacity === undefined || mat.opacity >= 0.999)
   );
 
   const isVcTexturedLambert = (mat) => Boolean(
@@ -61,6 +74,15 @@
     !mat.userData?.setGlow &&
     !mat.userData?._hasSnowMask &&
     (!mat.emissive || mat.emissive.getHex() === 0)
+  );
+
+  const isVcTexturedBasic = (mat) => Boolean(
+    mat &&
+    mat.isMeshBasicMaterial &&
+    mat.map &&
+    mat.map.image &&
+    !mat.alphaMap &&
+    !mat.userData?.setGlow
   );
 
   const _canonTexByImg = new WeakMap();
@@ -91,31 +113,50 @@
     return ct;
   };
 
-  const getSharedVcMatFactory = (THREE, P3, paper, sharedSet, sharedTexSet) => {
+  const getSharedVcMatFactory = (THREE, P3, paper, sharedSet, sharedTexSet, onGlowMat = null) => {
     const cache = new Map();
     const fn = (hasNormal, side, isBasic = false, texOpts = null) => {
       if (texOpts && texOpts.map) {
-        const nm = texOpts.normalMap || null;
-        const ns = nm ? Math.round((texOpts.normalScale || 0.5) * 10) / 10 : 0;
+        const isTexBasic = Boolean(texOpts.isBasic || isBasic);
+        const nm = isTexBasic ? null : (texOpts.normalMap || null);
+        const ns = nm ? 0.45 : 0;
         const sd = side ?? THREE.FrontSide;
         const tr = texOpts.transparent ? 1 : 0;
         const op = Math.round((texOpts.opacity ?? 1) * 100);
         const at = Math.round((texOpts.alphaTest ?? 0) * 100);
         const nos = texOpts.noSnow ? 1 : 0;
-        const k = `T|${texOpts.map.uuid}|${nm?.uuid || ""}|${ns}|${sd}|${tr}|${op}|${at}|${nos}`;
+        const eMap = texOpts.emissiveMap || null;
+        const eHex = eMap ? (texOpts.emissiveHex || "ffc45a") : "";
+        const k = `${isTexBasic ? "TB" : (eMap ? "TG" : "T")}|${texOpts.map.uuid}|${eMap?.uuid || ""}|${eHex}|${nm?.uuid || ""}|${ns}|${sd}|${tr}|${op}|${at}|${nos}`;
         let m = cache.get(k);
         if (!m) {
-          if (P3?.paperMaterial && !tr) {
+          if (isTexBasic) {
+            m = new THREE.MeshBasicMaterial({
+              color: "#ffffff",
+              map: texOpts.map,
+              side: sd,
+              vertexColors: true,
+              transparent: Boolean(tr),
+              opacity: texOpts.opacity ?? 1,
+              ...(texOpts.alphaTest > 0 ? { alphaTest: texOpts.alphaTest } : {}),
+            });
+          } else if (P3?.paperMaterial && !tr) {
             m = P3.paperMaterial({
               color: "#ffffff",
               map: texOpts.map,
               normalMap: nm,
-              normalScale: ns || 0.5,
+              normalScale: ns || 0.45,
               side: sd,
               vertexColors: true,
               alphaTest: texOpts.alphaTest || 0,
               noSnow: Boolean(texOpts.noSnow),
+              ...(eMap ? { emissive: `#${eHex}`, emissiveIntensity: 0.22 } : {}),
             });
+            if (eMap) {
+              m.emissiveMap = eMap;
+              m.needsUpdate = true;
+              if (typeof onGlowMat === "function") onGlowMat(m);
+            }
           } else {
             m = new THREE.MeshLambertMaterial({
               color: "#ffffff",
@@ -127,23 +168,40 @@
               opacity: texOpts.opacity ?? 1,
               ...(texOpts.alphaTest > 0 ? { alphaTest: texOpts.alphaTest } : {}),
             });
-            if (nm && m.normalScale) m.normalScale.set(ns || 0.5, ns || 0.5);
+            if (nm && m.normalScale) m.normalScale.set(ns || 0.45, ns || 0.45);
           }
           cache.set(k, m);
           if (sharedSet) sharedSet.add(m);
         }
         return m;
       }
-      const k = `${isBasic ? "B" : "L"}|${hasNormal ? 1 : 0}|${side ?? THREE.FrontSide}`;
+      if (isBasic) {
+        const sd = side ?? THREE.FrontSide;
+        const tr = texOpts?.transparent ? 1 : 0;
+        const op = Math.round((texOpts?.opacity ?? 1) * 100);
+        const dw = texOpts?.depthWrite === false ? 0 : 1;
+        const k = `B|${sd}|${tr}|${op}|${dw}`;
+        let m = cache.get(k);
+        if (!m) {
+          m = new THREE.MeshBasicMaterial({
+            color: "#ffffff",
+            side: sd,
+            vertexColors: true,
+            transparent: Boolean(tr),
+            opacity: texOpts?.opacity ?? 1,
+            depthWrite: dw === 1,
+          });
+          cache.set(k, m);
+          if (sharedSet) sharedSet.add(m);
+        }
+        return m;
+      }
+      const k = `L|${hasNormal ? 1 : 0}|${side ?? THREE.FrontSide}`;
       let m = cache.get(k);
       if (!m) {
-        if (isBasic) {
-          m = new THREE.MeshBasicMaterial({ color: "#ffffff", side: side ?? THREE.FrontSide, vertexColors: true });
-        } else {
-          m = (hasNormal && P3?.paperMaterial && paper?.normalMap)
-            ? P3.paperMaterial({ color: "#ffffff", normalMap: paper.normalMap, normalScale: 0.30, side: side ?? THREE.FrontSide, vertexColors: true })
-            : new THREE.MeshLambertMaterial({ color: "#ffffff", side: side ?? THREE.FrontSide, vertexColors: true });
-        }
+        m = (hasNormal && P3?.paperMaterial && paper?.normalMap)
+          ? P3.paperMaterial({ color: "#ffffff", normalMap: paper.normalMap, normalScale: 0.30, side: side ?? THREE.FrontSide, vertexColors: true })
+          : new THREE.MeshLambertMaterial({ color: "#ffffff", side: side ?? THREE.FrontSide, vertexColors: true });
         cache.set(k, m);
         if (sharedSet) sharedSet.add(m);
       }
@@ -156,6 +214,7 @@
   function collectAndMergeStaticMeshes(THREE, root, {
     skipNode = null,
     getVcMat = null,
+    runtimeAtlas = null,
     minBucketCount = 2,
     includeHidden = false,
     stripTinyShadows = true,
@@ -171,48 +230,111 @@
     const lineBuckets = new Map();
     const touchedMeshes = new Map(); // mesh -> total slices matched
 
+    const isSliceAtlasSafe = (geo, start, count, tex, bakeUvMat) => {
+      if (tex.wrapS === THREE.ClampToEdgeWrapping && tex.wrapT === THREE.ClampToEdgeWrapping) return true;
+      const uAttr = geo.attributes?.uv;
+      if (!uAttr) return false;
+      const idxAttr = geo.index;
+      const end = start + count;
+      for (let k = start; k < end; k++) {
+        const si = idxAttr ? idxAttr.getX(k) : k;
+        let u = uAttr.getX(si), v = uAttr.getY(si);
+        if (bakeUvMat) { uvTmp.set(u, v).applyMatrix3(bakeUvMat); u = uvTmp.x; v = uvTmp.y; }
+        if (u < -0.025 || u > 1.025 || v < -0.025 || v > 1.025) return false;
+      }
+      return true;
+    };
+
     const addSlice = (o, mat, start, count, vcKind, castShadow, receiveShadow) => {
       const geo = o.geometry;
       const hasUv = Boolean(geo.attributes?.uv && geo.attributes.uv.itemSize === 2);
       const hasCol = Boolean(geo.attributes?.color && geo.attributes.color.itemSize === 3);
-      let bk, bucketMat, outUv, outCol, useVc = false, bakeUvMat = null;
+      let bk, bucketMat, outUv, outCol, useVc = false, bakeUvMat = null, atlasSlot = null;
+      let effReceive = receiveShadow;
       if ((vcKind === "lambert" || vcKind === "basic") && getVcMat) {
         const isBasic = vcKind === "basic";
         const hasNormal = !isBasic && Boolean(mat.normalMap);
         const side = mat.side ?? THREE.FrontSide;
-        bk = `VC|${isBasic ? "B" : "L"}|${hasNormal ? 1 : 0}|${side}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}`;
-        bucketMat = getVcMat(hasNormal, side, isBasic);
+        const tr = isBasic && Boolean(mat.transparent);
+        const op = isBasic ? (mat.opacity ?? 1) : 1;
+        const dw = isBasic ? (mat.depthWrite !== false) : true;
+        effReceive = isBasic ? receiveShadow : Boolean(castShadow || receiveShadow);
+        bk = isBasic
+          ? `VC|B|${side}|${tr ? 1 : 0}|${Math.round(op * 100)}|${dw ? 1 : 0}|${castShadow ? 1 : 0}`
+          : `VC|L|${hasNormal ? 1 : 0}|${side}|${castShadow ? 1 : 0}|${effReceive ? 1 : 0}`;
+        bucketMat = getVcMat(hasNormal, side, isBasic, isBasic ? { transparent: tr, opacity: op, depthWrite: dw } : null);
         outUv = hasNormal;
         outCol = true;
         useVc = true;
-      } else if (vcKind === "texLambert" && getVcMat && hasUv) {
+      } else if (vcKind === "glowTexLambert" && getVcMat && hasUv && runtimeAtlas) {
         const tex = mat.map;
-        const canBakeUv = (
-          tex.wrapS === THREE.RepeatWrapping && tex.wrapT === THREE.RepeatWrapping
-        ) || Boolean(tex.userData?._srcCanvas) || (
-          Math.abs(tex.repeat.x) <= 1.001 && Math.abs(tex.repeat.y) <= 1.001 && tex.rotation === 0
-        );
-        if (canBakeUv) {
-          const canonTex = getCanonicalTexture(THREE, tex, getVcMat.sharedTexSet);
-          const nm = mat.normalMap || null;
-          const ns = nm && mat.normalScale ? mat.normalScale.x : 0.5;
+        const eTex = mat.emissiveMap;
+        const isIdent = (tex.rotation === 0 && tex.offset.x === 0 && tex.offset.y === 0 && tex.repeat.x === 1 && tex.repeat.y === 1);
+        if (!isIdent) {
+          tex.updateMatrix();
+          bakeUvMat = tex.matrix.clone();
+        }
+        const srcTex = tex.userData?._canonicalTex || tex;
+        const slot = isSliceAtlasSafe(geo, start, count, tex, bakeUvMat)
+          ? runtimeAtlas.packWithGlow(srcTex, eTex)
+          : null;
+        if (slot) {
+          atlasSlot = slot;
+          const nm = mat.normalMap ? (runtimeAtlas.normalMap || mat.normalMap) : null;
           const side = mat.side ?? THREE.FrontSide;
-          const tr = Boolean(mat.transparent);
-          const op = mat.opacity ?? 1;
-          const at = mat.alphaTest || 0;
+          const eHex = mat.emissive ? mat.emissive.getHexString() : "ffc45a";
           const nos = Boolean(mat.userData?._noSnow);
-          bk = `VCT|${canonTex.uuid}|${nm?.uuid || ""}|${Math.round(ns * 10)}|${side}|${tr ? 1 : 0}|${Math.round(op * 100)}|${Math.round(at * 100)}|${nos ? 1 : 0}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}`;
+          effReceive = Boolean(castShadow || receiveShadow);
+          bk = `VCTG|${slot.tex.uuid}|${slot.glowTex.uuid}|${eHex}|${nm?.uuid || ""}|${side}|${nos ? 1 : 0}|${castShadow ? 1 : 0}|${effReceive ? 1 : 0}`;
           bucketMat = getVcMat(Boolean(nm), side, false, {
-            map: canonTex, normalMap: nm, normalScale: ns, transparent: tr, opacity: op, alphaTest: at, noSnow: nos,
+            map: slot.tex, emissiveMap: slot.glowTex, emissiveHex: eHex, normalMap: nm, normalScale: 0.45, noSnow: nos,
           });
           outUv = true;
           outCol = true;
           useVc = true;
+        } else {
+          bakeUvMat = null;
+          bk = `M|${mat.uuid}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
+          bucketMat = mat;
+          outUv = hasUv;
+          outCol = hasCol;
+        }
+      } else if ((vcKind === "texLambert" || vcKind === "texBasic") && getVcMat && hasUv) {
+        const tex = mat.map;
+        const isBasic = vcKind === "texBasic";
+        const canBakeUv = (
+          tex.wrapS === THREE.RepeatWrapping && tex.wrapT === THREE.RepeatWrapping
+        ) || Boolean(tex.userData?._srcCanvas) || (
+          Math.abs(tex.repeat.x) <= 1.001 && Math.abs(tex.repeat.y) <= 1.001
+        );
+        if (canBakeUv) {
           const isIdent = (tex.rotation === 0 && tex.offset.x === 0 && tex.offset.y === 0 && tex.repeat.x === 1 && tex.repeat.y === 1);
           if (!isIdent) {
             tex.updateMatrix();
             bakeUvMat = tex.matrix.clone();
           }
+          const srcTex = tex.userData?._canonicalTex || tex;
+          let canonTex = null;
+          if (runtimeAtlas && runtimeAtlas.canPack(srcTex) && isSliceAtlasSafe(geo, start, count, tex, bakeUvMat)) {
+            atlasSlot = runtimeAtlas.pack(srcTex);
+            if (atlasSlot) canonTex = atlasSlot.tex;
+          }
+          if (!canonTex) canonTex = getCanonicalTexture(THREE, tex, getVcMat.sharedTexSet);
+          const nm = isBasic ? null : (mat.normalMap ? ((atlasSlot && runtimeAtlas?.normalMap) ? runtimeAtlas.normalMap : mat.normalMap) : null);
+          const ns = nm ? 0.45 : 0;
+          const side = mat.side ?? THREE.FrontSide;
+          const tr = Boolean(mat.transparent);
+          const op = mat.opacity ?? 1;
+          const at = mat.alphaTest || 0;
+          const nos = Boolean(mat.userData?._noSnow);
+          effReceive = (!tr && !isBasic) ? Boolean(castShadow || receiveShadow) : receiveShadow;
+          bk = `${isBasic ? "VCTB" : "VCT"}|${canonTex.uuid}|${nm?.uuid || ""}|${ns}|${side}|${tr ? 1 : 0}|${Math.round(op * 100)}|${Math.round(at * 100)}|${nos ? 1 : 0}|${castShadow ? 1 : 0}|${effReceive ? 1 : 0}`;
+          bucketMat = getVcMat(Boolean(nm), side, isBasic, {
+            isBasic, map: canonTex, normalMap: nm, normalScale: ns, transparent: tr, opacity: op, alphaTest: at, noSnow: nos,
+          });
+          outUv = true;
+          outCol = true;
+          useVc = true;
         } else {
           bk = `M|${mat.uuid}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
           bucketMat = mat;
@@ -227,10 +349,10 @@
       }
       let arr = meshBuckets.get(bk);
       if (!arr) {
-        arr = { mat: bucketMat, useVc, castShadow, receiveShadow, hasUv: outUv, hasCol: outCol, items: [] };
+        arr = { mat: bucketMat, useVc, castShadow, receiveShadow: effReceive, hasUv: outUv, hasCol: outCol, items: [] };
         meshBuckets.set(bk, arr);
       }
-      arr.items.push({ mesh: o, mat, start, count, bakeUvMat });
+      arr.items.push({ mesh: o, mat, start, count, bakeUvMat, atlasSlot });
     };
 
     root.traverse((o) => {
@@ -269,8 +391,10 @@
 
         const vcKindOf = (mat) => (
           isVcSolidLambert(mat) ? "lambert"
-            : (isVcSolidBasic(mat) ? "basic"
-              : (isVcTexturedLambert(mat) ? "texLambert" : null))
+            : (isVcSolidBasic(mat, o) ? "basic"
+              : (isVcGlowTexturedLambert(mat) ? "glowTexLambert"
+                : (isVcTexturedLambert(mat) ? "texLambert"
+                  : (isVcTexturedBasic(mat) ? "texBasic" : null))))
         );
         if (!Array.isArray(o.material)) {
           const mat = o.material;
@@ -357,6 +481,7 @@
         const end = it.start + it.count;
 
         const bakeUv = it.bakeUvMat || null;
+        const aSlot = it.atlasSlot || null;
         for (let k = it.start; k < end; k++) {
           const srcIdx = idxAttr ? idxAttr.getX(k) : k;
           const o3 = vi * 3;
@@ -367,11 +492,18 @@
           if (uvArr) {
             const o2 = vi * 2;
             if (uAttr) {
+              let uu = uAttr.getX(srcIdx), vv = uAttr.getY(srcIdx);
               if (bakeUv) {
-                uvTmp.set(uAttr.getX(srcIdx), uAttr.getY(srcIdx)).applyMatrix3(bakeUv);
-                uvArr[o2] = uvTmp.x; uvArr[o2 + 1] = uvTmp.y;
+                uvTmp.set(uu, vv).applyMatrix3(bakeUv);
+                uu = uvTmp.x; vv = uvTmp.y;
+              }
+              if (aSlot) {
+                const cu = uu < 0 ? 0 : (uu > 1 ? 1 : uu);
+                const cv = vv < 0 ? 0 : (vv > 1 ? 1 : vv);
+                uvArr[o2] = aSlot.u0 + cu * aSlot.uSpan;
+                uvArr[o2 + 1] = aSlot.v0 + cv * aSlot.vSpan;
               } else {
-                uvArr[o2] = uAttr.getX(srcIdx); uvArr[o2 + 1] = uAttr.getY(srcIdx);
+                uvArr[o2] = uu; uvArr[o2 + 1] = vv;
               }
             } else { uvArr[o2] = 0; uvArr[o2 + 1] = 0; }
           }
@@ -438,6 +570,7 @@
       mergedGroup.add(mLine);
     }
 
+    if (runtimeAtlas) runtimeAtlas.flush();
     mergedGroup.matrixAutoUpdate = false;
     mergedGroup.updateMatrix();
     return { mergedGroup, sourceMeshes, sourceLines };
@@ -1996,7 +2129,10 @@
     let sceneryBatchGrp = null;
     let sceneryBatchHidden = [];
     let sceneryBatchBypass = false;
-    const sceneryVcMat = getSharedVcMatFactory(THREE, plazaKit?.P3, plazaKit?.paper || null, plazaKit?.sharedMats, plazaKit?.sharedTexs);
+    const sceneryGlowMats = [];
+    const sceneryVcMat = getSharedVcMatFactory(THREE, plazaKit?.P3, plazaKit?.paper || null, plazaKit?.sharedMats, plazaKit?.sharedTexs, (m) => {
+      if (!sceneryGlowMats.includes(m)) sceneryGlowMats.push(m);
+    });
 
     const disposeSceneryBatch = () => {
       if (sceneryBatchHidden.length > 0) {
@@ -2025,6 +2161,7 @@
       const res = collectAndMergeStaticMeshes(THREE, group, {
         skipNode: skipFn,
         getVcMat: sceneryVcMat,
+        runtimeAtlas: plazaKit?.runtimeAtlas || null,
         minBucketCount: 1,
         includeHidden: false,
         stripTinyShadows: true,
@@ -2253,7 +2390,7 @@
             if (!m || isShared(m) || disposedMats.has(m)) return;
             disposedMats.add(m);
             try {
-              if (m.map && !(sharedTexs && sharedTexs.has(m.map))) m.map.dispose?.();
+              if (m.map && !m.map.userData?._isRuntimeAtlasTex && !(sharedTexs && sharedTexs.has(m.map))) m.map.dispose?.();
               m.dispose();
             } catch {}
           });
@@ -2264,7 +2401,7 @@
     // Build initial static scenery batch so background mountains/trees/props render in ~8 draw calls!
     rebuildPickables();
 
-    return { group, items, pickables, animated, place, spawnSceneryAsset, rebuildPickables, applyEdits, applyPersonalItems, setBatchBypass, update, dispose };
+    return { group, items, pickables, animated, glowMats: sceneryGlowMats, place, spawnSceneryAsset, rebuildPickables, applyEdits, applyPersonalItems, setBatchBypass, update, dispose };
   }
 
   // =========================================================================
@@ -3012,7 +3149,12 @@
       "bld_math_clock", "bld_math_forge", "bld_math_lib", "bld_math_bank",
     ]);
 
-    const districtVcMat = getSharedVcMatFactory(THREE, plazaKit?.P3, paper, districtSharedMats, plazaKit?.sharedTexs);
+    const districtGlowMats = [];
+    let lastDistrictWindowGlow = 0.22;
+    const districtVcMat = getSharedVcMatFactory(THREE, plazaKit?.P3, paper, districtSharedMats, plazaKit?.sharedTexs, (m) => {
+      m.emissiveIntensity = lastDistrictWindowGlow;
+      if (!districtGlowMats.includes(m)) districtGlowMats.push(m);
+    });
 
     const batchStaticBuildingMeshes = (content, skipSet) => {
       if (!content) return;
@@ -3028,6 +3170,7 @@
       const res = collectAndMergeStaticMeshes(THREE, content, {
         skipNode: skipFn,
         getVcMat: districtVcMat,
+        runtimeAtlas: plazaKit?.runtimeAtlas || null,
         minBucketCount: 1,
         includeHidden: false,
         stripTinyShadows: true,
@@ -3083,6 +3226,7 @@
             try {
               if (
                 m.map &&
+                !m.map.userData?._isRuntimeAtlasTex &&
                 m.map !== sharedRoadTex &&
                 m.map !== sharedCurblessRoadTex &&
                 !modelFactory?.isSharedTex?.(m.map) &&
@@ -3349,7 +3493,9 @@
         if (!m.color) return;
         let cloned = dimmedMatCache.get(m);
         if (!cloned) {
-          cloned = m.clone();
+          cloned = (typeof plazaKit?.P3?.cloneMaterial === "function" && m.isMeshLambertMaterial)
+            ? plazaKit.P3.cloneMaterial(m)
+            : m.clone();
           cloned.color.multiplyScalar(0.68);
           cloned.color.lerp(new THREE.Color("#7f756a"), 0.25);
           dimmedMatCache.set(m, cloned);
@@ -3746,6 +3892,7 @@
         const res = collectAndMergeStaticMeshes(THREE, distGroup, {
           skipNode: skipFn,
           getVcMat: districtVcMat,
+          runtimeAtlas: plazaKit?.runtimeAtlas || null,
           minBucketCount: 1,
           includeHidden: false,
           stripTinyShadows: true,
@@ -4393,6 +4540,15 @@
     };
 
     const setNightGlow = (windowGlow = 0.22) => {
+      lastDistrictWindowGlow = windowGlow;
+      for (let i = 0; i < districtGlowMats.length; i++) {
+        districtGlowMats[i].emissiveIntensity = windowGlow;
+      }
+      if (activeScenery?.glowMats) {
+        for (let i = 0; i < activeScenery.glowMats.length; i++) {
+          activeScenery.glowMats[i].emissiveIntensity = windowGlow;
+        }
+      }
       if (!activeScenery?.group) return;
       activeScenery.group.traverse((o) => {
         if (o.userData?.setGlow) o.userData.setGlow(windowGlow);

@@ -7356,6 +7356,19 @@ function getTierBadgeStyle(title) {
   return map[title] || map["平民"];
 }
 
+function syncMobileLeaderboardDrawerTop() {
+  const drawer = $("leaderboardListDrawer");
+  if (!drawer) return;
+  if (window.innerWidth <= 680) {
+    const bar = $("btnLeaderboard")?.closest(".tt-hud-left-group") || $("topHud");
+    const rect = bar?.getBoundingClientRect?.();
+    const topPx = Math.max(96, Math.min(window.innerHeight - 180, Math.round((rect?.bottom || 146) + 10)));
+    drawer.style.setProperty("--lb-mobile-top", `${topPx}px`);
+  } else {
+    drawer.style.removeProperty("--lb-mobile-top");
+  }
+}
+
 function toggleLeaderboardDrawer() {
   const drawer = $("leaderboardListDrawer");
   const btn = $("btnLeaderboard");
@@ -7368,6 +7381,8 @@ function toggleLeaderboardDrawer() {
     return;
   }
   closeAllFloatingPanels("leaderboard");
+  drawer.classList.add("tt-has-corner-close");
+  syncMobileLeaderboardDrawerTop();
   drawer.classList.remove("hidden");
   btn?.setAttribute("aria-expanded", "true");
   syncTouchControls();
@@ -7482,11 +7497,30 @@ async function reloadPlazaForLeaderboardFilter(showMsg = "") {
 async function renderLeaderboardDrawer() {
   const drawer = $("leaderboardListDrawer");
   if (!drawer) return;
+  drawer.classList.add("tt-has-corner-close");
+  syncMobileLeaderboardDrawerTop();
   if (!drawer._lbCache) {
-    drawer.innerHTML = `<div class="lb-drawer-head"><span>🏆 努力值排行榜</span></div><div class="lb-drawer-empty">載入中…</div>`;
+    drawer.innerHTML = `
+      <button type="button" class="tt-corner-close is-sm" id="btnCloseLbDrawerLoading" aria-label="關閉">✕</button>
+      <div class="lb-drawer-head"><span>🏆 努力值排行榜</span></div>
+      <div class="lb-drawer-empty">載入中…</div>
+    `;
+    $("btnCloseLbDrawerLoading")?.addEventListener("click", () => {
+      drawer.classList.add("hidden");
+      $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+      syncTouchControls();
+    });
   }
-  const fetchedList = await fetchLeaderboard(profile);
-  if (Array.isArray(fetchedList)) {
+  let fetchedList = [];
+  try {
+    fetchedList = await fetchLeaderboard(profile);
+  } catch {
+    fetchedList = Array.isArray(lastLeaderboardCache) ? lastLeaderboardCache : [];
+  }
+  if (!Array.isArray(fetchedList)) {
+    fetchedList = Array.isArray(lastLeaderboardCache) ? lastLeaderboardCache : [];
+  }
+  if (Array.isArray(fetchedList) && fetchedList.length > 0) {
     lastLeaderboardCache = fetchedList;
     if (syncSelfFromServerBoard(fetchedList)) renderHud();
   }
@@ -7644,6 +7678,7 @@ async function renderLeaderboardDrawer() {
   $("btnCloseLbDrawer")?.addEventListener("click", () => {
     drawer.classList.add("hidden");
     $("btnLeaderboard")?.setAttribute("aria-expanded", "false");
+    syncTouchControls();
   });
 
   const selMode = drawer.querySelector("#lbFilterMode");
@@ -10588,7 +10623,11 @@ function bindEvents() {
     openTheaterApp("studio");
   });
   $("btnRewardWardrobe").addEventListener("click", () => { closeAllFloatingPanels(); openWardrobeModal(); });
-  $("btnLeaderboard").addEventListener("click", () => { toggleLeaderboardDrawer(); });
+  $("btnLeaderboard").addEventListener("click", (e) => { e.stopPropagation(); toggleLeaderboardDrawer(); });
+  window.addEventListener("resize", () => {
+    const lb = $("leaderboardListDrawer");
+    if (lb && !lb.classList.contains("hidden")) syncMobileLeaderboardDrawerTop();
+  });
 
   const handleToggleLanguage = async () => {
     if (!profile) return;
@@ -11197,7 +11236,7 @@ async function init() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  const APP_VERSION = "v429";
+  const APP_VERSION = "v430";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")

@@ -306,7 +306,8 @@
         return m;
       },
       edge(geo, threshold = 25, opacity = 0.50) {
-        const op = Math.min(0.72, opacity * 1.18);
+        const rawOp = Math.min(0.72, opacity * 1.18);
+        const op = rawOp < 0.52 ? 0.44 : 0.62;
         const ok = Math.round(op * 100);
         let em = _sbEdgeMatCache.get(ok);
         if (!em) {
@@ -567,9 +568,12 @@
         const g = new THREE.Group();
         const frameM = pMat(opts.frame || "#8a6848", 0.18);
         const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.06), frameM);
-        const paneMat = opts.glow
-          ? new THREE.MeshBasicMaterial({ color: opts.glowColor || "#ffda82" })
-          : new THREE.MeshLambertMaterial({ color: opts.pane || "#5c6f78" });
+        const pCol = opts.glow ? (opts.glowColor || "#ffda82") : (opts.pane || "#5c6f78");
+        const paneMat = sb._mat(`winpane_${opts.glow ? "g" : "s"}_${String(pCol).toLowerCase()}`, () => (
+          opts.glow
+            ? new THREE.MeshBasicMaterial({ color: pCol })
+            : new THREE.MeshLambertMaterial({ color: pCol })
+        ));
         const pane = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.075), paneMat);
         if (opts.glow) pane.userData.isDistrictWindowGlow = true;
         const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.032, h + 0.02, 0.088), frameM);

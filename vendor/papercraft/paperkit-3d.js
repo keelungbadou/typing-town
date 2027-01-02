@@ -1684,4 +1684,281 @@ export class PaperPost {
   }
 }
 
+/**
+ * Runtime 2D Sprite/Card Texture Atlas Packer (`createRuntimeAtlas`).
+ * Packs standalone CanvasTexture/Image sprites into shared 2048x2048 shelf pages with
+ * 4px edge-clamped border extrusion (zero mipmap bleeding) and an 8x-tiled paper normalMap
+ * so dozens of distinct papercraft cards/trees/facades collapse into 1-4 draw calls.
+ */
+export function createRuntimeAtlas(THREE, {
+  pageSize = 2048,
+  glowPageSize = 2048,
+  pad = 4,
+  maxEntryW = 1024,
+  maxEntryH = 768,
+  maxPages = 6,
+  maxGlowPages = 2,
+  anisotropy = 4,
+  normalMap = null,
+} = {}) {
+  const pages = [];
+  const glowPages = [];
+  const entries = new WeakMap(); // sourceImage -> slot | false
+  const glowEntries = new WeakMap(); // sourceImage -> slot | false
+  let packedCount = 0;
+  let glowPackedCount = 0;
+  let totalAreaUsed = 0;
+
+  let atlasNormalMap = null;
+  if (normalMap) {
+    atlasNormalMap = normalMap.clone();
+    atlasNormalMap.wrapS = THREE.RepeatWrapping;
+    atlasNormalMap.wrapT = THREE.RepeatWrapping;
+    atlasNormalMap.repeat.set(8, 8);
+    atlasNormalMap.needsUpdate = true;
+    (atlasNormalMap.userData || (atlasNormalMap.userData = {}))._isRuntimeAtlasTex = true;
+  }
+
+  const createPage = (isGlow = false) => {
+    const list = isGlow ? glowPages : pages;
+    const limit = isGlow ? maxGlowPages : maxPages;
+    const sz = isGlow ? glowPageSize : pageSize;
+    if (list.length >= limit) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = sz;
+    canvas.height = sz;
+    const ctx = canvas.getContext('2d');
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = anisotropy;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    (tex.userData || (tex.userData = {}))._isRuntimeAtlasTex = true;
+    let glowCanvas = null, glowCtx = null, glowTex = null;
+    if (isGlow) {
+      glowCanvas = document.createElement('canvas');
+      glowCanvas.width = sz;
+      glowCanvas.height = sz;
+      glowCtx = glowCanvas.getContext('2d');
+      glowCtx.fillStyle = '#000000';
+      glowCtx.fillRect(0, 0, sz, sz);
+      glowTex = new THREE.CanvasTexture(glowCanvas);
+      glowTex.colorSpace = THREE.SRGBColorSpace;
+      glowTex.wrapS = THREE.ClampToEdgeWrapping;
+      glowTex.wrapT = THREE.ClampToEdgeWrapping;
+      glowTex.anisotropy = anisotropy;
+      glowTex.generateMipmaps = true;
+      glowTex.minFilter = THREE.LinearMipmapLinearFilter;
+      glowTex.magFilter = THREE.LinearFilter;
+      (glowTex.userData || (glowTex.userData = {}))._isRuntimeAtlasTex = true;
+    }
+    const page = { index: list.length, size: sz, canvas, ctx, tex, glowCanvas, glowCtx, glowTex, shelves: [], nextY: 0, dirty: false };
+    list.push(page);
+    return page;
+  };
+
+  const allocRect = (rw, rh, isGlow = false) => {
+    const list = isGlow ? glowPages : pages;
+    const sz = isGlow ? glowPageSize : pageSize;
+    // 1) Try best-fit existing shelf across pages (shelf height within 1.45x of rh)
+    let bestPage = null;
+    let bestShelf = null;
+    let bestWaste = Infinity;
+    for (let pi = 0; pi < list.length; pi++) {
+      const p = list[pi];
+      for (let si = 0; si < p.shelves.length; si++) {
+        const sh = p.shelves[si];
+        if (rh <= sh.h && sh.x + rw <= sz) {
+          const waste = sh.h - rh;
+          if (waste <= Math.max(24, rh * 0.45) && waste < bestWaste) {
+            bestWaste = waste;
+            bestPage = p;
+            bestShelf = sh;
+          }
+        }
+      }
+    }
+    if (bestShelf) {
+      const x = bestShelf.x;
+      bestShelf.x += rw;
+      return { page: bestPage, x, y: bestShelf.y };
+    }
+    // 2) Open a new shelf on any page with vertical room
+    for (let pi = 0; pi < list.length; pi++) {
+      const p = list[pi];
+      if (p.nextY + rh <= sz && rw <= sz) {
+        const sh = { y: p.nextY, h: rh, x: rw };
+        p.shelves.push(sh);
+        p.nextY += rh;
+        return { page: p, x: 0, y: sh.y };
+      }
+    }
+    // 3) Allocate a new page
+    const np = createPage(isGlow);
+    if (!np || rw > sz || rh > sz) return null;
+    const sh = { y: 0, h: rh, x: rw };
+    np.shelves.push(sh);
+    np.nextY = rh;
+    return { page: np, x: 0, y: 0 };
+  };
+
+  const canPack = (tex) => {
+    if (!tex || !tex.image || tex.flipY === false || tex.userData?._isRuntimeAtlasTex) return null;
+    const img = tex.image;
+    if (typeof HTMLImageElement !== 'undefined' && img instanceof HTMLImageElement && (!img.complete || !img.naturalWidth)) return null;
+    const w = img.naturalWidth || img.width || 0;
+    const h = img.naturalHeight || img.height || 0;
+    if (w < 4 || h < 4 || w > maxEntryW || h > maxEntryH) return null;
+    return { img, w, h };
+  };
+
+  const blitWithPad = (ctx, img, x, y, w, h, clearBg = null) => {
+    const rw = w + pad * 2;
+    const rh = h + pad * 2;
+    const ax = x + pad;
+    const ay = y + pad;
+    if (clearBg) {
+      ctx.fillStyle = clearBg;
+      ctx.fillRect(x, y, rw, rh);
+    } else {
+      ctx.clearRect(x, y, rw, rh);
+    }
+    ctx.drawImage(img, ax, ay, w, h);
+    if (pad > 0 && !clearBg) {
+      // Edge-clamped extrusion on all 4 sides + 4 corners prevents mipmap seam bleeding!
+      ctx.drawImage(img, 0, 0, w, 1, ax, ay - pad, w, pad);
+      ctx.drawImage(img, 0, h - 1, w, 1, ax, ay + h, w, pad);
+      ctx.drawImage(img, 0, 0, 1, h, ax - pad, ay, pad, h);
+      ctx.drawImage(img, w - 1, 0, 1, h, ax + w, ay, pad, h);
+      ctx.drawImage(img, 0, 0, 1, 1, ax - pad, ay - pad, pad, pad);
+      ctx.drawImage(img, w - 1, 0, 1, 1, ax + w, ay - pad, pad, pad);
+      ctx.drawImage(img, 0, h - 1, 1, 1, ax - pad, ay + h, pad, pad);
+      ctx.drawImage(img, w - 1, h - 1, 1, 1, ax + w, ay + h, pad, pad);
+    }
+  };
+
+  const pack = (tex) => {
+    const info = canPack(tex);
+    if (!info) return null;
+    const { img, w, h } = info;
+    const cached = entries.get(img);
+    if (cached !== undefined) return cached || null;
+
+    const rw = w + pad * 2;
+    const rh = h + pad * 2;
+    const rect = allocRect(rw, rh, false);
+    if (!rect) {
+      entries.set(img, false);
+      return null;
+    }
+
+    const { page, x, y } = rect;
+    const ax = x + pad;
+    const ay = y + pad;
+    blitWithPad(page.ctx, img, x, y, w, h, null);
+    page.dirty = true;
+
+    const slot = {
+      pageIndex: page.index,
+      tex: page.tex,
+      u0: ax / page.size,
+      v0: 1 - (ay + h) / page.size,
+      uSpan: w / page.size,
+      vSpan: h / page.size,
+      w,
+      h,
+    };
+    entries.set(img, slot);
+    packedCount++;
+    totalAreaUsed += rw * rh;
+    return slot;
+  };
+
+  const packWithGlow = (tex, emissiveTex) => {
+    const info = canPack(tex);
+    const eInfo = canPack(emissiveTex);
+    if (!info || !eInfo) return null;
+    if (info.w !== eInfo.w || info.h !== eInfo.h) return null;
+    const { img, w, h } = info;
+    const cached = glowEntries.get(img);
+    if (cached !== undefined) return cached || null;
+
+    const rw = w + pad * 2;
+    const rh = h + pad * 2;
+    const rect = allocRect(rw, rh, true);
+    if (!rect) {
+      glowEntries.set(img, false);
+      return null;
+    }
+
+    const { page, x, y } = rect;
+    const ax = x + pad;
+    const ay = y + pad;
+    blitWithPad(page.ctx, img, x, y, w, h, null);
+    blitWithPad(page.glowCtx, eInfo.img, x, y, w, h, '#000000');
+    page.dirty = true;
+
+    const slot = {
+      pageIndex: page.index,
+      tex: page.tex,
+      glowTex: page.glowTex,
+      u0: ax / page.size,
+      v0: 1 - (ay + h) / page.size,
+      uSpan: w / page.size,
+      vSpan: h / page.size,
+      w,
+      h,
+    };
+    glowEntries.set(img, slot);
+    glowPackedCount++;
+    return slot;
+  };
+
+  const flush = () => {
+    for (let i = 0; i < pages.length; i++) {
+      if (pages[i].dirty) {
+        pages[i].tex.needsUpdate = true;
+        pages[i].dirty = false;
+      }
+    }
+    for (let i = 0; i < glowPages.length; i++) {
+      if (glowPages[i].dirty) {
+        glowPages[i].tex.needsUpdate = true;
+        if (glowPages[i].glowTex) glowPages[i].glowTex.needsUpdate = true;
+        glowPages[i].dirty = false;
+      }
+    }
+  };
+
+  const getStats = () => ({
+    pages: pages.length,
+    glowPages: glowPages.length,
+    pageSize,
+    packedCount,
+    glowPackedCount,
+    fillPct: pages.length ? Math.round((totalAreaUsed / (pages.length * pageSize * pageSize)) * 100) : 0,
+  });
+
+  const dispose = () => {
+    for (let i = 0; i < pages.length; i++) {
+      try { pages[i].tex.dispose(); } catch {}
+    }
+    pages.length = 0;
+    for (let i = 0; i < glowPages.length; i++) {
+      try { glowPages[i].tex.dispose(); } catch {}
+      try { glowPages[i].glowTex?.dispose(); } catch {}
+    }
+    glowPages.length = 0;
+    if (atlasNormalMap) {
+      try { atlasNormalMap.dispose(); } catch {}
+      atlasNormalMap = null;
+    }
+  };
+
+  return { canPack, pack, packWithGlow, flush, getStats, dispose, get normalMap() { return atlasNormalMap; }, pages, glowPages };
+}
+
 export { rng };

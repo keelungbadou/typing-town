@@ -3659,10 +3659,22 @@
     // === Shared Material/Texture Caches & Vertex-Color Static Papercraft Batcher ===
     const _glowMatCache = new Map();
     const sharedGlowMats = [];
+    let currentWindowGlow = 0.22;
     const _mkPaperMatCache = new Map();
     const _procTexCache = new Map();
     const _shingleSetCache = new Map();
     const _vcPlazaMatCache = new Map();
+    const runtimeAtlas = typeof P3.createRuntimeAtlas === "function"
+      ? P3.createRuntimeAtlas(THREE, {
+          pageSize: 2048,
+          pad: 4,
+          maxEntryW: 1024,
+          maxEntryH: 768,
+          maxPages: 6,
+          anisotropy: customAniso || 4,
+          normalMap: paper?.normalMap || null,
+        })
+      : null;
     const ROAMING_ANIMAL_TYPES = new Set(["cat", "dog", "rabbit", "fox", "sheep", "deer"]);
 
     const isVcSolidPaperMat = (mat) => Boolean(
@@ -3686,6 +3698,34 @@
       !mat.userData?.setGlow &&
       !mat.userData?._hasSnowMask &&
       (!mat.emissive || mat.emissive.getHex() === 0)
+    );
+    const isVcSolidBasicMat = (mat) => Boolean(
+      mat &&
+      mat.isMeshBasicMaterial &&
+      !mat.map &&
+      !mat.alphaMap &&
+      (!mat.transparent || (mat.opacity !== undefined && mat.opacity > 0.01)) &&
+      !(mat.alphaTest > 0)
+    );
+    const isVcGlowTexturedPaperMat = (mat) => Boolean(
+      mat &&
+      mat.isMeshLambertMaterial &&
+      mat.map &&
+      mat.map.image &&
+      mat.emissiveMap &&
+      mat.emissiveMap.image &&
+      !mat.alphaMap &&
+      !mat.userData?._hasSnowMask &&
+      !mat.transparent &&
+      (mat.opacity === undefined || mat.opacity >= 0.999)
+    );
+    const isVcTexturedBasicMat = (mat) => Boolean(
+      mat &&
+      mat.isMeshBasicMaterial &&
+      mat.map &&
+      mat.map.image &&
+      !mat.alphaMap &&
+      !mat.userData?.setGlow
     );
     const _canonPlazaTexByImg = new WeakMap();
     const _canonPlazaTexSet = new Set();
@@ -3717,27 +3757,46 @@
     };
     const getVcPlazaMat = (hasNormal, side, texOpts = null) => {
       if (texOpts && texOpts.map) {
-        const nm = texOpts.normalMap || null;
-        const ns = nm ? Math.round((texOpts.normalScale || 0.4) * 10) / 10 : 0;
+        const isBasic = Boolean(texOpts.isBasic);
+        const nm = isBasic ? null : (texOpts.normalMap || null);
+        const ns = nm ? 0.45 : 0;
         const sd = side ?? THREE.FrontSide;
         const tr = texOpts.transparent ? 1 : 0;
         const op = Math.round((texOpts.opacity ?? 1) * 100);
         const at = Math.round((texOpts.alphaTest ?? 0) * 100);
         const nos = texOpts.noSnow ? 1 : 0;
-        const k = `T|${texOpts.map.uuid}|${nm?.uuid || ""}|${ns}|${sd}|${tr}|${op}|${at}|${nos}`;
+        const eMap = texOpts.emissiveMap || null;
+        const eHex = eMap ? (texOpts.emissiveHex || "ffc45a") : "";
+        const k = `${isBasic ? "TB" : (eMap ? "TG" : "T")}|${texOpts.map.uuid}|${eMap?.uuid || ""}|${eHex}|${nm?.uuid || ""}|${ns}|${sd}|${tr}|${op}|${at}|${nos}`;
         let m = _vcPlazaMatCache.get(k);
         if (!m) {
-          if (!tr) {
+          if (isBasic) {
+            m = new THREE.MeshBasicMaterial({
+              color: "#ffffff",
+              map: texOpts.map,
+              side: sd,
+              vertexColors: true,
+              transparent: Boolean(tr),
+              opacity: texOpts.opacity ?? 1,
+              ...(texOpts.alphaTest > 0 ? { alphaTest: texOpts.alphaTest } : {}),
+            });
+          } else if (!tr) {
             m = P3.paperMaterial({
               color: "#ffffff",
               map: texOpts.map,
               normalMap: nm,
-              normalScale: ns || 0.4,
+              normalScale: ns || 0.45,
               side: sd,
               vertexColors: true,
               alphaTest: texOpts.alphaTest || 0,
               noSnow: Boolean(texOpts.noSnow),
+              ...(eMap ? { emissive: `#${eHex}`, emissiveIntensity: currentWindowGlow } : {}),
             });
+            if (eMap) {
+              m.emissiveMap = eMap;
+              m.needsUpdate = true;
+              sharedGlowMats.push(m);
+            }
           } else {
             m = new THREE.MeshLambertMaterial({
               color: "#ffffff",
@@ -3749,8 +3808,28 @@
               opacity: texOpts.opacity ?? 1,
               ...(texOpts.alphaTest > 0 ? { alphaTest: texOpts.alphaTest } : {}),
             });
-            if (nm && m.normalScale) m.normalScale.set(ns || 0.4, ns || 0.4);
+            if (nm && m.normalScale) m.normalScale.set(ns || 0.45, ns || 0.45);
           }
+          _vcPlazaMatCache.set(k, m);
+        }
+        return m;
+      }
+      if (texOpts && texOpts.solidBasic) {
+        const sd = side ?? THREE.FrontSide;
+        const tr = texOpts.transparent ? 1 : 0;
+        const op = Math.round((texOpts.opacity ?? 1) * 100);
+        const dw = texOpts.depthWrite === false ? 0 : 1;
+        const k = `SB|${sd}|${tr}|${op}|${dw}`;
+        let m = _vcPlazaMatCache.get(k);
+        if (!m) {
+          m = new THREE.MeshBasicMaterial({
+            color: "#ffffff",
+            side: sd,
+            vertexColors: true,
+            transparent: Boolean(tr),
+            opacity: texOpts.opacity ?? 1,
+            depthWrite: dw === 1,
+          });
           _vcPlazaMatCache.set(k, m);
         }
         return m;
@@ -3777,47 +3856,115 @@
       const meshBuckets = new Map();
       const touchedMeshes = new Map();
 
+      const isSliceAtlasSafe = (geo, start, count, tex, bakeUvMat) => {
+        if (tex.wrapS === THREE.ClampToEdgeWrapping && tex.wrapT === THREE.ClampToEdgeWrapping) return true;
+        const uAttr = geo.attributes?.uv;
+        if (!uAttr) return false;
+        const idxAttr = geo.index;
+        const end = start + count;
+        for (let k = start; k < end; k++) {
+          const si = idxAttr ? idxAttr.getX(k) : k;
+          let u = uAttr.getX(si), v = uAttr.getY(si);
+          if (bakeUvMat) { uvTmp.set(u, v).applyMatrix3(bakeUvMat); u = uvTmp.x; v = uvTmp.y; }
+          if (u < -0.025 || u > 1.025 || v < -0.025 || v > 1.025) return false;
+        }
+        return true;
+      };
+
       const addSlice = (o, mat, start, count, vcKind, castShadow, receiveShadow) => {
         const geo = o.geometry;
         const hasUv = Boolean(geo.attributes?.uv && geo.attributes.uv.itemSize === 2);
         const hasCol = Boolean(geo.attributes?.color && geo.attributes.color.itemSize === 3);
-        let bk, bucketMat, outUv, outCol, useVc = false, bakeUvMat = null;
+        let bk, bucketMat, outUv, outCol, useVc = false, bakeUvMat = null, atlasSlot = null;
+        let effReceive = receiveShadow;
         if (vcKind === "solid") {
           const hasNormal = Boolean(mat.normalMap);
           const side = mat.side ?? THREE.FrontSide;
-          bk = `VC|${hasNormal ? 1 : 0}|${side}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}`;
+          effReceive = Boolean(castShadow || receiveShadow);
+          bk = `VC|${hasNormal ? 1 : 0}|${side}|${castShadow ? 1 : 0}|${effReceive ? 1 : 0}`;
           bucketMat = getVcPlazaMat(hasNormal, side);
           outUv = hasNormal;
           outCol = true;
           useVc = true;
-        } else if (vcKind === "tex" && hasUv) {
+        } else if (vcKind === "solidBasic") {
+          const side = mat.side ?? THREE.FrontSide;
+          const tr = Boolean(mat.transparent);
+          const op = mat.opacity ?? 1;
+          const dw = mat.depthWrite !== false;
+          bk = `VCSB|${side}|${tr ? 1 : 0}|${Math.round(op * 100)}|${dw ? 1 : 0}|${castShadow ? 1 : 0}`;
+          bucketMat = getVcPlazaMat(false, side, { solidBasic: true, transparent: tr, opacity: op, depthWrite: dw });
+          outUv = false;
+          outCol = true;
+          useVc = true;
+        } else if (vcKind === "glowTex" && hasUv && runtimeAtlas) {
           const tex = mat.map;
+          const eTex = mat.emissiveMap;
+          const isIdent = (tex.rotation === 0 && tex.offset.x === 0 && tex.offset.y === 0 && tex.repeat.x === 1 && tex.repeat.y === 1);
+          if (!isIdent) {
+            tex.updateMatrix();
+            bakeUvMat = tex.matrix.clone();
+          }
+          const srcTex = tex.userData?._canonicalTex || tex;
+          const slot = isSliceAtlasSafe(geo, start, count, tex, bakeUvMat)
+            ? runtimeAtlas.packWithGlow(srcTex, eTex)
+            : null;
+          if (slot) {
+            atlasSlot = slot;
+            const nm = mat.normalMap ? (runtimeAtlas.normalMap || mat.normalMap) : null;
+            const side = mat.side ?? THREE.FrontSide;
+            const eHex = mat.emissive ? mat.emissive.getHexString() : "ffc45a";
+            const nos = Boolean(mat.userData?._noSnow);
+            effReceive = Boolean(castShadow || receiveShadow);
+            bk = `VCTG|${slot.tex.uuid}|${slot.glowTex.uuid}|${eHex}|${nm?.uuid || ""}|${side}|${nos ? 1 : 0}|${castShadow ? 1 : 0}|${effReceive ? 1 : 0}`;
+            bucketMat = getVcPlazaMat(Boolean(nm), side, {
+              map: slot.tex, emissiveMap: slot.glowTex, emissiveHex: eHex, normalMap: nm, normalScale: 0.45, noSnow: nos,
+            });
+            outUv = true;
+            outCol = true;
+            useVc = true;
+          } else {
+            bakeUvMat = null;
+            bk = `M|${mat.uuid}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
+            bucketMat = mat;
+            outUv = hasUv;
+            outCol = hasCol;
+          }
+        } else if ((vcKind === "tex" || vcKind === "texBasic") && hasUv) {
+          const tex = mat.map;
+          const isBasic = vcKind === "texBasic";
           const canBakeUv = (
             tex.wrapS === THREE.RepeatWrapping && tex.wrapT === THREE.RepeatWrapping
           ) || Boolean(tex.userData?._srcCanvas) || (
             Math.abs(tex.repeat.x) <= 1.001 && Math.abs(tex.repeat.y) <= 1.001
           );
           if (canBakeUv) {
-            const canonTex = getCanonicalPlazaTex(tex);
-            const nm = mat.normalMap || null;
-            const ns = nm && mat.normalScale ? mat.normalScale.x : 0.4;
-            const side = mat.side ?? THREE.FrontSide;
-            const tr = Boolean(mat.transparent);
-            const op = mat.opacity ?? 1;
-            const at = mat.alphaTest || 0;
-            const nos = Boolean(mat.userData?._noSnow);
-            bk = `VCT|${canonTex.uuid}|${nm?.uuid || ""}|${Math.round(ns * 10)}|${side}|${tr ? 1 : 0}|${Math.round(op * 100)}|${Math.round(at * 100)}|${nos ? 1 : 0}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}`;
-            bucketMat = getVcPlazaMat(Boolean(nm), side, {
-              map: canonTex, normalMap: nm, normalScale: ns, transparent: tr, opacity: op, alphaTest: at, noSnow: nos,
-            });
-            outUv = true;
-            outCol = true;
-            useVc = true;
             const isIdent = (tex.rotation === 0 && tex.offset.x === 0 && tex.offset.y === 0 && tex.repeat.x === 1 && tex.repeat.y === 1);
             if (!isIdent) {
               tex.updateMatrix();
               bakeUvMat = tex.matrix.clone();
             }
+            const srcTex = tex.userData?._canonicalTex || tex;
+            let canonTex = null;
+            if (runtimeAtlas && runtimeAtlas.canPack(srcTex) && isSliceAtlasSafe(geo, start, count, tex, bakeUvMat)) {
+              atlasSlot = runtimeAtlas.pack(srcTex);
+              if (atlasSlot) canonTex = atlasSlot.tex;
+            }
+            if (!canonTex) canonTex = getCanonicalPlazaTex(tex);
+            const nm = isBasic ? null : (mat.normalMap ? ((atlasSlot && runtimeAtlas?.normalMap) ? runtimeAtlas.normalMap : mat.normalMap) : null);
+            const ns = nm ? 0.45 : 0;
+            const side = mat.side ?? THREE.FrontSide;
+            const tr = Boolean(mat.transparent);
+            const op = mat.opacity ?? 1;
+            const at = mat.alphaTest || 0;
+            const nos = Boolean(mat.userData?._noSnow);
+            effReceive = (!tr && !isBasic) ? Boolean(castShadow || receiveShadow) : receiveShadow;
+            bk = `${isBasic ? "VCTB" : "VCT"}|${canonTex.uuid}|${nm?.uuid || ""}|${ns}|${side}|${tr ? 1 : 0}|${Math.round(op * 100)}|${Math.round(at * 100)}|${nos ? 1 : 0}|${castShadow ? 1 : 0}|${effReceive ? 1 : 0}`;
+            bucketMat = getVcPlazaMat(Boolean(nm), side, {
+              isBasic, map: canonTex, normalMap: nm, normalScale: ns, transparent: tr, opacity: op, alphaTest: at, noSnow: nos,
+            });
+            outUv = true;
+            outCol = true;
+            useVc = true;
           } else {
             bk = `M|${mat.uuid}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
             bucketMat = mat;
@@ -3832,10 +3979,10 @@
         }
         let arr = meshBuckets.get(bk);
         if (!arr) {
-          arr = { mat: bucketMat, useVc, castShadow, receiveShadow, hasUv: outUv, hasCol: outCol, items: [] };
+          arr = { mat: bucketMat, useVc, castShadow, receiveShadow: effReceive, hasUv: outUv, hasCol: outCol, items: [] };
           meshBuckets.set(bk, arr);
         }
-        arr.items.push({ mesh: o, mat, start, count, bakeUvMat });
+        arr.items.push({ mesh: o, mat, start, count, bakeUvMat, atlasSlot });
       };
 
       root.traverse((o) => {
@@ -3866,7 +4013,13 @@
         const receiveShadow = Boolean(o.receiveShadow);
         const totalDraw = geo.index ? geo.index.count : pos.count;
         if (totalDraw <= 0) return;
-        const vcKindOf = (mat) => (isVcSolidPaperMat(mat) ? "solid" : (isVcTexturedPaperMat(mat) ? "tex" : null));
+        const vcKindOf = (mat) => (
+          isVcSolidPaperMat(mat) ? "solid"
+            : (isVcSolidBasicMat(mat) ? "solidBasic"
+              : (isVcGlowTexturedPaperMat(mat) ? "glowTex"
+                : (isVcTexturedPaperMat(mat) ? "tex"
+                  : (isVcTexturedBasicMat(mat) ? "texBasic" : null))))
+        );
         if (!Array.isArray(o.material)) {
           const mat = o.material;
           addSlice(o, mat, 0, totalDraw, vcKindOf(mat), castShadow, receiveShadow);
@@ -3934,6 +4087,7 @@
           const mb = bucket.useVc && it.mat?.color ? it.mat.color.b : 1;
           const end = it.start + it.count;
           const bakeUv = it.bakeUvMat || null;
+          const aSlot = it.atlasSlot || null;
           for (let k = it.start; k < end; k++) {
             const srcIdx = idxAttr ? idxAttr.getX(k) : k;
             const o3 = vi * 3;
@@ -3944,11 +4098,18 @@
             if (uvArr) {
               const o2 = vi * 2;
               if (uAttr) {
+                let uu = uAttr.getX(srcIdx), vv = uAttr.getY(srcIdx);
                 if (bakeUv) {
-                  uvTmp.set(uAttr.getX(srcIdx), uAttr.getY(srcIdx)).applyMatrix3(bakeUv);
-                  uvArr[o2] = uvTmp.x; uvArr[o2 + 1] = uvTmp.y;
+                  uvTmp.set(uu, vv).applyMatrix3(bakeUv);
+                  uu = uvTmp.x; vv = uvTmp.y;
+                }
+                if (aSlot) {
+                  const cu = uu < 0 ? 0 : (uu > 1 ? 1 : uu);
+                  const cv = vv < 0 ? 0 : (vv > 1 ? 1 : vv);
+                  uvArr[o2] = aSlot.u0 + cu * aSlot.uSpan;
+                  uvArr[o2 + 1] = aSlot.v0 + cv * aSlot.vSpan;
                 } else {
-                  uvArr[o2] = uAttr.getX(srcIdx); uvArr[o2 + 1] = uAttr.getY(srcIdx);
+                  uvArr[o2] = uu; uvArr[o2 + 1] = vv;
                 }
               } else { uvArr[o2] = 0; uvArr[o2 + 1] = 0; }
             }
@@ -3976,6 +4137,7 @@
         merged.userData.isMergedBatch = true;
         mergedGroup.add(merged);
       }
+      if (runtimeAtlas) runtimeAtlas.flush();
       return { mergedGroup, sourceMeshes };
     };
 
@@ -4323,13 +4485,14 @@
       const frameMat = new THREE.MeshBasicMaterial({ color: "#34d399" });
       const backMat = new THREE.MeshLambertMaterial({ color: "#1d2630" });
 
+      const chassisGrp = new THREE.Group();
       // Short, low-profile footings + twin steel legs (won't block plaza or characters!)
       for (const sx of [-5.2, 5.2]) {
         const foot = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.24, 0.78), baseMat);
         foot.position.set(sx, 0.12, 0);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.5, 8), poleMat);
         pole.position.set(sx, 0.75, 0);
-        alienAdBillboard.add(foot, pole);
+        chassisGrp.add(foot, pole);
       }
       // Subtle elongated neon pool right under the low billboard
       const poolGeo = new THREE.PlaneGeometry(12.6, 3.8);
@@ -4344,7 +4507,8 @@
       borderBox.position.set(0, 2.52, 0);
       const backBox = new THREE.Mesh(new THREE.BoxGeometry(12.6, 2.18, 0.40), backMat);
       backBox.position.set(0, 2.52, -0.04);
-      alienAdBillboard.add(borderBox, backBox);
+      alienAdBillboard.add(borderBox);
+      chassisGrp.add(backBox);
 
       const bulbGeo = new THREE.SphereGeometry(0.13, 8, 6);
       const bulbMat = new THREE.MeshBasicMaterial({ color: "#fde047" });
@@ -4352,8 +4516,10 @@
         const bx = -5.6 + bi * 1.6;
         const bulb = new THREE.Mesh(bulbGeo, bulbMat);
         bulb.position.set(bx, 3.86, 0.10);
-        alienAdBillboard.add(bulb);
+        chassisGrp.add(bulb);
       }
+      batchStaticPlazaNode(chassisGrp);
+      alienAdBillboard.add(chassisGrp);
 
       // GPU UV-scrolling single-line BIG-text LED marquee (rendered ONCE -> zero per-frame CPU blur/upload!)
       const marqueeText = "🛸 外星照路燈　｜　夜黑怕踩空？點我叫 UFO 打光！　｜　訂閱 UfoTube Premium 去廣告（可殺價）　｜　";
@@ -9618,6 +9784,7 @@
       addPencilHatching,
       sharedMats: sharedPlazaMats,
       sharedTexs: sharedPlazaTexs,
+      runtimeAtlas,
       isSharedMat,
       unregisterSubtree,
       makeMountain: buildDistrictMountain,
@@ -10404,6 +10571,7 @@
       if (typeof notifyNightVisionState === "function") notifyNightVisionState();
 
       const windowGlow = 0.22 + nightAmt * 1.45 + sunsetAmt * 0.65;
+      currentWindowGlow = windowGlow;
       for (let i = 0; i < sharedGlowMats.length; i++) sharedGlowMats[i].emissiveIntensity = windowGlow;
       for (let i = 0; i < glowMeshes.length; i++) glowMeshes[i]?.userData?.setGlow?.(windowGlow);
       district3d?.setNightGlow?.(windowGlow);
@@ -19505,6 +19673,7 @@
       }
       if (post) post.dispose();
       disposePlazaWorldBatch();
+      if (runtimeAtlas) runtimeAtlas.dispose();
       scene.traverse((obj) => {
         if (obj.geometry && !obj.geometry.userData?._sharedCardGeo && !obj.geometry.userData?._sharedGeo) obj.geometry.dispose();
         if (obj.material) {
@@ -19992,6 +20161,7 @@
         visDrawables,
         visSlices,
         topOwners,
+        atlas: runtimeAtlas?.getStats?.() || null,
         stats: getRenderStats(),
       };
     };
