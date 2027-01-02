@@ -1410,14 +1410,20 @@ void main() {
   vec2 texel = 1.0 / uRes;
   vec2 d = vUv - 0.5;
   float c = coc( vUv );
-  // the DOF pass output, with a tiny lateral chromatic aberration toward the frame edges
+  // Keep in-focus pixels at 100% native full resolution (tSharp); blend smoothly into half-res bokeh (tColor) only where DOF blur > 0!
   vec2 ca = d * dot( d, d ) * 4.0 * uLens.w * texel;
-  vec3 col = vec3( texture2D( tColor, vUv + ca ).r, texture2D( tColor, vUv ).g, texture2D( tColor, vUv - ca ).b );
-  // inside the blur: average away the gather's residual sampling noise (the references' blur is creamy)
-  if ( c > 2.0 ) {
-    float rr = min( c * 0.18, 3.0 ); vec3 sm = col;
-    for ( int k = 0; k < 6; k ++ ) { float a = float( k ) * 1.0471976 + 0.5; sm += texture2D( tColor, vUv + vec2( cos( a ), sin( a ) ) * rr * texel ).rgb; }
-    col = mix( col, sm / 7.0, smoothstep( 2.0, 5.0, c ) );
+  vec3 sharpCol = vec3( texture2D( tSharp, vUv + ca ).r, texture2D( tSharp, vUv ).g, texture2D( tSharp, vUv - ca ).b );
+  float dofMix = smoothstep( 0.35, 1.35, c );
+  vec3 col = sharpCol;
+  if ( dofMix > 0.001 ) {
+    vec3 dofCol = vec3( texture2D( tColor, vUv + ca ).r, texture2D( tColor, vUv ).g, texture2D( tColor, vUv - ca ).b );
+    // inside the blur: average away the gather's residual sampling noise (the references' blur is creamy)
+    if ( c > 2.0 ) {
+      float rr = min( c * 0.18, 3.0 ); vec3 sm = dofCol;
+      for ( int k = 0; k < 6; k ++ ) { float a = float( k ) * 1.0471976 + 0.5; sm += texture2D( tColor, vUv + vec2( cos( a ), sin( a ) ) * rr * texel ).rgb; }
+      dofCol = mix( dofCol, sm / 7.0, smoothstep( 2.0, 5.0, c ) );
+    }
+    col = mix( sharpCol, dofCol, dofMix );
   }
   // in focus: AMD FSR 1 RCAS (Robust Contrast-Adaptive Sharpening) — halo-free edge sharpening in a single 5-tap pass
   if ( c < 0.6 && uSharpen > 0.0 ) {
@@ -1459,12 +1465,12 @@ void main() {
       }
     }
   }
-  // Lightweight sub-pixel FXAA edge smoothing on scenery silhouettes to eliminate jagged edges!
+  // Lightweight sub-pixel FXAA edge smoothing on full-resolution in-focus scenery silhouettes!
   if ( !isChar && c < 1.2 ) {
-    vec3 cNW = textureLod( tColor, vUv + vec2( -0.75, -0.75 ) * texel, 0.0 ).rgb;
-    vec3 cNE = textureLod( tColor, vUv + vec2(  0.75, -0.75 ) * texel, 0.0 ).rgb;
-    vec3 cSW = textureLod( tColor, vUv + vec2( -0.75,  0.75 ) * texel, 0.0 ).rgb;
-    vec3 cSE = textureLod( tColor, vUv + vec2(  0.75,  0.75 ) * texel, 0.0 ).rgb;
+    vec3 cNW = textureLod( tSharp, vUv + vec2( -0.75, -0.75 ) * texel, 0.0 ).rgb;
+    vec3 cNE = textureLod( tSharp, vUv + vec2(  0.75, -0.75 ) * texel, 0.0 ).rgb;
+    vec3 cSW = textureLod( tSharp, vUv + vec2( -0.75,  0.75 ) * texel, 0.0 ).rgb;
+    vec3 cSE = textureLod( tSharp, vUv + vec2(  0.75,  0.75 ) * texel, 0.0 ).rgb;
     float lNW = luma( cNW ), lNE = luma( cNE ), lSW = luma( cSW ), lSE = luma( cSE ), lM = luma( col );
     float lMin = min( lM, min( min( lNW, lNE ), min( lSW, lSE ) ) );
     float lMax = max( lM, max( max( lNW, lNE ), max( lSW, lSE ) ) );
@@ -1475,12 +1481,12 @@ void main() {
       float rcpDirMin = 1.0 / ( min( abs( dir.x ), abs( dir.y ) ) + dirReduce );
       dir = clamp( dir * rcpDirMin, vec2( -2.5 ), vec2( 2.5 ) ) * texel;
       vec3 rgbA = 0.5 * (
-        textureLod( tColor, vUv + dir * ( 1.0 / 3.0 - 0.5 ), 0.0 ).rgb +
-        textureLod( tColor, vUv + dir * ( 2.0 / 3.0 - 0.5 ), 0.0 ).rgb
+        textureLod( tSharp, vUv + dir * ( 1.0 / 3.0 - 0.5 ), 0.0 ).rgb +
+        textureLod( tSharp, vUv + dir * ( 2.0 / 3.0 - 0.5 ), 0.0 ).rgb
       );
       vec3 rgbB = rgbA * 0.5 + 0.25 * (
-        textureLod( tColor, vUv + dir * -0.5, 0.0 ).rgb +
-        textureLod( tColor, vUv + dir *  0.5, 0.0 ).rgb
+        textureLod( tSharp, vUv + dir * -0.5, 0.0 ).rgb +
+        textureLod( tSharp, vUv + dir *  0.5, 0.0 ).rgb
       );
       float lB = luma( rgbB );
       vec3 aaCol = ( lB < lMin || lB > lMax ) ? rgbA : rgbB;
@@ -1958,7 +1964,28 @@ export function createRuntimeAtlas(THREE, {
     }
   };
 
-  return { canPack, pack, packWithGlow, flush, getStats, dispose, get normalMap() { return atlasNormalMap; }, pages, glowPages };
+  const setAnisotropy = (aniso) => {
+    const a = Math.max(1, Number(aniso) || 1);
+    anisotropy = a;
+    for (let i = 0; i < pages.length; i++) {
+      pages[i].tex.anisotropy = a;
+      pages[i].tex.needsUpdate = true;
+    }
+    for (let i = 0; i < glowPages.length; i++) {
+      glowPages[i].tex.anisotropy = a;
+      glowPages[i].tex.needsUpdate = true;
+      if (glowPages[i].glowTex) {
+        glowPages[i].glowTex.anisotropy = a;
+        glowPages[i].glowTex.needsUpdate = true;
+      }
+    }
+    if (atlasNormalMap) {
+      atlasNormalMap.anisotropy = a;
+      atlasNormalMap.needsUpdate = true;
+    }
+  };
+
+  return { canPack, pack, packWithGlow, flush, setAnisotropy, getStats, dispose, get normalMap() { return atlasNormalMap; }, pages, glowPages };
 }
 
 export { rng };

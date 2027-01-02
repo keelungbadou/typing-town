@@ -3667,11 +3667,11 @@
     const runtimeAtlas = typeof P3.createRuntimeAtlas === "function"
       ? P3.createRuntimeAtlas(THREE, {
           pageSize: 2048,
-          pad: 4,
+          pad: 8,
           maxEntryW: 1024,
           maxEntryH: 768,
           maxPages: 6,
-          anisotropy: customAniso || 4,
+          anisotropy: customAniso || 8,
           normalMap: paper?.normalMap || null,
         })
       : null;
@@ -5937,146 +5937,97 @@
       }
       return m;
     };
-    const getNeutralPlazaWallTex = () => {
-      let base = _procTexCache.get("__neutral_plaza_wall");
-      if (!base) {
-        base = mkPaperTex(256, 256, (g, cw, ch) => {
-          const rng = P2.rng(107);
-          const grad = g.createLinearGradient(0, 0, 0, ch);
-          grad.addColorStop(0, "#ffffff"); grad.addColorStop(1, "#ececec");
-          g.fillStyle = grad; g.fillRect(0, 0, cw, ch);
-          for (let i = 0; i < 38; i++) {
-            g.fillStyle = i % 2 ? "rgba(180,168,150,0.12)" : "rgba(255,254,250,0.18)";
-            g.beginPath(); g.ellipse(rng() * cw, rng() * ch, 18 + rng() * 34, 12 + rng() * 24, rng(), 0, Math.PI * 2); g.fill();
-          }
-          g.strokeStyle = "rgba(140,126,108,0.22)"; g.lineWidth = 4; g.strokeRect(2, 2, cw - 4, ch - 4);
-        });
-        (base.userData || (base.userData = {})).isTintablePattern = true;
-        _procTexCache.set("__neutral_plaza_wall", base);
-      }
-      return base;
-    };
     const mkWallTex = (topHex, botHex, seed = 1, w = 256, h = 256, edgeHex = "rgba(150,126,96,0.24)") => {
-      const tint = P2.mix ? P2.mix(topHex, botHex || topHex, 0.35) : topHex;
-      const ck = `wallN|${tint}`;
+      const ck = `wall|${topHex}|${botHex}|${seed}|${w}|${h}|${edgeHex}`;
       let t = _procTexCache.get(ck);
       if (!t) {
-        const base = getNeutralPlazaWallTex();
-        t = base.clone();
-        t.userData = { _canonicalTex: base, _tintHex: tint };
+        t = mkPaperTex(w, h, (g, cw, ch) => {
+          const rng = P2.rng(seed);
+          const grad = g.createLinearGradient(0, 0, 0, ch);
+          grad.addColorStop(0, topHex); grad.addColorStop(1, botHex);
+          g.fillStyle = grad; g.fillRect(0, 0, cw, ch);
+          for (let i = 0; i < 38; i++) {
+            g.fillStyle = i % 2 ? "rgba(195,172,138,0.12)" : "rgba(255,252,245,0.18)";
+            g.beginPath(); g.ellipse(rng() * cw, rng() * ch, 18 + rng() * 34, 12 + rng() * 24, rng(), 0, Math.PI * 2); g.fill();
+          }
+          g.strokeStyle = edgeHex; g.lineWidth = 4; g.strokeRect(2, 2, cw - 4, ch - 4);
+        });
         _procTexCache.set(ck, t);
       }
       return t;
     };
-    const getNeutralPlazaBrickTex = () => {
-      let base = _procTexCache.get("__neutral_plaza_brick");
-      if (!base) {
-        base = mkPaperTex(256, 128, (g, cw, ch) => {
-          g.fillStyle = "#c4c4c4"; g.fillRect(0, 0, cw, ch);
-          const rows = 4, perRow = 8;
+    const mkBrickTex = (mortarHex, palette, rows = 4, perRow = 8, w = 256, h = 128, rx = 1, ry = 1) => {
+      const ck = `brick|${mortarHex}|${palette.join(",")}|${rows}|${perRow}|${w}|${h}|${rx}|${ry}`;
+      let t = _procTexCache.get(ck);
+      if (!t) {
+        t = mkPaperTex(w, h, (g, cw, ch) => {
+          g.fillStyle = mortarHex; g.fillRect(0, 0, cw, ch);
           const rw = cw / perRow, rh = ch / rows;
-          const lum = ["#f6f6f6", "#ebebeb", "#ffffff", "#e2e2e2"];
           for (let r = 0; r < rows; r++) {
             const off = (r % 2) * (rw * 0.5);
             for (let c = -1; c <= perRow; c++) {
               const bx = c * rw + off + 1.8, by = r * rh + 1.8;
-              g.fillStyle = lum[((c + perRow) % lum.length + r * 2) % lum.length];
+              g.fillStyle = palette[((c + perRow) % palette.length + r * 2) % palette.length];
               g.beginPath(); g.roundRect(bx, by, rw - 3.6, rh - 3.6, 2.5); g.fill();
-              g.strokeStyle = "rgba(255,255,255,0.38)"; g.lineWidth = 1.0;
+              g.strokeStyle = "rgba(255,250,238,0.34)"; g.lineWidth = 1.0;
               g.beginPath(); g.moveTo(bx + 1.2, by + rh - 5); g.lineTo(bx + 1.2, by + 1.2); g.lineTo(bx + rw - 5, by + 1.2); g.stroke();
-              g.strokeStyle = "rgba(70,62,54,0.28)"; g.lineWidth = 1.0;
+              g.strokeStyle = "rgba(74,56,42,0.28)"; g.lineWidth = 1.0;
               g.beginPath(); g.roundRect(bx, by, rw - 3.6, rh - 3.6, 2.5); g.stroke();
             }
           }
-        }, 1, 1);
-        base.wrapS = THREE.RepeatWrapping;
-        base.wrapT = THREE.RepeatWrapping;
-        (base.userData || (base.userData = {})).isTintablePattern = true;
-        _procTexCache.set("__neutral_plaza_brick", base);
-      }
-      return base;
-    };
-    const mkBrickTex = (mortarHex, palette, rows = 4, perRow = 8, w = 256, h = 128, rx = 1, ry = 1) => {
-      const tint = (Array.isArray(palette) && palette[0]) || mortarHex || "#cfc4b2";
-      const ck = `brickN|${tint}|${rx}|${ry}`;
-      let t = _procTexCache.get(ck);
-      if (!t) {
-        const base = getNeutralPlazaBrickTex();
-        t = base.clone();
-        t.wrapS = THREE.RepeatWrapping;
-        t.wrapT = THREE.RepeatWrapping;
-        if (rx !== 1 || ry !== 1) t.repeat.set(rx, ry);
-        t.userData = { _canonicalTex: base, _tintHex: tint };
+        }, rx, ry);
         _procTexCache.set(ck, t);
       }
       return t;
     };
-    const getNeutralPlazaShingleTex = () => {
-      let base = _procTexCache.get("__neutral_plaza_shingle");
-      if (!base) {
-        base = mkPaperTex(512, 256, (g, cw, ch) => {
-          g.fillStyle = "#b8b8b8"; g.fillRect(0, 0, cw, ch);
-          const rows = 7, perRow = 10;
+    const mkShingleTex = (baseHex, palette, rows = 7, perRow = 10, w = 512, h = 256, rotRad = 0) => {
+      const baseCk = `shingle|${baseHex}|${palette.join(",")}|${rows}|${perRow}|${w}|${h}|0`;
+      let baseTex = _procTexCache.get(baseCk);
+      if (!baseTex) {
+        baseTex = mkPaperTex(w, h, (g, cw, ch) => {
+          g.fillStyle = baseHex; g.fillRect(0, 0, cw, ch);
           const sw = cw / perRow, sh = ch / rows;
-          const lum = ["#f2f2f2", "#fcfcfc", "#e4e4e4", "#f8f8f8"];
           for (let r = 0; r <= rows; r++) {
             const off = (r % 2) * (sw * 0.5);
             const cy = r * sh;
             for (let c = -1; c <= perRow + 1; c++) {
               const cx = c * sw + off;
-              g.fillStyle = "rgba(24,20,18,0.32)";
+              g.fillStyle = "rgba(28,20,16,0.30)";
               g.beginPath(); g.arc(cx, cy + 3.5, sw * 0.53, 0, Math.PI); g.fill();
-              g.fillStyle = lum[(c + perRow + r * 3) % lum.length];
+              g.fillStyle = palette[(c + perRow + r * 3) % palette.length];
               g.beginPath(); g.rect(cx - sw * 0.52, cy - sh * 0.72, sw * 1.04, sh * 0.74); g.arc(cx, cy, sw * 0.52, 0, Math.PI); g.fill();
-              g.strokeStyle = "rgba(255,255,255,0.24)"; g.lineWidth = 1.3;
+              g.strokeStyle = "rgba(255,250,238,0.18)"; g.lineWidth = 1.3;
               g.beginPath(); g.arc(cx, cy, sw * 0.48, 0.25, Math.PI - 0.25); g.stroke();
-              g.strokeStyle = "rgba(38,32,28,0.38)"; g.lineWidth = 1.4;
+              g.strokeStyle = "rgba(42,30,24,0.38)"; g.lineWidth = 1.4;
               g.beginPath(); g.arc(cx, cy, sw * 0.52, 0, Math.PI); g.stroke();
             }
           }
         });
-        base.wrapS = THREE.RepeatWrapping;
-        base.wrapT = THREE.RepeatWrapping;
-        (base.userData || (base.userData = {})).isTintablePattern = true;
-        _procTexCache.set("__neutral_plaza_shingle", base);
+        _procTexCache.set(baseCk, baseTex);
       }
-      return base;
-    };
-    const mkShingleTex = (baseHex, palette, rows = 7, perRow = 10, w = 512, h = 256, rotRad = 0) => {
-      const tint = (Array.isArray(palette) && palette[0]) || baseHex || "#c47150";
-      const ck = `shingleN|${tint}|${rotRad}`;
-      let t = _procTexCache.get(ck);
-      if (!t) {
-        const base = getNeutralPlazaShingleTex();
-        t = base.clone();
-        t.needsUpdate = true;
-        if (rotRad) { t.center.set(0.5, 0.5); t.rotation = rotRad; }
-        t.userData = { _canonicalTex: base, _tintHex: tint };
-        _procTexCache.set(ck, t);
+      if (!rotRad) return baseTex;
+      const ck = `${baseCk}|r${rotRad}`;
+      let rt = _procTexCache.get(ck);
+      if (!rt) {
+        rt = baseTex.clone();
+        rt.needsUpdate = true;
+        rt.center.set(0.5, 0.5);
+        rt.rotation = rotRad;
+        rt.userData = { _canonicalTex: baseTex };
+        _procTexCache.set(ck, rt);
       }
-      return t;
+      return rt;
     };
     const mkShingleMatSet = (baseHex, palette, rows = 7, perRow = 10, w = 512, h = 256, normalScale = 0.38) => {
-      const tint = (Array.isArray(palette) && palette[0]) || baseHex || "#c47150";
-      const sk = `ssetN|${tint}|${normalScale}`;
+      const sk = `sset|${baseHex}|${palette.join(",")}|${rows}|${perRow}|${w}|${h}|${normalScale}`;
       let sset = _shingleSetCache.get(sk);
       if (sset) return sset;
-      const baseTex = getNeutralPlazaShingleTex();
-      const rotMat = (rad) => {
-        if (!rad) return mkPaperMat({ color: tint, map: baseTex, normalScale });
-        const rk = `__shingle_rot_${rad}`;
-        let rt = _procTexCache.get(rk);
-        if (!rt) {
-          rt = baseTex.clone();
-          rt.needsUpdate = true;
-          rt.center.set(0.5, 0.5);
-          rt.rotation = rad;
-          rt.userData = { _canonicalTex: baseTex };
-          _procTexCache.set(rk, rt);
-        }
-        return mkPaperMat({ color: tint, map: rt, normalScale });
+      sset = {
+        f: mkPaperMat({ map: mkShingleTex(baseHex, palette, rows, perRow, w, h, 0), normalScale }),
+        b: mkPaperMat({ map: mkShingleTex(baseHex, palette, rows, perRow, w, h, Math.PI), normalScale }),
+        l: mkPaperMat({ map: mkShingleTex(baseHex, palette, rows, perRow, w, h, Math.PI / 2), normalScale }),
+        r: mkPaperMat({ map: mkShingleTex(baseHex, palette, rows, perRow, w, h, -Math.PI / 2), normalScale }),
       };
-      sset = { f: rotMat(0), b: rotMat(Math.PI), l: rotMat(Math.PI / 2), r: rotMat(-Math.PI / 2) };
       _shingleSetCache.set(sk, sset);
       return sset;
     };
@@ -20240,6 +20191,7 @@
           customAniso = nextAniso;
           sharedCache.maxAniso = customAniso;
           if (paper?.map) { paper.map.anisotropy = customAniso; paper.map.needsUpdate = true; }
+          if (runtimeAtlas?.setAnisotropy) runtimeAtlas.setAnisotropy(customAniso);
           if (paper?.normalMap) { paper.normalMap.anisotropy = customAniso; paper.normalMap.needsUpdate = true; }
           const seen = new Set();
           const upd = (tex) => {
