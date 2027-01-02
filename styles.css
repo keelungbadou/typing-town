@@ -11818,11 +11818,19 @@ body.zhuyin-on.tt-body #hudBuffRow * {
     overflow: visible;
   }
   .tt-codex-body {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
+    height: auto;
+    overflow: visible;
+  }
+  .tt-card-studio.is-codex-solo {
+    flex: 0 0 auto;
+    height: auto;
     overflow: visible;
   }
   .tt-card-studio.is-codex-solo .tt-calling-card-canvas {
-    max-height: min(62dvh, 420px) !important;
+    width: auto !important;
+    max-width: min(100%, 660px) !important;
+    max-height: min(56dvh, 390px) !important;
   }
 }
 @media (max-width: 960px) {
@@ -13148,5 +13156,835 @@ body.is-kbd-open .tt-typing-panel-scroll {
   }
   #bagModal .tt-modal-card.tt-has-corner-close > .tt-modal-scroll {
     padding: 12px !important;
+  }
+}
+
+/* === Town Center Semantic Wrappers (Desktop-neutral passthrough) === */
+.tt-tgraph-top-panel,
+.tt-plaza-overview,
+.tt-codex-hero-main,
+.tt-codex-hero-actions {
+  display: contents;
+}
+.tt-codex-hero-prog {
+  flex: 1 1 140px;
+  min-width: 140px;
+}
+.tt-codex-hero-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.tt-codex-hero-pct {
+  color: #1e6248;
+}
+.tt-codex-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tt-codex-tab-short,
+.tt-codex-tab-cnt {
+  display: none;
+}
+
+/* === Mobile-Only Town Center Six-View Redesign (v433, <= 720px) === */
+@media (max-width: 720px) {
+  #townPlannerModal .tt-tp-right {
+    padding: 8px 10px 8px !important;
+  }
+  #townPlannerModal .tt-tp-modal-head {
+    gap: 6px !important;
+    padding-bottom: 7px !important;
+    margin-bottom: 6px !important;
+  }
+  #townPlannerBody {
+    padding: 2px 3px 4px 0 !important;
+  }
+  #townPlannerBody:has(.tt-codex-page),
+  #townPlannerBody:has(.tt-ev-page) {
+    padding: 2px 3px 4px 0 !important;
+  }
+
+  /* 2) Unified Hairline-Divided Summary Bar (Plaza & District) */
+  #townPlannerSummary.tt-tp-summary {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+    border-radius: 10px !important;
+    background: rgba(246, 241, 230, 0.92) !important;
+    border: 1px solid rgba(154, 128, 96, 0.28) !important;
+  }
+  #townPlannerSummary.tt-tp-summary .tt-tp-hpill {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    align-content: center !important;
+    gap: 1px 3px !important;
+    padding: 5px 3px !important;
+    font-size: 0.72rem !important;
+    line-height: 1.2 !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+  }
+  #townPlannerSummary.tt-tp-summary .tt-tp-hpill + .tt-tp-hpill {
+    border-left: 1px solid rgba(154, 128, 96, 0.26) !important;
+  }
+  #townPlannerSummary.tt-tp-summary .tt-tp-hpill.is-boost {
+    background: rgba(253, 238, 214, 0.72) !important;
+  }
+  #townPlannerSummary.tt-tp-summary .tt-tp-hpill.is-warn {
+    background: rgba(255, 236, 231, 0.78) !important;
+  }
+  #townPlannerSummary.tt-tp-summary.is-dist-summary .tt-tp-hpill {
+    flex: 1 1 auto !important;
+    padding: 4px 4px !important;
+    font-size: 0.70rem !important;
+    white-space: normal !important;
+  }
+  #townPlannerSummary.tt-tp-summary.is-dist-summary .tt-tp-hpill small {
+    display: block;
+    width: 100%;
+    font-size: 0.62rem !important;
+    line-height: 1.15;
+  }
+
+  /* 1 & 2) Plaza Overview: Integrated Divider Sheet + Ultra-Compact 5-Col Farm Row (Zero Y-Scroll) */
+  .tt-plaza-overview {
+    display: flex !important;
+    flex-direction: column !important;
+    border-radius: 12px;
+    background: rgba(255, 253, 248, 0.96);
+    border: 1px solid rgba(154, 128, 96, 0.26);
+    overflow: hidden;
+  }
+  .tt-plaza-overview .tt-ov-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    margin: 0 !important;
+  }
+  .tt-plaza-overview .tt-ov-card {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 8px 10px !important;
+    box-shadow: none !important;
+    border-bottom: 1px solid rgba(154, 128, 96, 0.24) !important;
+  }
+  .tt-plaza-overview .tt-ov-card-head {
+    margin-bottom: 6px !important;
+    align-items: center !important;
+  }
+  .tt-plaza-overview .tt-ov-card-head strong {
+    font-size: 0.84rem !important;
+  }
+  .tt-plaza-overview .tt-ov-card-head .tt-btn-sm {
+    padding: 3px 9px !important;
+    font-size: 0.74rem !important;
+    min-height: 28px !important;
+  }
+  .tt-plaza-overview .tt-ov-prod-list {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+  .tt-plaza-overview .tt-ov-empty {
+    grid-column: 1 / -1;
+    padding: 8px 6px !important;
+    font-size: 0.76rem !important;
+  }
+  .tt-plaza-overview .tt-ov-prod-row {
+    padding: 5px 7px !important;
+    gap: 4px !important;
+    border-radius: 9px !important;
+    flex-wrap: nowrap !important;
+  }
+  .tt-plaza-overview .tt-ov-prod-row > span:first-child {
+    font-size: 0.96rem !important;
+    width: 18px !important;
+    flex-shrink: 0;
+  }
+  .tt-plaza-overview .tt-ov-prod-name {
+    font-size: 0.75rem !important;
+  }
+  .tt-plaza-overview .tt-ov-prod-stat {
+    font-size: 0.66rem !important;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .tt-plaza-overview .tt-plaza-plots-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+  }
+  .tt-plaza-overview .tt-plaza-plot-card {
+    padding: 5px 2px !important;
+    gap: 2px !important;
+    border-radius: 9px !important;
+    min-width: 0;
+  }
+  .tt-plaza-overview .tt-pp-ico {
+    font-size: 1rem !important;
+    line-height: 1.05 !important;
+  }
+  .tt-plaza-overview .tt-plaza-plot-card strong {
+    font-size: 0.66rem !important;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .tt-plaza-overview .tt-plaza-plot-card small {
+    font-size: 0.60rem !important;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .tt-plaza-overview .tt-pp-bar {
+    height: 3px !important;
+    margin: 1px 0;
+  }
+  .tt-plaza-overview .tt-plaza-stats-strip {
+    border-bottom: 0 !important;
+    background: rgba(246, 241, 230, 0.55) !important;
+    padding: 7px 10px !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px 10px !important;
+    font-size: 0.76rem !important;
+  }
+
+  /* 3) District Tech Tree: Integrated Top Panel + Single-Row Typing Unlock Bar */
+  .tt-tgraph-top-panel {
+    display: flex !important;
+    flex-direction: column !important;
+    margin: 0 0 8px !important;
+    border-radius: 12px;
+    background: rgba(255, 253, 248, 0.96);
+    border: 1.5px solid rgba(47, 107, 83, 0.30);
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(40, 32, 22, 0.05);
+  }
+  .tt-tgraph-top-panel .tt-tgraph-legend {
+    margin: 0 !important;
+    padding: 6px 9px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: rgba(246, 241, 230, 0.62) !important;
+    border-bottom: 1px solid rgba(154, 128, 96, 0.24) !important;
+    gap: 3px 10px !important;
+    font-size: 0.72rem !important;
+  }
+  .tt-tgraph-top-panel .tt-tg-hint {
+    font-size: 0.68rem !important;
+    color: #746452 !important;
+    margin: 0 !important;
+    width: 100%;
+  }
+  .tt-tgraph-top-panel .tt-tp-typebar {
+    margin: 0 !important;
+    padding: 7px 8px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  /* Keep ALL mobile Town Center typing bars strictly single-row (input never pushes button down) */
+  #townPlannerBody .tt-tp-typebar {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 6px 8px !important;
+    border-radius: 10px;
+  }
+  #townPlannerBody .tt-tp-typebar-ico {
+    font-size: 0.74rem !important;
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+  }
+  #townPlannerBody .tt-tp-typebar-input {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 34px !important;
+    padding: 0 8px !important;
+    font-size: 0.80rem !important;
+  }
+  #townPlannerBody .tt-tp-typebar > button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: 34px !important;
+    padding: 0 10px !important;
+    font-size: 0.78rem !important;
+    white-space: nowrap !important;
+  }
+
+  /* 4) Events & Trade: Consolidated Divider Layout (No Wasted Whitespace or Orphan Badges) */
+  .tt-ev-page {
+    gap: 7px !important;
+  }
+  .tt-ev-page .tt-ev-grid-2 {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    border-radius: 12px;
+    border: 1px solid rgba(154, 128, 96, 0.28);
+    background: rgba(255, 253, 248, 0.96);
+    overflow: hidden;
+  }
+  .tt-ev-page .tt-ev-card {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 8px 10px !important;
+    gap: 6px !important;
+    background: transparent !important;
+  }
+  .tt-ev-page .tt-ev-card.is-merchant {
+    background: rgba(240, 249, 251, 0.62) !important;
+  }
+  .tt-ev-page .tt-ev-card.is-expedition {
+    background: rgba(255, 248, 236, 0.62) !important;
+    border-top: 1px solid rgba(154, 128, 96, 0.26) !important;
+  }
+  .tt-ev-page .tt-ev-head {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 7px !important;
+  }
+  .tt-ev-page .tt-ev-head .tt-tp-sprite-md {
+    width: 30px !important;
+    height: 30px !important;
+    flex-shrink: 0 !important;
+  }
+  .tt-ev-page .tt-ev-head > div {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+  }
+  .tt-ev-page .tt-ev-head h3 {
+    font-size: 0.86rem !important;
+    line-height: 1.2 !important;
+  }
+  .tt-ev-page .tt-ev-head small {
+    display: block;
+    font-size: 0.70rem !important;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tt-ev-page .tt-ev-mult-pill,
+  .tt-ev-page .tt-ev-head > .tt-badge {
+    padding: 2px 7px !important;
+    font-size: 0.70rem !important;
+    flex-shrink: 0 !important;
+    margin-left: auto !important;
+  }
+  .tt-ev-page .tt-ev-deal-box {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 7px !important;
+    padding: 6px 8px !important;
+    border-radius: 9px !important;
+    border: 1px solid rgba(45, 118, 90, 0.24) !important;
+  }
+  .tt-ev-page .tt-ev-deal-box .tt-tp-sprite {
+    width: 28px !important;
+    height: 28px !important;
+    flex-shrink: 0 !important;
+  }
+  .tt-ev-page .tt-ev-deal-info {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    font-size: 0.78rem !important;
+    gap: 1px !important;
+  }
+  .tt-ev-page .tt-ev-deal-info small {
+    font-size: 0.70rem !important;
+    white-space: nowrap;
+  }
+  .tt-ev-page .tt-ev-deal-box > .tt-tp-type-hint {
+    flex: 0 0 auto !important;
+    padding: 5px 9px !important;
+    font-size: 0.72rem !important;
+  }
+  .tt-ev-page .tt-ev-exp-ladder {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
+  .tt-ev-page .tt-ev-ladder-step {
+    flex: 1 1 calc(33.33% - 4px) !important;
+    text-align: center;
+    padding: 3px 4px !important;
+    font-size: 0.66rem !important;
+    border-radius: 7px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tt-ev-page .tt-ev-ladder-step:nth-child(4),
+  .tt-ev-page .tt-ev-ladder-step:nth-child(5) {
+    flex: 1 1 calc(50% - 4px) !important;
+  }
+  .tt-ev-page .tt-ev-card.is-expedition > .tt-tp-type-hint {
+    padding: 6px 10px !important;
+    font-size: 0.76rem !important;
+  }
+  .tt-ev-page .tt-tp-sec-head {
+    margin: 2px 0 0 !important;
+    font-size: 0.82rem !important;
+  }
+  .tt-ev-page .tt-ev-comm-grid {
+    gap: 0 !important;
+    border-radius: 12px;
+    border: 1px solid rgba(154, 128, 96, 0.28);
+    background: rgba(255, 253, 248, 0.96);
+    overflow: hidden;
+  }
+  .tt-ev-page .tt-ev-comm-card {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 7px 10px !important;
+    gap: 4px !important;
+    background: transparent !important;
+    border-left: 3px solid transparent !important;
+  }
+  .tt-ev-page .tt-ev-comm-card.is-low { border-left-color: #2d8a5e !important; }
+  .tt-ev-page .tt-ev-comm-card.is-mid { border-left-color: #d48a20 !important; }
+  .tt-ev-page .tt-ev-comm-card.is-high { border-left-color: #cc4438 !important; }
+  .tt-ev-page .tt-ev-comm-card + .tt-ev-comm-card {
+    border-top: 1px solid rgba(154, 128, 96, 0.22) !important;
+  }
+  .tt-ev-page .tt-ev-comm-top {
+    font-size: 0.82rem !important;
+  }
+  .tt-ev-page .tt-ev-comm-foot {
+    padding-top: 3px !important;
+    flex-wrap: nowrap !important;
+  }
+  .tt-ev-page .tt-ev-comm-reward {
+    font-size: 0.72rem !important;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tt-ev-page .tt-ev-season-box {
+    padding: 0 !important;
+    gap: 0 !important;
+    border-radius: 12px !important;
+    overflow: hidden;
+  }
+  .tt-ev-page .tt-ev-season-list {
+    gap: 0 !important;
+  }
+  .tt-ev-page .tt-ev-season-item {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 7px 10px !important;
+    background: transparent !important;
+    flex-wrap: nowrap !important;
+  }
+  .tt-ev-page .tt-ev-season-item + .tt-ev-season-item {
+    border-top: 1px solid rgba(154, 128, 96, 0.22) !important;
+  }
+  .tt-ev-page .tt-ev-skin-closet {
+    border: 0 !important;
+    border-top: 1px solid rgba(154, 128, 96, 0.24) !important;
+    border-radius: 0 !important;
+    padding: 7px 10px !important;
+  }
+
+  /* 5) Knowledge Arena: Integrated Zero-Y-Scroll Page + Fix 180px Input Height Bug */
+  #townPlannerBody .tt-arena-hero {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 5px 10px !important;
+    margin-bottom: 0 !important;
+    border-radius: 11px 11px 0 0 !important;
+    border-bottom: 0 !important;
+  }
+  #townPlannerBody .tt-arena-crest {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  #townPlannerBody .tt-arena-hero-info h4 {
+    display: none !important;
+  }
+  #townPlannerBody .tt-arena-hero-info .tt-ev-head {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+  }
+  #townPlannerBody .tt-arena-hero-info .tt-badge {
+    font-size: 0.72rem !important;
+    padding: 2px 8px !important;
+  }
+  #townPlannerBody .tt-arena-filters {
+    gap: 0 !important;
+    margin-bottom: 7px !important;
+    border-radius: 0 0 11px 11px;
+    background: rgba(255, 253, 248, 0.96);
+    border: 1px solid rgba(154, 128, 96, 0.28);
+    border-top: 1px solid rgba(154, 128, 96, 0.22);
+    overflow: hidden;
+  }
+  #townPlannerBody .tt-arena-filter-row {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    padding: 5px !important;
+  }
+  #townPlannerBody .tt-arena-grade-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    border-top: 1px solid rgba(154, 128, 96, 0.22);
+    background: rgba(246, 241, 230, 0.62);
+  }
+  #townPlannerBody .tt-arena-pill {
+    min-height: 31px !important;
+    padding: 4px 2px !important;
+    font-size: 0.72rem !important;
+    border-radius: 8px !important;
+    border-width: 1px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 2px;
+  }
+  #townPlannerBody .tt-arena-pill small {
+    display: none !important;
+  }
+  #townPlannerBody .tt-arena-grade-pill {
+    min-height: 28px !important;
+    padding: 3px 4px !important;
+    font-size: 0.72rem !important;
+    border-radius: 8px !important;
+    border-width: 1px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  #townPlannerBody .tt-arena-qcard {
+    padding: 10px !important;
+    border-radius: 13px !important;
+  }
+  #townPlannerBody .tt-arena-qhead {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 5px !important;
+    margin-bottom: 7px !important;
+  }
+  #townPlannerBody .tt-arena-qhead > .tt-badge {
+    font-size: 0.70rem !important;
+    padding: 2px 7px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  #townPlannerBody .tt-arena-qtools {
+    gap: 4px !important;
+    flex-shrink: 0 !important;
+  }
+  #townPlannerBody .tt-arena-qtools .tt-tp-mini-btn {
+    min-height: 28px !important;
+    padding: 3px 7px !important;
+    font-size: 0.72rem !important;
+    white-space: nowrap !important;
+  }
+  #townPlannerBody .tt-arena-prompt {
+    padding: 9px 11px !important;
+    font-size: 0.90rem !important;
+    line-height: 1.48 !important;
+    margin-bottom: 8px !important;
+    border-radius: 10px !important;
+  }
+  #townPlannerBody .tt-arena-hint {
+    padding: 6px 9px !important;
+    font-size: 0.76rem !important;
+    margin-bottom: 7px !important;
+  }
+  #townPlannerBody .tt-arena-input-bar {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+  #townPlannerBody .tt-arena-input-bar .tt-typing-input {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 10px !important;
+    font-size: 0.88rem !important;
+    border-radius: 10px !important;
+  }
+  #townPlannerBody .tt-arena-input-bar .tt-btn-primary {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: 38px !important;
+    padding: 0 13px !important;
+    font-size: 0.82rem !important;
+    white-space: nowrap !important;
+    border-radius: 10px !important;
+  }
+  #townPlannerBody .tt-arena-result {
+    padding: 9px 10px !important;
+  }
+  #townPlannerBody .tt-arena-res-know {
+    padding: 6px 8px !important;
+    font-size: 0.76rem !important;
+    margin-bottom: 7px !important;
+  }
+
+  /* 6) Codex & Calling Card: Fix 6px Collapse Bug + Full Mobile Redesign of All 5 Sub-Tabs */
+  .tt-codex-page {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    gap: 8px !important;
+  }
+  .tt-codex-hero.is-compact {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 7px !important;
+    padding: 8px 10px !important;
+    border-radius: 12px !important;
+  }
+  .tt-codex-hero-main {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100%;
+  }
+  .tt-codex-hero-main .tt-tp-sprite-md {
+    width: 28px !important;
+    height: 28px !important;
+    flex-shrink: 0 !important;
+  }
+  .tt-codex-hero-prog {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+  }
+  .tt-codex-hero-row {
+    font-size: 0.80rem !important;
+    white-space: nowrap;
+  }
+  .tt-codex-hero-pct {
+    font-size: 0.80rem !important;
+    white-space: nowrap;
+  }
+  .tt-codex-bar {
+    height: 7px !important;
+    margin-top: 4px !important;
+  }
+  .tt-codex-hero-actions {
+    display: flex !important;
+    gap: 6px !important;
+    width: 100%;
+    padding-top: 6px;
+    border-top: 1px solid rgba(45, 118, 90, 0.16);
+  }
+  .tt-codex-hero-actions > button {
+    flex: 1 1 0 !important;
+    justify-content: center !important;
+    min-height: 32px !important;
+    padding: 4px 8px !important;
+    font-size: 0.76rem !important;
+    border-radius: 9px !important;
+    white-space: nowrap;
+  }
+  .tt-codex-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 3px !important;
+    padding: 4px !important;
+    border: 1px solid rgba(154, 122, 78, 0.26) !important;
+    border-radius: 11px !important;
+    background: rgba(242, 234, 218, 0.86) !important;
+    overflow: visible !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+  .tt-codex-tab {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 1px !important;
+    padding: 5px 2px !important;
+    border-radius: 8px !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    min-width: 0;
+  }
+  .tt-codex-tab.active {
+    background: #246a50 !important;
+    border-color: #1c533e !important;
+    color: #fffdf6 !important;
+    box-shadow: 0 2px 6px rgba(28, 83, 62, 0.22);
+  }
+  .tt-codex-tab-ico {
+    font-size: 0.92rem;
+    line-height: 1.1;
+  }
+  .tt-codex-tab-full {
+    display: none !important;
+  }
+  .tt-codex-tab-short {
+    display: block !important;
+    font-size: 0.70rem;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+  .tt-codex-tab-cnt {
+    display: block !important;
+    font-size: 0.58rem;
+    font-weight: 700;
+    opacity: 0.78;
+    line-height: 1.1;
+  }
+  .tt-codex-tab.active .tt-codex-tab-cnt {
+    opacity: 0.94;
+  }
+  .tt-codex-body {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    gap: 8px !important;
+  }
+  .tt-card-studio.is-codex-solo {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 10px !important;
+    gap: 10px !important;
+    border-radius: 13px !important;
+    background: rgba(255, 253, 248, 0.96) !important;
+    border: 1px solid rgba(154, 128, 96, 0.28) !important;
+  }
+  .tt-card-studio.is-codex-solo .tt-calling-card-canvas {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    aspect-ratio: 1520 / 880 !important;
+    display: block !important;
+    border-radius: 10px !important;
+    box-shadow: 0 6px 18px rgba(46, 32, 16, 0.16) !important;
+  }
+  .tt-card-studio.is-codex-solo .tt-card-actions {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: 1fr auto !important;
+    gap: 7px !important;
+    padding: 0 !important;
+  }
+  .tt-card-studio.is-codex-solo .tt-card-actions > button {
+    min-height: 36px !important;
+    padding: 6px 10px !important;
+    font-size: 0.78rem !important;
+    white-space: nowrap !important;
+  }
+  .tt-codex-sets.is-compact {
+    grid-template-columns: 1fr !important;
+    gap: 0 !important;
+    border-radius: 11px;
+    border: 1px solid rgba(154, 128, 96, 0.26);
+    background: rgba(255, 253, 248, 0.95);
+    overflow: hidden;
+  }
+  .tt-codex-sets.is-compact .tt-codex-set-card {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 7px 10px !important;
+    background: transparent !important;
+  }
+  .tt-codex-sets.is-compact .tt-codex-set-card.is-done {
+    background: rgba(255, 248, 224, 0.72) !important;
+  }
+  .tt-codex-sets.is-compact .tt-codex-set-card + .tt-codex-set-card {
+    border-top: 1px solid rgba(154, 128, 96, 0.22) !important;
+  }
+  .tt-ev-skin-closet.is-compact {
+    padding: 7px 9px !important;
+    border-radius: 10px !important;
+    border-style: solid !important;
+    border-color: rgba(154, 128, 96, 0.26) !important;
+  }
+  .tt-titles-grid.is-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .tt-titles-grid.is-compact .tt-title-card {
+    padding: 7px 8px !important;
+    border-radius: 10px !important;
+    gap: 5px !important;
+  }
+  .tt-titles-grid.is-compact .tt-title-card > button {
+    width: 100%;
+    justify-content: center;
+    font-size: 0.72rem !important;
+    padding: 4px 6px !important;
+  }
+  .tt-codex-grid.is-cols-4,
+  .tt-codex-grid.is-cols-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .tt-codex-card.is-compact,
+  .tt-codex-card.is-mini {
+    padding: 6px 7px !important;
+    gap: 6px !important;
+    border-radius: 10px !important;
+    min-width: 0;
+  }
+  .tt-codex-card .tt-tp-sprite {
+    width: 30px !important;
+    height: 30px !important;
+    flex-shrink: 0 !important;
+  }
+  .tt-codex-terr-ico {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 1.05rem !important;
+    border-radius: 8px !important;
+  }
+  .tt-codex-meta strong {
+    font-size: 0.76rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .tt-codex-meta small {
+    font-size: 0.66rem !important;
+  }
+}
+@media (max-width: 380px) {
+  .tt-card-studio.is-codex-solo .tt-card-actions > button {
+    font-size: 0.73rem !important;
+    padding: 6px 8px !important;
   }
 }

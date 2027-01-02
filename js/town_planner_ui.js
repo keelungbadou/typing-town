@@ -374,8 +374,11 @@ export function renderTownPlanner({ forceCellKey = "" } = {}) {
     if (isGlobalTab) {
       summaryEl.innerHTML = "";
       summaryEl.classList.add("hidden");
+      summaryEl.classList.remove("is-plaza-summary", "is-dist-summary");
     } else {
       summaryEl.classList.remove("hidden");
+      summaryEl.classList.toggle("is-plaza-summary", showPlazaNow);
+      summaryEl.classList.toggle("is-dist-summary", !showPlazaNow);
       if (showPlazaNow) {
       const ps = _ctx?.getPlazaSummary?.() || {};
       summaryEl.innerHTML = `
@@ -604,18 +607,20 @@ function renderTechTreeTab(p, te, district, dState) {
 
   const firstSampleName = (t1[0] || district.buildings?.[0])?.name || "生態草地";
   return `
-    <div class="tt-tgraph-legend">
-      <span class="tt-tg-chip"><i class="is-done"></i>✅ 已運作</span>
-      <span class="tt-tg-chip"><i class="is-open"></i>🔓 可建造</span>
-      <span class="tt-tg-chip"><i class="is-lock"></i>🔒 待解鎖</span>
-      <span class="tt-tg-hint">打字解鎖前往 3D・點 ? 看規則</span>
-    </div>
+    <div class="tt-tgraph-top-panel">
+      <div class="tt-tgraph-legend">
+        <span class="tt-tg-chip"><i class="is-done"></i>✅ 已運作</span>
+        <span class="tt-tg-chip"><i class="is-open"></i>🔓 可建造</span>
+        <span class="tt-tg-chip"><i class="is-lock"></i>🔒 待解鎖</span>
+        <span class="tt-tg-hint">打字解鎖前往 3D・點 ? 看規則</span>
+      </div>
 
-    <div class="tt-tp-typebar" role="group" aria-label="科技樹建築打字解鎖列">
-      <span class="tt-tp-typebar-ico">⌨️ 打字解鎖</span>
-      <input id="tpTechTypeInput" type="text" class="tt-tp-typebar-input" autocomplete="off" spellcheck="false"
-        placeholder="輸入建築名稱（例如：${esc(firstSampleName)}）並按 Enter 前往 3D 建造…" />
-      <button type="button" id="btnTpTechTypeSubmit" class="tt-btn-primary tt-btn-sm">前往建造</button>
+      <div class="tt-tp-typebar" role="group" aria-label="科技樹建築打字解鎖列">
+        <span class="tt-tp-typebar-ico">⌨️ 打字解鎖</span>
+        <input id="tpTechTypeInput" type="text" class="tt-tp-typebar-input" autocomplete="off" spellcheck="false"
+          placeholder="輸入建築名稱（例如：${esc(firstSampleName)}）並按 Enter 前往 3D 建造…" />
+        <button type="button" id="btnTpTechTypeSubmit" class="tt-btn-primary tt-btn-sm">前往建造</button>
+      </div>
     </div>
 
     <div class="tt-tgraph-wrap" id="tpTechGraphWrap">
@@ -830,29 +835,31 @@ function renderPlazaOverview(p, te) {
     : `<div class="tt-ov-empty">暫無農田資料</div>`;
 
   return `
-    <div class="tt-ov-grid">
-      <section class="tt-ov-card">
-        <div class="tt-ov-card-head">
-          <strong>🏘️ 自建營業建築</strong>
-          <span class="tt-ov-sub">${ps.buildings.length} 間</span>
-        </div>
-        <div class="tt-ov-prod-list">${bldHtml}</div>
-      </section>
+    <div class="tt-plaza-overview">
+      <div class="tt-ov-grid">
+        <section class="tt-ov-card">
+          <div class="tt-ov-card-head">
+            <strong>🏘️ 自建營業建築</strong>
+            <span class="tt-ov-sub">${ps.buildings.length} 間</span>
+          </div>
+          <div class="tt-ov-prod-list">${bldHtml}</div>
+        </section>
 
-      <section class="tt-ov-card">
-        <div class="tt-ov-card-head">
-          <strong>🌱 農田作物狀態</strong>
-          <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-go-farm>🌾 前往農田</button>
-        </div>
-        <div class="tt-plaza-plots-grid">${plotsHtml}</div>
-      </section>
-    </div>
+        <section class="tt-ov-card">
+          <div class="tt-ov-card-head">
+            <strong>🌱 農田作物狀態</strong>
+            <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-go-farm>🌾 前往農田</button>
+          </div>
+          <div class="tt-plaza-plots-grid">${plotsHtml}</div>
+        </section>
+      </div>
 
-    <div class="tt-ov-card tt-plaza-stats-strip">
-      <span>💡 夜間燈具 <b>${ps.lamps}</b> 盞</span>
-      <span>🌍 已開拓分鎮 <b>${ps.unlockedCount}/${ps.totalDistricts}</b></span>
-      <span>✨ 帝國總繁榮 <b>${getTotalEmpireProsperity(p)}</b></span>
-      <span>🌾 待收作物 <b>${ps.readyCrops}</b> 塊</span>
+      <div class="tt-ov-card tt-plaza-stats-strip">
+        <span>💡 夜間燈具 <b>${ps.lamps}</b> 盞</span>
+        <span>🌍 已開拓分鎮 <b>${ps.unlockedCount}/${ps.totalDistricts}</b></span>
+        <span>✨ 帝國總繁榮 <b>${getTotalEmpireProsperity(p)}</b></span>
+        <span>🌾 待收作物 <b>${ps.readyCrops}</b> 塊</span>
+      </div>
     </div>
   `;
 }

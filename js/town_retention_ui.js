@@ -629,11 +629,11 @@ export function renderCodexTab(p, te, district) {
   const loadedDistrictIds = new Set(getAllDistricts().map((d) => d.districtId));
 
   const subTabs = [
-    ["card", "🖼️ 我的名片"],
-    ["titles", "🏷️ 稱號皮膚"],
-    ["concepts", `📘 學科概念 (${stats.concepts.got}/${stats.concepts.list.length})`],
-    ["buildings", `🏗️ 建築藍圖 (${stats.buildings.got}/${stats.buildings.list.length})`],
-    ["terrains_cosmetics", `🗺️ 地形飾品 (${stats.terrains.got + stats.cosmetics.got}/${stats.terrains.list.length + stats.cosmetics.list.length})`],
+    ["card", "🖼️", "我的名片", "名片", ""],
+    ["titles", "🏷️", "稱號皮膚", "稱號", ""],
+    ["concepts", "📘", "學科概念", "學科", `${stats.concepts.got}/${stats.concepts.list.length}`],
+    ["buildings", "🏗️", "建築藍圖", "建築", `${stats.buildings.got}/${stats.buildings.list.length}`],
+    ["terrains_cosmetics", "🗺️", "地形飾品", "地形", `${stats.terrains.got + stats.cosmetics.got}/${stats.terrains.list.length + stats.cosmetics.list.length}`],
   ];
 
   clearDynamicRichTips("cx_");
@@ -800,21 +800,30 @@ export function renderCodexTab(p, te, district) {
   return `
     <div class="tt-codex-page">
       <div class="tt-codex-hero is-compact">
-        <img src="assets/district_sprites/icon_encyclopedia.webp" class="tt-tp-sprite-md" alt="全圖鑑" />
-        <div style="flex:1;min-width:140px;">
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
-            <strong>📖 全圖鑑進度</strong>
-            <strong style="color:#1e6248;">${stats.unlocked}/${stats.total}（${stats.pct}%）</strong>
+        <div class="tt-codex-hero-main">
+          <img src="assets/district_sprites/icon_encyclopedia.webp" class="tt-tp-sprite-md" alt="全圖鑑" />
+          <div class="tt-codex-hero-prog">
+            <div class="tt-codex-hero-row">
+              <strong>📖 全圖鑑進度</strong>
+              <strong class="tt-codex-hero-pct">${stats.unlocked}/${stats.total}（${stats.pct}%）</strong>
+            </div>
+            <div class="tt-codex-bar"><div class="tt-codex-fill" style="width:${stats.pct}%;"></div></div>
           </div>
-          <div class="tt-codex-bar"><div class="tt-codex-fill" style="width:${stats.pct}%;"></div></div>
         </div>
-        ${finaleBtnHtml}
-        <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-open-wardrobe>👔 紙娃娃衣櫥</button>
+        <div class="tt-codex-hero-actions">
+          ${finaleBtnHtml}
+          <button type="button" class="tt-pill tt-btn tt-btn-sm" data-tp-open-wardrobe>👔 紙娃娃衣櫥</button>
+        </div>
       </div>
 
       <div class="tt-codex-tabs" role="tablist" aria-label="圖鑑名片分頁">
-        ${subTabs.map(([id, lbl]) => `
-          <button type="button" role="tab" class="tt-codex-tab ${_codexSubTab === id ? "active" : ""}" aria-selected="${_codexSubTab === id ? "true" : "false"}" data-tp-codex-sub="${id}">${lbl}</button>
+        ${subTabs.map(([id, ico, fullLbl, shortLbl, cnt]) => `
+          <button type="button" role="tab" class="tt-codex-tab ${_codexSubTab === id ? "active" : ""}" aria-selected="${_codexSubTab === id ? "true" : "false"}" data-tp-codex-sub="${id}">
+            <span class="tt-codex-tab-ico" aria-hidden="true">${ico}</span>
+            <span class="tt-codex-tab-full">${fullLbl}${cnt ? ` (${cnt})` : ""}</span>
+            <span class="tt-codex-tab-short">${shortLbl}</span>
+            ${cnt ? `<span class="tt-codex-tab-cnt">${cnt}</span>` : ""}
+          </button>
         `).join("")}
       </div>
 
