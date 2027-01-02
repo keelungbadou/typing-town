@@ -1592,6 +1592,7 @@
       rg.restore();
 
       const roadBaseTex = new THREE.Texture(rCanvas);
+      roadBaseTex.needsUpdate = true;
       roadBaseTex.wrapS = THREE.RepeatWrapping;
       roadBaseTex.wrapT = THREE.ClampToEdgeWrapping;
       roadBaseTex.colorSpace = THREE.SRGBColorSpace;
@@ -1613,24 +1614,37 @@
         if (Math.hypot(x / 19.6, (z - 2.0) / 13.6) < 1.0) return true;
         return false;
       };
+      const roadPositions = [];
+      const roadNormals = [];
+      const roadUvs = [];
+      const roadIndices = [];
+      let roadVertBase = 0;
       const addRoadRibbon = (ax, az, bx, bz, w) => {
         const len = Math.hypot(bx - ax, bz - az);
         if (len < 1.2) return;
-        const tex = roadBaseTex.clone();
-        tex.needsUpdate = true;
-        tex.repeat.set(Math.max(0.5, len / 7.8), 1);
-        const mat = P3.paperMaterial({ map: tex, noSnow: true });
-        mat.polygonOffset = true;
-        mat.polygonOffsetFactor = -1;
-        mat.polygonOffsetUnits = -2;
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, w), mat);
-        mesh.rotation.x = -Math.PI / 2;
-        mesh.rotation.z = -Math.atan2(bz - az, bx - ax);
-        mesh.position.set((ax + bx) * 0.5, 0.022, (az + bz) * 0.5);
-        mesh.receiveShadow = true;
-        mesh.renderOrder = 1;
-        mesh.userData.isDecor = true;
-        grp.add(mesh);
+        const ux = (bx - ax) / len;
+        const uz = (bz - az) / len;
+        // Perpendicular in XZ plane (matches PlaneGeometry(len, w) rotated -PI/2 X and -atan2(dz,dx) Z)
+        const px = -uz * (w * 0.5);
+        const pz = ux * (w * 0.5);
+        const uRep = Math.max(0.5, len / 7.8);
+        const y = 0.022;
+        const verts = [
+          [ax - px, y, az - pz, 0, 1],
+          [bx - px, y, bz - pz, uRep, 1],
+          [ax + px, y, az + pz, 0, 0],
+          [bx + px, y, bz + pz, uRep, 0],
+        ];
+        for (let vi = 0; vi < 4; vi++) {
+          roadPositions.push(verts[vi][0], verts[vi][1], verts[vi][2]);
+          roadNormals.push(0, 1, 0);
+          roadUvs.push(verts[vi][3], verts[vi][4]);
+        }
+        roadIndices.push(
+          roadVertBase, roadVertBase + 2, roadVertBase + 1,
+          roadVertBase + 2, roadVertBase + 3, roadVertBase + 1
+        );
+        roadVertBase += 4;
       };
 
       for (const ln of HI_LANES) {
@@ -1655,6 +1669,22 @@
           }
           if (runStart && prevOk) addRoadRibbon(runStart[0], runStart[1], prevOk[0], prevOk[1], ln.w);
         }
+      }
+      if (roadVertBase > 0) {
+        const rGeo = new THREE.BufferGeometry();
+        rGeo.setAttribute("position", new THREE.Float32BufferAttribute(roadPositions, 3));
+        rGeo.setAttribute("normal", new THREE.Float32BufferAttribute(roadNormals, 3));
+        rGeo.setAttribute("uv", new THREE.Float32BufferAttribute(roadUvs, 2));
+        rGeo.setIndex(roadIndices);
+        const rMat = P3.paperMaterial({ map: roadBaseTex, noSnow: true });
+        rMat.polygonOffset = true;
+        rMat.polygonOffsetFactor = -1;
+        rMat.polygonOffsetUnits = -2;
+        const rMesh = new THREE.Mesh(rGeo, rMat);
+        rMesh.receiveShadow = true;
+        rMesh.renderOrder = 1;
+        rMesh.userData.isDecor = true;
+        grp.add(rMesh);
       }
     }
 
@@ -2249,7 +2279,7 @@
   const _trainSpriteCache = {};
 
   // === PASSING JAPANESE COUNTRYSIDE 3D PAPERCRAFT TRAIN FLEET (Town Colored-Pencil Palette!) ===
-  function createPapercraftTrain(THREE, P2, P3, paper, glowMeshes) {
+  function createPapercraftTrain(THREE, P2, P3, paper, glowMeshes, batchNodeFn = null) {
     const trainGroup = new THREE.Group();
     const print = { pxPerUnit: 28, effects: 1 };
     const registerCarGlow = (node) => {
@@ -2307,7 +2337,7 @@
     const makeTrainBoxCar = (opts) => {
       const car = P3.boxFold(opts);
       const backWall = P3.makeCard(P2.shape.rect(opts.w, opts.wallH), {
-        paper, thickness: 0.08, edgeWidth: 0.06, back: "kraft",
+        paper, thickness: 0.08, edgeWidth: 0.06, back: false,
         pxPerUnit: 64, effects: 1, seed: (opts.seed || 1) + 17,
         paint: opts.paints && opts.paints.front,
       });
@@ -2353,9 +2383,25 @@
     };
 
     const variants = [];
+    const registerLazyVariant = (spec, buildFn) => {
+      const v = {
+        ...spec,
+        group: null,
+        ensure() {
+          if (v.group) return v.group;
+          const g = buildFn();
+          if (typeof batchNodeFn === "function") batchNodeFn(g);
+          g.visible = false;
+          trainGroup.add(g);
+          v.group = g;
+          return g;
+        },
+      };
+      variants.push(v);
+    };
 
     // 1) Enoden Retro Matcha & Cream Tram (rooftop AC units, 3D diamond pantograph, doors, couplers!)
-    {
+    registerLazyVariant({ id: "enoden", speedMul: 1.0, hasSteam: false, steamX: 8.2, steamY: 3.3 }, () => {
       const g = new THREE.Group();
       const makeEnodenCar = (xOff, isLoco) => {
         const car = makeTrainBoxCar({
@@ -2412,12 +2458,11 @@
       pantoGrp.add(collector);
       pantoGrp.position.set(7.5, 3.4, -1.15);
       g.add(pantoGrp);
-      trainGroup.add(g);
-      variants.push({ id: "enoden", group: g, speedMul: 1.0, hasSteam: false, steamX: 8.2, steamY: 3.3 });
-    }
+      return g;
+    });
 
     // 2) Shinkansen Streamlined Ivory & Slate-Blue Bullet Train (TRUE 3D Beveled Wedge Nose on BOTH ends!)
-    {
+    registerLazyVariant({ id: "shinkansen", speedMul: 1.4, hasSteam: false, steamX: 8.2, steamY: 3.3 }, () => {
       const g = new THREE.Group();
       const noseShape = new THREE.Shape();
       noseShape.moveTo(0, 0);
@@ -2509,12 +2554,11 @@
       makeShinkansenCar(0, 0);
       makeShinkansenCar(-7.0, -1);
       addCouplers(g, [3.5, -3.5], "#7a756f");
-      trainGroup.add(g);
-      variants.push({ id: "shinkansen", group: g, speedMul: 1.4, hasSteam: false, steamX: 8.2, steamY: 3.3 });
-    }
+      return g;
+    });
 
     // 3) Vintage Charcoal, Copper & Terracotta Steam Locomotive (faceted paper boiler, brass bands, cowcatcher bars, side rods, coal pile!)
-    {
+    registerLazyVariant({ id: "steam", speedMul: 0.88, hasSteam: true, steamX: 8.85, steamY: 4.05 }, () => {
       const g = new THREE.Group();
       const boilerMat = pMat("#443e3a", 0.25);
       const smokeBoxMat = pMat("#332e2b", 0.25);
@@ -2629,13 +2673,11 @@
       });
       addBogies(g, -7.0, [-2.1, -0.9, 0.9, 2.1], 0.42, "#594c44", "#4a3f38");
       addCouplers(g, [3.3, -3.4], "#443e3a");
-
-      trainGroup.add(g);
-      variants.push({ id: "steam", group: g, speedMul: 0.88, hasSteam: true, steamX: 8.85, steamY: 4.05 });
-    }
+      return g;
+    });
 
     // 4) Warm Persimmon Freight & Sakura Panoramic Express (stepped diesel loco + timber & container flatbed + skylight scenic coach!)
-    {
+    registerLazyVariant({ id: "freight", speedMul: 0.96, hasSteam: true, steamX: 8.2, steamY: 2.9 }, () => {
       const g = new THREE.Group();
       // Stepped Persimmon Diesel Loco (low nose hood + high cab!)
       const hood = makeTrainBoxCar({
@@ -2747,31 +2789,42 @@
       g.add(scenic);
       addBogies(g, -7.0, [-2.0, -0.8, 0.8, 2.0], 0.42, "#594c44", "#4a3f38");
       addCouplers(g, [3.4, -3.4], "#594c44");
-
-      trainGroup.add(g);
-      variants.push({ id: "freight", group: g, speedMul: 0.96, hasSteam: true, steamX: 8.2, steamY: 2.9 });
-    }
+      return g;
+    });
 
     let activeIdx = Math.floor(Math.random() * variants.length);
     const setVariant = (nextIdx = null) => {
       activeIdx = nextIdx === null ? (activeIdx + 1) % variants.length : ((nextIdx % variants.length) + variants.length) % variants.length;
-      variants.forEach((v, i) => { v.group.visible = (i === activeIdx); });
-      return variants[activeIdx];
+      const active = variants[activeIdx];
+      if (active) active.ensure();
+      variants.forEach((v, i) => { if (v.group) v.group.visible = (i === activeIdx); });
+      return active;
     };
     setVariant(activeIdx);
 
-    // Cute puffing white paper steam clouds above locomotive
+    // Cute puffing white paper steam clouds above locomotive (1 single InstancedMesh draw call!)
     const steamPuffs = [];
     const puffMat = pMat("#faf5ea", 0.2);
-    for (let i = 0; i < 5; i++) {
-      const sf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), puffMat);
-      sf.castShadow = false;
-      sf.userData.phase = i * 0.2;
-      trainGroup.add(sf);
-      steamPuffs.push(sf);
+    const puffGeo = new THREE.DodecahedronGeometry(0.46, 0);
+    let steamInst = null;
+    if (THREE.InstancedMesh) {
+      steamInst = new THREE.InstancedMesh(puffGeo, puffMat, 5);
+      steamInst.castShadow = false;
+      steamInst.frustumCulled = false;
+      steamInst.visible = false;
+      trainGroup.add(steamInst);
+      for (let i = 0; i < 5; i++) steamPuffs.push({ phase: i * 0.2 });
+    } else {
+      for (let i = 0; i < 5; i++) {
+        const sf = new THREE.Mesh(puffGeo, puffMat);
+        sf.castShadow = false;
+        sf.userData.phase = i * 0.2;
+        trainGroup.add(sf);
+        steamPuffs.push(sf);
+      }
     }
 
-    return { group: trainGroup, steamPuffs, setVariant, getVariant: () => variants[activeIdx], variants };
+    return { group: trainGroup, steamPuffs, steamInst, setVariant, getVariant: () => variants[activeIdx], variants };
   }
 
   // === JAPANESE HAND-PAINTED WATERCOLOR LAYERED 3D PAPER DOLL ===
@@ -3304,8 +3357,8 @@
       const gl = renderer.getContext();
       if (!gl) return null;
       const isWgl2 = Boolean(renderer.capabilities?.isWebGL2);
-      const bw = 960;
-      const bh = 540;
+      const bw = 640;
+      const bh = 360;
       const rtScene = new THREE.WebGLRenderTarget(bw, bh, {
         type: isWgl2 ? THREE.HalfFloatType : THREE.UnsignedByteType,
         depthBuffer: true,
@@ -3322,10 +3375,10 @@
         stencilBuffer: false,
       });
       const texCanvas = document.createElement("canvas");
-      texCanvas.width = 512;
-      texCanvas.height = 512;
+      texCanvas.width = 128;
+      texCanvas.height = 128;
       const tctx = texCanvas.getContext("2d");
-      const img = tctx.createImageData(512, 512);
+      const img = tctx.createImageData(128, 128);
       const d = img.data;
       let seed = 1337;
       for (let i = 0; i < d.length; i += 4) {
@@ -3402,7 +3455,7 @@
       const prevAutoClear = renderer.autoClear;
       try {
         renderer.autoClear = true;
-        for (let w = 0; w < 2; w++) {
+        for (let w = 0; w < 1; w++) {
           renderer.setRenderTarget(rtScene);
           renderer.render(bScene, bCam);
           renderer.setRenderTarget(rtPost);
@@ -3411,7 +3464,7 @@
           renderer.render(copyScene, postCam);
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, syncBuf);
         }
-        const frames = 8;
+        const frames = 4;
         const times = [];
         for (let f = 0; f < frames; f++) {
           const t0 = performance.now();
@@ -3427,9 +3480,10 @@
           times.push(performance.now() - t0);
         }
         times.sort((a, b) => a - b);
-        const trimmed = times.slice(1, -1);
-        const avgMs = Math.max(0.5, trimmed.reduce((a, b) => a + b, 0) / trimmed.length);
-        const rawFps = 1000 / avgMs;
+        const trimmed = times.length >= 4 ? times.slice(1, -1) : times;
+        const avgMs = Math.max(0.4, trimmed.reduce((a, b) => a + b, 0) / trimmed.length);
+        // Scale to 960x540 equivalent pixel budget (640*360 / 960*540 = 0.444 -> ~1.5x equivalent)
+        const rawFps = 1000 / (avgMs * 1.45);
         const viewPx = Math.max(1, window.innerWidth * window.innerHeight * Math.min(rawDpr, 1.5) ** 2);
         const pxFactor = Math.pow(Math.max(0.5, Math.min(3.5, viewPx / (1920 * 1080))), 0.6);
         const effFps = rawFps / pxFactor;
@@ -3498,10 +3552,10 @@
       ? { ...(cloudTierPreset || {}), ...(localAdminPerfCfg || {}) }
       : null;
     let autoSmoothMode = perfTier === "smooth";
-    // Use 1-draw-call DoubleSide makeCard on BOTH smooth & standard (slashes ~2,778 calls -> ~1,100 & halves textures!)
+    // Use 1-draw-call DoubleSide makeCard across all tiers by default (3x fewer card calls, 2x fewer textures & faster boot!)
     const initCardPerf = customPerfCfg && typeof customPerfCfg.cardPerfMode === "boolean"
       ? customPerfCfg.cardPerfMode
-      : (perfTier !== "high");
+      : true;
     P3.setCardPerfMode?.(initCardPerf);
     let smoothProbeFrames = 0;
     let smoothProbeStartMs = 0;
@@ -3599,7 +3653,437 @@
     const world = new THREE.Group();
     scene.add(world);
     const valleyGrp = createValleyGround(THREE, P2, P3, paper, isMobile, customAniso, perfTier);
+    valleyGrp.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
     world.add(valleyGrp);
+
+    // === Shared Material/Texture Caches & Vertex-Color Static Papercraft Batcher ===
+    const _glowMatCache = new Map();
+    const sharedGlowMats = [];
+    const _mkPaperMatCache = new Map();
+    const _procTexCache = new Map();
+    const _shingleSetCache = new Map();
+    const _vcPlazaMatCache = new Map();
+    const ROAMING_ANIMAL_TYPES = new Set(["cat", "dog", "rabbit", "fox", "sheep", "deer"]);
+
+    const isVcSolidPaperMat = (mat) => Boolean(
+      mat &&
+      mat.isMeshLambertMaterial &&
+      !mat.map &&
+      !mat.emissiveMap &&
+      !mat.alphaMap &&
+      (!mat.emissive || mat.emissive.getHex() === 0) &&
+      !mat.transparent &&
+      (mat.opacity === undefined || mat.opacity >= 0.999) &&
+      !(mat.alphaTest > 0)
+    );
+    const isVcTexturedPaperMat = (mat) => Boolean(
+      mat &&
+      mat.isMeshLambertMaterial &&
+      mat.map &&
+      mat.map.image &&
+      !mat.emissiveMap &&
+      !mat.alphaMap &&
+      !mat.userData?.setGlow &&
+      !mat.userData?._hasSnowMask &&
+      (!mat.emissive || mat.emissive.getHex() === 0)
+    );
+    const _canonPlazaTexByImg = new WeakMap();
+    const _canonPlazaTexSet = new Set();
+    const getCanonicalPlazaTex = (tex) => {
+      if (!tex) return null;
+      const base = tex.userData?._canonicalTex || tex;
+      const img = base.image;
+      if (!img) return base;
+      const isIdentity = (base.rotation === 0 && base.offset.x === 0 && base.offset.y === 0 && base.repeat.x === 1 && base.repeat.y === 1);
+      const key = `${base.wrapS}|${base.wrapT}|${base.colorSpace}|${base.flipY ? 1 : 0}`;
+      let map = _canonPlazaTexByImg.get(img);
+      if (!map) { map = new Map(); _canonPlazaTexByImg.set(img, map); }
+      let ct = map.get(key);
+      if (!ct) {
+        if (isIdentity) {
+          ct = base;
+        } else {
+          ct = base.clone();
+          ct.repeat.set(1, 1);
+          ct.offset.set(0, 0);
+          ct.center.set(0, 0);
+          ct.rotation = 0;
+          ct.needsUpdate = true;
+        }
+        map.set(key, ct);
+        _canonPlazaTexSet.add(ct);
+      }
+      return ct;
+    };
+    const getVcPlazaMat = (hasNormal, side, texOpts = null) => {
+      if (texOpts && texOpts.map) {
+        const nm = texOpts.normalMap || null;
+        const ns = nm ? Math.round((texOpts.normalScale || 0.4) * 10) / 10 : 0;
+        const sd = side ?? THREE.FrontSide;
+        const tr = texOpts.transparent ? 1 : 0;
+        const op = Math.round((texOpts.opacity ?? 1) * 100);
+        const at = Math.round((texOpts.alphaTest ?? 0) * 100);
+        const nos = texOpts.noSnow ? 1 : 0;
+        const k = `T|${texOpts.map.uuid}|${nm?.uuid || ""}|${ns}|${sd}|${tr}|${op}|${at}|${nos}`;
+        let m = _vcPlazaMatCache.get(k);
+        if (!m) {
+          if (!tr) {
+            m = P3.paperMaterial({
+              color: "#ffffff",
+              map: texOpts.map,
+              normalMap: nm,
+              normalScale: ns || 0.4,
+              side: sd,
+              vertexColors: true,
+              alphaTest: texOpts.alphaTest || 0,
+              noSnow: Boolean(texOpts.noSnow),
+            });
+          } else {
+            m = new THREE.MeshLambertMaterial({
+              color: "#ffffff",
+              map: texOpts.map,
+              normalMap: nm,
+              side: sd,
+              vertexColors: true,
+              transparent: true,
+              opacity: texOpts.opacity ?? 1,
+              ...(texOpts.alphaTest > 0 ? { alphaTest: texOpts.alphaTest } : {}),
+            });
+            if (nm && m.normalScale) m.normalScale.set(ns || 0.4, ns || 0.4);
+          }
+          _vcPlazaMatCache.set(k, m);
+        }
+        return m;
+      }
+      const k = `${hasNormal ? 1 : 0}|${side ?? THREE.FrontSide}`;
+      let m = _vcPlazaMatCache.get(k);
+      if (!m) {
+        m = (hasNormal && paper?.normalMap)
+          ? P3.paperMaterial({ color: "#ffffff", normalMap: paper.normalMap, normalScale: 0.30, side: side ?? THREE.FrontSide, vertexColors: true })
+          : new THREE.MeshLambertMaterial({ color: "#ffffff", side: side ?? THREE.FrontSide, vertexColors: true });
+        _vcPlazaMatCache.set(k, m);
+      }
+      return m;
+    };
+
+    const collectAndMergePlazaMeshes = (root, { skipNode = null, minBucketCount = 1, stripTinyShadows = true } = {}) => {
+      if (!root) return { mergedGroup: null, sourceMeshes: [] };
+      root.updateMatrixWorld(true);
+      const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+      const relMat = new THREE.Matrix4();
+      const nMat = new THREE.Matrix3();
+      const vTmp = new THREE.Vector3();
+      const uvTmp = new THREE.Vector2();
+      const meshBuckets = new Map();
+      const touchedMeshes = new Map();
+
+      const addSlice = (o, mat, start, count, vcKind, castShadow, receiveShadow) => {
+        const geo = o.geometry;
+        const hasUv = Boolean(geo.attributes?.uv && geo.attributes.uv.itemSize === 2);
+        const hasCol = Boolean(geo.attributes?.color && geo.attributes.color.itemSize === 3);
+        let bk, bucketMat, outUv, outCol, useVc = false, bakeUvMat = null;
+        if (vcKind === "solid") {
+          const hasNormal = Boolean(mat.normalMap);
+          const side = mat.side ?? THREE.FrontSide;
+          bk = `VC|${hasNormal ? 1 : 0}|${side}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}`;
+          bucketMat = getVcPlazaMat(hasNormal, side);
+          outUv = hasNormal;
+          outCol = true;
+          useVc = true;
+        } else if (vcKind === "tex" && hasUv) {
+          const tex = mat.map;
+          const canBakeUv = (
+            tex.wrapS === THREE.RepeatWrapping && tex.wrapT === THREE.RepeatWrapping
+          ) || Boolean(tex.userData?._srcCanvas) || (
+            Math.abs(tex.repeat.x) <= 1.001 && Math.abs(tex.repeat.y) <= 1.001
+          );
+          if (canBakeUv) {
+            const canonTex = getCanonicalPlazaTex(tex);
+            const nm = mat.normalMap || null;
+            const ns = nm && mat.normalScale ? mat.normalScale.x : 0.4;
+            const side = mat.side ?? THREE.FrontSide;
+            const tr = Boolean(mat.transparent);
+            const op = mat.opacity ?? 1;
+            const at = mat.alphaTest || 0;
+            const nos = Boolean(mat.userData?._noSnow);
+            bk = `VCT|${canonTex.uuid}|${nm?.uuid || ""}|${Math.round(ns * 10)}|${side}|${tr ? 1 : 0}|${Math.round(op * 100)}|${Math.round(at * 100)}|${nos ? 1 : 0}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}`;
+            bucketMat = getVcPlazaMat(Boolean(nm), side, {
+              map: canonTex, normalMap: nm, normalScale: ns, transparent: tr, opacity: op, alphaTest: at, noSnow: nos,
+            });
+            outUv = true;
+            outCol = true;
+            useVc = true;
+            const isIdent = (tex.rotation === 0 && tex.offset.x === 0 && tex.offset.y === 0 && tex.repeat.x === 1 && tex.repeat.y === 1);
+            if (!isIdent) {
+              tex.updateMatrix();
+              bakeUvMat = tex.matrix.clone();
+            }
+          } else {
+            bk = `M|${mat.uuid}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
+            bucketMat = mat;
+            outUv = hasUv;
+            outCol = hasCol;
+          }
+        } else {
+          bk = `M|${mat.uuid}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
+          bucketMat = mat;
+          outUv = hasUv;
+          outCol = hasCol;
+        }
+        let arr = meshBuckets.get(bk);
+        if (!arr) {
+          arr = { mat: bucketMat, useVc, castShadow, receiveShadow, hasUv: outUv, hasCol: outCol, items: [] };
+          meshBuckets.set(bk, arr);
+        }
+        arr.items.push({ mesh: o, mat, start, count, bakeUvMat });
+      };
+
+      root.traverse((o) => {
+        if (o === root || !o.visible || o.isInstancedMesh) return;
+        if (o.userData?.isWorldBatch || o.userData?.isAnimatedNode || o.userData?.isSpinningHub) return;
+        if (skipNode && skipNode(o)) return;
+        let anc = o.parent;
+        while (anc && anc !== root) {
+          if (!anc.visible || anc.userData?.isWorldBatch || anc.userData?.isAnimatedNode || anc.userData?.isSpinningHub) return;
+          anc = anc.parent;
+        }
+        if (!o.isMesh || !o.geometry || !o.material) return;
+        const geo = o.geometry;
+        const pos = geo.attributes?.position;
+        const norm = geo.attributes?.normal;
+        if (!pos || !norm || pos.itemSize !== 3 || norm.itemSize !== 3) return;
+        relMat.multiplyMatrices(invRoot, o.matrixWorld);
+        if (relMat.determinant() < 0) return;
+        let castShadow = Boolean(o.castShadow);
+        if (castShadow && stripTinyShadows) {
+          if (!geo.boundingSphere) geo.computeBoundingSphere();
+          const sx = Math.hypot(relMat.elements[0], relMat.elements[1], relMat.elements[2]);
+          const sy = Math.hypot(relMat.elements[4], relMat.elements[5], relMat.elements[6]);
+          const sz = Math.hypot(relMat.elements[8], relMat.elements[9], relMat.elements[10]);
+          const worldR = (geo.boundingSphere?.radius || 0) * Math.max(sx, sy, sz);
+          if (worldR > 0 && worldR < 0.22) castShadow = false;
+        }
+        const receiveShadow = Boolean(o.receiveShadow);
+        const totalDraw = geo.index ? geo.index.count : pos.count;
+        if (totalDraw <= 0) return;
+        const vcKindOf = (mat) => (isVcSolidPaperMat(mat) ? "solid" : (isVcTexturedPaperMat(mat) ? "tex" : null));
+        if (!Array.isArray(o.material)) {
+          const mat = o.material;
+          addSlice(o, mat, 0, totalDraw, vcKindOf(mat), castShadow, receiveShadow);
+          touchedMeshes.set(o, 1);
+        } else if (Array.isArray(geo.groups) && geo.groups.length > 0) {
+          let validGroups = 0;
+          for (let gi = 0; gi < geo.groups.length; gi++) {
+            const grp = geo.groups[gi];
+            if (o.material[grp.materialIndex] && grp.count > 0) validGroups++;
+          }
+          if (validGroups === geo.groups.length) {
+            for (let gi = 0; gi < geo.groups.length; gi++) {
+              const grp = geo.groups[gi];
+              const mat = o.material[grp.materialIndex];
+              addSlice(o, mat, grp.start, grp.count, vcKindOf(mat), castShadow, receiveShadow);
+            }
+            touchedMeshes.set(o, validGroups);
+          }
+        }
+      });
+
+      const mergedSliceCountByMesh = new Map();
+      const activeBuckets = [];
+      for (const bucket of meshBuckets.values()) {
+        if (bucket.items.length < minBucketCount) continue;
+        activeBuckets.push(bucket);
+        for (const it of bucket.items) {
+          mergedSliceCountByMesh.set(it.mesh, (mergedSliceCountByMesh.get(it.mesh) || 0) + 1);
+        }
+      }
+      const fullyMerged = new Set();
+      for (const [m, exp] of touchedMeshes.entries()) {
+        if (mergedSliceCountByMesh.get(m) === exp) fullyMerged.add(m);
+      }
+
+      const mergedGroup = new THREE.Group();
+      mergedGroup.name = "plazaMergedBatch";
+      const sourceMeshes = [];
+      const addedSrc = new Set();
+
+      for (const bucket of activeBuckets) {
+        const items = bucket.items.filter((it) => fullyMerged.has(it.mesh));
+        if (items.length < minBucketCount) continue;
+        let totalVerts = 0;
+        for (let i = 0; i < items.length; i++) totalVerts += items[i].count;
+        if (totalVerts <= 0) continue;
+        const posArr = new Float32Array(totalVerts * 3);
+        const normArr = new Float32Array(totalVerts * 3);
+        const uvArr = bucket.hasUv ? new Float32Array(totalVerts * 2) : null;
+        const colArr = bucket.hasCol ? new Float32Array(totalVerts * 3) : null;
+        let vi = 0;
+        for (let bi = 0; bi < items.length; bi++) {
+          const it = items[bi];
+          const m = it.mesh;
+          const geo = m.geometry;
+          relMat.multiplyMatrices(invRoot, m.matrixWorld);
+          nMat.getNormalMatrix(relMat);
+          const pAttr = geo.attributes.position;
+          const nAttr = geo.attributes.normal;
+          const uAttr = uvArr ? geo.attributes.uv : null;
+          const cAttr = geo.attributes.color || null;
+          const idxAttr = geo.index;
+          const mr = bucket.useVc && it.mat?.color ? it.mat.color.r : 1;
+          const mg = bucket.useVc && it.mat?.color ? it.mat.color.g : 1;
+          const mb = bucket.useVc && it.mat?.color ? it.mat.color.b : 1;
+          const end = it.start + it.count;
+          const bakeUv = it.bakeUvMat || null;
+          for (let k = it.start; k < end; k++) {
+            const srcIdx = idxAttr ? idxAttr.getX(k) : k;
+            const o3 = vi * 3;
+            vTmp.fromBufferAttribute(pAttr, srcIdx).applyMatrix4(relMat);
+            posArr[o3] = vTmp.x; posArr[o3 + 1] = vTmp.y; posArr[o3 + 2] = vTmp.z;
+            vTmp.fromBufferAttribute(nAttr, srcIdx).applyMatrix3(nMat).normalize();
+            normArr[o3] = vTmp.x; normArr[o3 + 1] = vTmp.y; normArr[o3 + 2] = vTmp.z;
+            if (uvArr) {
+              const o2 = vi * 2;
+              if (uAttr) {
+                if (bakeUv) {
+                  uvTmp.set(uAttr.getX(srcIdx), uAttr.getY(srcIdx)).applyMatrix3(bakeUv);
+                  uvArr[o2] = uvTmp.x; uvArr[o2 + 1] = uvTmp.y;
+                } else {
+                  uvArr[o2] = uAttr.getX(srcIdx); uvArr[o2 + 1] = uAttr.getY(srcIdx);
+                }
+              } else { uvArr[o2] = 0; uvArr[o2 + 1] = 0; }
+            }
+            if (colArr) {
+              if (cAttr) {
+                colArr[o3] = cAttr.getX(srcIdx) * mr;
+                colArr[o3 + 1] = cAttr.getY(srcIdx) * mg;
+                colArr[o3 + 2] = cAttr.getZ(srcIdx) * mb;
+              } else {
+                colArr[o3] = mr; colArr[o3 + 1] = mg; colArr[o3 + 2] = mb;
+              }
+            }
+            vi++;
+          }
+          if (!addedSrc.has(m)) { addedSrc.add(m); sourceMeshes.push(m); }
+        }
+        const mGeo = new THREE.BufferGeometry();
+        mGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+        mGeo.setAttribute("normal", new THREE.BufferAttribute(normArr, 3));
+        if (uvArr) mGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+        if (colArr) mGeo.setAttribute("color", new THREE.BufferAttribute(colArr, 3));
+        const merged = new THREE.Mesh(mGeo, bucket.mat);
+        merged.castShadow = bucket.castShadow;
+        merged.receiveShadow = bucket.receiveShadow;
+        merged.userData.isMergedBatch = true;
+        mergedGroup.add(merged);
+      }
+      return { mergedGroup, sourceMeshes };
+    };
+
+    const batchStaticPlazaNode = (node, skipNode = null) => {
+      if (!node || !node.isObject3D || node.isMesh) return node;
+      let meshCount = 0;
+      node.traverse((o) => { if (o.isMesh && !o.userData?.isAnimatedNode) meshCount++; });
+      if (meshCount < 2) return node;
+      const res = collectAndMergePlazaMeshes(node, { skipNode, minBucketCount: 1, stripTinyShadows: true });
+      if (!res.mergedGroup || res.mergedGroup.children.length === 0) return node;
+      if (res.sourceMeshes.length <= res.mergedGroup.children.length) {
+        res.mergedGroup.traverse((o) => { if (o.geometry?.dispose) { try { o.geometry.dispose(); } catch {} } });
+        return node;
+      }
+      while (res.mergedGroup.children.length > 0) {
+        node.add(res.mergedGroup.children[0]);
+      }
+      const disposedGeos = new Set();
+      for (const m of res.sourceMeshes) {
+        if (m.parent) m.parent.remove(m);
+        const g = m.geometry;
+        if (g && g.dispose && !g.userData?._sharedCardGeo && !g.userData?._sharedGeo && !disposedGeos.has(g)) {
+          disposedGeos.add(g);
+          try { g.dispose(); } catch {}
+        }
+      }
+      return node;
+    };
+
+    let plazaWorldBatchGrp = null;
+    let plazaWorldBatchHidden = [];
+    let plazaWorldBatchActive = false;
+    let plazaWorldBatchDirty = true;
+    const disposePlazaWorldBatch = () => {
+      if (plazaWorldBatchHidden.length > 0) {
+        for (let i = 0; i < plazaWorldBatchHidden.length; i++) plazaWorldBatchHidden[i].visible = true;
+        plazaWorldBatchHidden = [];
+      }
+      if (plazaWorldBatchGrp) {
+        world.remove(plazaWorldBatchGrp);
+        plazaWorldBatchGrp.traverse((o) => { if (o.geometry?.dispose) { try { o.geometry.dispose(); } catch {} } });
+        plazaWorldBatchGrp = null;
+      }
+      plazaWorldBatchActive = false;
+    };
+    const invalidatePlazaWorldBatch = () => {
+      disposePlazaWorldBatch();
+      plazaWorldBatchDirty = true;
+    };
+    const syncPlazaWorldBatch = (shouldBatch) => {
+      if (!shouldBatch) {
+        if (plazaWorldBatchActive) {
+          for (let i = 0; i < plazaWorldBatchHidden.length; i++) plazaWorldBatchHidden[i].visible = true;
+          if (plazaWorldBatchGrp) plazaWorldBatchGrp.visible = false;
+          plazaWorldBatchActive = false;
+        }
+        return;
+      }
+      if (plazaWorldBatchActive && !plazaWorldBatchDirty) return;
+      if (plazaWorldBatchGrp && !plazaWorldBatchDirty) {
+        for (let i = 0; i < plazaWorldBatchHidden.length; i++) plazaWorldBatchHidden[i].visible = false;
+        plazaWorldBatchGrp.visible = true;
+        plazaWorldBatchActive = true;
+        return;
+      }
+      disposePlazaWorldBatch();
+      // Collect every static editableProp (excluding roaming animals & spinning hubs) + mountains + bridges
+      const staticTargets = new Set();
+      editableProps.forEach((rec) => {
+        if (!rec || rec.isCoreHidden || !rec.group?.visible) return;
+        if (ROAMING_ANIMAL_TYPES.has(rec.type)) return;
+        staticTargets.add(rec.group);
+      });
+      for (let i = 0; i < mountainMeshes.length; i++) {
+        if (mountainMeshes[i]?.mesh) staticTargets.add(mountainMeshes[i].mesh);
+      }
+      if (typeof staticWorldExtras !== "undefined") {
+        for (let i = 0; i < staticWorldExtras.length; i++) staticTargets.add(staticWorldExtras[i]);
+      }
+      const isUnderStaticTarget = (node) => {
+        let p = node;
+        while (p && p !== world) {
+          if (staticTargets.has(p)) return true;
+          p = p.parent;
+        }
+        return false;
+      };
+      const res = collectAndMergePlazaMeshes(world, {
+        skipNode: (o) => !isUnderStaticTarget(o),
+        minBucketCount: 1,
+        stripTinyShadows: true,
+      });
+      plazaWorldBatchDirty = false;
+      if (res.mergedGroup && res.mergedGroup.children.length > 0) {
+        plazaWorldBatchGrp = res.mergedGroup;
+        plazaWorldBatchGrp.userData.isWorldBatch = true;
+        plazaWorldBatchGrp.traverse((o) => {
+          o.userData.isWorldBatch = true;
+          o.matrixAutoUpdate = false;
+          o.updateMatrix();
+        });
+        plazaWorldBatchHidden = res.sourceMeshes;
+        for (let i = 0; i < plazaWorldBatchHidden.length; i++) plazaWorldBatchHidden[i].visible = false;
+        world.add(plazaWorldBatchGrp);
+        plazaWorldBatchActive = true;
+      }
+    };
+    const staticWorldExtras = [];
 
     let district3d = null;
     let activeWorldView = "plaza";
@@ -3681,6 +4165,9 @@
       const myaw = mv && Number.isFinite(mv.yaw) ? mv.yaw : yaw;
       const baseScale = node.scale.x || 1;
       const mscale = mv && Number.isFinite(mv.scale) ? mv.scale : (Number.isFinite(initScale) ? initScale : 1);
+      if (!ROAMING_ANIMAL_TYPES.has(type) && node && !node.isMesh) {
+        batchStaticPlazaNode(node);
+      }
       if (mscale !== 1) node.scale.setScalar(baseScale * mscale);
       const h = addHinged(node, mx, mz, myaw, delay, rest, size);
       let obs = null;
@@ -3805,9 +4292,9 @@
     moonOrb.add(moonDisc, moonHalo);
     world.add(moonOrb);
 
-    // Wide Night Paper Stars (strictly behind far snow mountains at z = -114..-122!)
+    // Wide Night Paper Stars (strictly behind far snow mountains at z = -114..-122! Single merged draw call!)
     const starGroup = new THREE.Group();
-    starGroup.visible = false; // Hidden during daytime (saves 64 draw calls + transparent sort!)
+    starGroup.visible = false; // Hidden during daytime
     const starMat = new THREE.MeshBasicMaterial({ color: "#fff8d6", transparent: true, opacity: 0 });
     const sharedStarGeo = new THREE.OctahedronGeometry(0.4, 0);
     const starR = P2.rng(999);
@@ -3815,12 +4302,11 @@
       const st = new THREE.Mesh(sharedStarGeo, starMat);
       st.position.set(-165 + starR() * 330, 19 + starR() * 19, -114 - starR() * 8);
       st.scale.setScalar(0.8 + starR() * 0.6);
-      st.matrixAutoUpdate = false;
-      st.updateMatrix();
       starGroup.add(st);
     }
-    starGroup.matrixAutoUpdate = false;
-    starGroup.updateMatrix();
+    batchStaticPlazaNode(starGroup);
+    sharedStarGeo.dispose();
+    starGroup.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
     world.add(starGroup);
 
     // === Low-Profile Nighttime Alien LED Marquee Billboard on Central South Avenue ===
@@ -3952,12 +4438,31 @@
       [-88, 18.5, -48, 1.4, 0.68], [-34, 19, -46, 1.35, 0.62], [38, 18.8, -48, 1.45, 0.65], [96, 19.5, -50, 1.5, 0.58],
     ];
     const cloudLimit = perfTier === "smooth" ? 4 : (perfTier === "standard" ? 5 : allClouds.length);
+    const useCloudInst = Boolean(THREE.InstancedMesh && !Array.isArray(cloudMat) && cloudLimit > 0);
+    let cloudInstMesh = null;
+    const _ambDummy = new THREE.Object3D();
     const clouds = allClouds.slice(0, cloudLimit).map(([cx, cy, cz, sc, spd], i) => {
+      if (useCloudInst) {
+        if (!cloudInstMesh) {
+          const proto = P3.makeCard(cloudPiece[0], { paper, thickness: 0.12, materials: cloudMat });
+          cloudInstMesh = new THREE.InstancedMesh(proto.geometry, cloudMat, cloudLimit);
+          cloudInstMesh.castShadow = false;
+          cloudInstMesh.frustumCulled = false;
+          world.add(cloudInstMesh);
+        }
+        _ambDummy.position.set(cx, cy, cz);
+        _ambDummy.rotation.set(0, 0, 0);
+        _ambDummy.scale.setScalar(sc);
+        _ambDummy.updateMatrix();
+        cloudInstMesh.setMatrixAt(i, _ambDummy.matrix);
+        return { mesh: null, idx: i, x: cx, y: cy, z: cz, sc, spd, phase: i * 1.4 };
+      }
       const cm = P3.makeCard(cloudPiece[0], { paper, thickness: 0.12, materials: cloudMat });
       cm.position.set(cx, cy, cz); cm.scale.setScalar(sc); cm.castShadow = false;
       world.add(cm);
-      return { mesh: cm, x: cx, y: cy, z: cz, spd, phase: i * 1.4 };
+      return { mesh: cm, idx: i, x: cx, y: cy, z: cz, sc, spd, phase: i * 1.4 };
     });
+    if (cloudInstMesh) cloudInstMesh.instanceMatrix.needsUpdate = true;
 
     // 5 Soaring Detailed Paper-Cutout Origami Birds across the sky!
     const birds = [];
@@ -3982,7 +4487,31 @@
     }, { w: 3.2, h: 0.72, res: 36, name: "bird_wing" });
     const birdWingMat = P3.makeCard(birdWingPiece[0], { paint: birdWingPiece[1], paper, thickness: 0.04, ink: "#594335", pxPerUnit: 30, seed: 943, back: "mirror", folds: [] }).material;
     const birdLimit = perfTier === "smooth" ? 0 : (perfTier === "standard" ? 2 : 5);
+    const useBirdInst = Boolean(THREE.InstancedMesh && birdLimit > 0 && !Array.isArray(birdBodyMat) && !Array.isArray(birdWingMat));
+    let birdBodyInst = null;
+    let birdWingInst = null;
+    const _birdParentM = new THREE.Matrix4();
+    const _birdLocalM = new THREE.Matrix4();
+    const _birdFinalM = new THREE.Matrix4();
+    const _birdQuat = new THREE.Quaternion();
+    const _birdEuler = new THREE.Euler();
+    const _birdPos = new THREE.Vector3();
+    const _birdScl = new THREE.Vector3();
+    if (useBirdInst) {
+      const protoB = P3.makeCard(birdBodyPiece[0], { paper, thickness: 0.05, materials: birdBodyMat });
+      const protoW = P3.makeCard(birdWingPiece[0], { paper, thickness: 0.04, materials: birdWingMat });
+      birdBodyInst = new THREE.InstancedMesh(protoB.geometry, birdBodyMat, birdLimit);
+      birdBodyInst.castShadow = false; birdBodyInst.frustumCulled = false;
+      birdWingInst = new THREE.InstancedMesh(protoW.geometry, birdWingMat, birdLimit * 2);
+      birdWingInst.castShadow = false; birdWingInst.frustumCulled = false;
+      world.add(birdBodyInst, birdWingInst);
+    }
     for (let i = 0; i < birdLimit; i++) {
+      const sc = 0.95 + (i % 3) * 0.14;
+      if (useBirdInst) {
+        birds.push({ g: null, idx: i, sc, radX: 24 + i * 7, radZ: 14 + i * 3.5, y: 11.4 + (i % 3) * 2.1, spd: 0.2 + i * 0.035, phase: i * 1.35 });
+        continue;
+      }
       const bg = new THREE.Group();
       const bodyM = P3.makeCard(birdBodyPiece[0], { paper, thickness: 0.05, materials: birdBodyMat });
       bodyM.rotation.y = -Math.PI / 2;
@@ -3997,9 +4526,9 @@
       wR.position.set(0, 0.16, 0.06);
       wR.castShadow = false;
       bg.add(bodyM, wL, wR);
-      bg.scale.setScalar(0.95 + (i % 3) * 0.14);
+      bg.scale.setScalar(sc);
       world.add(bg);
-      birds.push({ g: bg, wL, wR, radX: 24 + i * 7, radZ: 14 + i * 3.5, y: 11.4 + (i % 3) * 2.1, spd: 0.2 + i * 0.035, phase: i * 1.35 });
+      birds.push({ g: bg, wL, wR, idx: i, sc, radX: 24 + i * 7, radZ: 14 + i * 3.5, y: 11.4 + (i % 3) * 2.1, spd: 0.2 + i * 0.035, phase: i * 1.35 });
     }
 
     // Quirky Mountain Monsters Comedy Easter Egg (Town Colored-Pencil Palette + 3D Paper Weapons!)
@@ -4310,7 +4839,7 @@
     };
 
     // === 2. RAILWAY STATION (BEHIND TRACK) + PASSING MULTI-CAR PAPERCRAFT TRAIN FLEET (IN FRONT!) + BRIDGES ===
-    const { group: trainGroup, steamPuffs, setVariant: setTrainVariant, getVariant: getTrainVariant, variants: trainVariants } = createPapercraftTrain(THREE, P2, P3, paper, glowMeshes);
+    const { group: trainGroup, steamPuffs, steamInst, setVariant: setTrainVariant, getVariant: getTrainVariant, variants: trainVariants } = createPapercraftTrain(THREE, P2, P3, paper, glowMeshes, batchStaticPlazaNode);
     trainGroup.position.set(-120, 0.08, -29.85);
     world.add(trainGroup);
 
@@ -4319,6 +4848,8 @@
       const targetV = (trainVariants || []).find((v) => v.id === variantId) || (trainVariants && trainVariants[0]);
       if (!targetV || !renderer) return "";
       if (_trainSpriteCache[targetV.id]) return _trainSpriteCache[targetV.id];
+      targetV.ensure?.();
+      if (!targetV.group) return "";
       try {
         const W = 680;
         const H = 148;
@@ -4407,24 +4938,38 @@
       }
     };
 
-    // Shared glowing mesh factory for station & theater marquee night lighting
+    // Shared glowing mesh factory for station & theater marquee night lighting (cached lightweight Lambert + emissive!)
     const makeGlowMesh = (geo, color, glowHex) => {
-      const mat = new THREE.MeshStandardMaterial({
-        color,
-        emissive: new THREE.Color(glowHex),
-        emissiveIntensity: 0.45,
-        roughness: 0.5,
-      });
+      const gk = `${String(color).toLowerCase()}|${String(glowHex).toLowerCase()}`;
+      let mat = _glowMatCache.get(gk);
+      if (!mat) {
+        mat = new THREE.MeshLambertMaterial({
+          color,
+          emissive: new THREE.Color(glowHex),
+          emissiveIntensity: 0.45,
+        });
+        _glowMatCache.set(gk, mat);
+        sharedGlowMats.push(mat);
+      }
       const m = new THREE.Mesh(geo, mat);
-      m.userData.setGlow = (v) => { if (m.material) m.material.emissiveIntensity = v; };
       return m;
     };
 
     // Grand Heritage Railway Station sits BEHIND the railway track (z = -36.5) so the train runs IN FRONT of it!
-    // 4 GENUINELY DISTINCT architectural silhouettes that morph when the matching train approaches!
+    // 4 GENUINELY DISTINCT architectural silhouettes that morph when the matching train approaches (LAZY-BUILT on demand)!
     const createThemedStation3D = () => {
       const root = new THREE.Group();
-      const stMat = (c, ns = 0.22) => P3.paperMaterial({ color: c, normalMap: paper.normalMap, normalScale: ns });
+      const _stMatLocal = new Map();
+      const stMat = (c, ns = 0.22) => {
+        const k = `${String(c).toLowerCase()}|${ns}`;
+        let m = _stMatLocal.get(k);
+        if (!m) {
+          m = P3.paperMaterial({ color: c, normalMap: paper.normalMap, normalScale: ns });
+          _stMatLocal.set(k, m);
+          _mkPaperMatCache.set(`st|${k}`, m);
+        }
+        return m;
+      };
       const addClockDial = (grp, x, y, z, r, rimC, faceC) => {
         const rim = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.14, 16), stMat(rimC));
         rim.rotation.x = Math.PI / 2; rim.position.set(x, y, z);
@@ -5006,21 +5551,24 @@
         return grp;
       };
 
-      const themeGroups = {
-        enoden: buildEnodenStation(),
-        shinkansen: buildShinkansenStation(),
-        steam: buildSteamStation(),
-        freight: buildFreightStation(),
+      const stationBuilders = {
+        enoden: buildEnodenStation,
+        shinkansen: buildShinkansenStation,
+        steam: buildSteamStation,
+        freight: buildFreightStation,
       };
-      Object.values(themeGroups).forEach((g) => {
-        g.visible = false;
-        root.add(g);
-      });
+      const themeGroups = {};
 
       let currentStyle = "enoden";
       const setStyle = (id) => {
-        const key = themeGroups[id] ? id : "enoden";
+        const key = stationBuilders[id] ? id : "enoden";
         currentStyle = key;
+        if (!themeGroups[key]) {
+          const built = stationBuilders[key]();
+          batchStaticPlazaNode(built);
+          themeGroups[key] = built;
+          root.add(built);
+        }
         Object.entries(themeGroups).forEach(([k, g]) => { g.visible = (k === key); });
         return currentStyle;
       };
@@ -5080,7 +5628,9 @@
         bg.add(post);
       });
       bg.add(m1, m2);
+      batchStaticPlazaNode(bg);
       bg.position.set(x, 0, z); bg.rotation.y = yaw;
+      staticWorldExtras.push(bg);
       world.add(bg);
     };
     makeArchedBridge(-22.5, -21.8, 1.86, 150);
@@ -5119,6 +5669,7 @@
       const flag = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.06), P3.paperMaterial({ color: "#d47c6a" }));
       flag.position.set(0.14, 2.48, 0);
       grp.add(hull, bench, mast, sail, flag);
+      batchStaticPlazaNode(grp);
       return grp;
     };
     const boatMesh = buildBoat3D();
@@ -5200,86 +5751,191 @@
       }
       return tex;
     };
-    const mkPaperMat = (opts = {}) => P3.paperMaterial({
-      normalMap: paper?.normalMap || null,
-      normalScale: opts.normalScale ?? 0.40,
-      ...opts,
-    });
-    const mkWallTex = (topHex, botHex, seed = 1, w = 256, h = 256, edgeHex = "rgba(150,126,96,0.24)") => mkPaperTex(w, h, (g, cw, ch) => {
-      const rng = P2.rng(seed);
-      const grad = g.createLinearGradient(0, 0, 0, ch);
-      grad.addColorStop(0, topHex); grad.addColorStop(1, botHex);
-      g.fillStyle = grad; g.fillRect(0, 0, cw, ch);
-      for (let i = 0; i < 38; i++) {
-        g.fillStyle = i % 2 ? "rgba(195,172,138,0.12)" : "rgba(255,252,245,0.18)";
-        g.beginPath(); g.ellipse(rng() * cw, rng() * ch, 18 + rng() * 34, 12 + rng() * 24, rng(), 0, Math.PI * 2); g.fill();
+    const mkPaperMat = (opts = {}) => {
+      let useOpts = opts;
+      if (opts.map?.userData?._canonicalTex && opts.map.userData._tintHex && !opts.color) {
+        const src = opts.map;
+        const isIdent = (src.rotation === 0 && src.offset.x === 0 && src.offset.y === 0 && src.repeat.x === 1 && src.repeat.y === 1);
+        useOpts = { ...opts, map: isIdent ? src.userData._canonicalTex : src, color: src.userData._tintHex };
       }
-      g.strokeStyle = edgeHex; g.lineWidth = 4; g.strokeRect(2, 2, cw - 4, ch - 4);
-    });
-    const mkBrickTex = (mortarHex, palette, rows = 4, perRow = 8, w = 256, h = 128, rx = 1, ry = 1) => mkPaperTex(w, h, (g, cw, ch) => {
-      g.fillStyle = mortarHex; g.fillRect(0, 0, cw, ch);
-      const rw = cw / perRow, rh = ch / rows;
-      for (let r = 0; r < rows; r++) {
-        const off = (r % 2) * (rw * 0.5);
-        for (let c = -1; c <= perRow; c++) {
-          const bx = c * rw + off + 1.8, by = r * rh + 1.8;
-          g.fillStyle = palette[((c + perRow) % palette.length + r * 2) % palette.length];
-          g.beginPath(); g.roundRect(bx, by, rw - 3.6, rh - 3.6, 2.5); g.fill();
-          g.strokeStyle = "rgba(255,250,238,0.34)"; g.lineWidth = 1.0;
-          g.beginPath(); g.moveTo(bx + 1.2, by + rh - 5); g.lineTo(bx + 1.2, by + 1.2); g.lineTo(bx + rw - 5, by + 1.2); g.stroke();
-          g.strokeStyle = "rgba(74,56,42,0.28)"; g.lineWidth = 1.0;
-          g.beginPath(); g.roundRect(bx, by, rw - 3.6, rh - 3.6, 2.5); g.stroke();
-        }
+      const ns = useOpts.normalScale ?? 0.40;
+      const key = `${useOpts.color ?? "#fff"}|${useOpts.map?.uuid || ""}|${useOpts.normalMap ? useOpts.normalMap.uuid : (paper?.normalMap?.uuid || "")}|${ns}|${useOpts.side ?? THREE.FrontSide}|${useOpts.alphaTest || 0}|${useOpts.noSnow ? 1 : 0}|${useOpts.vertexColors ? 1 : 0}|${useOpts.emissive || ""}|${useOpts.emissiveIntensity ?? 1}`;
+      let m = _mkPaperMatCache.get(key);
+      if (!m) {
+        m = P3.paperMaterial({
+          normalMap: paper?.normalMap || null,
+          normalScale: ns,
+          ...useOpts,
+        });
+        _mkPaperMatCache.set(key, m);
       }
-    }, rx, ry);
-    const mkShingleTex = (baseHex, palette, rows = 7, perRow = 10, w = 512, h = 256, rotRad = 0) => {
-      const tex = mkPaperTex(w, h, (g, cw, ch) => {
-        g.fillStyle = baseHex; g.fillRect(0, 0, cw, ch);
-        const sw = cw / perRow, sh = ch / rows;
-        for (let r = 0; r <= rows; r++) {
-          const off = (r % 2) * (sw * 0.5);
-          const cy = r * sh;
-          for (let c = -1; c <= perRow + 1; c++) {
-            const cx = c * sw + off;
-            g.fillStyle = "rgba(28,20,16,0.30)";
-            g.beginPath(); g.arc(cx, cy + 3.5, sw * 0.53, 0, Math.PI); g.fill();
-            g.fillStyle = palette[(c + perRow + r * 3) % palette.length];
-            g.beginPath(); g.rect(cx - sw * 0.52, cy - sh * 0.72, sw * 1.04, sh * 0.74); g.arc(cx, cy, sw * 0.52, 0, Math.PI); g.fill();
-            g.strokeStyle = "rgba(255,250,238,0.18)"; g.lineWidth = 1.3;
-            g.beginPath(); g.arc(cx, cy, sw * 0.48, 0.25, Math.PI - 0.25); g.stroke();
-            g.strokeStyle = "rgba(42,30,24,0.38)"; g.lineWidth = 1.4;
-            g.beginPath(); g.arc(cx, cy, sw * 0.52, 0, Math.PI); g.stroke();
+      return m;
+    };
+    const getNeutralPlazaWallTex = () => {
+      let base = _procTexCache.get("__neutral_plaza_wall");
+      if (!base) {
+        base = mkPaperTex(256, 256, (g, cw, ch) => {
+          const rng = P2.rng(107);
+          const grad = g.createLinearGradient(0, 0, 0, ch);
+          grad.addColorStop(0, "#ffffff"); grad.addColorStop(1, "#ececec");
+          g.fillStyle = grad; g.fillRect(0, 0, cw, ch);
+          for (let i = 0; i < 38; i++) {
+            g.fillStyle = i % 2 ? "rgba(180,168,150,0.12)" : "rgba(255,254,250,0.18)";
+            g.beginPath(); g.ellipse(rng() * cw, rng() * ch, 18 + rng() * 34, 12 + rng() * 24, rng(), 0, Math.PI * 2); g.fill();
           }
-        }
-      });
-      if (rotRad) {
-        tex.center.set(0.5, 0.5);
-        tex.rotation = rotRad;
+          g.strokeStyle = "rgba(140,126,108,0.22)"; g.lineWidth = 4; g.strokeRect(2, 2, cw - 4, ch - 4);
+        });
+        (base.userData || (base.userData = {})).isTintablePattern = true;
+        _procTexCache.set("__neutral_plaza_wall", base);
       }
-      return tex;
+      return base;
+    };
+    const mkWallTex = (topHex, botHex, seed = 1, w = 256, h = 256, edgeHex = "rgba(150,126,96,0.24)") => {
+      const tint = P2.mix ? P2.mix(topHex, botHex || topHex, 0.35) : topHex;
+      const ck = `wallN|${tint}`;
+      let t = _procTexCache.get(ck);
+      if (!t) {
+        const base = getNeutralPlazaWallTex();
+        t = base.clone();
+        t.userData = { _canonicalTex: base, _tintHex: tint };
+        _procTexCache.set(ck, t);
+      }
+      return t;
+    };
+    const getNeutralPlazaBrickTex = () => {
+      let base = _procTexCache.get("__neutral_plaza_brick");
+      if (!base) {
+        base = mkPaperTex(256, 128, (g, cw, ch) => {
+          g.fillStyle = "#c4c4c4"; g.fillRect(0, 0, cw, ch);
+          const rows = 4, perRow = 8;
+          const rw = cw / perRow, rh = ch / rows;
+          const lum = ["#f6f6f6", "#ebebeb", "#ffffff", "#e2e2e2"];
+          for (let r = 0; r < rows; r++) {
+            const off = (r % 2) * (rw * 0.5);
+            for (let c = -1; c <= perRow; c++) {
+              const bx = c * rw + off + 1.8, by = r * rh + 1.8;
+              g.fillStyle = lum[((c + perRow) % lum.length + r * 2) % lum.length];
+              g.beginPath(); g.roundRect(bx, by, rw - 3.6, rh - 3.6, 2.5); g.fill();
+              g.strokeStyle = "rgba(255,255,255,0.38)"; g.lineWidth = 1.0;
+              g.beginPath(); g.moveTo(bx + 1.2, by + rh - 5); g.lineTo(bx + 1.2, by + 1.2); g.lineTo(bx + rw - 5, by + 1.2); g.stroke();
+              g.strokeStyle = "rgba(70,62,54,0.28)"; g.lineWidth = 1.0;
+              g.beginPath(); g.roundRect(bx, by, rw - 3.6, rh - 3.6, 2.5); g.stroke();
+            }
+          }
+        }, 1, 1);
+        base.wrapS = THREE.RepeatWrapping;
+        base.wrapT = THREE.RepeatWrapping;
+        (base.userData || (base.userData = {})).isTintablePattern = true;
+        _procTexCache.set("__neutral_plaza_brick", base);
+      }
+      return base;
+    };
+    const mkBrickTex = (mortarHex, palette, rows = 4, perRow = 8, w = 256, h = 128, rx = 1, ry = 1) => {
+      const tint = (Array.isArray(palette) && palette[0]) || mortarHex || "#cfc4b2";
+      const ck = `brickN|${tint}|${rx}|${ry}`;
+      let t = _procTexCache.get(ck);
+      if (!t) {
+        const base = getNeutralPlazaBrickTex();
+        t = base.clone();
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        if (rx !== 1 || ry !== 1) t.repeat.set(rx, ry);
+        t.userData = { _canonicalTex: base, _tintHex: tint };
+        _procTexCache.set(ck, t);
+      }
+      return t;
+    };
+    const getNeutralPlazaShingleTex = () => {
+      let base = _procTexCache.get("__neutral_plaza_shingle");
+      if (!base) {
+        base = mkPaperTex(512, 256, (g, cw, ch) => {
+          g.fillStyle = "#b8b8b8"; g.fillRect(0, 0, cw, ch);
+          const rows = 7, perRow = 10;
+          const sw = cw / perRow, sh = ch / rows;
+          const lum = ["#f2f2f2", "#fcfcfc", "#e4e4e4", "#f8f8f8"];
+          for (let r = 0; r <= rows; r++) {
+            const off = (r % 2) * (sw * 0.5);
+            const cy = r * sh;
+            for (let c = -1; c <= perRow + 1; c++) {
+              const cx = c * sw + off;
+              g.fillStyle = "rgba(24,20,18,0.32)";
+              g.beginPath(); g.arc(cx, cy + 3.5, sw * 0.53, 0, Math.PI); g.fill();
+              g.fillStyle = lum[(c + perRow + r * 3) % lum.length];
+              g.beginPath(); g.rect(cx - sw * 0.52, cy - sh * 0.72, sw * 1.04, sh * 0.74); g.arc(cx, cy, sw * 0.52, 0, Math.PI); g.fill();
+              g.strokeStyle = "rgba(255,255,255,0.24)"; g.lineWidth = 1.3;
+              g.beginPath(); g.arc(cx, cy, sw * 0.48, 0.25, Math.PI - 0.25); g.stroke();
+              g.strokeStyle = "rgba(38,32,28,0.38)"; g.lineWidth = 1.4;
+              g.beginPath(); g.arc(cx, cy, sw * 0.52, 0, Math.PI); g.stroke();
+            }
+          }
+        });
+        base.wrapS = THREE.RepeatWrapping;
+        base.wrapT = THREE.RepeatWrapping;
+        (base.userData || (base.userData = {})).isTintablePattern = true;
+        _procTexCache.set("__neutral_plaza_shingle", base);
+      }
+      return base;
+    };
+    const mkShingleTex = (baseHex, palette, rows = 7, perRow = 10, w = 512, h = 256, rotRad = 0) => {
+      const tint = (Array.isArray(palette) && palette[0]) || baseHex || "#c47150";
+      const ck = `shingleN|${tint}|${rotRad}`;
+      let t = _procTexCache.get(ck);
+      if (!t) {
+        const base = getNeutralPlazaShingleTex();
+        t = base.clone();
+        t.needsUpdate = true;
+        if (rotRad) { t.center.set(0.5, 0.5); t.rotation = rotRad; }
+        t.userData = { _canonicalTex: base, _tintHex: tint };
+        _procTexCache.set(ck, t);
+      }
+      return t;
     };
     const mkShingleMatSet = (baseHex, palette, rows = 7, perRow = 10, w = 512, h = 256, normalScale = 0.38) => {
-      const fTex = mkShingleTex(baseHex, palette, rows, perRow, w, h, 0);
-      const cloneMat = (rad) => {
-        const t = fTex.clone(); t.needsUpdate = true; t.center.set(0.5, 0.5); t.rotation = rad;
-        return mkPaperMat({ map: t, normalScale });
+      const tint = (Array.isArray(palette) && palette[0]) || baseHex || "#c47150";
+      const sk = `ssetN|${tint}|${normalScale}`;
+      let sset = _shingleSetCache.get(sk);
+      if (sset) return sset;
+      const baseTex = getNeutralPlazaShingleTex();
+      const rotMat = (rad) => {
+        if (!rad) return mkPaperMat({ color: tint, map: baseTex, normalScale });
+        const rk = `__shingle_rot_${rad}`;
+        let rt = _procTexCache.get(rk);
+        if (!rt) {
+          rt = baseTex.clone();
+          rt.needsUpdate = true;
+          rt.center.set(0.5, 0.5);
+          rt.rotation = rad;
+          rt.userData = { _canonicalTex: baseTex };
+          _procTexCache.set(rk, rt);
+        }
+        return mkPaperMat({ color: tint, map: rt, normalScale });
       };
-      return { f: mkPaperMat({ map: fTex, normalScale }), b: cloneMat(Math.PI), l: cloneMat(Math.PI / 2), r: cloneMat(-Math.PI / 2) };
+      sset = { f: rotMat(0), b: rotMat(Math.PI), l: rotMat(Math.PI / 2), r: rotMat(-Math.PI / 2) };
+      _shingleSetCache.set(sk, sset);
+      return sset;
     };
-    const mkAwningTex = (colA, colB, stripes = 9, w = 512, h = 128) => mkPaperTex(w, h, (g, cw, ch) => {
-      const sw = cw / stripes;
-      for (let i = 0; i < stripes; i++) {
-        g.fillStyle = i % 2 === 0 ? colA : colB;
-        g.fillRect(i * sw, 0, sw + 0.5, ch);
-        g.strokeStyle = "rgba(92,68,50,0.20)"; g.lineWidth = 1.4;
-        g.beginPath(); g.moveTo(i * sw, 0); g.lineTo(i * sw, ch); g.stroke();
+    const mkAwningTex = (colA, colB, stripes = 9, w = 512, h = 128) => {
+      const ck = `awn|${colA}|${colB}|${stripes}|${w}|${h}`;
+      let t = _procTexCache.get(ck);
+      if (!t) {
+        t = mkPaperTex(w, h, (g, cw, ch) => {
+          const sw = cw / stripes;
+          for (let i = 0; i < stripes; i++) {
+            g.fillStyle = i % 2 === 0 ? colA : colB;
+            g.fillRect(i * sw, 0, sw + 0.5, ch);
+            g.strokeStyle = "rgba(92,68,50,0.20)"; g.lineWidth = 1.4;
+            g.beginPath(); g.moveTo(i * sw, 0); g.lineTo(i * sw, ch); g.stroke();
+          }
+          const shade = g.createLinearGradient(0, 0, 0, ch);
+          shade.addColorStop(0, "rgba(48,32,24,0.16)");
+          shade.addColorStop(0.55, "rgba(255,250,240,0)");
+          shade.addColorStop(1, "rgba(48,32,24,0.12)");
+          g.fillStyle = shade; g.fillRect(0, 0, cw, ch);
+        });
+        _procTexCache.set(ck, t);
       }
-      const shade = g.createLinearGradient(0, 0, 0, ch);
-      shade.addColorStop(0, "rgba(48,32,24,0.16)");
-      shade.addColorStop(0.55, "rgba(255,250,240,0)");
-      shade.addColorStop(1, "rgba(48,32,24,0.12)");
-      g.fillStyle = shade; g.fillRect(0, 0, cw, ch);
-    });
+      return t;
+    };
     const addScallopedAwning = (grp, w, d, colA, colB, x, y, z, ry = 0, slope = 0.44, stripes = 7) => {
       const aw = new THREE.Group();
       const tex = mkAwningTex(colA, colB, stripes);
@@ -5688,6 +6344,7 @@
     });
     daisBase.position.set(0, 0, -5.2);
     world.add(daisBase);
+    staticWorldExtras.push(daisBase);
 
     // 📚 3) Bookshop (rebuilt from assets/plaza_ref/a1/prompt_1_0.jpg — deep teal fish-scale shingles, dormer, mustard awning, bay window of mini books, wreath door, book crate)
     const buildBookshop3D = (seed = 201) => {
@@ -7266,6 +7923,9 @@
         arm.rotation.z = (k * Math.PI) / 2 + 0.38;
         hub.add(arm);
       }
+      batchStaticPlazaNode(hub);
+      hub.userData.isAnimatedNode = true;
+      hub.userData.isSpinningHub = true;
       windmillHubs.push(hub);
       grp.add(hub);
 
@@ -7622,8 +8282,9 @@
       bedBase.position.y = 0.04;
       bedBase.receiveShadow = true;
       grp.add(bedBase);
-      // Perimeter low wooden farm borders + 4 corner fence posts
+      // Perimeter low wooden farm borders + 4 corner fence posts (static frame -> merges into plazaWorldBatch!)
       const borderH = 0.26, borderT = 0.28;
+      const staticFrameGrp = new THREE.Group();
       [
         [0, -fh * 0.5, fw, borderT], [0, fh * 0.5, fw, borderT],
         [-fw * 0.5, 0, borderT, fh], [fw * 0.5, 0, borderT, fh],
@@ -7631,7 +8292,7 @@
         const br = new THREE.Mesh(new THREE.BoxGeometry(bw, borderH, bd), woodMat);
         br.position.set(bx, borderH * 0.5, bz);
         br.castShadow = true; br.receiveShadow = true;
-        grp.add(br);
+        staticFrameGrp.add(br);
       });
       [
         [-fw * 0.5, -fh * 0.5], [fw * 0.5, -fh * 0.5],
@@ -7640,8 +8301,10 @@
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.42), postMat);
         post.position.set(px, 0.31, pz);
         post.castShadow = true; post.receiveShadow = true;
-        grp.add(post);
+        staticFrameGrp.add(post);
       });
+      grp.add(staticFrameGrp);
+      staticWorldExtras.push(staticFrameGrp);
       // Rounded tilled soil ridges (bare soil ridges only in game mode!)
       const rowStep = 2.3;
       const colStep = 1.9;
@@ -7654,16 +8317,17 @@
       const spots = [];
       const cropsGroup = new THREE.Group();
       grp.add(cropsGroup);
+      const plotSoilMat = soilMat.clone();
       const ridgeCylGeo = new THREE.CylinderGeometry(0.44, 0.52, fw - 1.1, 7, 1, false);
       ridgeCylGeo.rotateZ(Math.PI / 2);
+      const ridgeGrp = new THREE.Group();
       for (let rz = -fh * 0.5 + 1.5; rz <= fh * 0.5 - 1.4; rz += rowStep) {
-        const ridge = new THREE.Mesh(ridgeCylGeo, soilMat.clone());
+        const ridge = new THREE.Mesh(ridgeCylGeo, plotSoilMat);
         ridge.scale.set(1, 0.52, 1.0);
         ridge.position.set(0, 0.12, rz);
         ridge.castShadow = true;
         ridge.receiveShadow = true;
-        grp.add(ridge);
-        ridgeMeshes.push(ridge);
+        ridgeGrp.add(ridge);
         for (let cx = -fw * 0.5 + 1.6; cx <= fw * 0.5 - 1.5; cx += colStep) {
           spots.push([cx, rz]);
           if (isGameMode) continue;
@@ -7691,6 +8355,38 @@
             cropsGroup.add(cab);
           }
         }
+      }
+      // Merge all soil ridges of this plot into 1 single draw call while keeping dynamic plotSoilMat color tint!
+      if (ridgeGrp.children.length > 1) {
+        ridgeGrp.updateMatrixWorld(true);
+        const rPos = [], rNorm = [], rUv = [];
+        const tmpV = new THREE.Vector3(), tmpN = new THREE.Vector3(), nMatR = new THREE.Matrix3();
+        ridgeGrp.children.forEach((rm) => {
+          const g = rm.geometry;
+          const pA = g.attributes.position, nA = g.attributes.normal, uA = g.attributes.uv, idxA = g.index;
+          nMatR.getNormalMatrix(rm.matrix);
+          const cnt = idxA ? idxA.count : pA.count;
+          for (let k = 0; k < cnt; k++) {
+            const si = idxA ? idxA.getX(k) : k;
+            tmpV.fromBufferAttribute(pA, si).applyMatrix4(rm.matrix);
+            rPos.push(tmpV.x, tmpV.y, tmpV.z);
+            tmpN.fromBufferAttribute(nA, si).applyMatrix3(nMatR).normalize();
+            rNorm.push(tmpN.x, tmpN.y, tmpN.z);
+            if (uA) rUv.push(uA.getX(si), uA.getY(si)); else rUv.push(0, 0);
+          }
+        });
+        const mergedRGeo = new THREE.BufferGeometry();
+        mergedRGeo.setAttribute("position", new THREE.Float32BufferAttribute(rPos, 3));
+        mergedRGeo.setAttribute("normal", new THREE.Float32BufferAttribute(rNorm, 3));
+        mergedRGeo.setAttribute("uv", new THREE.Float32BufferAttribute(rUv, 2));
+        const mergedR = new THREE.Mesh(mergedRGeo, plotSoilMat);
+        mergedR.castShadow = true; mergedR.receiveShadow = true;
+        grp.add(mergedR);
+        ridgeMeshes.push(mergedR);
+        ridgeCylGeo.dispose();
+      } else if (ridgeGrp.children.length === 1) {
+        grp.add(ridgeGrp.children[0]);
+        ridgeMeshes.push(ridgeGrp.children[0]);
       }
       originalFarmlands.push({ grp, bedBase, ridgeMeshes, spots, cropsGroup, lastKey: "" });
       return grp;
@@ -7723,6 +8419,7 @@
       }
       lg.position.set(lx, 0, lz); lg.rotation.y = 0.25;
       world.add(lg);
+      staticWorldExtras.push(lg);
     });
 
     // Cute Straw Hay Bales in Farmland
@@ -7732,6 +8429,7 @@
       bale.rotation.z = Math.PI / 2; bale.rotation.y = (hx % 3) * 0.4;
       bale.position.set(hx, 0.85, hz); bale.castShadow = true; bale.receiveShadow = true;
       world.add(bale);
+      staticWorldExtras.push(bale);
     });
 
     // 📬 Vintage Red Postbox (rebuilt from assets/plaza_ref/c1/prompt_1_0.jpg — stone paving tile + yellow daisy, crimson cylinder w/ maroon collars, brass-rimmed dome, mail slot w/ peeking cream envelope!)
@@ -8287,7 +8985,8 @@
     [[-28, -17.4], [-10.5, -17.3], [9.5, -17.2], [27.5, -17.4], [-34, -24.4], [-8.5, -24.6], [11.5, -24.5], [32, -24.4]].forEach(([x, z], i) => {
       const rd = P3.makeCard(reedPiece[0], { paper, thickness: 0.05, materials: reedMat });
       rd.scale.setScalar(0.9 + (i % 3) * 0.12);
-      addHinged(rd, x, z, (i % 2 ? 0.18 : -0.18), 0.05, 0, 0.15);
+      const rh = addHinged(rd, x, z, (i % 2 ? 0.18 : -0.18), 0.05, 0, 0.15);
+      if (rh?.group) staticWorldExtras.push(rh.group);
     });
 
     const duckPiece = P2.drawnPiece((gg, ink) => {
@@ -8297,12 +8996,22 @@
       gg.fillStyle = ink("#2c241e", "print"); P2.draw2.ell(gg, 0.28, 0.6, 0.03, 0.03);
     }, { w: 1.25, h: 0.85, res: 40, name: "duck" });
     const duckMat = P3.makeCard(duckPiece[0], { paint: duckPiece[1], paper, thickness: 0.05, ink: "#4a3528", pxPerUnit: 32, seed: 897, back: "mirror" }).material;
-    const ducks = [[-25, -20.5], [-7.5, -21.2], [8.5, -20.8], [26.5, -21.4]].map(([x, z], i) => {
+    const duckCoords = [[-25, -20.5], [-7.5, -21.2], [8.5, -20.8], [26.5, -21.4]];
+    const useDuckInst = Boolean(THREE.InstancedMesh && !Array.isArray(duckMat));
+    let duckInstMesh = null;
+    if (useDuckInst) {
+      const protoD = P3.makeCard(duckPiece[0], { paper, thickness: 0.05, materials: duckMat });
+      duckInstMesh = new THREE.InstancedMesh(protoD.geometry, duckMat, duckCoords.length);
+      duckInstMesh.castShadow = false; duckInstMesh.frustumCulled = false;
+      world.add(duckInstMesh);
+    }
+    const ducks = duckCoords.map(([x, z], i) => {
+      if (useDuckInst) return { mesh: null, idx: i, cx: x, cz: z, phase: i * 1.7 };
       const dm = P3.makeCard(duckPiece[0], { paper, thickness: 0.05, materials: duckMat });
       dm.scale.setScalar(0.88);
       dm.position.set(x, 0.08, z);
       world.add(dm);
-      return { mesh: dm, cx: x, cz: z, phase: i * 1.7 };
+      return { mesh: dm, idx: i, cx: x, cz: z, phase: i * 1.7 };
     });
 
     // Papertrails-style Cute Paper Animals (Calico Cat, Spotted Dog, Fluffy Sheep, Forest Deer)
@@ -8592,19 +9301,34 @@
       addEditableProp(`def_deer_${i}`, "deer", "🦌 小鹿", makeAnimalCard(deerPiece, 0.06, deerMat, 1.5), x, z, yaw, 0.07, 0, 0.16);
     });
 
-    // Ambient Drifting Paper Leaves / Petals (subtle & clean, low draw calls)
+    // Ambient Drifting Paper Leaves / Petals (1 single InstancedMesh draw call!)
     const leafGeo = new THREE.PlaneGeometry(0.40, 0.26);
     const leafPalette = ["#e8886f", "#f2b85b", "#f4c6cf", "#a6c47c"];
-    const leafMats = leafPalette.map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
     const leafCount = perfTier === "smooth" ? 0 : (perfTier === "standard" ? 4 : 6);
+    const useLeafInst = Boolean(THREE.InstancedMesh && leafCount > 0);
+    let leafInstMesh = null;
+    const leafMats = useLeafInst ? null : leafPalette.map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    if (useLeafInst) {
+      const leafMat = new THREE.MeshBasicMaterial({ color: "#ffffff", side: THREE.DoubleSide });
+      leafInstMesh = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
+      leafInstMesh.frustumCulled = false;
+      const tmpC = new THREE.Color();
+      for (let i = 0; i < leafCount; i++) {
+        tmpC.set(leafPalette[i % leafPalette.length]);
+        leafInstMesh.setColorAt(i, tmpC);
+      }
+      if (leafInstMesh.instanceColor) leafInstMesh.instanceColor.needsUpdate = true;
+      world.add(leafInstMesh);
+    }
     const fallingLeaves = Array.from({ length: leafCount }, (_, i) => {
-      const lm = new THREE.Mesh(leafGeo, leafMats[i % leafMats.length]);
       const lx = -34 + ((i * 23) % 68);
       const lz = -22 + ((i * 19) % 44);
       const ly = 3.5 + (i % 6) * 1.4;
+      if (useLeafInst) return { mesh: null, idx: i, baseX: lx, baseZ: lz, speed: 0.36 + (i % 4) * 0.08, phase: i * 1.7 };
+      const lm = new THREE.Mesh(leafGeo, leafMats[i % leafMats.length]);
       lm.position.set(lx, ly, lz);
       world.add(lm);
-      return { mesh: lm, baseX: lx, baseZ: lz, speed: 0.36 + (i % 4) * 0.08, phase: i * 1.7 };
+      return { mesh: lm, idx: i, baseX: lx, baseZ: lz, speed: 0.36 + (i % 4) * 0.08, phase: i * 1.7 };
     });
 
     // Glowing 3D Papercraft Streetlamps (brighten warmly at sunset & night!)
@@ -8734,6 +9458,9 @@
       bladeMat,
     ].forEach(collectSharedMat);
     for (const sm of _smMatCache.values()) sharedPlazaMats.add(sm);
+    for (const mk of _mkPaperMatCache.values()) sharedPlazaMats.add(mk);
+    for (const gl of _glowMatCache.values()) sharedPlazaMats.add(gl);
+    for (const vc of _vcPlazaMatCache.values()) sharedPlazaMats.add(vc);
 
     const buildDistrictMountain = (pts, color, zPos, snowCap = false, seed = 100) => {
       const m = P3.makeCard(pts, {
@@ -8836,6 +9563,8 @@
     const sharedPlazaTexs = new Set([
       paper?.map, paper?.normalMap, paper?.roughnessMap, paper?.albedoMap,
       bladeMat?.map,
+      ..._procTexCache.values(),
+      ..._canonPlazaTexSet,
     ].filter(Boolean));
     const unregisterSubtree = (rootObj) => {
       if (!rootObj) return;
@@ -8871,11 +9600,21 @@
       for (const bm of _bMatCache.values()) {
         if (bm === m) return true;
       }
+      for (const mk of _mkPaperMatCache.values()) {
+        if (mk === m) return true;
+      }
+      for (const gl of _glowMatCache.values()) {
+        if (gl === m) return true;
+      }
+      for (const vc of _vcPlazaMatCache.values()) {
+        if (vc === m) return true;
+      }
       return false;
     };
     const plazaKit = {
       P2,
       P3,
+      paper,
       addPencilHatching,
       sharedMats: sharedPlazaMats,
       sharedTexs: sharedPlazaTexs,
@@ -8988,11 +9727,20 @@
     const pigeonMat = P3.makeCard(pigeonPiece[0], { paint: pigeonPiece[1], paper, thickness: 0.05, ink: "#594335", pxPerUnit: 32, seed: 880, back: "mirror" }).material;
     const allPigeons = [[5.2, 5.4], [6.6, 6.8], [-4.4, 8.2], [-26.2, 16.5], [16.8, 12.2]];
     const pigeonLimit = perfTier === "smooth" ? 0 : (perfTier === "standard" ? 2 : allPigeons.length);
+    const usePigeonInst = Boolean(THREE.InstancedMesh && pigeonLimit > 0 && !Array.isArray(pigeonMat));
+    let pigeonInstMesh = null;
+    if (usePigeonInst) {
+      const protoP = P3.makeCard(pigeonPiece[0], { paper, thickness: 0.05, materials: pigeonMat });
+      pigeonInstMesh = new THREE.InstancedMesh(protoP.geometry, pigeonMat, pigeonLimit);
+      pigeonInstMesh.castShadow = false; pigeonInstMesh.frustumCulled = false;
+      world.add(pigeonInstMesh);
+    }
     const pigeons = allPigeons.slice(0, pigeonLimit).map(([x, z], i) => {
+      if (usePigeonInst) return { mesh: null, idx: i, cx: x, cz: z, phase: i * 1.9 };
       const m = P3.makeCard(pigeonPiece[0], { paper, thickness: 0.05, materials: pigeonMat });
       m.scale.setScalar(1.35);
       m.position.set(x, 0, z); world.add(m);
-      return { mesh: m, cx: x, cz: z, phase: i * 1.9 };
+      return { mesh: m, idx: i, cx: x, cz: z, phase: i * 1.9 };
     });
 
     const rallyWave = new THREE.Mesh(
@@ -9656,6 +10404,7 @@
       if (typeof notifyNightVisionState === "function") notifyNightVisionState();
 
       const windowGlow = 0.22 + nightAmt * 1.45 + sunsetAmt * 0.65;
+      for (let i = 0; i < sharedGlowMats.length; i++) sharedGlowMats[i].emissiveIntensity = windowGlow;
       for (let i = 0; i < glowMeshes.length; i++) glowMeshes[i]?.userData?.setGlow?.(windowGlow);
       district3d?.setNightGlow?.(windowGlow);
 
@@ -10229,6 +10978,7 @@
       rec.x = cx;
       rec.z = cz;
       rec.group.position.set(cx, 0, cz);
+      invalidatePlazaWorldBatch();
       if (rec.obstacle) {
         rec.obstacle.x = cx;
         rec.obstacle.z = cz;
@@ -10292,6 +11042,7 @@
         return;
       }
       world.remove(rec.group);
+      invalidatePlazaWorldBatch();
       for (let i = propPickables.length - 1; i >= 0; i--) {
         if (propPickables[i].userData.propId === selectedPropId) propPickables.splice(i, 1);
       }
@@ -10326,6 +11077,7 @@
       const yaw = (Math.random() - 0.5) * 0.4;
       const rec = addEditableProp(id, type, def.label, def.build(), nx, nz, yaw, 0.02, 0, 0.18, def.obsR, true);
       if (!rec) return null;
+      invalidatePlazaWorldBatch();
       sceneEdits.added.push({ id, type, x: Number(nx.toFixed(2)), z: Number(nz.toFixed(2)), yaw: Number(yaw.toFixed(3)) });
       saveSceneEdits();
       if (editMode) selectProp(id);
@@ -10357,6 +11109,7 @@
     };
     const setPreviewFullDefault = (on) => {
       previewFullDefault = Boolean(on);
+      invalidatePlazaWorldBatch();
       editableProps.forEach((rec) => {
         if (rec.isCoreHidden) rec.group.visible = previewFullDefault;
       });
@@ -11089,6 +11842,7 @@
       if (on && opts.readOnly) return;
       const next = Boolean(on);
       editMode = next;
+      if (next) syncPlazaWorldBatch(false);
       stageEl.classList.toggle("is-editing", next);
       if (editorDockEl) editorDockEl.classList.toggle("is-open", next);
       if (!next) {
@@ -15528,19 +16282,43 @@
       // Update 3D Left/Right Signposts & Knowledge District animations (low-cost InstancedMesh)
       district3d?.update(elapsed, curYaw);
 
-      // Hinges & breeze (skip idle sway in smooth mode or while viewing a 3D Knowledge District!)
-      if (activeWorldView === "plaza") {
-      for (let i = 0; i < hinges.length; i++) {
-        const hg = hinges[i];
-        if (autoSmoothMode && isGameMode && !hg.pending && Math.abs((hg.spring?.v) || 0) < 0.002 && Math.abs(((hg.spring?.x) ?? hg.open) - hg.open) < 0.002) {
-          continue;
+      const inPlazaNow = activeWorldView === "plaza";
+      const canWorldBatch = inPlazaNow && !editMode && !godzillaEvent && !theaterEvent && !principalEvent && elapsed >= 1.65;
+
+      // Hinges & breeze (skip settled static hinges when world-batched or while viewing a 3D Knowledge District!)
+      if (inPlazaNow) {
+        if (!canWorldBatch) {
+          syncPlazaWorldBatch(false);
+          for (let i = 0; i < hinges.length; i++) {
+            const hg = hinges[i];
+            if (autoSmoothMode && isGameMode && !hg.pending && Math.abs((hg.spring?.v) || 0) < 0.002 && Math.abs(((hg.spring?.x) ?? hg.open) - hg.open) < 0.002) {
+              continue;
+            }
+            const sw = P3.windSway(elapsed, hg.group.position.x, hg.group.position.z);
+            hg.sway = (Number.isFinite(sw) ? sw : 0) * 0.01;
+            hg.update(dt);
+          }
+        } else {
+          // Ensure station hinge & any freshly added prop finishes popping up before freezing into world batch
+          let anyUnsettled = false;
+          for (let i = 0; i < hinges.length; i++) {
+            const hg = hinges[i];
+            const settled = !hg.pending && Math.abs((hg.spring?.v) || 0) < 0.003 && Math.abs(((hg.spring?.x) ?? hg.open) - hg.open) < 0.003;
+            if (!settled) {
+              hg.sway = 0;
+              hg.update(dt);
+              if (hg !== stationHinge) anyUnsettled = true;
+            }
+          }
+          if (!anyUnsettled) {
+            syncPlazaWorldBatch(true);
+          } else {
+            syncPlazaWorldBatch(false);
+          }
         }
-        const sw = P3.windSway(elapsed, hg.group.position.x, hg.group.position.z);
-        hg.sway = (Number.isFinite(sw) ? sw : 0) * 0.01;
-        hg.update(dt);
-      }
       }
 
+      if (inPlazaNow) {
       // Passing Countryside Paper Train Fleet! (rotates between Enoden, Shinkansen, Steam SL & Freight/Scenic!)
       const activeTrain = getTrainVariant();
       if (trainState === "quake_stop") {
@@ -15600,14 +16378,30 @@
       trainGroup.position.x = trainX;
       trainGroup.position.y = 0.08 + (trainState === "run" ? Math.abs(Math.sin(elapsed * 18)) * 0.06 : 0);
       const showTrainSteam = Boolean(activeTrain.hasSteam && trainState !== "wait" && perfTier !== "smooth");
-      steamPuffs.forEach((sf) => {
-        if (!showTrainSteam) { sf.visible = false; return; }
-        const p = (elapsed * 0.9 + sf.userData.phase) % 1;
-        sf.position.set(activeTrain.steamX - p * 4.2, activeTrain.steamY + p * 3.4, -1.1 + Math.sin(p * 6) * 0.25);
-        const s = 0.45 + p * 1.15;
-        sf.scale.setScalar(s);
-        sf.visible = true;
-      });
+      if (steamInst) {
+        steamInst.visible = showTrainSteam;
+        if (showTrainSteam) {
+          for (let i = 0; i < steamPuffs.length; i++) {
+            const p = (elapsed * 0.9 + steamPuffs[i].phase) % 1;
+            const s = 0.45 + p * 1.15;
+            _ambDummy.position.set(activeTrain.steamX - p * 4.2, activeTrain.steamY + p * 3.4, -1.1 + Math.sin(p * 6) * 0.25);
+            _ambDummy.rotation.set(0, 0, 0);
+            _ambDummy.scale.setScalar(s);
+            _ambDummy.updateMatrix();
+            steamInst.setMatrixAt(i, _ambDummy.matrix);
+          }
+          steamInst.instanceMatrix.needsUpdate = true;
+        }
+      } else {
+        steamPuffs.forEach((sf) => {
+          if (!showTrainSteam) { sf.visible = false; return; }
+          const p = (elapsed * 0.9 + sf.userData.phase) % 1;
+          sf.position.set(activeTrain.steamX - p * 4.2, activeTrain.steamY + p * 3.4, -1.1 + Math.sin(p * 6) * 0.25);
+          const s = 0.45 + p * 1.15;
+          sf.scale.setScalar(s);
+          sf.visible = true;
+        });
+      }
 
       // Windmill, Boat, Clouds, Flying Birds, Pigeons
       for (let i = 0; i < windmillHubs.length; i++) windmillHubs[i].rotation.z = -elapsed * 0.72;
@@ -15615,21 +16409,78 @@
       boatMesh.position.y = 0.08 + Math.sin(elapsed * 2.2) * 0.06;
       boatMesh.rotation.z = Math.sin(elapsed * 1.9) * 0.05;
 
-      clouds.forEach((c) => {
-        c.x += c.spd * dt;
-        if (c.x > 160) c.x = -160;
-        c.mesh.position.set(c.x, c.y + Math.sin(elapsed * 0.35 + c.phase) * 0.25, c.z);
-      });
+      if (cloudInstMesh) {
+        _ambDummy.rotation.set(0, 0, 0);
+        for (let i = 0; i < clouds.length; i++) {
+          const c = clouds[i];
+          c.x += c.spd * dt;
+          if (c.x > 160) c.x = -160;
+          _ambDummy.position.set(c.x, c.y + Math.sin(elapsed * 0.35 + c.phase) * 0.25, c.z);
+          _ambDummy.scale.setScalar(c.sc);
+          _ambDummy.updateMatrix();
+          cloudInstMesh.setMatrixAt(i, _ambDummy.matrix);
+        }
+        cloudInstMesh.instanceMatrix.needsUpdate = true;
+      } else {
+        clouds.forEach((c) => {
+          c.x += c.spd * dt;
+          if (c.x > 160) c.x = -160;
+          c.mesh.position.set(c.x, c.y + Math.sin(elapsed * 0.35 + c.phase) * 0.25, c.z);
+        });
+      }
 
-      birds.forEach((b) => {
-        const a = elapsed * b.spd + b.phase;
-        const bx = Math.cos(a) * b.radX, bz = -16 + Math.sin(a) * b.radZ;
-        b.g.position.set(bx, b.y + Math.sin(a * 2) * 1.1, bz);
-        b.g.rotation.y = Math.atan2(-Math.sin(a) * b.radX, Math.cos(a) * b.radZ);
-        const glideCycle = Math.sin(elapsed * 0.9 + b.phase);
-        const flap = glideCycle > -0.35 ? Math.sin(elapsed * 8.5 + b.phase) * 0.56 : 0.14;
-        b.wL.rotation.z = flap; b.wR.rotation.z = -flap;
-      });
+      if (birdBodyInst && birdWingInst) {
+        for (let i = 0; i < birds.length; i++) {
+          const b = birds[i];
+          const a = elapsed * b.spd + b.phase;
+          const bx = Math.cos(a) * b.radX, bz = -16 + Math.sin(a) * b.radZ;
+          const yaw = Math.atan2(-Math.sin(a) * b.radX, Math.cos(a) * b.radZ);
+          _birdPos.set(bx, b.y + Math.sin(a * 2) * 1.1, bz);
+          _birdEuler.set(0, yaw, 0);
+          _birdQuat.setFromEuler(_birdEuler);
+          _birdScl.set(b.sc, b.sc, b.sc);
+          _birdParentM.compose(_birdPos, _birdQuat, _birdScl);
+
+          // Body (rotated -PI/2 around Y)
+          _birdPos.set(0, 0, 0);
+          _birdEuler.set(0, -Math.PI / 2, 0);
+          _birdQuat.setFromEuler(_birdEuler);
+          _birdScl.set(1, 1, 1);
+          _birdLocalM.compose(_birdPos, _birdQuat, _birdScl);
+          _birdFinalM.multiplyMatrices(_birdParentM, _birdLocalM);
+          birdBodyInst.setMatrixAt(i, _birdFinalM);
+
+          // Wings
+          const glideCycle = Math.sin(elapsed * 0.9 + b.phase);
+          const flap = glideCycle > -0.35 ? Math.sin(elapsed * 8.5 + b.phase) * 0.56 : 0.14;
+          _birdPos.set(0, 0.16, 0.06);
+          _birdEuler.set(Math.PI / 2, 0, flap);
+          _birdQuat.setFromEuler(_birdEuler);
+          _birdScl.set(-1, 1, 1);
+          _birdLocalM.compose(_birdPos, _birdQuat, _birdScl);
+          _birdFinalM.multiplyMatrices(_birdParentM, _birdLocalM);
+          birdWingInst.setMatrixAt(i * 2, _birdFinalM);
+
+          _birdEuler.set(Math.PI / 2, 0, -flap);
+          _birdQuat.setFromEuler(_birdEuler);
+          _birdScl.set(1, 1, 1);
+          _birdLocalM.compose(_birdPos, _birdQuat, _birdScl);
+          _birdFinalM.multiplyMatrices(_birdParentM, _birdLocalM);
+          birdWingInst.setMatrixAt(i * 2 + 1, _birdFinalM);
+        }
+        birdBodyInst.instanceMatrix.needsUpdate = true;
+        birdWingInst.instanceMatrix.needsUpdate = true;
+      } else {
+        birds.forEach((b) => {
+          const a = elapsed * b.spd + b.phase;
+          const bx = Math.cos(a) * b.radX, bz = -16 + Math.sin(a) * b.radZ;
+          b.g.position.set(bx, b.y + Math.sin(a * 2) * 1.1, bz);
+          b.g.rotation.y = Math.atan2(-Math.sin(a) * b.radX, Math.cos(a) * b.radZ);
+          const glideCycle = Math.sin(elapsed * 0.9 + b.phase);
+          const flap = glideCycle > -0.35 ? Math.sin(elapsed * 8.5 + b.phase) * 0.56 : 0.14;
+          b.wL.rotation.z = flap; b.wR.rotation.z = -flap;
+        });
+      }
 
       // Quirky Mountain Monsters Easter Egg peeking between mountains (paused during theaters or inside 3D Knowledge Districts)
       if (activeWorldView !== "plaza" || theaterEvent || godzillaEvent) {
@@ -15720,18 +16571,44 @@
         }
       }
 
-      pigeons.forEach((pg) => {
-        const t = elapsed * 0.9 + pg.phase;
-        pg.mesh.position.x = pg.cx + Math.cos(t) * 1.1;
-        pg.mesh.position.z = pg.cz + Math.sin(t * 0.8) * 0.8;
-        pg.mesh.position.y = Math.abs(Math.sin(elapsed * 7 + pg.phase)) * 0.14;
-      });
-      ducks.forEach((dk) => {
-        const t = elapsed * 0.45 + dk.phase;
-        dk.mesh.position.x = dk.cx + Math.sin(t) * 1.8;
-        dk.mesh.position.z = dk.cz + Math.cos(t * 0.7) * 0.45;
-        dk.mesh.position.y = 0.08 + Math.sin(elapsed * 2.2 + dk.phase) * 0.04;
-      });
+      if (pigeonInstMesh) {
+        _ambDummy.rotation.set(0, 0, 0);
+        _ambDummy.scale.setScalar(1.35);
+        for (let i = 0; i < pigeons.length; i++) {
+          const pg = pigeons[i];
+          const t = elapsed * 0.9 + pg.phase;
+          _ambDummy.position.set(pg.cx + Math.cos(t) * 1.1, Math.abs(Math.sin(elapsed * 7 + pg.phase)) * 0.14, pg.cz + Math.sin(t * 0.8) * 0.8);
+          _ambDummy.updateMatrix();
+          pigeonInstMesh.setMatrixAt(i, _ambDummy.matrix);
+        }
+        pigeonInstMesh.instanceMatrix.needsUpdate = true;
+      } else {
+        pigeons.forEach((pg) => {
+          const t = elapsed * 0.9 + pg.phase;
+          pg.mesh.position.x = pg.cx + Math.cos(t) * 1.1;
+          pg.mesh.position.z = pg.cz + Math.sin(t * 0.8) * 0.8;
+          pg.mesh.position.y = Math.abs(Math.sin(elapsed * 7 + pg.phase)) * 0.14;
+        });
+      }
+      if (duckInstMesh) {
+        _ambDummy.rotation.set(0, 0, 0);
+        _ambDummy.scale.setScalar(0.88);
+        for (let i = 0; i < ducks.length; i++) {
+          const dk = ducks[i];
+          const t = elapsed * 0.45 + dk.phase;
+          _ambDummy.position.set(dk.cx + Math.sin(t) * 1.8, 0.08 + Math.sin(elapsed * 2.2 + dk.phase) * 0.04, dk.cz + Math.cos(t * 0.7) * 0.45);
+          _ambDummy.updateMatrix();
+          duckInstMesh.setMatrixAt(i, _ambDummy.matrix);
+        }
+        duckInstMesh.instanceMatrix.needsUpdate = true;
+      } else {
+        ducks.forEach((dk) => {
+          const t = elapsed * 0.45 + dk.phase;
+          dk.mesh.position.x = dk.cx + Math.sin(t) * 1.8;
+          dk.mesh.position.z = dk.cz + Math.cos(t * 0.7) * 0.45;
+          dk.mesh.position.y = 0.08 + Math.sin(elapsed * 2.2 + dk.phase) * 0.04;
+        });
+      }
       if (!editMode && roamingAnimals.length > 0) {
         for (let i = 0; i < roamingAnimals.length; i++) {
           const a = roamingAnimals[i];
@@ -15802,14 +16679,27 @@
           }
         }
       }
-      fallingLeaves.forEach((lf) => {
-        const fall = (elapsed * lf.speed + lf.phase) % 10.5;
-        lf.mesh.position.y = 10.5 - fall;
-        lf.mesh.position.x = lf.baseX + Math.sin(elapsed * 1.3 + lf.phase) * 1.6;
-        lf.mesh.position.z = lf.baseZ + Math.cos(elapsed * 0.9 + lf.phase) * 1.0;
-        lf.mesh.rotation.z = elapsed * 1.8 + lf.phase;
-        lf.mesh.rotation.x = Math.sin(elapsed * 2.1 + lf.phase) * 0.6;
-      });
+      if (leafInstMesh) {
+        _ambDummy.scale.setScalar(1);
+        for (let i = 0; i < fallingLeaves.length; i++) {
+          const lf = fallingLeaves[i];
+          const fall = (elapsed * lf.speed + lf.phase) % 10.5;
+          _ambDummy.position.set(lf.baseX + Math.sin(elapsed * 1.3 + lf.phase) * 1.6, 10.5 - fall, lf.baseZ + Math.cos(elapsed * 0.9 + lf.phase) * 1.0);
+          _ambDummy.rotation.set(Math.sin(elapsed * 2.1 + lf.phase) * 0.6, 0, elapsed * 1.8 + lf.phase);
+          _ambDummy.updateMatrix();
+          leafInstMesh.setMatrixAt(i, _ambDummy.matrix);
+        }
+        leafInstMesh.instanceMatrix.needsUpdate = true;
+      } else {
+        fallingLeaves.forEach((lf) => {
+          const fall = (elapsed * lf.speed + lf.phase) % 10.5;
+          lf.mesh.position.y = 10.5 - fall;
+          lf.mesh.position.x = lf.baseX + Math.sin(elapsed * 1.3 + lf.phase) * 1.6;
+          lf.mesh.position.z = lf.baseZ + Math.cos(elapsed * 0.9 + lf.phase) * 1.0;
+          lf.mesh.rotation.z = elapsed * 1.8 + lf.phase;
+          lf.mesh.rotation.x = Math.sin(elapsed * 2.1 + lf.phase) * 0.6;
+        });
+      }
 
       if (rallyWaveTimer > 0) {
         rallyWaveTimer = Math.max(0, rallyWaveTimer - dt);
@@ -15822,10 +16712,16 @@
         rallyWave.material.opacity = 0;
         rallyWave.visible = false;
       }
+      } else if (mountainGag.active) {
+        mountainGag.active = false;
+        mGoofL.visible = false; mGoofR.visible = false; mBonk.visible = false;
+        hideMountainBubbles();
+      }
 
       // Residents AI: Emotes, Rally, Slacking, Multi-Job Work, Roaming!
       const activeFocus = pinnedIdx >= 0 ? pinnedIdx : hoveredIdx;
       for (let i = 0; i < dolls.length; i++) {
+        if (!inPlazaNow && i !== myIndex) continue;
         const d = dolls[i];
         if (d.meRing) {
           d.meRing.rotation.z = elapsed * 0.9;
@@ -16801,6 +17697,7 @@
 
       // Keep every character's cast shadow aligned with the real-time sun/moon angle regardless of facing, plus jump/lift scaling!
       for (let i = 0; i < dolls.length; i++) {
+        if (!inPlazaNow && i !== myIndex) continue;
         const d = dolls[i];
         if (d.shadowPivot && d.shadowMesh) {
           d.shadowPivot.rotation.y = curShadowYaw - d.root.rotation.y;
@@ -16814,9 +17711,9 @@
       updateCamera();
       shadowFrameCounter++;
       const pausedGame = isGameMode && typeof opts.isPaused === "function" && opts.isPaused();
-      const shadowStep = customShadowStep || (perfTier === "high" ? 30 : 90);
-      // In smooth mode, static shadows only rebuild when dirty (time-of-day / editor change); moving dolls already have live ground shadows!
-      if (renderer.shadowMap.enabled && (shadowForceDirty || (!isGameMode && shadowFrameCounter % 3 === 0) || (!autoSmoothMode && isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % shadowStep === 0))) {
+      const shadowStep = customShadowStep || (perfTier === "high" ? 60 : 120);
+      // Static shadows only rebuild when dirty (or periodically during active plaza movement; District buildings are static!)
+      if (renderer.shadowMap.enabled && (shadowForceDirty || (inPlazaNow && ((!isGameMode && shadowFrameCounter % 3 === 0) || (!autoSmoothMode && isGameMode && !pausedGame && gameMoveActive && shadowFrameCounter % shadowStep === 0))))) {
         renderer.shadowMap.needsUpdate = true;
         shadowForceDirty = false;
       }
@@ -16996,9 +17893,10 @@
           if (ufoBeam) {
             ufoBeam.material.opacity = 0.24 + Math.sin(elapsed * 4.2) * 0.10;
           }
-          // Hero stands proudly at center podium
+          // Hero stands proudly at center podium (zero per-frame Vector3 allocation!)
           const heroBaseScale = tv.dollSnapshots.get(ch)?.scale || ch.dollScale;
-          ch.root.position.lerp(new THREE.Vector3(cx, 0, cz), Math.min(1, dt * 2.8));
+          projVec.set(cx, 0, cz);
+          ch.root.position.lerp(projVec, Math.min(1, dt * 2.8));
           ch.root.rotation.y = 0;
           ch.root.scale.setScalar(heroBaseScale * (tv.phase === "act4" ? 1.12 : 1.38));
 
@@ -18606,8 +19504,9 @@
         district3d.dispose();
       }
       if (post) post.dispose();
+      disposePlazaWorldBatch();
       scene.traverse((obj) => {
-        if (obj.geometry) obj.geometry.dispose();
+        if (obj.geometry && !obj.geometry.userData?._sharedCardGeo && !obj.geometry.userData?._sharedGeo) obj.geometry.dispose();
         if (obj.material) {
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           mats.forEach((m) => m.dispose());
@@ -18920,6 +19819,7 @@
               fm.cropsGroup.add(tuft);
             }
           });
+          if (fm.cropsGroup.children.length > 1) batchStaticPlazaNode(fm.cropsGroup);
         }
         shadowForceDirty = true;
         wake();
@@ -19051,6 +19951,50 @@
       texs: renderer.info?.memory?.textures || 0,
       dpr: Number(renderer.getPixelRatio().toFixed(2)),
     });
+    const getSceneAudit = () => {
+      const byOwner = new Map();
+      let visDrawables = 0;
+      let visSlices = 0;
+      const rootNode = activeWorldView === "plaza" ? world : (district3d?.districtStage || scene);
+      const isVisTree = (o) => {
+        let p = o;
+        while (p) { if (!p.visible) return false; p = p.parent; }
+        return true;
+      };
+      rootNode.traverse((o) => {
+        if ((!o.isMesh && !o.isLineSegments && !o.isSprite) || !isVisTree(o)) return;
+        visDrawables++;
+        const slices = Array.isArray(o.material) ? Math.max(1, o.geometry?.groups?.length || o.material.length) : 1;
+        visSlices += slices;
+        let label = "";
+        let cur = o;
+        while (cur && cur !== rootNode) {
+          if (cur.userData?.propId) { label = "prop:" + cur.userData.propId; break; }
+          if (cur.userData?.districtCellKey) { label = "bld:" + (cur.userData.buildingId || cur.userData.districtCellKey); break; }
+          if (cur.userData?.dollIndex != null) { label = "dolls"; break; }
+          if (cur === stationShelter) { label = "station"; break; }
+          if (cur === trainGroup) { label = "train"; break; }
+          if (cur === valleyGrp) { label = "valleyGrp"; break; }
+          if (cur === plazaWorldBatchGrp) { label = "plazaWorldBatch"; break; }
+          if (cur.name && cur.name !== "staticMergedBatch") { label = cur.name; break; }
+          cur = cur.parent;
+        }
+        if (!label) {
+          const m = Array.isArray(o.material) ? o.material[0] : o.material;
+          label = `other:${o.type}:${m?.type || "?"}${m?.map ? ":tex" : ""}`;
+        }
+        byOwner.set(label, (byOwner.get(label) || 0) + slices);
+      });
+      const topOwners = [...byOwner.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15);
+      return {
+        view: activeWorldView,
+        plazaWorldBatchActive,
+        visDrawables,
+        visSlices,
+        topOwners,
+        stats: getRenderStats(),
+      };
+    };
     const getCurrentPerfConfig = () => ({
       dpr: (customPerfCfg && Number.isFinite(Number(customPerfCfg.dpr))) ? Number(customPerfCfg.dpr) : Number(renderer.getPixelRatio().toFixed(2)),
       shadows: (customPerfCfg && typeof customPerfCfg.shadows === "boolean") ? customPerfCfg.shadows : Boolean(renderer.shadowMap.enabled),
@@ -19429,7 +20373,7 @@
     _activeInstance = {
       dispose, wake, triggerSummonRally, dismissRally, triggerWardCuddle, dismissWardRally,
       focusOnDoll, focusDollByUid, summonAlienVisitor, triggerGodzilla, triggerTheater, triggerGrandFinale, applyTimeOfDay,
-      updateDollAppearance, getDollLiveStatus, myIndex, getPerfMode, getRenderFps, getRenderStats,
+      updateDollAppearance, getDollLiveStatus, myIndex, getPerfMode, getRenderFps, getRenderStats, getSceneAudit,
       getCurrentPerfConfig, applyCustomPerfConfig,
       // Typing Town Game Mode API
       setPlayerMoveInput, setPlayerMoveLock, setGameCameraFollow,

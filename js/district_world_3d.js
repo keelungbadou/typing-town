@@ -26,6 +26,423 @@
   const VALLEY_W = 300;
   const VALLEY_H = 230;
 
+  // === Unified Vertex-Color + Multi-Material Static Papercraft Batcher ===
+  // Collapses dozens of solid-color paperMaterial meshes into 1 vertex-color draw call,
+  // merges multi-material makeCard/crossCard groups by material, and safely disposes temporary VBOs.
+  const isVcSolidLambert = (mat) => Boolean(
+    mat &&
+    mat.isMeshLambertMaterial &&
+    !mat.map &&
+    !mat.emissiveMap &&
+    !mat.alphaMap &&
+    (!mat.emissive || mat.emissive.getHex() === 0) &&
+    !mat.transparent &&
+    (mat.opacity === undefined || mat.opacity >= 0.999) &&
+    !(mat.alphaTest > 0)
+  );
+
+  const isVcSolidBasic = (mat) => Boolean(
+    mat &&
+    mat.isMeshBasicMaterial &&
+    !mat.map &&
+    !mat.alphaMap &&
+    !mat.transparent &&
+    (mat.opacity === undefined || mat.opacity >= 0.999) &&
+    !(mat.alphaTest > 0)
+  );
+
+  const isVcTexturedLambert = (mat) => Boolean(
+    mat &&
+    mat.isMeshLambertMaterial &&
+    mat.map &&
+    mat.map.image &&
+    !mat.emissiveMap &&
+    !mat.alphaMap &&
+    !mat.userData?.setGlow &&
+    !mat.userData?._hasSnowMask &&
+    (!mat.emissive || mat.emissive.getHex() === 0)
+  );
+
+  const _canonTexByImg = new WeakMap();
+  const getCanonicalTexture = (THREE, tex, sharedTexSet) => {
+    if (!tex) return null;
+    const base = tex.userData?._canonicalTex || tex;
+    const img = base.image;
+    if (!img) return base;
+    const isIdentity = (base.rotation === 0 && base.offset.x === 0 && base.offset.y === 0 && base.repeat.x === 1 && base.repeat.y === 1);
+    const key = `${base.wrapS}|${base.wrapT}|${base.colorSpace}|${base.flipY ? 1 : 0}`;
+    let map = _canonTexByImg.get(img);
+    if (!map) { map = new Map(); _canonTexByImg.set(img, map); }
+    let ct = map.get(key);
+    if (!ct) {
+      if (isIdentity) {
+        ct = base;
+      } else {
+        ct = base.clone();
+        ct.repeat.set(1, 1);
+        ct.offset.set(0, 0);
+        ct.center.set(0, 0);
+        ct.rotation = 0;
+        ct.needsUpdate = true;
+      }
+      map.set(key, ct);
+      if (sharedTexSet) sharedTexSet.add(ct);
+    }
+    return ct;
+  };
+
+  const getSharedVcMatFactory = (THREE, P3, paper, sharedSet, sharedTexSet) => {
+    const cache = new Map();
+    const fn = (hasNormal, side, isBasic = false, texOpts = null) => {
+      if (texOpts && texOpts.map) {
+        const nm = texOpts.normalMap || null;
+        const ns = nm ? Math.round((texOpts.normalScale || 0.5) * 10) / 10 : 0;
+        const sd = side ?? THREE.FrontSide;
+        const tr = texOpts.transparent ? 1 : 0;
+        const op = Math.round((texOpts.opacity ?? 1) * 100);
+        const at = Math.round((texOpts.alphaTest ?? 0) * 100);
+        const nos = texOpts.noSnow ? 1 : 0;
+        const k = `T|${texOpts.map.uuid}|${nm?.uuid || ""}|${ns}|${sd}|${tr}|${op}|${at}|${nos}`;
+        let m = cache.get(k);
+        if (!m) {
+          if (P3?.paperMaterial && !tr) {
+            m = P3.paperMaterial({
+              color: "#ffffff",
+              map: texOpts.map,
+              normalMap: nm,
+              normalScale: ns || 0.5,
+              side: sd,
+              vertexColors: true,
+              alphaTest: texOpts.alphaTest || 0,
+              noSnow: Boolean(texOpts.noSnow),
+            });
+          } else {
+            m = new THREE.MeshLambertMaterial({
+              color: "#ffffff",
+              map: texOpts.map,
+              normalMap: nm,
+              side: sd,
+              vertexColors: true,
+              transparent: Boolean(tr),
+              opacity: texOpts.opacity ?? 1,
+              ...(texOpts.alphaTest > 0 ? { alphaTest: texOpts.alphaTest } : {}),
+            });
+            if (nm && m.normalScale) m.normalScale.set(ns || 0.5, ns || 0.5);
+          }
+          cache.set(k, m);
+          if (sharedSet) sharedSet.add(m);
+        }
+        return m;
+      }
+      const k = `${isBasic ? "B" : "L"}|${hasNormal ? 1 : 0}|${side ?? THREE.FrontSide}`;
+      let m = cache.get(k);
+      if (!m) {
+        if (isBasic) {
+          m = new THREE.MeshBasicMaterial({ color: "#ffffff", side: side ?? THREE.FrontSide, vertexColors: true });
+        } else {
+          m = (hasNormal && P3?.paperMaterial && paper?.normalMap)
+            ? P3.paperMaterial({ color: "#ffffff", normalMap: paper.normalMap, normalScale: 0.30, side: side ?? THREE.FrontSide, vertexColors: true })
+            : new THREE.MeshLambertMaterial({ color: "#ffffff", side: side ?? THREE.FrontSide, vertexColors: true });
+        }
+        cache.set(k, m);
+        if (sharedSet) sharedSet.add(m);
+      }
+      return m;
+    };
+    fn.sharedTexSet = sharedTexSet || null;
+    return fn;
+  };
+
+  function collectAndMergeStaticMeshes(THREE, root, {
+    skipNode = null,
+    getVcMat = null,
+    minBucketCount = 2,
+    includeHidden = false,
+    stripTinyShadows = true,
+  } = {}) {
+    if (!root) return { mergedGroup: null, sourceMeshes: [], sourceLines: [] };
+    root.updateMatrixWorld(true);
+    const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const relMat = new THREE.Matrix4();
+    const nMat = new THREE.Matrix3();
+    const vTmp = new THREE.Vector3();
+    const uvTmp = new THREE.Vector2();
+    const meshBuckets = new Map();
+    const lineBuckets = new Map();
+    const touchedMeshes = new Map(); // mesh -> total slices matched
+
+    const addSlice = (o, mat, start, count, vcKind, castShadow, receiveShadow) => {
+      const geo = o.geometry;
+      const hasUv = Boolean(geo.attributes?.uv && geo.attributes.uv.itemSize === 2);
+      const hasCol = Boolean(geo.attributes?.color && geo.attributes.color.itemSize === 3);
+      let bk, bucketMat, outUv, outCol, useVc = false, bakeUvMat = null;
+      if ((vcKind === "lambert" || vcKind === "basic") && getVcMat) {
+        const isBasic = vcKind === "basic";
+        const hasNormal = !isBasic && Boolean(mat.normalMap);
+        const side = mat.side ?? THREE.FrontSide;
+        bk = `VC|${isBasic ? "B" : "L"}|${hasNormal ? 1 : 0}|${side}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}`;
+        bucketMat = getVcMat(hasNormal, side, isBasic);
+        outUv = hasNormal;
+        outCol = true;
+        useVc = true;
+      } else if (vcKind === "texLambert" && getVcMat && hasUv) {
+        const tex = mat.map;
+        const canBakeUv = (
+          tex.wrapS === THREE.RepeatWrapping && tex.wrapT === THREE.RepeatWrapping
+        ) || Boolean(tex.userData?._srcCanvas) || (
+          Math.abs(tex.repeat.x) <= 1.001 && Math.abs(tex.repeat.y) <= 1.001 && tex.rotation === 0
+        );
+        if (canBakeUv) {
+          const canonTex = getCanonicalTexture(THREE, tex, getVcMat.sharedTexSet);
+          const nm = mat.normalMap || null;
+          const ns = nm && mat.normalScale ? mat.normalScale.x : 0.5;
+          const side = mat.side ?? THREE.FrontSide;
+          const tr = Boolean(mat.transparent);
+          const op = mat.opacity ?? 1;
+          const at = mat.alphaTest || 0;
+          const nos = Boolean(mat.userData?._noSnow);
+          bk = `VCT|${canonTex.uuid}|${nm?.uuid || ""}|${Math.round(ns * 10)}|${side}|${tr ? 1 : 0}|${Math.round(op * 100)}|${Math.round(at * 100)}|${nos ? 1 : 0}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}`;
+          bucketMat = getVcMat(Boolean(nm), side, false, {
+            map: canonTex, normalMap: nm, normalScale: ns, transparent: tr, opacity: op, alphaTest: at, noSnow: nos,
+          });
+          outUv = true;
+          outCol = true;
+          useVc = true;
+          const isIdent = (tex.rotation === 0 && tex.offset.x === 0 && tex.offset.y === 0 && tex.repeat.x === 1 && tex.repeat.y === 1);
+          if (!isIdent) {
+            tex.updateMatrix();
+            bakeUvMat = tex.matrix.clone();
+          }
+        } else {
+          bk = `M|${mat.uuid}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
+          bucketMat = mat;
+          outUv = hasUv;
+          outCol = hasCol;
+        }
+      } else {
+        bk = `M|${mat.uuid}|${castShadow ? 1 : 0}|${receiveShadow ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
+        bucketMat = mat;
+        outUv = hasUv;
+        outCol = hasCol;
+      }
+      let arr = meshBuckets.get(bk);
+      if (!arr) {
+        arr = { mat: bucketMat, useVc, castShadow, receiveShadow, hasUv: outUv, hasCol: outCol, items: [] };
+        meshBuckets.set(bk, arr);
+      }
+      arr.items.push({ mesh: o, mat, start, count, bakeUvMat });
+    };
+
+    root.traverse((o) => {
+      if (o === root) return;
+      if (!includeHidden && !o.visible) return;
+      if (skipNode && skipNode(o)) return;
+      if (o.userData?.isWorldBatch || o.userData?.isAnimatedNode || o.userData?.isSpinningHub) return;
+      if (o.isInstancedMesh) return;
+      // Check hidden ancestor when !includeHidden
+      if (!includeHidden) {
+        let anc = o.parent;
+        while (anc && anc !== root) {
+          if (!anc.visible) return;
+          anc = anc.parent;
+        }
+      }
+      if (o.isMesh && o.geometry && o.material) {
+        const geo = o.geometry;
+        const pos = geo.attributes?.position;
+        const norm = geo.attributes?.normal;
+        if (!pos || !norm || pos.itemSize !== 3 || norm.itemSize !== 3) return;
+        relMat.multiplyMatrices(invRoot, o.matrixWorld);
+        if (relMat.determinant() < 0) return;
+        let castShadow = Boolean(o.castShadow);
+        if (castShadow && stripTinyShadows) {
+          if (!geo.boundingSphere) geo.computeBoundingSphere();
+          const sx = Math.hypot(relMat.elements[0], relMat.elements[1], relMat.elements[2]);
+          const sy = Math.hypot(relMat.elements[4], relMat.elements[5], relMat.elements[6]);
+          const sz = Math.hypot(relMat.elements[8], relMat.elements[9], relMat.elements[10]);
+          const worldR = (geo.boundingSphere?.radius || 0) * Math.max(sx, sy, sz);
+          if (worldR > 0 && worldR < 0.22) castShadow = false;
+        }
+        const receiveShadow = Boolean(o.receiveShadow);
+        const totalDraw = geo.index ? geo.index.count : pos.count;
+        if (totalDraw <= 0) return;
+
+        const vcKindOf = (mat) => (
+          isVcSolidLambert(mat) ? "lambert"
+            : (isVcSolidBasic(mat) ? "basic"
+              : (isVcTexturedLambert(mat) ? "texLambert" : null))
+        );
+        if (!Array.isArray(o.material)) {
+          const mat = o.material;
+          addSlice(o, mat, 0, totalDraw, vcKindOf(mat), castShadow, receiveShadow);
+          touchedMeshes.set(o, 1);
+        } else if (Array.isArray(geo.groups) && geo.groups.length > 0) {
+          let validGroups = 0;
+          for (let gi = 0; gi < geo.groups.length; gi++) {
+            const grp = geo.groups[gi];
+            const mat = o.material[grp.materialIndex];
+            if (!mat || grp.count <= 0) continue;
+            validGroups++;
+          }
+          if (validGroups === geo.groups.length) {
+            for (let gi = 0; gi < geo.groups.length; gi++) {
+              const grp = geo.groups[gi];
+              const mat = o.material[grp.materialIndex];
+              addSlice(o, mat, grp.start, grp.count, vcKindOf(mat), castShadow, receiveShadow);
+            }
+            touchedMeshes.set(o, validGroups);
+          }
+        }
+      } else if (o.isLineSegments && o.geometry && o.material && !Array.isArray(o.material)) {
+        const pos = o.geometry.attributes?.position;
+        if (!pos || pos.itemSize !== 3) return;
+        const lm = o.material;
+        const lk = lm.color ? `L|${lm.color.getHexString()}|${Math.round((lm.opacity ?? 1) * 100)}|${lm.transparent ? 1 : 0}` : lm.uuid;
+        let arr = lineBuckets.get(lk);
+        if (!arr) { arr = { mat: lm, items: [] }; lineBuckets.set(lk, arr); }
+        arr.items.push(o);
+      }
+    });
+
+    // Only keep buckets that pass minBucketCount (or VC buckets that collapse colors, or singletons when minBucketCount === 1)
+    const mergedSliceCountByMesh = new Map();
+    const activeMeshBuckets = [];
+    for (const bucket of meshBuckets.values()) {
+      if (bucket.items.length < minBucketCount) continue;
+      // For multi-material meshes, ensure ALL slices of a mesh are in active buckets so we never drop half a card!
+      activeMeshBuckets.push(bucket);
+      for (const it of bucket.items) {
+        mergedSliceCountByMesh.set(it.mesh, (mergedSliceCountByMesh.get(it.mesh) || 0) + 1);
+      }
+    }
+    const fullyMergedMeshes = new Set();
+    for (const [m, expected] of touchedMeshes.entries()) {
+      if (mergedSliceCountByMesh.get(m) === expected) fullyMergedMeshes.add(m);
+    }
+
+    const mergedGroup = new THREE.Group();
+    mergedGroup.name = "staticMergedBatch";
+    mergedGroup.userData.isMergedBatch = true;
+    const sourceMeshes = [];
+    const sourceLines = [];
+    const addedSrcSet = new Set();
+
+    for (const bucket of activeMeshBuckets) {
+      const items = bucket.items.filter((it) => fullyMergedMeshes.has(it.mesh));
+      if (items.length < minBucketCount) continue;
+      let totalVerts = 0;
+      for (let i = 0; i < items.length; i++) totalVerts += items[i].count;
+      if (totalVerts <= 0) continue;
+
+      const posArr = new Float32Array(totalVerts * 3);
+      const normArr = new Float32Array(totalVerts * 3);
+      const uvArr = bucket.hasUv ? new Float32Array(totalVerts * 2) : null;
+      const colArr = bucket.hasCol ? new Float32Array(totalVerts * 3) : null;
+      let vi = 0;
+
+      for (let bi = 0; bi < items.length; bi++) {
+        const it = items[bi];
+        const m = it.mesh;
+        const geo = m.geometry;
+        relMat.multiplyMatrices(invRoot, m.matrixWorld);
+        nMat.getNormalMatrix(relMat);
+        const pAttr = geo.attributes.position;
+        const nAttr = geo.attributes.normal;
+        const uAttr = uvArr ? geo.attributes.uv : null;
+        const cAttr = geo.attributes.color || null;
+        const idxAttr = geo.index;
+        const mr = bucket.useVc && it.mat?.color ? it.mat.color.r : 1;
+        const mg = bucket.useVc && it.mat?.color ? it.mat.color.g : 1;
+        const mb = bucket.useVc && it.mat?.color ? it.mat.color.b : 1;
+        const end = it.start + it.count;
+
+        const bakeUv = it.bakeUvMat || null;
+        for (let k = it.start; k < end; k++) {
+          const srcIdx = idxAttr ? idxAttr.getX(k) : k;
+          const o3 = vi * 3;
+          vTmp.fromBufferAttribute(pAttr, srcIdx).applyMatrix4(relMat);
+          posArr[o3] = vTmp.x; posArr[o3 + 1] = vTmp.y; posArr[o3 + 2] = vTmp.z;
+          vTmp.fromBufferAttribute(nAttr, srcIdx).applyMatrix3(nMat).normalize();
+          normArr[o3] = vTmp.x; normArr[o3 + 1] = vTmp.y; normArr[o3 + 2] = vTmp.z;
+          if (uvArr) {
+            const o2 = vi * 2;
+            if (uAttr) {
+              if (bakeUv) {
+                uvTmp.set(uAttr.getX(srcIdx), uAttr.getY(srcIdx)).applyMatrix3(bakeUv);
+                uvArr[o2] = uvTmp.x; uvArr[o2 + 1] = uvTmp.y;
+              } else {
+                uvArr[o2] = uAttr.getX(srcIdx); uvArr[o2 + 1] = uAttr.getY(srcIdx);
+              }
+            } else { uvArr[o2] = 0; uvArr[o2 + 1] = 0; }
+          }
+          if (colArr) {
+            if (cAttr) {
+              colArr[o3] = cAttr.getX(srcIdx) * mr;
+              colArr[o3 + 1] = cAttr.getY(srcIdx) * mg;
+              colArr[o3 + 2] = cAttr.getZ(srcIdx) * mb;
+            } else {
+              colArr[o3] = mr; colArr[o3 + 1] = mg; colArr[o3 + 2] = mb;
+            }
+          }
+          vi++;
+        }
+        if (!addedSrcSet.has(m)) { addedSrcSet.add(m); sourceMeshes.push(m); }
+      }
+
+      const mGeo = new THREE.BufferGeometry();
+      mGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+      mGeo.setAttribute("normal", new THREE.BufferAttribute(normArr, 3));
+      if (uvArr) mGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+      if (colArr) mGeo.setAttribute("color", new THREE.BufferAttribute(colArr, 3));
+      const merged = new THREE.Mesh(mGeo, bucket.mat);
+      merged.castShadow = bucket.castShadow;
+      merged.receiveShadow = bucket.receiveShadow;
+      merged.userData.isMergedBatch = true;
+      merged.matrixAutoUpdate = false;
+      merged.updateMatrix();
+      mergedGroup.add(merged);
+    }
+
+    for (const bucket of lineBuckets.values()) {
+      if (bucket.items.length < minBucketCount) continue;
+      let totalVerts = 0;
+      for (let i = 0; i < bucket.items.length; i++) {
+        const g = bucket.items[i].geometry;
+        totalVerts += g.index ? g.index.count : g.attributes.position.count;
+      }
+      if (totalVerts <= 0) continue;
+      const posArr = new Float32Array(totalVerts * 3);
+      let vi = 0;
+      for (let bi = 0; bi < bucket.items.length; bi++) {
+        const ls = bucket.items[bi];
+        const geo = ls.geometry;
+        relMat.multiplyMatrices(invRoot, ls.matrixWorld);
+        const pAttr = geo.attributes.position;
+        const idxAttr = geo.index;
+        const cnt = idxAttr ? idxAttr.count : pAttr.count;
+        for (let k = 0; k < cnt; k++) {
+          const srcIdx = idxAttr ? idxAttr.getX(k) : k;
+          const o3 = vi * 3;
+          vTmp.fromBufferAttribute(pAttr, srcIdx).applyMatrix4(relMat);
+          posArr[o3] = vTmp.x; posArr[o3 + 1] = vTmp.y; posArr[o3 + 2] = vTmp.z;
+          vi++;
+        }
+        sourceLines.push(ls);
+      }
+      const lGeo = new THREE.BufferGeometry();
+      lGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+      const mLine = new THREE.LineSegments(lGeo, bucket.mat);
+      mLine.userData.isMergedBatch = true;
+      mLine.matrixAutoUpdate = false;
+      mLine.updateMatrix();
+      mergedGroup.add(mLine);
+    }
+
+    mergedGroup.matrixAutoUpdate = false;
+    mergedGroup.updateMatrix();
+    return { mergedGroup, sourceMeshes, sourceLines };
+  }
+
   const DISTRICT_THEMES = {
     science_ecosystem_v1: {
       skyHex: "#d3e8df",
@@ -1161,6 +1578,19 @@
     const group = new THREE.Group();
     group.name = `scenery_${districtId}`;
     const animated = []; // { obj, id, kind, baseY, baseX, baseZ, yaw, phase }
+    const scCloudInstData = [];
+    let scCloudInst = null;
+    const scBirdInstData = [];
+    let scBirdBodyInst = null;
+    let scBirdWingInst = null;
+    const _scDummy = new THREE.Object3D();
+    const _scParentM = new THREE.Matrix4();
+    const _scLocalM = new THREE.Matrix4();
+    const _scFinalM = new THREE.Matrix4();
+    const _scQuat = new THREE.Quaternion();
+    const _scEuler = new THREE.Euler();
+    const _scPos = new THREE.Vector3();
+    const _scScl = new THREE.Vector3();
     const items = new Map(); // scId -> { id, obj, defX, defZ, defYaw, defSc, defY, animKind, isUserAdded, type, kind }
     const pickables = []; // meshes stamped with userData.sceneryId
     let scSeq = 0;
@@ -1239,34 +1669,74 @@
           [68, 35, -88, 1.9, 0.54],
           [108, 29, -84, 1.75, 0.62],
         ];
-        cloudDefs.forEach(([cx, cy, cz, sc, spd], ci) => {
-          const cm = plazaKit.makeCloud();
-          if (!cm) return;
-          cm.position.set(cx, cy, cz);
-          cm.scale.setScalar(sc);
-          cm.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-          group.add(cm);
-          animated.push({ obj: cm, kind: "cloud", baseX: cx, baseY: cy, baseZ: cz, spd, phase: ci * 1.45 });
-        });
+        const protoC = plazaKit.makeCloud();
+        if (protoC && THREE.InstancedMesh && protoC.isMesh && !Array.isArray(protoC.material)) {
+          scCloudInst = new THREE.InstancedMesh(protoC.geometry, protoC.material, cloudDefs.length);
+          scCloudInst.castShadow = false; scCloudInst.frustumCulled = false;
+          scCloudInst.userData.isAnimatedNode = true;
+          group.add(scCloudInst);
+          cloudDefs.forEach(([cx, cy, cz, sc, spd], ci) => {
+            scCloudInstData.push({ baseX: cx, baseY: cy, baseZ: cz, sc, spd, phase: ci * 1.45 });
+            _scDummy.position.set(cx, cy, cz);
+            _scDummy.rotation.set(0, 0, 0);
+            _scDummy.scale.setScalar(sc);
+            _scDummy.updateMatrix();
+            scCloudInst.setMatrixAt(ci, _scDummy.matrix);
+          });
+          scCloudInst.instanceMatrix.needsUpdate = true;
+        } else {
+          cloudDefs.forEach(([cx, cy, cz, sc, spd], ci) => {
+            const cm = ci === 0 ? protoC : plazaKit.makeCloud();
+            if (!cm) return;
+            cm.position.set(cx, cy, cz);
+            cm.scale.setScalar(sc);
+            cm.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+            group.add(cm);
+            animated.push({ obj: cm, kind: "cloud", baseX: cx, baseY: cy, baseZ: cz, spd, phase: ci * 1.45 });
+          });
+        }
       }
 
       if (plazaKit?.makeBird) {
-        for (let bi = 0; bi < 4; bi++) {
-          const bg = plazaKit.makeBird();
-          if (!bg) continue;
-          bg.scale.setScalar(1.15 + (bi % 2) * 0.22);
-          group.add(bg);
-          animated.push({
-            obj: bg,
-            kind: "bird",
-            wL: bg.userData?.wL || null,
-            wR: bg.userData?.wR || null,
-            radX: 38 + bi * 11,
-            radZ: 18 + bi * 5,
-            baseY: 20 + (bi % 3) * 3.5,
-            spd: 0.22 + bi * 0.04,
-            phase: bi * 1.6,
-          });
+        const protoBg = plazaKit.makeBird();
+        const bBody = protoBg?.children?.[0];
+        const bWing = protoBg?.userData?.wR;
+        if (THREE.InstancedMesh && bBody?.isMesh && bWing?.isMesh && !Array.isArray(bBody.material) && !Array.isArray(bWing.material)) {
+          scBirdBodyInst = new THREE.InstancedMesh(bBody.geometry, bBody.material, 4);
+          scBirdBodyInst.castShadow = false; scBirdBodyInst.frustumCulled = false;
+          scBirdBodyInst.userData.isAnimatedNode = true;
+          scBirdWingInst = new THREE.InstancedMesh(bWing.geometry, bWing.material, 8);
+          scBirdWingInst.castShadow = false; scBirdWingInst.frustumCulled = false;
+          scBirdWingInst.userData.isAnimatedNode = true;
+          group.add(scBirdBodyInst, scBirdWingInst);
+          for (let bi = 0; bi < 4; bi++) {
+            scBirdInstData.push({
+              sc: 1.15 + (bi % 2) * 0.22,
+              radX: 38 + bi * 11,
+              radZ: 18 + bi * 5,
+              baseY: 20 + (bi % 3) * 3.5,
+              spd: 0.22 + bi * 0.04,
+              phase: bi * 1.6,
+            });
+          }
+        } else {
+          for (let bi = 0; bi < 4; bi++) {
+            const bg = bi === 0 ? protoBg : plazaKit.makeBird();
+            if (!bg) continue;
+            bg.scale.setScalar(1.15 + (bi % 2) * 0.22);
+            group.add(bg);
+            animated.push({
+              obj: bg,
+              kind: "bird",
+              wL: bg.userData?.wL || null,
+              wR: bg.userData?.wR || null,
+              radX: 38 + bi * 11,
+              radZ: 18 + bi * 5,
+              baseY: 20 + (bi % 3) * 3.5,
+              spd: 0.22 + bi * 0.04,
+              phase: bi * 1.6,
+            });
+          }
         }
       }
     }
@@ -1283,18 +1753,18 @@
         place(plazaKit.makeProp("stall", 961), -52.5, -24.5, 1.0, 0.25, "", 0, { type: "stall", kind: "prop" });
         place(plazaKit.makeProp("stall", 962), 52.5, -24.5, 1.0, -0.25, "", 0, { type: "stall", kind: "prop" });
         [[-63, -1.5], [63.5, -1.8], [-53, -29.5], [53, -29.5], [-3.8, -42.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("crate", 930 + i * 2), x, z, 1.08, i % 2 ? -0.3 : 0.25, "", 0, { type: "crate", kind: "prop" });
+          place(plazaKit.makeProp("crate", 930), x, z, 1.08, i % 2 ? -0.3 : 0.25, "", 0, { type: "crate", kind: "prop" });
         });
         [[-48.5, -31.5], [48.5, -31.5], [-48.5, 32.5], [48.5, 32.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("lamp", 851 + i * 3), x, z, 1.0, 0.2, "", 0, { type: "lamp", kind: "prop" });
+          place(plazaKit.makeProp("lamp", 851), x, z, 1.0, 0.2, "", 0, { type: "lamp", kind: "prop" });
         });
         [[-65, -3.5], [65, -3.5], [-5.2, -39]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("hangLantern", 875 + i * 2), x, z, 1.0, i === 0 ? 0.2 : -0.2, "", 0, { type: "hangLantern", kind: "prop" });
+          place(plazaKit.makeProp("hangLantern", 875), x, z, 1.0, i === 0 ? 0.2 : -0.2, "", 0, { type: "hangLantern", kind: "prop" });
         });
         place(plazaKit.makeProp("bench"), -24.0, 35.0, 1.0, 0.12, "", 0, { type: "bench", kind: "prop" });
         place(plazaKit.makeProp("bench"), 24.0, 35.0, 1.0, -0.12, "", 0, { type: "bench", kind: "prop" });
         [[-52.0, 27.5], [52.0, 27.5], [-52.5, -14.5], [52.5, -14.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("planter", 938 + i), x, z, 1.0, i % 2 ? -0.2 : 0.2, "", 0, { type: "planter", kind: "prop" });
+          place(plazaKit.makeProp("planter", 938), x, z, 1.0, i % 2 ? -0.2 : 0.2, "", 0, { type: "planter", kind: "prop" });
         });
         [
           ["pine", -54.5, -28.5, 1.24], ["sakura", 54.5, -27.8, 1.22],
@@ -1318,14 +1788,14 @@
           ["pine", 80, -45, 1.62], ["ginkgo", -44, -48, 1.5], ["matcha", 44, -48, 1.5],
         ].forEach(([k, x, z, sc], i) => place(plazaKit.makeTree(k, 780 + i), x, z, sc, i % 2 ? -0.22 : 0.22, "", 0, { type: k, kind: "tree" }));
         [[-48.5, -31.8], [48.5, -31.8], [-48.5, 32.8], [48.5, 32.8]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("lamp", 856 + i * 3), x, z, 1.0, 0.2, "", 0, { type: "lamp", kind: "prop" });
+          place(plazaKit.makeProp("lamp", 856), x, z, 1.0, 0.2, "", 0, { type: "lamp", kind: "prop" });
         });
         place(plazaKit.makeProp("bench"), -24.0, 36.2, 1.0, 0.1, "", 0, { type: "bench", kind: "prop" });
         place(plazaKit.makeProp("bench"), 24.0, 36.2, 1.0, -0.1, "", 0, { type: "bench", kind: "prop" });
         place(plazaKit.makeProp("table"), -55.0, 14.5, 1.0, 0.15, "", 0, { type: "table", kind: "prop" });
         place(plazaKit.makeProp("table"), 55.0, 14.5, 1.0, -0.15, "", 0, { type: "table", kind: "prop" });
         [[-34, 35.8], [34, 35.8], [-53.5, -16.5], [53.5, -16.5]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("planter", 942 + i), x, z, 1.0, i % 2 ? -0.2 : 0.2, "", 0, { type: "planter", kind: "prop" });
+          place(plazaKit.makeProp("planter", 942), x, z, 1.0, i % 2 ? -0.2 : 0.2, "", 0, { type: "planter", kind: "prop" });
         });
         [[-60, -16, "bushA"], [60, -16, "bushB"], [-62, 14, "flowerA"], [62, 14, "flowerB"]].forEach(([x, z, k], i) => {
           place(plazaKit.makeProp(k), x, z, 1.0, i % 2 ? -0.16 : 0.16, "", 0, { type: k, kind: "prop" });
@@ -1368,7 +1838,7 @@
         place(plazaKit.makeProp("bench"), -24.0, 35.0, 1.04, 0.12, "", 0, { type: "bench", kind: "prop" });
         place(plazaKit.makeProp("bench"), 24.0, 35.0, 1.04, -0.12, "", 0, { type: "bench", kind: "prop" });
         [[-48.5, -31.5], [48.5, -31.5], [-48.5, 32.8], [48.5, 32.8]].forEach(([x, z], i) => {
-          place(plazaKit.makeProp("hangLantern", 875 + i * 2), x, z, 1.04, i % 2 ? -0.22 : 0.22, "", 0, { type: "hangLantern", kind: "prop" });
+          place(plazaKit.makeProp("hangLantern", 875), x, z, 1.04, i % 2 ? -0.22 : 0.22, "", 0, { type: "hangLantern", kind: "prop" });
         });
         place(plazaKit.makeProp("deer"), -59.5, 12.2, 1.04, 0.25, "", 0, { type: "deer", kind: "prop" });
         place(plazaKit.makeProp("sheep"), 59.2, 11.8, 1.04, -0.2, "", 0, { type: "sheep", kind: "prop" });
@@ -1523,7 +1993,65 @@
       }
     }
 
+    let sceneryBatchGrp = null;
+    let sceneryBatchHidden = [];
+    let sceneryBatchBypass = false;
+    const sceneryVcMat = getSharedVcMatFactory(THREE, plazaKit?.P3, plazaKit?.paper || null, plazaKit?.sharedMats, plazaKit?.sharedTexs);
+
+    const disposeSceneryBatch = () => {
+      if (sceneryBatchHidden.length > 0) {
+        for (let i = 0; i < sceneryBatchHidden.length; i++) sceneryBatchHidden[i].visible = true;
+        sceneryBatchHidden = [];
+      }
+      if (sceneryBatchGrp) {
+        group.remove(sceneryBatchGrp);
+        sceneryBatchGrp.traverse((o) => { if (o.geometry?.dispose) { try { o.geometry.dispose(); } catch {} } });
+        sceneryBatchGrp = null;
+      }
+    };
+
+    const rebuildSceneryBatch = () => {
+      disposeSceneryBatch();
+      if (sceneryBatchBypass) return;
+      const animSet = new Set(animated.map((a) => a.obj).filter(Boolean));
+      const skipFn = (node) => {
+        let p = node;
+        while (p && p !== group) {
+          if (animSet.has(p) || p.userData?.isAnimatedNode || p.userData?.isSpinningHub) return true;
+          p = p.parent;
+        }
+        return false;
+      };
+      const res = collectAndMergeStaticMeshes(THREE, group, {
+        skipNode: skipFn,
+        getVcMat: sceneryVcMat,
+        minBucketCount: 1,
+        includeHidden: false,
+        stripTinyShadows: true,
+      });
+      if (res.mergedGroup && res.mergedGroup.children.length > 0) {
+        sceneryBatchGrp = res.mergedGroup;
+        sceneryBatchGrp.userData.isWorldBatch = true;
+        sceneryBatchGrp.traverse((o) => { o.userData.isWorldBatch = true; });
+        sceneryBatchHidden = [...res.sourceMeshes, ...res.sourceLines];
+        for (let i = 0; i < sceneryBatchHidden.length; i++) sceneryBatchHidden[i].visible = false;
+        group.add(sceneryBatchGrp);
+      }
+    };
+
+    const setBatchBypass = (bypass) => {
+      const next = Boolean(bypass);
+      if (sceneryBatchBypass === next) return;
+      sceneryBatchBypass = next;
+      if (next) {
+        disposeSceneryBatch();
+      } else {
+        rebuildSceneryBatch();
+      }
+    };
+
     const rebuildPickables = () => {
+      disposeSceneryBatch();
       pickables.length = 0;
       for (const rec of items.values()) {
         if (!rec.obj.visible) continue;
@@ -1534,6 +2062,7 @@
           }
         });
       }
+      if (!sceneryBatchBypass) rebuildSceneryBatch();
     };
 
     const removeAddedItems = ({ includePersonal = false } = {}) => {
@@ -1621,6 +2150,59 @@
     };
 
     const update = (elapsed) => {
+      if (scCloudInst && scCloudInstData.length > 0) {
+        const span = 260;
+        _scDummy.rotation.set(0, 0, 0);
+        for (let i = 0; i < scCloudInstData.length; i++) {
+          const c = scCloudInstData[i];
+          const nx = ((c.baseX + elapsed * c.spd + span / 2) % span) - span / 2;
+          _scDummy.position.set(nx, c.baseY + Math.sin(elapsed * 0.55 + c.phase) * 0.7, c.baseZ);
+          _scDummy.scale.setScalar(c.sc);
+          _scDummy.updateMatrix();
+          scCloudInst.setMatrixAt(i, _scDummy.matrix);
+        }
+        scCloudInst.instanceMatrix.needsUpdate = true;
+      }
+      if (scBirdBodyInst && scBirdWingInst && scBirdInstData.length > 0) {
+        for (let i = 0; i < scBirdInstData.length; i++) {
+          const b = scBirdInstData[i];
+          const ang = elapsed * b.spd + b.phase;
+          const bx = Math.cos(ang) * b.radX;
+          const bz = Math.sin(ang) * b.radZ - 26;
+          const yaw = Math.atan2(-Math.sin(ang) * b.radX, Math.cos(ang) * b.radZ);
+          _scPos.set(bx, b.baseY + Math.sin(elapsed * 1.8 + b.phase) * 0.85, bz);
+          _scEuler.set(0, yaw, 0);
+          _scQuat.setFromEuler(_scEuler);
+          _scScl.set(b.sc, b.sc, b.sc);
+          _scParentM.compose(_scPos, _scQuat, _scScl);
+
+          _scPos.set(0, 0, 0);
+          _scEuler.set(0, -Math.PI / 2, 0);
+          _scQuat.setFromEuler(_scEuler);
+          _scScl.set(1, 1, 1);
+          _scLocalM.compose(_scPos, _scQuat, _scScl);
+          _scFinalM.multiplyMatrices(_scParentM, _scLocalM);
+          scBirdBodyInst.setMatrixAt(i, _scFinalM);
+
+          const flap = Math.sin(elapsed * 7.2 + b.phase) * 0.42;
+          _scPos.set(0, 0.16, 0.06);
+          _scEuler.set(Math.PI / 2, 0, flap);
+          _scQuat.setFromEuler(_scEuler);
+          _scScl.set(-1, 1, 1);
+          _scLocalM.compose(_scPos, _scQuat, _scScl);
+          _scFinalM.multiplyMatrices(_scParentM, _scLocalM);
+          scBirdWingInst.setMatrixAt(i * 2, _scFinalM);
+
+          _scEuler.set(Math.PI / 2, 0, -flap);
+          _scQuat.setFromEuler(_scEuler);
+          _scScl.set(1, 1, 1);
+          _scLocalM.compose(_scPos, _scQuat, _scScl);
+          _scFinalM.multiplyMatrices(_scParentM, _scLocalM);
+          scBirdWingInst.setMatrixAt(i * 2 + 1, _scFinalM);
+        }
+        scBirdBodyInst.instanceMatrix.needsUpdate = true;
+        scBirdWingInst.instanceMatrix.needsUpdate = true;
+      }
       for (const a of animated) {
         if (!a.obj.visible) continue;
         if (a.kind === "boat") {
@@ -1653,6 +2235,7 @@
     };
 
     const dispose = () => {
+      disposeSceneryBatch();
       plazaKit?.unregisterSubtree?.(group);
       const shared = plazaKit?.sharedMats;
       const sharedTexs = plazaKit?.sharedTexs;
@@ -1660,7 +2243,7 @@
       const disposedGeos = new Set();
       const disposedMats = new Set();
       group.traverse((o) => {
-        if (o.geometry && o.geometry.dispose && !disposedGeos.has(o.geometry)) {
+        if (o.geometry && o.geometry.dispose && !o.geometry.userData?._sharedCardGeo && !o.geometry.userData?._sharedGeo && !disposedGeos.has(o.geometry)) {
           disposedGeos.add(o.geometry);
           try { o.geometry.dispose(); } catch {}
         }
@@ -1678,7 +2261,10 @@
       });
     };
 
-    return { group, items, pickables, animated, place, spawnSceneryAsset, rebuildPickables, applyEdits, applyPersonalItems, update, dispose };
+    // Build initial static scenery batch so background mountains/trees/props render in ~8 draw calls!
+    rebuildPickables();
+
+    return { group, items, pickables, animated, place, spawnSceneryAsset, rebuildPickables, applyEdits, applyPersonalItems, setBatchBypass, update, dispose };
   }
 
   // =========================================================================
@@ -2098,6 +2684,7 @@
         if (savedPers) sc.applyPersonalItems(savedPers);
       }
       activeScenery = sceneryCache.get(districtId) || null;
+      activeScenery?.setBatchBypass?.(isEditMode);
     };
 
     // 精巧圓形 ⚠️ 停擺警示針（不遮蓋建築本體！）
@@ -2372,6 +2959,8 @@
     const prevBuildSigMap = new Map(); // `${districtId}:${key}` -> `${buildingId}:${lv}`
     const initializedDistricts = new Set(); // districtId that already rendered once
     let spinnerRefs = []; // { obj, axis, speed }
+    let spinnerInsts = []; // { inst, items: [{ mesh, sp }], invRoot }
+    const _spTmpMat = new THREE.Matrix4();
     let fogClusterRefs = []; // { obj, baseY, phase }
     let warnPinRefs = []; // { mesh, baseY, phase }
     let spawnAnimRefs = []; // { obj, t }
@@ -2423,152 +3012,44 @@
       "bld_math_clock", "bld_math_forge", "bld_math_lib", "bld_math_bank",
     ]);
 
+    const districtVcMat = getSharedVcMatFactory(THREE, plazaKit?.P3, paper, districtSharedMats, plazaKit?.sharedTexs);
+
     const batchStaticBuildingMeshes = (content, skipSet) => {
       if (!content) return;
-      content.updateMatrixWorld(true);
-      const invContent = new THREE.Matrix4().copy(content.matrixWorld).invert();
-      const relMat = new THREE.Matrix4();
-      const nMat = new THREE.Matrix3();
-      const vTmp = new THREE.Vector3();
-      const meshBuckets = new Map();
-      const lineBuckets = new Map();
-      const skipNode = (node) => {
+      const tierGeos = tierPresenceCache.geos ? new Set(Object.values(tierPresenceCache.geos)) : null;
+      const skipFn = (node) => {
         let p = node;
         while (p && p !== content) {
-          if (skipSet && skipSet.has(p)) return true;
+          if ((skipSet && skipSet.has(p)) || p.userData?.isAnimatedNode || p.userData?.isSpinningHub) return true;
           p = p.parent;
         }
         return false;
       };
-      content.traverse((o) => {
-        if (o === content || skipNode(o)) return;
-        if (o.userData?.isDistrictCanvasSign || o.userData?.isSharedSign || o.userData?.isMergedBatch) return;
-        if (o.isInstancedMesh) return;
-        if (o.isMesh && o.geometry && o.material && !Array.isArray(o.material)) {
-          const geo = o.geometry;
-          const pos = geo.attributes?.position;
-          const norm = geo.attributes?.normal;
-          if (!pos || !norm || pos.itemSize !== 3 || norm.itemSize !== 3) return;
-          relMat.multiplyMatrices(invContent, o.matrixWorld);
-          if (relMat.determinant() < 0) return;
-          const hasUv = Boolean(geo.attributes?.uv && geo.attributes.uv.itemSize === 2);
-          const hasCol = Boolean(geo.attributes?.color && geo.attributes.color.itemSize === 3);
-          const bk = `${o.material.uuid}|${o.castShadow ? 1 : 0}|${o.receiveShadow ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
-          let arr = meshBuckets.get(bk);
-          if (!arr) {
-            arr = { mat: o.material, castShadow: Boolean(o.castShadow), receiveShadow: Boolean(o.receiveShadow), hasUv, hasCol, items: [] };
-            meshBuckets.set(bk, arr);
-          }
-          arr.items.push(o);
-        } else if (o.isLineSegments && o.geometry && o.material && !Array.isArray(o.material)) {
-          const pos = o.geometry.attributes?.position;
-          if (!pos || pos.itemSize !== 3) return;
-          const lk = o.material.uuid;
-          let arr = lineBuckets.get(lk);
-          if (!arr) {
-            arr = { mat: o.material, items: [] };
-            lineBuckets.set(lk, arr);
-          }
-          arr.items.push(o);
-        }
+      const res = collectAndMergeStaticMeshes(THREE, content, {
+        skipNode: skipFn,
+        getVcMat: districtVcMat,
+        minBucketCount: 1,
+        includeHidden: false,
+        stripTinyShadows: true,
       });
-
-      const toRemove = [];
-      for (const bucket of meshBuckets.values()) {
-        if (bucket.items.length < 2) continue;
-        let totalVerts = 0;
-        const prepared = [];
-        for (const m of bucket.items) {
-          const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
-          const cnt = g.attributes.position.count;
-          if (cnt <= 0) { if (g !== m.geometry) g.dispose(); continue; }
-          prepared.push({ mesh: m, geo: g, own: g !== m.geometry, count: cnt });
-          totalVerts += cnt;
-        }
-        if (prepared.length < 2 || totalVerts <= 0) {
-          prepared.forEach((p) => { if (p.own) p.geo.dispose(); });
-          continue;
-        }
-        const posArr = new Float32Array(totalVerts * 3);
-        const normArr = new Float32Array(totalVerts * 3);
-        const uvArr = bucket.hasUv ? new Float32Array(totalVerts * 2) : null;
-        const colArr = bucket.hasCol ? new Float32Array(totalVerts * 3) : null;
-        let vi = 0;
-        for (const p of prepared) {
-          relMat.multiplyMatrices(invContent, p.mesh.matrixWorld);
-          nMat.getNormalMatrix(relMat);
-          const pAttr = p.geo.attributes.position;
-          const nAttr = p.geo.attributes.normal;
-          const uAttr = uvArr ? p.geo.attributes.uv : null;
-          const cAttr = colArr ? p.geo.attributes.color : null;
-          for (let i = 0; i < p.count; i++) {
-            const o3 = (vi + i) * 3;
-            vTmp.fromBufferAttribute(pAttr, i).applyMatrix4(relMat);
-            posArr[o3] = vTmp.x; posArr[o3 + 1] = vTmp.y; posArr[o3 + 2] = vTmp.z;
-            vTmp.fromBufferAttribute(nAttr, i).applyMatrix3(nMat).normalize();
-            normArr[o3] = vTmp.x; normArr[o3 + 1] = vTmp.y; normArr[o3 + 2] = vTmp.z;
-            if (uAttr) {
-              const o2 = (vi + i) * 2;
-              uvArr[o2] = uAttr.getX(i); uvArr[o2 + 1] = uAttr.getY(i);
-            }
-            if (cAttr) {
-              colArr[o3] = cAttr.getX(i); colArr[o3 + 1] = cAttr.getY(i); colArr[o3 + 2] = cAttr.getZ(i);
-            }
-          }
-          vi += p.count;
-          if (p.own) p.geo.dispose();
-          toRemove.push(p.mesh);
-        }
-        const mGeo = new THREE.BufferGeometry();
-        mGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
-        mGeo.setAttribute("normal", new THREE.BufferAttribute(normArr, 3));
-        if (uvArr) mGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
-        if (colArr) mGeo.setAttribute("color", new THREE.BufferAttribute(colArr, 3));
-        const merged = new THREE.Mesh(mGeo, bucket.mat);
-        merged.castShadow = bucket.castShadow;
-        merged.receiveShadow = bucket.receiveShadow;
-        merged.userData.isMergedBatch = true;
-        content.add(merged);
+      if (!res.mergedGroup || res.mergedGroup.children.length === 0) return;
+      const allSrc = [...res.sourceMeshes, ...res.sourceLines];
+      if (allSrc.length <= res.mergedGroup.children.length) {
+        // Nothing reduced; discard temporary merged geometries
+        res.mergedGroup.traverse((o) => { if (o.geometry?.dispose) { try { o.geometry.dispose(); } catch {} } });
+        return;
       }
-
-      for (const bucket of lineBuckets.values()) {
-        if (bucket.items.length < 2) continue;
-        let totalVerts = 0;
-        const prepared = [];
-        for (const ls of bucket.items) {
-          const g = ls.geometry.index ? ls.geometry.toNonIndexed() : ls.geometry;
-          const cnt = g.attributes.position.count;
-          if (cnt <= 0) { if (g !== ls.geometry) g.dispose(); continue; }
-          prepared.push({ line: ls, geo: g, own: g !== ls.geometry, count: cnt });
-          totalVerts += cnt;
-        }
-        if (prepared.length < 2 || totalVerts <= 0) {
-          prepared.forEach((p) => { if (p.own) p.geo.dispose(); });
-          continue;
-        }
-        const posArr = new Float32Array(totalVerts * 3);
-        let vi = 0;
-        for (const p of prepared) {
-          relMat.multiplyMatrices(invContent, p.line.matrixWorld);
-          const pAttr = p.geo.attributes.position;
-          for (let i = 0; i < p.count; i++) {
-            const o3 = (vi + i) * 3;
-            vTmp.fromBufferAttribute(pAttr, i).applyMatrix4(relMat);
-            posArr[o3] = vTmp.x; posArr[o3 + 1] = vTmp.y; posArr[o3 + 2] = vTmp.z;
-          }
-          vi += p.count;
-          if (p.own) p.geo.dispose();
-          toRemove.push(p.line);
-        }
-        const lGeo = new THREE.BufferGeometry();
-        lGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
-        const mLine = new THREE.LineSegments(lGeo, bucket.mat);
-        mLine.userData.isMergedBatch = true;
-        content.add(mLine);
+      while (res.mergedGroup.children.length > 0) {
+        content.add(res.mergedGroup.children[0]);
       }
-
-      for (const obj of toRemove) {
+      const disposedGeos = new Set();
+      for (const obj of allSrc) {
         if (obj.parent) obj.parent.remove(obj);
+        const g = obj.geometry;
+        if (g && g.dispose && !g.userData?._sharedCardGeo && !g.userData?._sharedGeo && g !== warnPinGeo && !(tierGeos && tierGeos.has(g)) && !disposedGeos.has(g)) {
+          disposedGeos.add(g);
+          try { g.dispose(); } catch {}
+        }
       }
     };
 
@@ -2590,7 +3071,7 @@
       const disposedMats = new Set();
       rootObj.traverse((o) => {
         if (o.userData?.isSharedSign) return;
-        if (o.geometry && o.geometry.dispose && !disposedGeos.has(o.geometry) && o.geometry !== warnPinGeo && !(tierGeos && tierGeos.has(o.geometry))) {
+        if (o.geometry && o.geometry.dispose && !o.geometry.userData?._sharedCardGeo && !o.geometry.userData?._sharedGeo && !disposedGeos.has(o.geometry) && o.geometry !== warnPinGeo && !(tierGeos && tierGeos.has(o.geometry))) {
           disposedGeos.add(o.geometry);
           try { o.geometry.dispose(); } catch {}
         }
@@ -2650,6 +3131,7 @@
       }
       buildingGroupMap.clear();
       spinnerRefs = [];
+      spinnerInsts = [];
       fogClusterRefs = [];
       warnPinRefs = [];
       spawnAnimRefs = [];
@@ -2696,6 +3178,20 @@
       }
       bGrp.add(content);
       batchStaticBuildingMeshes(content, skipSpin);
+      // Also collapse every spinning hub internally (e.g. 20 windmill sail slats -> 1 draw call per spinner!)
+      let spIdx = 0;
+      skipSpin.forEach((spNode) => {
+        if (spNode && !spNode.isMesh) {
+          batchStaticBuildingMeshes(spNode, null);
+          let mi = 0;
+          spNode.traverse((ch) => {
+            if (ch.isMesh && ch.geometry && ch.material && !Array.isArray(ch.material)) {
+              ch.userData._spinProtoKey = `${buildingId}:sp${spIdx}:${mi++}`;
+            }
+          });
+        }
+        spIdx++;
+      });
 
       // 量測建物原始高度與寬度，讓低矮／平面型建築（太陽能板、牧草、濕地、水管、方磚、攤位）自動加倍飽滿顯眼！
       const rawBox = new THREE.Box3().setFromObject(content);
@@ -2893,6 +3389,7 @@
         buildingGroupMap.clear();
         for (const [bk, bg] of existingRec.buildingGroupMap.entries()) buildingGroupMap.set(bk, bg);
         spinnerRefs = existingRec.spinnerRefs;
+        spinnerInsts = existingRec.spinnerInsts || [];
         fogClusterRefs = existingRec.fogClusterRefs;
         warnPinRefs = existingRec.warnPinRefs;
         spawnAnimRefs = [];
@@ -2982,6 +3479,7 @@
           const cMesh = new THREE.Mesh(cGeo, cMat);
           cMesh.receiveShadow = true;
           cMesh.renderOrder = 3;
+          cMesh.userData.isCustomRoadMesh = true;
           distGroup.add(cMesh);
         }
         if (cCaps.length > 0) {
@@ -3010,10 +3508,12 @@
 
       const dBuildingMap = new Map();
       const dSpinners = [];
+      const dSpinnerInsts = [];
       const dFogClusters = [];
       const dWarnPins = [];
       buildingGroupMap.clear();
       spinnerRefs = dSpinners;
+      spinnerInsts = dSpinnerInsts;
       fogClusterRefs = dFogClusters;
       warnPinRefs = dWarnPins;
       spawnAnimRefs = [];
@@ -3122,7 +3622,7 @@
                 const rec = POCKET_RECIPES[ci % POCKET_RECIPES.length];
                 const gPocket = new THREE.Group();
                 gPocket.position.set(bPos.x + dx * 1.42, 0, bPos.z + dz * 1.42);
-                const seedBase = 1700 + r * 37 + c * 19 + ci * 11;
+                const seedBase = 1700 + (ci % 2);
                 if (rec.tree) {
                   const treeObj = plazaKit.makeTree(rec.tree[0], seedBase);
                   if (treeObj) {
@@ -3133,7 +3633,7 @@
                   }
                 }
                 rec.props.forEach(([pk, px0, pz0, ps], pi) => {
-                  const pObj = plazaKit.makeProp(pk, seedBase + pi * 5 + 3);
+                  const pObj = plazaKit.makeProp(pk, seedBase);
                   if (!pObj) return;
                   pObj.position.set(px0, 0, pz0);
                   pObj.scale.setScalar(ps);
@@ -3165,10 +3665,7 @@
             if (!active) {
               const bBox = new THREE.Box3().setFromObject(bGrp);
               const pinY = Math.max(2.8, bBox.max.y + 0.92);
-              const pin = new THREE.Mesh(warnPinGeo, warnPinMat);
-              pin.position.set(bPos.x, pinY, bPos.z);
-              distGroup.add(pin);
-              dWarnPins.push({ mesh: pin, baseY: pinY, phase: r + c });
+              dWarnPins.push({ x: bPos.x, baseY: pinY, z: bPos.z, phase: r + c });
             }
             continue;
           }
@@ -3187,6 +3684,131 @@
         }
       }
 
+      // Single InstancedMesh for ALL warning pins (up to 45 pins -> 1 draw call!)
+      let warnPinInst = null;
+      if (dWarnPins.length > 0) {
+        warnPinInst = new THREE.InstancedMesh(warnPinGeo, warnPinMat, dWarnPins.length);
+        warnPinInst.frustumCulled = false;
+        const wpDummy = new THREE.Object3D();
+        for (let i = 0; i < dWarnPins.length; i++) {
+          const wp = dWarnPins[i];
+          wpDummy.position.set(wp.x, wp.baseY, wp.z);
+          wpDummy.rotation.set(0, 0, 0);
+          wpDummy.updateMatrix();
+          warnPinInst.setMatrixAt(i, wpDummy.matrix);
+        }
+        warnPinInst.instanceMatrix.needsUpdate = true;
+        distGroup.add(warnPinInst);
+      }
+      dWarnPins.instMesh = warnPinInst;
+
+      // World-level static batching across ALL placed buildings, Tier plazas/pillars, pocket gardens, and terrain!
+      // Plus automatic InstancedMesh pooling for identical spinning hubs (e.g. 9 wind turbines -> 1 draw call)!
+      let distWorldBatch = null;
+      let distWorldHidden = [];
+      let distSpinInstGroup = null;
+      let distSpinHidden = [];
+      const rebuildWorldBatch = () => {
+        if (distWorldHidden.length > 0) {
+          for (let i = 0; i < distWorldHidden.length; i++) distWorldHidden[i].visible = true;
+          distWorldHidden = [];
+        }
+        if (distWorldBatch) {
+          distGroup.remove(distWorldBatch);
+          distWorldBatch.traverse((o) => { if (o.geometry?.dispose) { try { o.geometry.dispose(); } catch {} } });
+          distWorldBatch = null;
+        }
+        if (distSpinHidden.length > 0) {
+          for (let i = 0; i < distSpinHidden.length; i++) distSpinHidden[i].visible = true;
+          distSpinHidden = [];
+        }
+        if (distSpinInstGroup) {
+          distGroup.remove(distSpinInstGroup);
+          distSpinInstGroup = null;
+        }
+        dSpinnerInsts.length = 0;
+
+        const dynSkip = new Set();
+        const spawnSet = new Set();
+        for (let i = 0; i < dSpinners.length; i++) if (dSpinners[i]?.obj) dynSkip.add(dSpinners[i].obj);
+        for (let i = 0; i < dFogClusters.length; i++) if (dFogClusters[i]?.obj) dynSkip.add(dFogClusters[i].obj);
+        for (let i = 0; i < dWarnPins.length; i++) if (dWarnPins[i]?.mesh) dynSkip.add(dWarnPins[i].mesh);
+        for (let i = 0; i < spawnAnimRefs.length; i++) if (spawnAnimRefs[i]?.obj) { dynSkip.add(spawnAnimRefs[i].obj); spawnSet.add(spawnAnimRefs[i].obj); }
+        const skipFn = (node) => {
+          if (node.userData?.isCustomRoadMesh) return true;
+          let p = node;
+          while (p && p !== distGroup) {
+            if (dynSkip.has(p) || p.userData?.isAnimatedNode || p.userData?.isSpinningHub) return true;
+            p = p.parent;
+          }
+          return false;
+        };
+        const res = collectAndMergeStaticMeshes(THREE, distGroup, {
+          skipNode: skipFn,
+          getVcMat: districtVcMat,
+          minBucketCount: 1,
+          includeHidden: false,
+          stripTinyShadows: true,
+        });
+        if (res.mergedGroup && res.mergedGroup.children.length > 0) {
+          distWorldBatch = res.mergedGroup;
+          distWorldBatch.userData.isWorldBatch = true;
+          distWorldBatch.traverse((o) => { o.userData.isWorldBatch = true; });
+          distWorldHidden = [...res.sourceMeshes, ...res.sourceLines];
+          for (let i = 0; i < distWorldHidden.length; i++) distWorldHidden[i].visible = false;
+          distGroup.add(distWorldBatch);
+        }
+
+        // Pool identical animated spinners into InstancedMesh (e.g. 9 bld_wind_turbine rotors -> 1 draw call!)
+        if (THREE.InstancedMesh && dSpinners.length >= 2) {
+          distGroup.updateMatrixWorld(true);
+          const invDist = new THREE.Matrix4().copy(distGroup.matrixWorld).invert();
+          const protoGroups = new Map();
+          for (let i = 0; i < dSpinners.length; i++) {
+            const sp = dSpinners[i];
+            if (!sp?.obj) continue;
+            let inSpawn = false, p = sp.obj;
+            while (p && p !== distGroup) { if (spawnSet.has(p) || !p.visible) { inSpawn = true; break; } p = p.parent; }
+            if (inSpawn) continue;
+            sp.obj.traverse((ch) => {
+              const pk = ch.isMesh && ch.visible && ch.userData?._spinProtoKey;
+              if (!pk) return;
+              let list = protoGroups.get(pk);
+              if (!list) { list = []; protoGroups.set(pk, list); }
+              list.push({ mesh: ch, sp });
+            });
+          }
+          const spGrp = new THREE.Group();
+          spGrp.name = "districtSpinnerInsts";
+          spGrp.userData.isWorldBatch = true;
+          const tmpM = new THREE.Matrix4();
+          for (const list of protoGroups.values()) {
+            if (list.length < 2) continue;
+            const proto = list[0].mesh;
+            const inst = new THREE.InstancedMesh(proto.geometry, proto.material, list.length);
+            inst.castShadow = Boolean(proto.castShadow);
+            inst.receiveShadow = Boolean(proto.receiveShadow);
+            inst.frustumCulled = false;
+            inst.userData.isWorldBatch = true;
+            for (let j = 0; j < list.length; j++) {
+              const it = list[j];
+              tmpM.multiplyMatrices(invDist, it.mesh.matrixWorld);
+              inst.setMatrixAt(j, tmpM);
+              it.mesh.visible = false;
+              distSpinHidden.push(it.mesh);
+            }
+            inst.instanceMatrix.needsUpdate = true;
+            spGrp.add(inst);
+            dSpinnerInsts.push({ inst, items: list, invRoot: invDist });
+          }
+          if (spGrp.children.length > 0) {
+            distSpinInstGroup = spGrp;
+            distGroup.add(spGrp);
+          }
+        }
+      };
+      rebuildWorldBatch();
+
       entitiesCache.set(did, {
         group: distGroup,
         sig,
@@ -3194,8 +3816,10 @@
         overlayTex: dOverlayTex,
         buildingGroupMap: dBuildingMap,
         spinnerRefs: dSpinners,
+        spinnerInsts: dSpinnerInsts,
         fogClusterRefs: dFogClusters,
         warnPinRefs: dWarnPins,
+        rebuildWorldBatch,
       });
 
       // 僅覆蓋本分鎮的簽章（保留其他分鎮已記住的建造動畫狀態）
@@ -3239,6 +3863,7 @@
     const setEditMode = (on) => {
       isEditMode = Boolean(on);
       placementGuidesGroup.visible = isEditMode && activeViewId !== "plaza";
+      activeScenery?.setBatchBypass?.(isEditMode);
       if (!isEditMode) {
         setPlacementGuideTiles(null);
         clearCausalLinks();
@@ -3266,6 +3891,7 @@
       grp.rotation.y = nextYaw;
       grp.userData.yaw = nextYaw;
       localYawMap.set(`${activeViewId}:${key}`, nextYaw);
+      entitiesCache.get(activeViewId)?.rebuildWorldBatch?.();
       syncSelectedVisual();
       return nextYaw;
     };
@@ -3322,6 +3948,21 @@
         else if (sp.axis === "x") sp.obj.rotation.x = elapsed * (sp.speed || 1.2);
         else sp.obj.rotation.y = elapsed * (sp.speed || 1.2);
       }
+      if (spinnerInsts.length > 0) {
+        for (let si = 0; si < spinnerInsts.length; si++) {
+          const rec = spinnerInsts[si];
+          const inst = rec.inst;
+          const items = rec.items;
+          const invR = rec.invRoot;
+          for (let j = 0; j < items.length; j++) {
+            const it = items[j];
+            it.sp.obj.updateMatrixWorld(true);
+            _spTmpMat.multiplyMatrices(invR, it.mesh.matrixWorld);
+            inst.setMatrixAt(j, _spTmpMat);
+          }
+          inst.instanceMatrix.needsUpdate = true;
+        }
+      }
 
       for (const fc of fogClusterRefs) {
         fc.obj.position.y = fc.baseY + Math.sin(elapsed * 1.15 + fc.phase) * 0.14;
@@ -3329,9 +3970,18 @@
 
       const yawChanged = Math.abs(curYaw - lastAppliedYaw) > 0.002;
       if (yawChanged) lastAppliedYaw = curYaw;
-      for (const wp of warnPinRefs) {
-        wp.mesh.position.y = wp.baseY + Math.sin(elapsed * 3.4 + wp.phase) * 0.12;
-        if (yawChanged) wp.mesh.rotation.y = curYaw;
+      if (warnPinRefs.length > 0 && warnPinRefs.instMesh) {
+        const inst = warnPinRefs.instMesh;
+        if (!warnPinRefs._dummy) warnPinRefs._dummy = new THREE.Object3D();
+        const dm = warnPinRefs._dummy;
+        dm.rotation.set(0, curYaw, 0);
+        for (let i = 0; i < warnPinRefs.length; i++) {
+          const wp = warnPinRefs[i];
+          dm.position.set(wp.x, wp.baseY + Math.sin(elapsed * 3.4 + wp.phase) * 0.12, wp.z);
+          dm.updateMatrix();
+          inst.setMatrixAt(i, dm.matrix);
+        }
+        inst.instanceMatrix.needsUpdate = true;
       }
 
       const dt = lastUpdateElapsed >= 0 ? Math.min(0.08, Math.max(0.004, elapsed - lastUpdateElapsed)) : (1 / 60);
@@ -3350,6 +4000,9 @@
           if (sa.t >= 1) {
             sa.obj.scale.set(1, 1, 1);
             spawnAnimRefs.splice(i, 1);
+            if (spawnAnimRefs.length === 0) {
+              entitiesCache.get(activeViewId)?.rebuildWorldBatch?.();
+            }
           }
         }
         syncSelectedVisual();

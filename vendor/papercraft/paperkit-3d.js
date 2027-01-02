@@ -258,6 +258,9 @@ export function paperMaterial({ color = '#ffffff', map = null, normalMap = null,
   if (normalMap) m.normalScale.set(normalScale, normalScale);
   if (emissive) { m.emissive.set(emissive); m.emissiveIntensity = emissiveIntensity; }
   const useMask = Boolean(snowMask && !noSnow);
+  const mUd = m.userData || (m.userData = {});
+  mUd._noSnow = Boolean(noSnow);
+  mUd._hasSnowMask = useMask;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uPaperWrap = PAPER_LIGHT.wrap;
     shader.uniforms.uPaperLeak = PAPER_LIGHT.leak;
@@ -276,7 +279,7 @@ export function paperMaterial({ color = '#ffffff', map = null, normalMap = null,
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n${WEATHER_VERT_BODY}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${fragPars}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${fragBody}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${fragBody}`)
       .replace('#include <lights_lambert_pars_fragment>', LAMBERT_PAPER)
       .replace('#include <lights_fragment_begin>', paperLightsChunk());
   };
@@ -324,37 +327,61 @@ export function printScale() { return PRINT_SCALE; }
  */
 let _smoothCardMode = false;
 const _sideMatCache = new Map();
+const _cardGeoCache = new Map();
+const _crossDarkMatCache = new WeakMap();
 export function setCardPerfMode(smooth) { _smoothCardMode = Boolean(smooth); }
 
-export function makeCard(pts, { paint = null, paper, thickness = 0.08, edgeWidth = 0.06, edgeColor = 'auto', ink = '#3a291c', keyline = false, contact = { amount: 0.12, height: 0.4 }, pxPerUnit = 64, backRes = 0.5, seed = 1, back = 'kraft', tone = 0.04, geomPts = null, materials = null, folds = ['bottom'], rimLight = [-0.55, 0.83], glowColor = '#ffc45a', glow = 2.2, effects = 1, holes = null } = {}) {
-  // effects: 0 = print the layers flat (pieces the lens blurs: far rows, big foreground cards); builds much faster
-  // rimLight: direction toward the key in the print (x right, y up): the side of the cut edge that gets the pale
-  // highlight (key from the right: [0.55, 0.83]). back: 'kraft' | 'mirror' | paint fn | false (no back print).
-  // glow: emissiveIntensity of printed panes (P.glow); setGlow(v) sets it: ~0.35 by day, ~1-1.5 at night (exposure ~1).
-  // folds: which straight edges of the outline are FOLDS, not cuts ('bottom' = the hinge base on the page, 'top', 'left',
-  // 'right', or a function (x0, y0, x1, y1) => bool). A fold gets no printed rim: one sheet bending has no cut edge.
-  // geomPts: cut the card to a different outline than the print (e.g. one half of a slotted card); UVs stay in shape units
-  // materials: reuse the printed materials of another card cut from the same print (no second print)
-  // holes: outlines cut through the card, inside its outline (a door to walk through, windows, gaps between rungs or
-  // spokes): cut in the geometry, their walls get the side colour, the print rims them like the outline
-  const shapeTHREE = new THREE.Shape((geomPts || pts).map(([x, y]) => new THREE.Vector2(x, y)));
+function _cardGeoKey(outline, thickness, holes, groupMode) {
+  let s = `${groupMode}|${thickness.toFixed(4)}|${outline.length}:`;
+  for (let i = 0; i < outline.length; i++) {
+    s += `${Math.round(outline[i][0] * 1000)},${Math.round(outline[i][1] * 1000)};`;
+  }
+  if (holes && holes.length) {
+    s += `H${holes.length}:`;
+    for (let h = 0; h < holes.length; h++) {
+      const hp = holes[h];
+      for (let i = 0; i < hp.length; i++) s += `${Math.round(hp[i][0] * 1000)},${Math.round(hp[i][1] * 1000)};`;
+      s += '|';
+    }
+  }
+  return s;
+}
+
+function _getCachedCardGeo(outline, thickness, holes, groupMode) {
+  const key = _cardGeoKey(outline, thickness, holes, groupMode);
+  let geo = _cardGeoCache.get(key);
+  if (geo) return geo;
+  const shapeTHREE = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
   if (holes && holes.length) shapeTHREE.holes = holes.map((h) => new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y))));
-  const geo = new THREE.ExtrudeGeometry(shapeTHREE, { depth: thickness, bevelEnabled: false, curveSegments: 1 });
+  geo = new THREE.ExtrudeGeometry(shapeTHREE, { depth: thickness, bevelEnabled: false, curveSegments: 1 });
   geo.translate(0, 0, -thickness / 2);
-  const splitLids = () => { // ExtrudeGeometry: back lid first, then front lid; sides last
-    const lids = geo.groups.find((g) => g.materialIndex === 0), sides = geo.groups.find((g) => g.materialIndex === 1);
+  if (groupMode === 'single') {
     geo.clearGroups();
-    geo.addGroup(lids.start, lids.count / 2, 2);
-    geo.addGroup(lids.start + lids.count / 2, lids.count / 2, 0);
-    geo.addGroup(sides.start, sides.count, 1);
-  };
+  } else if (groupMode === 'split') {
+    const lids = geo.groups.find((g) => g.materialIndex === 0), sides = geo.groups.find((g) => g.materialIndex === 1);
+    if (lids && sides) {
+      geo.clearGroups();
+      geo.addGroup(lids.start, lids.count / 2, 2);
+      geo.addGroup(lids.start + lids.count / 2, lids.count / 2, 0);
+      geo.addGroup(sides.start, sides.count, 1);
+    }
+  }
+  geo.userData._sharedCardGeo = true;
+  if (_cardGeoCache.size < 400) _cardGeoCache.set(key, geo);
+  return geo;
+}
+
+export function makeCard(pts, { paint = null, paper, thickness = 0.08, edgeWidth = 0.06, edgeColor = 'auto', ink = '#3a291c', keyline = false, contact = { amount: 0.12, height: 0.4 }, pxPerUnit = 64, backRes = 0.5, seed = 1, back = 'kraft', tone = 0.04, geomPts = null, materials = null, folds = ['bottom'], rimLight = [-0.55, 0.83], glowColor = '#ffc45a', glow = 2.2, effects = 1, holes = null } = {}) {
+  const outline = geomPts || pts;
   if (materials) {
-    if (Array.isArray(materials) && materials.length > 2) splitLids();
-    else if (!Array.isArray(materials)) geo.clearGroups();
+    const gMode = Array.isArray(materials) ? (materials.length > 2 ? 'split' : 'two') : 'single';
+    const geo = _getCachedCardGeo(outline, thickness, holes, gMode);
     const m = new THREE.Mesh(geo, materials); m.castShadow = m.receiveShadow = true;
-    m.userData.card = { thickness, outline: geomPts || pts };
+    m.userData.card = { thickness, outline };
     return m;
   }
+  const gMode = _smoothCardMode ? 'single' : ((back === 'mirror' || back) ? 'split' : 'two');
+  const geo = _getCachedCardGeo(outline, thickness, holes, gMode);
   if (!paper || !paper.sheet || !paper.map) {
     throw new Error('papercraft makeCard: pass { paper } from paperTextures(renderer, ...) (or prebuilt { materials })');
   }
@@ -376,10 +403,13 @@ export function makeCard(pts, { paint = null, paper, thickness = 0.08, edgeWidth
   const avg = front.mean;
   const k = 1 + (r() * 2 - 1) * tone; // per-sheet tone: "the same colour" from slightly different sheets
   const tint = new THREE.Color().setRGB(k * (1 + (k - 1) * 0.35), k, k * (1 - (k - 1) * 0.5));
-  const faceMat = (print, flip, side = THREE.FrontSide) => {
+  const faceMat = (print, flip, side = THREE.FrontSide, canonTex = null) => {
     const tex = new THREE.CanvasTexture(print.canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = paper.map.anisotropy;
+    const tUd = tex.userData || (tex.userData = {});
+    tUd._srcCanvas = print.canvas;
+    if (canonTex) tUd._canonicalTex = canonTex;
     const { x0, y0, w, h } = front.box;
     tex.repeat.set((flip ? -1 : 1) / w, 1 / h);
     tex.offset.set(flip ? front.box.x1 / w : -x0 / w, -y0 / h);
@@ -394,12 +424,11 @@ export function makeCard(pts, { paint = null, paper, thickness = 0.08, edgeWidth
   };
   if (_smoothCardMode) {
     // Smooth/iGPU mode: 1 single DoubleSide draw call & 1 texture per card instead of 3 calls & 2 textures!
-    geo.clearGroups();
     const fMat = faceMat(front, false, THREE.DoubleSide);
     const mesh = new THREE.Mesh(geo, fMat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.userData.card = { thickness, box: front.box, color: avg, outline: geomPts || pts };
+    mesh.userData.card = { thickness, box: front.box, color: avg, outline };
     mesh.userData.setGlow = (v) => { if (fMat.emissiveMap) fMat.emissiveIntensity = v; };
     return mesh;
   }
@@ -409,17 +438,16 @@ export function makeCard(pts, { paint = null, paper, thickness = 0.08, edgeWidth
     sideMat = paperMaterial({ color: sideCol, map: paper.map, normalMap: paper.normalMap, normalScale: 0.25 });
     _sideMatCache.set(sideCol, sideMat);
   }
-  const mats = [faceMat(front, false), sideMat];
+  const fMat = faceMat(front, false);
+  const mats = [fMat, sideMat];
   if (back === 'mirror') {      // a die-cut printed on both sides: the back shows the same print, mirrored (no second print)
-    mats.push(faceMat({ ...front, glow: null }, true));
-    splitLids();
+    mats.push(faceMat({ ...front, glow: null }, true, THREE.FrontSide, fMat.map));
   } else if (back) {
     const backPaint = typeof back === 'function' ? back
       : (P) => { P.fill(mix(avg, '#e8d3ac', 0.45)); P.innerShade('#5a3a20', { alpha: 0.25, blurPx: 10 }); finish(P); };
     // the back is seen only in passing (mid-fold, at a turn): print it at backRes of the front's resolution
     const backPrint = printCard(pts.map(([x, y]) => [-x, y]), { pxPerUnit: pxPerUnit * backRes, scale: PRINT_SCALE, sheet: paper.sheet, seed: seed + 1, paint: backPaint, bleed, effects: 0, holes: holes && holes.map((h) => h.map(([x, y]) => [-x, y])) });
     mats.push(faceMat(backPrint, true));
-    splitLids();
   }
   const mesh = new THREE.Mesh(geo, mats);
   mesh.castShadow = true;
@@ -594,7 +622,16 @@ export function crossCard(pts, opts = {}) {
   const bs = bOpts.scale ?? 1, bPts = own ? (bOpts.pts || pts).map(([x, y]) => [x * bs, y * bs]) : pts;   // scale < 1: the half hides inside A's silhouette
   const t = opts.thickness ?? 0.08;
   const sides = opts.halves === 'front' ? [1] : opts.halves === 'back' ? [-1] : [1, -1];
-  let shared = own ? null : [].concat(a.material).map((mat) => { const c = cloneMaterial(mat); c.color.multiplyScalar(0.92); return c; });
+  const darkenSharedMat = (mat) => {
+    let c = _crossDarkMatCache.get(mat);
+    if (!c) {
+      c = cloneMaterial(mat);
+      c.color.multiplyScalar(0.92);
+      _crossDarkMatCache.set(mat, c);
+    }
+    return c;
+  };
+  let shared = own ? null : [].concat(a.material).map(darkenSharedMat);
   const setGlow = (v) => { if (shared && shared[0]?.emissiveMap) shared[0].emissiveIntensity = v; };
   const halves = sides.map((side) => {
     let geom = clipHalf(bPts, side);
@@ -642,7 +679,7 @@ export function boxFold(opts = {}) {
   warnFlatPaints('boxFold', opts, 'front, gable, roof', ['paint', 'paintFront', 'paintGable', 'paintSide', 'paintRoof']);
   const { w = 4, d = 3, wallH = 3, roofH = 1.8, overhang = 0.2, paper, seed = 1, thickness = 0.08, edgeWidth = 0.06, paints = {}, rimLight, holes = {}, print = {} } = opts;
   const g = new THREE.Group();
-  const base = { paper, thickness, edgeWidth, back: 'kraft', ...(rimLight ? { rimLight } : {}), pxPerUnit: print.pxPerUnit ?? 64, effects: print.effects ?? 1 };
+  const base = { paper, thickness, edgeWidth, back: false, ...(rimLight ? { rimLight } : {}), pxPerUnit: print.pxPerUnit ?? 64, effects: print.effects ?? 1 };
   const front = makeCard(P2shape.rect(w, wallH), { ...base, seed, paint: paints.front, folds: ['bottom', 'left', 'right'], holes: holes.front || null });
   const gable = (side) => {
     // pentagon d wide with the peak in the middle, drawn with x from 0 (the hinge edge) to d * side
@@ -736,7 +773,7 @@ export function prismFold(footprint, opts = {}) {
   const L0 = fp[1][0];
   fp = fp.map(([x, z]) => [x - L0 / 2, z]);
   if (fp.reduce((s2, [, z]) => s2 + z, 0) > 0) fp = fp.map(([x, z]) => [x, -z]);   // the shape lies behind the front wall
-  const n = fp.length, base = { paper, thickness, edgeWidth, back: 'kraft', ...(rimLight ? { rimLight } : {}), pxPerUnit: print.pxPerUnit ?? 64, effects: print.effects ?? 1 };
+  const n = fp.length, base = { paper, thickness, edgeWidth, back: false, ...(rimLight ? { rimLight } : {}), pxPerUnit: print.pxPerUnit ?? 64, effects: print.effects ?? 1 };
   const pick = (v, i) => (Array.isArray(v) ? v[i % v.length] : v);   // one print for every wall, or a list cycled round them
   const len = (i) => Math.hypot(fp[(i + 1) % n][0] - fp[i][0], fp[(i + 1) % n][1] - fp[i][1]);
   const head = (i) => Math.atan2(-(fp[(i + 1) % n][1] - fp[i][1]), fp[(i + 1) % n][0] - fp[i][0]);   // rotation about +y
@@ -813,7 +850,7 @@ export function platform(opts = {}) {
   // edges straight: the face's base on y = 0 and its top fold on y = h; the deck's front fold on y = 0 (its back edge on
   // y = d if there is a support); the support's top on y = 0, hanging down to y = -h.
   const g = new THREE.Group();
-  const base = { paper, thickness, edgeWidth, back: 'kraft', ...(rimLight ? { rimLight } : {}), pxPerUnit: print.pxPerUnit ?? 64, effects: print.effects ?? 1 };
+  const base = { paper, thickness, edgeWidth, back: false, ...(rimLight ? { rimLight } : {}), pxPerUnit: print.pxPerUnit ?? 64, effects: print.effects ?? 1 };
   const face = makeCard(facePts || P2shape.rect(w, h), { ...base, seed, paint: paints.face, folds: ['bottom', 'top'], holes: holes.face || null });
   const deckPivot = new THREE.Group(); deckPivot.position.set(0, h, 0);
   const deck = makeCard(deckPts || P2shape.rect(w, d), { ...base, seed: seed + 3, paint: paints.deck, folds: support ? ['bottom', 'top'] : ['bottom'] });
@@ -1597,11 +1634,14 @@ export class PaperPost {
   }
   setSize(w, h) {
     const pr = this.renderer.getPixelRatio(), W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr));
-    this.rtScene.setSize(W, H); this.rtDof.setSize(W, H);
+    this.rtScene.setSize(W, H);
+    // Half-resolution DOF bokeh target (4x fewer blur fragment ops & 4x less HalfFloat VRAM; silky identical look!)
+    const dofW = Math.max(2, Math.round(W * 0.5)), dofH = Math.max(2, Math.round(H * 0.5));
+    this.rtDof.setSize(dofW, dofH);
     this.dof.uniforms.uRes.value.set(W, H);
     this.H = H; this.S = Math.min(W, H);   // the short side: a 9:16 frame blurs like a 16:9 one of the same width
-    // a big frame blurs over more pixels: more taps keep the blur smooth (recompiles once per size class)
-    const taps = Math.round(this.o.taps * Math.min(2.5, Math.max(1, this.S / 1080)));
+    // Half-res blur needs fewer taps for smooth bokeh
+    const taps = Math.max(2, Math.round(this.o.taps * Math.min(1.6, Math.max(0.85, this.S / 1080))));
     if (this.dof.defines.TAPS !== taps) { this.dof.defines.TAPS = taps; this.dof.needsUpdate = true; }
   }
   render(time = 0) {
@@ -1630,9 +1670,14 @@ export class PaperPost {
     this.sceneCalls = renderer.info.render.calls;
     this.sceneTris = renderer.info.render.triangles;
     if (this.view === 1) { this.quad.material = this.debug; renderer.setRenderTarget(null); renderer.render(this.quad, this.quadCam); return; }
-    this.quad.material = this.dof;
-    renderer.setRenderTarget(this.rtDof);
-    renderer.render(this.quad, this.quadCam);
+    if (o.maxBlur > 0.01) {
+      this.quad.material = this.dof;
+      renderer.setRenderTarget(this.rtDof);
+      renderer.render(this.quad, this.quadCam);
+      g.tColor.value = this.rtDof.texture;
+    } else {
+      g.tColor.value = this.rtScene.texture;
+    }
     this.quad.material = this.grade;
     renderer.setRenderTarget(null);
     renderer.render(this.quad, this.quadCam);

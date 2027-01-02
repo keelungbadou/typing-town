@@ -276,11 +276,12 @@
         const nm = opts.normalMap === null ? null : (opts.normalMap || sb.paperNormal());
         const ns = opts.normalScale ?? 0.56;
         const side = opts.side ?? THREE.FrontSide;
-        const canCache = !opts.map && !opts.transparent && (opts.normalMap === undefined || opts.normalMap === null);
-        const ck = canCache ? `${String(opts.color ?? "#ffffff").toLowerCase()}|${ns}|${side}|${nm ? 1 : 0}` : "";
-        if (canCache && _sbPaperMatCache.has(ck)) return _sbPaperMatCache.get(ck);
+        const tr = Boolean(opts.transparent);
+        const op = opts.opacity ?? 1;
+        const ck = `${String(opts.color ?? "#ffffff").toLowerCase()}|${opts.map?.uuid || ""}|${ns}|${side}|${tr ? 1 : 0}|${op}|${nm ? 1 : 0}`;
+        if (_sbPaperMatCache.has(ck)) return _sbPaperMatCache.get(ck);
         let m;
-        if (typeof P3?.paperMaterial === "function" && !opts.transparent) {
+        if (typeof P3?.paperMaterial === "function" && !tr) {
           m = P3.paperMaterial({
             color: opts.color ?? "#ffffff",
             map: opts.map || null,
@@ -294,15 +295,14 @@
             map: opts.map || null,
             normalMap: nm,
             side,
-            transparent: Boolean(opts.transparent),
-            opacity: opts.opacity ?? 1,
+            transparent: tr,
+            opacity: op,
           });
           if (nm && m.normalScale) m.normalScale.set(ns, ns);
         }
-        if (canCache) {
-          _sbPaperMatCache.set(ck, m);
-          _sbSharedMatSet.add(m);
-        }
+        _sbPaperMatCache.set(ck, m);
+        _sbSharedMatSet.add(m);
+        if (opts.map) _sbSharedTexSet.add(opts.map);
         return m;
       },
       edge(geo, threshold = 25, opacity = 0.50) {
@@ -371,45 +371,49 @@
         return m;
       },
       soilMat(key = "sb_soil", base = "#b28e64", hi = "#c8a67c", lo = "#8e6c44", seed = 31) {
-        return sb._mat(`soil_${key}`, () => {
-          const map = sb.tex(`soil_${key}`, base, hi, lo, seed, (g, rnd) => {
+        return sb._mat(`soil_${String(base).toLowerCase()}`, () => {
+          const map = sb.tex("__neutral_soil", "#efefef", "#ffffff", "#d8d8d8", 31, (g, rnd) => {
             for (let i = 0; i < 140; i++) {
-              g.fillStyle = i % 3 === 0 ? "rgba(242,226,196,0.16)" : "rgba(86,58,32,0.12)";
+              g.fillStyle = i % 3 === 0 ? "rgba(255,250,240,0.20)" : "rgba(65,52,38,0.14)";
               g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 1 + rnd() * 2.8, 0, Math.PI * 2); g.fill();
             }
           });
-          return sb.paperMat({ map, normalScale: 0.54 });
+          (map.userData || (map.userData = {})).isTintablePattern = true;
+          return sb.paperMat({ color: base, map, normalScale: 0.54 });
         });
       },
       turfMat(key = "sb_turf", base = "#9fc068", hi = "#b8d47e", lo = "#82a650", seed = 41) {
-        return sb._mat(`turf_${key}`, () => {
-          const map = sb.tex(`turf_${key}`, base, hi, lo, seed, (g, rnd) => {
+        return sb._mat(`turf_${String(base).toLowerCase()}`, () => {
+          const map = sb.tex("__neutral_turf", "#f0f0f0", "#ffffff", "#dcdcdc", 41, (g, rnd) => {
             for (let i = 0; i < 180; i++) {
-              g.fillStyle = i % 2 === 0 ? "rgba(232,244,180,0.16)" : "rgba(72,102,42,0.10)";
+              g.fillStyle = i % 2 === 0 ? "rgba(255,255,245,0.20)" : "rgba(60,72,48,0.13)";
               const x = rnd() * 256, y = rnd() * 256;
               g.fillRect(x, y, 2, 5 + rnd() * 4);
             }
           });
-          return sb.paperMat({ map, normalScale: 0.48 });
+          (map.userData || (map.userData = {})).isTintablePattern = true;
+          return sb.paperMat({ color: base, map, normalScale: 0.48 });
         });
       },
       waterMat(key = "sb_water", base = "#7ec4d2", hi = "#a8dde6", lo = "#5ca6b8", seed = 53) {
-        return sb._mat(`water_${key}`, () => {
-          const map = sb.tex(`water_${key}`, base, hi, lo, seed, (g, rnd) => {
-            g.strokeStyle = "rgba(255,255,255,0.42)";
+        return sb._mat(`water_${String(base).toLowerCase()}`, () => {
+          const map = sb.tex("__neutral_water", "#f0f2f4", "#ffffff", "#d8e0e6", 53, (g, rnd) => {
+            g.strokeStyle = "rgba(255,255,255,0.52)";
             g.lineWidth = 3;
             for (let i = 0; i < 18; i++) {
               const x = rnd() * 220, y = rnd() * 256, w = 22 + rnd() * 44;
               g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w * 0.5, y - 4, x + w, y); g.stroke();
             }
           });
-          return new THREE.MeshLambertMaterial({ map, transparent: true, opacity: 0.88 });
+          (map.userData || (map.userData = {})).isTintablePattern = true;
+          return sb.paperMat({ color: base, map, normalMap: null, transparent: true, opacity: 0.88 });
         });
       },
       plankMat(key, base, hi, lo, vertical = false, seed = 67) {
-        return sb._mat(`plank_${key}`, () => {
-          const map = sb.tex(`plank_${key}`, base, hi, lo, seed, (g) => {
-            g.strokeStyle = "rgba(70,46,24,0.28)";
+        const dir = vertical ? "v" : "h";
+        return sb._mat(`plank_${dir}_${String(base).toLowerCase()}`, () => {
+          const map = sb.tex(`__neutral_plank_${dir}`, "#f0f0f0", "#ffffff", "#dadada", vertical ? 67 : 71, (g) => {
+            g.strokeStyle = "rgba(54,42,32,0.32)";
             g.lineWidth = 2.5;
             const n = 6;
             for (let i = 1; i < n; i++) {
@@ -419,7 +423,7 @@
               else { g.moveTo(0, pos); g.lineTo(256, pos); }
               g.stroke();
             }
-            g.strokeStyle = "rgba(255,246,225,0.16)";
+            g.strokeStyle = "rgba(255,252,245,0.22)";
             g.lineWidth = 1.5;
             for (let i = 0; i < n; i++) {
               const pos = (256 / n) * i + 5;
@@ -429,48 +433,50 @@
               g.stroke();
             }
           });
-          return sb.paperMat({ map, normalScale: 0.56 });
+          (map.userData || (map.userData = {})).isTintablePattern = true;
+          return sb.paperMat({ color: base, map, normalScale: 0.56 });
         });
       },
       brickMat(key, base, hi, lo, seed = 79) {
-        return sb._mat(`brick_${key}`, () => {
-          const map = sb.tex(`brick_${key}`, base, hi, lo, seed, (g, rnd) => {
+        return sb._mat(`brick_${String(base).toLowerCase()}`, () => {
+          const map = sb.tex("__neutral_brick", "#f0f0f0", "#ffffff", "#dadada", 79, (g, rnd) => {
             const rows = 8, cols = 4;
             const rh = 256 / rows, cw = 256 / cols;
-            g.strokeStyle = "rgba(72,56,42,0.24)";
+            g.strokeStyle = "rgba(58,48,40,0.28)";
             g.lineWidth = 2;
             for (let r = 0; r < rows; r++) {
               const y = r * rh;
               const off = (r % 2) * (cw * 0.5);
               for (let c = -1; c <= cols; c++) {
                 const x = c * cw + off;
-                g.fillStyle = rnd() > 0.5 ? "rgba(255,248,232,0.10)" : "rgba(62,48,36,0.08)";
+                g.fillStyle = rnd() > 0.5 ? "rgba(255,252,245,0.14)" : "rgba(56,48,40,0.10)";
                 g.fillRect(x + 2, y + 2, cw - 4, rh - 4);
                 g.strokeRect(x, y, cw, rh);
               }
             }
           });
-          return sb.paperMat({ map, normalScale: 0.60 });
+          (map.userData || (map.userData = {})).isTintablePattern = true;
+          return sb.paperMat({ color: base, map, normalScale: 0.60 });
         });
       },
       shingleMat(key, base, hi, lo, rows = 20, seed = 89) {
-        return sb._mat(`shingle_${key}`, () => {
-          const rCount = Math.max(8, Math.min(18, Math.round(rows * 0.65)));
-          const map = sb.tex(`shingle_${key}`, base, hi, lo, seed, (g, rnd) => {
+        return sb._mat(`shingle_${String(base).toLowerCase()}`, () => {
+          const rCount = 14;
+          const map = sb.tex("__neutral_shingle", "#f0f0f0", "#ffffff", "#dadada", 89, (g, rnd) => {
             const rh = 256 / rCount, cw = 256 / 8;
             for (let r = 0; r < rCount; r++) {
               const y = r * rh;
               const off = (r % 2) * (cw * 0.5);
               for (let x = -cw; x < 256 + cw; x += cw) {
-                g.fillStyle = rnd() > 0.5 ? "rgba(255,248,232,0.09)" : "rgba(58,36,18,0.065)";
+                g.fillStyle = rnd() > 0.5 ? "rgba(255,252,245,0.13)" : "rgba(52,38,26,0.09)";
                 g.fillRect(x + off + 1, y + 1, cw - 2, rh - 2);
-                g.strokeStyle = "rgba(62,40,22,0.30)";
+                g.strokeStyle = "rgba(52,38,26,0.34)";
                 g.lineWidth = 1.6;
                 g.beginPath();
                 g.moveTo(x + off, y + rh);
                 g.lineTo(x + off + cw, y + rh);
                 g.stroke();
-                g.strokeStyle = "rgba(62,40,22,0.16)";
+                g.strokeStyle = "rgba(52,38,26,0.18)";
                 g.lineWidth = 1.2;
                 g.beginPath();
                 g.moveTo(x + off, y);
@@ -479,7 +485,8 @@
               }
             }
           }, { blotches: 14 });
-          return sb.paperMat({ map, normalScale: 0.66 });
+          (map.userData || (map.userData = {})).isTintablePattern = true;
+          return sb.paperMat({ color: base, map, normalScale: 0.66 });
         });
       },
       normalizeExtrudeUV(geo, scale = 0.45) {
@@ -631,9 +638,38 @@
     };
 
     // =========================================================================
-    // 37 棟真 3D 貼地折紙建築定義（全部基底嚴格從 y = 0 長出！）
+    // 37 棟真 3D 貼地折紙建築定義（全部基底嚴格從 y = 0 長出！同型建築共用模板與材質 -> 30x 批次合併！）
     // =========================================================================
-    const buildDistrictBuilding3D = (buildingId) => {
+    const _buildingTemplateCache = new Map();
+    const cloneBuildingTemplate = (tpl) => {
+      const origSpinners = Array.isArray(tpl.userData?.spinners) ? tpl.userData.spinners : [];
+      const origToMeta = new Map();
+      origSpinners.forEach((sp, i) => {
+        const obj = sp?.obj || (sp?.isObject3D ? sp : null);
+        if (obj) origToMeta.set(obj, { idx: i, wrapped: Boolean(sp?.obj), axis: sp?.axis, speed: sp?.speed });
+      });
+      const clone = tpl.clone(true);
+      if (origToMeta.size > 0) {
+        const origNodes = [];
+        const cloneNodes = [];
+        tpl.traverse((o) => origNodes.push(o));
+        clone.traverse((o) => cloneNodes.push(o));
+        const clonedSpinners = [];
+        for (let i = 0; i < origNodes.length; i++) {
+          const meta = origToMeta.get(origNodes[i]);
+          if (!meta) continue;
+          const cObj = cloneNodes[i];
+          if (!cObj) continue;
+          clonedSpinners[meta.idx] = meta.wrapped ? { obj: cObj, axis: meta.axis, speed: meta.speed } : cObj;
+        }
+        clone.userData.spinners = clonedSpinners.filter(Boolean);
+      } else {
+        clone.userData.spinners = [];
+      }
+      return clone;
+    };
+
+    const buildDistrictBuilding3DRaw = (buildingId) => {
       const grp = new THREE.Group();
       const spinners = [];
       grp.userData.spinners = spinners;
@@ -994,14 +1030,15 @@
             const sailGeo = new THREE.BoxGeometry(0.44, 1.56, 0.036);
             const sail = new THREE.Mesh(sailGeo, pMat("#ecd8b0", 0.16));
             sail.position.set(0.24, 1.14, 0.01); sail.castShadow = true;
-            sail.add(sb.edge(sailGeo, 28, 0.46));
             const outerBar = new THREE.Mesh(new THREE.BoxGeometry(0.042, 1.58, 0.052), sMat("#735032"));
-            outerBar.position.set(0.46, 1.14, 0.018);
+            outerBar.position.set(0.46, 1.14, 0.018); outerBar.castShadow = true;
+            spar.castShadow = true;
             for (let r = 0; r < 5; r++) {
               const rung = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.035, 0.052), sMat("#735032"));
-              rung.position.set(0.23, 0.42 + r * 0.36, 0.02);
+              rung.position.set(0.23, 0.42 + r * 0.36, 0.02); rung.castShadow = true;
               arm.add(rung);
             }
+            nose.castShadow = true;
             arm.add(spar, outerBar, sail);
             hub.add(arm);
           }
@@ -4041,25 +4078,54 @@
       return grp;
     };
 
-    // 星級榮譽裝飾（Lv.3-4 暖金基座邊框、Lv.5 屋頂小旗！）
+    const buildDistrictBuilding3D = (buildingId) => {
+      const key = String(buildingId || "__fallback__");
+      let tpl = _buildingTemplateCache.get(key);
+      if (!tpl) {
+        tpl = buildDistrictBuilding3DRaw(buildingId);
+        tpl.traverse((o) => {
+          if (o.geometry) o.geometry.userData = { ...(o.geometry.userData || {}), _sharedGeo: true };
+          if (o.material) {
+            const ms = Array.isArray(o.material) ? o.material : [o.material];
+            ms.forEach((m) => {
+              if (!m) return;
+              _sbSharedMatSet.add(m);
+              if (m.map) _sbSharedTexSet.add(m.map);
+              if (m.emissiveMap) _sbSharedTexSet.add(m.emissiveMap);
+            });
+          }
+        });
+        _buildingTemplateCache.set(key, tpl);
+      }
+      return cloneBuildingTemplate(tpl);
+    };
+
+    // 星級榮譽裝飾（Lv.3-4 暖金基座邊框、Lv.5 屋頂小旗！共用材質與幾何免重複建立）
+    const _starTrimGeo = new THREE.RingGeometry(1.75, 2.0, 16);
+    _starTrimGeo.rotateX(-Math.PI / 2);
+    _starTrimGeo.userData._sharedGeo = true;
+    const _starTrimMat3 = new THREE.MeshBasicMaterial({ color: "#e6c46e", transparent: true, opacity: 0.58, side: THREE.DoubleSide });
+    const _starTrimMat5 = new THREE.MeshBasicMaterial({ color: "#f5bf3d", transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+    const _starPoleGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.95, 6);
+    _starPoleGeo.userData._sharedGeo = true;
+    const _starFlagShape = new THREE.Shape();
+    _starFlagShape.moveTo(0, 0); _starFlagShape.lineTo(0.42, -0.11); _starFlagShape.lineTo(0, -0.22); _starFlagShape.closePath();
+    const _starFlagGeo = new THREE.ExtrudeGeometry(_starFlagShape, { depth: 0.025, bevelEnabled: false });
+    _starFlagGeo.userData._sharedGeo = true;
+    _sbSharedMatSet.add(_starTrimMat3);
+    _sbSharedMatSet.add(_starTrimMat5);
     const attachStarDecor = (group, level = 1, active = true) => {
       if (!group) return;
       if (level >= 3 && active) {
-        const trim = new THREE.Mesh(
-          new THREE.RingGeometry(1.75, 2.0, 16),
-          new THREE.MeshBasicMaterial({ color: level >= 5 ? "#f5bf3d" : "#e6c46e", transparent: true, opacity: level >= 5 ? 0.85 : 0.58, side: THREE.DoubleSide })
-        );
-        trim.rotation.x = -Math.PI / 2;
+        const trim = new THREE.Mesh(_starTrimGeo, level >= 5 ? _starTrimMat5 : _starTrimMat3);
         trim.position.y = 0.045;
         group.add(trim);
       }
       if (level >= 5 && active) {
         // 精緻低彩度暖金小三角旗（不再用搶戲的亮紅大方旗蓋過主建築）
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.95, 6), sMat("#c69c52"));
+        const pole = new THREE.Mesh(_starPoleGeo, sMat("#c69c52"));
         pole.position.set(1.22, 0.48, 1.18);
-        const flagSh = new THREE.Shape();
-        flagSh.moveTo(0, 0); flagSh.lineTo(0.42, -0.11); flagSh.lineTo(0, -0.22); flagSh.closePath();
-        const flag = new THREE.Mesh(new THREE.ExtrudeGeometry(flagSh, { depth: 0.025, bevelEnabled: false }), pMat("#d99c4a", 0.08));
+        const flag = new THREE.Mesh(_starFlagGeo, pMat("#d99c4a", 0.08));
         flag.position.set(1.22, 0.92, 1.18);
         group.add(pole, flag);
       }

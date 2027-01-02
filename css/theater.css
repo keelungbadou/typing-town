@@ -33,13 +33,13 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 /* Header */
 .tt-th-head {
   display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between;
-  gap: 8px 12px; padding: 6px 14px; min-height: 44px;
+  gap: 8px 12px; padding: 6px 32px 6px 14px; min-height: 44px;
   border-radius: 17px 17px 0 0;
   background: linear-gradient(90deg, #6f2222 0%, #8f2d2c 50%, #6f2222 100%);
   color: #fff6e6; border-bottom: 3px solid #d9ab56; flex-shrink: 0;
 }
 @media (max-width: 960px) {
-  .tt-th-head { flex-wrap: wrap; padding: 6px 10px; gap: 6px; }
+  .tt-th-head { flex-wrap: wrap; padding: 6px 30px 6px 10px; gap: 6px; }
   .tt-th-head-studio { flex-wrap: wrap; }
 }
 .tt-th-title-wrap { display: flex; align-items: center; gap: 8px; order: 1; min-width: 0; flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; }
@@ -810,7 +810,7 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 @media (max-width: 760px) {
   .tt-theater-backdrop { padding: max(16px, calc(env(safe-area-inset-top) + 12px)) max(16px, calc(env(safe-area-inset-right) + 12px)) max(10px, calc(env(safe-area-inset-bottom) + 6px)) max(10px, calc(env(safe-area-inset-left) + 6px)); }
   .tt-theater-shell { height: calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: 16px; }
-  .tt-th-head { flex-wrap: wrap; padding: 6px 10px; gap: 5px; border-radius: 13px 13px 0 0; }
+  .tt-th-head { flex-wrap: wrap; padding: 6px 38px 6px 10px; gap: 5px; border-radius: 13px 13px 0 0; }
   .tt-th-title-wrap { flex: 1 1 auto; order: 1; }
   .tt-th-title-wrap h2 { font-size: 0.98rem; }
   .tt-th-close { order: 2; width: 38px; height: 38px; }
@@ -837,7 +837,7 @@ body.zhuyin-on #theaterModal textarea::placeholder {
 
 /* Mobile Landscape (e.g. 844x390): re-enable studio scroll & give dock readable height */
 @media (max-height: 520px) {
-  .tt-th-head { padding: 4px 10px; gap: 4px; }
+  .tt-th-head { padding: 4px 28px 4px 10px; gap: 4px; }
   .tt-th-body { padding: 6px 10px; gap: 5px; }
   .tt-th-body.is-studio { overflow-y: auto; }
   .tt-th-studio-grid { flex: 0 0 auto; overflow: visible; }

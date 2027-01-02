@@ -4431,11 +4431,13 @@ body.has-touch .tt-move-hint-bar {
   /* Item 3: move leaderboard + scenic preview buttons into one centered unified pill bar at bottom */
   .tt-hud-left-group {
     position: fixed !important;
-    left: 50% !important;
-    right: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    margin: 0 auto !important;
+    width: fit-content !important;
     top: auto !important;
     bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
-    transform: translateX(-50%) !important;
+    transform: none !important;
     z-index: 44 !important;
     display: inline-flex !important;
     flex-wrap: nowrap !important;
@@ -4451,6 +4453,9 @@ body.has-touch .tt-move-hint-bar {
     box-shadow: 0 6px 20px rgba(32, 26, 20, 0.22) !important;
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
+  }
+  .tt-hud-left-group:has(#leaderboardListDrawer:not(.hidden)) {
+    overflow: visible !important;
   }
   .tt-hud-left-group::-webkit-scrollbar { display: none; }
   .tt-hud-left-group .lb-drawer-anchor {
@@ -12602,10 +12607,13 @@ body.zhuyin-on .tt-exam-typing-target.is-en-typing {
   box-shadow: 0 0 0 2px rgba(47, 138, 102, 0.2);
 }
 
-/* === Unified Protruding Top-Right Corner Close Button Across All Panels & Modals (v428) === */
+/* === Unified Protruding Top-Right Corner Close Button Across All Panels & Modals (v428/v429) === */
 .tt-has-corner-close {
   position: relative !important;
   overflow: visible !important;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .tt-guide-dock.tt-has-corner-close,
 .tt-perf-panel.tt-has-corner-close,
@@ -12617,6 +12625,47 @@ body.zhuyin-on .tt-exam-typing-target.is-en-typing {
 .plaza-editor-dock.tt-has-corner-close,
 .lb-list-drawer.tt-has-corner-close {
   position: absolute !important;
+}
+
+/* Prevent HUD, edge buttons, and touch controls from ever covering or blocking active modals/panels */
+.tt-modal-backdrop {
+  z-index: 220;
+}
+.tt-night-banner {
+  z-index: 52;
+  padding-right: 26px;
+}
+body:has(.tt-modal-backdrop:not(.hidden)) #topHud,
+body:has(.tt-modal-backdrop:not(.hidden)) #touchControls,
+body:has(.tt-modal-backdrop:not(.hidden)) #nightLampBanner,
+body:has(.tt-modal-backdrop:not(.hidden)) #btnNightUfoPill,
+body:has(.tt-modal-backdrop:not(.hidden)) #moveHintPill,
+body:has(.pdw-overlay:not(.is-embedded)) #topHud,
+body:has(.pdw-overlay:not(.is-embedded)) #touchControls,
+body:has(.pdw-overlay:not(.is-embedded)) #nightLampBanner,
+body:has(.pdw-overlay:not(.is-embedded)) #btnNightUfoPill,
+body:has(#theaterModal:not(.hidden)) #topHud,
+body:has(#theaterModal:not(.hidden)) #touchControls,
+body:has(#theaterModal:not(.hidden)) #nightLampBanner,
+body:has(#theaterModal:not(.hidden)) #btnNightUfoPill {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+@media (max-width: 780px) {
+  body:has(.plaza-stage.is-editing) #topHud,
+  body:has(.plaza-stage.is-editing) #touchControls,
+  body:has(.plaza-stage.is-editing) #nightLampBanner,
+  body:has(.plaza-stage.is-editing) #btnNightUfoPill {
+    display: none !important;
+  }
+  body:has(.tt-river-dock:not(.hidden)) .tt-hud-left-group,
+  body:has(.tt-river-dock:not(.hidden)) #touchControls,
+  body:has(.tt-river-dock:not(.hidden)) .tt-town-edge-btn {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
+  }
 }
 
 .tt-corner-close {
@@ -12715,15 +12764,38 @@ body.zhuyin-on .tt-exam-typing-target.is-en-typing {
   padding: 0 !important;
   display: flex;
   flex-direction: column;
+  max-width: 100% !important;
+  min-width: 0 !important;
 }
 .tt-modal-card.tt-has-corner-close > .tt-modal-scroll {
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
   max-height: inherit;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 20px;
   border-radius: inherit;
+}
+/* Give headers breathing room from protruding top-right X so buttons/badges stay on one line */
+.tt-modal-card.tt-has-corner-close > .tt-modal-scroll > .tt-modal-head {
+  padding-right: 22px;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.tt-modal-card.tt-has-corner-close > .tt-modal-scroll > .tt-modal-head > h2 {
+  min-width: 0;
+}
+.tt-typing-panel.tt-has-corner-close .tt-panel-head {
+  padding-right: 22px;
+}
+.pdw-modal.tt-has-corner-close .pdw-head {
+  padding-right: 26px !important;
+}
+.tt-perf-panel.tt-has-corner-close .tt-perf-head,
+.tt-rich-tip.tt-has-corner-close .tt-rt-head,
+.lb-list-drawer.tt-has-corner-close .lb-drawer-head {
+  padding-right: 22px;
 }
 #questsModal .tt-modal-card.tt-has-corner-close > .tt-modal-scroll {
   padding: 16px 20px;
@@ -12747,22 +12819,72 @@ body.zhuyin-on .tt-exam-typing-target.is-en-typing {
   max-height: none !important;
 }
 
-/* Town Center keeps crisp rounded corners while letting its top-right X protrude */
+/* Town Center keeps crisp rounded corners & strict viewport bounds while letting its top-right X protrude */
+#townPlannerModal {
+  padding: max(18px, calc(env(safe-area-inset-top, 0px) + 14px))
+    max(16px, calc(env(safe-area-inset-right, 0px) + 12px))
+    max(14px, calc(env(safe-area-inset-bottom, 0px) + 10px))
+    max(14px, calc(env(safe-area-inset-left, 0px) + 10px)) !important;
+}
 #townPlannerModal .tt-tp-modal-card.tt-has-corner-close {
   overflow: visible !important;
+  width: min(1040px, 100%) !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+#townPlannerModal .tt-tp-modal-card.tt-has-corner-close .tt-tp-modal-head {
+  padding-right: 24px;
 }
 #townPlannerModal .tt-tp-modal-card.tt-has-corner-close #townCenterQuickBar.tt-tc-quick-bar {
   border-radius: 20px 0 0 20px;
 }
 #townPlannerModal .tt-tp-modal-card.tt-has-corner-close .tt-tp-right {
   border-radius: 0 20px 20px 0;
+  min-width: 0 !important;
+  max-width: 100% !important;
 }
 @media (max-width: 720px) {
+  #townPlannerModal {
+    padding: max(16px, calc(env(safe-area-inset-top, 0px) + 12px))
+      max(14px, calc(env(safe-area-inset-right, 0px) + 10px))
+      max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px))
+      max(10px, calc(env(safe-area-inset-left, 0px) + 6px)) !important;
+  }
+  #townPlannerModal .tt-tp-modal-card.tt-has-corner-close {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: min(90dvh, 820px) !important;
+    max-height: calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  }
   #townPlannerModal .tt-tp-modal-card.tt-has-corner-close #townCenterQuickBar.tt-tc-quick-bar {
     border-radius: 14px 14px 0 0;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding: 8px 34px 8px 10px !important;
+    box-sizing: border-box !important;
+  }
+  #townPlannerModal .tt-tp-modal-card.tt-has-corner-close #townCenterQuickBar .tt-tc-quick-btn {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
   }
   #townPlannerModal .tt-tp-modal-card.tt-has-corner-close .tt-tp-right {
     border-radius: 0 0 14px 14px;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  #townPlannerModal .tt-tp-modal-card.tt-has-corner-close .tt-tp-modal-head {
+    padding-right: 0;
   }
 }
 
@@ -12890,10 +13012,46 @@ body.is-kbd-open .tt-typing-panel-scroll {
     max-height: 46dvh !important;
     overflow-y: auto !important;
   }
-  .tt-hud .tt-lb-top-left .lb-list-drawer {
+  .tt-plaza-fullscreen .plaza-editor-sel {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px 8px !important;
+    padding-right: 24px !important;
+  }
+  .tt-plaza-fullscreen #plazaEditorSelText {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    font-size: 0.80rem !important;
+    line-height: 1.32 !important;
+  }
+  .tt-plaza-fullscreen .plaza-editor-sel-actions {
+    flex: 0 0 auto !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-end !important;
+    gap: 5px !important;
+  }
+  .tt-plaza-fullscreen .plaza-editor-sel-actions .plaza-ed-btn {
+    padding: 5px 9px !important;
+    font-size: 0.82rem !important;
+    min-height: 32px !important;
+    white-space: nowrap !important;
+  }
+  .tt-hud .tt-lb-top-left .lb-list-drawer.tt-has-corner-close {
+    position: fixed !important;
+    top: auto !important;
+    bottom: max(66px, calc(env(safe-area-inset-bottom, 0px) + 58px)) !important;
     right: max(16px, calc(env(safe-area-inset-right, 0px) + 12px)) !important;
     left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    width: auto !important;
+    max-height: min(62dvh, calc(100dvh - 138px)) !important;
+    z-index: 95 !important;
   }
+}
+/* Keep desktop editor dock top row clear of protruding corner X so action buttons never wrap */
+.tt-plaza-fullscreen .plaza-editor-sel {
+  padding-right: 24px;
 }
 @media (max-width: 640px) {
   #questsModal .tt-modal-card.tt-has-corner-close {

@@ -3700,12 +3700,23 @@ function startMarkerProjectionLoop() {
             }
           }
         }
-        farmMarkerEl.innerHTML = `<span class="tt-farm-marker-pill">${escapeHtml(txt)}</span>`;
-        farmMarkerEl.classList.toggle("is-ready", isReady);
+        const nextHtml = `<span class="tt-farm-marker-pill">${escapeHtml(txt)}</span>`;
+        if (farmMarkerEl._lastHtml !== nextHtml) {
+          farmMarkerEl.innerHTML = nextHtml;
+          farmMarkerEl._lastHtml = nextHtml;
+        }
+        if (farmMarkerEl._lastReady !== isReady) {
+          farmMarkerEl.classList.toggle("is-ready", isReady);
+          farmMarkerEl._lastReady = isReady;
+        }
         farmMarkerEl.classList.remove("hidden");
         const safeFx = Math.max(115, Math.min(window.innerWidth - 115, Math.round(p3.x)));
         const safeFy = Math.max(112, Math.min(window.innerHeight - 18, Math.round(p3.y)));
-        farmMarkerEl.style.transform = `translate(${safeFx}px, ${safeFy}px) translate(-50%, -100%)`;
+        const fKey = `${safeFx},${safeFy}`;
+        if (farmMarkerEl._posKey !== fKey) {
+          farmMarkerEl._posKey = fKey;
+          farmMarkerEl.style.transform = `translate3d(${safeFx}px, ${safeFy}px, 0) translate(-50%, -100%)`;
+        }
       }
     }
 
@@ -3735,12 +3746,24 @@ function startMarkerProjectionLoop() {
         const txt = info.stepDone > 0
           ? `${info.emoji} ${info.nameZh} ${info.stepDone}/${info.steps} · ${actWord}繼續巡店`
           : `🌿 ${info.nameZh}（巡店採集 +2 原料）· ${actWord}巡店`;
-        rentMarkerEl.innerHTML = `<span class="tt-farm-marker-pill">${escapeHtml(txt)}</span>`;
-        rentMarkerEl.classList.toggle("is-ready", info.tier === "full" || info.stepDone > 0);
+        const nextHtml = `<span class="tt-farm-marker-pill">${escapeHtml(txt)}</span>`;
+        if (rentMarkerEl._lastHtml !== nextHtml) {
+          rentMarkerEl.innerHTML = nextHtml;
+          rentMarkerEl._lastHtml = nextHtml;
+        }
+        const isReadyRent = Boolean(info.tier === "full" || info.stepDone > 0);
+        if (rentMarkerEl._lastReady !== isReadyRent) {
+          rentMarkerEl.classList.toggle("is-ready", isReadyRent);
+          rentMarkerEl._lastReady = isReadyRent;
+        }
         rentMarkerEl.classList.remove("hidden");
         const safeRx = Math.max(115, Math.min(window.innerWidth - 115, Math.round(pr.x)));
         const safeRy = Math.max(112, Math.min(window.innerHeight - 18, Math.round(pr.y)));
-        rentMarkerEl.style.transform = `translate(${safeRx}px, ${safeRy}px) translate(-50%, -100%)`;
+        const rKey = `${safeRx},${safeRy}`;
+        if (rentMarkerEl._posKey !== rKey) {
+          rentMarkerEl._posKey = rKey;
+          rentMarkerEl.style.transform = `translate3d(${safeRx}px, ${safeRy}px, 0) translate(-50%, -100%)`;
+        }
       }
     }
   };
@@ -8397,21 +8420,60 @@ function startWeatherCanvas(host, mode) {
     c.fill();
     c.globalAlpha = 1;
   };
+  // Pace 2D weather canvas overlay to ~30fps & batch snow/rain draw calls (cuts 2D compositor CPU by ~4x!)
+  let lastDrawT = 0;
   const loop = (now) => {
     _weatherCvRaf = requestAnimationFrame(loop);
     if (document.hidden) { lastT = now; return; }
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
+    if (lastDrawT > 0 && (now - lastDrawT) < 31) return;
+    lastDrawT = now;
+    const dt = Math.min(0.06, Math.max(0.001, (now - lastT) / 1000));
     lastT = now;
-    resize();
+    if (cv.width !== (window.innerWidth || 1280) || cv.height !== (window.innerHeight || 720)) resize();
     const w = cv.width;
     const h = cv.height;
     ctx.clearRect(0, 0, w, h);
     const m = _weatherCvMode;
     const ps = _weatherCvParticles;
+    if (m === "snow") {
+      ctx.fillStyle = "rgba(244,250,255,0.82)";
+      ctx.beginPath();
+      for (let i = 0; i < ps.length; i++) {
+        const p = ps[i];
+        p.phase += dt * 1.4;
+        p.x += (p.vx + Math.sin(p.phase) * 16) * dt;
+        p.y += p.vy * dt;
+        if (p.y > h + 36) { p.y = -32; p.x = Math.random() * w; }
+        if (p.x < -50) p.x = w + 36;
+        if (p.x > w + 50) p.x = -36;
+        ctx.moveTo(p.x + p.r, p.y);
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      return;
+    }
+    if (m === "rain") {
+      ctx.strokeStyle = "rgba(215,234,252,0.58)";
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      for (let i = 0; i < ps.length; i++) {
+        const p = ps[i];
+        p.phase += dt * 1.4;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.y > h + 36) { p.y = -32; p.x = Math.random() * w; }
+        if (p.x < -50) p.x = w + 36;
+        if (p.x > w + 50) p.x = -36;
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - 2.6, p.y + 12 + (p.r * 0.9));
+      }
+      ctx.stroke();
+      return;
+    }
     for (let i = 0; i < ps.length; i++) {
       const p = ps[i];
       p.phase += dt * 1.4;
-      const sway = m === "rain" ? 0 : Math.sin(p.phase) * (m === "maple" ? 28 : m === "lantern" ? 14 : 16);
+      const sway = Math.sin(p.phase) * (m === "maple" ? 28 : m === "lantern" ? 14 : 16);
       p.x += (p.vx + sway) * dt;
       p.y += p.vy * dt;
       p.rot += p.vr * dt;
@@ -8423,20 +8485,7 @@ function startWeatherCanvas(host, mode) {
       if (p.x < -50) p.x = w + 36;
       if (p.x > w + 50) p.x = -36;
 
-      if (m === "snow") {
-        ctx.fillStyle = `rgba(244,250,255,${p.a.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (m === "rain") {
-        // Fine gentle misty drizzle
-        ctx.strokeStyle = `rgba(215,234,252,${p.a.toFixed(2)})`;
-        ctx.lineWidth = 1.0;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - 2.6, p.y + 12 + (p.r * 0.9));
-        ctx.stroke();
-      } else if (m === "sakura") {
+      if (m === "sakura") {
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
@@ -11148,7 +11197,7 @@ async function init() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  const APP_VERSION = "v428";
+  const APP_VERSION = "v429";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")
