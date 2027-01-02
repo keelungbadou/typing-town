@@ -4407,6 +4407,11 @@ body.has-touch .tt-move-hint-bar {
     font-size: 0.78rem !important;
     padding: 1px 7px !important;
   }
+  @media (orientation: portrait) {
+    #hudLevel .tt-hud-level-title {
+      display: none !important;
+    }
+  }
   .tt-player-sub {
     display: grid !important;
     grid-template-columns: repeat(3, auto) !important;

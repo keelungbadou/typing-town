@@ -525,7 +525,14 @@ function renderHud() {
   $("hudRankIcon").textContent = activeTitle?.icon || rank.icon;
   const hudLabel = getPlayerNickname(profile);
   $("hudName").textContent = isGuestProfile(profile) ? `${hudLabel} (試玩)` : hudLabel;
-  $("hudLevel").textContent = `Lv.${level} ${activeTitle?.name || rank.title}`;
+  const titleName = activeTitle?.name || rank.title || "";
+  const hudLvEl = $("hudLevel");
+  if (hudLvEl) {
+    hudLvEl.innerHTML = titleName
+      ? `Lv.${level}<span class="tt-hud-level-title"> ${escapeHtml(titleName)}</span>`
+      : `Lv.${level}`;
+    hudLvEl.title = titleName ? `Lv.${level} ${titleName}` : `Lv.${level}`;
+  }
   $("hudXp").textContent = `${profile.xp || 0} XP`;
   $("hudCoins").textContent = `🪙 ${profile.coins || 0}`;
   $("hudEnergy").textContent = `⚡ ${profile.energy}/${profile.maxEnergy}`;
@@ -11236,7 +11243,7 @@ async function init() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  const APP_VERSION = "v430";
+  const APP_VERSION = "v431";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")
