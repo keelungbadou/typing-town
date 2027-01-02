@@ -330,7 +330,7 @@ function ensureProfileDefaults(p) {
     // 4 年級以上學生一律強制關閉注音（使用 Noto Serif TC）
     p.zhuyin = false;
   } else if (p.zhuyin === undefined) {
-    p.zhuyin = true;
+    p.zhuyin = !isGuestProfile(p);
   }
   if (p.aiMode === undefined) p.aiMode = false;
   if (!p.eduStats || typeof p.eduStats !== "object") {
@@ -7597,10 +7597,11 @@ async function renderLeaderboardDrawer() {
     }
   }
 
+  drawer.classList.add("tt-has-corner-close");
   drawer.innerHTML = `
+    <button type="button" class="tt-corner-close is-sm" id="btnCloseLbDrawer" aria-label="關閉">✕</button>
     <div class="lb-drawer-head">
       <span id="lbHeadTitle">🏆 努力值排行榜</span>
-      <button type="button" class="tt-icon-btn" id="btnCloseLbDrawer" aria-label="關閉">✕</button>
     </div>
     <div class="lb-drawer-body" id="lbDrawerBody"></div>
     <div class="lb-drawer-tools" id="lbDrawerTools">
@@ -11147,7 +11148,7 @@ async function init() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  const APP_VERSION = "v427";
+  const APP_VERSION = "v428";
   const settingsVerEl = $("settingsAppVersion");
   if (settingsVerEl) settingsVerEl.textContent = `版本：${APP_VERSION}`;
   fetch("/api/version")

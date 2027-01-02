@@ -113,25 +113,28 @@ export function showRichTooltip(anchorEl, payload) {
     : "";
 
   pop.classList.toggle("is-wide", Boolean(payload.wide));
+  pop.classList.add("tt-has-corner-close");
   pop.innerHTML = `
-    <div class="tt-rt-head">
-      <div class="tt-rt-title-wrap">
-        ${payload.icon ? `<span class="tt-rt-ico">${esc(payload.icon)}</span>` : ""}
-        <strong class="tt-rt-title">${esc(payload.title || "小鎮說明")}</strong>
-        ${payload.badge ? `<span class="tt-rt-badge">${esc(payload.badge)}</span>` : ""}
+    <button type="button" class="tt-rt-close tt-corner-close is-sm" data-rt-close aria-label="關閉說明">✕</button>
+    <div class="tt-rt-scroll">
+      <div class="tt-rt-head">
+        <div class="tt-rt-title-wrap">
+          ${payload.icon ? `<span class="tt-rt-ico">${esc(payload.icon)}</span>` : ""}
+          <strong class="tt-rt-title">${esc(payload.title || "小鎮說明")}</strong>
+          ${payload.badge ? `<span class="tt-rt-badge">${esc(payload.badge)}</span>` : ""}
+        </div>
       </div>
-      <button type="button" class="tt-rt-close" data-rt-close aria-label="關閉說明">✕</button>
+      ${tagsHtml}
+      ${kvHtml}
+      <div class="tt-rt-sections">${sectionsHtml}</div>
+      ${payload.footer ? `<div class="tt-rt-foot">${esc(payload.footer)}</div>` : ""}
     </div>
-    ${tagsHtml}
-    ${kvHtml}
-    <div class="tt-rt-sections">${sectionsHtml}</div>
-    ${payload.footer ? `<div class="tt-rt-foot">${esc(payload.footer)}</div>` : ""}
   `;
 
   pop.classList.remove("hidden");
 
   // 精準定位並保證四邊絕不超出螢幕；指定 data-tt-side="right" 時優先放左右側不遮蔽連線圖
-  const margin = 12;
+  const margin = 18;
   const gap = 10;
   const aRect = anchorEl.getBoundingClientRect();
   const pRect = pop.getBoundingClientRect();

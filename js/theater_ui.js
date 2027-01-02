@@ -290,20 +290,23 @@ function toggleDemoMenu(anchorBtn) {
       </div>
     </div>
   `;
+  _demoMenuEl.classList.add("tt-has-corner-close");
   _demoMenuEl.innerHTML = `
-    <div class="tt-th-demo-head">
-      <span>🌟 挑選示範／接寫劇本</span>
-      <button type="button" class="tt-rt-close" data-th-demo-close aria-label="關閉清單">✕</button>
+    <button type="button" class="tt-rt-close tt-corner-close is-sm" data-th-demo-close aria-label="關閉清單">✕</button>
+    <div class="tt-th-demo-scroll">
+      <div class="tt-th-demo-head">
+        <span>🌟 挑選示範／接寫劇本</span>
+      </div>
+      <div class="tt-th-demo-sec">🤣 完整搞笑範例（${complete.length}）</div>
+      ${complete.map((d) => rowHtml(d, false)).join("")}
+      <div class="tt-th-demo-sec is-starter">✍️ 接寫挑戰（${starters.length}）</div>
+      ${starters.map((d) => rowHtml(d, true)).join("")}
     </div>
-    <div class="tt-th-demo-sec">🤣 完整搞笑範例（${complete.length}）</div>
-    ${complete.map((d) => rowHtml(d, false)).join("")}
-    <div class="tt-th-demo-sec is-starter">✍️ 接寫挑戰（${starters.length}）</div>
-    ${starters.map((d) => rowHtml(d, true)).join("")}
   `;
   _demoMenuEl.classList.remove("hidden");
   const aRect = anchorBtn.getBoundingClientRect();
   const pRect = _demoMenuEl.getBoundingClientRect();
-  const margin = 12;
+  const margin = 18;
   const left = Math.max(margin, Math.min(window.innerWidth - pRect.width - margin, aRect.left + aRect.width / 2 - pRect.width / 2));
   const fitBelow = aRect.bottom + 8 + pRect.height <= window.innerHeight - margin;
   const top = fitBelow ? aRect.bottom + 8 : Math.max(margin, aRect.top - pRect.height - 8);
@@ -419,7 +422,8 @@ function ensureModalDom() {
   el.setAttribute("aria-modal", "true");
   el.setAttribute("aria-labelledby", "theaterDialogTitle");
   el.innerHTML = `
-    <div class="tt-theater-shell">
+    <div class="tt-theater-shell tt-has-corner-close">
+      <button type="button" class="tt-th-close tt-corner-close" id="btnCloseTheater" aria-label="關閉劇場" data-tt-tip="th_close">✕</button>
       <header class="tt-th-head">
         <div class="tt-th-title-wrap">
           <h2 id="theaterDialogTitle" data-tt-tip="th_title">🎭 紙雕大劇場</h2>
@@ -430,7 +434,6 @@ function ensureModalDom() {
           <button type="button" role="tab" aria-selected="false" class="tt-th-tab" data-th-tab="studio">✍️ 創作室</button>
           <button type="button" role="tab" aria-selected="false" class="tt-th-tab" data-th-tab="mine">📁 我的劇本</button>
         </nav>
-        <button type="button" class="tt-th-close" id="btnCloseTheater" aria-label="關閉劇場" data-tt-tip="th_close">✕</button>
       </header>
       <main class="tt-th-body" id="theaterBody"></main>
       <footer class="tt-th-foot" id="theaterFoot" role="status" aria-live="polite"></footer>

@@ -63,7 +63,7 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="css/theater.css" />
 </head>
-<body class="tt-body zhuyin-on">
+<body class="tt-body serif-tc">
   <!-- Full-Viewport 3D Papercraft Town Canvas -->
   <div id="plazaMount" class="tt-plaza-fullscreen" aria-label="3D 紙雕小鎮世界"></div>
   <!-- Lightweight Auto-Monthly Seasonal Falling Particles Overlay (pointer-events:none) -->
@@ -210,12 +210,12 @@
   <button type="button" id="btnSkipStoryVoice" class="tt-skip-voice-pill hidden" title="跳過開場說書旁白">⏭ 跳過旁白</button>
 
   <!-- Pitch-Black Night No-Lamp Historical Comedy Banner & Alien Guide Light Trigger -->
-  <div id="nightLampBanner" class="tt-night-banner hidden" role="status" aria-live="polite">
+  <div id="nightLampBanner" class="tt-night-banner tt-has-corner-close hidden" role="status" aria-live="polite">
+    <button type="button" id="btnNightBannerClose" class="tt-night-close tt-corner-close is-sm" title="收合提示" aria-label="收合提示">✕</button>
     <span id="nightLampText" class="tt-night-banner-text">🌙 晚上伸手不見五指！快買街燈或吊燈架照明吧！</span>
     <div class="tt-night-banner-actions">
       <button type="button" id="btnNightBuyLamp" class="tt-night-btn">💡 買燈照明</button>
       <button type="button" id="btnNightHireUfo" class="tt-night-btn is-ufo">🛸 外星人照路 (25🪙)</button>
-      <button type="button" id="btnNightBannerClose" class="tt-night-close" title="收合提示">✕</button>
     </div>
   </div>
   <button type="button" id="btnNightUfoPill" class="tt-night-ufo-pill hidden" title="請外星飛碟跟隨開導引光線 90 秒（可殺價！）">🛸 外星照路 (25🪙)</button>
@@ -243,7 +243,9 @@
       <div id="rpgPortraitName" class="tt-rpg-portrait-name">熊博士</div>
     </div>
 
-    <div class="tt-typing-panel tt-rpg-box">
+    <div class="tt-typing-panel tt-rpg-box tt-has-corner-close">
+      <button type="button" id="btnCloseTyping" class="tt-corner-close" title="離開" aria-label="離開">✕</button>
+      <div class="tt-typing-panel-scroll">
       <div class="tt-panel-head">
         <div class="tt-npc-id">
           <div>
@@ -260,7 +262,6 @@
             <span id="metricSpeed">0 字/分</span>
             <span id="metricAcc">100%</span>
           </div>
-          <button type="button" id="btnCloseTyping" class="tt-icon-btn" title="離開">✕</button>
         </div>
       </div>
 
@@ -448,15 +449,17 @@
           <button type="button" id="btnRewardWardrobe" class="tt-btn-sm tt-reward-btn">👔 換裝</button>
         </div>
       </div>
+      </div>
     </div>
   </section>
 
   <!-- Decor Shop Modal (Purely Decorative Props & Lamps; Core Production Buildings live in Knowledge Town!) -->
   <div id="decorModal" class="tt-modal-backdrop hidden">
-    <div class="tt-modal-card tt-modal-wide">
+    <div class="tt-modal-card tt-modal-wide tt-has-corner-close">
+      <button type="button" class="tt-corner-close" data-close-modal="decorModal" aria-label="關閉">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 class="hand-title">🏠 小鎮裝飾與照明商店</h2>
-        <button type="button" class="tt-icon-btn" data-close-modal="decorModal">✕</button>
       </div>
       <div id="decorCoinsBanner" class="tt-bag-energy">🪙 目前金幣：120</div>
       <div class="tt-decor-core-note">
@@ -477,15 +480,17 @@
         <button type="button" id="btnSubmitDecor" class="tt-btn-primary">購買</button>
       </div>
       <div id="decorFeedback" class="tt-feedback"></div>
+      </div>
     </div>
   </div>
 
   <!-- Quests Modal (typing-only claim!) -->
   <div id="questsModal" class="tt-modal-backdrop hidden">
-    <div class="tt-modal-card tt-modal-wide">
+    <div class="tt-modal-card tt-modal-wide tt-has-corner-close">
+      <button type="button" class="tt-corner-close" data-close-modal="questsModal" aria-label="關閉">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 class="hand-title">📜 小鎮任務表 <span id="questsTierBadge" class="tt-badge" style="font-size:0.78rem;vertical-align:middle;margin-left:6px;"></span></h2>
-        <button type="button" class="tt-icon-btn" data-close-modal="questsModal">✕</button>
       </div>
       <div id="questsList" class="tt-list-col"></div>
       <div class="tt-input-bar" style="margin-top:10px;">
@@ -501,15 +506,17 @@
         <button type="button" id="btnSubmitQuest" class="tt-btn-primary">領取</button>
       </div>
       <div id="questFeedback" class="tt-feedback"></div>
+      </div>
     </div>
   </div>
 
   <!-- Inventory / Bag Modal (9-slot 3x3 grid + pager + typing-only use!) -->
   <div id="bagModal" class="tt-modal-backdrop hidden">
-    <div class="tt-modal-card tt-modal-wide">
+    <div class="tt-modal-card tt-modal-wide tt-has-corner-close">
+      <button type="button" class="tt-corner-close" data-close-modal="bagModal" aria-label="關閉">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 class="hand-title">🎒 我的背包</h2>
-        <button type="button" class="tt-icon-btn" data-close-modal="bagModal">✕</button>
       </div>
       <div id="bagEnergyBanner" class="tt-bag-energy">⚡ 目前能量：100 / 100</div>
       <div id="bagGrid" class="tt-bag-grid"></div>
@@ -537,6 +544,7 @@
         <button type="button" id="btnSubmitBag" class="tt-btn-primary">送出</button>
       </div>
       <div id="bagFeedback" class="tt-feedback"></div>
+      </div>
     </div>
   </div>
 
@@ -581,10 +589,11 @@
 
   <!-- What's New Prompt for Returning Players -->
   <div id="whatsNewModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="小鎮改版新功能通知">
-    <div class="tt-modal-card tt-wn-card">
+    <div class="tt-modal-card tt-wn-card tt-has-corner-close">
+      <button type="button" id="btnCloseWhatsNew" class="tt-corner-close" aria-label="關閉">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 class="hand-title">🎉 紙雕小鎮全新改版！</h2>
-        <button type="button" id="btnCloseWhatsNew" class="tt-icon-btn" aria-label="關閉">✕</button>
       </div>
       <p class="tt-wn-lead">小鎮加入了許多超好玩的新功能，快來看看新版「遊戲介紹」吧：</p>
       <ul class="tt-wn-list">
@@ -601,12 +610,14 @@
           <button type="button" id="btnWhatsNewGuide" class="tt-btn-primary">📖 查看新遊戲介紹</button>
         </div>
       </div>
+      </div>
     </div>
   </div>
 
   <!-- Knowledge Town Planner & Economy Hub Modal (Phase 1–4 Unified Papercraft Hub) -->
   <div id="townPlannerModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="知識城鎮與資源中心">
-    <div class="tt-modal-card tt-tp-modal-card">
+    <div class="tt-modal-card tt-tp-modal-card tt-has-corner-close">
+      <button type="button" id="btnCloseTownPlanner" class="tt-corner-close" aria-label="關閉">✕</button>
       <aside id="townCenterQuickBar" class="tt-tc-quick-bar" aria-label="小鎮主要功能">
         <span class="tt-tc-rail-lbl">主要</span>
         <button type="button" id="btnTownInfo" class="tt-tc-quick-btn is-active" data-tc-embed="info">📊 城鎮資訊</button>
@@ -625,7 +636,6 @@
           <div id="townPlannerSummary" class="tt-tp-summary"></div>
           <div class="tt-tp-head-actions">
             <button type="button" id="btnDistHelp" class="tt-info-btn" data-tt-tip="tt_dist_3d_guide" aria-label="3D 城鎮操作說明" title="3D 城鎮操作說明">?</button>
-            <button type="button" id="btnCloseTownPlanner" class="tt-icon-btn" aria-label="關閉">✕</button>
           </div>
         </div>
         <div id="townCenterTabPane" class="tt-tp-main">
@@ -640,21 +650,24 @@
 
   <!-- Leaderboard Modal -->
   <div id="leaderboardModal" class="tt-modal-backdrop hidden">
-    <div class="tt-modal-card">
+    <div class="tt-modal-card tt-has-corner-close">
+      <button type="button" class="tt-corner-close" data-close-modal="leaderboardModal" aria-label="關閉">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 class="hand-title">🏆 小鎮打字榮譽排行榜</h2>
-        <button type="button" class="tt-icon-btn" data-close-modal="leaderboardModal">✕</button>
       </div>
       <div id="leaderboardBody" class="tt-board-list"></div>
+      </div>
     </div>
   </div>
 
   <!-- AI Settings Modal (比照會考網 API Key 設定方式) -->
   <div id="aiSettingsModal" class="tt-modal-backdrop hidden">
-    <div class="tt-modal-card">
+    <div class="tt-modal-card tt-has-corner-close">
+      <button type="button" class="tt-corner-close" data-close-modal="aiSettingsModal" aria-label="關閉">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 class="hand-title">🤖 AI 動態對話設定</h2>
-        <button type="button" class="tt-icon-btn" data-close-modal="aiSettingsModal">✕</button>
       </div>
       <p class="muted" style="margin-bottom:12px;">
         比照會考網機制：若後端環境已設定站方金鑰將自動連線；您也可以在此填入個人 API Key（僅存於本機瀏覽器），讓每位 NPC 每次對話都由 AI 即時生成。
@@ -678,15 +691,17 @@
           <button type="button" id="btnSaveAiKey" class="tt-btn-primary">儲存設定</button>
         </div>
       </div>
+      </div>
     </div>
   </div>
 
   <!-- Direct In-Field Single-Plot Modal (walk into any of the 5 real 3D farmland beds!) -->
   <div id="fieldPlotModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="農田照顧">
-    <div class="tt-modal-card tt-field-card">
+    <div class="tt-modal-card tt-field-card tt-has-corner-close">
+      <button type="button" class="tt-corner-close" id="btnCloseFieldPlot" aria-label="關閉">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 id="fieldPlotTitle" class="hand-title">🌾 第 1 塊農地</h2>
-        <button type="button" class="tt-icon-btn" id="btnCloseFieldPlot">✕</button>
       </div>
       <div id="fieldPlotBody" class="tt-field-body"></div>
       <div id="fieldTypingWrap" class="tt-input-bar" style="margin-top:10px;">
@@ -702,15 +717,17 @@
         <button type="button" id="btnSubmitField" class="tt-btn-primary">送出</button>
       </div>
       <div id="fieldPlotFeedback" class="tt-feedback"></div>
+      </div>
     </div>
   </div>
 
   <!-- Player-Built Building Rent Collection Modal (typing required!) -->
   <div id="rentModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="建築收租">
-    <div class="tt-modal-card tt-field-card">
+    <div class="tt-modal-card tt-field-card tt-has-corner-close">
+      <button type="button" class="tt-corner-close" id="btnCloseRent" aria-label="關閉">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 id="rentModalTitle" class="hand-title">💰 建築收租</h2>
-        <button type="button" class="tt-icon-btn" id="btnCloseRent">✕</button>
       </div>
       <div id="rentModalBody" class="tt-field-body"></div>
       <div id="rentTypingWrap" class="tt-input-bar" style="margin-top:10px;">
@@ -726,26 +743,30 @@
         <button type="button" id="btnSubmitRent" class="tt-btn-primary">推進</button>
       </div>
       <div id="rentModalFeedback" class="tt-feedback"></div>
+      </div>
     </div>
   </div>
 
   <!-- Personal Typing Stats Modal -->
   <div id="statsModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="我的打字成績">
-    <div class="tt-modal-card tt-stats-card">
+    <div class="tt-modal-card tt-stats-card tt-has-corner-close">
+      <button type="button" class="tt-corner-close" data-close-modal="statsModal" aria-label="關閉">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 class="hand-title">📊 我的打字成績</h2>
-        <button type="button" class="tt-icon-btn" data-close-modal="statsModal">✕</button>
       </div>
       <div id="statsModalBody" class="tt-stats-body"></div>
+      </div>
     </div>
   </div>
 
   <!-- Profile Edit Modal (Nickname & Password) -->
   <div id="profileEditModal" class="tt-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="個人設定">
-    <div class="tt-modal-card" style="width:min(440px, calc(100vw - 24px));">
+    <div class="tt-modal-card tt-has-corner-close" style="width:min(440px, calc(100vw - 24px));">
+      <button type="button" class="tt-corner-close" data-close-modal="profileEditModal" aria-label="關閉">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 class="hand-title">⚙️ 個人設定</h2>
-        <button type="button" class="tt-icon-btn" data-close-modal="profileEditModal">✕</button>
       </div>
       <div class="tt-form" style="gap:10px;">
         <label for="editNicknameInput">角色暱稱（顯示在角色上方）</label>
@@ -785,7 +806,8 @@
         <button type="button" id="btnSavePassword" class="tt-btn-primary tt-btn-full">更新密碼</button>
         <div id="editPasswordFb" class="tt-feedback"></div>
       </div>
-      <div id="settingsAppVersion" class="muted" style="margin-top:14px; padding-top:10px; border-top:1px dashed rgba(124,108,92,0.22); text-align:center; font-size:0.82rem; font-weight:700; letter-spacing:0.03em;">版本：v427</div>
+      <div id="settingsAppVersion" class="muted" style="margin-top:14px; padding-top:10px; border-top:1px dashed rgba(124,108,92,0.22); text-align:center; font-size:0.82rem; font-weight:700; letter-spacing:0.03em;">版本：v428</div>
+      </div>
     </div>
   </div>
 
@@ -796,12 +818,13 @@
 
   <!-- Godzilla 45s Typing Defense Minigame (triggered after theater!) -->
   <div id="godzillaModal" class="tt-modal-backdrop hidden">
-    <div class="tt-modal-card tt-godzilla-card">
+    <div class="tt-modal-card tt-godzilla-card tt-has-corner-close">
+      <button type="button" id="btnCloseGodzilla" class="tt-corner-close" title="關閉放棄（會遭吉古拉破壞）" aria-label="關閉放棄">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 class="hand-title">🦖 快打字趕跑吉古拉！</h2>
         <div class="tt-gz-head-right">
           <span id="godzillaTimerBadge" class="tt-badge tt-gz-timer">45 秒</span>
-          <button type="button" id="btnCloseGodzilla" class="tt-icon-btn" title="關閉放棄（會遭吉古拉破壞）">✕</button>
         </div>
       </div>
       <p class="muted" style="margin:6px 0 8px; text-wrap:balance;">成功 <span style="white-space:nowrap;">+3 原料</span>＋<span style="white-space:nowrap;">結算稅收</span>、<span style="white-space:nowrap;">+24 XP</span>｜時間到會破壞物品或作物</p>
@@ -812,17 +835,19 @@
         <button type="button" id="btnSubmitGodzilla" class="tt-btn-primary">趕走牠！</button>
       </div>
       <div id="godzillaFeedback" class="tt-feedback"></div>
+      </div>
     </div>
   </div>
 
   <!-- River Fall Water-Safety Typing Self-Rescue / Paid Alien UFO Rescue Bottom Dock (keeps 3D river performance unobstructed!) -->
   <div id="riverRescueModal" class="tt-river-dock hidden" role="dialog" aria-modal="false" aria-label="落水自救挑戰">
-    <div class="tt-modal-card tt-river-card">
+    <div class="tt-modal-card tt-river-card tt-has-corner-close">
+      <button type="button" id="btnAdminCloseRiver" class="tt-corner-close tt-admin-close-btn hidden" title="管理員直接關閉落水事件" aria-label="直接關閉落水事件">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 id="riverRescueTitle" class="hand-title">🌊 撲通！你掉進河裡了！</h2>
         <div class="tt-gz-head-right">
           <span id="riverTimerBadge" class="tt-badge tt-gz-timer">20 秒</span>
-          <button type="button" id="btnAdminCloseRiver" class="tt-icon-btn tt-admin-close-btn hidden" title="管理員直接關閉落水事件" aria-label="直接關閉落水事件">✕</button>
         </div>
       </div>
       <p id="riverRescueDesc" class="muted" style="margin:4px 0 6px; font-size:0.86rem; text-wrap:balance;">快在時間內打出水域安全標語就能自行游上岸（獎勵 <span style="white-space:nowrap;">+15 XP</span>）！超時將需花費 <span style="white-space:nowrap;">30 🪙</span> 請外星人吊救。</p>
@@ -850,17 +875,19 @@
         <button type="button" id="btnPayRiverUfo" class="tt-btn-primary tt-btn-full" style="margin-top:8px;">🛸 支付 30 🪙 請外星人救我！</button>
       </div>
       <div id="riverFeedback" class="tt-feedback"></div>
+      </div>
     </div>
   </div>
 
   <!-- Alien Guide Spotlight & UfoTube Premium Bargaining Dock -->
   <div id="alienGuideDealDock" class="tt-river-dock hidden" role="dialog" aria-modal="false" aria-label="外星服務談判">
-    <div class="tt-modal-card tt-river-card tt-guide-deal-card">
+    <div class="tt-modal-card tt-river-card tt-guide-deal-card tt-has-corner-close">
+      <button type="button" id="btnCloseGuideDeal" class="tt-corner-close" title="取消" aria-label="取消">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head">
         <h2 id="guideDealTitle" class="hand-title">🛸 請外星人開導引光線（90 秒）</h2>
         <div class="tt-gz-head-right">
           <span id="guideDealPriceBadge" class="tt-badge">報價 25 🪙</span>
-          <button type="button" id="btnCloseGuideDeal" class="tt-icon-btn" title="取消">✕</button>
         </div>
       </div>
       <div class="tt-guide-deal-tabs" role="tablist" aria-label="外星服務項目">
@@ -885,19 +912,21 @@
       </div>
       <button type="button" id="btnConfirmGuideDeal" class="tt-btn-primary tt-btn-full" style="margin-top:8px;">🛸 成交！支付 25 🪙 開啟導引光線</button>
       <div id="guideDealFeedback" class="tt-feedback"></div>
+      </div>
     </div>
   </div>
 
   <!-- Principal Patrol Ultra-Compact Bottom Dock (leaves upper 75%+ completely open for 3D scene!) -->
   <div id="principalExamDock" class="tt-river-dock tt-principal-dock hidden" role="dialog" aria-modal="false" aria-label="女校長巡堂突擊抽考">
-    <div class="tt-modal-card tt-river-card tt-principal-card">
+    <div class="tt-modal-card tt-river-card tt-principal-card tt-has-corner-close">
+      <button type="button" id="btnAdminClosePrincipal" class="tt-corner-close tt-admin-close-btn hidden" title="管理員直接關閉校長抽考" aria-label="直接關閉校長抽考">✕</button>
+      <div class="tt-modal-scroll">
       <div class="tt-modal-head tt-principal-head">
         <h2 id="principalExamTitle" class="hand-title">👩‍🏫 校長抽考</h2>
         <div class="tt-gz-head-right tt-principal-head-actions">
           <span id="principalExamBadge" class="tt-badge tt-principal-badge">+3原料 +收稅 +35XP</span>
           <button type="button" id="btnTogglePrincipalExplain" class="tt-principal-chip hidden" title="查看正解與解析">📖 解析</button>
           <button type="button" id="btnSwitchPrincipalMode" class="tt-principal-chip is-pay hidden">💰 付費／殺價</button>
-          <button type="button" id="btnAdminClosePrincipal" class="tt-icon-btn tt-admin-close-btn hidden" title="管理員直接關閉校長抽考" aria-label="直接關閉校長抽考">✕</button>
         </div>
       </div>
       <!-- Stage 1: Compact Quiz -->
@@ -936,6 +965,7 @@
         </div>
       </div>
       <div id="principalFeedback" class="tt-feedback tt-principal-fb"></div>
+      </div>
     </div>
   </div>
 
@@ -1057,7 +1087,8 @@
   <div id="guideModal" class="tt-guide-layer hidden" role="dialog" aria-modal="true" aria-label="小鎮導覽">
     <div id="guideScrim" class="tt-guide-scrim"></div>
     <div id="guideSpotlight" class="tt-guide-spotlight hidden" aria-hidden="true"></div>
-    <div id="guideCard" class="tt-guide-dock">
+    <div id="guideCard" class="tt-guide-dock tt-has-corner-close">
+      <button type="button" class="tt-corner-close tt-guide-close" id="btnCloseGuide" aria-label="跳過導覽" title="跳過導覽">✕</button>
       <div class="tt-guide-dock-top">
         <div id="guideAvatar" class="tt-guide-avatar hidden"></div>
         <div class="tt-guide-text">
@@ -1068,7 +1099,6 @@
           <h2 id="guideTitle" class="tt-guide-title">歡迎來到紙雕小鎮！</h2>
           <p id="guideDesc" class="tt-guide-desc"></p>
         </div>
-        <button type="button" class="tt-icon-btn tt-guide-close" id="btnCloseGuide" aria-label="跳過導覽" title="跳過導覽">✕</button>
       </div>
       <div class="tt-guide-foot">
         <div class="tt-guide-foot-left">
@@ -1082,10 +1112,10 @@
   </div>
 
   <!-- Admin Live Performance Tuning Panel -->
-  <div id="adminPerfPanel" class="tt-perf-panel hidden" role="dialog" aria-label="管理員效能微調面板">
+  <div id="adminPerfPanel" class="tt-perf-panel tt-has-corner-close hidden" role="dialog" aria-label="管理員效能微調面板">
+    <button type="button" id="btnClosePerfPanel" class="tt-corner-close" aria-label="關閉">✕</button>
     <div class="tt-perf-head">
       <strong>🎛️ 效能微調面板</strong>
-      <button type="button" id="btnClosePerfPanel" class="tt-icon-btn" aria-label="關閉">✕</button>
     </div>
     <div id="perfLiveStats" class="tt-perf-stats">FPS -- · -- calls · -- tris</div>
     <div class="tt-perf-preset-row tt-perf-profile-bar">

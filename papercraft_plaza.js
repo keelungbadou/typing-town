@@ -3098,7 +3098,9 @@
       <div class="plaza-stage" aria-label="3D 日式色鉛筆手作紙雕山谷小鎮">
         <canvas class="plaza-canvas"></canvas>
         <div class="plaza-labels-layer"></div>
-        <div class="plaza-editor-dock" id="plazaEditorDock" aria-label="小鎮場景編輯工具列">
+        <div class="plaza-editor-dock tt-has-corner-close" id="plazaEditorDock" aria-label="小鎮場景編輯工具列">
+          <button type="button" class="plaza-ed-close-x tt-corner-close" id="plazaEdCloseBtn" title="關閉佈置" aria-label="關閉佈置">✕</button>
+          <div class="plaza-editor-inner">
           <div class="plaza-editor-sel" id="plazaEditorSel">
             <span id="plazaEditorSelText">👆 點兩下物件選取加框<br>選中後可拖曳移動／旋轉／刪除</span>
             <div class="plaza-editor-sel-actions">
@@ -3115,7 +3117,6 @@
               <button type="button" class="plaza-ed-btn" id="plazaEdCollapseBtn" title="收合或展開物件選單">▲ 收合</button>
               <button type="button" class="plaza-ed-btn" id="plazaEdResetBtn" style="${opts.gameMode ? "display:none;" : ""}" title="還原為預設小鎮佈置">↺ 預設</button>
               <button type="button" class="plaza-ed-btn is-danger" id="plazaEdClearBtn" title="清空目前廣場所有物件">🧹 清空</button>
-              <button type="button" class="plaza-ed-btn plaza-ed-close-x" id="plazaEdCloseBtn" title="關閉佈置">✕</button>
             </div>
           </div>
           <div class="plaza-ed-dist-insp" id="plazaEdDistInsp" style="display:none;"></div>
@@ -3123,6 +3124,7 @@
           <div class="plaza-editor-palette" id="plazaEditorPalette"></div>
           <div class="plaza-ed-dist-meta" id="plazaEdDistMeta" style="display:none;"></div>
           <div id="plazaEdTypingFb" class="plaza-ed-typing-fb" style="min-height:0;"></div>
+          </div>
         </div>
         <div class="plaza-hud-bar">
           <div class="plaza-hud-left">
@@ -19567,7 +19569,8 @@
     overlay.id = "paperDollWardrobeOverlay";
     overlay.className = hostEl ? "pdw-overlay is-embedded" : "pdw-overlay";
     overlay.innerHTML = `
-      <div class="pdw-modal" role="dialog" aria-modal="true" aria-label="我的衣櫥">
+      <div class="pdw-modal tt-has-corner-close" role="dialog" aria-modal="true" aria-label="我的衣櫥">
+        <button type="button" class="pdw-close-btn tt-corner-close" data-pdw-close="1" aria-label="關閉">✕</button>
         <div class="pdw-head">
           <div class="pdw-head-main">
             <div class="pdw-title-row">
@@ -19577,7 +19580,6 @@
                 <span class="pdw-stat-pill is-xp">⭐ ${userXp.toLocaleString()} XP</span>
                 <span class="pdw-stat-pill is-owned">已擁有 ${countOwned()}/${allItems.length}</span>
               </div>
-              <button type="button" class="pdw-close-btn" data-pdw-close="1" aria-label="關閉">✕</button>
             </div>
           </div>
         </div>

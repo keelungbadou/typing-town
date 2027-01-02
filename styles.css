@@ -12601,3 +12601,316 @@ body.zhuyin-on .tt-exam-typing-target.is-en-typing {
   font-weight: 900;
   box-shadow: 0 0 0 2px rgba(47, 138, 102, 0.2);
 }
+
+/* === Unified Protruding Top-Right Corner Close Button Across All Panels & Modals (v428) === */
+.tt-has-corner-close {
+  position: relative !important;
+  overflow: visible !important;
+}
+.tt-guide-dock.tt-has-corner-close,
+.tt-perf-panel.tt-has-corner-close,
+.tt-night-banner.tt-has-corner-close,
+.tt-rich-tip.tt-has-corner-close,
+.tt-th-demo-menu.tt-has-corner-close {
+  position: fixed !important;
+}
+.plaza-editor-dock.tt-has-corner-close,
+.lb-list-drawer.tt-has-corner-close {
+  position: absolute !important;
+}
+
+.tt-corner-close {
+  position: absolute !important;
+  top: -13px !important;
+  right: -13px !important;
+  left: auto !important;
+  bottom: auto !important;
+  z-index: 60 !important;
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  border: 2.5px solid #c65d5d !important;
+  background: linear-gradient(180deg, #fffdf9 0%, #fae7e2 100%) !important;
+  color: #a93b3b !important;
+  font-size: 1.08rem !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  box-shadow: 0 5px 14px rgba(42, 28, 22, 0.28), 0 0 0 2.5px rgba(255, 253, 248, 0.96) !important;
+  transition: transform 0.14s ease, background 0.14s ease, color 0.14s ease, border-color 0.14s ease !important;
+  flex-shrink: 0 !important;
+  order: 0 !important;
+}
+.tt-corner-close.hidden {
+  display: none !important;
+}
+.tt-corner-close:hover {
+  background: linear-gradient(180deg, #cf4848 0%, #a93b3b 100%) !important;
+  color: #fffdf8 !important;
+  border-color: #fffdf8 !important;
+  transform: scale(1.08) !important;
+}
+.tt-corner-close:active {
+  transform: scale(0.94) !important;
+}
+.tt-corner-close:focus-visible {
+  outline: 2.5px solid #e0a52f !important;
+  outline-offset: 2px !important;
+}
+.tt-corner-close.is-sm {
+  top: -11px !important;
+  right: -11px !important;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  font-size: 0.92rem !important;
+  border-width: 2px !important;
+}
+.tt-corner-close.tt-admin-close-btn {
+  border-color: #b45309 !important;
+  background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%) !important;
+  color: #92400e !important;
+}
+.tt-corner-close.tt-admin-close-btn:hover {
+  background: linear-gradient(180deg, #d97706 0%, #b45309 100%) !important;
+  color: #fffdf8 !important;
+  border-color: #fffdf8 !important;
+}
+@media (pointer: coarse) {
+  .tt-corner-close::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+  }
+}
+
+/* Safe outer margins so protruding corner close buttons never clip against viewport edges */
+.tt-modal-backdrop {
+  padding: max(20px, calc(env(safe-area-inset-top, 0px) + 16px))
+    max(18px, calc(env(safe-area-inset-right, 0px) + 14px))
+    max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px))
+    max(16px, calc(env(safe-area-inset-left, 0px) + 12px));
+}
+.tt-river-dock {
+  width: min(560px, calc(100vw - 28px));
+}
+.tt-night-banner {
+  width: min(680px, calc(100vw - 28px));
+}
+.tt-perf-panel {
+  right: max(18px, calc(env(safe-area-inset-right, 0px) + 14px));
+}
+
+/* Scrollable inner body for standard modal cards with protruding close button */
+.tt-modal-card.tt-has-corner-close:not(.tt-tp-modal-card) {
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+}
+.tt-modal-card.tt-has-corner-close > .tt-modal-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: inherit;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 20px;
+  border-radius: inherit;
+}
+#questsModal .tt-modal-card.tt-has-corner-close > .tt-modal-scroll {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+}
+.tt-river-dock .tt-river-card.tt-has-corner-close > .tt-modal-scroll {
+  padding: 13px 16px 12px;
+}
+.tt-river-dock .tt-principal-card.tt-has-corner-close > .tt-modal-scroll {
+  padding: 9px 13px 8px;
+}
+/* Embedded modals inside Town Center keep Town Center's single top-right close button */
+.tt-tp-embed-card > .tt-corner-close,
+.tt-tp-embed-card .tt-modal-head {
+  display: none !important;
+}
+.tt-tp-embed-card > .tt-modal-scroll {
+  padding: 2px 2px 8px !important;
+  overflow: visible !important;
+  max-height: none !important;
+}
+
+/* Town Center keeps crisp rounded corners while letting its top-right X protrude */
+#townPlannerModal .tt-tp-modal-card.tt-has-corner-close {
+  overflow: visible !important;
+}
+#townPlannerModal .tt-tp-modal-card.tt-has-corner-close #townCenterQuickBar.tt-tc-quick-bar {
+  border-radius: 20px 0 0 20px;
+}
+#townPlannerModal .tt-tp-modal-card.tt-has-corner-close .tt-tp-right {
+  border-radius: 0 20px 20px 0;
+}
+@media (max-width: 720px) {
+  #townPlannerModal .tt-tp-modal-card.tt-has-corner-close #townCenterQuickBar.tt-tc-quick-bar {
+    border-radius: 14px 14px 0 0;
+  }
+  #townPlannerModal .tt-tp-modal-card.tt-has-corner-close .tt-tp-right {
+    border-radius: 0 0 14px 14px;
+  }
+}
+
+/* Shop RPG Dialogue box scroll wrapper */
+.tt-typing-panel.tt-rpg-box.tt-has-corner-close {
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: visible !important;
+}
+.tt-typing-panel-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: inherit;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 16px;
+  border-radius: inherit;
+}
+body.is-kbd-open .tt-typing-panel-scroll {
+  padding: 8px 10px !important;
+}
+
+/* 3D Editor Dock inner wrapper so protruding top-right X never clips on desktop or mobile */
+.tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.tt-has-corner-close {
+  padding: 0 !important;
+  overflow: visible !important;
+}
+.plaza-editor-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px 12px;
+  width: 100%;
+  max-height: inherit;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: inherit;
+}
+
+/* Wardrobe modal corner rounding & safe overlay padding */
+.pdw-overlay:not(.is-embedded) {
+  padding: max(22px, calc(env(safe-area-inset-top, 0px) + 16px))
+    max(18px, calc(env(safe-area-inset-right, 0px) + 14px))
+    max(18px, calc(env(safe-area-inset-bottom, 0px) + 14px))
+    max(18px, calc(env(safe-area-inset-left, 0px) + 14px)) !important;
+}
+.pdw-modal.tt-has-corner-close {
+  overflow: visible !important;
+}
+.pdw-modal.tt-has-corner-close .pdw-head {
+  border-radius: 20px 20px 0 0;
+}
+.pdw-modal.tt-has-corner-close .pdw-foot {
+  border-radius: 0 0 20px 20px;
+}
+.pdw-overlay.is-embedded .pdw-close-btn {
+  display: none !important;
+}
+
+/* Leaderboard drawer corner rounding */
+.lb-list-drawer.tt-has-corner-close {
+  overflow: visible !important;
+}
+.lb-list-drawer.tt-has-corner-close .lb-drawer-head {
+  border-radius: 14px 14px 0 0;
+}
+.lb-list-drawer.tt-has-corner-close .lb-drawer-tools {
+  border-radius: 0 0 14px 14px;
+}
+
+/* Rich tooltip inner scroll wrapper */
+.tt-rich-tip.tt-has-corner-close {
+  padding: 0 !important;
+  overflow: visible !important;
+}
+.tt-rt-scroll {
+  max-height: min(76vh, 520px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 16px;
+  border-radius: inherit;
+}
+
+/* Mobile & narrow screen tuning for protruding close buttons */
+@media (max-width: 780px) {
+  .tt-rpg-overlay {
+    overflow: visible !important;
+    width: calc(100vw - 26px) !important;
+  }
+  .tt-typing-panel-scroll {
+    padding: 12px 12px;
+  }
+}
+@media (max-width: 680px) {
+  .tt-corner-close {
+    top: -10px !important;
+    right: -10px !important;
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    font-size: 0.98rem !important;
+  }
+  .tt-corner-close.is-sm {
+    top: -9px !important;
+    right: -9px !important;
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+    font-size: 0.86rem !important;
+  }
+  .tt-guide-dock {
+    width: min(720px, calc(100vw - 28px)) !important;
+  }
+  .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-dock.tt-has-corner-close {
+    top: max(18px, calc(env(safe-area-inset-top, 0px) + 14px)) !important;
+    width: calc(100vw - 26px) !important;
+    max-height: none !important;
+  }
+  .tt-plaza-fullscreen .plaza-stage.is-editing .plaza-editor-inner {
+    padding: 10px 12px !important;
+    gap: 8px !important;
+    max-height: 46dvh !important;
+    overflow-y: auto !important;
+  }
+  .tt-hud .tt-lb-top-left .lb-list-drawer {
+    right: max(16px, calc(env(safe-area-inset-right, 0px) + 12px)) !important;
+    left: max(12px, env(safe-area-inset-left, 0px)) !important;
+  }
+}
+@media (max-width: 640px) {
+  #questsModal .tt-modal-card.tt-has-corner-close {
+    overflow: visible !important;
+  }
+  #questsModal .tt-modal-card.tt-has-corner-close > .tt-modal-scroll {
+    padding: 12px !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+}
+@media (max-width: 480px) {
+  .tt-modal-card.tt-has-corner-close > .tt-modal-scroll {
+    padding: 14px;
+  }
+  #bagModal .tt-modal-card.tt-has-corner-close > .tt-modal-scroll {
+    padding: 12px !important;
+  }
+}

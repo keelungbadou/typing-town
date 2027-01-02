@@ -74,7 +74,7 @@ export function defaultProfile(uid, displayName, email = "", role = "student") {
     weakChars: {},
     affinity: {},
     lang: "zh",
-    zhuyin: true,
+    zhuyin: role !== "guest",
     paperDoll: null,
     ownedWardrobe: [],
     inventory: {},
@@ -252,6 +252,7 @@ export async function loginAsGuest(nickname) {
   const p = {
     ...defaultProfile(makeGuestUid(key), cleanName, "", "guest"),
     isGuest: true,
+    zhuyin: false,
   };
   saves[key] = p;
   writeLocal(LOCAL_GUEST_SAVES_KEY, saves);
