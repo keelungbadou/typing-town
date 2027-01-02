@@ -13252,15 +13252,18 @@ body.is-kbd-open .tt-typing-panel-scroll {
   }
   #townPlannerSummary.tt-tp-summary.is-dist-summary .tt-tp-hpill {
     flex: 1 1 auto !important;
-    padding: 4px 4px !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    padding: 5px 4px !important;
     font-size: 0.70rem !important;
-    white-space: normal !important;
+    gap: 2px !important;
   }
   #townPlannerSummary.tt-tp-summary.is-dist-summary .tt-tp-hpill small {
-    display: block;
-    width: 100%;
-    font-size: 0.62rem !important;
-    line-height: 1.15;
+    display: inline !important;
+    width: auto !important;
+    font-size: 0.64rem !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
   }
 
   /* 1 & 2) Plaza Overview: Integrated Divider Sheet + Ultra-Compact 5-Col Farm Row (Zero Y-Scroll) */
@@ -13983,6 +13986,13 @@ body.is-kbd-open .tt-typing-panel-scroll {
   }
 }
 @media (max-width: 380px) {
+  #townPlannerSummary.tt-tp-summary.is-dist-summary .tt-tp-hpill {
+    font-size: 0.66rem !important;
+    padding: 5px 2px !important;
+  }
+  #townPlannerSummary.tt-tp-summary.is-dist-summary .tt-tp-hpill small {
+    font-size: 0.60rem !important;
+  }
   .tt-card-studio.is-codex-solo .tt-card-actions > button {
     font-size: 0.73rem !important;
     padding: 6px 8px !important;
